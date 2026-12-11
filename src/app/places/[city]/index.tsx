@@ -93,6 +93,16 @@ export default function CityScreen() {
         </CitySection>
       )}
 
+      {city.stays.length > 0 && (
+        <CitySection title={`Where travellers stay in ${city.name}`} note="Hotels, hostels and campsites from their trips.">
+          <CardGrid>
+            {city.stays.slice(0, PREVIEW).map((p) => (
+              <PlaceCard key={p.key} place={p} />
+            ))}
+          </CardGrid>
+        </CitySection>
+      )}
+
       <WhenSection city={city.key} name={city.name} month={month} onMonth={setMonth} />
 
       {city.sampleDays.length > 0 && (

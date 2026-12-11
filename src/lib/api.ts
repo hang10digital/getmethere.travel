@@ -5,10 +5,11 @@
  */
 import * as store from './store';
 import { removeAttachmentFiles } from './attachments';
+import { placeKeyOf } from './discover';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
-import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
+import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
 
 export { PlanLimitError } from './store';
 
@@ -316,6 +317,108 @@ export async function deleteLoungeRating(loungeId: string) {
   if (!user) return;
   if (supabase) fail((await db().from('lounge_reviews').delete().eq('lounge_id', loungeId).eq('user_id', user.id)).error);
   store.removeLoungeReview(loungeId, user.id);
+}
+
+// ---------- Places (shared places table and ratings; places.sql) ----------
+
+const splitKey = (placeKey: string) => {
+  const at = placeKey.lastIndexOf('/');
+  return { city_key: placeKey.slice(0, at), slug: placeKey.slice(at + 1) };
+};
+const NEEDS_PLACES_SQL = 'Place ratings need a database update first: run places.sql in the Supabase SQL Editor.';
+
+type PlaceRow = { name: string; category: string | null; subtype: string | null; location: string | null; google_place_id: string | null };
+type PlaceReviewRow = { city_key: string; slug: string; user_id: string; rating: number; note: string | null; created_at: string };
+const toPlaceReview = (r: PlaceReviewRow): PlaceReview => ({
+  placeKey: `${r.city_key}/${r.slug}`,
+  userId: r.user_id,
+  rating: r.rating,
+  note: r.note ?? undefined,
+  createdAt: r.created_at,
+});
+
+/** Loads a place's row and its ratings (with their authors). Quietly empty until places.sql has been run. */
+export async function loadPlace(placeKey: string) {
+  if (!supabase) return;
+  const k = splitKey(placeKey);
+  const [row, reviews] = await Promise.all([
+    db().from('places').select('name, category, subtype, location, google_place_id').eq('city_key', k.city_key).eq('slug', k.slug).maybeSingle<PlaceRow>(),
+    db()
+      .from('place_reviews')
+      .select('city_key, slug, user_id, rating, note, created_at')
+      .eq('city_key', k.city_key)
+      .eq('slug', k.slug)
+      .order('updated_at', { ascending: false })
+      .limit(200),
+  ]);
+  if (!row.error) {
+    const r = row.data;
+    store.cachePlaceRow(
+      placeKey,
+      r
+        ? { name: r.name, category: r.category ?? undefined, subtype: r.subtype ?? undefined, location: r.location ?? undefined, googlePlaceId: r.google_place_id ?? undefined }
+        : null,
+    );
+  }
+  if (reviews.error) return;
+  const list = ((reviews.data ?? []) as PlaceReviewRow[]).map(toPlaceReview);
+  const authors = [...new Set(list.map((r) => r.userId))];
+  if (authors.length) store.cacheUsers((await fetchProfiles(authors)).map((p) => toUser(p)));
+  store.cachePlaceReviews(placeKey, list);
+}
+
+export type PlaceToRemember = { placeKey: string; name: string; category: Category; subtype: string; location?: string; googlePlaceId?: string };
+
+/**
+ * Adds a place to the shared places table, or fills in its Google id if it had none. Best effort: a place
+ * page works without its row, so failures (signed out, places.sql not run yet) are ignored.
+ */
+export async function rememberPlace(p: PlaceToRemember) {
+  if (!supabase || !store.selectCurrentUser(storeSnapshot())) return;
+  const k = splitKey(p.placeKey);
+  const { error } = await db().rpc('remember_place', {
+    p_city_key: k.city_key,
+    p_slug: k.slug,
+    p_name: p.name,
+    p_category: p.category,
+    p_subtype: p.subtype,
+    p_location: p.location ?? null,
+    p_google_place_id: p.googlePlaceId ?? null,
+  });
+  if (!error) {
+    const had = store.getState().placeRows?.[p.placeKey];
+    store.cachePlaceRow(p.placeKey, { ...had, name: had?.name ?? p.name, category: p.category, subtype: p.subtype, location: p.location, googlePlaceId: had?.googlePlaceId ?? p.googlePlaceId });
+  }
+}
+
+/** Rates a place (1 to 5) with an optional short note, replacing your earlier rating. */
+export async function ratePlace(place: PlaceToRemember, rating: number, note: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const clean = { rating: Math.max(1, Math.min(5, Math.round(rating))), note: note.trim().slice(0, 280) || null };
+  let createdAt = new Date().toISOString();
+  if (supabase) {
+    await rememberPlace(place);
+    const { data, error } = await db()
+      .from('place_reviews')
+      .upsert({ ...splitKey(place.placeKey), user_id: user.id, ...clean, updated_at: createdAt })
+      .select('city_key, slug, user_id, rating, note, created_at')
+      .single<PlaceReviewRow>();
+    if (error && /relation|schema cache|does not exist/i.test(error.message)) throw new Error(NEEDS_PLACES_SQL);
+    fail(error);
+    if (data) createdAt = data.created_at;
+  }
+  store.putPlaceReview({ placeKey: place.placeKey, userId: user.id, rating: clean.rating, note: clean.note ?? undefined, createdAt });
+}
+
+export async function deletePlaceRating(placeKey: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) return;
+  if (supabase) {
+    const k = splitKey(placeKey);
+    fail((await db().from('place_reviews').delete().eq('city_key', k.city_key).eq('slug', k.slug).eq('user_id', user.id)).error);
+  }
+  store.removePlaceReview(placeKey, user.id);
 }
 
 /** Loads someone's profile and their public trips (all their trips, if it's you). Returns false if not found. */
@@ -700,14 +803,33 @@ export async function addItem(tripId: string, input: NewItem): Promise<string> {
     .select('id')
     .single();
   fail(error);
+  void sharePickedPlace(input);
   await loadTrip(tripId);
   return (data as { id: string }).id;
+}
+
+/**
+ * An item picked from Google's suggestions is a real public place, so it joins the shared places table
+ * (just its name, town, type and Google id). Typed-in items stay private to their trip.
+ */
+function sharePickedPlace(input: NewItem) {
+  const gid = input.details.googlePlaceId;
+  if (!gid || (input.category !== 'stay' && input.category !== 'activity')) return;
+  return rememberPlace({
+    placeKey: placeKeyOf(input.title, input.details.location),
+    name: input.title,
+    category: input.category,
+    subtype: input.subtype,
+    location: input.details.location,
+    googlePlaceId: gid,
+  }).catch(() => undefined);
 }
 
 export async function updateItem(tripId: string, id: string, input: NewItem) {
   if (!supabase) return store.updateItem(id, input);
   const { error } = await db().from('itinerary_items').update(itemRow(input)).eq('id', id);
   fail(error);
+  void sharePickedPlace(input);
   await loadTrip(tripId);
 }
 

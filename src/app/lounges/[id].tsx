@@ -1,21 +1,17 @@
 import { Link, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
 import { Photo } from '@/components/place-card';
-import { Stars } from '@/components/stars';
+import { RateBox, ReviewRow } from '@/components/reviews';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Chip, ErrorText, Row, Screen } from '@/components/ui';
+import { Card, Chip, Row, Screen } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteLoungeRating, loadLoungeReviews, rateLounge } from '@/lib/api';
-import { formatDay } from '@/lib/dates';
 import { accessTo, airportByCode, loungeById, loungeDetails, loungeRules, loungesAt, ratingSummary } from '@/lib/lounges';
 import { usePlacePhoto } from '@/lib/place-photos';
-import { selectCurrentUser, selectLoungeReviews, selectMyWallet, selectUser, useStore } from '@/lib/store';
-import type { LoungeReview } from '@/lib/types';
+import { selectCurrentUser, selectLoungeReviews, selectMyWallet, useStore } from '@/lib/store';
 import { walletSize } from '@/lib/wallet';
 
 /** A lounge's own page: photo, whether you're in, hours, what's there, who gets in, and travellers' ratings. */
@@ -128,7 +124,14 @@ export default function LoungeScreen() {
       </Section>
 
       <Section title="Traveller ratings">
-        {user ? <RateBox loungeId={lounge.id} mine={mine} /> : (
+        {user ? (
+          <RateBox
+            mine={mine}
+            onSave={(rating, note) => rateLounge(lounge.id, rating, note)}
+            onRemove={() => deleteLoungeRating(lounge.id)}
+            placeholder="What should people know? Food, crowds, the best seat… (optional)"
+          />
+        ) : (
           <Link href="/sign-in">
             <ThemedText type="small" style={{ color: Accent }}>
               Sign in to rate this lounge →
@@ -208,110 +211,6 @@ function Stat({ icon, value, label }: { icon: string; value: string; label: stri
   );
 }
 
-/** Your rating: tap stars, add a short note, save. Shows your saved rating with Edit and Remove. */
-function RateBox({ loungeId, mine }: { loungeId: string; mine?: LoungeReview }) {
-  const theme = useTheme();
-  const [editing, setEditing] = useState(!mine);
-  const [rating, setRating] = useState(mine?.rating ?? 0);
-  const [note, setNote] = useState(mine?.note ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  if (mine && !editing) {
-    return (
-      <View style={styles.bar}>
-        <ThemedText type="small" themeColor="textSecondary">
-          You rated it {mine.rating} of 5.
-        </ThemedText>
-        <Row style={{ alignItems: 'center' }}>
-          <Pressable
-            onPress={() => {
-              setRating(mine.rating);
-              setNote(mine.note ?? '');
-              setEditing(true);
-            }}
-            hitSlop={8}>
-            <ThemedText type="small" style={{ color: Accent }}>
-              Edit
-            </ThemedText>
-          </Pressable>
-          <Pressable onPress={() => deleteLoungeRating(loungeId).catch((e: Error) => setError(e.message))} hitSlop={8}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Remove
-            </ThemedText>
-          </Pressable>
-        </Row>
-        <ErrorText message={error} />
-      </View>
-    );
-  }
-
-  const save = async () => {
-    if (!rating) return setError('Tap the stars to rate it first.');
-    setBusy(true);
-    setError(null);
-    try {
-      await rateLounge(loungeId, rating, note);
-      setEditing(false);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Card>
-      <ThemedText type="smallBold">{mine ? 'Update your rating' : 'Been here? Rate it'}</ThemedText>
-      <Stars value={rating} onChange={setRating} size={30} />
-      <TextInput
-        value={note}
-        onChangeText={setNote}
-        maxLength={280}
-        multiline
-        placeholder="What should people know? Food, crowds, the best seat… (optional)"
-        placeholderTextColor={theme.textSecondary}
-        style={[styles.note, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
-      />
-      <Row style={{ alignItems: 'center' }}>
-        <Button label={busy ? 'Saving…' : 'Save rating'} onPress={save} disabled={busy} />
-        {mine ? (
-          <Pressable onPress={() => setEditing(false)} hitSlop={8}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Cancel
-            </ThemedText>
-          </Pressable>
-        ) : null}
-      </Row>
-      <ErrorText message={error} />
-    </Card>
-  );
-}
-
-function ReviewRow({ review }: { review: LoungeReview }) {
-  const author = useStore(selectUser(review.userId), review.userId);
-  const name = author?.name ?? 'A traveller';
-  return (
-    <View style={styles.review}>
-      <Link href={`/people/${review.userId}`} asChild>
-        <Pressable>
-          <Avatar user={{ id: review.userId, name, avatarUrl: author?.avatarUrl }} size={36} />
-        </Pressable>
-      </Link>
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={styles.reviewHead}>
-          <ThemedText type="smallBold">{name}</ThemedText>
-          <Stars value={review.rating} size={14} />
-          <ThemedText type="small" themeColor="textSecondary">
-            {formatDay(review.createdAt.slice(0, 10))}
-          </ThemedText>
-        </View>
-        {review.note ? <ThemedText type="small">{review.note}</ThemedText> : null}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   kicker: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.92 },
@@ -319,9 +218,5 @@ const styles = StyleSheet.create({
   access: { borderRadius: 16, padding: Spacing.three, gap: 2 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   stat: { flexGrow: 1, flexBasis: 160, borderRadius: 14, padding: Spacing.three, gap: 2 },
-  bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
-  note: { borderWidth: 1, borderRadius: 10, padding: Spacing.two + 2, minHeight: 70, fontSize: 15, textAlignVertical: 'top' },
-  review: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start', paddingVertical: Spacing.one },
-  reviewHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   other: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 12, padding: Spacing.three },
 });

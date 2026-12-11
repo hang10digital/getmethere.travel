@@ -13,7 +13,7 @@ import { SAMPLE_LOUNGE_REVIEWS } from './sample-lounge-reviews';
 import { tripDates } from './item-types';
 import { canCreateTrip } from './plans';
 import { isSupabaseConfigured } from './supabase';
-import type { ItineraryItem, LoungeReview, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
+import type { ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
 import type { Wallet } from './wallet';
 
 export type FollowEdge = { follower: string; followee: string };
@@ -32,11 +32,18 @@ export type State = {
   wallets?: Record<string, Wallet>;
   /** Lounge ratings we've loaded (demo mode: all of them), by lounge id. */
   loungeReviews?: Record<string, LoungeReview[]>;
+  /** Place ratings we've loaded, by place key ("coronado/hotel-del-coronado"). */
+  placeReviews?: Record<string, PlaceReview[]>;
+  /** Rows of the shared places table we've loaded, by place key. Null means "looked, not there". */
+  placeRows?: Record<string, PlaceRecord | null>;
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
   invites?: Record<string, string>;
   /** False until we know whether someone is signed in (Supabase mode loads the session async). */
   authReady: boolean;
 };
+
+/** A place in the shared places table (places.sql). */
+export type PlaceRecord = { name: string; category?: string; subtype?: string; location?: string; googlePlaceId?: string };
 
 const STORAGE_KEY = 'getmethere-demo-v6';
 
@@ -179,6 +186,25 @@ export function removeLoungeReview(loungeId: string, userId: string) {
   setState({ ...state, loungeReviews: { ...(state.loungeReviews ?? {}), [loungeId]: list } });
 }
 
+/** Replaces the cached ratings of a place. */
+export function cachePlaceReviews(placeKey: string, reviews: PlaceReview[]) {
+  setState({ ...state, placeReviews: { ...(state.placeReviews ?? {}), [placeKey]: reviews } });
+}
+
+export function putPlaceReview(review: PlaceReview) {
+  const list = (state.placeReviews?.[review.placeKey] ?? []).filter((r) => r.userId !== review.userId);
+  setState({ ...state, placeReviews: { ...(state.placeReviews ?? {}), [review.placeKey]: [review, ...list] } });
+}
+
+export function removePlaceReview(placeKey: string, userId: string) {
+  const list = (state.placeReviews?.[placeKey] ?? []).filter((r) => r.userId !== userId);
+  setState({ ...state, placeReviews: { ...(state.placeReviews ?? {}), [placeKey]: list } });
+}
+
+export function cachePlaceRow(placeKey: string, row: PlaceRecord | null) {
+  setState({ ...state, placeRows: { ...(state.placeRows ?? {}), [placeKey]: row } });
+}
+
 export function resetDemo() {
   setState(initialState());
 }
@@ -190,6 +216,9 @@ const NO_WALLET: Wallet | null = null;
 export const selectMyWallet = (s: State) => (s.currentUserId ? (s.wallets?.[s.currentUserId] ?? NO_WALLET) : NO_WALLET);
 const NO_REVIEWS: LoungeReview[] = [];
 export const selectLoungeReviews = (loungeId: string) => (s: State) => s.loungeReviews?.[loungeId] ?? NO_REVIEWS;
+const NO_PLACE_REVIEWS: PlaceReview[] = [];
+export const selectPlaceReviews = (placeKey: string) => (s: State) => s.placeReviews?.[placeKey] ?? NO_PLACE_REVIEWS;
+export const selectPlaceRow = (placeKey: string) => (s: State) => s.placeRows?.[placeKey];
 export const selectAllLoungeReviews = (s: State) => s.loungeReviews;
 export const selectAuthReady = (s: State) => s.authReady;
 export const selectCurrentUser = (s: State) => s.users.find((u) => u.id === s.currentUserId) ?? null;

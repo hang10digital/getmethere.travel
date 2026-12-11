@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -20,6 +21,7 @@ import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments } from './item-attachments';
 import { ItemIcon } from './item-icon';
+import { hasPlacePage, itemPlaceHref } from './place-card';
 
 import { ThemedText } from './themed-text';
 
@@ -163,7 +165,15 @@ export function ItemRow({
 
       {open && (
         <View style={[styles.details, { borderColor: theme.backgroundSelected }]}>
-          {photo ? <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} /> : null}
+          {photo && hasPlacePage(item) ? (
+            <Link href={itemPlaceHref(item)} asChild>
+              <Pressable accessibilityLabel={`About ${item.title}`}>
+                <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} />
+              </Pressable>
+            </Link>
+          ) : photo ? (
+            <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} />
+          ) : null}
           {found?.auto ? (
             <Pressable onPress={() => Linking.openURL(found.auto!.link)} hitSlop={6} style={{ marginTop: -Spacing.one }}>
               <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
