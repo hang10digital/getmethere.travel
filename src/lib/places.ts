@@ -13,26 +13,29 @@ const COUNTRIES: Record<string, Continent> = {
   Vietnam: 'Asia', Cambodia: 'Asia', Laos: 'Asia', Malaysia: 'Asia', Singapore: 'Asia', Indonesia: 'Asia',
   Philippines: 'Asia', India: 'Asia', 'Sri Lanka': 'Asia', Nepal: 'Asia', Maldives: 'Asia', 'United Arab Emirates': 'Asia',
   Qatar: 'Asia', Jordan: 'Asia', Israel: 'Asia', Turkey: 'Europe', Oman: 'Asia', 'Saudi Arabia': 'Asia', Mongolia: 'Asia',
-  Uzbekistan: 'Asia', Georgia: 'Europe',
+  Uzbekistan: 'Asia', Georgia: 'Europe', Azerbaijan: 'Asia', Bhutan: 'Asia', Macau: 'Asia',
   // Europe
   Portugal: 'Europe', Spain: 'Europe', France: 'Europe', Italy: 'Europe', Germany: 'Europe', 'United Kingdom': 'Europe',
   Ireland: 'Europe', Iceland: 'Europe', Netherlands: 'Europe', Belgium: 'Europe', Switzerland: 'Europe', Austria: 'Europe',
   Czechia: 'Europe', Poland: 'Europe', Hungary: 'Europe', Croatia: 'Europe', Greece: 'Europe', Norway: 'Europe',
   Sweden: 'Europe', Denmark: 'Europe', Finland: 'Europe', Slovenia: 'Europe', Montenegro: 'Europe', Albania: 'Europe',
   Malta: 'Europe', Monaco: 'Europe', Romania: 'Europe', Bulgaria: 'Europe', Estonia: 'Europe', Latvia: 'Europe', Lithuania: 'Europe',
+  Serbia: 'Europe', Slovakia: 'Europe', 'Bosnia and Herzegovina': 'Europe', Cyprus: 'Europe', 'Faroe Islands': 'Europe',
   // North America
   'United States': 'North America', Canada: 'North America', Mexico: 'North America', 'Costa Rica': 'North America',
   Panama: 'North America', Guatemala: 'North America', Belize: 'North America', Cuba: 'North America',
   'Dominican Republic': 'North America', Jamaica: 'North America', Bahamas: 'North America', 'Puerto Rico': 'North America',
+  Bermuda: 'North America',
   // South America
   Brazil: 'South America', Argentina: 'South America', Chile: 'South America', Peru: 'South America',
   Colombia: 'South America', Ecuador: 'South America', Bolivia: 'South America', Uruguay: 'South America',
   // Africa
   Morocco: 'Africa', Egypt: 'Africa', 'South Africa': 'Africa', Kenya: 'Africa', Tanzania: 'Africa', Namibia: 'Africa',
   Botswana: 'Africa', Rwanda: 'Africa', Uganda: 'Africa', Ghana: 'Africa', Senegal: 'Africa', Tunisia: 'Africa',
-  Mauritius: 'Africa', Seychelles: 'Africa', Madagascar: 'Africa',
+  Mauritius: 'Africa', Seychelles: 'Africa', Madagascar: 'Africa', Zimbabwe: 'Africa',
   // Oceania
-  Australia: 'Oceania', 'New Zealand': 'Oceania', Fiji: 'Oceania', 'French Polynesia': 'Oceania',
+  Australia: 'Oceania', 'New Zealand': 'Oceania', Fiji: 'Oceania', 'French Polynesia': 'Oceania', Samoa: 'Oceania',
+  'Cook Islands': 'Oceania',
   // Antarctica
   Antarctica: 'Antarctica',
 };
@@ -148,6 +151,64 @@ add('Australia', 'Alice Springs,Kings Canyon,Great Ocean Road,Port Douglas,Daint
 add('New Zealand', 'Coromandel,Matamata,Taupo,Tongariro');
 add('Fiji', 'Nadi,Mamanuca Islands,Yasawa Islands');
 add('French Polynesia', 'Tahiti,Papeete,Moorea,Bora Bora');
+// Towns and regions used by the world sample trips.
+add('United States', 'Anaheim,Asheville,Bar Harbor,Big Bear Lake,Catalina Island,Charleston,Crater Lake,Death Valley,Denali,Estes Park,Fredericksburg,Friday Harbor,Glacier National Park,Jackson Hole,Joshua Tree,Julian,Juneau,Kauai,Key Largo,Key West,Lake Tahoe,Mammoth Lakes,Marfa,Memphis,Nantucket,Napa,North Shore,Ojai,Park City,Provincetown,San Antonio,Santa Fe,Savannah,Scottsdale,Sedona,Sequoia National Park,Stowe,Temecula');
+add('Puerto Rico', 'San Juan');
+add('Canada', 'Baddeck,Halifax,Tofino,Victoria');
+add('Mexico', 'Ensenada,Isla Mujeres,Los Cabos,Mérida,Merida,San Miguel de Allende,Todos Santos,Valle de Guadalupe');
+add('Guatemala', 'Antigua Guatemala,Lake Atitlán,Lake Atitlan');
+add('Costa Rica', 'Tamarindo');
+add('Panama', 'Panama City,Guna Yala');
+add('Bahamas', 'Nassau');
+add('Jamaica', 'Negril');
+add('Peru', 'Arequipa,Colca Canyon');
+add('Colombia', 'Salento');
+add('Uruguay', 'Montevideo,Colonia del Sacramento');
+add('United Kingdom', 'Belfast,St Ives,York');
+add('France', 'Annecy');
+add('Belgium', 'Antwerp');
+add('Italy', 'Alba,Puglia,Turin,Verona');
+add('Malta', 'Valletta');
+add('Greece', 'Chania,Heraklion,Thessaloniki');
+add('Slovenia', 'Bled,Ljubljana');
+add('Slovakia', 'Bratislava');
+add('Austria', 'St. Anton');
+add('Romania', 'Bucharest,Brașov,Brasov');
+add('Bulgaria', 'Sofia');
+add('Serbia', 'Belgrade');
+add('Bosnia and Herzegovina', 'Sarajevo,Mostar');
+add('Montenegro', 'Kotor');
+add('Albania', 'Tirana,Berat,Ksamil');
+add('Poland', 'Gdańsk,Gdansk');
+add('Estonia', 'Tallinn');
+add('Latvia', 'Riga');
+add('Lithuania', 'Vilnius');
+add('Faroe Islands', 'Tórshavn,Torshavn');
+add('Cyprus', 'Polis');
+add('Azerbaijan', 'Baku');
+add('Qatar', 'Doha');
+add('Oman', 'Salalah');
+add('India', 'Hampi,Jodhpur,Varanasi');
+add('Sri Lanka', 'Galle');
+add('Bhutan', 'Paro,Thimphu');
+add('Laos', 'Luang Prabang');
+add('Vietnam', 'Sapa');
+add('Philippines', 'Siargao');
+add('Indonesia', 'Labuan Bajo');
+add('Japan', 'Takijiri,Chikatsuyu,Takahara,Yunomine');
+add('Ghana', 'Accra');
+add('Rwanda', 'Kigali,Volcanoes National Park');
+add('Zimbabwe', 'Victoria Falls');
+add('Australia', 'Hobart,Freycinet,Apollo Bay,Lorne,Port Fairy');
+add('New Zealand', 'Kaikōura,Kaikoura,Paihia,Wānaka');
+add('Fiji', 'Coral Coast');
+// Towns used by the Europe sample trips.
+add('France', 'Amboise,Strasbourg');
+add('Germany', 'Berchtesgaden,Nuremberg');
+add('Italy', 'Bologna,Bolzano,Lake Garda,Ortisei');
+add('Poland', 'Kraków,Zakopane');
+add('Spain', 'San Sebastián');
+add('Cook Islands', 'Rarotonga');
 add('Antarctica', 'Antarctic Peninsula');
 
 export type PlaceInfo = { country?: string; continent?: Continent };
