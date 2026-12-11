@@ -393,12 +393,68 @@ export function SpanMarkerRow({ marker, onPress }: { marker: SpanMarker; onPress
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${detail}`}
-      style={[styles.marker, { backgroundColor: theme.backgroundElement }]}>
+      style={[styles.marker, { borderColor: theme.backgroundSelected }]}>
       <ThemedText type="smallBold">{label}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flex: 1 }}>
         {detail}
       </ThemedText>
     </Pressable>
+  );
+}
+
+/**
+ * The top of a day in the Photos, Cards and List views: a calendar tile, "Day 3 · Friday", and a line
+ * with where you are and where you sleep (tap it for the stay), so days stand apart at a glance.
+ */
+export function DayHeader({
+  index,
+  day,
+  places,
+  night,
+  count,
+  onOpenNight,
+}: {
+  index: number;
+  day: string;
+  places: string[];
+  /** The stay you sleep in that night, if it started on an earlier day. */
+  night?: SpanMarker;
+  count: number;
+  onOpenNight?: () => void;
+}) {
+  const theme = useTheme();
+  const date = new Date(`${day}T12:00:00Z`);
+  const month = date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase();
+  const weekday = date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+  const sleep = night && night.kind === 'night' ? `🌙 ${night.item.title} · night ${night.night} of ${night.total}` : '';
+  return (
+    <View style={styles.dayHead}>
+      <View style={[styles.dateTile, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+        <ThemedText style={styles.dateMonth}>{month}</ThemedText>
+        <ThemedText style={styles.dateNum}>{date.getUTCDate()}</ThemedText>
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, flexWrap: 'wrap' }}>
+          <ThemedText style={styles.dayTitle}>Day {index + 1}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {weekday}
+          </ThemedText>
+          <View style={{ flex: 1 }} />
+          {count ? (
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+              {count === 1 ? '1 plan' : `${count} plans`}
+            </ThemedText>
+          ) : null}
+        </View>
+        {places.length || sleep ? (
+          <Pressable onPress={sleep ? onOpenNight : undefined} disabled={!sleep} accessibilityRole={sleep ? 'button' : undefined}>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {[places.length ? `📍 ${places.join(', ')}` : '', sleep].filter(Boolean).join('   ')}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -429,7 +485,12 @@ const styles = StyleSheet.create({
   compact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
   compactTimes: { width: 56 },
   compactTime: { fontVariant: ['tabular-nums'] },
-  marker: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  marker: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderLeftWidth: 3, paddingLeft: Spacing.three, paddingVertical: Spacing.one + 2 },
+  dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.two },
+  dateTile: { width: 48, borderRadius: 12, overflow: 'hidden', alignItems: 'center', borderWidth: 1 },
+  dateMonth: { width: '100%', textAlign: 'center', color: '#ffffff', fontSize: 10, lineHeight: 16, fontWeight: '800', letterSpacing: 0.8, backgroundColor: Accent },
+  dateNum: { fontSize: 20, lineHeight: 26, fontWeight: '800', paddingBottom: 2 },
+  dayTitle: { fontSize: 17, lineHeight: 22, fontWeight: '800' },
   typeLabel: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
   compactIconWrap: { width: 24, alignItems: 'center' },
   compactIcon: { fontSize: 16, lineHeight: 20, width: 22, textAlign: 'center' },
