@@ -1,6 +1,10 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { savePlacePhoto } from './api';
+import { placeKeyOf } from './discover';
+import { getState } from './store';
+import { ensurePlacePhotos, findPlacePhoto, storedPhotoFor } from './stored-place-photos';
 import type { ItineraryItem } from './types';
 
 /**
@@ -191,9 +195,55 @@ function cached(key: string, find: () => Promise<AutoPhoto | null>): Promise<Aut
 }
 
 /** A photo of the item itself (not its town), found on Wikipedia. */
+/**
+ * The names a plan's title might be about, most specific first: "Dinner at the Hofbräuhaus" →
+ * Hofbräuhaus, "Last night at the Wiesn: Hacker-Festzelt" → Hacker-Festzelt, "Englischer Garten and
+ * the Eisbach surfers" → Englischer Garten, "Neuschwanstein Castle day trip" → Neuschwanstein Castle.
+ */
+export function nameCandidates(title: string): string[] {
+  const out: string[] = [];
+  const add = (s: string | undefined) => {
+    const t = s?.replace(/\s+/g, ' ').trim();
+    if (t && t.length >= 3 && !out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t);
+  };
+  const strip = (c: string) =>
+    c.replace(/\b(day trips?|tours?|visit|walk(ing)?|tasting|dinner|lunch|breakfast|brunch|drinks|tickets?|beer garden)\b/gi, '');
+  add(title);
+  const tail = title.includes(':') ? title.slice(title.lastIndexOf(':') + 1) : title;
+  const after = tail.match(/\b(?:at|in|to|from|on|inside|around)\s+(?:the\s+)?(.+)$/i)?.[1];
+  for (const c of [tail, after]) {
+    if (!c) continue;
+    add(c.split(/\s+(?:and|&|\+|with|then)\s+/i)[0]);
+    add(strip(c));
+  }
+  add(strip(title.split(/\s+(?:and|&|\+|with|then)\s+/i)[0]));
+  return out.slice(0, 4);
+}
+
+/**
+ * A photo of the plan's place itself (not its town): its stored photo in the shared places table, else
+ * one found on Wikipedia for any of its likely names, which is then stored for everyone.
+ */
 const ownPhoto = (item: ItineraryItem) => {
   const place = placeOf(item);
-  return cached(`own:${item.title}|${place ?? ''}`, () => wikiImage([item.title, place].filter(Boolean).join(' '), item.title));
+  const town = place?.split(',')[0].trim();
+  return cached(`own2:${item.title}|${place ?? ''}`, async () => {
+    await ensurePlacePhotos();
+    const stored = storedPhotoFor(item.title, item.details.location, getState());
+    if (stored) return { url: stored.url, credit: stored.credit ?? '', link: stored.link ?? '' };
+    const names = nameCandidates(item.title);
+    let photo = null;
+    for (const name of names) if (!photo) photo = await findPlacePhoto(name, town);
+    for (const name of names) if (!photo && name.length >= 6) photo = await findPlacePhoto(name);
+    if (!photo) return null;
+    if (item.category === 'stay' || item.category === 'activity') {
+      void savePlacePhoto(
+        { placeKey: placeKeyOf(item.title, item.details.location), name: item.title.trim(), category: item.category, subtype: item.subtype, location: town },
+        photo,
+      ).catch(() => undefined);
+    }
+    return { url: photo.url, credit: photo.credit ?? '', link: photo.link ?? '' };
+  });
 };
 const townPhoto = (place: string) => cached(`place:${place}`, () => wikiImage(place));
 

@@ -94,6 +94,10 @@ export function findPlacePhoto(name: string, town?: string): Promise<FoundPhoto 
 }
 
 let loaded: Promise<void> | null = null;
+/** Loads the stored place photos once per visit. */
+export function ensurePlacePhotos() {
+  return loadOnce();
+}
 function loadOnce() {
   loaded ??= loadPlacePhotos().catch(() => {
     loaded = null;
