@@ -516,6 +516,26 @@ export async function loadFollows(userId: string) {
   if (ids.length) store.cacheUsers((await fetchProfiles(ids)).map((r) => toUser(r)));
 }
 
+/** Everyone's follows, for follower counts and "followed by" lines on the people page. Empty until follows.sql has run. */
+export async function loadAllFollows() {
+  if (!supabase) return;
+  const edges: { follower: string; followee: string }[] = [];
+  const PAGE = 1000;
+  for (let from = 0; from < 20000; from += PAGE) {
+    const { data, error } = await db()
+      .from('follows')
+      .select('follower_id, followee_id')
+      .order('follower_id')
+      .order('followee_id')
+      .range(from, from + PAGE - 1);
+    if (error) return;
+    const rows = data ?? [];
+    edges.push(...rows.map((r) => ({ follower: r.follower_id as string, followee: r.followee_id as string })));
+    if (rows.length < PAGE) break;
+  }
+  store.cacheAllFollows(edges);
+}
+
 /** Travellers to browse on the people page: everyone with a profile, most recent first. */
 export async function loadAllPeople() {
   if (!supabase) return;

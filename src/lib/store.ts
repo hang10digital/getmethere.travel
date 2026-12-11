@@ -368,6 +368,11 @@ export function cacheFollows(userId: string, followers: string[], following: str
   setState({ ...state, followEdges: withMyFollows(edges, state.currentUserId, state.followingIds ?? []) });
 }
 
+/** Supabase mode: the whole follow graph (people page counts). */
+export function cacheAllFollows(edges: FollowEdge[]) {
+  setState({ ...state, followEdges: withMyFollows(edges, state.currentUserId, state.followingIds ?? []) });
+}
+
 // ---------- Co-planners ----------
 
 /** Adds a co-planner by email. In demo mode, an unknown email creates a placeholder account. */

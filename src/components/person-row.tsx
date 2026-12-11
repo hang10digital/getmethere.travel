@@ -30,7 +30,7 @@ export function PersonRow({ person, note, onError }: { person: User; note?: stri
           </View>
         </Pressable>
       </Link>
-      <FollowButton userId={person.id} onError={onError} />
+      <FollowButton userId={person.id} onError={onError} variant="quiet" />
     </View>
   );
 }
