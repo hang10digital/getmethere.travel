@@ -1,5 +1,5 @@
 import { Link, Redirect } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CityCard, Photo } from '@/components/place-card';
@@ -83,7 +83,7 @@ export default function HomeScreen() {
   const profileGaps = !dreams.length || !home || !styles_.length;
 
   return (
-    <Screen>
+    <Screen wide>
       <ThemedText type="subtitle">
         {greeting()}, {user.name.split(' ')[0]}
       </ThemedText>
@@ -186,7 +186,7 @@ function NextTrip({ trip, today }: { trip: Trip; today: string }) {
   return (
     <Link href={`/trips/${trip.id}`} asChild>
       <Pressable accessibilityLabel={`${trip.title}, ${c.big}`}>
-        <TripCover trip={trip} height={width >= 720 ? 380 : 300}>
+        <TripCover trip={trip} height={width >= 1080 ? 440 : width >= 720 ? 380 : 300}>
           <View style={s.heroText}>
             <ThemedText style={s.kicker}>{c.big.toUpperCase()}</ThemedText>
             <ThemedText style={s.heroTitle}>{trip.title}</ThemedText>
@@ -252,10 +252,12 @@ function Shelf({
   more?: { href: '/trips' | '/cities' | '/'; label: string };
   children: React.ReactNode[];
 }) {
-  const { width } = useWindowDimensions();
-  const cardWidth = Math.min(width >= 720 ? 340 : width * 0.78, 340);
+  // Three cards across on desktop, two on tablets, and on phones one with the next peeking in.
+  const [width, setWidth] = useState(0);
+  const gap = Spacing.three;
+  const cardWidth = width >= 760 ? (width - gap * 2) / 3 : width >= 520 ? (width - gap) / 2 : width * 0.82;
   return (
-    <View style={{ gap: Spacing.two }}>
+    <View style={{ gap: Spacing.two }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View style={s.shelfHead}>
         <View style={{ flexShrink: 1, gap: 2 }}>
           <ThemedText type="smallBold" style={s.shelfTitle}>
@@ -276,7 +278,7 @@ function Shelf({
         ) : null}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.shelf}>
-        {children.map((child, i) => (
+        {width > 0 && children.map((child, i) => (
           <View key={i} style={{ width: cardWidth }}>
             {child}
           </View>
@@ -296,5 +298,5 @@ const s = StyleSheet.create({
   smallTitle: { color: '#ffffff', fontSize: 17, lineHeight: 22, fontWeight: '700' },
   shelfHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: Spacing.three },
   shelfTitle: { fontSize: 18 },
-  shelf: { gap: Spacing.three, paddingRight: Spacing.three },
+  shelf: { gap: Spacing.three },
 });
