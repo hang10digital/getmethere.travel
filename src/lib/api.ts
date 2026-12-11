@@ -436,6 +436,29 @@ export async function savePlacePhoto(p: Omit<PlaceToRemember, 'googlePlaceId'>, 
   });
 }
 
+/**
+ * Admin only: sets, replaces or clears (photo null) a place's stored photo. Unlike savePlacePhoto it
+ * overwrites, and accepts any https photo. Cleared places get a Wikipedia photo looked up again.
+ */
+export async function adminSetPlacePhoto(p: Omit<PlaceToRemember, 'googlePlaceId'>, photo: store.PlacePhoto | null, alsoKey?: string) {
+  if (supabase) {
+    const k = splitKey(p.placeKey);
+    const { error } = await db().rpc('admin_set_place_photo', {
+      p_city_key: k.city_key,
+      p_slug: k.slug,
+      p_name: p.name,
+      p_category: p.category,
+      p_subtype: p.subtype,
+      p_location: p.location ?? null,
+      p_photo_url: photo?.url ?? null,
+      p_photo_credit: photo?.credit ?? null,
+      p_photo_link: photo?.link ?? null,
+    });
+    if (error) throw new Error(/admin_set_place_photo|photo_url/.test(error.message) ? 'Run site-content.sql in Supabase first (after places.sql and place-photos.sql).' : error.message);
+  }
+  for (const key of new Set([p.placeKey, alsoKey ?? p.placeKey])) store.setPlacePhoto(key, photo);
+}
+
 /** Rates a place (1 to 5) with an optional short note, replacing your earlier rating. */
 export async function ratePlace(place: PlaceToRemember, rating: number, note: string) {
   const user = store.selectCurrentUser(storeSnapshot());

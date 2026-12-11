@@ -11,12 +11,12 @@ import type { LoungeReview } from '@/lib/types';
 import { Photo } from './place-card';
 import { ThemedText } from './themed-text';
 
-/** A photo of the lounge if Wikipedia has one, otherwise its airport. */
+/** The lounge's photo: one an admin set, else Wikipedia's, else its airport's. */
 export function useLoungePhoto(lounge: Lounge) {
   const airport = airportByCode(lounge.airport);
   const own = usePlacePhoto(`${lounge.name} ${airport?.city ?? ''}`);
   const fallback = usePlacePhoto(airport?.name ?? '');
-  return own ?? fallback;
+  return lounge.photo ?? own ?? fallback;
 }
 
 /** A lounge as a photo card: name over the photo, airport and terminal, rating and a short note. */

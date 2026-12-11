@@ -1,0 +1,118 @@
+import { Link } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { LoungeEditor } from '@/components/admin-edit';
+import { AdminNav } from '@/components/admin-ui';
+import { Photo } from '@/components/place-card';
+import { ThemedText } from '@/components/themed-text';
+import { Button, Card, Chip, Field, Row, Screen } from '@/components/ui';
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { AIRPORTS, allLoungesWithEdits, type Lounge } from '@/lib/lounges';
+import { contentEdits, useContentVersion } from '@/lib/site-content';
+
+/**
+ * Site content admins can change without a code change. Lounges today; place photos are changed from
+ * each place's own page. Cards, deals and city picks come next.
+ */
+export default function AdminContent() {
+  useContentVersion();
+  const theme = useTheme();
+  const [search, setSearch] = useState('');
+  const [airport, setAirport] = useState<string | null>(null);
+  const [show, setShow] = useState<'all' | 'edited' | 'hidden'>('all');
+  const [editing, setEditing] = useState<Lounge | 'new' | null>(null);
+
+  const all = allLoungesWithEdits(contentEdits('lounge'));
+  const q = search.trim().toLowerCase();
+  const rows = all.filter(
+    ({ lounge, edit }) =>
+      (!airport || lounge.airport === airport) &&
+      (!q || `${lounge.name} ${lounge.terminal} ${lounge.airport}`.toLowerCase().includes(q)) &&
+      (show === 'all' || (show === 'hidden' ? edit?.hidden : !!edit)),
+  );
+  const edited = all.filter((x) => x.edit).length;
+  const hidden = all.filter((x) => x.edit?.hidden).length;
+
+  return (
+    <Screen wide>
+      <AdminNav title="Content" intro="Change what the site shows. Edits go live for everyone as soon as you save." />
+
+      <Card>
+        <ThemedText type="smallBold">Places</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          To change a hotel, sight or restaurant photo, open its page and use ✎ Edit photo at the top. Admins see an Edit button on
+          lounge and place pages.
+        </ThemedText>
+      </Card>
+
+      <View style={styles.head}>
+        <ThemedText type="subtitle" style={{ fontSize: 22 }}>
+          Lounges
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+          {all.length} lounges · {edited} edited{hidden ? ` · ${hidden} hidden` : ''}
+        </ThemedText>
+        <Button label="+ Add a lounge" variant="secondary" onPress={() => setEditing('new')} />
+      </View>
+
+      <Field label="Search" value={search} onChangeText={setSearch} placeholder="Name, terminal or airport" />
+      <Row>
+        <Chip label="All airports" selected={!airport} onPress={() => setAirport(null)} />
+        {AIRPORTS.map((a) => (
+          <Chip key={a.code} label={a.code} selected={airport === a.code} onPress={() => setAirport(airport === a.code ? null : a.code)} />
+        ))}
+      </Row>
+      <Row>
+        {(['all', 'edited', 'hidden'] as const).map((s) => (
+          <Chip key={s} label={s === 'all' ? 'Everything' : s === 'edited' ? 'Edited' : 'Hidden'} selected={show === s} onPress={() => setShow(s)} />
+        ))}
+      </Row>
+
+      <View style={{ gap: Spacing.two }}>
+        {rows.map(({ lounge, edit }) => (
+          <Pressable
+            key={lounge.id}
+            onPress={() => setEditing(lounge)}
+            style={({ pressed }) => [styles.row, { borderColor: theme.backgroundSelected, opacity: pressed ? 0.8 : edit?.hidden ? 0.55 : 1 }]}>
+            <View style={styles.thumb}>
+              <Photo id={lounge.id} url={lounge.photo?.url} icon="🛋️" height={56} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <ThemedText type="smallBold">{lounge.name}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {lounge.airport} · {lounge.terminal}
+              </ThemedText>
+            </View>
+            {edit ? (
+              <ThemedText type="small" style={{ color: edit.hidden ? '#D93F3F' : Accent, fontWeight: '600' }}>
+                {edit.hidden ? 'Hidden' : edit.added ? 'Added' : 'Edited'}
+              </ThemedText>
+            ) : null}
+            {!edit?.hidden ? (
+              <Link href={`/lounges/${lounge.id}`} onPress={(e) => e.stopPropagation()}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  View ›
+                </ThemedText>
+              </Link>
+            ) : null}
+          </Pressable>
+        ))}
+        {rows.length === 0 ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            No lounges match.
+          </ThemedText>
+        ) : null}
+      </View>
+
+      {editing ? <LoungeEditor lounge={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, padding: Spacing.two },
+  thumb: { width: 84, borderRadius: 8, overflow: 'hidden' },
+});

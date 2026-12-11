@@ -211,6 +211,14 @@ export function cachePlacePhotos(photos: Record<string, PlacePhoto>) {
   setState({ ...state, placePhotos: { ...(state.placePhotos ?? {}), ...photos }, placePhotosLoaded: true });
 }
 
+/** Sets or forgets one place's stored photo (an admin's change). */
+export function setPlacePhoto(placeKey: string, photo: PlacePhoto | null) {
+  const next = { ...(state.placePhotos ?? {}) };
+  if (photo) next[placeKey] = photo;
+  else delete next[placeKey];
+  setState({ ...state, placePhotos: next });
+}
+
 export function cachePlaceRow(placeKey: string, row: PlaceRecord | null) {
   setState({ ...state, placeRows: { ...(state.placeRows ?? {}), [placeKey]: row } });
 }
