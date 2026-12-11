@@ -2,6 +2,7 @@ import { Link, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, WideContentWidth, Spacing } from '@/constants/theme';
+import { useIsAdmin } from '@/lib/admin';
 import { setScheme, useScheme } from '@/lib/color-scheme';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
@@ -21,6 +22,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const user = useStore(selectCurrentUser);
   const scheme = useScheme();
+  const isAdmin = useIsAdmin(user?.id);
 
   return (
     <ThemedView type="backgroundElement" style={styles.bar}>
@@ -45,6 +47,18 @@ export function SiteHeader() {
               </Link>
             );
           })}
+          {isAdmin ? (
+            <Link href="/admin" asChild>
+              <Pressable>
+                <ThemedText
+                  type="small"
+                  themeColor={pathname.startsWith('/admin') ? 'text' : 'textSecondary'}
+                  style={pathname.startsWith('/admin') ? styles.active : undefined}>
+                  Admin
+                </ThemedText>
+              </Pressable>
+            </Link>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
