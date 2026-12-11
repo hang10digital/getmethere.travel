@@ -2,6 +2,7 @@ import { Link, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
+import { setScheme, useScheme } from '@/lib/color-scheme';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
 import { ThemedText } from './themed-text';
@@ -16,6 +17,7 @@ const LINKS = [
 export function SiteHeader() {
   const pathname = usePathname();
   const user = useStore(selectCurrentUser);
+  const scheme = useScheme();
 
   return (
     <ThemedView type="backgroundElement" style={styles.bar}>
@@ -40,6 +42,13 @@ export function SiteHeader() {
               </Link>
             );
           })}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            onPress={() => setScheme(scheme === 'dark' ? 'light' : 'dark')}
+            hitSlop={8}>
+            <ThemedText style={styles.toggle}>{scheme === 'dark' ? '☀️' : '🌙'}</ThemedText>
+          </Pressable>
           <Link href={user ? '/account' : '/sign-in'} asChild>
             <Pressable style={styles.account}>
               <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
@@ -69,5 +78,6 @@ const styles = StyleSheet.create({
   brand: { fontSize: 18 },
   links: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
   active: { textDecorationLine: 'underline' },
+  toggle: { fontSize: 18, lineHeight: 22 },
   account: { backgroundColor: Accent, paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: 999 },
 });
