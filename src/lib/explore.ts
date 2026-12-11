@@ -1,6 +1,7 @@
 import { daysBetween } from './dates';
 import { itemTime } from './item-types';
-import { placeInfo, type Continent } from './places';
+import { placeOf, resolvePlace, type Place } from './geo';
+import type { Continent } from './places';
 import type { ItineraryItem, Trip } from './types';
 
 export type LengthBucket = 'weekend' | 'week' | 'long';
@@ -20,7 +21,11 @@ export type TripFacts = {
   from?: string;
   fromCountry?: string;
   fromContinent?: Continent;
+  /** Keys of where the trip starts and everything that place is in (see geo.ts). */
+  fromKeys: string[];
   places: string[];
+  /** Keys of every place the trip goes to, minus its home country when it goes abroad. */
+  placeKeys: string[];
   countries: string[];
   continents: Continent[];
   days?: number;
@@ -37,8 +42,8 @@ export function tripFacts(trip: Trip, items: ItineraryItem[]): TripFacts {
   const sorted = ordered(items);
   const firstLeg = sorted.find((i) => i.category === 'travel' && i.details.from);
   const from = firstLeg?.details.from?.trim();
-  const fromInfo = from ? placeInfo(from) : {};
-  const fromCountry = fromInfo.country;
+  const fromPlace = placeOf(from);
+  const fromCountry = fromPlace?.country;
 
   // Where the trip goes: every destination and location, minus the home city it starts and ends in.
   const places: string[] = [];
@@ -46,12 +51,14 @@ export function tripFacts(trip: Trip, items: ItineraryItem[]): TripFacts {
     const p = (i.category === 'travel' ? i.details.to : i.details.location)?.trim();
     if (p && p !== from && !places.includes(p)) places.push(p);
   }
-  const infos = places.map(placeInfo);
+  const infos = places.map((p) => placeOf(p) ?? ({ keys: [] } as Partial<Place> & { keys: string[] }));
   // Leave out the home country, unless the whole trip is at home (e.g. Chicago to New York).
   const abroad = infos.some((i) => i.country && i.country !== fromCountry);
   const visited = abroad ? infos.filter((i) => i.country !== fromCountry) : infos;
   const countries = [...new Set(visited.map((i) => i.country).filter((c): c is string => !!c))];
   const continents = [...new Set(visited.map((i) => i.continent).filter((c): c is Continent => !!c))];
+  const homeKeys = abroad && fromPlace ? new Set(fromPlace.keys.filter((k) => k.startsWith('n:') || k.startsWith('k:'))) : new Set<string>();
+  const placeKeys = [...new Set(infos.flatMap((i) => i.keys))].filter((k) => !homeKeys.has(k) || continents.some((c) => k === `k:${c}`));
 
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate).length : undefined;
   const length: LengthBucket | undefined = days === undefined ? undefined : days <= 4 ? 'weekend' : days <= 9 ? 'week' : 'long';
@@ -77,7 +84,7 @@ export function tripFacts(trip: Trip, items: ItineraryItem[]): TripFacts {
     .join(' ')
     .toLowerCase();
 
-  return { from, fromCountry, fromContinent: fromInfo.continent, places, countries, continents, days, length, month, styles: [...styles], text };
+  return { from, fromCountry, fromContinent: fromPlace?.continent, fromKeys: fromPlace?.keys ?? [], places, placeKeys, countries, continents, days, length, month, styles: [...styles], text };
 }
 
 export type Filters = {
@@ -92,29 +99,46 @@ export type Filters = {
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-/** "San Diego" matches trips leaving San Diego; "United States" or "North America" matches any trip starting there. */
-export function matchesFrom(f: TripFacts, from: string): boolean {
-  const q = norm(from.split(',')[0]);
-  if (!q) return true;
-  return [f.from, f.fromCountry, f.fromContinent].some((v) => v && norm(v).startsWith(q));
+/** Filters worked out once per search, so each trip is a cheap check. */
+export type Query = { filters: Filters; from?: Place; fromText: string; to?: Place; toText: string; toWords: string[] };
+
+export function compile(filters: Filters): Query {
+  const fromText = norm(filters.from);
+  const toText = norm(filters.to);
+  return {
+    filters,
+    from: resolvePlace(filters.from),
+    fromText,
+    to: resolvePlace(filters.to),
+    toText,
+    toWords: toText.split(/[\s,]+/).filter(Boolean),
+  };
 }
 
-export function matches(f: TripFacts, filters: Filters): boolean {
-  const words = norm(filters.to).split(/[\s,]+/).filter(Boolean);
+/** "SAN", "San Diego", "California", "United States" or "North America" each match a trip leaving San Diego. */
+export function matchesFrom(f: TripFacts, q: Pick<Query, 'from' | 'fromText'>): boolean {
+  if (!q.fromText) return true;
+  if (q.from) return f.fromKeys.includes(q.from.key);
+  // Not a place we know: compare the words.
+  return [f.from, f.fromCountry, f.fromContinent].some((v) => v && norm(v).startsWith(q.fromText.split(',')[0].trim()));
+}
+
+/** A place ("Bavaria", "MUC", "Asia") matches trips that go there; anything else ("food", "Bondi") searches the trip's words. */
+function matchesTo(f: TripFacts, q: Query): boolean {
+  if (!q.toText) return true;
   const text = norm(f.text);
-  if (words.some((w) => !text.includes(w))) return false;
-  if (!matchesFrom(f, filters.from)) return false;
+  if (q.to) return f.placeKeys.includes(q.to.key) || text.includes(norm(q.to.name));
+  return q.toWords.every((w) => text.includes(w));
+}
+
+export function matches(f: TripFacts, q: Query): boolean {
+  const { filters } = q;
+  if (!matchesTo(f, q)) return false;
+  if (!matchesFrom(f, q)) return false;
   if (filters.length && f.length !== filters.length) return false;
   if (filters.month && f.month !== filters.month) return false;
   if (filters.style && !f.styles.includes(filters.style)) return false;
   return true;
-}
-
-/** Places to suggest as someone types: cities, countries and continents, most common first. */
-export function suggest(options: string[], typed: string, limit = 6): string[] {
-  const q = norm(typed);
-  if (!q) return [];
-  return options.filter((o) => norm(o).startsWith(q) && norm(o) !== q).slice(0, limit);
 }
 
 /** The options that actually occur in a set of trips, most common first. */

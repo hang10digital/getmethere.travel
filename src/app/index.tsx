@@ -2,7 +2,7 @@ import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ExploreTabs, Group, Pill, ResultCount } from '@/components/explore-ui';
+import { ExploreTabs, Group, ResultCount } from '@/components/explore-ui';
 import { cityHref } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
@@ -14,8 +14,8 @@ import { copyTrip, PlanLimitError, toggleLike } from '@/lib/api';
 import { searchCities } from '@/lib/discover';
 import {
   LENGTHS,
+  compile,
   matches,
-  matchesFrom,
   MONTH_ORDER,
   optionsFrom,
   STYLES,
@@ -23,7 +23,7 @@ import {
   type Filters,
   type TripFacts,
 } from '@/lib/explore';
-import { placeInfo } from '@/lib/places';
+import { resolvePlace } from '@/lib/geo';
 import { selectCurrentUser, selectLiked, selectPublicTrips, selectUser, useStore, type State } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 
@@ -55,20 +55,20 @@ export default function TripsExploreScreen() {
     () => new Map(trips.map((t) => [t.id, tripFacts(t, items.filter((i) => i.tripId === t.id))])),
     [trips, items],
   );
+
+  // Places that have trips rank first in suggestions.
+  const fromKnown = useMemo(() => new Set([...facts.values()].flatMap((f) => f.fromKeys)), [facts]);
+  const toKnown = useMemo(() => new Set([...facts.values()].flatMap((f) => f.placeKeys)), [facts]);
+  const toExtra = useMemo(() => [...cities.map((c) => c.name), ...optionsFrom([...facts.values()].flatMap((f) => f.places))], [cities, facts]);
+  const home = user?.homeCity?.trim() || user?.homeAirport?.trim();
+  const homeHint = useMemo(() => {
+    const p = home ? resolvePlace(home) : undefined;
+    return home ? [{ label: p?.label ?? home, detail: 'Home' }] : [];
+  }, [home]);
   // Links from before Cities had its own page.
   if (params.view === 'places') return <Redirect href="/cities" />;
 
   const all = [...facts.values()];
-  const fromOptions = [
-    ...optionsFrom(all.map((f) => f.from).filter((f) => f && !/^[A-Z]{3}$/.test(f))),
-    ...optionsFrom(all.map((f) => f.fromCountry)),
-    ...optionsFrom(all.map((f) => f.fromContinent)),
-  ];
-  const toOptions = [
-    ...cities.map((c) => c.name),
-    ...optionsFrom(all.flatMap((f) => f.countries)),
-    ...optionsFrom(all.flatMap((f) => f.continents)),
-  ];
   const more = {
     month: MONTH_ORDER.filter((m) => all.some((f) => f.month === m)),
     style: STYLES.filter((st) => all.some((f) => f.styles.includes(st))),
@@ -84,14 +84,17 @@ export default function TripsExploreScreen() {
           : // Popular: trips an admin featured come first.
             Number(!!b.featured) - Number(!!a.featured),
     );
-  let shown = sorted(trips.filter((t) => matches(facts.get(t.id)!, filters)));
+  const query = compile(filters);
+  let shown = sorted(trips.filter((t) => matches(facts.get(t.id)!, query)));
 
-  // Nothing leaves from that exact city yet: widen to its country (San Diego → United States).
+  // Nothing leaves from that exact place yet: widen to its country (San Diego → United States).
   let widened: string | undefined;
-  if (!shown.length && filters.from.trim()) {
-    const country = placeInfo(filters.from).country;
-    if (country && country.toLowerCase() !== filters.from.trim().toLowerCase()) {
-      const wider = trips.filter((t) => matches(facts.get(t.id)!, { ...filters, from: '' }) && matchesFrom(facts.get(t.id)!, country));
+  if (!shown.length && query.from && query.from.kind !== 'country' && query.from.kind !== 'continent' && query.from.country) {
+    const country = query.from.country;
+    const countryKey = query.from.keys.find((k) => k.startsWith('n:'));
+    if (countryKey) {
+      const rest = compile({ ...filters, from: '' });
+      const wider = trips.filter((t) => matches(facts.get(t.id)!, rest) && facts.get(t.id)!.fromKeys.includes(countryKey));
       if (wider.length) {
         shown = sorted(wider);
         widened = country;
@@ -104,7 +107,6 @@ export default function TripsExploreScreen() {
   const moreCount = (['length', 'month', 'style'] as const).filter((k) => filters[k]).length;
   const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim();
   const city = searchCities(cities, filters.to)[0];
-  const home = user?.homeCity?.trim();
 
   return (
     <Screen wide>
@@ -117,21 +119,19 @@ export default function TripsExploreScreen() {
             value={filters.from}
             onChange={(from) => setFilters((f) => ({ ...f, from }))}
             placeholder="Anywhere"
-            options={fromOptions}
+            known={fromKnown}
+            idle={homeHint}
           />
           <PlaceField
             label="To"
             value={filters.to}
             onChange={(to) => setFilters((f) => ({ ...f, to }))}
             placeholder="City, country, continent or anything"
-            options={toOptions}
+            continents
+            known={toKnown}
+            extra={toExtra}
           />
         </View>
-        {home && !filters.from && (
-          <View style={styles.row}>
-            <Pill label={`From ${home}`} selected={false} onPress={() => setFilters((f) => ({ ...f, from: home }))} />
-          </View>
-        )}
       </View>
 
       <View style={{ gap: Spacing.three }}>
@@ -174,7 +174,7 @@ export default function TripsExploreScreen() {
           <ResultCount count={shown.length} noun={['trip', 'trips']} onClear={anyFilter ? () => setFilters(EMPTY) : undefined} />
           {widened && (
             <ThemedText type="small" themeColor="textSecondary">
-              No trips leave from {filters.from.trim()} yet, so these start elsewhere in {widened}.
+              No trips leave from {query.from?.name ?? filters.from.trim()} yet, so these start elsewhere in {widened}.
             </ThemedText>
           )}
           {city && (
@@ -200,7 +200,6 @@ export default function TripsExploreScreen() {
 
 const styles = StyleSheet.create({
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  row: { flexDirection: 'row', gap: Spacing.two },
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
   sorts: { flexDirection: 'row', gap: Spacing.three },
 });
