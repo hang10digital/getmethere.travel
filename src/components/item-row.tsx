@@ -33,11 +33,16 @@ function detailRows(item: ItineraryItem): [string, string][] {
     rows.push(
       ['Where', d.location],
       ['Check in', when(item.day, item.time)],
-      ['Check out', d.endDay ? formatDay(d.endDay) : ''],
+      ['Check out', d.endDay ? when(d.endDay, d.endTime) : ''],
       ['Nights', nights > 0 ? String(nights) : ''],
     );
   } else {
-    rows.push(['Where', d.location], ['When', when(item.day, item.time)], ['Until', d.endDay ? formatDay(d.endDay) : '']);
+    const multiDay = !!d.endDay && d.endDay !== item.day;
+    rows.push(
+      ['Where', d.location],
+      [multiDay || d.endTime ? 'Starts' : 'When', when(item.day, item.time)],
+      ['Ends', multiDay ? when(d.endDay, d.endTime) : (d.endTime ?? '')],
+    );
   }
   rows.push(['Confirmation #', d.confirmation]);
   return rows.filter((r): r is [string, string] => !!r[1]);

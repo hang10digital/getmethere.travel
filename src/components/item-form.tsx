@@ -95,6 +95,18 @@ export function ItemForm({
     if (endDay && !day) return setError('Add a start date too.');
     if (time && !TIME.test(time)) return setError('Times look like 09:30.');
     if (endTime && !TIME.test(endTime)) return setError('Times look like 09:30.');
+    // If there's an end, it must come after the start. Times are local at each end, as on a ticket.
+    if (endTime && !day) return setError('Add a start date too.');
+    if (day && endTime && time && (endDay || day) === day && endTime <= time) {
+      return setError(
+        category === 'travel'
+          ? 'It arrives before it leaves. If it lands the next day, set the arrival date.'
+          : category === 'stay'
+            ? 'Check-out is before check-in.'
+            : 'It ends before it starts. If it runs past midnight, set the end date.',
+      );
+    }
+    if (category === 'stay' && day && endDay && endDay === day) return setError('Check-out needs to be at least the next day.');
 
     const sub = subtypeOf(category, subtype);
     let name = title.trim();
@@ -122,7 +134,7 @@ export function ItemForm({
           airline: subtype === 'flight' ? clean(airline) : undefined,
           flightNumber: subtype === 'flight' ? clean(flightNumber.toUpperCase()) : undefined,
           endDay: endDay || undefined,
-          endTime: category === 'travel' ? endTime || undefined : undefined,
+          endTime: endTime || undefined,
           confirmation: clean(confirmation),
           notes: clean(notes),
           photoUrl: photoUrl || undefined,
@@ -201,7 +213,7 @@ export function ItemForm({
                 <DateField label="Departs" value={time} onChange={setTime} mode="time" />
               </Row>
               <Row>
-                <DateField label="Arrives (if another day)" value={endDay} onChange={setEndDay} />
+                <DateField label="Arrival date (if another day)" value={endDay} onChange={setEndDay} />
                 <DateField label="Arrives" value={endTime} onChange={setEndTime} mode="time" />
               </Row>
               {subtype === 'flight' && airline ? (
@@ -231,17 +243,28 @@ export function ItemForm({
           )}
 
           {category === 'stay' && (
-            <Row>
-              <DateField label="Check in" value={day} onChange={setDay} />
-              <DateField label="Check out" value={endDay} onChange={setEndDay} />
-            </Row>
+            <>
+              <Row>
+                <DateField label="Check in" value={day} onChange={setDay} />
+                <DateField label="Check-in time (optional)" value={time} onChange={setTime} mode="time" />
+              </Row>
+              <Row>
+                <DateField label="Check out" value={endDay} onChange={setEndDay} />
+                <DateField label="Check-out time (optional)" value={endTime} onChange={setEndTime} mode="time" />
+              </Row>
+            </>
           )}
           {(category === 'activity' || category === 'other') && (
-            <Row>
-              <DateField label="Date" value={day} onChange={setDay} />
-              <DateField label="Time" value={time} onChange={setTime} mode="time" />
-              {category === 'other' && <DateField label="Until (optional)" value={endDay} onChange={setEndDay} />}
-            </Row>
+            <>
+              <Row>
+                <DateField label="Date" value={day} onChange={setDay} />
+                <DateField label="Starts" value={time} onChange={setTime} mode="time" />
+              </Row>
+              <Row>
+                <DateField label="End date (if another day)" value={endDay} onChange={setEndDay} />
+                <DateField label="Ends (optional)" value={endTime} onChange={setEndTime} mode="time" />
+              </Row>
+            </>
           )}
 
           <Row>

@@ -5,7 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-
 
 import { Accent, AccentTint, coverGradient, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { itemFacts, itemWhen, type StayMarker } from '@/lib/essentials';
+import { itemFacts, itemWhen, type SpanMarker } from '@/lib/essentials';
 import { subtypeOf } from '@/lib/item-types';
 import { useItemPhoto } from '@/lib/place-photos';
 import type { ItineraryItem } from '@/lib/types';
@@ -16,12 +16,12 @@ import { ThemedText } from './themed-text';
 export type ItineraryView = 'day' | 'photos' | 'calendar' | 'map' | 'cards' | 'list';
 
 const VIEWS: { value: ItineraryView; label: string }[] = [
-  { value: 'day', label: '📅 Day by day' },
   { value: 'photos', label: '▦ Photos' },
-  { value: 'calendar', label: '🗓️ Calendar' },
-  { value: 'map', label: '🗺️ Map' },
+  { value: 'day', label: '📅 Day by day' },
   { value: 'cards', label: '☰ Cards' },
   { value: 'list', label: '≡ List' },
+  { value: 'calendar', label: '🗓️ Calendar' },
+  { value: 'map', label: '🗺️ Map' },
 ];
 
 // v2: everyone starts again on Photos, the new default.
@@ -217,20 +217,39 @@ export function PhotoDay({ items, onOpen }: { items: ItineraryItem[]; onOpen: (i
   );
 }
 
-/** A multi-night stay on the days after check-in: "Night 2 of 4" in the evening, "Check out" in the morning. */
-export function StayMarkerRow({ marker, onPress }: { marker: StayMarker; onPress: () => void }) {
-  const theme = useTheme();
+/** The text for an item on a later day of its span, e.g. "🌙 Night 2 of 4" or "🛬 Arrives 10:00". */
+function markerText(marker: SpanMarker): [string, string] {
   const { item } = marker;
-  const label = marker.kind === 'night' ? `🌙 Night ${marker.night} of ${marker.total}` : '🧳 Check out';
+  const d = item.details;
+  const at = d.endTime ? ` ${d.endTime}` : '';
+  const route = [d.from, d.to].filter(Boolean).join(' → ');
+  switch (marker.kind) {
+    case 'night':
+      return [`🌙 Night ${marker.night} of ${marker.total}`, [item.title, d.location].filter(Boolean).join(' · ')];
+    case 'checkout':
+      return [`🧳 Check out${at}`, [item.title, d.location].filter(Boolean).join(' · ')];
+    case 'arrive':
+      return [`${item.subtype === 'flight' ? '🛬' : '📍'} Arrives${at}`, [route || item.title, [d.airline, d.flightNumber].filter(Boolean).join(' ')].filter(Boolean).join(' · ')];
+    case 'continues':
+      return [`↻ Day ${marker.dayNo} of ${marker.total}`, [item.title, d.location].filter(Boolean).join(' · ')];
+    case 'ends':
+      return [d.endTime ? `⏱ Ends${at}` : '⏱ Last day', [item.title, d.location].filter(Boolean).join(' · ')];
+  }
+}
+
+/** An item on a later day of its span: a stay's nights and check-out, an overnight arrival, a multi-day event. */
+export function SpanMarkerRow({ marker, onPress }: { marker: SpanMarker; onPress: () => void }) {
+  const theme = useTheme();
+  const [label, detail] = markerText(marker);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${item.title}`}
+      accessibilityLabel={`${label}, ${detail}`}
       style={[styles.marker, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText type="smallBold">{label}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flex: 1 }}>
-        {[item.title, item.details.location].filter(Boolean).join(' · ')}
+        {detail}
       </ThemedText>
     </Pressable>
   );

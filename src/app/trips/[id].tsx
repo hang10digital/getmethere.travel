@@ -5,7 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { CalendarView } from '@/components/calendar-view';
 import { ItemForm } from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
-import { CompactRow, ItemSheet, PhotoDay, StayMarkerRow, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
+import { CompactRow, ItemSheet, PhotoDay, SpanMarkerRow, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { isTripOngoing, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
@@ -27,7 +27,7 @@ import {
   updateTrip,
   watchTrip,
 } from '@/lib/api';
-import { type StayMarker, stayMarkers } from '@/lib/essentials';
+import { type SpanMarker, spanMarkers } from '@/lib/essentials';
 import { itemTime, tripPlaces } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
 import { pickAndUploadPhoto } from '@/lib/photos';
@@ -194,8 +194,8 @@ export default function TripScreen() {
     setOpenId(null);
     setSheetId(null);
   };
-  const markerRows = (markers: StayMarker[]) =>
-    markers.map((m) => <StayMarkerRow key={`${m.kind}-${m.item.id}`} marker={m} onPress={() => setSheetId(m.item.id)} />);
+  const markerRows = (markers: SpanMarker[]) =>
+    markers.map((m) => <SpanMarkerRow key={`${m.kind}-${m.item.id}`} marker={m} onPress={() => setSheetId(m.item.id)} />);
 
   const titleValue = titleDraft ?? trip.title;
   const saveTitle = () =>
@@ -241,6 +241,13 @@ export default function TripScreen() {
                 {coverBusy ? 'Uploading...' : trip.coverUrl ? '📷 Change cover' : '📷 Add a cover photo'}
               </ThemedText>
             </Pressable>
+          ) : !editable ? (
+            // Someone else's trip: a quiet way to start your own from it.
+            <Pressable onPress={onCopy} style={styles.pill} accessibilityRole="button" accessibilityLabel="Copy this trip to my trips">
+              <ThemedText type="small" style={styles.pillText}>
+                ⧉ Copy to my trips
+              </ThemedText>
+            </Pressable>
           ) : (
             <View />
           )}
@@ -276,29 +283,30 @@ export default function TripScreen() {
         </ThemedText>
       </View>
 
-      <View style={styles.planners}>
-        {editable ? (
-          <Pressable onPress={() => setSharing(true)} style={styles.plannersLeft} accessibilityRole="button">
-            <PlannerAvatars people={people} online={online} />
-            <ThemedText type="small" themeColor="textSecondary">
-              {people.length > 1 ? `${people.length} planning` : 'Just you so far'}
-              {online.length ? ` · ${online.join(', ')} here now` : ''}
-            </ThemedText>
-          </Pressable>
-        ) : (
-          <View />
-        )}
-        {editable ? (
-          <Pressable onPress={() => setSharing(true)} style={styles.shareButton} accessibilityRole="button">
-            <ThemedText type="smallBold" style={{ color: Accent }}>
-              👥 Invite & share
-            </ThemedText>
-          </Pressable>
-        ) : null}
-      </View>
+      {editable ? (
+        <View style={styles.planners}>
+          {editable ? (
+            <Pressable onPress={() => setSharing(true)} style={styles.plannersLeft} accessibilityRole="button">
+              <PlannerAvatars people={people} online={online} />
+              <ThemedText type="small" themeColor="textSecondary">
+                {people.length > 1 ? `${people.length} planning` : 'Just you so far'}
+                {online.length ? ` · ${online.join(', ')} here now` : ''}
+              </ThemedText>
+            </Pressable>
+          ) : (
+            <View />
+          )}
+          {editable ? (
+            <Pressable onPress={() => setSharing(true)} style={styles.shareButton} accessibilityRole="button">
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                👥 Invite & share
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
       {editable && <ShareSheet trip={trip} people={people} online={online} visible={sharing} onClose={() => setSharing(false)} />}
 
-      {!editable && <Button label="Copy to my trips" onPress={onCopy} />}
       <ErrorText message={error} />
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
@@ -352,8 +360,11 @@ export default function TripScreen() {
           )}
           {days.map((day, index) => {
             const dayItems = shown.filter((i) => i.day === day).sort(byTime);
-            // Multi-night stays show up on every night, and on the morning you check out.
-            const { checkouts, nights } = filter === 'all' || filter === 'stay' ? stayMarkers(items, day) : { checkouts: [], nights: [] };
+            // Items that span days show up on every day they cover: stays each night and at check-out,
+            // overnight travel on arrival, multi-day events each day until they end.
+            const spans = spanMarkers(shown, day);
+            const checkouts = spans.morning;
+            const nights = spans.evening;
             const empty = dayItems.length === 0 && checkouts.length === 0 && nights.length === 0;
             if (filter !== 'all' && empty) return null;
             return (
