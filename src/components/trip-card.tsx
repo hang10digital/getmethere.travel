@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { Children } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -32,7 +32,15 @@ export function TripCard({ trip, actions, note }: { trip: Trip; actions?: React.
       </Link>
       <View style={styles.meta}>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {note ?? `by ${owner?.name ?? 'someone'} · ${trip.copies} copies`}
+          {note ?? (
+            <>
+              by{' '}
+              <ThemedText type="small" themeColor="text" onPress={() => router.push(`/people/${trip.ownerId}`)}>
+                {owner?.name ?? 'someone'}
+              </ThemedText>
+              {` · ${trip.copies} copies`}
+            </>
+          )}
         </ThemedText>
         {actions ? <View style={styles.actions}>{actions}</View> : null}
       </View>

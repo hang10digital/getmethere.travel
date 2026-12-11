@@ -5,6 +5,7 @@ import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { setScheme, useScheme } from '@/lib/color-scheme';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
+import { Avatar } from './avatar';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
@@ -50,11 +51,18 @@ export function SiteHeader() {
             <ThemedText style={styles.toggle}>{scheme === 'dark' ? '☀️' : '🌙'}</ThemedText>
           </Pressable>
           <Link href={user ? '/account' : '/sign-in'} asChild>
-            <Pressable style={styles.account}>
-              <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
-                {user ? user.name.split(' ')[0] : 'Sign in'}
-              </ThemedText>
-            </Pressable>
+            {user ? (
+              <Pressable style={styles.me} accessibilityLabel="Your profile">
+                <Avatar user={user} size={28} />
+                <ThemedText type="smallBold">{user.name.split(' ')[0]}</ThemedText>
+              </Pressable>
+            ) : (
+              <Pressable style={styles.account}>
+                <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
+                  Sign in
+                </ThemedText>
+              </Pressable>
+            )}
           </Link>
         </View>
       </View>
@@ -79,5 +87,6 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
   active: { textDecorationLine: 'underline' },
   toggle: { fontSize: 18, lineHeight: 22 },
+  me: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   account: { backgroundColor: Accent, paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: 999 },
 });

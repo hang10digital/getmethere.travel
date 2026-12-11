@@ -6,7 +6,7 @@
 import * as store from './store';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
-import type { Category, ItemDetails, ItineraryItem, PlanId, Trip, User, Visibility } from './types';
+import type { Category, ItemDetails, ItineraryItem, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
 
 export { PlanLimitError } from './store';
 
@@ -14,7 +14,22 @@ export const mode: 'supabase' | 'demo' = isSupabaseConfigured ? 'supabase' : 'de
 
 // ---------- Row mapping ----------
 
-type ProfileRow = { id: string; name: string; home_city: string | null; plan: PlanId };
+type ProfileRow = {
+  id: string;
+  name: string;
+  home_city: string | null;
+  plan: PlanId;
+  avatar_url?: string | null;
+  bio?: string | null;
+  home_airport?: string | null;
+  travel_styles?: string[] | null;
+  dream_destinations?: string[] | null;
+  countries_visited?: string[] | null;
+};
+/** What trip cards need about an owner. */
+const PROFILE_BASIC = 'id, name, home_city, plan, avatar_url';
+/** Everything a profile page shows (needs profile-details.sql). */
+const PROFILE_FULL = `${PROFILE_BASIC}, bio, home_airport, travel_styles, dream_destinations, countries_visited`;
 type TripRow = {
   id: string;
   owner_id: string;
@@ -44,15 +59,32 @@ type ItemRow = {
 };
 const ITEM_SELECT = 'id, trip_id, category, subtype, day, sort_time, title, details, created_by';
 
-const TRIP_SELECT = '*, trip_members(user_id), owner:profiles!trips_owner_id_fkey(id, name, home_city, plan)';
+const TRIP_SELECT = `*, trip_members(user_id), owner:profiles!trips_owner_id_fkey(${PROFILE_BASIC})`;
 
+/** Fields missing from the row (not selected) stay undefined, so the cache keeps what it already had. */
 const toUser = (p: ProfileRow, email = ''): User => ({
   id: p.id,
   name: p.name || 'Traveller',
   email,
   homeCity: p.home_city ?? undefined,
   plan: p.plan,
+  avatarUrl: p.avatar_url === undefined ? undefined : (p.avatar_url ?? ''),
+  bio: p.bio === undefined ? undefined : (p.bio ?? ''),
+  homeAirport: p.home_airport === undefined ? undefined : (p.home_airport ?? ''),
+  travelStyles: p.travel_styles ?? undefined,
+  dreamDestinations: p.dream_destinations ?? undefined,
+  countriesVisited: p.countries_visited ?? undefined,
 });
+
+/** Reads a profile, falling back to the basic columns if profile-details.sql hasn't been run yet. */
+async function fetchProfiles(ids: string[]): Promise<ProfileRow[]> {
+  if (!ids.length) return [];
+  const full = await db().from('profiles').select(PROFILE_FULL).in('id', ids);
+  if (!full.error) return (full.data ?? []) as ProfileRow[];
+  const basic = await db().from('profiles').select(PROFILE_BASIC).in('id', ids);
+  fail(basic.error);
+  return (basic.data ?? []) as ProfileRow[];
+}
 
 const toTrip = (r: TripRow): Trip => ({
   id: r.id,
@@ -107,8 +139,8 @@ export function startSession(): () => void {
   if (!supabase) return () => {};
   const load = async (userId: string | null, email: string) => {
     if (!userId) return store.cacheSession(null);
-    const [{ data: profile }, { data: likes }] = await Promise.all([
-      db().from('profiles').select('id, name, home_city, plan').eq('id', userId).single<ProfileRow>(),
+    const [profile, { data: likes }] = await Promise.all([
+      fetchProfiles([userId]).then((rows) => rows[0]).catch(() => undefined),
       db().from('trip_likes').select('trip_id').eq('user_id', userId),
     ]);
     // If the profile row is missing (for example the migrations haven't run), still treat them as signed in.
@@ -156,18 +188,46 @@ export async function signOut() {
   store.cacheSession(null);
 }
 
-export async function updateProfile(patch: { name?: string; homeCity?: string }) {
-  if (!supabase) return;
+export async function updateProfile(patch: ProfilePatch) {
+  if (!supabase) return store.updateProfile(patch);
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) throw new Error('Sign in first.');
+  const blank = (v: string | undefined) => (v === undefined ? undefined : v.trim() || null);
   const { data, error } = await db()
     .from('profiles')
-    .update({ name: patch.name, home_city: patch.homeCity })
+    .update({
+      name: patch.name?.trim(),
+      home_city: blank(patch.homeCity),
+      avatar_url: blank(patch.avatarUrl),
+      bio: blank(patch.bio),
+      home_airport: blank(patch.homeAirport),
+      travel_styles: patch.travelStyles,
+      dream_destinations: patch.dreamDestinations,
+      countries_visited: patch.countriesVisited,
+    })
     .eq('id', user.id)
-    .select('id, name, home_city, plan')
+    .select(PROFILE_FULL)
     .single<ProfileRow>();
+  if (error && /column|schema cache/i.test(error.message)) {
+    throw new Error('Profiles need a database update first: run profile-details.sql in the Supabase SQL Editor.');
+  }
   fail(error);
   if (data) store.cacheUsers([toUser(data, user.email)]);
+}
+
+/** Loads someone's profile and their public trips (all their trips, if it's you). Returns false if not found. */
+export async function loadProfile(userId: string): Promise<boolean> {
+  if (!supabase) return !!store.selectUser(userId)(storeSnapshot());
+  const me = store.selectCurrentUser(storeSnapshot());
+  const [rows, trips] = await Promise.all([
+    fetchProfiles([userId]),
+    db().from('trips').select(TRIP_SELECT).eq('owner_id', userId).eq('visibility', 'public').order('created_at', { ascending: false }),
+  ]);
+  fail(trips.error);
+  if (!rows[0]) return false;
+  store.cacheUsers([toUser(rows[0], me?.id === userId ? me.email : '')]);
+  cacheTripRows((trips.data ?? []) as TripRow[]);
+  return true;
 }
 
 /** Plan changes will come from Stripe. Until then only demo mode can switch plans. */
@@ -212,6 +272,15 @@ export async function loadMyTrips() {
   cacheTripRows((data ?? []) as TripRow[]);
 }
 
+/** Loads the itineraries of trips already in the cache (e.g. to work out where your trips went). */
+export async function loadItemsFor(tripIds: string[]) {
+  if (!supabase || !tripIds.length) return;
+  const { data, error } = await db().from('itinerary_items').select(ITEM_SELECT).in('trip_id', tripIds);
+  fail(error);
+  const all = ((data ?? []) as ItemRow[]).map(toItem);
+  for (const id of tripIds) store.cacheTripItems(id, all.filter((i) => i.tripId === id));
+}
+
 /** Loads a trip, its itinerary and its planners. Returns false if it doesn't exist or isn't visible. */
 export async function loadTrip(id: string): Promise<boolean> {
   if (!supabase) return !!store.selectTrip(id)(storeSnapshot());
@@ -222,7 +291,7 @@ export async function loadTrip(id: string): Promise<boolean> {
   const [{ data: items }, { data: people }] = await Promise.all([
     db().from('itinerary_items').select(ITEM_SELECT).eq('trip_id', id),
     memberIds.length
-      ? db().from('profiles').select('id, name, home_city, plan').in('id', memberIds)
+      ? db().from('profiles').select(PROFILE_BASIC).in('id', memberIds)
       : Promise.resolve({ data: [] as ProfileRow[] }),
   ]);
   store.cacheTripItems(id, ((items ?? []) as ItemRow[]).map(toItem));
