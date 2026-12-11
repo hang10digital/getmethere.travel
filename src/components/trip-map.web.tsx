@@ -38,7 +38,7 @@ function arc(a: LatLng, b: LatLng, steps = 32): [number, number][] {
 
 /**
  * A bird's-eye map of the trip: each place in order, joined by route lines, zoomed to fit.
- * Web only for now (Leaflet with CARTO's free basemap; place names via the free Open-Meteo geocoder).
+ * Web only for now (Leaflet with OpenStreetMap tiles; place names via the free Open-Meteo geocoder).
  */
 export function TripMap({ items, onOpen }: { items: ItineraryItem[]; onOpen: (item: ItineraryItem) => void }) {
   const scheme = useScheme();
@@ -87,11 +87,12 @@ export function TripMap({ items, onOpen }: { items: ItineraryItem[]; onOpen: (it
       const L = (mod as unknown as { default?: typeof Leaflet }).default ?? (mod as unknown as typeof Leaflet);
       if (cancelled) return;
       map = L.map(el, { scrollWheelZoom: false, worldCopyJump: true, attributionControl: true });
-      const style = scheme === 'dark' ? 'dark_all' : 'light_all';
-      L.tileLayer(`https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png`, {
-        maxZoom: 18,
-        subdomains: 'abcd',
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      // OpenStreetMap's own tiles: free and keyless for light use, with attribution. Dimmed in dark mode.
+      // Swap for a keyed provider before launch (their usage policy doesn't allow heavy traffic).
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        className: scheme === 'dark' ? 'gmt-tiles-dark' : '',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map);
 
       const list = placed.list;
@@ -137,6 +138,7 @@ export function TripMap({ items, onOpen }: { items: ItineraryItem[]; onOpen: (it
   return (
     <View style={{ gap: Spacing.two }}>
       <View style={styles.frame}>
+        {createElement('style', null, '.gmt-tiles-dark{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}')}
         {createElement('div', { ref: holder, style: { width: '100%', height: '100%' } })}
         {!placed ? (
           <View style={styles.loading} pointerEvents="none">
