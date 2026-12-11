@@ -394,22 +394,31 @@ export function setPlan(plan: PlanId) {
 
 // ---------- Trips ----------
 
-/** How many public trips Explore loads, most liked first. */
-const PUBLIC_TRIPS_LIMIT = 500;
+/** Public trips per request, most liked first (Supabase returns at most 1,000 rows at a time). */
+const PUBLIC_TRIPS_PAGE = 500;
+/** A ceiling so Explore stays quick; Explore filters in the browser, so it needs every trip it shows. */
+const PUBLIC_TRIPS_MAX = 5000;
 /** Trips per itinerary request; keeps each response under Supabase's 1,000-row cap. */
 const ITEMS_CHUNK = 30;
 
+/** Loads every public trip (a page of 500 at a time) and their itineraries, for Explore. */
 export async function loadPublicTrips() {
   if (!supabase) return;
-  const { data, error } = await db()
-    .from('trips')
-    .select(TRIP_SELECT)
-    .eq('visibility', 'public')
-    .order('like_count', { ascending: false })
-    .limit(PUBLIC_TRIPS_LIMIT);
-  fail(error);
-  const rows = (data ?? []) as TripRow[];
-  cacheTripRows(rows);
+  const rows: TripRow[] = [];
+  for (let from = 0; from < PUBLIC_TRIPS_MAX; from += PUBLIC_TRIPS_PAGE) {
+    const { data, error } = await db()
+      .from('trips')
+      .select(TRIP_SELECT)
+      .eq('visibility', 'public')
+      .order('like_count', { ascending: false })
+      .order('id')
+      .range(from, from + PUBLIC_TRIPS_PAGE - 1);
+    fail(error);
+    const page = (data ?? []) as TripRow[];
+    rows.push(...page);
+    cacheTripRows(page);
+    if (page.length < PUBLIC_TRIPS_PAGE) break;
+  }
   // The explorer filters on where trips go and what's in them, so it needs their itineraries too.
   await loadItemsFor(rows.map((r) => r.id));
 }

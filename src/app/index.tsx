@@ -2,7 +2,7 @@ import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ExploreTabs, Group, ResultCount } from '@/components/explore-ui';
+import { ExploreTabs, Group, ResultCount, ShowMore, usePaging } from '@/components/explore-ui';
 import { cityHref } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
@@ -65,8 +65,6 @@ export default function TripsExploreScreen() {
     const p = home ? resolvePlace(home) : undefined;
     return home ? [{ label: p?.label ?? home, detail: 'Home' }] : [];
   }, [home]);
-  // Links from before Cities had its own page.
-  if (params.view === 'places') return <Redirect href="/cities" />;
 
   const all = [...facts.values()];
   const more = {
@@ -107,6 +105,10 @@ export default function TripsExploreScreen() {
   const moreCount = (['length', 'month', 'style'] as const).filter((k) => filters[k]).length;
   const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim();
   const city = searchCities(cities, filters.to)[0];
+  const paged = usePaging(shown, JSON.stringify([filters, sort]));
+
+  // Links from before Cities had its own page.
+  if (params.view === 'places') return <Redirect href="/cities" />;
 
   return (
     <Screen wide>
@@ -190,10 +192,11 @@ export default function TripsExploreScreen() {
         <ThemedText themeColor="textSecondary">No trips match yet. Try a wider place, like a country or continent.</ThemedText>
       )}
       <TripGrid wide>
-        {shown.map((trip) => (
+        {paged.page.map((trip) => (
           <PublicTrip key={trip.id} trip={trip} facts={facts.get(trip.id)!} />
         ))}
       </TripGrid>
+      <ShowMore shown={paged.shown} total={paged.total} noun="trips" onPress={paged.more} />
     </Screen>
   );
 }
