@@ -8,17 +8,20 @@
  */
 import { useRef, useSyncExternalStore } from 'react';
 
-import { DEMO_FOLLOWS, DEMO_ITEMS, DEMO_TRIPS, DEMO_USERS } from './demo-data';
+import { DEMO_FOLLOWS, DEMO_FRIENDSHIPS, DEMO_ITEMS, DEMO_TRIPS, DEMO_USERS } from './demo-data';
 import { SAMPLE_LOUNGE_REVIEWS } from './sample-lounge-reviews';
 import { tripDates } from './item-types';
 import { canCreateTrip } from './plans';
 import { isSupabaseConfigured } from './supabase';
-import type { ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
+import type { ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Rsvp, Trip, TripMember, TripRole, User, Visibility } from './types';
+import { isPlannerOf, membersOf } from './group';
 import type { Wallet } from './wallet';
 import { thingId, type Heart, type HeartKind, type ThingStats } from './hearts';
 import { placeKeyOf } from './discover';
 
 export type FollowEdge = { follower: string; followee: string };
+/** A travel friend request (pending) or friendship (accepted). `from` asked `to`. */
+export type Friendship = { from: string; to: string; status: 'pending' | 'accepted' };
 
 export type State = {
   users: User[];
@@ -49,6 +52,10 @@ export type State = {
   hearts?: (Heart & { userId: string })[];
   /** Hearts, trips and ratings totals from the database (Supabase mode), by thingId(kind, key). */
   thingStats?: Record<string, ThingStats>;
+  /** Travel friends and requests. Supabase mode: only the signed-in person's. */
+  friendships?: Friendship[];
+  /** Demo mode only: email invites waiting for someone to sign up with that address. */
+  emailInvites?: { code: string; email: string; from: string; tripId?: string; role: TripRole }[];
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
   invites?: Record<string, string>;
   /** False until we know whether someone is signed in (Supabase mode loads the session async). */
@@ -85,7 +92,7 @@ function demoLoungeReviews(): Record<string, LoungeReview[]> {
 function initialState(): State {
   if (isSupabaseConfigured) return { users: [], trips: [], items: [], currentUserId: null, likedTripIds: [], authReady: false };
   const trips = DEMO_TRIPS.map((t) => withDates(t, DEMO_ITEMS));
-  return { users: DEMO_USERS, trips, items: DEMO_ITEMS, currentUserId: null, likedTripIds: [], followEdges: DEMO_FOLLOWS, loungeReviews: demoLoungeReviews(), authReady: true };
+  return { users: DEMO_USERS, trips, items: DEMO_ITEMS, currentUserId: null, likedTripIds: [], followEdges: DEMO_FOLLOWS, friendships: DEMO_FRIENDSHIPS, loungeReviews: demoLoungeReviews(), authReady: true };
 }
 
 function load(): State {
@@ -95,7 +102,7 @@ function load(): State {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as State;
-        return { ...saved, loungeReviews: saved.loungeReviews ?? demoLoungeReviews(), authReady: true };
+        return { ...saved, friendships: saved.friendships ?? DEMO_FRIENDSHIPS, loungeReviews: saved.loungeReviews ?? demoLoungeReviews(), authReady: true };
       }
     }
   } catch {
@@ -153,6 +160,7 @@ export function signIn(name: string, email: string): User {
   if (!user) {
     user = { id: newId('u'), name: name.trim() || normalized.split('@')[0], email: normalized, plan: 'free' };
     setState({ ...state, users: [...state.users, user], currentUserId: user.id });
+    claimEmailInvites();
   } else {
     const id = user.id;
     const followingIds = (state.followEdges ?? []).filter((e) => e.follower === id).map((e) => e.followee);
@@ -329,8 +337,9 @@ function withMyFollows(edges: FollowEdge[], me: string | null, followingIds: str
   return [...edges.filter((e) => e.follower !== me), ...followingIds.map((followee) => ({ follower: me, followee }))];
 }
 
+/** Owner or a planner (viewers on the trip can only look). */
 export function canEditTrip(trip: Trip, userId: string | null) {
-  return !!userId && (trip.ownerId === userId || trip.memberIds.includes(userId));
+  return isPlannerOf(trip, userId);
 }
 
 // ---------- Trips ----------
@@ -347,7 +356,9 @@ function requireUser(): User {
   return user;
 }
 
-export function createTrip(input: { title: string; visibility: Visibility; coverEmoji?: string }): Trip {
+export type NewTrip = { title: string; visibility: Visibility; coverEmoji?: string; coverUrl?: string; destination?: string };
+
+export function createTrip(input: NewTrip): Trip {
   const user = requireUser();
   if (!canCreateTrip(user.plan, selectOwnedTripCount(state))) throw new PlanLimitError();
   const trip: Trip = {
@@ -355,8 +366,11 @@ export function createTrip(input: { title: string; visibility: Visibility; cover
     ownerId: user.id,
     title: input.title.trim(),
     coverEmoji: input.coverEmoji ?? '✈️',
+    coverUrl: input.coverUrl || undefined,
+    destination: input.destination?.trim() || undefined,
     visibility: input.visibility,
     memberIds: [],
+    members: [],
     startDate: null,
     endDate: null,
     likes: 0,
@@ -388,6 +402,7 @@ export function copyTrip(sourceId: string): Trip {
     title: `${source.title} (my copy)`,
     visibility: 'private',
     memberIds: [],
+    members: [],
     copiedFromId: source.id,
     likes: 0,
     copies: 0,
@@ -437,8 +452,36 @@ export function cacheAllFollows(edges: FollowEdge[]) {
 
 // ---------- Co-planners ----------
 
-/** Adds a co-planner by email. In demo mode, an unknown email creates a placeholder account. */
-export function inviteMember(tripId: string, email: string): User {
+function withMember(t: Trip, m: TripMember): Trip {
+  if (t.ownerId === m.userId) return t;
+  const members = membersOf(t);
+  if (members.some((x) => x.userId === m.userId)) return t;
+  return { ...t, memberIds: [...t.memberIds, m.userId], members: [...members, m] };
+}
+
+function changeMember(tripId: string, userId: string, patch: Partial<TripMember>) {
+  setState({
+    ...state,
+    trips: state.trips.map((t) =>
+      t.id === tripId ? { ...t, members: membersOf(t).map((m) => (m.userId === userId ? { ...m, ...patch } : m)) } : t,
+    ),
+  });
+}
+
+/** Demo mode: adds people (by id) to a trip as invited, with the given role. */
+export function addPeople(tripId: string, userIds: string[], role: TripRole = 'planner') {
+  const me = requireUser();
+  setState({
+    ...state,
+    trips: state.trips.map((t) =>
+      t.id === tripId ? userIds.reduce((acc, id) => withMember(acc, { userId: id, role, rsvp: 'invited', invitedBy: me.id }), t) : t,
+    ),
+  });
+}
+
+/** Adds someone by email as invited. In demo mode, an unknown email creates a placeholder account. */
+export function inviteMember(tripId: string, email: string, role: TripRole = 'planner'): User {
+  const me = requireUser();
   const normalized = email.trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(normalized)) throw new Error('Enter a valid email address.');
   let users = state.users;
@@ -447,14 +490,19 @@ export function inviteMember(tripId: string, email: string): User {
     member = { id: newId('u'), name: normalized.split('@')[0], email: normalized, plan: 'free' };
     users = [...users, member];
   }
-  const memberId = member.id;
-  const trips = state.trips.map((t) =>
-    t.id === tripId && t.ownerId !== memberId && !t.memberIds.includes(memberId)
-      ? { ...t, memberIds: [...t.memberIds, memberId] }
-      : t,
-  );
-  setState({ ...state, users, trips });
+  const m: TripMember = { userId: member.id, role, rsvp: 'invited', invitedBy: me.id };
+  setState({ ...state, users, trips: state.trips.map((t) => (t.id === tripId ? withMember(t, m) : t)) });
   return member;
+}
+
+/** Demo mode: your answer to a trip invite. */
+export function setRsvp(tripId: string, rsvp: Rsvp) {
+  changeMember(tripId, requireUser().id, { rsvp });
+}
+
+/** Demo mode: make someone a planner or a viewer. */
+export function setMemberRole(tripId: string, userId: string, role: TripRole) {
+  changeMember(tripId, userId, { role });
 }
 
 /** Demo mode: the trip's invite code, creating one (or a fresh one) if needed. */
@@ -471,16 +519,20 @@ export function tripIdForInvite(code: string): string | null {
   return entry ? entry[0] : null;
 }
 
-/** Demo mode: join the trip behind an invite code as a co-planner. */
+/** Demo mode: join the trip behind an invite code as a planner who is going (or say yes, if already invited). */
 export function joinTrip(code: string): string {
   const user = requireUser();
   const tripId = tripIdForInvite(code);
   if (!tripId) throw new Error('This invite link is no longer valid. Ask for a new one.');
   setState({
     ...state,
-    trips: state.trips.map((t) =>
-      t.id === tripId && t.ownerId !== user.id && !t.memberIds.includes(user.id) ? { ...t, memberIds: [...t.memberIds, user.id] } : t,
-    ),
+    trips: state.trips.map((t) => {
+      if (t.id !== tripId) return t;
+      if (t.memberIds.includes(user.id)) {
+        return { ...t, members: membersOf(t).map((m) => (m.userId === user.id ? { ...m, rsvp: 'going' as Rsvp } : m)) };
+      }
+      return withMember(t, { userId: user.id, role: 'planner', rsvp: 'going' });
+    }),
   });
   return tripId;
 }
@@ -488,8 +540,151 @@ export function joinTrip(code: string): string {
 export function removeMember(tripId: string, userId: string) {
   setState({
     ...state,
-    trips: state.trips.map((t) => (t.id === tripId ? { ...t, memberIds: t.memberIds.filter((m) => m !== userId) } : t)),
+    trips: state.trips.map((t) =>
+      t.id === tripId
+        ? { ...t, memberIds: t.memberIds.filter((m) => m !== userId), members: membersOf(t).filter((m) => m.userId !== userId) }
+        : t,
+    ),
   });
+}
+
+// ---------- Travel friends ----------
+
+const NO_FRIENDSHIPS: Friendship[] = [];
+export const selectFriendships = (s: State) => s.friendships ?? NO_FRIENDSHIPS;
+
+/** Your travel friends, requests sent to you, and requests you've sent, as user ids. */
+export function friendLists(friendships: Friendship[], me: string | null) {
+  const friends: string[] = [];
+  const incoming: string[] = [];
+  const outgoing: string[] = [];
+  if (!me) return { friends, incoming, outgoing };
+  for (const f of friendships) {
+    if (f.from !== me && f.to !== me) continue;
+    const other = f.from === me ? f.to : f.from;
+    if (f.status === 'accepted') friends.push(other);
+    else if (f.to === me) incoming.push(other);
+    else outgoing.push(other);
+  }
+  return { friends: [...new Set(friends)], incoming, outgoing };
+}
+
+/** Where you stand with someone: friends, they asked you, you asked them, or nothing yet. */
+export function friendStatus(friendships: Friendship[], me: string | null, other: string): 'friends' | 'incoming' | 'outgoing' | 'none' {
+  const f = friendships.find((x) => (x.from === me && x.to === other) || (x.from === other && x.to === me));
+  if (!f) return 'none';
+  if (f.status === 'accepted') return 'friends';
+  return f.to === me ? 'incoming' : 'outgoing';
+}
+
+export function cacheFriendships(list: Friendship[]) {
+  setState({ ...state, friendships: list });
+}
+
+/** Demo mode: ask someone to be travel friends (or accept, if they already asked). */
+export function requestFriend(other: string): 'pending' | 'accepted' {
+  const me = requireUser().id;
+  const list = state.friendships ?? [];
+  const theirs = list.find((f) => f.from === other && f.to === me);
+  if (theirs) {
+    setState({ ...state, friendships: list.map((f) => (f === theirs ? { ...f, status: 'accepted' } : f)) });
+    return 'accepted';
+  }
+  const mine = list.find((f) => f.from === me && f.to === other);
+  if (mine) return mine.status;
+  setState({ ...state, friendships: [...list, { from: me, to: other, status: 'pending' }] });
+  return 'pending';
+}
+
+/** Demo mode: accept or decline someone's request. */
+export function respondFriend(other: string, accept: boolean) {
+  const me = requireUser().id;
+  const list = state.friendships ?? [];
+  setState({
+    ...state,
+    friendships: accept
+      ? list.map((f) => (f.from === other && f.to === me ? { ...f, status: 'accepted' as const } : f))
+      : list.filter((f) => !(f.from === other && f.to === me && f.status === 'pending')),
+  });
+}
+
+/** Demo mode: unfriend, cancel a request you sent, or make friends straight away (an accepted invite). */
+export function removeFriend(other: string) {
+  const me = requireUser().id;
+  setState({
+    ...state,
+    friendships: (state.friendships ?? []).filter((f) => !((f.from === me && f.to === other) || (f.from === other && f.to === me))),
+  });
+}
+export function befriend(a: string, b: string) {
+  if (a === b) return;
+  const list = (state.friendships ?? []).filter((f) => !((f.from === a && f.to === b) || (f.from === b && f.to === a)));
+  setState({ ...state, friendships: [...list, { from: a, to: b, status: 'accepted' }] });
+}
+
+/** Demo mode: invite someone by email, optionally to a trip. Mirrors invite_by_email() in travel-friends.sql. */
+export function inviteByEmail(email: string, tripId?: string, role: TripRole = 'planner'): { status: 'existing' | 'invited'; code?: string } {
+  const me = requireUser();
+  const addr = email.trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(addr)) throw new Error('Enter a valid email address.');
+  if (addr === me.email) throw new Error("That's your own email.");
+  const someone = state.users.find((u) => u.email === addr);
+  if (someone) {
+    requestFriend(someone.id);
+    if (tripId) addPeople(tripId, [someone.id], role);
+    return { status: 'existing' };
+  }
+  const list = state.emailInvites ?? [];
+  const found = list.find((i) => i.email === addr && i.from === me.id && i.tripId === tripId);
+  if (found) return { status: 'invited', code: found.code };
+  const code = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+  setState({ ...state, emailInvites: [...list, { code, email: addr, from: me.id, tripId, role }] });
+  return { status: 'invited', code };
+}
+
+/** Demo mode: your personal travel friend link code. */
+export function friendLinkCode(reset = false): string {
+  const me = requireUser();
+  const list = state.emailInvites ?? [];
+  const mine = list.find((i) => i.from === me.id && !i.email && !i.tripId);
+  if (mine && !reset) return mine.code;
+  const code = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+  setState({ ...state, emailInvites: [...list.filter((i) => i !== mine), { code, email: '', from: me.id, role: 'planner' }] });
+  return code;
+}
+
+export function friendInviteFor(code: string) {
+  return (state.emailInvites ?? []).find((i) => i.code === code) ?? null;
+}
+
+/** Demo mode: accept an invite link: become friends with whoever sent it and join their trip. */
+export function acceptFriendInvite(code: string): string | null {
+  const me = requireUser();
+  const inv = friendInviteFor(code);
+  if (!inv) throw new Error('This invite is no longer valid. Ask for a new one.');
+  if (inv.from === me.id) return inv.tripId ?? null;
+  befriend(inv.from, me.id);
+  if (inv.tripId) {
+    const m: TripMember = { userId: me.id, role: inv.role, rsvp: 'going', invitedBy: inv.from };
+    setState({ ...state, trips: state.trips.map((t) => (t.id === inv.tripId ? withMember(t, m) : t)) });
+  }
+  if (inv.email) setState({ ...state, emailInvites: (state.emailInvites ?? []).filter((i) => i.code !== code) });
+  return inv.tripId ?? null;
+}
+
+/** Demo mode: invites sent to the signed-in person's email connect them on sign-up. */
+export function claimEmailInvites() {
+  const me = selectCurrentUser(state);
+  if (!me) return;
+  const mine = (state.emailInvites ?? []).filter((i) => i.email && i.email === me.email);
+  for (const inv of mine) {
+    befriend(inv.from, me.id);
+    if (inv.tripId) {
+      const m: TripMember = { userId: me.id, role: inv.role, rsvp: 'invited', invitedBy: inv.from };
+      setState({ ...state, trips: state.trips.map((t) => (t.id === inv.tripId ? withMember(t, m) : t)) });
+    }
+  }
+  if (mine.length) setState({ ...state, emailInvites: (state.emailInvites ?? []).filter((i) => !mine.includes(i)) });
 }
 
 // ---------- Itinerary ----------

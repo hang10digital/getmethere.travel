@@ -95,7 +95,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
               ))}
             </View>
             <ThemedText type="small" themeColor="textSecondary">
-              {friends.length} {friends.length === 1 ? 'friend' : 'friends'} ·{' '}
+              Follow each other ·{' '}
               {friends
                 .slice(0, 2)
                 .map((f) => f.name.split(' ')[0])

@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Accent, WideContentWidth, Spacing } from '@/constants/theme';
 import { useIsAdmin } from '@/lib/admin';
 import { setScheme, useScheme } from '@/lib/color-scheme';
-import { selectCurrentUser, useStore } from '@/lib/store';
+import { memberOf } from '@/lib/group';
+import { friendLists, selectCurrentUser, selectFriendships, selectMyTrips, useStore } from '@/lib/store';
 
 import { Avatar } from './avatar';
 import { EXPLORE_PATHS } from './explore-ui';
@@ -24,6 +25,13 @@ export function SiteHeader() {
   const user = useStore(selectCurrentUser);
   const scheme = useScheme();
   const isAdmin = useIsAdmin(user?.id);
+  // Small counts for things waiting on you: travel friend requests and trip invites.
+  const friendships = useStore(selectFriendships);
+  const myTrips = useStore(selectMyTrips);
+  const waiting: Record<string, number> = {
+    '/people': friendLists(friendships, user?.id ?? null).incoming.length,
+    '/trips': user ? myTrips.filter((t) => memberOf(t, user.id)?.rsvp === 'invited').length : 0,
+  };
 
   return (
     <ThemedView type="backgroundElement" style={styles.bar}>
@@ -40,10 +48,15 @@ export function SiteHeader() {
             const active = l.href === '/' ? pathname === '/' || pathname.startsWith('/places') || EXPLORE_PATHS.some((p) => pathname.startsWith(p)) : pathname.startsWith(l.href);
             return (
               <Link key={l.href} href={l.href} asChild>
-                <Pressable>
+                <Pressable style={styles.linkWrap}>
                   <ThemedText type="small" themeColor={active ? 'text' : 'textSecondary'} style={active ? styles.active : undefined}>
                     {l.label}
                   </ThemedText>
+                  {waiting[l.href] ? (
+                    <View style={styles.badge} accessibilityLabel={`${waiting[l.href]} waiting`}>
+                      <ThemedText style={styles.badgeText}>{waiting[l.href]}</ThemedText>
+                    </View>
+                  ) : null}
                 </Pressable>
               </Link>
             );
@@ -88,6 +101,9 @@ export function SiteHeader() {
 }
 
 const styles = StyleSheet.create({
+  linkWrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  badge: { minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#ffffff', fontSize: 10, lineHeight: 12, fontWeight: '800' },
   bar: { width: '100%', alignItems: 'center' },
   inner: {
     width: '100%',

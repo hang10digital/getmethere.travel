@@ -2,53 +2,60 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AccentTint, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { getInviteCode, inviteMember, removeMember, updateTrip } from '@/lib/api';
+import { addTripPeople, getInviteCode, inviteByEmail, removeMember, requestFriend, setMemberRole, setRsvp, updateTrip } from '@/lib/api';
+import { groupSummary, isPlannerOf, memberOf, membersOf, ROLE_LABEL, RSVP_CHOICES, RSVP_LABEL, sortMembers } from '@/lib/group';
+import { openInviteEmail } from '@/lib/invite-email';
 import { canNativeShare, copyText, nativeShare, siteUrl } from '@/lib/share';
-import { selectCurrentUser, useStore } from '@/lib/store';
+import { friendLists, selectCurrentUser, selectFriendships, useStore } from '@/lib/store';
 import type { Trip, User, Visibility } from '@/lib/types';
 
+import { Avatar } from './avatar';
+import { PeoplePicker } from './people-picker';
 import { ThemedText } from './themed-text';
-import { Button, Chip, ErrorText, Field, Row } from './ui';
+import { Button, Chip, ErrorText, Row } from './ui';
 
 const VISIBILITY: { value: Visibility; label: string; hint: string }[] = [
-  { value: 'private', label: 'Private', hint: 'Only the people planning it can see it.' },
+  { value: 'private', label: 'Private', hint: 'Only the people on this trip can see it.' },
   { value: 'unlisted', label: 'Link only', hint: 'Anyone with the view link can look, but not edit.' },
   { value: 'public', label: 'Public', hint: 'Shown on Explore for anyone to see and copy.' },
 ];
 
-/** Initial-letter avatars for the people planning a trip. Green ring = has the trip open right now. */
-export function PlannerAvatars({ people, online, size = 30 }: { people: User[]; online: string[]; size?: number }) {
+/** Overlapping profile photos of the people on a trip. Green ring = has the trip open right now. */
+export function PlannerAvatars({ people, online, size = 30, max = 8 }: { people: User[]; online: string[]; size?: number; max?: number }) {
   const theme = useTheme();
+  const shown = people.slice(0, max);
+  const more = people.length - shown.length;
   return (
     <View style={styles.avatars}>
-      {people.map((p, i) => {
+      {shown.map((p, i) => {
         const here = online.includes(p.name.split(' ')[0]);
         return (
           <View
             key={p.id}
             accessibilityLabel={`${p.name}${here ? ', here now' : ''}`}
-            style={[
-              styles.avatar,
-              {
-                width: size,
-                height: size,
-                borderRadius: size / 2,
-                marginLeft: i === 0 ? 0 : -8,
-                borderColor: here ? '#22C55E' : theme.background,
-                backgroundColor: ['#0E9F8B', '#F08A5D', '#4F7CAC', '#9B6FCF', '#E9B949'][i % 5],
-              },
-            ]}>
-            <ThemedText style={[styles.avatarText, { fontSize: size * 0.42 }]}>{p.name.slice(0, 1).toUpperCase()}</ThemedText>
+            style={[styles.avatar, { borderRadius: size, marginLeft: i === 0 ? 0 : -size * 0.28, borderColor: here ? '#22C55E' : theme.background }]}>
+            <Avatar user={p} size={size} />
           </View>
         );
       })}
+      {more > 0 ? (
+        <View style={[styles.avatar, styles.more, { width: size + 4, height: size + 4, borderRadius: size, marginLeft: -size * 0.28, borderColor: theme.background, backgroundColor: theme.backgroundSelected }]}>
+          <ThemedText type="small" style={{ fontSize: size * 0.36, fontWeight: '700' }}>
+            +{more}
+          </ThemedText>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-/** Everything about sharing a trip: invite co-planners by link or email, see who's planning, and the view link. */
+/**
+ * Everyone on a trip and how to bring more people in: who's going (with RSVPs and what each person can
+ * do), adding travel friends, travellers or emails, the invite link, and who else can see the trip.
+ * Viewers see the list and their own RSVP; planners can add people; the owner changes roles and sharing.
+ */
 export function ShareSheet({
   trip,
   people,
@@ -64,21 +71,31 @@ export function ShareSheet({
 }) {
   const theme = useTheme();
   const user = useStore(selectCurrentUser);
+  const friendships = useStore(selectFriendships);
   const isOwner = user?.id === trip.ownerId;
+  const planner = isPlannerOf(trip, user?.id);
+  const me = memberOf(trip, user?.id);
   const [code, setCode] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const [email, setEmail] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [emails, setEmails] = useState<string[]>([]);
+  const [toEmail, setToEmail] = useState<{ emails: string[]; code: string } | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!visible || code) return;
+    if (!visible || code || !planner) return;
     getInviteCode(trip.id)
       .then(setCode)
       .catch((e: Error) => setError(e.message));
-  }, [visible, code, trip.id]);
+  }, [visible, code, trip.id, planner]);
 
   const inviteUrl = code ? siteUrl(`/join/${code}`) : '';
   const viewUrl = siteUrl(`/trips/${trip.id}`);
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const members = sortMembers(membersOf(trip));
+  const owner = byId.get(trip.ownerId);
 
   const copy = async (what: 'invite' | 'view', url: string) => {
     const ok = await copyText(url);
@@ -92,10 +109,22 @@ export function ShareSheet({
     action().catch((e: Error) => setError(e.message));
   };
 
-  const invite = () =>
+  const addPeople = () =>
     run(async () => {
-      await inviteMember(trip.id, email);
-      setEmail('');
+      setBusy(true);
+      try {
+        const friends = friendLists(friendships, user?.id ?? null).friends;
+        await addTripPeople(trip.id, picked);
+        await Promise.all(picked.filter((id) => !friends.includes(id)).map((id) => requestFriend(id).catch(() => undefined)));
+        const results = await Promise.all(emails.map((e) => inviteByEmail(e, trip.id)));
+        const invited = results.filter((r) => r.status === 'invited' && r.code);
+        if (invited.length) setToEmail({ emails: invited.map((r) => r.email), code: invited[0].code! });
+        setPicked([]);
+        setEmails([]);
+        setAdding(false);
+      } finally {
+        setBusy(false);
+      }
     });
 
   return (
@@ -104,9 +133,14 @@ export function ShareSheet({
       <View style={styles.wrap} pointerEvents="box-none">
         <ScrollView style={[styles.sheet, { backgroundColor: theme.background }]} contentContainerStyle={styles.content}>
           <View style={styles.header}>
-            <ThemedText type="subtitle" style={{ fontSize: 24 }}>
-              Plan together
-            </ThemedText>
+            <View style={{ gap: 2 }}>
+              <ThemedText type="subtitle" style={{ fontSize: 24 }}>
+                Who&apos;s going
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {groupSummary(trip)}
+              </ThemedText>
+            </View>
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close">
               <ThemedText themeColor="textSecondary" style={{ fontSize: 22 }}>
                 ✕
@@ -114,57 +148,45 @@ export function ShareSheet({
             </Pressable>
           </View>
 
-          <View style={[styles.box, { backgroundColor: AccentTint }]}>
-            <ThemedText type="smallBold" style={{ color: '#0B5D52' }}>
-              Invite link
-            </ThemedText>
-            <ThemedText type="small" style={{ color: '#0B5D52' }}>
-              Text or email this link. Anyone who opens it can join and add to the trip.
-            </ThemedText>
-            <ThemedText type="small" selectable numberOfLines={1} style={styles.link}>
-              {inviteUrl || 'Making a link...'}
-            </ThemedText>
-            <Row>
-              <Button label={copied === 'invite' ? 'Copied!' : 'Copy invite link'} disabled={!code} onPress={() => copy('invite', inviteUrl)} />
-              {canNativeShare() && code ? (
-                <Button
-                  label="Share..."
-                  variant="secondary"
-                  onPress={() => nativeShare(trip.title, `Help me plan "${trip.title}" on Getmethere:`, inviteUrl)}
-                />
-              ) : null}
-            </Row>
-            <Pressable
-              onPress={() => run(async () => setCode(await getInviteCode(trip.id, true)))}
-              hitSlop={6}
-              style={{ alignSelf: 'flex-start' }}>
-              <ThemedText type="small" style={{ color: '#0B5D52', textDecorationLine: 'underline' }}>
-                Make a new link (the old one stops working)
+          {me && me.rsvp !== 'going' ? (
+            <View style={[styles.box, { backgroundColor: AccentTint }]}>
+              <ThemedText type="smallBold" style={{ color: '#0B5D52' }}>
+                {me.rsvp === 'invited' ? 'Are you coming?' : `You said ${RSVP_LABEL[me.rsvp].toLowerCase()}`}
               </ThemedText>
-            </Pressable>
-          </View>
+              <Row>
+                {RSVP_CHOICES.map((c) => (
+                  <Chip key={c.value} label={c.label} selected={me.rsvp === c.value} onPress={() => run(() => setRsvp(trip.id, c.value))} />
+                ))}
+              </Row>
+            </View>
+          ) : null}
 
-          <View style={{ gap: Spacing.two }}>
-            <ThemedText type="smallBold">Who&apos;s planning</ThemedText>
-            {people.map((p) => {
-              const here = online.includes(p.name.split(' ')[0]);
+          <View style={{ gap: Spacing.one }}>
+            {owner ? <PersonLine person={owner} online={online} self={owner.id === user?.id} line="Organiser · Going" /> : null}
+            {members.map((m) => {
+              const p = byId.get(m.userId);
+              if (!p) return null;
               const self = p.id === user?.id;
               return (
-                <View key={p.id} style={styles.person}>
-                  <PlannerAvatars people={[p]} online={online} size={34} />
-                  <View style={{ flex: 1 }}>
-                    <ThemedText type="small">
-                      {p.name}
-                      {self ? ' (you)' : ''}
-                    </ThemedText>
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {p.id === trip.ownerId ? 'Owner' : 'Co-planner'}
-                      {here ? ' · here now' : ''}
-                    </ThemedText>
-                  </View>
-                  {p.id !== trip.ownerId && (isOwner || self) ? (
-                    <Pressable
-                      hitSlop={8}
+                <PersonLine
+                  key={p.id}
+                  person={p}
+                  online={online}
+                  self={self}
+                  line={`${ROLE_LABEL[m.role]} · ${RSVP_LABEL[m.rsvp]}`}
+                  faded={m.rsvp === 'no'}>
+                  {isOwner ? (
+                    <TextAction
+                      label={m.role === 'planner' ? 'Make viewer' : 'Make planner'}
+                      onPress={() => run(() => setMemberRole(trip.id, p.id, m.role === 'planner' ? 'viewer' : 'planner'))}
+                    />
+                  ) : null}
+                  {self && m.rsvp === 'going' ? (
+                    <TextAction label="Change answer" onPress={() => run(() => setRsvp(trip.id, 'maybe'))} />
+                  ) : null}
+                  {isOwner || self ? (
+                    <TextAction
+                      label={self ? 'Leave' : 'Remove'}
                       onPress={() =>
                         run(async () => {
                           await removeMember(trip.id, p.id);
@@ -173,44 +195,81 @@ export function ShareSheet({
                             router.replace('/trips');
                           }
                         })
-                      }>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {self ? 'Leave trip' : 'Remove'}
-                      </ThemedText>
-                    </Pressable>
+                      }
+                    />
                   ) : null}
-                </View>
+                </PersonLine>
               );
             })}
-            {isOwner && (
-              <Row>
-                <Field
-                  label="Or add someone who already has an account"
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="their email"
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  onSubmitEditing={invite}
-                />
-                <Button label="Add" variant="secondary" onPress={invite} />
-              </Row>
-            )}
           </View>
+
+          {toEmail && user ? (
+            <View style={[styles.box, { backgroundColor: AccentTint }]}>
+              <ThemedText type="small" style={{ color: '#0B5D52' }}>
+                {toEmail.emails.join(', ')} {toEmail.emails.length === 1 ? "isn't" : "aren't"} on Getmethere yet. Send them the invite: when
+                they sign up they&apos;re added to this trip and become your travel friends.
+              </ThemedText>
+              <Row>
+                <Button label="Email the invite" onPress={() => openInviteEmail({ to: toEmail.emails, fromName: user.name, code: toEmail.code, tripTitle: trip.title })} />
+                <Button
+                  label={copied === 'invite' ? 'Copied!' : 'Copy their link'}
+                  variant="secondary"
+                  onPress={() => copy('invite', siteUrl(`/invite/${toEmail.code}`))}
+                />
+              </Row>
+            </View>
+          ) : null}
+
+          {planner ? (
+            adding ? (
+              <View style={{ gap: Spacing.three, zIndex: 20 }}>
+                <ThemedText type="smallBold">Add people</ThemedText>
+                <PeoplePicker selected={picked} onChange={setPicked} emails={emails} onEmailsChange={setEmails} exclude={[trip.ownerId, ...trip.memberIds]} />
+                <Row>
+                  <Button
+                    label={busy ? 'Adding...' : `Add ${picked.length + emails.length || ''}`.trim()}
+                    disabled={busy || !(picked.length + emails.length)}
+                    onPress={addPeople}
+                  />
+                  <Button label="Cancel" variant="secondary" onPress={() => setAdding(false)} />
+                </Row>
+              </View>
+            ) : (
+              <Pressable onPress={() => setAdding(true)} hitSlop={6} style={{ alignSelf: 'flex-start' }} accessibilityRole="button">
+                <ThemedText type="smallBold" style={{ color: Accent }}>
+                  + Add travel friends or invite by email
+                </ThemedText>
+              </Pressable>
+            )
+          ) : null}
+
+          {planner ? (
+            <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText type="smallBold">Invite link</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                For a group chat: anyone who opens it can join as a planner.
+              </ThemedText>
+              <ThemedText type="small" selectable numberOfLines={1} style={[styles.link, { backgroundColor: theme.background, color: theme.text }]}>
+                {inviteUrl || 'Making a link...'}
+              </ThemedText>
+              <Row style={{ alignItems: 'center' }}>
+                <Button label={copied === 'invite' ? 'Copied!' : 'Copy invite link'} disabled={!code} onPress={() => copy('invite', inviteUrl)} />
+                {canNativeShare() && code ? (
+                  <Button label="Share..." variant="secondary" onPress={() => nativeShare(trip.title, `Help me plan "${trip.title}" on Getmethere:`, inviteUrl)} />
+                ) : null}
+                <TextAction label="New link" onPress={() => run(async () => setCode(await getInviteCode(trip.id, true)))} />
+              </Row>
+            </View>
+          ) : null}
 
           <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} />
 
           <View style={{ gap: Spacing.two }}>
-            <ThemedText type="smallBold">Show it to others (view only)</ThemedText>
+            <ThemedText type="smallBold">Who else can see it</ThemedText>
             {isOwner ? (
               <Row>
                 {VISIBILITY.map((v) => (
-                  <Chip
-                    key={v.value}
-                    label={v.label}
-                    selected={trip.visibility === v.value}
-                    onPress={() => run(() => updateTrip(trip.id, { visibility: v.value }))}
-                  />
+                  <Chip key={v.value} label={v.label} selected={trip.visibility === v.value} onPress={() => run(() => updateTrip(trip.id, { visibility: v.value }))} />
                 ))}
               </Row>
             ) : null}
@@ -218,7 +277,9 @@ export function ShareSheet({
               {VISIBILITY.find((v) => v.value === trip.visibility)?.hint}
             </ThemedText>
             {trip.visibility !== 'private' ? (
-              <Button label={copied === 'view' ? 'Copied!' : 'Copy view link'} variant="secondary" onPress={() => copy('view', viewUrl)} />
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Button label={copied === 'view' ? 'Copied!' : 'Copy view link'} variant="secondary" onPress={() => copy('view', viewUrl)} />
+              </View>
             ) : null}
           </View>
 
@@ -229,17 +290,64 @@ export function ShareSheet({
   );
 }
 
+function PersonLine({
+  person,
+  online,
+  self,
+  line,
+  faded,
+  children,
+}: {
+  person: User;
+  online: string[];
+  self: boolean;
+  line: string;
+  faded?: boolean;
+  children?: React.ReactNode;
+}) {
+  const here = online.includes(person.name.split(' ')[0]);
+  return (
+    <View style={[styles.person, faded && { opacity: 0.55 }]}>
+      <Pressable onPress={() => router.push(`/people/${person.id}`)}>
+        <PlannerAvatars people={[person]} online={online} size={38} />
+      </Pressable>
+      <View style={{ flex: 1, gap: 1 }}>
+        <ThemedText type="smallBold">
+          {person.name}
+          {self ? <ThemedText type="small" themeColor="textSecondary">{'  you'}</ThemedText> : null}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {line}
+          {here ? ' · here now' : ''}
+        </ThemedText>
+      </View>
+      <View style={styles.actions}>{children}</View>
+    </View>
+  );
+}
+
+function TextAction({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button">
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   wrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
-  sheet: { width: '100%', maxWidth: MaxContentWidth - 160, maxHeight: '92%', flexGrow: 0, borderRadius: 20 },
+  sheet: { width: '100%', maxWidth: MaxContentWidth - 140, maxHeight: '92%', flexGrow: 0, borderRadius: 20 },
   content: { padding: Spacing.four, gap: Spacing.four },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   box: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
-  link: { backgroundColor: '#ffffff', color: '#11181C', borderRadius: 8, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one + 2 },
-  person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  link: { borderRadius: 8, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one + 2 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.one + 2 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap', justifyContent: 'flex-end' },
   divider: { height: 1 },
   avatars: { flexDirection: 'row', alignItems: 'center' },
-  avatar: { alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
-  avatarText: { color: '#ffffff', fontWeight: '700' },
+  avatar: { borderWidth: 2, overflow: 'hidden' },
+  more: { alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,11 +1,22 @@
+import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
+import { PeoplePicker } from '@/components/people-picker';
+import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
-import { createTrip, PlanLimitError } from '@/lib/api';
-import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
-import type { Visibility } from '@/lib/types';
+import { TripCover } from '@/components/trip-cover';
+import { Button, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { addTripPeople, createTrip, inviteByEmail, PlanLimitError, requestFriend } from '@/lib/api';
+import { useCoverIdeas } from '@/lib/cover-ideas';
+import { setPendingEmailInvite } from '@/lib/invite-email';
+import { pickAndUploadPhoto } from '@/lib/photos';
+import { friendLists, selectAuthReady, selectCurrentUser, selectFriendships, useStore, type State } from '@/lib/store';
+import type { TripRole, User, Visibility } from '@/lib/types';
 
 const EMOJIS = ['✈️', '🏝️', '🏔️', '🗺️', '🏙️', '🚗', '🎒', '🌋'];
 const VISIBILITY: { value: Visibility; label: string }[] = [
@@ -13,59 +24,246 @@ const VISIBILITY: { value: Visibility; label: string }[] = [
   { value: 'unlisted', label: 'Anyone with the link' },
   { value: 'public', label: 'Public in Discover' },
 ];
+const ROLES: { value: TripRole; label: string; hint: string }[] = [
+  { value: 'planner', label: 'Plan with me', hint: 'They can add and change flights, stays and plans.' },
+  { value: 'viewer', label: 'Follow along', hint: 'They see the whole plan but can’t change it.' },
+];
+const selectUsers = (s: State) => s.users;
 
 export default function NewTripScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
+  const users = useStore(selectUsers);
+  const friendships = useStore(selectFriendships);
+  const theme = useTheme();
+  const wide = useWindowDimensions().width >= 960;
   const [title, setTitle] = useState('');
+  const [destination, setDestination] = useState('');
+  // undefined = the best photo for the destination; null = no photo (use the emoji).
+  const [cover, setCover] = useState<string | null | undefined>(undefined);
+  const [uploaded, setUploaded] = useState<string | null>(null);
   const [emoji, setEmoji] = useState(EMOJIS[0]);
+  const [people, setPeople] = useState<string[]>([]);
+  const [emails, setEmails] = useState<string[]>([]);
+  const [role, setRole] = useState<TripRole>('planner');
   const [visibility, setVisibility] = useState<Visibility>('private');
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { ideas, looking } = useCoverIdeas(destination);
 
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
 
+  const coverUrl = cover === null ? undefined : (cover ?? uploaded ?? ideas[0]?.url);
+  const picked = people.map((id) => users.find((u) => u.id === id)).filter((u): u is User => !!u);
+  const going = [user, ...picked];
+
+  const upload = async () => {
+    try {
+      const url = await pickAndUploadPhoto('covers');
+      if (url) {
+        setUploaded(url);
+        setCover(url);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   const submit = async () => {
     if (!title.trim()) return setError('Give your trip a name.');
+    setBusy(true);
+    setError(null);
     try {
-      const trip = await createTrip({ title, visibility, coverEmoji: emoji });
+      const trip = await createTrip({ title, visibility, coverEmoji: emoji, coverUrl, destination });
+      // People are added as invited; they answer Going, Maybe or Can't make it.
+      const friends = friendLists(friendships, user.id).friends;
+      await addTripPeople(trip.id, people, role);
+      // Someone picked from search who isn't a travel friend yet gets a friend request too.
+      await Promise.all(people.filter((id) => !friends.includes(id)).map((id) => requestFriend(id).catch(() => undefined)));
+      const invited = (await Promise.all(emails.map((e) => inviteByEmail(e, trip.id, role)))).filter((r) => r.status === 'invited' && r.code);
+      if (invited.length) setPendingEmailInvite(trip.id, { emails: invited.map((r) => r.email), code: invited[0].code! });
       router.replace(`/trips/${trip.id}`);
     } catch (e) {
       if (e instanceof PlanLimitError) router.replace('/pricing');
       else setError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
 
-  return (
-    <Screen>
-      <ThemedText type="subtitle">New trip</ThemedText>
-      <Card>
-        <Field
-          label="Trip name"
-          value={title}
-          onChangeText={setTitle}
-          placeholder="Summer in Portugal"
-          autoFocus
-          onSubmitEditing={submit}
-        />
-        <ThemedText type="small" themeColor="textSecondary">
-          That&apos;s all you need. Dates and places fill in as you add flights, stays and things to do.
-        </ThemedText>
-        <ThemedText type="smallBold">Cover</ThemedText>
-        <Row>
-          {EMOJIS.map((e) => (
-            <Chip key={e} label={e} selected={e === emoji} onPress={() => setEmoji(e)} />
+  const preview = (
+    <View style={{ gap: Spacing.two }}>
+      <TripCover trip={{ id: 'new', coverUrl, coverEmoji: emoji }} height={wide ? 360 : 220}>
+        <View style={styles.overlay}>
+          {destination.trim() ? <ThemedText style={styles.where}>📍 {destination.trim()}</ThemedText> : null}
+          <ThemedText style={styles.title}>{title.trim() || 'Your next trip'}</ThemedText>
+          <View style={styles.faces}>
+            {going.slice(0, 8).map((p, i) => (
+              <View key={p.id} style={[styles.face, { marginLeft: i ? -8 : 0 }]}>
+                <Avatar user={p} size={28} />
+              </View>
+            ))}
+            <ThemedText style={styles.facesText}>
+              {going.length === 1 && !emails.length ? 'Just you so far' : `${going.length + emails.length} people`}
+            </ThemedText>
+          </View>
+        </View>
+      </TripCover>
+    </View>
+  );
+
+  const form = (
+    <View style={{ gap: Spacing.five }}>
+      <Field label="Trip name" value={title} onChangeText={setTitle} placeholder="Summer in Portugal" autoFocus onSubmitEditing={submit} maxLength={120} />
+
+      <Section label="Where to?" hint="The main place you're going. It picks your cover photo; dates and stops fill in as you add plans.">
+        <View style={{ zIndex: 30 }}>
+          <PlaceField
+            label="To"
+            value={destination}
+            onChange={(v) => {
+              setDestination(v);
+              setCover((c) => (c === uploaded ? c : undefined));
+            }}
+            placeholder="Portugal, Tokyo, Patagonia..."
+            continents
+          />
+        </View>
+      </Section>
+
+      <Section label="Cover">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.covers}>
+          {uploaded ? <CoverTile url={uploaded} on={coverUrl === uploaded} onPress={() => setCover(uploaded)} /> : null}
+          {ideas.map((p) => (
+            <CoverTile key={p.url} url={p.url} credit={p.credit} on={coverUrl === p.url} onPress={() => setCover(p.url)} />
           ))}
-        </Row>
-        <ThemedText type="smallBold">Who can see it</ThemedText>
+          {looking && !ideas.length ? (
+            <View style={[styles.tile, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Finding photos...
+              </ThemedText>
+            </View>
+          ) : null}
+          <Pressable onPress={upload} style={[styles.tile, styles.tileAction, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
+            <ThemedText style={{ fontSize: 22 }}>📷</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Upload
+            </ThemedText>
+          </Pressable>
+          <Pressable
+            onPress={() => setCover(null)}
+            style={[styles.tile, styles.tileAction, { borderColor: cover === null || !coverUrl ? Accent : theme.backgroundSelected }]}
+            accessibilityRole="button">
+            <ThemedText style={{ fontSize: 22 }}>{emoji}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              No photo
+            </ThemedText>
+          </Pressable>
+        </ScrollView>
+        {!coverUrl ? (
+          <Row>
+            {EMOJIS.map((e) => (
+              <Chip key={e} label={e} selected={e === emoji} onPress={() => setEmoji(e)} />
+            ))}
+          </Row>
+        ) : !destination.trim() ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Pick where you&apos;re going to see photos of it.
+          </ThemedText>
+        ) : null}
+      </Section>
+
+      <Section label="Who's coming?" hint="Tap travel friends to add them. They get an invite and answer Going, Maybe or Can't make it.">
+        <PeoplePicker selected={people} onChange={setPeople} emails={emails} onEmailsChange={setEmails} />
+        {people.length || emails.length ? (
+          <View style={{ gap: Spacing.one }}>
+            <Row>
+              {ROLES.map((r) => (
+                <Chip key={r.value} label={r.label} selected={role === r.value} onPress={() => setRole(r.value)} />
+              ))}
+            </Row>
+            <ThemedText type="small" themeColor="textSecondary">
+              {ROLES.find((r) => r.value === role)?.hint} You can change this for each person later.
+            </ThemedText>
+          </View>
+        ) : null}
+      </Section>
+
+      <Section label="Who can see it">
         <Row>
           {VISIBILITY.map((v) => (
             <Chip key={v.value} label={v.label} selected={v.value === visibility} onPress={() => setVisibility(v.value)} />
           ))}
         </Row>
-        <ErrorText message={error} />
-        <Button label="Start planning" onPress={submit} />
-      </Card>
+      </Section>
+
+      <ErrorText message={error} />
+      <View style={{ alignSelf: 'flex-start' }}>
+        <Button label={busy ? 'Creating...' : 'Start planning'} onPress={submit} disabled={busy} />
+      </View>
+    </View>
+  );
+
+  return (
+    <Screen>
+      <ThemedText type="subtitle">New trip</ThemedText>
+      {wide ? (
+        <View style={styles.columns}>
+          <View style={{ flex: 1, minWidth: 0 }}>{form}</View>
+          <View style={styles.side}>{preview}</View>
+        </View>
+      ) : (
+        <>
+          {preview}
+          {form}
+        </>
+      )}
     </Screen>
   );
 }
+
+function Section({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="smallBold">{label}</ThemedText>
+      {hint ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -4 }}>
+          {hint}
+        </ThemedText>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+function CoverTile({ url, credit, on, onPress }: { url: string; credit?: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={credit ?? 'Cover photo'}>
+      <View style={[styles.tile, { borderColor: on ? Accent : 'transparent', borderWidth: 3 }]}>
+        <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+        {on ? (
+          <View style={styles.tick}>
+            <ThemedText style={styles.tickText}>✓</ThemedText>
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.six },
+  side: { width: 440, position: 'sticky' as 'relative', top: Spacing.three },
+  overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
+  where: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.95 },
+  title: { color: '#ffffff', fontSize: 30, lineHeight: 36, fontWeight: '800' },
+  faces: { flexDirection: 'row', alignItems: 'center', marginTop: Spacing.two },
+  face: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)', borderRadius: 16 },
+  facesText: { color: '#ffffff', fontSize: 13, fontWeight: '600', marginLeft: Spacing.two },
+  covers: { gap: Spacing.two, paddingVertical: 2 },
+  tile: { width: 132, height: 92, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  tileAction: { borderWidth: 1.5, borderStyle: 'dashed', gap: 2 },
+  tick: { position: 'absolute', right: 6, top: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
+  tickText: { color: '#ffffff', fontSize: 13, lineHeight: 15, fontWeight: '800' },
+});
