@@ -19,7 +19,7 @@ const COUNTRIES: Record<string, Continent> = {
   Ireland: 'Europe', Iceland: 'Europe', Netherlands: 'Europe', Belgium: 'Europe', Switzerland: 'Europe', Austria: 'Europe',
   Czechia: 'Europe', Poland: 'Europe', Hungary: 'Europe', Croatia: 'Europe', Greece: 'Europe', Norway: 'Europe',
   Sweden: 'Europe', Denmark: 'Europe', Finland: 'Europe', Slovenia: 'Europe', Montenegro: 'Europe', Albania: 'Europe',
-  Malta: 'Europe', Romania: 'Europe', Bulgaria: 'Europe', Estonia: 'Europe', Latvia: 'Europe', Lithuania: 'Europe',
+  Malta: 'Europe', Monaco: 'Europe', Romania: 'Europe', Bulgaria: 'Europe', Estonia: 'Europe', Latvia: 'Europe', Lithuania: 'Europe',
   // North America
   'United States': 'North America', Canada: 'North America', Mexico: 'North America', 'Costa Rica': 'North America',
   Panama: 'North America', Guatemala: 'North America', Belize: 'North America', Cuba: 'North America',
@@ -106,6 +106,49 @@ add('Colombia', 'Bogotá,Bogota,Medellín,Medellin,Cartagena');
 add('Ecuador', 'Quito,Galápagos,Galapagos');
 add('Australia', 'Blue Mountains,Palm Beach,Hunter Valley,Manly,Bondi,Katoomba,Byron Bay,Sydney,Melbourne,Brisbane,Cairns,Perth,Adelaide,Gold Coast,Uluru,SYD,MEL');
 add('New Zealand', 'Auckland,Queenstown,Wellington,Christchurch,Rotorua,AKL');
+// Towns and regions used by the sample trips.
+add('Japan', 'Niseko,Takayama,Shirakawa-go');
+add('Taiwan', 'Jiufen');
+add('Thailand', 'Koh Lanta');
+add('Vietnam', 'Hue,Ninh Binh');
+add('Indonesia', 'Sanur,Nusa Penida,Gili Air,Gili Trawangan');
+add('Philippines', 'Coron');
+add('India', 'Kochi,Munnar,Alleppey');
+add('Sri Lanka', 'Colombo,Kandy,Ella,Sigiriya,Yala,Mirissa');
+add('Nepal', 'Nayapul,Ghandruk,Chhomrong,Dovan,Bamboo,Jhinu Danda,Machapuchare Base Camp,Annapurna Base Camp');
+add('Maldives', 'Malé,Male,Baa Atoll');
+add('Oman', 'Muscat,Nizwa,Wadi Shab,Wahiba Sands,Jebel Shams');
+add('Jordan', 'Aqaba,Dead Sea');
+add('Georgia', 'Tbilisi,Kazbegi,Sighnaghi');
+add('France', 'Versailles,Disneyland Paris,Avignon,Gordes,Roussillon,Valensole,Saint-Paul-de-Vence,Normandy,Bayeux,Mont-Saint-Michel');
+add('Monaco', 'Monte Carlo');
+add('United Kingdom', 'Glencoe,Fort William,Isle of Skye,Inverness');
+add('Ireland', 'Connemara,Doolin,Cliffs of Moher,Dingle,Killarney,Howth');
+add('Italy', 'Palermo,Cefalù,Taormina,Mount Etna,Syracuse,Noto,Catania,Pienza,Montalcino,Montepulciano,Val d’Orcia,Siena,Dolomites,Cortina d’Ampezzo,Val Gardena');
+add('Spain', 'Costa Brava,Figueres,Córdoba,Cordoba,Ronda,Palma');
+add('Portugal', 'Ponta Delgada');
+add('Netherlands', 'Lisse');
+add('Croatia', 'Plitvice');
+add('Greece', 'Paros');
+add('Norway', 'Flåm,Bodø,Svolvær');
+add('Switzerland', 'Lauterbrunnen,St. Moritz');
+add('Morocco', 'Aït Benhaddou,Dades Gorge,Merzouga');
+add('Egypt', 'Edfu');
+add('Tanzania', 'Ngorongoro,Stone Town,Paje');
+add('South Africa', 'Franschhoek,Hermanus,Gansbaai');
+add('Namibia', 'Windhoek,Sossusvlei,Swakopmund,Damaraland,Etosha');
+add('United States', 'Monterey,Carmel,Big Sur,Santa Barbara,Zion,Bryce Canyon,Moab,Arches,Big Island,Kona,Bozeman,Grand Teton');
+add('Mexico', 'Valladolid,Chichén Itzá,Bacalar');
+add('Cuba', 'Havana,Viñales,Trinidad');
+add('Colombia', 'Guatapé');
+add('Ecuador', 'Santa Cruz Island,Isabela Island');
+add('Chile', 'Calama,San Pedro de Atacama,Pudeto');
+add('Bolivia', 'Uyuni,La Paz,Eduardo Avaroa Reserve');
+add('Australia', 'Alice Springs,Kings Canyon,Great Ocean Road,Port Douglas,Daintree');
+add('New Zealand', 'Coromandel,Matamata,Taupo,Tongariro');
+add('Fiji', 'Nadi,Mamanuca Islands,Yasawa Islands');
+add('French Polynesia', 'Tahiti,Papeete,Moorea,Bora Bora');
+add('Antarctica', 'Antarctic Peninsula');
 
 export type PlaceInfo = { country?: string; continent?: Continent };
 
