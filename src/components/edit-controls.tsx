@@ -44,7 +44,7 @@ function IconButton({
 
 /**
  * One plan in edit mode: the compact row, then move up / move down, edit and delete. Delete asks once
- * ("Delete?") before it removes anything. Moving past the top or bottom of a day goes to the day before or after.
+ * ("Delete?"); deletes only happen when editing is Done. ↑ ↓ move the plan to the day before or after.
  */
 export function EditableRow({
   item,
