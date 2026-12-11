@@ -113,19 +113,17 @@ function HotelDealCard({ deal: d, wallet, dream }: { deal: HotelDeal; wallet: Wa
       photoOf={d.name}
       photoFallback={d.city}
       icon="🏨"
-      kicker={`${d.city} · ${d.country}`}
+      kicker={`${d.city}, ${d.country}${chain && !chain.status ? ` · ${chain.program.name}` : ''}`}
       title={d.name}
       price={money(d.nightly)}
       priceNote="a night"
       off={percentOff(d.nightly, d.usual)}
-      badge={dream ? '★ On your dream list' : undefined}
+      badge={dream ? '★ Dream list' : undefined}
       facts={[`e.g. ${formatDay(d.checkIn)} to ${formatDay(d.checkOut)} (${nights} ${nights === 1 ? 'night' : 'nights'})`, d.note].filter(Boolean).join(' · ')}
       extra={
-        chain ? (
-          <ThemedText type="small" style={chain.status ? { color: Accent } : undefined} themeColor={chain.status ? undefined : 'textSecondary'}>
-            {chain.status
-              ? `${chain.program.name}${chain.status === 'member' ? ' member' : ` ${chain.status}`}: you earn points and status perks here`
-              : `Earns ${chain.program.name} points`}
+        chain?.status ? (
+          <ThemedText type="small" numberOfLines={1} style={{ color: Accent }}>
+            You earn {chain.program.name} points here
           </ThemedText>
         ) : null
       }
