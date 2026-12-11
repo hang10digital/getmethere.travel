@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { DealCard, SampleNote } from '@/components/deal-card';
-import { ExploreTabs, FilterPanel, SearchBox, Select } from '@/components/explore-ui';
+import { ExploreTabs, FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
@@ -22,7 +22,13 @@ const BRANDS: { value: string; label: string }[] = [
   { value: 'accor', label: 'Accor' },
   { value: 'independent', label: 'Independent' },
 ];
-const PRICES = [150, 250, 400, 600].map((n) => ({ value: n, label: `Under ${money(n)}` }));
+/** Price a night bands. */
+const PRICE_BANDS = [
+  { min: 0, max: 150, label: 'Under $150' },
+  { min: 150, max: 300, label: '$150 to $300' },
+  { min: 300, max: 500, label: '$300 to $500' },
+  { min: 500, max: Infinity, label: '$500+' },
+];
 const brandOf = (name: string) => hotelProgramOf(name)?.id ?? 'independent';
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'drop', label: 'Best deal' },
@@ -34,13 +40,12 @@ export default function HotelsScreen() {
   const user = useStore(selectCurrentUser);
   const wallet = useStore(selectMyWallet);
   const [query, setQuery] = useState('');
-  const [month, setMonth] = useState<string>();
+  const [month, setMonth] = useState<string[]>([]);
   const [mine, setMine] = useState(false);
-  const [brand, setBrand] = useState<string>();
-  const [country, setCountry] = useState<string>();
-  const [maxPrice, setMaxPrice] = useState<number>();
+  const [brand, setBrand] = useState<string[]>([]);
+  const [country, setCountry] = useState<string[]>([]);
+  const [price, setPrice] = useState<number[]>([]);
   const [sort, setSort] = useState<Sort>('drop');
-  const [showMore, setShowMore] = useState(false);
 
   const dreams = user?.dreamDestinations ?? [];
   const q = query.trim().toLowerCase();
@@ -50,26 +55,26 @@ export default function HotelsScreen() {
   const results = SAMPLE_HOTEL_DEALS.filter(
     (d) =>
       (!q || `${d.name} ${d.city} ${d.country}`.toLowerCase().includes(q)) &&
-      (!month || monthOf(d.checkIn) === month) &&
+      (!month.length || month.includes(monthOf(d.checkIn))) &&
       (!mine || !!hotelStatus(wallet, d.name)?.status) &&
-      (!brand || brandOf(d.name) === brand) &&
-      (!country || d.country === country) &&
-      (!maxPrice || d.nightly <= maxPrice),
+      (!brand.length || brand.includes(brandOf(d.name))) &&
+      (!country.length || country.includes(d.country)) &&
+      (!price.length || price.some((i) => d.nightly >= PRICE_BANDS[i].min && d.nightly < PRICE_BANDS[i].max)),
   ).sort((a, b) => {
     const dream = Number(isDream(dreams, b.city, b.country)) - Number(isDream(dreams, a.city, a.country));
     if (dream) return dream;
     return sort === 'cheapest' ? a.nightly - b.nightly : percentOff(b.nightly, b.usual) - percentOff(a.nightly, a.usual);
   });
-  const activeCount = [month, mine, brand, country, maxPrice].filter(Boolean).length;
+  const activeCount = [month.length, mine, brand.length, country.length, price.length].filter(Boolean).length;
   const filtered = !!(q || activeCount);
   const countries = [...new Set(SAMPLE_HOTEL_DEALS.map((d) => d.country))].sort();
   const clear = () => {
     setQuery('');
-    setMonth(undefined);
+    setMonth([]);
     setMine(false);
-    setBrand(undefined);
-    setCountry(undefined);
-    setMaxPrice(undefined);
+    setBrand([]);
+    setCountry([]);
+    setPrice([]);
   };
 
   return (
@@ -77,24 +82,15 @@ export default function HotelsScreen() {
       <ExploreTabs active="hotels" intro="Hotel deals worth a trip, with your status on the chains you belong to." />
 
       <SearchBox value={query} onChange={setQuery} placeholder="Search a city, country or hotel" />
-      <FilterPanel
-        open={showMore}
-        onToggle={() => setShowMore(!showMore)}
-        activeCount={activeCount}
-        count={results.length}
-        noun={['deal', 'deals']}
-        onClear={filtered ? clear : undefined}
-        sorts={SORTS}
-        sort={sort}
-        onSort={setSort}>
-        <Select label="Brand" any="Any brand" value={brand} options={BRANDS} onChange={setBrand} />
-        <Select label="Country" any="Any country" value={country} options={countries.map((c) => ({ value: c, label: c }))} onChange={setCountry} />
-        <Select label="Month" any="Any month" value={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
-        <Select label="Price a night" any="Any price" value={maxPrice} options={PRICES} onChange={setMaxPrice} />
+      <FilterBar count={results.length} noun={['deal', 'deals']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+        <MultiSelect label="Brand" values={brand} options={BRANDS} onChange={setBrand} />
+        <MultiSelect label="Country" values={country} options={countries.map((c) => ({ value: c, label: c }))} onChange={setCountry} />
+        <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
+        <MultiSelect label="Price a night" values={price} options={PRICE_BANDS.map((b, i) => ({ value: i, label: b.label }))} onChange={setPrice} />
         {hasPrograms && (
-          <Select label="Your status" any="All hotels" value={mine ? 'mine' : undefined} options={[{ value: 'mine', label: 'Where I have status' }]} onChange={(v) => setMine(!!v)} />
+          <MultiSelect label="Status" values={mine ? ['mine'] : []} options={[{ value: 'mine', label: 'Where I have status' }]} onChange={(v) => setMine(v.length > 0)} />
         )}
-      </FilterPanel>
+      </FilterBar>
 
       <SampleNote what="rates" />
       {results.length === 0 && <ThemedText themeColor="textSecondary">No deals match. Try fewer filters.</ThemedText>}

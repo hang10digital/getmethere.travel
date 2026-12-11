@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { ExploreTabs, FilterPanel, SearchBox, Select, ShowMore, usePaging } from '@/components/explore-ui';
+import { ExploreTabs, FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { CardGrid, CityCard } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
@@ -14,26 +14,26 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: 'things', label: 'Most to do' },
   { value: 'az', label: 'A to Z' },
 ];
-const EMPTY: CityFilters = { query: '' };
+const EMPTY: CityFilters = { query: '', continent: [], country: [], style: [], stay: [], month: [] };
 
 /** Explore → Cities: places travellers go, with what they do there, how long they stay and when. */
 export default function CitiesScreen() {
   const { cities, loading, error } = useCities();
   const [filters, setFilters] = useState<CityFilters>(EMPTY);
   const [sort, setSort] = useState<Sort>('popular');
-  const [showMore, setShowMore] = useState(false);
 
   const options = {
     continent: optionsFrom(cities.map((c) => c.continent)),
     // Countries in the chosen continent.
-    country: optionsFrom(cities.filter((c) => !filters.continent || c.continent === filters.continent).map((c) => c.country)),
+    country: optionsFrom(cities.filter((c) => !filters.continent.length || filters.continent.includes(c.continent ?? '')).map((c) => c.country)),
     style: CITY_STYLES.filter((s) => cities.some((c) => c.styles.includes(s))),
     stay: STAY_LENGTHS.filter((l) => cities.some((c) => stayLength(c) === l.value)),
     month: MONTH_ORDER.filter((m) => cities.some((c) => c.months.includes(m))),
   };
 
   const things = (c: (typeof cities)[number]) => c.places.length + c.dayTrips.length;
-  const filtered = !!filters.query.trim() || !!(filters.country || filters.style || filters.stay || filters.month || filters.continent);
+  const activeCount = (['continent', 'country', 'style', 'stay', 'month'] as const).filter((k) => filters[k].length).length;
+  const filtered = !!filters.query.trim() || activeCount > 0;
   const results = filterCities(cities, filters)
     // Browsing hides cities with only one thing to do; searching or filtering finds any city.
     .filter(({ city }) => filtered || things(city) > 1)
@@ -46,7 +46,6 @@ export default function CitiesScreen() {
     );
 
   const set = <K extends keyof CityFilters>(key: K, value: CityFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
-  const activeCount = (['continent', 'country', 'style', 'stay', 'month'] as const).filter((k) => filters[k]).length;
   const opts = <T extends string>(values: readonly T[]) => values.map((v) => ({ value: v, label: v }));
 
   const paged = usePaging(results, JSON.stringify([filters, sort]));
@@ -60,28 +59,19 @@ export default function CitiesScreen() {
         onChange={(query) => setFilters((f) => ({ ...f, query }))}
         placeholder="Search a city, country or something to do"
       />
-      <FilterPanel
-        open={showMore}
-        onToggle={() => setShowMore(!showMore)}
-        activeCount={activeCount}
+      <FilterBar
         count={results.length}
         noun={['city', 'cities']}
         onClear={filtered ? () => setFilters(EMPTY) : undefined}
         sorts={SORTS}
         sort={sort}
         onSort={setSort}>
-        <Select
-          label="Continent"
-          any="Anywhere"
-          value={filters.continent}
-          options={opts(options.continent)}
-          onChange={(v) => setFilters((f) => ({ ...f, continent: v, country: undefined }))}
-        />
-        <Select label="Country" any="Any country" value={filters.country} options={opts(options.country)} onChange={(v) => set('country', v)} />
-        <Select label="Good for" any="Anything" value={filters.style} options={opts(options.style)} onChange={(v) => set('style', v)} />
-        <Select label="How long people stay" any="Any length" value={filters.stay} options={options.stay} onChange={(v) => set('stay', v)} />
-        <Select label="When people go" any="Any month" value={filters.month} options={opts(options.month)} onChange={(v) => set('month', v)} />
-      </FilterPanel>
+        <MultiSelect label="Continent" values={filters.continent} options={opts(options.continent)} onChange={(v) => set('continent', v)} />
+        <MultiSelect label="Country" values={filters.country} options={opts(options.country)} onChange={(v) => set('country', v)} />
+        <MultiSelect label="Good for" values={filters.style} options={opts(options.style)} onChange={(v) => set('style', v)} />
+        <MultiSelect label="Stay" values={filters.stay} options={options.stay} onChange={(v) => set('stay', v)} />
+        <MultiSelect label="Month" values={filters.month} options={opts(options.month)} onChange={(v) => set('month', v)} />
+      </FilterBar>
 
       <ErrorText message={error} />
       {!loading && cities.length === 0 && (
