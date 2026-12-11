@@ -12,7 +12,7 @@ import { DEMO_ITEMS, DEMO_TRIPS, DEMO_USERS } from './demo-data';
 import { tripDates } from './item-types';
 import { canCreateTrip } from './plans';
 import { isSupabaseConfigured } from './supabase';
-import type { ItineraryItem, PlanId, Trip, User, Visibility } from './types';
+import type { ItineraryItem, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
 
 export type State = {
   users: User[];
@@ -26,7 +26,7 @@ export type State = {
   authReady: boolean;
 };
 
-const STORAGE_KEY = 'getmethere-demo-v4';
+const STORAGE_KEY = 'getmethere-demo-v5';
 
 /** Sets a trip's start and end date from its items (the database does this with a trigger). */
 function withDates(trip: Trip, items: ItineraryItem[]): Trip {
@@ -116,6 +116,13 @@ export function setPlan(plan: PlanId) {
   const id = state.currentUserId;
   if (!id) return;
   setState({ ...state, users: state.users.map((u) => (u.id === id ? { ...u, plan } : u)) });
+}
+
+/** Demo mode: edit the signed-in person's profile. */
+export function updateProfile(patch: ProfilePatch) {
+  const id = state.currentUserId;
+  if (!id) throw new Error('Sign in first.');
+  setState({ ...state, users: mergeUsers(state.users, [{ ...patch, id } as User]) });
 }
 
 export function resetDemo() {
@@ -310,8 +317,21 @@ function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] 
   return [...byId.values()];
 }
 
+/**
+ * Merges users field by field: a partial row (e.g. a trip's owner, which only has the basic fields,
+ * or a profile without an email) doesn't wipe what the cache already knows.
+ */
+function mergeUsers(existing: User[], incoming: User[]): User[] {
+  const byId = new Map(existing.map((u) => [u.id, u]));
+  for (const u of incoming) {
+    const known = Object.fromEntries(Object.entries(u).filter(([k, v]) => v !== undefined && !(k === 'email' && !v)));
+    byId.set(u.id, { ...byId.get(u.id), ...known } as User);
+  }
+  return [...byId.values()];
+}
+
 export function cacheUsers(users: User[]) {
-  setState({ ...state, users: mergeById(state.users, users) });
+  setState({ ...state, users: mergeUsers(state.users, users) });
 }
 
 export function cacheTrips(trips: Trip[]) {
@@ -334,7 +354,7 @@ export function uncacheItem(itemId: string) {
 export function cacheSession(user: User | null, likedTripIds: string[] = []) {
   setState({
     ...state,
-    users: user ? mergeById(state.users, [user]) : state.users,
+    users: user ? mergeUsers(state.users, [user]) : state.users,
     currentUserId: user?.id ?? null,
     likedTripIds,
     authReady: true,

@@ -2,9 +2,9 @@ import { PLACE_ITEMS, PLACE_TRIPS, PLACE_USERS } from './demo-places';
 import type { ItineraryItem, Trip, User } from './types';
 
 export const DEMO_USERS: User[] = [
-  { id: 'u-ana', name: 'Ana Ruiz', email: 'ana@example.com', homeCity: 'Lisbon', plan: 'explorer' },
-  { id: 'u-kenji', name: 'Kenji Mori', email: 'kenji@example.com', homeCity: 'Osaka', plan: 'traveller' },
-  { id: 'u-sam', name: 'Sam Carter', email: 'sam@example.com', homeCity: 'Denver', plan: 'planner' },
+  { id: 'u-ana', name: 'Ana Ruiz', email: 'ana@example.com', homeCity: 'Lisbon', plan: 'explorer', homeAirport: 'LIS', bio: 'Long lunches, longer walks. Always hunting for the best pastel de nata outside Portugal.', travelStyles: ['Food', 'City breaks', 'Slow travel'], dreamDestinations: ['Oaxaca', 'Hokkaido in winter', 'Georgia (the country)'], countriesVisited: ['PT', 'ES', 'FR', 'IT', 'MA', 'BR', 'GB', 'NL'] },
+  { id: 'u-kenji', name: 'Kenji Mori', email: 'kenji@example.com', homeCity: 'Osaka', plan: 'traveller', homeAirport: 'KIX', bio: 'Trains, temples and ramen. I plan every minute so you do not have to.', travelStyles: ['Culture', 'Food', 'Solo'], dreamDestinations: ['Patagonia', 'Iceland ring road', 'Lisbon'], countriesVisited: ['JP', 'KR', 'TW', 'TH', 'VN', 'US'] },
+  { id: 'u-sam', name: 'Sam Carter', email: 'sam@example.com', homeCity: 'Denver', plan: 'planner', homeAirport: 'DEN', bio: 'Campervans, glaciers and anywhere with a trailhead.', travelStyles: ['Adventure', 'Outdoors', 'Road trips', 'Camping'], dreamDestinations: ['Torres del Paine', 'Lofoten', 'New Zealand South Island'], countriesVisited: ['US', 'CA', 'MX', 'IS', 'NO', 'NZ', 'CL', 'PT', 'PE'] },
   ...PLACE_USERS,
 ];
 
