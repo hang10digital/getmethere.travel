@@ -12,9 +12,10 @@ import type { ItineraryItem } from '@/lib/types';
 
 import { ThemedText } from './themed-text';
 
-export type ItineraryView = 'photos' | 'cards' | 'list';
+export type ItineraryView = 'day' | 'photos' | 'cards' | 'list';
 
 const VIEWS: { value: ItineraryView; label: string }[] = [
+  { value: 'day', label: '📅 Day by day' },
   { value: 'photos', label: '▦ Photos' },
   { value: 'cards', label: '☰ Cards' },
   { value: 'list', label: '≡ List' },
@@ -22,14 +23,14 @@ const VIEWS: { value: ItineraryView; label: string }[] = [
 
 const VIEW_KEY = 'getmethere-itinerary-view';
 
-/** The itinerary layout the person picked last time, remembered in this browser. Photos by default. */
-export function useItineraryView(): [ItineraryView, (v: ItineraryView) => void] {
-  const [view, setView] = useState<ItineraryView>(() => {
+/** The itinerary layout the person picked last time, remembered in this browser. Null until they pick one. */
+export function useItineraryView(): [ItineraryView | null, (v: ItineraryView) => void] {
+  const [view, setView] = useState<ItineraryView | null>(() => {
     if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem(VIEW_KEY);
-      if (saved === 'photos' || saved === 'cards' || saved === 'list') return saved;
+      if (saved === 'day' || saved === 'photos' || saved === 'cards' || saved === 'list') return saved;
     }
-    return 'photos';
+    return null;
   });
   const set = (v: ItineraryView) => {
     setView(v);
@@ -38,11 +39,23 @@ export function useItineraryView(): [ItineraryView, (v: ItineraryView) => void] 
   return [view, set];
 }
 
-export function ViewSwitch({ value, onChange }: { value: ItineraryView; onChange: (v: ItineraryView) => void }) {
+export function ViewSwitch({
+  value,
+  onChange,
+  dayLabel,
+}: {
+  value: ItineraryView;
+  onChange: (v: ItineraryView) => void;
+  /** Label for the day-by-day view, or omit to hide it (e.g. for undated ideas). */
+  dayLabel?: string;
+}) {
   const theme = useTheme();
+  const views = VIEWS.filter((v) => v.value !== 'day' || dayLabel).map((v) =>
+    v.value === 'day' && dayLabel ? { ...v, label: `📅 ${dayLabel}` } : v,
+  );
   return (
     <View style={[styles.switch, { backgroundColor: theme.backgroundElement }]} accessibilityRole="tablist">
-      {VIEWS.map((v) => {
+      {views.map((v) => {
         const on = v.value === value;
         return (
           <Pressable

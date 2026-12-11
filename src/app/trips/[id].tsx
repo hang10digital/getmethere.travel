@@ -30,7 +30,7 @@ import { pickAndUploadPhoto } from '@/lib/photos';
 import { canEditTrip, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import type { Category, ItineraryItem, User } from '@/lib/types';
 
-type Tab = 'today' | 'itinerary' | 'ideas' | 'settings';
+type Tab = 'itinerary' | 'ideas' | 'settings';
 type Filter = 'all' | Category;
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -64,7 +64,7 @@ export default function TripScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [chosenTab, setTab] = useState<Tab | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [view, setView] = useItineraryView();
+  const [savedView, setView] = useItineraryView();
   const [openId, setOpenId] = useState<string | null>(null);
   const [online, setOnline] = useState<string[]>([]);
   const isPlanner = !!trip && canEditTrip(trip, user?.id ?? null);
@@ -95,8 +95,13 @@ export default function TripScreen() {
   }
 
   const editable = canEditTrip(trip, user?.id ?? null);
-  // During the trip, open straight to today's plan.
-  const tab: Tab = chosenTab ?? (isTripOngoing(trip) ? 'today' : 'itinerary');
+  const tab: Tab = chosenTab ?? 'itinerary';
+  // During the trip, open straight to today's plan unless they picked a view before.
+  const hasDays = !!trip.startDate;
+  const itineraryView = (savedView === 'day' && !hasDays ? null : savedView) ?? (isTripOngoing(trip) ? 'day' : 'photos');
+  // Undated ideas can't be shown day by day.
+  const view = tab === 'ideas' && itineraryView === 'day' ? 'photos' : itineraryView;
+  const dayLabel = hasDays && tab === 'itinerary' ? (isTripOngoing(trip) ? 'Today' : 'Day by day') : undefined;
   const isOwner = user?.id === trip.ownerId;
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
   const countdown = trip.startDate ? daysUntil(trip.startDate) : null;
@@ -190,7 +195,6 @@ export default function TripScreen() {
     ) : null;
 
   const tabs: { value: Tab; label: string }[] = [
-    ...(trip.startDate ? [{ value: 'today' as Tab, label: isTripOngoing(trip) ? 'Today' : 'Day by day' }] : []),
     { value: 'itinerary', label: 'Itinerary' },
     { value: 'ideas', label: ideaCount ? `Ideas (${ideaCount})` : 'Ideas' },
     ...(editable ? [{ value: 'settings' as Tab, label: 'Trip settings' }] : []),
@@ -268,9 +272,9 @@ export default function TripScreen() {
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
-      {tab === 'today' && <TodayView trip={trip} items={items} renderItem={renderItem} />}
+      {(tab === 'itinerary' || tab === 'ideas') && <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} />}
 
-      {(tab === 'itinerary' || tab === 'ideas') && <ViewSwitch value={view} onChange={setView} />}
+      {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={items} renderItem={renderItem} />}
       {openItem ? (
         <ItemSheet onClose={() => setOpenId(null)}>
           <ItemRow
@@ -296,7 +300,7 @@ export default function TripScreen() {
         </ItemSheet>
       ) : null}
 
-      {(tab === 'itinerary' || tab === 'ideas') && (
+      {((tab === 'itinerary' && view !== 'day') || tab === 'ideas') && (
         <View style={styles.filters}>
           {FILTERS.map((f) => (
             <FilterChip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />
@@ -304,7 +308,7 @@ export default function TripScreen() {
         </View>
       )}
 
-      {tab === 'itinerary' && (
+      {tab === 'itinerary' && view !== 'day' && (
         <View style={{ gap: Spacing.four }}>
           {days.length === 0 && (
             <ThemedText themeColor="textSecondary">
