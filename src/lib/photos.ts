@@ -6,20 +6,22 @@ import { supabase } from './supabase';
 
 const BUCKET = 'trip-photos';
 const MAX_BYTES = 10 * 1024 * 1024;
+const SIZES = { covers: 1600, items: 1000, avatars: 600 } as const;
 
 /**
  * Lets the person pick a photo and uploads it. Returns the photo's public URL, or null if they cancelled.
  * Supabase mode stores it in the `trip-photos` bucket under the user's id; demo mode keeps a small copy in
  * the browser as a data URL.
  */
-export async function pickAndUploadPhoto(folder: 'covers' | 'items'): Promise<string | null> {
+export async function pickAndUploadPhoto(folder: 'covers' | 'items' | 'avatars'): Promise<string | null> {
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', quality: 0.8 });
   if (result.canceled || !result.assets?.length) return null;
   const asset = result.assets[0];
 
-  // On the web, shrink big phone photos before they go anywhere: covers to 1600px, item photos to 1000px.
+  // On the web, shrink big phone photos before they go anywhere: covers to 1600px, item photos to 1000px,
+  // profile photos to 600px.
   let body: Blob = asset.file ?? (await (await fetch(asset.uri)).blob());
-  if (Platform.OS === 'web') body = await shrink(body, supabase ? (folder === 'covers' ? 1600 : 1000) : 700);
+  if (Platform.OS === 'web') body = await shrink(body, supabase ? SIZES[folder] : folder === 'avatars' ? 300 : 700);
 
   if (!supabase) return blobToDataUrl(body);
 

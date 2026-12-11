@@ -8,7 +8,20 @@ export type User = {
   email: string;
   homeCity?: string;
   plan: PlanId;
+  avatarUrl?: string;
+  bio?: string;
+  /** IATA code, e.g. "LAX". */
+  homeAirport?: string;
+  travelStyles?: string[];
+  dreamDestinations?: string[];
+  /** ISO country codes, e.g. ["JP", "PT"]. */
+  countriesVisited?: string[];
 };
+
+/** The parts of a profile people edit themselves. */
+export type ProfilePatch = Partial<
+  Pick<User, 'name' | 'homeCity' | 'avatarUrl' | 'bio' | 'homeAirport' | 'travelStyles' | 'dreamDestinations' | 'countriesVisited'>
+>;
 
 export type Category = 'travel' | 'stay' | 'activity' | 'other';
 
