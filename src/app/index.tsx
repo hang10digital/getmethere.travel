@@ -176,7 +176,7 @@ export default function TripsExploreScreen() {
           <ResultCount count={shown.length} noun={['trip', 'trips']} onClear={anyFilter ? () => setFilters(EMPTY) : undefined} />
           {widened && (
             <ThemedText type="small" themeColor="textSecondary">
-              No trips leave from {query.from?.name ?? filters.from.trim()} yet, so these start elsewhere in {widened}.
+              No trips leave from {query.from?.label ?? filters.from.trim()} yet, so these start elsewhere in {widened}.
             </ThemedText>
           )}
           {city && (

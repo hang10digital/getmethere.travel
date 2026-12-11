@@ -125,7 +125,7 @@ export default function FlightsScreen() {
       />
       {widened && (
         <ThemedText type="small" themeColor="textSecondary">
-          No deals leave from {query.from?.name ?? from.trim()} yet, so these leave from elsewhere in {widened}.
+          No deals leave from {query.from?.label ?? from.trim()} yet, so these leave from elsewhere in {widened}.
         </ThemedText>
       )}
       {results.length === 0 && <ThemedText themeColor="textSecondary">No deals match. Try another airport or fewer filters.</ThemedText>}
