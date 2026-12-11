@@ -4,9 +4,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { daysBetween, daysUntil, formatDay } from '@/lib/dates';
+import { stayMarkers } from '@/lib/essentials';
 import { itemTime } from '@/lib/item-types';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
+import { StayMarkerRow } from './itinerary-views';
 import { ThemedText } from './themed-text';
 
 /** Today's date as YYYY-MM-DD in the viewer's own time zone. */
@@ -29,10 +31,13 @@ export function TodayView({
   trip,
   items,
   renderItem,
+  onOpen,
 }: {
   trip: Trip;
   items: ItineraryItem[];
   renderItem: (item: ItineraryItem, opts: { open: boolean; badge?: string }) => React.ReactNode;
+  /** Opens an item's full details, e.g. from a check-out line. */
+  onOpen: (item: ItineraryItem) => void;
 }) {
   const theme = useTheme();
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
@@ -49,6 +54,8 @@ export function TodayView({
   const tonight = items.find(
     (i) => i.category === 'stay' && i.day && i.day <= day && (i.details.endDay ? day < i.details.endDay : i.day === day),
   );
+  const { checkouts, nights } = stayMarkers(items, day);
+  const tonightNight = nights.find((m) => m.item.id === tonight?.id);
   const isToday = day === today;
   const nowTime = new Date().toTimeString().slice(0, 5);
   const next = isToday ? dayItems.find((i) => i.time && i.time >= nowTime) : undefined;
@@ -95,7 +102,11 @@ export function TodayView({
         </Pressable>
       </View>
 
-      {dayItems.length === 0 ? (
+      {checkouts.map((m) => (
+        <StayMarkerRow key={m.item.id} marker={m} onPress={() => onOpen(m.item)} />
+      ))}
+
+      {dayItems.length === 0 && checkouts.length === 0 ? (
         <ThemedText themeColor="textSecondary">Nothing planned. A free day!</ThemedText>
       ) : (
         dayItems.map((i) => renderItem(i, { open: true, badge: next?.id === i.id ? 'Next up' : undefined }))
@@ -104,7 +115,7 @@ export function TodayView({
       {tonight && !dayItems.some((i) => i.id === tonight.id) ? (
         <View style={{ gap: Spacing.two }}>
           <ThemedText type="smallBold" style={{ color: Accent }}>
-            🌙 Sleeping tonight
+            🌙 Sleeping tonight{tonightNight?.kind === 'night' ? ` · night ${tonightNight.night} of ${tonightNight.total}` : ''}
           </ThemedText>
           {renderItem(tonight, { open: false })}
         </View>

@@ -6,6 +6,7 @@ import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useScheme } from '@/lib/color-scheme';
 import { daysBetween, formatDay } from '@/lib/dates';
+import { itemFacts, itemWhen } from '@/lib/essentials';
 import { subtypeOf } from '@/lib/item-types';
 import { useItemPhoto } from '@/lib/place-photos';
 import { selectUser, useStore } from '@/lib/store';
@@ -15,26 +16,6 @@ import type { ItineraryItem } from '@/lib/types';
 import { ItemAttachments } from './item-attachments';
 
 import { ThemedText } from './themed-text';
-
-/** The time line on a card, e.g. "11:40 → 15:25" or "Check in Sat, Apr 3". */
-function timeLine(item: ItineraryItem): string {
-  if (item.category === 'travel') return [item.time, item.details.endTime].filter(Boolean).join(' → ');
-  if (item.category === 'stay' && item.day) {
-    return `${formatDay(item.day)}${item.details.endDay ? ` to ${formatDay(item.details.endDay)}` : ''}`;
-  }
-  return item.time ?? '';
-}
-
-/** The place line on a card: the route for travel, otherwise the location. */
-function placeLine(item: ItineraryItem): string {
-  const d = item.details;
-  if (item.category === 'travel') {
-    return [[d.airline, d.flightNumber].filter(Boolean).join(' '), [d.from, d.to].filter(Boolean).join(' → ')]
-      .filter(Boolean)
-      .join(' · ');
-  }
-  return d.location ?? '';
-}
 
 /** Label/value rows for the expanded card. Empty values are left out. */
 function detailRows(item: ItineraryItem): [string, string][] {
@@ -83,8 +64,8 @@ export function ItemRow({
   const [open, setOpen] = useState(defaultOpen);
   const addedBy = useStore(selectUser(item.createdBy), item.createdBy);
   const sub = subtypeOf(item.category, item.subtype);
-  const place = placeLine(item);
-  const time = timeLine(item);
+  const place = itemFacts(item, { booked: false }).join(' · ');
+  const time = itemWhen(item);
   const d = item.details;
   const found = useItemPhoto(item);
   const photo = found?.url;
@@ -123,9 +104,6 @@ export function ItemRow({
           ) : null}
           <View style={styles.tags}>
             {!item.day && <Tag label="Idea" />}
-            {d.endDay && item.category !== 'stay' && d.endDay !== item.day && (
-              <Tag label={`${item.category === 'travel' ? 'Arrives' : 'Until'} ${formatDay(d.endDay)}`} />
-            )}
             {!open && (d.notes || d.confirmation) ? <Tag label={d.confirmation ? 'Booked' : 'Notes'} /> : null}
             {!open && attachments?.length ? (
               <Tag label={`🎫 ${attachments.length === 1 ? 'Ticket' : `${attachments.length} files`}`} />
