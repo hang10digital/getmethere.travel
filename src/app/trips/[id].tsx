@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
@@ -35,12 +35,13 @@ import {
   watchTrip,
 } from '@/lib/api';
 import { type SpanMarker, spanMarkers } from '@/lib/essentials';
-import { moveItem, nextFreeTime } from '@/lib/reorder';
+import { itemInput, moveToDay, nextFreeTime } from '@/lib/reorder';
 import { itemTime } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
-import { formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
+import { formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget, type ItemCost } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { pickAndUploadPhoto } from '@/lib/photos';
+import { getPrefs } from '@/lib/prefs';
 import { groupSummary, headcount, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib/group';
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
@@ -97,6 +98,8 @@ export default function TripScreen() {
   const money = useTripBudget(id, isPlanner);
   const costFor = (itemId: string) => (isPlanner ? money.costs.find((c) => c.itemId === itemId) : undefined);
   const currency = tripCurrency(money.budget, money.costs);
+  // New prices: the trip's budget currency if one was set, else the traveller's own (profile preferences).
+  const newPriceCurrency = money.budget?.currency ?? getPrefs().currency;
   const saveCost = (itemId: string, cost: CostDraft) => {
     const had = money.costs.some((c) => c.itemId === itemId);
     // Leave things alone when there was no price and none was typed (and before budget.sql is run).
@@ -115,6 +118,9 @@ export default function TripScreen() {
   const [adding, setAdding] = useState(false);
   // Edit mode: + on each day, and move / edit / delete on every plan, right in the feed.
   const [editMode, setEditMode] = useState(false);
+  // What the trip looked like when editing started, so Cancel can put it back. Deletes wait for Done.
+  const [snapshot, setSnapshot] = useState<{ items: ItineraryItem[]; costs: ItemCost[] } | null>(null);
+  const [pendingDeletes, setPendingDeletes] = useState<string[]>([]);
   const [addDefaults, setAddDefaults] = useState<{ day: string | null; time?: string }>({ day: null });
   const [coverBusy, setCoverBusy] = useState(false);
   // Reload when the signed-in user changes: a private trip only becomes visible once its planner is signed in.
@@ -152,7 +158,7 @@ export default function TripScreen() {
   const hasSplitPlans = items.some((i) => i.details.who?.length);
   const mine = (i: ItineraryItem) => !mineOnly || !i.details.who?.length || (!!user && i.details.who.includes(user.id));
   // While editing, show everything, so moving a plan never jumps over hidden ones.
-  const shown = editing ? items : items.filter((i) => (filter === 'all' || i.category === filter) && mine(i));
+  const shown = editing ? items.filter((i) => !pendingDeletes.includes(i.id)) : items.filter((i) => (filter === 'all' || i.category === filter) && mine(i));
   const ideas = shown.filter((i) => !i.day);
   const ideaCount = items.filter((i) => !i.day).length;
   const byTime = (a: ItineraryItem, b: ItineraryItem) => itemTime(a).localeCompare(itemTime(b));
@@ -184,7 +190,7 @@ export default function TripScreen() {
         key={item.id}
         initial={item}
         cost={costFor(item.id)}
-        defaultCurrency={currency}
+        defaultCurrency={newPriceCurrency}
         group={people}
         onCancel={() => setEditingId(null)}
         onSave={async (input, cost) => {
@@ -214,20 +220,20 @@ export default function TripScreen() {
     if (editing) {
       return (
         <View>
-          {group.map((i, n) => {
+          {group.map((i) => {
             if (i.id === editingId) return <View key={i.id} style={{ marginVertical: Spacing.two }}>{renderItem(i)}</View>;
             const dayIndex = i.day ? days.indexOf(i.day) : -1;
             return (
               <EditableRow
                 key={i.id}
                 item={i}
-                canUp={n > 0 || dayIndex > 0}
-                canDown={n < group.length - 1 || (dayIndex >= 0 && dayIndex < days.length - 1)}
-                upLabel={n > 0 ? `Move ${i.title} earlier` : `Move ${i.title} to the day before`}
-                downLabel={n < group.length - 1 ? `Move ${i.title} later` : `Move ${i.title} to the next day`}
-                onMove={i.day ? (dir) => move(group, i, dir) : undefined}
+                canUp={dayIndex > 0}
+                canDown={dayIndex >= 0 && dayIndex < days.length - 1}
+                upLabel={`Move ${i.title} to the day before`}
+                downLabel={`Move ${i.title} to the next day`}
+                onMove={i.day ? (dir) => move(i, dir) : undefined}
                 onEdit={() => setEditingId(i.id)}
-                onDelete={() => run(() => deleteItem(trip.id, i.id))}
+                onDelete={() => setPendingDeletes((d) => [...d, i.id])}
                 onOpen={() => setSheetId(i.id)}
               />
             );
@@ -327,25 +333,69 @@ export default function TripScreen() {
     setAddDefaults({ day, time });
     setAdding(true);
   };
-  const move = (group: ItineraryItem[], item: ItineraryItem, dir: -1 | 1) =>
+  const move = (item: ItineraryItem, dir: -1 | 1) => {
+    const input = moveToDay(item, dir, days);
+    if (input) run(() => updateItem(trip.id, item.id, input));
+  };
+  const startEditing = () => {
+    setSnapshot({ items, costs: money.costs });
+    setPendingDeletes([]);
+    setEditingId(null);
+    setEditMode(true);
+  };
+  const stopEditing = () => {
+    setEditMode(false);
+    setEditingId(null);
+    setSnapshot(null);
+    setPendingDeletes([]);
+  };
+  // Done: the deletes go through (everything else was saved as it happened).
+  const finishEditing = () => {
+    const doomed = pendingDeletes;
+    stopEditing();
+    if (doomed.length) run(async () => { for (const itemId of doomed) await deleteItem(trip.id, itemId); });
+  };
+  // Cancel: plans added while editing go, moved or edited ones go back, prices too, and nothing is deleted.
+  const cancelEditing = () => {
+    const before = snapshot;
+    stopEditing();
+    if (!before) return;
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
     run(async () => {
-      for (const p of moveItem(group, item, dir, days)) await updateItem(trip.id, p.item.id, p.input);
+      for (const now of items) {
+        const was = before.items.find((b) => b.id === now.id);
+        if (!was) await deleteItem(trip.id, now.id);
+        else if (!same(itemInput(was), itemInput(now))) await updateItem(trip.id, now.id, itemInput(was));
+      }
+      if (!isPlanner) return;
+      for (const was of before.items) {
+        const a = before.costs.find((c) => c.itemId === was.id);
+        const b = money.costs.find((c) => c.itemId === was.id);
+        if (same(a ?? null, b ?? null)) continue;
+        await setItemCost(trip.id, was.id, a ? { amount: a.amount, currency: a.currency, perPerson: a.perPerson } : null);
+      }
     });
-  const editToggle = editable ? (
-    <Pressable
-      onPress={() => {
-        setEditMode(!editMode);
-        setEditingId(null);
-      }}
-      hitSlop={6}
-      accessibilityRole="button"
-      accessibilityState={{ selected: editMode }}
-      style={[styles.editToggle, editMode ? { backgroundColor: Accent, borderColor: Accent } : { borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="small" style={{ fontWeight: '700', color: editMode ? '#ffffff' : theme.text }}>
-        {editMode ? '✓ Done' : '✎ Edit trip'}
+  };
+  const editToggle = !editable ? null : editMode ? (
+    <View style={styles.editButtons}>
+      <Pressable onPress={cancelEditing} hitSlop={6} accessibilityRole="button" style={[styles.editToggle, { borderColor: theme.backgroundSelected }]}>
+        <ThemedText type="small" style={{ fontWeight: '600', color: theme.textSecondary }}>
+          Cancel
+        </ThemedText>
+      </Pressable>
+      <Pressable onPress={finishEditing} hitSlop={6} accessibilityRole="button" style={[styles.editToggle, { backgroundColor: Accent, borderColor: Accent }]}>
+        <ThemedText type="small" style={{ fontWeight: '700', color: '#ffffff' }}>
+          ✓ Done
+        </ThemedText>
+      </Pressable>
+    </View>
+  ) : (
+    <Pressable onPress={startEditing} hitSlop={6} accessibilityRole="button" style={[styles.editToggle, { borderColor: theme.backgroundSelected }]}>
+      <ThemedText type="small" style={{ fontWeight: '700', color: theme.text }}>
+        ✎ Edit trip
       </ThemedText>
     </Pressable>
-  ) : null;
+  );
 
   const tabs: { value: Tab; label: string }[] = [
     { value: 'itinerary', label: 'Itinerary' },
@@ -430,22 +480,24 @@ export default function TripScreen() {
           <View style={styles.toolbar}>
             {editing ? (
               <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
-                Use + to add to a day, ↑ ↓ to move plans (past the top or bottom moves them a day).
+                ↑ ↓ move a plan a day. Days stay in time order: ✎ to change a time.
               </ThemedText>
             ) : (
               <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} />
             )}
-            {isGroup && hasSplitPlans && onTrip ? (
-              <Pressable onPress={() => setMineOnly(!mineOnly)} hitSlop={8} accessibilityRole="switch" accessibilityState={{ checked: mineOnly }}>
-                <ThemedText type="small" style={{ color: mineOnly ? Accent : theme.textSecondary, fontWeight: mineOnly ? '700' : '400' }}>
-                  {mineOnly ? '✓ Just my plans' : 'Just my plans'}
-                </ThemedText>
-              </Pressable>
-            ) : null}
-            {editToggle}
-            {!editing && ((tab === 'itinerary' && !ownLayout) || tab === 'ideas') ? (
-              <TypeFilter items={tab === 'ideas' ? items.filter((i) => !i.day) : items.filter((i) => i.day)} value={filter} onChange={setFilter} />
-            ) : null}
+            <View style={styles.toolbarRight}>
+              {isGroup && hasSplitPlans && onTrip ? (
+                <Pressable onPress={() => setMineOnly(!mineOnly)} hitSlop={8} accessibilityRole="switch" accessibilityState={{ checked: mineOnly }}>
+                  <ThemedText type="small" style={{ color: mineOnly ? Accent : theme.textSecondary, fontWeight: mineOnly ? '700' : '400' }}>
+                    {mineOnly ? '✓ Just my plans' : 'Just my plans'}
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+              {editToggle}
+              {!editing && ((tab === 'itinerary' && !ownLayout) || tab === 'ideas') ? (
+                <TypeFilter items={tab === 'ideas' ? items.filter((i) => !i.day) : items.filter((i) => i.day)} value={filter} onChange={setFilter} />
+              ) : null}
+            </View>
           </View>
         )}
       </View>
@@ -626,12 +678,13 @@ export default function TripScreen() {
       <Modal visible={adding} transparent animationType="fade" onRequestClose={() => setAdding(false)}>
         <Pressable style={styles.backdrop} onPress={() => setAdding(false)} />
         <View style={styles.sheetWrap} pointerEvents="box-none">
-          <ScrollView style={styles.sheet} contentContainerStyle={{ padding: Spacing.three }}>
+          <View style={styles.sheet}>
             <ItemForm
+              sheet
               key={`${addDefaults.day}-${addDefaults.time}`}
               defaultDay={addDefaults.day}
               defaultTime={addDefaults.time}
-              defaultCurrency={currency}
+              defaultCurrency={newPriceCurrency}
               group={people}
               onCancel={() => setAdding(false)}
               onSave={async (input, cost) => {
@@ -641,7 +694,7 @@ export default function TripScreen() {
                 if (tab !== 'budget') setTab(input.day ? 'itinerary' : 'ideas');
               }}
             />
-          </ScrollView>
+          </View>
         </View>
       </Modal>
       </TripPhotosProvider>
@@ -695,8 +748,10 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: 1 },
   tab: { paddingVertical: Spacing.two, borderBottomWidth: 3, borderColor: 'transparent', marginBottom: -1 },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, zIndex: 10 },
+  toolbarRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginLeft: 'auto', zIndex: 10 },
+  editButtons: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   editToggle: { borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheetWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
-  sheet: { width: '100%', maxWidth: MaxContentWidth - 100, maxHeight: '90%', flexGrow: 0 },
+  sheet: { width: '100%', maxWidth: MaxContentWidth - 100, maxHeight: '90%', flexShrink: 1 },
 });

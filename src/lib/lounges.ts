@@ -387,3 +387,10 @@ export function flightLounges(item: ItineraryItem): { from?: Airport; to?: Airpo
   const international = fromCountry && toCountry ? fromCountry !== toCountry : undefined;
   return { from, to, flight: { airline: airlineCode(item), international } };
 }
+
+/** The lounge a trip item was added from ("Add to trip" on a lounge page), with any admin edits. */
+export const loungeOfItem = (item: ItineraryItem): Lounge | undefined => {
+  const id = item.details.loungeId;
+  if (!id) return undefined;
+  return loungeById(id) ?? BUILT_IN_LOUNGES.find((l) => l.id === id);
+};

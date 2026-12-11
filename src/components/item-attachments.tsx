@@ -11,16 +11,10 @@ import type { ItineraryItem } from '@/lib/types';
 
 import { ThemedText } from './themed-text';
 
-/**
- * Tickets and files on an item, shown inside its expanded card. Only rendered for the trip's planners:
- * these never appear on public trip pages. Tap one to open it full screen.
- */
-export function ItemAttachments({ item, attachments }: { item: ItineraryItem; attachments: Attachment[] }) {
-  const theme = useTheme();
+/** Adding a ticket or file to an item: the paperclip in the card's action row. */
+export function useAttach(item: ItineraryItem) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
-
   const add = async () => {
     setError(null);
     setBusy(true);
@@ -32,33 +26,28 @@ export function ItemAttachments({ item, attachments }: { item: ItineraryItem; at
       setBusy(false);
     }
   };
+  return { add, busy, error };
+}
+
+/**
+ * Tickets and files on an item, shown inside its expanded card. Only rendered for the trip's planners:
+ * these never appear on public trip pages. Tap one to open it full screen. Adding is the paperclip.
+ */
+export function ItemAttachments({ attachments }: { attachments: Attachment[] }) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  if (!attachments.length) return null;
 
   return (
     <View style={styles.section}>
-      {attachments.length > 0 && (
-        <>
-          <ThemedText type="small" themeColor="textSecondary">
-            Tickets & files · only people planning this trip can see these
-          </ThemedText>
-          <View style={styles.tiles}>
-            {attachments.map((a, i) => (
-              <AttachmentTile key={a.id} attachment={a} onPress={() => setOpenIndex(i)} />
-            ))}
-          </View>
-        </>
-      )}
-      <Pressable onPress={add} disabled={busy} hitSlop={8} accessibilityRole="button" style={styles.addRow}>
-        {busy ? <ActivityIndicator size="small" color={Accent} /> : null}
-        <ThemedText type="small" style={{ color: busy ? theme.textSecondary : Accent, fontWeight: '600' }}>
-          {busy ? 'Uploading...' : attachments.length ? '+ Add another' : '🎫 Add a ticket or booking (PDF or photo)'}
-        </ThemedText>
-      </Pressable>
-      {error ? (
-        <ThemedText type="small" style={{ color: '#D93F3F' }}>
-          {error}
-        </ThemedText>
-      ) : null}
-      {openIndex !== null && attachments.length > 0 && (
+      <ThemedText type="small" themeColor="textSecondary">
+        Tickets & files · only people planning this trip can see these
+      </ThemedText>
+      <View style={styles.tiles}>
+        {attachments.map((a, i) => (
+          <AttachmentTile key={a.id} attachment={a} onPress={() => setOpenIndex(i)} />
+        ))}
+      </View>
+      {openIndex !== null && (
         <AttachmentViewer
           attachments={attachments}
           index={Math.min(openIndex, attachments.length - 1)}
@@ -226,7 +215,6 @@ const styles = StyleSheet.create({
   pdfLabel: { fontSize: 11, lineHeight: 14, fontWeight: '700', color: Accent },
   tileName: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 6, paddingVertical: 2 },
   tileNameText: { color: '#ffffff', fontSize: 11, lineHeight: 15 },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, alignSelf: 'flex-start' },
   viewer: { flex: 1, backgroundColor: '#000000' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   barText: { color: '#ffffff', fontSize: 15, lineHeight: 22 },

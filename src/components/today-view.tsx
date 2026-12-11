@@ -109,7 +109,7 @@ export function TodayView({
       {dayItems.length === 0 && checkouts.length === 0 ? (
         <ThemedText themeColor="textSecondary">Nothing planned. A free day!</ThemedText>
       ) : (
-        dayItems.map((i) => renderItem(i, { open: true, badge: next?.id === i.id ? 'Next up' : undefined }))
+        dayItems.map((i) => renderItem(i, { open: false, badge: next?.id === i.id ? 'Next up' : undefined }))
       )}
 
       {tonight && !dayItems.some((i) => i.id === tonight.id) ? (
