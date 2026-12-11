@@ -19,6 +19,7 @@ import { cityKeyOf, placeFromTrips, timeLabel, type Place, type Tip } from '@/li
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { ratingSummary } from '@/lib/lounges';
 import { usePlaceInfo } from '@/lib/place-info';
+import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectPlaceReviews, selectPlaceRow, selectPublicTrips, selectUser, useStore, type State } from '@/lib/store';
 import type { Category } from '@/lib/types';
 
@@ -73,6 +74,7 @@ export default function PlaceScreen() {
   const saveId = useCallback((googlePlaceId: string) => {
     if (remembering.current) void rememberPlace({ ...remembering.current, googlePlaceId }).catch(() => undefined);
   }, []);
+  const storedPhoto = usePlacePhotoFor(name && category ? { title: name, location: town, category, subtype } : null);
   const info = usePlaceInfo(row === undefined && rowLoad.loading ? '' : name, town, known, saveId);
 
   if (!name) {
@@ -102,7 +104,8 @@ export default function PlaceScreen() {
   // Photos: travellers' own first, then Wikipedia's, then Google's.
   const photos: { url: string; credit?: string; link?: string }[] = [];
   if (place?.photoUrl) photos.push({ url: place.photoUrl });
-  if (info.wiki?.photo) photos.push({ url: info.wiki.photo, credit: `Wikipedia: ${info.wiki.title}`, link: info.wiki.link });
+  else if (storedPhoto) photos.push(storedPhoto);
+  if (info.wiki?.photo && info.wiki.photo !== storedPhoto?.url) photos.push({ url: info.wiki.photo, credit: `Wikipedia: ${info.wiki.title}`, link: info.wiki.link });
   for (const p of g?.photos ?? []) photos.push({ url: p.url, credit: p.author ? `${p.author} on Google Maps` : 'Google Maps', link: p.authorLink });
   const [hero, ...more] = photos;
 

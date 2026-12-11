@@ -391,6 +391,51 @@ export async function rememberPlace(p: PlaceToRemember) {
   }
 }
 
+/** Loads every stored place photo (places.photo_url). Quietly empty until place-photos.sql has been run. */
+export async function loadPlacePhotos() {
+  const out: Record<string, store.PlacePhoto> = {};
+  if (supabase) {
+    type Row = { city_key: string; slug: string; photo_url: string; photo_credit: string | null; photo_link: string | null };
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data, error } = await db()
+        .from('places')
+        .select('city_key, slug, photo_url, photo_credit, photo_link')
+        .not('photo_url', 'is', null)
+        .order('city_key')
+        .order('slug')
+        .range(from, from + 999);
+      if (error) break; // Column not added yet: cards look photos up themselves.
+      for (const r of (data ?? []) as Row[]) {
+        out[`${r.city_key}/${r.slug}`] = { url: r.photo_url, credit: r.photo_credit ?? undefined, link: r.photo_link ?? undefined };
+      }
+      if ((data ?? []).length < 1000) break;
+    }
+  }
+  store.cachePlacePhotos(out);
+}
+
+/**
+ * Stores a photo found for a place, so it's looked up only once. Fills in places that have no photo yet;
+ * the database accepts Wikimedia images only. Best effort: signed-out visitors just keep it for the visit.
+ */
+export async function savePlacePhoto(p: Omit<PlaceToRemember, 'googlePlaceId'>, photo: store.PlacePhoto) {
+  if (store.getState().placePhotos?.[p.placeKey]) return;
+  store.cachePlacePhotos({ [p.placeKey]: photo });
+  if (!supabase || !store.selectCurrentUser(storeSnapshot())) return;
+  const k = splitKey(p.placeKey);
+  await db().rpc('set_place_photo', {
+    p_city_key: k.city_key,
+    p_slug: k.slug,
+    p_name: p.name,
+    p_category: p.category,
+    p_subtype: p.subtype,
+    p_location: p.location ?? null,
+    p_photo_url: photo.url,
+    p_photo_credit: photo.credit ?? null,
+    p_photo_link: photo.link ?? null,
+  });
+}
+
 /** Rates a place (1 to 5) with an optional short note, replacing your earlier rating. */
 export async function ratePlace(place: PlaceToRemember, rating: number, note: string) {
   const user = store.selectCurrentUser(storeSnapshot());
