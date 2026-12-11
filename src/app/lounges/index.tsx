@@ -56,17 +56,17 @@ export default function LoungesScreen() {
 
       <LoungeShelf title="Lounges you can use" hint="With your cards, memberships and status.">
         {yours.map((l) => (
-          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} width={260} note={l.airport === home ? 'Home airport' : undefined} />
+          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} note={l.airport === home ? 'Home airport' : undefined} />
         ))}
       </LoungeShelf>
       <LoungeShelf title="Top rated by travellers">
         {topRated.map((l) => (
-          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} width={260} />
+          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} />
         ))}
       </LoungeShelf>
       <LoungeShelf title="Luxury lounges" hint="First class lounges, business class flagships and the best card lounges.">
         {luxury.map((l) => (
-          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} width={260} note={loungeKind(l) === 'premium' ? 'Business & first' : undefined} />
+          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} note={loungeKind(l) === 'premium' ? 'Business & first' : undefined} />
         ))}
       </LoungeShelf>
 

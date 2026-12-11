@@ -275,3 +275,8 @@ export function searchPlaces(typed: string, opts: { continents?: boolean; known?
     .filter((p) => !seen.has(p.label) && seen.add(p.label))
     .slice(0, opts.limit ?? 6);
 }
+
+/** "US-CA" → "California". */
+export function regionNameOf(code: string): string | undefined {
+  return data().regions.get(code)?.name;
+}

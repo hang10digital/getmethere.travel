@@ -28,8 +28,6 @@ export type State = {
   followingIds?: string[];
   /** Who follows whom, for the people we've looked at. Demo mode keeps the whole graph here. */
   followEdges?: FollowEdge[];
-  /** Other people's trips the signed-in person saved (private bookmarks). */
-  savedTripIds?: string[];
   /** Travel cards, loyalty programs and memberships, by user id. Only ever the signed-in person's in Supabase mode. */
   wallets?: Record<string, Wallet>;
   /** Lounge ratings we've loaded (demo mode: all of them), by lounge id. */
@@ -142,7 +140,7 @@ export function signIn(name: string, email: string): User {
 }
 
 export function signOut() {
-  setState({ ...state, currentUserId: null, followingIds: [], savedTripIds: [] });
+  setState({ ...state, currentUserId: null, followingIds: [] });
 }
 
 export function setPlan(plan: PlanId) {
@@ -206,10 +204,12 @@ export const selectItems = (tripId: string) => (s: State) => s.items.filter((i) 
 export const selectLiked = (tripId: string) => (s: State) => s.likedTripIds.includes(tripId);
 const NO_ONE: string[] = [];
 export const selectFollowingIds = (s: State) => s.followingIds ?? NO_ONE;
-export const selectSaved = (tripId: string) => (s: State) => (s.savedTripIds ?? NO_ONE).includes(tripId);
-/** Saved trips we have loaded, most recently saved first. */
-export const selectSavedTrips = (s: State) =>
-  [...(s.savedTripIds ?? NO_ONE)].reverse().map((id) => s.trips.find((t) => t.id === id)).filter((t): t is Trip => !!t);
+/** Other people's trips you've hearted (and we have loaded), most recent first. A heart is also a save. */
+export const selectLikedTrips = (s: State) =>
+  [...s.likedTripIds]
+    .reverse()
+    .map((id) => s.trips.find((t) => t.id === id))
+    .filter((t): t is Trip => !!t && t.ownerId !== s.currentUserId && !(s.currentUserId && t.memberIds.includes(s.currentUserId)));
 export const selectFollows = (userId: string) => (s: State) => (s.followingIds ?? NO_ONE).includes(userId);
 const NO_EDGES: FollowEdge[] = [];
 export const selectFollowEdges = (s: State) => s.followEdges ?? NO_EDGES;
@@ -307,13 +307,6 @@ export function toggleLike(tripId: string) {
     likedTripIds: liked ? state.likedTripIds.filter((id) => id !== tripId) : [...state.likedTripIds, tripId],
     trips: state.trips.map((t) => (t.id === tripId ? { ...t, likes: t.likes + (liked ? -1 : 1) } : t)),
   });
-}
-
-/** Demo mode: save or unsave a trip. Also how Supabase mode updates the cache. */
-export function setSaved(tripId: string, saved: boolean) {
-  const ids = state.savedTripIds ?? [];
-  if (ids.includes(tripId) === saved) return;
-  setState({ ...state, savedTripIds: saved ? [...ids, tripId] : ids.filter((id) => id !== tripId) });
 }
 
 /** Demo mode: follow or unfollow someone. Also how Supabase mode updates the cache. */
@@ -461,7 +454,7 @@ export function uncacheItem(itemId: string) {
   setState({ ...state, items: state.items.filter((i) => i.id !== itemId) });
 }
 
-export function cacheSession(user: User | null, likedTripIds: string[] = [], followingIds: string[] = [], savedTripIds: string[] = []) {
+export function cacheSession(user: User | null, likedTripIds: string[] = [], followingIds: string[] = []) {
   setState({
     ...state,
     users: user ? mergeUsers(state.users, [user]) : state.users,
@@ -470,7 +463,6 @@ export function cacheSession(user: User | null, likedTripIds: string[] = [], fol
     likedTripIds,
     followingIds,
     followEdges: withMyFollows(state.followEdges ?? [], user?.id ?? null, followingIds),
-    savedTripIds,
     authReady: true,
   });
 }
