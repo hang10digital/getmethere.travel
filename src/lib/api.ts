@@ -140,15 +140,21 @@ export function startSession(): () => void {
   if (!supabase) return () => {};
   const load = async (userId: string | null, email: string) => {
     if (!userId) return store.cacheSession(null);
-    const [profile, { data: likes }] = await Promise.all([
+    const [profile, { data: likes }, { data: follows }] = await Promise.all([
       fetchProfiles([userId]).then((rows) => rows[0]).catch(() => undefined),
       db().from('trip_likes').select('trip_id').eq('user_id', userId),
+      // Empty until follows.sql has been run.
+      db().from('follows').select('followee_id').eq('follower_id', userId),
     ]);
     // If the profile row is missing (for example the migrations haven't run), still treat them as signed in.
     const user = profile
       ? toUser(profile, email)
       : { id: userId, name: email.split('@')[0], email, plan: 'free' as PlanId };
-    store.cacheSession(user, (likes ?? []).map((l) => l.trip_id as string));
+    store.cacheSession(
+      user,
+      (likes ?? []).map((l) => l.trip_id as string),
+      (follows ?? []).map((f) => f.followee_id as string),
+    );
   };
   supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null, data.session?.user.email ?? ''));
   const { data } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -229,6 +235,33 @@ export async function loadProfile(userId: string): Promise<boolean> {
   store.cacheUsers([toUser(rows[0], me?.id === userId ? me.email : '')]);
   cacheTripRows((trips.data ?? []) as TripRow[]);
   return true;
+}
+
+// ---------- Following ----------
+
+export async function setFollowing(userId: string, follow: boolean) {
+  const me = store.selectCurrentUser(storeSnapshot());
+  if (!me) throw new Error('Sign in first.');
+  if (me.id === userId) return;
+  if (!supabase) return store.setFollowing(userId, follow);
+  store.setFollowing(userId, follow);
+  const { error } = follow
+    ? await db().from('follows').upsert({ follower_id: me.id, followee_id: userId }, { ignoreDuplicates: true })
+    : await db().from('follows').delete().eq('follower_id', me.id).eq('followee_id', userId);
+  if (error) {
+    store.setFollowing(userId, !follow);
+    if (/follows|schema cache|relation/i.test(error.message)) {
+      throw new Error('Following needs a database update first: run follows.sql in the Supabase SQL Editor.');
+    }
+    fail(error);
+  }
+}
+
+/** Full profiles of these people (travel styles, dreams…), for suggesting who to follow. */
+export async function loadPeople(ids: string[]) {
+  if (!supabase || !ids.length) return;
+  const rows = await fetchProfiles(ids);
+  store.cacheUsers(rows.map((r) => toUser(r)));
 }
 
 /** Plan changes will come from Stripe. Until then only demo mode can switch plans. */

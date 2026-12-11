@@ -20,6 +20,8 @@ export type State = {
   items: ItineraryItem[];
   currentUserId: string | null;
   likedTripIds: string[];
+  /** People the signed-in person follows. */
+  followingIds?: string[];
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
   invites?: Record<string, string>;
   /** False until we know whether someone is signed in (Supabase mode loads the session async). */
@@ -109,7 +111,7 @@ export function signIn(name: string, email: string): User {
 }
 
 export function signOut() {
-  setState({ ...state, currentUserId: null });
+  setState({ ...state, currentUserId: null, followingIds: [] });
 }
 
 export function setPlan(plan: PlanId) {
@@ -142,6 +144,9 @@ export const selectOwnedTripCount = (s: State) => s.trips.filter((t) => t.ownerI
 export const selectTrip = (id: string) => (s: State) => s.trips.find((t) => t.id === id) ?? null;
 export const selectItems = (tripId: string) => (s: State) => s.items.filter((i) => i.tripId === tripId);
 export const selectLiked = (tripId: string) => (s: State) => s.likedTripIds.includes(tripId);
+const NO_ONE: string[] = [];
+export const selectFollowingIds = (s: State) => s.followingIds ?? NO_ONE;
+export const selectFollows = (userId: string) => (s: State) => (s.followingIds ?? NO_ONE).includes(userId);
 
 export function canEditTrip(trip: Trip, userId: string | null) {
   return !!userId && (trip.ownerId === userId || trip.memberIds.includes(userId));
@@ -223,6 +228,13 @@ export function toggleLike(tripId: string) {
     likedTripIds: liked ? state.likedTripIds.filter((id) => id !== tripId) : [...state.likedTripIds, tripId],
     trips: state.trips.map((t) => (t.id === tripId ? { ...t, likes: t.likes + (liked ? -1 : 1) } : t)),
   });
+}
+
+/** Demo mode: follow or unfollow someone. Also how Supabase mode updates the cache. */
+export function setFollowing(userId: string, follow: boolean) {
+  const ids = state.followingIds ?? [];
+  if (ids.includes(userId) === follow) return;
+  setState({ ...state, followingIds: follow ? [...ids, userId] : ids.filter((id) => id !== userId) });
 }
 
 // ---------- Co-planners ----------
@@ -351,12 +363,13 @@ export function uncacheItem(itemId: string) {
   setState({ ...state, items: state.items.filter((i) => i.id !== itemId) });
 }
 
-export function cacheSession(user: User | null, likedTripIds: string[] = []) {
+export function cacheSession(user: User | null, likedTripIds: string[] = [], followingIds: string[] = []) {
   setState({
     ...state,
     users: user ? mergeUsers(state.users, [user]) : state.users,
     currentUserId: user?.id ?? null,
     likedTripIds,
+    followingIds,
     authReady: true,
   });
 }
