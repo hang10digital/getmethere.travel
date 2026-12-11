@@ -1,98 +1,71 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { useState } from 'react';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { TripCard } from '@/components/trip-card';
+import { Button, ErrorText, Row, Screen } from '@/components/ui';
+import {
+  copyTrip,
+  PlanLimitError,
+  selectCurrentUser,
+  selectLiked,
+  selectPublicTrips,
+  toggleLike,
+  useStore,
+} from '@/lib/store';
+import type { Trip } from '@/lib/types';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
+export default function DiscoverScreen() {
+  const trips = useStore(selectPublicTrips);
+  return (
+    <Screen>
+      <ThemedText type="subtitle">Trips worth stealing</ThemedText>
+      <ThemedText themeColor="textSecondary">
+        Real itineraries from other travellers. Copy one to your trips and make it your own.
       </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+      {trips.map((trip) => (
+        <PublicTrip key={trip.id} trip={trip} />
+      ))}
+    </Screen>
   );
 }
 
-export default function HomeScreen() {
+function PublicTrip({ trip }: { trip: Trip }) {
+  const user = useStore(selectCurrentUser);
+  const liked = useStore(selectLiked(trip.id), trip.id);
+  const [error, setError] = useState<string | null>(null);
+
+  const requireSignIn = () => {
+    router.push('/sign-in');
+  };
+
+  const onCopy = () => {
+    if (!user) return requireSignIn();
+    try {
+      const copy = copyTrip(trip.id);
+      router.push(`/trips/${copy.id}`);
+    } catch (e) {
+      if (e instanceof PlanLimitError) router.push('/pricing');
+      else setError((e as Error).message);
+    }
+  };
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+    <TripCard
+      trip={trip}
+      footer={
+        <>
+          <Row>
+            <Button label="Copy to my trips" onPress={onCopy} />
+            <Button
+              label={liked ? 'Liked' : 'Like'}
+              variant="secondary"
+              onPress={() => (user ? toggleLike(trip.id) : requireSignIn())}
+            />
+          </Row>
+          <ErrorText message={error} />
+        </>
+      }
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
-});
