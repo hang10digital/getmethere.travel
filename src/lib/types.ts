@@ -60,6 +60,11 @@ export type ItemDetails = {
   confirmation?: string;
   notes?: string;
   photoUrl?: string;
+  /**
+   * Google's id for the place (hotel, sight, restaurant), when it was picked from Google's suggestions.
+   * Google lets apps keep place ids; everything else (hours, phone, photos) is fetched live.
+   */
+  googlePlaceId?: string;
 };
 
 export type ItineraryItem = {
@@ -96,6 +101,16 @@ export type Trip = {
 /** A traveller's rating of an airport lounge (1 to 5) with an optional short note. One per person per lounge. */
 export type LoungeReview = {
   loungeId: string;
+  userId: string;
+  rating: number;
+  note?: string;
+  createdAt: string;
+};
+
+/** A traveller's rating of a place (hotel, sight, restaurant) with an optional short note. One per person per place. */
+export type PlaceReview = {
+  /** "<city key>/<place slug>", e.g. "coronado/hotel-del-coronado". */
+  placeKey: string;
   userId: string;
   rating: number;
   note?: string;

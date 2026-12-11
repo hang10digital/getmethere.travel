@@ -1,10 +1,10 @@
 /**
  * Place discovery, built from what travellers actually put in their public trips.
  *
- * There is no places table: a "city" is any place a public trip stays in or does something in,
- * and a "place" is an activity that shows up in those trips. We count how many trips include
- * each place, when in the day people do it, and how long they stay in the city. Google Places
- * can fill in facts (address, hours, map pin) later; the ranking and tips come from trips.
+ * A "city" is any place a public trip stays in or does something in, and a "place" is an activity or
+ * a stay that shows up in those trips. We count how many trips include each place, when in the day
+ * people do it, and how long they stay in the city. The shared places table (places.sql) adds what
+ * trips can't: a Google place id and travellers' star ratings. See src/lib/place-info.ts.
  */
 import { daysBetween } from './dates';
 import { itemTime } from './item-types';
@@ -44,6 +44,7 @@ export type City = {
   trips: Trip[];
   places: Place[]; // in the city, most added first
   dayTrips: Place[]; // places elsewhere that people visit on a day out from the city
+  stays: Place[]; // hotels, hostels and campsites people stay at, most stayed first
   nights: number[]; // nights each trip spent here
   sampleDays: SampleDay[]; // a few varied days, one per trip
   days: SampleDay[]; // every day travellers planned here, fullest first
@@ -81,16 +82,29 @@ export function cityKeyOf(location: string | undefined): string | null {
   return first.toLowerCase();
 }
 
+/** Letters that don't split into a base letter and an accent, spelled out as Postgres' unaccent does. */
+const SPELLED: Record<string, string> = { ß: 'ss', æ: 'ae', ø: 'o', œ: 'oe', ł: 'l', đ: 'd', þ: 'th', ð: 'd', ı: 'i' };
+
+/** "Smørrebrød lunch" → "smorrebrod-lunch". Must match place_slug() in places.sql. */
 export const slug = (s: string) =>
   s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    .replace(/[ßæøœłđþðı]/g, (c) => SPELLED[c])
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
 /** Groups the same activity typed slightly differently ("The Rocks Markets" / "the rocks markets"). */
 export const placeId = (title: string) => slug(title.replace(/^(the|a|an)\s+/i, ''));
+
+/**
+ * A place's id in the shared places table: "<city key>/<slug>", from where it is (not where people slept),
+ * e.g. "coronado/hotel-del-coronado". The database works out the same key (places.sql: place_slug).
+ */
+export function placeKeyOf(title: string, location: string | undefined): string {
+  return `${cityKeyOf(location) ?? 'anywhere'}/${placeId(title)}`;
+}
 
 function timeOfDay(item: ItineraryItem, dayTrip: boolean): TimeOfDay | undefined {
   if (dayTrip || /day trip/i.test(item.title)) return 'full day';
@@ -124,11 +138,19 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
 
   const cities = new Map<
     string,
-    { names: string[]; trips: Set<Trip>; nights: Map<string, number>; months: Map<string, number>; places: Map<string, Draft>; days: SampleDay[] }
+    {
+      names: string[];
+      trips: Set<Trip>;
+      nights: Map<string, number>;
+      months: Map<string, number>;
+      places: Map<string, Draft>;
+      stays: Map<string, Draft>;
+      days: SampleDay[];
+    }
   >();
   const city = (key: string) => {
     let c = cities.get(key);
-    if (!c) cities.set(key, (c = { names: [], trips: new Set(), nights: new Map(), months: new Map(), places: new Map(), days: [] }));
+    if (!c) cities.set(key, (c = { names: [], trips: new Set(), nights: new Map(), months: new Map(), places: new Map(), stays: new Map(), days: [] }));
     return c;
   };
 
@@ -138,8 +160,26 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
 
     for (const s of stays) {
       const key = cityKeyOf(s.details.location);
-      if (!key || !s.day) continue;
+      if (!key) continue;
       const c = city(key);
+      // Hotels, hostels and campsites are places with their own page. Rentals ("Airbnb in Alfama") aren't.
+      if (s.subtype !== 'rental') {
+        const id = placeId(s.title);
+        let d = c.stays.get(id);
+        if (!d) {
+          d = {
+            place: { key: id, title: s.title.trim(), cityKey: key, location: s.details.location!.split(',')[0].trim(), category: 'stay', subtype: s.subtype, tips: [], dayTrip: false },
+            trips: new Set(),
+            times: [],
+            names: [],
+          };
+          c.stays.set(id, d);
+        }
+        d.trips.add(trip);
+        d.place.photoUrl ??= s.details.photoUrl;
+        if (s.details.notes) d.place.tips.push({ text: s.details.notes, userId: s.createdBy || trip.ownerId, tripId: trip.id });
+      }
+      if (!s.day) continue;
       c.names.push(s.details.location!.split(',')[0].trim());
       c.trips.add(trip);
       const nights = Math.max(daysBetween(s.day, s.details.endDay ?? s.day).length - 1, 0);
@@ -235,6 +275,9 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
       trips: cityTrips,
       places: inCity,
       dayTrips: places.filter((p) => p.dayTrip),
+      stays: [...c.stays.values()]
+        .map((d): Place => ({ ...d.place, trips: [...d.trips].sort(byLikes) }))
+        .sort((a, b) => b.trips.length - a.trips.length || byLikes(a.trips[0], b.trips[0]) || a.title.localeCompare(b.title)),
       nights: [...c.nights.values()].filter((n) => n > 0).sort((a, b) => a - b),
       sampleDays: days,
       days: allDays,
@@ -253,6 +296,34 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
   return out
     .filter((c) => c.places.length + c.dayTrips.length > 0)
     .sort((a, b) => b.trips.length - a.trips.length || b.places.length - a.places.length || a.name.localeCompare(b.name));
+}
+
+/**
+ * One place worked out straight from public trips: every stay or activity whose name gives this slug
+ * and whose location is in this city. Works for places in any city, even ones too quiet for a city page.
+ */
+export function placeFromTrips(trips: Trip[], items: ItineraryItem[], cityKey: string, key: string): Place | null {
+  const byId = new Map(trips.map((t) => [t.id, t]));
+  const hits = items.filter(
+    (i) => (i.category === 'stay' || i.category === 'activity') && byId.has(i.tripId) && placeId(i.title) === key && (cityKeyOf(i.details.location) ?? 'anywhere') === cityKey,
+  );
+  if (!hits.length) return null;
+  const first = hits.find((i) => i.details.photoUrl) ?? hits[0];
+  const tripSet = new Set(hits.map((i) => byId.get(i.tripId)!));
+  const byLikes = (a: Trip, b: Trip) => b.likes + b.copies * 3 - (a.likes + a.copies * 3);
+  return {
+    key,
+    title: mostCommon(hits.map((i) => i.title.trim())) ?? first.title,
+    cityKey,
+    location: first.details.location?.split(',')[0].trim() ?? '',
+    category: first.category,
+    subtype: mostCommon(hits.map((i) => i.subtype)) ?? first.subtype,
+    photoUrl: first.details.photoUrl,
+    trips: [...tripSet].sort(byLikes),
+    tips: hits.filter((i) => i.details.notes).map((i) => ({ text: i.details.notes!, userId: i.createdBy || byId.get(i.tripId)!.ownerId, tripId: i.tripId })),
+    timeOfDay: first.category === 'activity' ? mostCommon(hits.map((i) => timeOfDay(i, false)), true) : undefined,
+    dayTrip: false,
+  };
 }
 
 export function timeLabel(t?: TimeOfDay): string | undefined {

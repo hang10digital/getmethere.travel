@@ -5,8 +5,9 @@ import { Children } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { coverGradient, Spacing } from '@/constants/theme';
-import { timeLabel, type City, type Place } from '@/lib/discover';
+import { cityKeyOf, placeId, timeLabel, type City, type Place } from '@/lib/discover';
 import { subtypeOf } from '@/lib/item-types';
+import type { ItineraryItem } from '@/lib/types';
 
 import { ThemedText } from './themed-text';
 
@@ -26,6 +27,30 @@ export function Photo({ id, url, icon, height }: { id: string; url?: string; ico
       />
     </View>
   );
+}
+
+/** Whether an itinerary item is a real place with its own page (hotels and sights, not rentals or flights). */
+export const hasPlacePage = (item: ItineraryItem) =>
+  (item.category === 'stay' && item.subtype !== 'rental') || item.category === 'activity';
+
+/**
+ * The page of an itinerary item's place. The name, type and Google id ride along so the page works even
+ * when no public trip has the place yet (say it's only in your own private trip).
+ */
+export function itemPlaceHref(item: ItineraryItem) {
+  const d = item.details;
+  return {
+    pathname: '/places/[city]/[place]' as const,
+    params: {
+      city: cityKeyOf(d.location) ?? 'anywhere',
+      place: placeId(item.title),
+      name: item.title.trim(),
+      cat: item.category,
+      sub: item.subtype,
+      ...(d.location ? { where: d.location.split(',')[0].trim() } : {}),
+      ...(d.googlePlaceId ? { gid: d.googlePlaceId } : {}),
+    },
+  };
 }
 
 export const placeHref = (p: Place) => `/places/${encodeURIComponent(p.cityKey)}/${p.key}` as const;

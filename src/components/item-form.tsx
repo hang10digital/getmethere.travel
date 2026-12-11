@@ -14,6 +14,7 @@ import type { NewItem } from '@/lib/store';
 import type { Category, FlightLeg, ItineraryItem } from '@/lib/types';
 
 import { DateField } from './date-field';
+import { PlaceNameField } from './place-name-field';
 import { ThemedText } from './themed-text';
 import { Button, Card, Chip, ErrorText, Field, Row } from './ui';
 
@@ -66,6 +67,7 @@ export function ItemForm({
   const [from, setFrom] = useState(d.from ?? '');
   const [to, setTo] = useState((firstLeg ? firstLeg.to : d.to) ?? '');
   const [location, setLocation] = useState(d.location ?? '');
+  const [googlePlaceId, setGooglePlaceId] = useState(d.googlePlaceId ?? '');
   const [day, setDay] = useState(initial?.day ?? defaultDay ?? '');
   const [time, setTime] = useState(initial?.time ?? '');
   const [endDay, setEndDay] = useState((firstLeg ? (firstLeg.endDay !== firstLeg.day ? firstLeg.endDay : '') : d.endDay) ?? '');
@@ -218,6 +220,7 @@ export function ItemForm({
           confirmation: clean(confirmation),
           notes: clean(notes),
           photoUrl: photoUrl || undefined,
+          googlePlaceId: (category === 'stay' || category === 'activity') && googlePlaceId ? googlePlaceId : undefined,
         },
       }, amount === null ? null : { amount, currency: cur, perPerson });
       if (!initial) {
@@ -226,6 +229,7 @@ export function ItemForm({
         setFrom(to);
         setTo('');
         setLocation('');
+        setGooglePlaceId('');
         setTime('');
         setEndDay('');
         setEndTime('');
@@ -372,18 +376,23 @@ export function ItemForm({
 
           {category !== 'travel' && (
             <Row>
-              <Field
-                label="Name"
-                value={title}
-                onChangeText={setTitle}
-                placeholder={
-                  category === 'stay'
-                    ? 'Casa do Alfama'
-                    : category === 'activity'
-                      ? 'Sunset hike to the lighthouse'
-                      : subtypeOf(category, subtype).label
-                }
-              />
+              {category === 'stay' || category === 'activity' ? (
+                <PlaceNameField
+                  value={title}
+                  onChange={(v) => {
+                    setTitle(v);
+                    setGooglePlaceId('');
+                  }}
+                  onPick={(p) => {
+                    setTitle(p.name);
+                    setGooglePlaceId(p.googlePlaceId);
+                    if (p.town) setLocation(p.town);
+                  }}
+                  placeholder={category === 'stay' ? 'Casa do Alfama' : 'Sunset hike to the lighthouse'}
+                />
+              ) : (
+                <Field label="Name" value={title} onChangeText={setTitle} placeholder={subtypeOf(category, subtype).label} />
+              )}
               <Field label="Where" value={location} onChangeText={setLocation} placeholder="Lisbon" />
             </Row>
           )}
