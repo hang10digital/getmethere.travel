@@ -55,7 +55,29 @@ export function findAirport(text: string | undefined): Airport | null {
   if (byCity.has(head)) return byCity.get(head)!;
   // "London Heathrow", "Tokyo Narita": match the airport's own name.
   for (const a of byCode.values()) if (fold(a.name) === key || fold(`${a.city} ${a.name}`) === key) return a;
+  // "Newark", "Heathrow", "O'Hare": the start of the airport's own name.
+  if (key.length >= 4) for (const a of byCode.values()) if (fold(a.name).startsWith(key)) return a;
   return null;
+}
+
+/**
+ * Airports to suggest while someone types a flight's From or To: an exact code first, then airports in a
+ * city that starts with the text ("New York" gives JFK, EWR and LGA), then airports whose own name has a
+ * word starting with it ("Newark", "Heathrow"). Most important airports first.
+ */
+export function searchAirports(text: string, limit = 5): Airport[] {
+  const key = fold(text.replace(/\([A-Za-z]{3}\)/, ''));
+  if (key.length < 2) return [];
+  const { byCode } = airports();
+  const out: Airport[] = [];
+  const add = (a: Airport | undefined) => {
+    if (a && !out.includes(a) && out.length < limit) out.push(a);
+  };
+  if (key.length === 3) add(byCode.get(key.toUpperCase()));
+  const all = [...byCode.values()];
+  for (const a of all) if (fold(a.city).startsWith(key)) add(a);
+  for (const a of all) if (fold(a.name).split(' ').some((w, i, ws) => ws.slice(i).join(' ').startsWith(key))) add(a);
+  return out;
 }
 
 /** How a place reads on a card: the airport's city, or what was typed. */

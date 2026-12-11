@@ -1,21 +1,19 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Accent, AccentTint, Spacing } from '@/constants/theme';
-import { useScheme } from '@/lib/color-scheme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { daysBetween, formatDay } from '@/lib/dates';
-import { flag } from '@/lib/countries';
 import { formatDistance, tripCountries, tripRoute, useTripDistance } from '@/lib/trip-stats';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
 import { ThemedText } from './themed-text';
 
-type Stat = { icon: string; value: string; label: string };
+type Stat = { value: string; label: string };
 
 /**
- * The trip at a glance: a countdown, a grid of figures with icons, and the route as a timeline with
- * flags and nights. On wide screens it sits in a side column; on phones it runs above the plans.
+ * The trip at a glance: a countdown, a grid of figures, and the route as a timeline with nights.
+ * Type-led on purpose: no icon tiles or flags, so the figures read at a glance. On wide screens it sits in a side column; on phones it runs above the plans.
  */
 export function TripOverview({
   trip,
@@ -38,7 +36,6 @@ export function TripOverview({
   children?: ReactNode;
 }) {
   const theme = useTheme();
-  const scheme = useScheme();
   const route = tripRoute(items);
   const destinations = route.filter((s) => !s.home);
   const countries = tripCountries(destinations.map((s) => s.name));
@@ -46,21 +43,20 @@ export function TripOverview({
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate).length : 0;
   const activities = items.filter((i) => i.category === 'activity').length;
   const nights = destinations.reduce((n, s) => n + s.nights, 0);
-  const tint = scheme === 'dark' ? '#12352F' : AccentTint;
 
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const stats: Stat[] = [];
-  if (days) stats.push({ icon: '🗓️', value: String(days), label: days === 1 ? 'day' : 'days' });
-  if (nights) stats.push({ icon: '🌙', value: String(nights), label: nights === 1 ? 'night' : 'nights' });
+  if (days) stats.push({ value: String(days), label: days === 1 ? 'day' : 'days' });
+  if (nights) stats.push({ value: String(nights), label: nights === 1 ? 'night' : 'nights' });
   if (countries.length)
-    stats.push({ icon: countries.length <= 3 ? countries.map(flag).join('') : '🌍', value: String(countries.length), label: countries.length === 1 ? 'country' : 'countries' });
-  if (destinations.length) stats.push({ icon: '📍', value: String(destinations.length), label: destinations.length === 1 ? 'place' : 'places' });
-  if (activities) stats.push({ icon: '🎟️', value: String(activities), label: activities === 1 ? 'thing to do' : 'things to do' });
+    stats.push({ value: String(countries.length), label: countries.length === 1 ? 'country' : 'countries' });
+  if (destinations.length) stats.push({ value: String(destinations.length), label: destinations.length === 1 ? 'place' : 'places' });
+  if (activities) stats.push({ value: String(activities), label: activities === 1 ? 'thing to do' : 'things to do' });
   if (distance && distance >= 20) {
     const d = formatDistance(distance);
-    stats.push({ icon: '✈️', value: d.value, label: d.unit });
+    stats.push({ value: d.value, label: d.unit });
   }
-  if (budget) stats.push({ icon: '💳', value: budget, label: 'priced so far' });
+  if (budget) stats.push({ value: budget, label: 'priced so far' });
 
   const when =
     countdown === null ? null : countdown > 1 ? `Starts in ${countdown} days` : countdown === 1 ? 'Starts tomorrow' : countdown === 0 ? 'Starts today' : null;
@@ -89,17 +85,12 @@ export function TripOverview({
         <View style={[styles.stats, compact && styles.statsCompact]}>
           {stats.map((s) => (
             <View key={s.label} style={[styles.stat, compact ? styles.statCompact : styles.statWide]}>
-              <View style={[styles.icon, { backgroundColor: tint }]}>
-                <ThemedText style={styles.iconText}>{s.icon}</ThemedText>
-              </View>
-              <View style={{ flexShrink: 1 }}>
-                <ThemedText style={styles.value} numberOfLines={1}>
-                  {s.value}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary" style={styles.label} numberOfLines={1}>
-                  {s.label}
-                </ThemedText>
-              </View>
+              <ThemedText style={styles.value} numberOfLines={1}>
+                {s.value}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.label} numberOfLines={1}>
+                {s.label}
+              </ThemedText>
             </View>
           ))}
         </View>
@@ -109,7 +100,7 @@ export function TripOverview({
         compact ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ lineHeight: 20 }}>
             {route
-              .map((s) => `${s.code ? `${flag(s.code)} ` : ''}${s.name}${s.nights ? ` (${plural(s.nights, 'night', 'nights')})` : ''}`)
+              .map((s) => `${s.name}${s.nights ? ` (${plural(s.nights, 'night', 'nights')})` : ''}`)
               .join('  →  ')}
           </ThemedText>
         ) : (
@@ -120,14 +111,11 @@ export function TripOverview({
             {route.map((s, i) => (
               <View key={`${s.name}-${i}`} style={styles.stop}>
                 <View style={styles.rail}>
-                  <View style={[styles.node, s.home ? { borderColor: theme.textSecondary } : { borderColor: Accent, backgroundColor: Accent }]} />
+                  <View style={[styles.node, s.home ? { borderColor: theme.textSecondary } : { borderColor: theme.text, backgroundColor: theme.text }]} />
                   {i < route.length - 1 ? <View style={[styles.line, { backgroundColor: theme.backgroundSelected }]} /> : null}
                 </View>
                 <View style={{ flex: 1, paddingBottom: i < route.length - 1 ? Spacing.two + 2 : 0 }}>
-                  <ThemedText type="smallBold">
-                    {s.code ? `${flag(s.code)}  ` : ''}
-                    {s.name}
-                  </ThemedText>
+                  <ThemedText type="smallBold">{s.name}</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
                     {[
                       s.day ? formatDay(s.day) : '',
@@ -155,13 +143,11 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.three, columnGap: Spacing.two },
   statsCompact: { rowGap: Spacing.two },
-  stat: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  stat: { gap: 0 },
   statWide: { width: '48%' },
-  statCompact: { width: '48%' },
-  icon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  iconText: { fontSize: 17, lineHeight: 22 },
-  value: { fontSize: 18, lineHeight: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  label: { fontSize: 12, lineHeight: 15 },
+  statCompact: { width: '31%' },
+  value: { fontSize: 20, lineHeight: 26, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+  label: { fontSize: 12, lineHeight: 16 },
   route: { borderTopWidth: 1, paddingTop: Spacing.three, gap: Spacing.two },
   heading: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8 },
   stop: { flexDirection: 'row', gap: Spacing.two + 2 },

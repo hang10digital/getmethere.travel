@@ -134,9 +134,22 @@ export function useAttachmentUrl(a: Attachment | undefined): string | null {
  * Returns how many were added (0 if they cancelled).
  */
 export async function pickAndAttach(tripId: string, itemId: string): Promise<number> {
-  const result = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], multiple: true, copyToCacheDirectory: true });
-  if (result.canceled || !result.assets?.length) return 0;
+  return attachFiles(tripId, itemId, await pickFiles());
+}
 
+/** A ticket or file picked but not uploaded yet (the add form holds these until Save). */
+export type PickedFile = DocumentPicker.DocumentPickerAsset;
+
+/** Lets someone pick PDFs and photos. Nothing is uploaded; an empty list if they cancel. */
+export async function pickFiles(): Promise<PickedFile[]> {
+  const result = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], multiple: true, copyToCacheDirectory: true });
+  return result.canceled ? [] : (result.assets ?? []);
+}
+
+/** Uploads picked files onto an item. Returns how many were added. */
+export async function attachFiles(tripId: string, itemId: string, files: PickedFile[]): Promise<number> {
+  if (!files.length) return 0;
+  const result = { assets: files };
   const user = selectCurrentUser(getState());
   if (supabase && !user) throw new Error('Sign in first.');
 
