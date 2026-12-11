@@ -10,13 +10,16 @@ import { canEditTrip, selectCurrentUser, selectMyTrips, useStore, type State } f
 
 import { ThemedText } from './themed-text';
 
+/** Anything that can be saved as an idea: a place, or a festival or season. */
+export type Saveable = Pick<Place, 'title' | 'category' | 'subtype' | 'location' | 'photoUrl'>;
+
 const selectAllItems = (s: State) => s.items;
 
 /**
  * "Save to my trip": pick one of your trips and the place lands in its Ideas (an item with no date),
  * where everyone planning the trip can see it and schedule it later.
  */
-export function SaveToTrip({ place, tip }: { place: Place; tip?: string }) {
+export function SaveToTrip({ place, tip, label = '+ Save to my trip' }: { place: Saveable; tip?: string; label?: string }) {
   const user = useStore(selectCurrentUser);
   const myTrips = useStore(selectMyTrips).filter((t) => canEditTrip(t, user?.id ?? null));
   const items = useStore(selectAllItems);
@@ -70,7 +73,7 @@ export function SaveToTrip({ place, tip }: { place: Place; tip?: string }) {
         onPress={() => (user ? setOpen(!open) : router.push('/sign-in'))}
         style={styles.save}>
         <ThemedText type="smallBold" style={{ color: Accent }}>
-          {open ? 'Cancel' : '+ Save to my trip'}
+          {open ? 'Cancel' : label}
         </ThemedText>
       </Pressable>
       {open && (
