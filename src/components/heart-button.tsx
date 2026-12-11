@@ -17,7 +17,7 @@ export function useThingStats(kind: Heartable['kind'], key: string) {
 }
 
 /**
- * The quiet heart, like the one on trips: tap to keep a place, hotel or lounge on your Saved page.
+ * The quiet heart, like the one on trips: tap to keep a place, hotel or lounge in My travel → Liked.
  * - `photo`: a small white heart in a soft dark circle, for the corner of a photo card.
  * - `text`: "♡ 12" in a line of text, for a page's header.
  * Sits happily inside a card link: tapping the heart doesn't open the card.
@@ -38,7 +38,7 @@ export function HeartButton({ thing, look = 'photo', showCount = look === 'text'
     toggleHeart(thing).catch((err: Error) => setError(err.message));
   };
 
-  const label = hearted ? `Remove ${thing.name} from Saved` : `Heart ${thing.name} to keep it on your Saved page`;
+  const label = hearted ? `Remove ${thing.name} from My travel` : `Heart ${thing.name} to keep it in My travel`;
   const count = showCount && stats?.hearts ? ` ${stats.hearts}` : '';
 
   if (look === 'text') {
