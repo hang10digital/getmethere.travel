@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ItemForm } from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
+import { CompactRow, ItemSheet, PhotoDay, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { isTripOngoing, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
@@ -63,6 +64,8 @@ export default function TripScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [chosenTab, setTab] = useState<Tab | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [view, setView] = useItineraryView();
+  const [openId, setOpenId] = useState<string | null>(null);
   const [online, setOnline] = useState<string[]>([]);
   const isPlanner = !!trip && canEditTrip(trip, user?.id ?? null);
   const people = useStore(
@@ -137,6 +140,36 @@ export default function TripScreen() {
         onDelete={editable ? () => run(() => deleteItem(trip.id, item.id)) : undefined}
       />
     );
+
+  // One group of items (a day, or the ideas) in the chosen layout. Editing always uses the full form.
+  const renderGroup = (group: ItineraryItem[]) => {
+    const editingHere = group.find((i) => i.id === editingId);
+    if (view === 'photos') {
+      return (
+        <>
+          <PhotoDay items={group.filter((i) => i.id !== editingId)} onOpen={(i) => setOpenId(i.id)} />
+          {editingHere ? renderItem(editingHere) : null}
+        </>
+      );
+    }
+    if (view === 'list') {
+      return (
+        <View>
+          {group.map((i) =>
+            i.id === openId || i.id === editingId ? (
+              <View key={i.id} style={{ marginVertical: Spacing.two }}>
+                {renderItem(i, { open: true })}
+              </View>
+            ) : (
+              <CompactRow key={i.id} item={i} onPress={() => setOpenId(i.id)} />
+            ),
+          )}
+        </View>
+      );
+    }
+    return group.map((i) => renderItem(i));
+  };
+  const openItem = view === 'photos' && openId ? items.find((i) => i.id === openId) : undefined;
 
   const onCopy = async () => {
     if (!user) return router.push('/sign-in');
@@ -237,6 +270,32 @@ export default function TripScreen() {
 
       {tab === 'today' && <TodayView trip={trip} items={items} renderItem={renderItem} />}
 
+      {(tab === 'itinerary' || tab === 'ideas') && <ViewSwitch value={view} onChange={setView} />}
+      {openItem ? (
+        <ItemSheet onClose={() => setOpenId(null)}>
+          <ItemRow
+            item={openItem}
+            defaultOpen
+            onEdit={
+              editable
+                ? () => {
+                    setOpenId(null);
+                    setEditingId(openItem.id);
+                  }
+                : undefined
+            }
+            onDelete={
+              editable
+                ? () => {
+                    setOpenId(null);
+                    run(() => deleteItem(trip.id, openItem.id));
+                  }
+                : undefined
+            }
+          />
+        </ItemSheet>
+      ) : null}
+
       {(tab === 'itinerary' || tab === 'ideas') && (
         <View style={styles.filters}>
           {FILTERS.map((f) => (
@@ -268,7 +327,7 @@ export default function TripScreen() {
                     Free day. Nothing planned yet.
                   </ThemedText>
                 ) : (
-                  dayItems.map((i) => renderItem(i))
+                  renderGroup(dayItems)
                 )}
               </View>
             );
@@ -283,7 +342,7 @@ export default function TripScreen() {
               No ideas yet. Anything you add without a date lands here until you schedule it.
             </ThemedText>
           ) : (
-            ideas.map((i) => renderItem(i))
+            renderGroup(ideas)
           )}
         </View>
       )}
