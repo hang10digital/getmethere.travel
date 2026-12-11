@@ -22,6 +22,8 @@ import {
   passesOf,
   type Alliance,
   type AllianceLevel,
+  type CardProduct,
+  type Membership,
   type Network,
   type Wallet,
 } from './wallet';
@@ -53,6 +55,12 @@ export type Lounge = {
   status?: StatusRule;
   /** Who else gets in by ticket, e.g. "Business class on United long-haul flights". */
   ticket?: string;
+  /** Where it is in the terminal, from public lounge guides (approximate unless an admin confirmed it). */
+  where?: string;
+  /** True when an admin has confirmed the location. */
+  whereChecked?: boolean;
+  /** What's special about this one, added to the kind's description. */
+  highlight?: string;
   /** Set by an admin (site_content): a photo, and this lounge's own hours, description and amenities. */
   photo?: { url: string; credit?: string };
   hours?: string;
@@ -64,6 +72,7 @@ export type Lounge = {
 export type LoungeEdit = {
   name?: string;
   terminal?: string;
+  where?: string;
   photo_url?: string;
   photo_credit?: string;
   hours?: string;
@@ -96,60 +105,264 @@ const STAR_GOLD: StatusRule = { alliance: 'star', min: 'Star Alliance Gold' };
 /** The built-in list. Admin changes are applied on top of it into LOUNGES. */
 export const BUILT_IN_LOUNGES: Lounge[] = [
   // San Diego
-  L('SAN', 'Chase Sapphire Lounge by The Club', 'Terminal 2', { networks: ['chase-sapphire', 'priority-pass'] }),
-  L('SAN', 'Airspace Lounge', 'Terminal 2', { networks: ['priority-pass'] }),
-  L('SAN', 'Delta Sky Club', 'Terminal 2', { networks: ['sky-club'], status: ST_ELITE_PLUS_INTL }),
-  L('SAN', 'United Club', 'Terminal 2', { networks: ['united-club'], status: STAR_GOLD_INTL }),
+  L('SAN', 'Chase Sapphire Lounge by The Club', 'Terminal 2', {
+    networks: ['chase-sapphire', 'priority-pass'],
+    where: 'Terminal 2 West, past security',
+    highlight: 'Expect a San Diego flavour: local craft beer on tap and a menu with Baja-style dishes.',
+  }),
+  L('SAN', 'Airspace Lounge', 'Terminal 2', {
+    networks: ['priority-pass'],
+    where: 'Terminal 2, past security, in the gate area',
+    highlight: 'Small and simple: a good spot for a coffee and a quieter seat than the gate.',
+  }),
+  L('SAN', 'Delta Sky Club', 'Terminal 2', {
+    networks: ['sky-club'],
+    status: ST_ELITE_PLUS_INTL,
+    where: 'Terminal 2, past security, near the Delta gates',
+  }),
+  L('SAN', 'United Club', 'Terminal 2', {
+    networks: ['united-club'],
+    status: STAR_GOLD_INTL,
+    where: 'Terminal 2, past security, near the United gates',
+  }),
   // Los Angeles
-  L('LAX', 'The Centurion Lounge', 'Tom Bradley International', { networks: ['centurion'] }),
-  L('LAX', 'Plaza Premium Lounge', 'Tom Bradley International', { networks: ['priority-pass'] }),
-  L('LAX', 'Star Alliance Lounge', 'Tom Bradley International', { status: STAR_GOLD, ticket: 'Business or first class on a Star Alliance flight' }),
-  L('LAX', 'oneworld Lounge', 'Tom Bradley International', { status: OW_SAPPHIRE, ticket: 'Business or first class on a oneworld flight' }),
-  L('LAX', 'Qantas Business Lounge', 'Tom Bradley International', { status: OW_SAPPHIRE, ticket: 'Business class on a oneworld flight' }),
-  L('LAX', 'Delta Sky Club', 'Terminal 3', { networks: ['sky-club'], status: ST_ELITE_PLUS_INTL }),
-  L('LAX', 'Delta One Lounge', 'Terminal 3', { ticket: 'Delta One (business class) ticket' }),
-  L('LAX', 'Admirals Club', 'Terminal 4', { networks: ['admirals-club'], status: OW_SAPPHIRE_INTL }),
-  L('LAX', 'Flagship Lounge', 'Terminal 4', { status: { alliance: 'oneworld', min: 'oneworld Emerald', international: true }, ticket: 'Flagship business or first ticket' }),
-  L('LAX', 'Alaska Lounge', 'Terminal 6', { networks: ['alaska-lounge'], status: OW_SAPPHIRE_INTL }),
-  L('LAX', 'United Club', 'Terminal 7', { networks: ['united-club'], status: STAR_GOLD_INTL }),
-  L('LAX', 'United Polaris Lounge', 'Terminal 7', { ticket: 'Polaris business class on a long-haul flight' }),
+  L('LAX', 'The Centurion Lounge', 'Tom Bradley International', {
+    networks: ['centurion'],
+    where: 'Tom Bradley International, past security, upstairs from the main hall',
+    highlight: 'One of the bigger Centurion Lounges, with a California-inspired menu and a long bar.',
+  }),
+  L('LAX', 'Plaza Premium Lounge', 'Tom Bradley International', {
+    networks: ['priority-pass'],
+    where: 'Tom Bradley International, past security, upstairs',
+    highlight: 'Runway views and made-to-order noodles; it gets busy before the late-evening Asia departures.',
+  }),
+  L('LAX', 'Star Alliance Lounge', 'Tom Bradley International', {
+    status: STAR_GOLD,
+    ticket: 'Business or first class on a Star Alliance flight',
+    where: 'Tom Bradley International, past security, on the top level',
+    highlight: 'Known for its outdoor terrace with fire pits and views of the airfield.',
+  }),
+  L('LAX', 'oneworld Lounge', 'Tom Bradley International', {
+    status: OW_SAPPHIRE,
+    ticket: 'Business or first class on a oneworld flight',
+    where: 'Tom Bradley International, past security, on the top level',
+    highlight: 'Separate business and first class rooms, with a dining area for first class guests.',
+  }),
+  L('LAX', 'Qantas Business Lounge', 'Tom Bradley International', {
+    status: OW_SAPPHIRE,
+    ticket: 'Business class on a oneworld flight',
+    where: 'Tom Bradley International, past security, upstairs',
+    highlight: 'Australian-style food and wine before the long flights to Sydney and Melbourne.',
+  }),
+  L('LAX', 'Delta Sky Club', 'Terminal 3', {
+    networks: ['sky-club'],
+    status: ST_ELITE_PLUS_INTL,
+    where: 'Terminal 3, past security, near the Delta gates',
+    highlight: 'Has an open-air Sky Deck, which is the nicest place to wait at LAX on a sunny day.',
+  }),
+  L('LAX', 'Delta One Lounge', 'Terminal 3', {
+    ticket: 'Delta One (business class) ticket',
+    where: 'Terminal 3, past security, near the Delta gates',
+    highlight: 'Sit-down brasserie dining, a wellness area and a calm terrace, only for Delta One passengers.',
+  }),
+  L('LAX', 'Admirals Club', 'Terminal 4', {
+    networks: ['admirals-club'],
+    status: OW_SAPPHIRE_INTL,
+    where: 'Terminal 4, past security, near the American gates',
+  }),
+  L('LAX', 'Flagship Lounge', 'Terminal 4', {
+    status: { alliance: 'oneworld', min: 'oneworld Emerald', international: true },
+    ticket: 'Flagship business or first ticket',
+    where: 'Terminal 4, past security, next to the Admirals Club',
+    highlight: "American's premium lounge: a buffet with hot dishes, a Champagne bar and showers.",
+  }),
+  L('LAX', 'Alaska Lounge', 'Terminal 6', {
+    networks: ['alaska-lounge'],
+    status: OW_SAPPHIRE_INTL,
+    where: 'Terminal 6, past security, upstairs above the gates',
+    highlight: 'Famous for its make-your-own pancake machine and a local beer and wine list.',
+  }),
+  L('LAX', 'United Club', 'Terminal 7', {
+    networks: ['united-club'],
+    status: STAR_GOLD_INTL,
+    where: 'Terminal 7, past security, near the United gates',
+  }),
+  L('LAX', 'United Polaris Lounge', 'Terminal 7', {
+    ticket: 'Polaris business class on a long-haul flight',
+    where: 'Terminal 7, past security, near Gate 71A',
+    highlight: 'A sit-down restaurant, quiet suites with daybeds and showers before an overnight flight.',
+  }),
   // San Francisco
-  L('SFO', 'The Centurion Lounge', 'Terminal 3', { networks: ['centurion'] }),
-  L('SFO', 'United Club', 'Terminal 3', { networks: ['united-club'], status: STAR_GOLD_INTL }),
-  L('SFO', 'United Polaris Lounge', 'International G', { ticket: 'Polaris business class on a long-haul flight' }),
-  L('SFO', 'Cathay Pacific Lounge', 'International A', { status: OW_SAPPHIRE, ticket: 'Business or first class on a oneworld flight' }),
+  L('SFO', 'The Centurion Lounge', 'Terminal 3', {
+    networks: ['centurion'],
+    where: 'Terminal 3, Concourse F, past security, near the start of the concourse',
+    highlight: 'Bay Area food and wine, and one of the busiest Centurion Lounges, so expect a wait at peak times.',
+  }),
+  L('SFO', 'United Club', 'Terminal 3', {
+    networks: ['united-club'],
+    status: STAR_GOLD_INTL,
+    where: 'Terminal 3, past security, in Concourse F',
+  }),
+  L('SFO', 'United Polaris Lounge', 'International G', {
+    ticket: 'Polaris business class on a long-haul flight',
+    where: 'International Terminal, G gates, past security, near Gate G93',
+    highlight: 'Sit-down dining, quiet suites and showers before long flights across the Pacific.',
+  }),
+  L('SFO', 'Cathay Pacific Lounge', 'International A', {
+    status: OW_SAPPHIRE,
+    ticket: 'Business or first class on a oneworld flight',
+    where: 'International Terminal, A gates, past security',
+    highlight: 'Known for its noodle bar, serving wonton noodles and dan dan noodles made to order.',
+  }),
   // New York JFK
-  L('JFK', 'The Centurion Lounge', 'Terminal 4', { networks: ['centurion'] }),
-  L('JFK', 'Chase Sapphire Lounge', 'Terminal 4', { networks: ['chase-sapphire'] }),
-  L('JFK', 'Capital One Lounge', 'Terminal 4', { networks: ['capital-one'] }),
-  L('JFK', 'Delta Sky Club', 'Terminal 4', { networks: ['sky-club'], status: ST_ELITE_PLUS_INTL }),
-  L('JFK', 'Delta One Lounge', 'Terminal 4', { ticket: 'Delta One (business class) ticket' }),
-  L('JFK', 'Admirals Club', 'Terminal 8', { networks: ['admirals-club'], status: OW_SAPPHIRE_INTL }),
-  L('JFK', 'Greenwich Lounge', 'Terminal 8', { status: OW_SAPPHIRE, ticket: 'Business class on a oneworld flight' }),
-  L('JFK', 'Soho Lounge', 'Terminal 8', { status: OW_EMERALD, ticket: 'First class on a oneworld flight' }),
-  L('JFK', 'Lufthansa Lounge', 'Terminal 1', { status: STAR_GOLD, ticket: 'Business class on a Star Alliance flight' }),
+  L('JFK', 'The Centurion Lounge', 'Terminal 4', {
+    networks: ['centurion'],
+    where: 'Terminal 4, past security, near the B gates',
+    highlight: 'A large Centurion Lounge with a speakeasy-style bar and a quiet room for working.',
+  }),
+  L('JFK', 'Chase Sapphire Lounge', 'Terminal 4', {
+    networks: ['chase-sapphire'],
+    where: 'Terminal 4, past security',
+    highlight: 'Run with Etihad: New York-inspired dishes, a full bar and wellness rooms.',
+  }),
+  L('JFK', 'Capital One Lounge', 'Terminal 4', {
+    networks: ['capital-one'],
+    where: 'Terminal 4, past security',
+    highlight: 'Grab-and-go local food, a full bar and showers, with spaces built for a quick stop.',
+  }),
+  L('JFK', 'Delta Sky Club', 'Terminal 4', {
+    networks: ['sky-club'],
+    status: ST_ELITE_PLUS_INTL,
+    where: 'Terminal 4, past security, near the Delta gates',
+    highlight: 'Delta runs more than one club here; the one with the outdoor Sky Deck is worth finding.',
+  }),
+  L('JFK', 'Delta One Lounge', 'Terminal 4', {
+    ticket: 'Delta One (business class) ticket',
+    where: 'Terminal 4, past security, near the Delta gates',
+    highlight: "Delta's flagship lounge: a brasserie, a spa area, showers and a terrace.",
+  }),
+  L('JFK', 'Admirals Club', 'Terminal 8', {
+    networks: ['admirals-club'],
+    status: OW_SAPPHIRE_INTL,
+    where: 'Terminal 8, past security',
+  }),
+  L('JFK', 'Greenwich Lounge', 'Terminal 8', {
+    status: OW_SAPPHIRE,
+    ticket: 'Business class on a oneworld flight',
+    where: 'Terminal 8, past security',
+    highlight: 'Run by American and British Airways together, for business class passengers.',
+  }),
+  L('JFK', 'Soho Lounge', 'Terminal 8', {
+    status: OW_EMERALD,
+    ticket: 'First class on a oneworld flight',
+    where: 'Terminal 8, past security, next to the Greenwich Lounge',
+    highlight: 'The first class lounge of the pair, with table-service dining.',
+  }),
+  L('JFK', 'Lufthansa Lounge', 'Terminal 1', {
+    status: STAR_GOLD,
+    ticket: 'Business class on a Star Alliance flight',
+    where: 'Terminal 1, past security',
+  }),
   // London Heathrow
-  L('LHR', 'British Airways Galleries Club', 'Terminal 5', { status: OW_SAPPHIRE, ticket: 'Business class on a oneworld flight' }),
-  L('LHR', 'British Airways Galleries First', 'Terminal 5', { status: OW_EMERALD, ticket: 'First class on a oneworld flight' }),
-  L('LHR', 'Cathay Pacific Lounge', 'Terminal 3', { status: OW_SAPPHIRE, ticket: 'Business or first class on a oneworld flight' }),
-  L('LHR', 'United Club', 'Terminal 2', { networks: ['united-club'], status: STAR_GOLD }),
-  L('LHR', 'Plaza Premium Lounge', 'Terminal 2', { networks: ['priority-pass'] }),
-  L('LHR', 'Virgin Atlantic Clubhouse', 'Terminal 3', { ticket: 'Virgin Atlantic Upper Class ticket' }),
+  L('LHR', 'British Airways Galleries Club', 'Terminal 5', {
+    status: OW_SAPPHIRE,
+    ticket: 'Business class on a oneworld flight',
+    where: 'Terminal 5A main building, past security (North and South lounges)',
+    highlight: 'Two big lounges with a self-service bar and runway views; the South one is usually calmer.',
+  }),
+  L('LHR', 'British Airways Galleries First', 'Terminal 5', {
+    status: OW_EMERALD,
+    ticket: 'First class on a oneworld flight',
+    where: 'Terminal 5A main building, past security, next to Galleries Club South',
+    highlight: 'Quieter than the Club lounges, with a Champagne bar and a sit-down brasserie.',
+  }),
+  L('LHR', 'Cathay Pacific Lounge', 'Terminal 3', {
+    status: OW_SAPPHIRE,
+    ticket: 'Business or first class on a oneworld flight',
+    where: 'Terminal 3, past security, upstairs',
+    highlight: 'The noodle bar and the Long Bar make this a favourite oneworld lounge at Heathrow.',
+  }),
+  L('LHR', 'United Club', 'Terminal 2', {
+    networks: ['united-club'],
+    status: STAR_GOLD,
+    where: 'Terminal 2B satellite, past security',
+  }),
+  L('LHR', 'Plaza Premium Lounge', 'Terminal 2', {
+    networks: ['priority-pass'],
+    where: 'Terminal 2, past security',
+  }),
+  L('LHR', 'Virgin Atlantic Clubhouse', 'Terminal 3', {
+    ticket: 'Virgin Atlantic Upper Class ticket',
+    where: 'Terminal 3, past security (Upper Class has its own private security lane)',
+    highlight: 'A cocktail bar, a brasserie with table service, a roof terrace and a spa.',
+  }),
   // Tokyo Haneda
-  L('HND', 'ANA Lounge', 'Terminal 3', { status: STAR_GOLD, ticket: 'Business class on a Star Alliance flight' }),
-  L('HND', 'JAL Sakura Lounge', 'Terminal 3', { status: OW_SAPPHIRE, ticket: 'Business class on a oneworld flight' }),
+  L('HND', 'ANA Lounge', 'Terminal 3', {
+    status: STAR_GOLD,
+    ticket: 'Business class on a Star Alliance flight',
+    where: 'Terminal 3, past passport control, near the ANA gates',
+    highlight: 'A noodle bar with fresh ramen and udon, and big windows over the apron.',
+  }),
+  L('HND', 'JAL Sakura Lounge', 'Terminal 3', {
+    status: OW_SAPPHIRE,
+    ticket: 'Business class on a oneworld flight',
+    where: 'Terminal 3, past passport control, near the JAL gates',
+    highlight: 'Famous for its JAL beef curry, plus Japanese drinks and quiet seating.',
+  }),
   // Tokyo Narita
-  L('NRT', 'ANA Lounge', 'Terminal 1', { status: STAR_GOLD, ticket: 'Business class on a Star Alliance flight' }),
-  L('NRT', 'JAL Sakura Lounge', 'Terminal 2', { status: OW_SAPPHIRE, ticket: 'Business class on a oneworld flight' }),
-  L('NRT', 'IASS Executive Lounge', 'Terminal 2', { networks: ['priority-pass'] }),
+  L('NRT', 'ANA Lounge', 'Terminal 1', {
+    status: STAR_GOLD,
+    ticket: 'Business class on a Star Alliance flight',
+    where: 'Terminal 1, past passport control, near the ANA gates',
+    highlight: 'Made-to-order noodles and a quiet place before long flights to the US and Europe.',
+  }),
+  L('NRT', 'JAL Sakura Lounge', 'Terminal 2', {
+    status: OW_SAPPHIRE,
+    ticket: 'Business class on a oneworld flight',
+    where: 'Terminal 2, past passport control, near the JAL gates',
+    highlight: 'JAL beef curry, sushi at busy times and showers before an overnight flight.',
+  }),
+  L('NRT', 'IASS Executive Lounge', 'Terminal 2', {
+    networks: ['priority-pass'],
+    where: 'Terminal 2, past passport control',
+    highlight: 'A simple lounge with drinks and snacks, handy if you have Priority Pass and a long wait.',
+  }),
   // Sydney
-  L('SYD', 'The American Express Lounge', 'Terminal 1 (International)', { networks: ['centurion'] }),
-  L('SYD', 'Qantas International Business Lounge', 'Terminal 1 (International)', { status: OW_SAPPHIRE, ticket: 'Business class on a oneworld flight' }),
-  L('SYD', 'Qantas International First Lounge', 'Terminal 1 (International)', { status: OW_EMERALD, ticket: 'First class on a oneworld flight' }),
-  L('SYD', 'Air New Zealand Lounge', 'Terminal 1 (International)', { status: STAR_GOLD, ticket: 'Business class on a Star Alliance flight' }),
+  L('SYD', 'The American Express Lounge', 'Terminal 1 (International)', {
+    networks: ['centurion'],
+    where: 'International terminal, past passport control, upstairs',
+    highlight: 'Australian wines and a hot menu by local chefs, with views over the airfield.',
+  }),
+  L('SYD', 'Qantas International Business Lounge', 'Terminal 1 (International)', {
+    status: OW_SAPPHIRE,
+    ticket: 'Business class on a oneworld flight',
+    where: 'International terminal, past passport control, upstairs',
+    highlight: 'Big and busy before the evening departures, with a deli, hot food and showers.',
+  }),
+  L('SYD', 'Qantas International First Lounge', 'Terminal 1 (International)', {
+    status: OW_EMERALD,
+    ticket: 'First class on a oneworld flight',
+    where: 'International terminal, past passport control, upstairs',
+    highlight: 'One of the best first class lounges anywhere: à la carte dining, a spa and runway views.',
+  }),
+  L('SYD', 'Air New Zealand Lounge', 'Terminal 1 (International)', {
+    status: STAR_GOLD,
+    ticket: 'Business class on a Star Alliance flight',
+    where: 'International terminal, past passport control',
+    highlight: 'New Zealand wines, a barista and a light menu before the short hop across the Tasman.',
+  }),
   // Lisbon
-  L('LIS', 'ANA Lounge', 'Terminal 1', { networks: ['priority-pass'] }),
-  L('LIS', 'TAP Premium Lounge', 'Terminal 1', { status: STAR_GOLD, ticket: 'Business class on a Star Alliance flight' }),
+  L('LIS', 'ANA Lounge', 'Terminal 1', {
+    networks: ['priority-pass'],
+    where: 'Terminal 1, past security',
+    highlight: "Run by the airport (ANA here is Portugal's airport company, not the Japanese airline).",
+  }),
+  L('LIS', 'TAP Premium Lounge', 'Terminal 1', {
+    status: STAR_GOLD,
+    ticket: 'Business class on a Star Alliance flight',
+    where: 'Terminal 1, past security (separate lounges for Schengen and non-Schengen flights)',
+    highlight: 'Portuguese snacks, pastéis de nata and port, with separate rooms for European and long-haul flights.',
+  }),
 ];
 
 /** A lounge with an admin's changes applied. */
@@ -160,6 +373,8 @@ export function withEdit(l: Lounge, e: LoungeEdit | undefined): Lounge {
     ...l,
     name: text(e.name) ?? l.name,
     terminal: text(e.terminal) ?? l.terminal,
+    where: text(e.where) ?? l.where,
+    whereChecked: !!text(e.where) || l.whereChecked,
     ticket: e.ticket !== undefined ? text(e.ticket) : l.ticket,
     networks: e.networks ?? l.networks,
     photo: e.photo_url ? { url: e.photo_url, credit: text(e.photo_credit) } : l.photo,
@@ -227,7 +442,16 @@ export function loungeKind(l: Lounge): LoungeKind {
   return 'business';
 }
 
-export type LoungeDetails = { kindLabel: string; about: string; hours: string; amenities: string[] };
+export type LoungeDetails = {
+  kindLabel: string;
+  about: string;
+  hours: string;
+  amenities: string[];
+  /** Typical guest policy for this kind of lounge. */
+  guests: string;
+  /** When to go, or how to avoid a wait. */
+  tip: string;
+};
 
 /**
  * Description, usual hours and amenities. These are typical for the kind of lounge, not checked for
@@ -239,48 +463,62 @@ const BY_KIND: Record<LoungeKind, LoungeDetails> = {
     about: "American Express's own lounges: chef-led hot food, a full cocktail bar, a coffee bar and quiet corners to work before your flight.",
     hours: 'Usually about 5 AM to 11 PM',
     amenities: ['Hot food', 'Cocktail bar', 'Coffee bar', 'Wi-Fi', 'Work spaces', 'Restrooms'],
+    guests: 'Platinum cardholders can bring guests only after spending enough on the card each year; otherwise a guest pays a fee.',
+    tip: "Get there early at busy times: when it's full, there's a digital waitlist at the door.",
   },
   chase: {
     kindLabel: 'Card lounge',
     about: "Chase's Sapphire Lounges, run with The Club: made-to-order dining, a bar with local cocktails and wellness rooms to reset between flights.",
     hours: 'Usually about 5 AM to 10 PM',
     amenities: ['Made-to-order food', 'Bar', 'Wellness rooms', 'Wi-Fi', 'Work spaces'],
+    guests: 'Sapphire Reserve gets you in with two guests; more guests or a Priority Pass visit may cost extra.',
+    tip: 'Quietest early in the morning; afternoons fill up quickly.',
   },
   'capital-one': {
     kindLabel: 'Card lounge',
     about: "Capital One's lounges: grab-and-go local food, a full bar, relaxation rooms and showers, designed for a quick, calm stop.",
     hours: 'Usually about 5 AM to 11 PM',
     amenities: ['Grab-and-go food', 'Bar', 'Showers', 'Relaxation rooms', 'Wi-Fi'],
+    guests: 'Venture X cardholders can bring guests; the free-guest rules have tightened, so check your card terms.',
+    tip: "It's built for short stops, so it's worth it even with only half an hour before boarding.",
   },
   independent: {
     kindLabel: 'Independent lounge',
     about: 'An independent lounge open to Priority Pass members and day-pass buyers: snacks, drinks and a quieter place to wait than the gate.',
     hours: 'Usually from first flights to early evening',
     amenities: ['Snacks', 'Drinks', 'Wi-Fi', 'Charging', 'Seating'],
+    guests: "Priority Pass guests usually pay a fee. Some lounges limit Priority Pass entry when they're busy.",
+    tip: "Day passes are often sold at the door or online when there's space.",
   },
   'airline-club': {
     kindLabel: 'Airline club',
     about: "The airline's members club: snacks, coffee, a bar (premium drinks cost extra) and agents who can help if your flight changes.",
     hours: 'Usually about 5 AM to 10 PM',
     amenities: ['Snacks', 'Bar', 'Coffee', 'Wi-Fi', 'Help desk'],
+    guests: 'Members can usually bring up to two guests or their immediate family when flying the same airline.',
+    tip: 'Agents at the desk can rebook you during delays, often faster than the gate line.',
   },
   premium: {
     kindLabel: 'Premium cabin lounge',
     about: 'A top-tier lounge for business and first class passengers: sit-down dining, Champagne, showers and quiet rooms before a long flight.',
     hours: 'Opens around the airline’s long-haul departures',
     amenities: ['Sit-down dining', 'Champagne', 'Showers', 'Quiet rooms', 'Wi-Fi'],
+    guests: 'Usually just you, on the day of your premium cabin flight. Some airlines allow one guest for top elites.',
+    tip: "Arrive early enough for a proper meal: it's the best food you'll get before the flight.",
   },
   business: {
     kindLabel: 'Airline lounge',
     about: 'A business class lounge with hot and cold food, drinks and space to work or rest before your flight.',
     hours: 'Opens around the airline’s departures',
     amenities: ['Hot food', 'Drinks', 'Wi-Fi', 'Work spaces', 'Showers at some'],
+    guests: 'Usually one guest for top-tier status holders; business class passengers come alone.',
+    tip: "Ask about showers when you check in; there's sometimes a short wait list.",
   },
 };
 
 export const loungeDetails = (l: Lounge): LoungeDetails => {
   const d = BY_KIND[loungeKind(l)];
-  return { kindLabel: d.kindLabel, about: l.about ?? d.about, hours: l.hours ?? d.hours, amenities: l.amenities ?? d.amenities };
+  return { ...d, about: l.about ?? d.about, hours: l.hours ?? d.hours, amenities: l.amenities ?? d.amenities };
 };
 
 /** Whether the hours are the lounge's own (set by an admin) rather than typical for its kind. */
@@ -321,6 +559,30 @@ export function loungeRules(l: Lounge): string[] {
   if (l.ticket) parts.push(l.ticket);
   return parts;
 }
+
+/** One way into a lounge, for the lounge page's "Who gets in" list. */
+export type LoungeWay =
+  | { kind: 'network'; network: Network; membership?: Membership; cards: { card: CardProduct; onlyAirline?: string }[] }
+  | { kind: 'status'; alliance: Alliance; min: AllianceLevel; international?: boolean }
+  | { kind: 'ticket'; text: string };
+
+/** Who gets in, as structured rows: each membership network with the cards that include it, then status, then ticket. */
+export function loungeWays(l: Lounge): LoungeWay[] {
+  const ways: LoungeWay[] = (l.networks ?? []).map((network) => ({
+    kind: 'network' as const,
+    network,
+    membership: MEMBERSHIPS.find((m) => m.perks.some((p) => p.network === network)),
+    cards: CARDS.flatMap((card) => {
+      const perk = card.perks.find((p) => p.network === network);
+      return perk ? [{ card, onlyAirline: perk.onlyAirline }] : [];
+    }),
+  }));
+  if (l.status) ways.push({ kind: 'status', ...l.status });
+  if (l.ticket) ways.push({ kind: 'ticket', text: l.ticket });
+  return ways;
+}
+
+export { airlineName };
 
 const rulesText = (l: Lounge) => loungeRules(l).join(' · ');
 

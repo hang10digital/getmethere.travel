@@ -155,6 +155,7 @@ export function LoungeEditor({ lounge, autoPhoto, onClose }: { lounge: Lounge | 
   const [airport, setAirport] = useState(lounge?.airport ?? AIRPORTS[0].code);
   const [name, setName] = useState(lounge?.name ?? '');
   const [terminal, setTerminal] = useState(lounge?.terminal ?? '');
+  const [where, setWhere] = useState(saved.where ?? '');
   const [photo, setPhoto] = useState(saved.photo_url ?? '');
   const [credit, setCredit] = useState(saved.photo_credit ?? '');
   const [hours, setHours] = useState(saved.hours ?? (builtIn ? '' : (now?.hours ?? '')));
@@ -184,6 +185,7 @@ export function LoungeEditor({ lounge, autoPhoto, onClose }: { lounge: Lounge | 
     if (added) Object.assign(edit, { added: true, airport });
     if (added || name.trim() !== builtIn?.name) edit.name = name.trim();
     if (added || terminal.trim() !== builtIn?.terminal) edit.terminal = terminal.trim();
+    if (where.trim()) edit.where = where.trim();
     if (photo) edit.photo_url = photo;
     if (photo && credit.trim()) edit.photo_credit = credit.trim();
     if (hours.trim() && hours.trim() !== base?.hours) edit.hours = hours.trim();
@@ -234,6 +236,12 @@ export function LoungeEditor({ lounge, autoPhoto, onClose }: { lounge: Lounge | 
       {photo ? <Field label="Photo credit (optional)" value={credit} onChangeText={setCredit} placeholder="e.g. Photo: Chase" /> : null}
       <Field label="Name" value={name} onChangeText={setName} />
       <Field label="Terminal" value={terminal} onChangeText={setTerminal} placeholder="e.g. Terminal 2" />
+      <Field
+        label="Exact location (shown as checked)"
+        value={where}
+        onChangeText={setWhere}
+        placeholder={builtIn?.where ?? 'e.g. Past security, upstairs near Gate 45'}
+      />
       <Field label="Hours" value={hours} onChangeText={setHours} placeholder={base?.hours ?? 'e.g. 5 AM to 11 PM daily'} />
       <Field label="About" value={about} onChangeText={setAbout} placeholder={base?.about} multiline numberOfLines={4} />
       <Field label="Amenities, separated by commas" value={amenities} onChangeText={setAmenities} placeholder={base?.amenities.join(', ')} />
