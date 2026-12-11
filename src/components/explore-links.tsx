@@ -16,6 +16,15 @@ import { ThemedText } from './themed-text';
  */
 export function ExploreLinks({ item }: { item: ItineraryItem }) {
   const cities = useCitiesOnce();
+  if (item.details.loungeId) {
+    return (
+      <Link href={`/lounges/${item.details.loungeId}`}>
+        <ThemedText type="smallBold" style={{ color: Accent }}>
+          About {item.title.trim()}: hours, who gets in, ratings →
+        </ThemedText>
+      </Link>
+    );
+  }
   const where = item.category === 'travel' ? item.details.to : item.details.location;
   const key = cityKeyOf(where);
   const own = hasPlacePage(item);

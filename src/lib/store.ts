@@ -15,6 +15,8 @@ import { canCreateTrip } from './plans';
 import { isSupabaseConfigured } from './supabase';
 import type { ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
 import type { Wallet } from './wallet';
+import { thingId, type Heart, type HeartKind, type ThingStats } from './hearts';
+import { placeKeyOf } from './discover';
 
 export type FollowEdge = { follower: string; followee: string };
 
@@ -40,6 +42,13 @@ export type State = {
   placePhotos?: Record<string, PlacePhoto>;
   /** True once placePhotos has been loaded, so cards know whether to look photos up themselves. */
   placePhotosLoaded?: boolean;
+  /**
+   * Places and lounges hearted, newest last. Supabase mode: only the signed-in person's.
+   * Demo mode: everyone's (it's the whole backend), each tagged with who hearted it.
+   */
+  hearts?: (Heart & { userId: string })[];
+  /** Hearts, trips and ratings totals from the database (Supabase mode), by thingId(kind, key). */
+  thingStats?: Record<string, ThingStats>;
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
   invites?: Record<string, string>;
   /** False until we know whether someone is signed in (Supabase mode loads the session async). */
@@ -223,6 +232,25 @@ export function cachePlaceRow(placeKey: string, row: PlaceRecord | null) {
   setState({ ...state, placeRows: { ...(state.placeRows ?? {}), [placeKey]: row } });
 }
 
+/** Adds or removes a heart (demo backend and Supabase cache). Keeps the cached totals in step. */
+export function setHeart(userId: string, heart: Heart, on: boolean) {
+  const others = (state.hearts ?? []).filter((h) => !(h.userId === userId && h.kind === heart.kind && h.key === heart.key));
+  const was = others.length !== (state.hearts ?? []).length;
+  const id = thingId(heart.kind, heart.key);
+  const stats = state.thingStats?.[id];
+  const thingStats =
+    stats && was !== on ? { ...state.thingStats, [id]: { ...stats, hearts: Math.max(0, stats.hearts + (on ? 1 : -1)) } } : state.thingStats;
+  setState({ ...state, hearts: on ? [...others, { ...heart, userId }] : others, thingStats });
+}
+
+export function cacheHearts(userId: string, hearts: Heart[]) {
+  setState({ ...state, hearts: hearts.map((h) => ({ ...h, userId })) });
+}
+
+export function cacheThingStats(stats: Record<string, ThingStats>) {
+  setState({ ...state, thingStats: { ...(state.thingStats ?? {}), ...stats } });
+}
+
 export function resetDemo() {
   setState(initialState());
 }
@@ -250,6 +278,32 @@ export const selectOwnedTripCount = (s: State) => s.trips.filter((t) => t.ownerI
 export const selectTrip = (id: string) => (s: State) => s.trips.find((t) => t.id === id) ?? null;
 export const selectItems = (tripId: string) => (s: State) => s.items.filter((i) => i.tripId === tripId);
 export const selectLiked = (tripId: string) => (s: State) => s.likedTripIds.includes(tripId);
+const NO_HEARTS: Heart[] = [];
+/** Places and lounges the signed-in person has hearted, newest first. */
+export const selectMyHearts = (s: State) => {
+  if (!s.currentUserId || !s.hearts?.length) return NO_HEARTS;
+  return s.hearts.filter((h) => h.userId === s.currentUserId).reverse();
+};
+export const selectHearted = (kind: HeartKind, key: string) => (s: State) =>
+  !!s.currentUserId && !!s.hearts?.some((h) => h.userId === s.currentUserId && h.kind === kind && h.key === key);
+
+/**
+ * A place's or lounge's totals. Supabase mode: what thing_stats() returned (undefined until loaded).
+ * Demo mode: worked out from the demo store.
+ */
+export const selectThingStats = (kind: HeartKind, key: string) => (s: State): ThingStats | undefined => {
+  if (isSupabaseConfigured) return s.thingStats?.[thingId(kind, key)];
+  const hearts = (s.hearts ?? []).filter((h) => h.kind === kind && h.key === key).length;
+  const inTrip =
+    kind === 'lounge'
+      ? (i: ItineraryItem) => i.details.loungeId === key
+      : (i: ItineraryItem) => (i.category === 'stay' || i.category === 'activity') && placeKeyOf(i.title, i.details.location) === key;
+  const trips = new Set(s.items.filter(inTrip).map((i) => i.tripId)).size;
+  const reviews: { rating: number }[] = (kind === 'lounge' ? s.loungeReviews?.[key] : s.placeReviews?.[key]) ?? [];
+  const rating = reviews.length ? Math.round((reviews.reduce((a, r) => a + r.rating, 0) / reviews.length) * 10) / 10 : undefined;
+  return { hearts, trips, rating, ratings: reviews.length };
+};
+
 const NO_ONE: string[] = [];
 export const selectFollowingIds = (s: State) => s.followingIds ?? NO_ONE;
 /** Other people's trips you've hearted (and we have loaded), most recent first. A heart is also a save. */

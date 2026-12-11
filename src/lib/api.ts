@@ -8,6 +8,7 @@ import { removeAttachmentFiles } from './attachments';
 import { placeKeyOf } from './discover';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
+import { thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
 
@@ -162,6 +163,7 @@ export function startSession(): () => void {
       (follows ?? []).map((f) => f.followee_id as string),
     );
     void loadWallet().catch(() => undefined);
+    void loadMyHearts(userId).catch(() => undefined);
   };
   supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null, data.session?.user.email ?? ''));
   const { data } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -892,6 +894,9 @@ export async function addItem(tripId: string, input: NewItem): Promise<string> {
     .single();
   fail(error);
   void sharePickedPlace(input);
+  // The place's or lounge's "in N trips" just went up.
+  if (input.details.loungeId) requestThingStats('lounge', input.details.loungeId, true);
+  else if (input.category === 'stay' || input.category === 'activity') requestThingStats('place', placeKeyOf(input.title, input.details.location), true);
   await loadTrip(tripId);
   return (data as { id: string }).id;
 }
@@ -927,6 +932,112 @@ export async function deleteItem(tripId: string, id: string) {
   const { error } = await db().from('itinerary_items').delete().eq('id', id);
   fail(error);
   await loadTrip(tripId); // refreshes the trip's dates too
+}
+
+// ---------- Hearts on places, hotels and lounges (hearts.sql) ----------
+
+type HeartRow = {
+  kind: HeartKind;
+  key: string;
+  name: string;
+  category: Category | null;
+  subtype: string | null;
+  location: string | null;
+  photo_url: string | null;
+  created_at: string;
+};
+
+/** Loads what the signed-in person has hearted. Quietly empty until hearts.sql has been run. */
+async function loadMyHearts(userId: string) {
+  const { data, error } = await db()
+    .from('hearts')
+    .select('kind, key, name, category, subtype, location, photo_url, created_at')
+    .eq('user_id', userId)
+    .order('created_at');
+  if (error) return;
+  store.cacheHearts(
+    userId,
+    ((data ?? []) as HeartRow[]).map((r) => ({
+      kind: r.kind,
+      key: r.key,
+      name: r.name,
+      category: r.category ?? undefined,
+      subtype: r.subtype ?? undefined,
+      location: r.location ?? undefined,
+      photoUrl: r.photo_url ?? undefined,
+      createdAt: r.created_at,
+    })),
+  );
+}
+
+/** Hearts or unhearts a place or lounge. Optimistic: the heart fills at once, and goes back if saving fails. */
+export async function toggleHeart(thing: Heartable) {
+  const snapshot = storeSnapshot();
+  const user = store.selectCurrentUser(snapshot);
+  if (!user) throw new Error('Sign in first.');
+  const on = !store.selectHearted(thing.kind, thing.key)(snapshot);
+  const heart: Heart = {
+    ...thing,
+    name: thing.name.trim().slice(0, 160),
+    location: thing.location?.trim().slice(0, 120) || undefined,
+    // Only web photos travel; a photo picked from someone's phone stays with their trip.
+    photoUrl: thing.photoUrl?.startsWith('https://') && thing.photoUrl.length <= 800 ? thing.photoUrl : undefined,
+    createdAt: new Date().toISOString(),
+  };
+  store.setHeart(user.id, heart, on);
+  if (!supabase) return;
+  const { error } = on
+    ? await db().from('hearts').upsert({
+        user_id: user.id,
+        kind: heart.kind,
+        key: heart.key,
+        name: heart.name,
+        category: heart.category === 'stay' || heart.category === 'activity' ? heart.category : null,
+        subtype: heart.subtype?.slice(0, 40) ?? null,
+        location: heart.location ?? null,
+        photo_url: heart.photoUrl ?? null,
+      })
+    : await db().from('hearts').delete().eq('user_id', user.id).eq('kind', heart.kind).eq('key', heart.key);
+  if (error) {
+    store.setHeart(user.id, heart, !on);
+    if (/relation|schema cache|does not exist/i.test(error.message)) {
+      throw new Error('Hearts need a database update first: run hearts.sql in the Supabase SQL Editor.');
+    }
+    throw new Error(error.message);
+  }
+}
+
+// Cards ask for their own numbers; asks in the same moment go to the database as one call per kind.
+const statsQueue: Record<HeartKind, Set<string>> = { place: new Set(), lounge: new Set() };
+const statsAsked = new Set<string>();
+let statsTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Asks for a place's or lounge's hearts, trips and ratings totals (once per page load, unless `fresh`). */
+export function requestThingStats(kind: HeartKind, key: string, fresh = false) {
+  if (!supabase || !key) return;
+  const id = thingId(kind, key);
+  if (statsAsked.has(id) && !fresh) return;
+  statsAsked.add(id);
+  statsQueue[kind].add(key);
+  statsTimer ??= setTimeout(flushThingStats, 30);
+}
+
+async function flushThingStats() {
+  statsTimer = null;
+  for (const kind of ['place', 'lounge'] as const) {
+    const keys = [...statsQueue[kind]];
+    statsQueue[kind].clear();
+    for (let i = 0; i < keys.length; i += 300) {
+      const batch = keys.slice(i, i + 300);
+      const { data, error } = await db().rpc('thing_stats', { p_kind: kind, p_keys: batch });
+      if (error) continue; // hearts.sql not run yet: no numbers.
+      const out: Record<string, ThingStats> = {};
+      for (const r of (data ?? []) as { key: string; hearts: number; trips: number; rating: number | null; ratings: number }[]) {
+        out[thingId(kind, r.key)] = { hearts: r.hearts, trips: r.trips, rating: r.rating ?? undefined, ratings: r.ratings };
+      }
+      store.cacheThingStats(out);
+    }
+  }
 }
 
 // ---------- Helpers ----------

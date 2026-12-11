@@ -9,6 +9,7 @@ import { subtypeOf } from '@/lib/item-types';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
 
+import { HeartButton, useThingStats } from './heart-button';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 
@@ -66,10 +67,34 @@ export function PlacePhoto({ place, id, height }: { place: PhotoSubject; id?: st
 export const placeHref = (p: Place) => `/places/${encodeURIComponent(p.cityKey)}/${p.key}` as const;
 export const cityHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}` as const;
 
-/** A thing to do: photo with its name over it, and how many trips include it underneath. */
+/** The place's key in the places table, and what a heart on it keeps. */
+export const placeHeart = (place: Place, photoUrl?: string) => ({
+  kind: 'place' as const,
+  key: `${cityKeyOf(place.location) ?? place.cityKey}/${place.key}`,
+  name: place.title,
+  category: place.category,
+  subtype: place.subtype,
+  location: place.location.split(',')[0].trim() || undefined,
+  photoUrl: photoUrl ?? place.photoUrl,
+});
+
+/**
+ * A place's numbers for a card: its rating, hearts and how many trips include it (every trip, private
+ * ones counted, once the database has answered; until then the public ones we can see).
+ */
+export function usePlaceMeta(place: Place) {
+  const stats = useThingStats('place', placeHeart(place).key);
+  const n = Math.max(place.trips.length, stats?.trips ?? 0);
+  return [
+    stats?.rating && stats.ratings ? `★ ${stats.rating.toFixed(1)} (${stats.ratings})` : '',
+    stats?.hearts ? `♥ ${stats.hearts}` : '',
+    n ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
+  ].filter(Boolean);
+}
+
+/** A thing to do: photo with its name over it, and its rating, hearts and trips underneath. */
 export function PlaceCard({ place, showCity }: { place: Place; showCity?: string }) {
-  const n = place.trips.length;
-  const meta = [showCity, `In ${n} ${n === 1 ? 'trip' : 'trips'}`, timeLabel(place.timeOfDay)].filter(Boolean).join(' · ');
+  const meta = [showCity, ...usePlaceMeta(place), timeLabel(place.timeOfDay)].filter(Boolean).join(' · ');
   return (
     <Link href={placeHref(place)} asChild>
       <Pressable style={styles.card}>
@@ -80,6 +105,7 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
               {place.title}
             </ThemedText>
           </View>
+          <HeartButton thing={placeHeart(place)} />
         </View>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {meta}

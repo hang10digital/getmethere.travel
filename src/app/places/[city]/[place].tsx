@@ -6,6 +6,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AdminEditButton, isChosenPhoto, PlacePhotoEditor } from '@/components/admin-edit';
 import { cityHref, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
+import { HeartButton, useThingStats } from '@/components/heart-button';
 import { RateBox, ReviewRow } from '@/components/reviews';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
@@ -58,6 +59,7 @@ export default function PlaceScreen() {
   const row = useStore(selectPlaceRow(placeKey), placeKey);
   const reviews = useStore(selectPlaceReviews(placeKey), placeKey);
   const rowLoad = useLoad(() => loadPlace(placeKey), placeKey);
+  const stats = useThingStats('place', placeKey);
 
   const name = place?.title ?? row?.name ?? params.name ?? '';
   const category = (place?.category ?? row?.category ?? params.cat) as Category | undefined;
@@ -101,7 +103,9 @@ export default function PlaceScreen() {
   const g = info.google;
   const summary = ratingSummary(reviews);
   const mine = user ? reviews.find((r) => r.userId === user.id) : undefined;
-  const n = place?.trips.length ?? 0;
+  // Every trip it's in (private ones counted, not shown), or at least the public ones we can see.
+  const n = Math.max(place?.trips.length ?? 0, stats?.trips ?? 0);
+  const hearts = stats?.hearts ?? 0;
 
   // Photos: one an admin chose first, then travellers' own, then Wikipedia's, then Google's.
   const photos: { url: string; credit?: string; link?: string }[] = [];
@@ -149,14 +153,21 @@ export default function PlaceScreen() {
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>{[typeLabel, town].filter(Boolean).join(' · ')}</ThemedText>
           <ThemedText style={styles.heroTitle}>{name}</ThemedText>
-          {summary || n > 0 ? (
+          {summary || n > 0 || hearts > 0 ? (
             <ThemedText style={styles.kicker}>
-              {[summary ? `★ ${summary.average.toFixed(1)} from ${summary.count} ${summary.count === 1 ? 'traveller' : 'travellers'}` : '', n > 0 ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '']
+              {[
+                summary ? `★ ${summary.average.toFixed(1)} from ${summary.count} ${summary.count === 1 ? 'rating' : 'ratings'}` : '',
+                hearts > 0 ? `♥ ${hearts} ${hearts === 1 ? 'heart' : 'hearts'}` : '',
+                n > 0 ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
+              ]
                 .filter(Boolean)
                 .join('  ·  ')}
             </ThemedText>
           ) : null}
         </View>
+        {category && CATS.includes(category) ? (
+          <HeartButton thing={{ kind: 'place', key: placeKey, name, category, subtype, location: town, photoUrl: hero?.url }} />
+        ) : null}
       </View>
       {hero?.credit ? <Credit photo={hero} /> : null}
 
@@ -176,7 +187,11 @@ export default function PlaceScreen() {
           {facts.join(' · ')}
         </ThemedText>
         {category ? (
-          <SaveToTrip place={{ title: name, category, subtype, location: town ?? '', photoUrl: place?.photoUrl }} tip={place?.tips[0]?.text} />
+          <SaveToTrip
+            place={{ title: name, category, subtype, location: town ?? '', photoUrl: place?.photoUrl }}
+            tip={place?.tips[0]?.text}
+            newTripTitle={town ? `${town} trip` : undefined}
+          />
         ) : null}
       </View>
 

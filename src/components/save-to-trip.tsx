@@ -4,9 +4,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { addItem, loadMyTrips } from '@/lib/api';
+import { addItem, createTrip, loadMyTrips, PlanLimitError } from '@/lib/api';
 import { slug, type Place } from '@/lib/discover';
-import { canEditTrip, selectCurrentUser, selectMyTrips, useStore, type State } from '@/lib/store';
+import { canEditTrip, selectCurrentUser, selectMyTrips, useStore, type NewItem, type State } from '@/lib/store';
 
 import { ThemedText } from './themed-text';
 
@@ -15,23 +15,40 @@ export type Saveable = Pick<Place, 'title' | 'category' | 'subtype' | 'location'
 
 const selectAllItems = (s: State) => s.items;
 
+const asItem = (p: Saveable & { tip?: string }): NewItem => ({
+  category: p.category,
+  subtype: p.subtype,
+  title: p.title,
+  day: null,
+  time: null,
+  details: { location: p.location, photoUrl: p.photoUrl, notes: p.tip },
+});
+
 /**
- * "Save to my trip": pick one of your trips and the place lands in its Ideas (an item with no date),
- * where everyone planning the trip can see it and schedule it later.
+ * "Add to trip": pick one of your trips (or start a new one) and the place lands in it. Undated things
+ * go to the trip's Ideas, where everyone planning the trip can see them and schedule them later; dated
+ * ones (a hotel deal's nights) go straight onto their days.
  */
 export function SaveToTrip({
   place,
   tip,
   places,
-  label = '+ Save to my trip',
+  items: given,
+  newTripTitle,
+  label = '+ Add to trip',
 }: {
   place?: Saveable;
   tip?: string;
-  /** Save several at once, like every stop of a sample day. */
+  /** Add several at once, like every stop of a sample day. */
   places?: (Saveable & { tip?: string })[];
+  /** Ready-made items instead of places, like a lounge or a deal's flights and nights. */
+  items?: NewItem[];
+  /** Name for a new trip started from here, e.g. "Lisbon trip". */
+  newTripTitle?: string;
   label?: string;
 }) {
-  const list = places ?? (place ? [{ ...place, tip }] : []);
+  const list: NewItem[] = given ?? (places ?? (place ? [{ ...place, tip }] : [])).map(asItem);
+  const dated = list.some((i) => i.day);
   const user = useStore(selectCurrentUser);
   const myTrips = useStore(selectMyTrips).filter((t) => canEditTrip(t, user?.id ?? null));
   const items = useStore(selectAllItems);
@@ -49,14 +66,7 @@ export function SaveToTrip({
     try {
       for (const p of list) {
         if (items.some((i) => i.tripId === tripId && slug(i.title) === slug(p.title))) continue;
-        await addItem(tripId, {
-          category: p.category,
-          subtype: p.subtype,
-          title: p.title,
-          day: null,
-          time: null,
-          details: { location: p.location, photoUrl: p.photoUrl, notes: p.tip },
-        });
+        await addItem(tripId, p);
       }
       setSaved({ id: tripId, title });
       setOpen(false);
@@ -67,10 +77,27 @@ export function SaveToTrip({
     }
   };
 
+  const startTrip = async () => {
+    const title = newTripTitle ?? (list.length === 1 ? `Trip with ${list[0].title}` : 'New trip');
+    setBusy('new');
+    setError(null);
+    try {
+      const trip = await createTrip({ title, visibility: 'private', coverEmoji: '✈️' });
+      for (const p of list) await addItem(trip.id, p);
+      setSaved({ id: trip.id, title: trip.title });
+      setOpen(false);
+    } catch (e) {
+      if (e instanceof PlanLimitError) router.push('/pricing');
+      else setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (saved) {
     return (
       <ThemedText type="small" themeColor="textSecondary">
-        Saved to Ideas in{' '}
+        {dated ? 'Added to' : 'Added to Ideas in'}{' '}
         <Link href={`/trips/${saved.id}`}>
           <ThemedText type="small" style={{ color: Accent }}>
             {saved.title}
@@ -93,17 +120,7 @@ export function SaveToTrip({
       </Pressable>
       {open && (
         <View style={{ gap: Spacing.one }}>
-          {myTrips.length === 0 ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              You have no trips yet.{' '}
-              <Link href="/trips/new">
-                <ThemedText type="small" style={{ color: Accent }}>
-                  Start one
-                </ThemedText>
-              </Link>
-            </ThemedText>
-          ) : (
-            myTrips.map((t) => {
+          {myTrips.map((t) => {
               const already = has(t.id);
               return (
                 <Pressable
@@ -116,12 +133,19 @@ export function SaveToTrip({
                     {t.coverEmoji} {t.title}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {already ? 'Already saved' : busy === t.id ? 'Saving…' : 'Add to Ideas'}
+                    {already ? 'Already in it' : busy === t.id ? 'Adding…' : dated ? 'Add' : 'Add to Ideas'}
                   </ThemedText>
                 </Pressable>
               );
-            })
-          )}
+            })}
+          <Pressable disabled={!!busy} onPress={startTrip} style={styles.option} accessibilityRole="button">
+            <ThemedText type="small" style={{ color: Accent }}>
+              ＋ New trip
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {busy === 'new' ? 'Starting it…' : myTrips.length ? '' : 'You have no trips yet'}
+            </ThemedText>
+          </Pressable>
         </View>
       )}
       {error ? (

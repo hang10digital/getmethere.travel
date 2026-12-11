@@ -5,7 +5,9 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { AdminEditButton, LoungeEditor } from '@/components/admin-edit';
 
 import { Photo } from '@/components/place-card';
+import { HeartButton, useThingStats } from '@/components/heart-button';
 import { RateBox, ReviewRow } from '@/components/reviews';
+import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Chip, Row, Screen } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
@@ -30,6 +32,7 @@ export default function LoungeScreen() {
   const airportPhoto = usePlacePhoto(airport?.name ?? '');
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
+  const stats = useThingStats('lounge', lounge?.id ?? '');
 
   if (!lounge || !airport) {
     return (
@@ -71,10 +74,17 @@ export default function LoungeScreen() {
           </ThemedText>
           <ThemedText style={styles.heroTitle}>{lounge.name}</ThemedText>
           <ThemedText style={styles.kicker}>
-            {lounge.terminal}
-            {summary ? `  ·  ★ ${summary.average.toFixed(1)} (${summary.count})` : ''}
+            {[
+              lounge.terminal,
+              summary ? `★ ${summary.average.toFixed(1)} (${summary.count})` : '',
+              stats?.hearts ? `♥ ${stats.hearts} ${stats.hearts === 1 ? 'heart' : 'hearts'}` : '',
+              stats?.trips ? `In ${stats.trips} ${stats.trips === 1 ? 'trip' : 'trips'}` : '',
+            ]
+              .filter(Boolean)
+              .join('  ·  ')}
           </ThemedText>
         </View>
+        <HeartButton thing={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${airport.code} · ${lounge.terminal}`, photoUrl: photo?.url }} />
       </View>
       {lounge.photo?.credit ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11, marginTop: -Spacing.three }}>
@@ -87,6 +97,20 @@ export default function LoungeScreen() {
           </ThemedText>
         </Pressable>
       ) : null}
+
+      <SaveToTrip
+        items={[
+          {
+            category: 'other',
+            subtype: 'lounge',
+            title: lounge.name,
+            day: null,
+            time: null,
+            details: { location: `${airport.code}, ${lounge.terminal}`, loungeId: lounge.id, photoUrl: lounge.photo?.url },
+          },
+        ]}
+        newTripTitle={`${airport.city} trip`}
+      />
 
       {/* Your way in, front and centre. */}
       {access.yours ? (

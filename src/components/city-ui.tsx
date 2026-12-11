@@ -12,7 +12,8 @@ import { selectUser, useStore } from '@/lib/store';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
 
-import { cityHref, PlacePhoto, placeHref } from './place-card';
+import { cityHref, PlacePhoto, placeHeart, placeHref, usePlaceMeta } from './place-card';
+import { HeartButton } from './heart-button';
 import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { ErrorText } from './ui';
@@ -155,12 +156,12 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 560;
   const tip = place.tips[0];
-  const n = place.trips.length;
+  const numbers = usePlaceMeta(place);
   const how = place.dayTrip ? gettingThere(place) : [];
   const meta = [
     subtypeOf(place.category, place.subtype).label,
     place.dayTrip ? place.location : undefined,
-    `In ${n} ${n === 1 ? 'trip' : 'trips'}`,
+    ...numbers,
     timeLabel(place.timeOfDay),
     extra,
   ]
@@ -171,6 +172,7 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
       <Link href={placeHref(place)} asChild>
         <Pressable style={narrow ? styles.rowPhotoFull : styles.rowPhoto}>
           <PlacePhoto place={place} id={place.key} height={narrow ? 180 : 128} />
+          <HeartButton thing={placeHeart(place)} />
         </Pressable>
       </Link>
       <View style={styles.rowBody}>

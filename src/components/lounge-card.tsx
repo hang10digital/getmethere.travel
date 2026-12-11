@@ -8,6 +8,7 @@ import { airportByCode, loungeDetails, ratingSummary, type Lounge } from '@/lib/
 import { usePlacePhoto } from '@/lib/place-photos';
 import type { LoungeReview } from '@/lib/types';
 
+import { HeartButton, useThingStats } from './heart-button';
 import { Photo } from './place-card';
 import { ThemedText } from './themed-text';
 
@@ -23,6 +24,7 @@ export function useLoungePhoto(lounge: Lounge) {
 export function LoungeCard({ lounge, reviews, note, width }: { lounge: Lounge; reviews: LoungeReview[]; note?: string; width?: number }) {
   const photo = useLoungePhoto(lounge);
   const rating = ratingSummary(reviews);
+  const stats = useThingStats('lounge', lounge.id);
   return (
     <Link href={`/lounges/${lounge.id}`} asChild>
       <Pressable style={StyleSheet.flatten([styles.card, width ? { width } : null])}>
@@ -43,9 +45,17 @@ export function LoungeCard({ lounge, reviews, note, width }: { lounge: Lounge; r
               {lounge.name}
             </ThemedText>
           </View>
+          <HeartButton thing={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${lounge.airport} · ${lounge.terminal}`, photoUrl: photo?.url }} />
         </View>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {[rating ? `★ ${rating.average.toFixed(1)} (${rating.count})` : null, loungeDetails(lounge).kindLabel].filter(Boolean).join(' · ')}
+          {[
+            rating ? `★ ${rating.average.toFixed(1)} (${rating.count})` : null,
+            stats?.hearts ? `♥ ${stats.hearts}` : null,
+            stats?.trips ? `In ${stats.trips} ${stats.trips === 1 ? 'trip' : 'trips'}` : null,
+            loungeDetails(lounge).kindLabel,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </ThemedText>
       </Pressable>
     </Link>

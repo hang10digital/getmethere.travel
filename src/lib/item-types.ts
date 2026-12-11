@@ -51,6 +51,7 @@ export const CATEGORIES: { value: Category; label: string; icon: string; subtype
       { value: 'insurance', label: 'Insurance', icon: '🛡️' },
       { value: 'reservation', label: 'Reservation', icon: '🎫' },
       { value: 'note', label: 'Note', icon: '📝' },
+      { value: 'lounge', label: 'Lounge', icon: '🛋️' },
       { value: 'other', label: 'Other', icon: '📌' },
     ],
   },
