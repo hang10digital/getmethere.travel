@@ -92,7 +92,7 @@ export default function HomeScreen() {
         <NextTrip trip={next} today={today} />
       ) : (
         <Link href="/trips/new" asChild>
-          <Pressable style={[s.empty, { borderColor: Accent }]}>
+          <Pressable style={s.empty}>
             <ThemedText type="smallBold" style={{ color: Accent }}>
               + Plan your next trip
             </ThemedText>
@@ -289,7 +289,7 @@ function Shelf({
 }
 
 const s = StyleSheet.create({
-  empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 20, padding: Spacing.five, gap: Spacing.one, alignItems: 'center' },
+  empty: { borderColor: Accent, borderWidth: 1, borderStyle: 'dashed', borderRadius: 20, padding: Spacing.five, gap: Spacing.one, alignItems: 'center' },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   kicker: { color: '#ffffff', fontSize: 13, fontWeight: '700', letterSpacing: 1, opacity: 0.95 },
   heroTitle: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontWeight: '800' },
