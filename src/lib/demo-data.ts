@@ -1,9 +1,11 @@
+import { PLACE_ITEMS, PLACE_TRIPS, PLACE_USERS } from './demo-places';
 import type { ItineraryItem, Trip, User } from './types';
 
 export const DEMO_USERS: User[] = [
   { id: 'u-ana', name: 'Ana Ruiz', email: 'ana@example.com', homeCity: 'Lisbon', plan: 'explorer' },
   { id: 'u-kenji', name: 'Kenji Mori', email: 'kenji@example.com', homeCity: 'Osaka', plan: 'traveller' },
   { id: 'u-sam', name: 'Sam Carter', email: 'sam@example.com', homeCity: 'Denver', plan: 'planner' },
+  ...PLACE_USERS,
 ];
 
 const trip = (t: Omit<Trip, 'startDate' | 'endDate' | 'memberIds'> & { memberIds?: string[] }): Trip => ({
@@ -18,6 +20,7 @@ export const DEMO_TRIPS: Trip[] = [
   trip({ id: 't-tokyo', ownerId: 'u-kenji', title: 'Ten days of Tokyo and Kyoto', coverEmoji: '🗾', coverUrl: 'https://images.unsplash.com/photo-1578469645742-46cae010e5d4?w=1600&q=80&auto=format&fit=crop', visibility: 'public', likes: 214, copies: 38, createdAt: '2026-11-02T10:00:00Z' }),
   trip({ id: 't-lisbon', ownerId: 'u-ana', title: 'Long weekend in Lisbon', coverEmoji: '🚋', coverUrl: 'https://images.unsplash.com/photo-1585208798174-6cedd86e019a?w=1600&q=80&auto=format&fit=crop', visibility: 'public', memberIds: ['u-sam'], likes: 96, copies: 12, createdAt: '2026-11-20T10:00:00Z' }),
   trip({ id: 't-iceland', ownerId: 'u-sam', title: 'Iceland Ring Road for first-timers', coverEmoji: '🌋', coverUrl: 'https://images.unsplash.com/photo-1503104538136-7491acef4d5d?w=1600&q=80&auto=format&fit=crop', visibility: 'public', likes: 341, copies: 77, createdAt: '2026-10-11T10:00:00Z' }),
+  ...PLACE_TRIPS,
 ];
 
 const item = (i: Omit<ItineraryItem, 'details' | 'time'> & { time?: string; details?: ItineraryItem['details'] }): ItineraryItem => ({
@@ -40,4 +43,5 @@ export const DEMO_ITEMS: ItineraryItem[] = [
   item({ id: 'i-8', tripId: 't-iceland', category: 'activity', subtype: 'tour', title: 'Golden Circle', day: '2027-07-04', time: '08:00', createdBy: 'u-sam', details: { location: 'Þingvellir' } }),
   item({ id: 'i-9', tripId: 't-iceland', category: 'stay', subtype: 'camping', title: 'Skaftafell campsite', day: '2027-07-06', createdBy: 'u-sam', details: { location: 'Skaftafell', endDay: '2027-07-07' } }),
   item({ id: 'i-10', tripId: 't-iceland', category: 'activity', subtype: 'hike', title: 'Glacier hike', day: '2027-07-06', time: '10:00', createdBy: 'u-sam', details: { location: 'Skaftafell' } }),
+  ...PLACE_ITEMS,
 ];
