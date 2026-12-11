@@ -1,8 +1,8 @@
 import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { ExploreTabs, Group, ResultCount, ShowMore, usePaging } from '@/components/explore-ui';
+import { ExploreTabs, FilterPanel, Select, ShowMore, usePaging } from '@/components/explore-ui';
 import { cityHref } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
@@ -13,7 +13,9 @@ import { useCities } from '@/hooks/use-cities';
 import { copyTrip, PlanLimitError, toggleLike } from '@/lib/api';
 import { searchCities } from '@/lib/discover';
 import {
+  BUDGETS,
   LENGTHS,
+  STOPS,
   compile,
   matches,
   MONTH_ORDER,
@@ -71,6 +73,8 @@ export default function TripsExploreScreen() {
     month: MONTH_ORDER.filter((m) => all.some((f) => f.month === m)),
     style: STYLES.filter((st) => all.some((f) => f.styles.includes(st))),
     length: LENGTHS.filter((l) => all.some((f) => f.length === l.value)),
+    budget: BUDGETS.filter((b) => all.some((f) => f.budget === b.value)),
+    stops: STOPS.filter((st) => all.some((f) => f.stops === st.value)),
   };
 
   const sorted = (list: Trip[]) =>
@@ -100,9 +104,8 @@ export default function TripsExploreScreen() {
     }
   }
 
-  const set = <K extends keyof Filters>(key: K, value: Filters[K]) =>
-    setFilters((f) => ({ ...f, [key]: f[key] === value ? undefined : value }));
-  const moreCount = (['length', 'month', 'style'] as const).filter((k) => filters[k]).length;
+  const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
+  const moreCount = (['length', 'month', 'style', 'budget', 'stops'] as const).filter((k) => filters[k]).length;
   const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim();
   const city = searchCities(cities, filters.to)[0];
   const paged = usePaging(shown, JSON.stringify([filters, sort]));
@@ -136,36 +139,22 @@ export default function TripsExploreScreen() {
         </View>
       </View>
 
-      <View style={{ gap: Spacing.three }}>
-        <View style={styles.bar}>
-          <Pressable onPress={() => setShowMore(!showMore)} hitSlop={8}>
-            <ThemedText type="small" style={{ color: Accent }}>
-              {showMore ? 'Hide filters' : `Filters${moreCount ? ` (${moreCount})` : ''}`}
-            </ThemedText>
-          </Pressable>
-          <View style={styles.sorts}>
-            {SORTS.map((s) => (
-              <Pressable key={s.value} onPress={() => setSort(s.value)} hitSlop={6}>
-                <ThemedText type="small" themeColor={sort === s.value ? 'text' : 'textSecondary'} style={sort === s.value ? { fontWeight: '600' } : undefined}>
-                  {s.label}
-                </ThemedText>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-        {showMore && (
-          <View style={{ gap: Spacing.three }}>
-            <Group
-              label="Trip length"
-              values={more.length.map((l) => l.label)}
-              selected={LENGTHS.find((l) => l.value === filters.length)?.label}
-              onPick={(label) => set('length', LENGTHS.find((l) => l.label === label)?.value)}
-            />
-            <Group label="Month" values={more.month} selected={filters.month} onPick={(v) => set('month', v)} />
-            <Group label="Style" values={more.style} selected={filters.style} onPick={(v) => set('style', v as Filters['style'])} />
-          </View>
-        )}
-      </View>
+      <FilterPanel
+        open={showMore}
+        onToggle={() => setShowMore(!showMore)}
+        activeCount={moreCount}
+        count={shown.length}
+        noun={['trip', 'trips']}
+        onClear={anyFilter ? () => setFilters(EMPTY) : undefined}
+        sorts={SORTS}
+        sort={sort}
+        onSort={setSort}>
+        <Select label="Trip length" any="Any length" value={filters.length} options={more.length} onChange={(v) => set('length', v)} />
+        <Select label="Month" any="Any month" value={filters.month} options={more.month.map((m) => ({ value: m, label: m }))} onChange={(v) => set('month', v)} />
+        <Select label="Style" any="Any style" value={filters.style} options={more.style.map((st) => ({ value: st, label: st }))} onChange={(v) => set('style', v)} />
+        <Select label="Budget" any="Any budget" value={filters.budget} options={more.budget} onChange={(v) => set('budget', v)} />
+        <Select label="Places" any="Any number" value={filters.stops} options={more.stops} onChange={(v) => set('stops', v)} />
+      </FilterPanel>
 
       <ErrorText message={error} />
       {!loading && trips.length === 0 && (
@@ -173,7 +162,6 @@ export default function TripsExploreScreen() {
       )}
       {trips.length > 0 && (
         <View style={{ gap: Spacing.one }}>
-          <ResultCount count={shown.length} noun={['trip', 'trips']} onClear={anyFilter ? () => setFilters(EMPTY) : undefined} />
           {widened && (
             <ThemedText type="small" themeColor="textSecondary">
               No trips leave from {query.from?.label ?? filters.from.trim()} yet, so these start elsewhere in {widened}.

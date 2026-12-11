@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DealCard, SampleNote } from '@/components/deal-card';
-import { ExploreTabs, FilterRow, Pill, ResultCount, Toolbar } from '@/components/explore-ui';
+import { ExploreTabs, FilterPanel, Select } from '@/components/explore-ui';
 import { CardGrid } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
@@ -33,6 +33,12 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: 'drop', label: 'Best deal' },
   { value: 'cheapest', label: 'Cheapest' },
 ];
+const STOP_OPTIONS: { value: '0' | '1'; label: string }[] = [
+  { value: '0', label: 'Nonstop' },
+  { value: '1', label: '1 stop or fewer' },
+];
+const CABINS: FlightDeal['cabin'][] = ['Economy', 'Premium economy', 'Business'];
+const PRICES = [300, 500, 1000, 2000].map((n) => ({ value: n, label: `Under ${money(n)}` }));
 
 /**
  * Explore → Flights: fare deals. From and To work like Explore Trips: airport codes, cities, states,
@@ -43,10 +49,15 @@ export default function FlightsScreen() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [month, setMonth] = useState<string>();
+  const [stops, setStops] = useState<'0' | '1'>();
+  const [cabin, setCabin] = useState<FlightDeal['cabin']>();
+  const [maxPrice, setMaxPrice] = useState<number>();
+  const [airline, setAirline] = useState<string>();
   const [sort, setSort] = useState<Sort>('drop');
   const [showMore, setShowMore] = useState(false);
 
   const dreams = user?.dreamDestinations ?? [];
+  const airlines = [...new Set(SAMPLE_FLIGHT_DEALS.map((d) => d.airline))].sort();
   const months = MONTH_ORDER.filter((m) => SAMPLE_FLIGHT_DEALS.some((d) => monthOf(d.depart) === m));
   const query = useMemo(() => flightQuery(from, to), [from, to]);
 
@@ -68,7 +79,13 @@ export default function FlightsScreen() {
       if (dream) return dream;
       return sort === 'cheapest' ? a.price - b.price : percentOff(b.price, b.usual) - percentOff(a.price, a.usual);
     });
-  const rest = (d: FlightDeal) => dealGoesTo(d, query) && (!month || monthOf(d.depart) === month);
+  const rest = (d: FlightDeal) =>
+    dealGoesTo(d, query) &&
+    (!month || monthOf(d.depart) === month) &&
+    (!stops || d.stops <= Number(stops)) &&
+    (!cabin || d.cabin === cabin) &&
+    (!maxPrice || d.price <= maxPrice) &&
+    (!airline || d.airline === airline);
   let results = sorted(SAMPLE_FLIGHT_DEALS.filter((d) => dealLeavesFrom(d, query) && rest(d)));
 
   // Nothing leaves from that exact place: widen to its state, then its country (San Diego → California).
@@ -83,7 +100,17 @@ export default function FlightsScreen() {
       }
     }
   }
-  const filtered = !!(from.trim() || to.trim() || month);
+  const activeCount = [month, stops, cabin, maxPrice, airline].filter(Boolean).length;
+  const filtered = !!(from.trim() || to.trim() || activeCount);
+  const clear = () => {
+    setFrom('');
+    setTo('');
+    setMonth(undefined);
+    setStops(undefined);
+    setCabin(undefined);
+    setMaxPrice(undefined);
+    setAirline(undefined);
+  };
 
   return (
     <Screen wide>
@@ -94,35 +121,25 @@ export default function FlightsScreen() {
           <PlaceField label="From" value={from} onChange={setFrom} placeholder="Anywhere" known={fromKnown} idle={homeHint} />
           <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or continent" continents known={toKnown} />
         </View>
-        <Toolbar showMore={showMore} onToggle={() => setShowMore(!showMore)} activeCount={month ? 1 : 0} sorts={SORTS} sort={sort} onSort={setSort} />
-        {showMore && (
-          <View style={{ gap: Spacing.one }}>
-            <ThemedText type="small" themeColor="textSecondary">
-              When
-            </ThemedText>
-            <FilterRow>
-              {months.map((m) => (
-                <Pill key={m} label={m} selected={month === m} onPress={() => setMonth(month === m ? undefined : m)} />
-              ))}
-            </FilterRow>
-          </View>
-        )}
       </View>
-
-      <SampleNote what="fares" />
-      <ResultCount
+      <FilterPanel
+        open={showMore}
+        onToggle={() => setShowMore(!showMore)}
+        activeCount={activeCount}
         count={results.length}
         noun={['deal', 'deals']}
-        onClear={
-          filtered
-            ? () => {
-                setFrom('');
-                setTo('');
-                setMonth(undefined);
-              }
-            : undefined
-        }
-      />
+        onClear={filtered ? clear : undefined}
+        sorts={SORTS}
+        sort={sort}
+        onSort={setSort}>
+        <Select label="Month" any="Any month" value={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
+        <Select label="Stops" any="Any" value={stops} options={STOP_OPTIONS} onChange={setStops} />
+        <Select label="Cabin" any="Any cabin" value={cabin} options={CABINS.filter((c) => SAMPLE_FLIGHT_DEALS.some((d) => d.cabin === c)).map((c) => ({ value: c, label: c }))} onChange={setCabin} />
+        <Select label="Price" any="Any price" value={maxPrice} options={PRICES} onChange={setMaxPrice} />
+        <Select label="Airline" any="Any airline" value={airline} options={airlines.map((a) => ({ value: a, label: a }))} onChange={setAirline} />
+      </FilterPanel>
+
+      <SampleNote what="fares" />
       {widened && (
         <ThemedText type="small" themeColor="textSecondary">
           No deals leave from {query.from?.label ?? from.trim()} yet, so these leave from elsewhere in {widened}.

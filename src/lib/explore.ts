@@ -11,8 +11,73 @@ export const LENGTHS: { value: LengthBucket; label: string }[] = [
   { value: 'long', label: '10+ days' },
 ];
 
-export const STYLES = ['Outdoors', 'Beach', 'Food', 'Culture', 'Nightlife', 'Road trip', 'Camping'] as const;
+export const STYLES = [
+  'Family',
+  'Romantic',
+  'Adventure',
+  'Relaxing',
+  'Outdoors',
+  'Beach',
+  'Food',
+  'Culture',
+  'Nightlife',
+  'Road trip',
+  'Camping',
+  'Ski',
+] as const;
 export type Style = (typeof STYLES)[number];
+
+/** Rough spend, from where people stay: $ hostels and camping up to $$$$ luxury hotels. */
+export type Budget = 1 | 2 | 3 | 4;
+export const BUDGETS: { value: Budget; label: string; hint: string }[] = [
+  { value: 1, label: '$', hint: 'Hostels, camping' },
+  { value: 2, label: '$$', hint: 'Rentals, small hotels' },
+  { value: 3, label: '$$$', hint: 'Nice hotels' },
+  { value: 4, label: '$$$$', hint: 'Luxury' },
+];
+
+export type Stops = 'one' | 'few' | 'many';
+export const STOPS: { value: Stops; label: string }[] = [
+  { value: 'one', label: 'One place' },
+  { value: 'few', label: '2 to 3 places' },
+  { value: 'many', label: '4+ places' },
+];
+
+/** Words in a trip's title, items and notes that say what kind of trip it is. */
+const STYLE_WORDS: [Style, RegExp][] = [
+  ['Family', /\b(famil(y|ies)|kids?|children|toddlers?|teens?|zoo|aquarium|theme park|disney\w*|legoland|universal studios|water ?park)\b/],
+  ['Romantic', /\b(honeymoon|romantic|romance|anniversary|couples?|babymoon|proposal|wine tasting|sunset (dinner|cruise|sail))\b/],
+  ['Adventure', /\b(safari|scuba|div(e|ing)|snorkel\w*|surf\w*|kayak\w*|raft\w*|zip ?line|canyon\w*|trek\w*|climb\w*|paraglid\w*|bungee|volcano|glacier walk)\b/],
+  ['Relaxing', /\b(spa|onsen|hot springs?|yoga|retreat|wellness|massage|thermal baths?|hammam|all[- ]inclusive)\b/],
+  ['Ski', /\b(ski(ing)?|snowboard\w*|slopes?|apr[eè]s)\b/],
+];
+
+/** Hotel names and kinds of stay, from luxury down. The first match wins. */
+const LUXURY =
+  /\b(four seasons|ritz[- ]carlton|st\.? regis|aman\w*|park hyatt|mandarin oriental|the peninsula|rosewood|six senses|edition|waldorf|conrad|raffles|belmond|one ?& ?only|bulgari|capella|oberoi|taj|shangri-la|cheval blanc|singita|soneva|banyan tree|the silo|ritz|como|anantara|lux\*?|nayara|crater lodge|cavo tagoo|jumeirah|burj|faena|relais|&beyond|overwater|villa|bayerischer hof|hotel du cap|le bristol|the savoy|the plaza|claridge'?s|gritti|cipriani|chateau marmont|palais)\b/;
+const UPSCALE = /\b(hyatt|andaz|alila|marriott|jw|sheraton|westin|w hotel|le m[eé]ridien|hilton|curio|intercontinental|kimpton|fairmont|sofitel|pullman|mgallery|swiss[oô]tel|radisson|melia|nh collection|resort|palace|grand hotel|ryokan|boutique|suites|autograph|hoxton|design hotel)\b/;
+const BASIC = /\b(hostel|capsule|camp(ing|site|ground)?|hut|refugio|bunk|guesthouse|motel|ibis|holiday inn express|hampton)\b/;
+
+function stayBudget(i: ItineraryItem): Budget | undefined {
+  if (i.category !== 'stay') return;
+  const name = norm(`${i.title} ${i.details.notes ?? ''}`);
+  if (i.subtype === 'hostel' || i.subtype === 'camping') return 1;
+  if (i.subtype === 'rental') return /\bvilla\b/.test(name) ? 3 : 2;
+  if (LUXURY.test(name)) return 4;
+  if (BASIC.test(name)) return 1;
+  if (UPSCALE.test(name)) return 3;
+  return 2;
+}
+
+/** The trip's budget: the typical (median) stay, nudged up one when it flies business or first. */
+function tripBudget(items: ItineraryItem[]): Budget | undefined {
+  const stays = items.map(stayBudget).filter((b): b is Budget => !!b).sort();
+  if (!stays.length) return;
+  let b = stays[Math.floor((stays.length - 1) / 2)];
+  const premium = items.some((i) => i.category === 'travel' && /\b(business|first) class\b/.test(norm(`${i.title} ${i.details.notes ?? ''}`)));
+  if (premium && b < 4) b = (b + 1) as Budget;
+  return b;
+}
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -32,6 +97,8 @@ export type TripFacts = {
   length?: LengthBucket;
   month?: string;
   styles: Style[];
+  budget?: Budget;
+  stops?: Stops;
   text: string;
 };
 
@@ -84,7 +151,16 @@ export function tripFacts(trip: Trip, items: ItineraryItem[]): TripFacts {
     .join(' ')
     .toLowerCase();
 
-  return { from, fromCountry, fromContinent: fromPlace?.continent, fromKeys: fromPlace?.keys ?? [], places, placeKeys, countries, continents, days, length, month, styles: [...styles], text };
+  // What the trip is like, from its words: "Honeymoon in Bali" is romantic, "Tokyo with kids" is for families.
+  const words = norm([trip.title, ...items.map((i) => `${i.title} ${i.details.notes ?? ''}`)].join(' '));
+  for (const [style, re] of STYLE_WORDS) if (re.test(words)) styles.add(style);
+  if (items.some((i) => i.category === 'activity' && i.subtype === 'hike')) styles.add('Adventure');
+
+  // How many places it goes: count cities (or, for places we don't know, the names typed).
+  const stopKeys = new Set(infos.map((i, n) => i.keys.find((k) => k.startsWith('c:')) ?? `x:${norm(places[n])}`));
+  const stops: Stops | undefined = !stopKeys.size ? undefined : stopKeys.size === 1 ? 'one' : stopKeys.size <= 3 ? 'few' : 'many';
+
+  return { from, fromCountry, fromContinent: fromPlace?.continent, fromKeys: fromPlace?.keys ?? [], places, placeKeys, countries, continents, days, length, month, styles: STYLES.filter((st) => styles.has(st)), budget: tripBudget(items), stops, text };
 }
 
 export type Filters = {
@@ -95,6 +171,8 @@ export type Filters = {
   length?: LengthBucket;
   month?: string;
   style?: Style;
+  budget?: Budget;
+  stops?: Stops;
 };
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -138,6 +216,8 @@ export function matches(f: TripFacts, q: Query): boolean {
   if (filters.length && f.length !== filters.length) return false;
   if (filters.month && f.month !== filters.month) return false;
   if (filters.style && !f.styles.includes(filters.style)) return false;
+  if (filters.budget && f.budget !== filters.budget) return false;
+  if (filters.stops && f.stops !== filters.stops) return false;
   return true;
 }
 
