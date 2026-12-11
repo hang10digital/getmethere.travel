@@ -11,24 +11,21 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Accent, NarrowContentWidth, Spacing, WideContentWidth } from '@/constants/theme';
+import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 /**
- * A scrolling page, as wide as the site header so page edges line up with the nav.
- * `narrow` keeps forms and long reading to a comfortable column, still starting at the nav's left edge.
+ * A scrolling page, as wide as the site header so every page's edges line up with the nav.
  * `overlay` stays put while the page scrolls, e.g. a floating button.
  */
-export function Screen({ children, overlay, narrow }: { children: ReactNode; overlay?: ReactNode; narrow?: boolean }) {
+export function Screen({ children, overlay }: { children: ReactNode; overlay?: ReactNode }) {
   return (
     <ThemedView style={styles.fill}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.content}>
-          {narrow ? <View style={styles.narrow}>{children}</View> : children}
-        </View>
+        <View style={styles.content}>{children}</View>
       </ScrollView>
       {overlay}
     </ThemedView>
@@ -156,7 +153,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { alignItems: 'center', paddingBottom: Spacing.six },
   content: { width: '100%', maxWidth: WideContentWidth, padding: Spacing.four, gap: Spacing.four },
-  narrow: { width: '100%', maxWidth: NarrowContentWidth, gap: Spacing.four },
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   button: {
     paddingVertical: Spacing.two + 2,

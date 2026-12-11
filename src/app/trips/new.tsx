@@ -37,7 +37,7 @@ export default function NewTripScreen() {
   };
 
   return (
-    <Screen narrow>
+    <Screen>
       <ThemedText type="subtitle">New trip</ThemedText>
       <Card>
         <Field

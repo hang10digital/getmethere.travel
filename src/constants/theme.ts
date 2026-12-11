@@ -66,8 +66,6 @@ export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
 /** Every page's width, matching the site header so edges line up with the nav. */
 export const WideContentWidth = 1180;
-/** A comfortable column for forms and long reading inside a page (`<Screen narrow>`). */
-export const NarrowContentWidth = 760;
 
 /** Placeholder brand colour until a real brand exists. */
 export const Accent = '#0E9F8B';
