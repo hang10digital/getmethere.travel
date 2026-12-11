@@ -69,3 +69,12 @@ export type Trip = {
   /** Picked by an admin to show first on Discover. */
   featured?: boolean;
 };
+
+/** A traveller's rating of an airport lounge (1 to 5) with an optional short note. One per person per lounge. */
+export type LoungeReview = {
+  loungeId: string;
+  userId: string;
+  rating: number;
+  note?: string;
+  createdAt: string;
+};

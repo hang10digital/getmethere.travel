@@ -8,7 +8,7 @@ import { removeAttachmentFiles } from './attachments';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
-import type { Category, ItemDetails, ItineraryItem, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
+import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
 
 export { PlanLimitError } from './store';
 
@@ -263,6 +263,61 @@ export async function saveWallet(next: Wallet) {
     fail(error);
   }
   store.cacheWallet(user.id, wallet);
+}
+
+// ---------- Lounge ratings (public; one per person per lounge) ----------
+
+type LoungeReviewRow = { lounge_id: string; user_id: string; rating: number; note: string | null; created_at: string };
+const toReview = (r: LoungeReviewRow): LoungeReview => ({
+  loungeId: r.lounge_id,
+  userId: r.user_id,
+  rating: r.rating,
+  note: r.note ?? undefined,
+  createdAt: r.created_at,
+});
+
+/** Loads the ratings of these lounges and their authors. Empty until lounge-reviews.sql has been run. */
+export async function loadLoungeReviews(loungeIds: string[]) {
+  if (!supabase || !loungeIds.length) return;
+  const { data, error } = await db()
+    .from('lounge_reviews')
+    .select('lounge_id, user_id, rating, note, created_at')
+    .in('lounge_id', loungeIds)
+    .order('updated_at', { ascending: false })
+    .limit(500);
+  if (error) return; // Table not created yet: no ratings.
+  const reviews = ((data ?? []) as LoungeReviewRow[]).map(toReview);
+  const authors = [...new Set(reviews.map((r) => r.userId))];
+  if (authors.length) store.cacheUsers((await fetchProfiles(authors)).map((p) => toUser(p)));
+  store.cacheLoungeReviews(loungeIds, reviews);
+}
+
+/** Rates a lounge (1 to 5) with an optional short note, replacing your earlier rating. */
+export async function rateLounge(loungeId: string, rating: number, note: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const clean = { rating: Math.max(1, Math.min(5, Math.round(rating))), note: note.trim().slice(0, 280) || null };
+  let createdAt = new Date().toISOString();
+  if (supabase) {
+    const { data, error } = await db()
+      .from('lounge_reviews')
+      .upsert({ lounge_id: loungeId, user_id: user.id, ...clean, updated_at: createdAt })
+      .select('lounge_id, user_id, rating, note, created_at')
+      .single<LoungeReviewRow>();
+    if (error && /relation|schema cache|does not exist/i.test(error.message)) {
+      throw new Error('Lounge ratings need a database update first: run lounge-reviews.sql in the Supabase SQL Editor.');
+    }
+    fail(error);
+    if (data) createdAt = data.created_at;
+  }
+  store.putLoungeReview({ loungeId, userId: user.id, rating: clean.rating, note: clean.note ?? undefined, createdAt });
+}
+
+export async function deleteLoungeRating(loungeId: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) return;
+  if (supabase) fail((await db().from('lounge_reviews').delete().eq('lounge_id', loungeId).eq('user_id', user.id)).error);
+  store.removeLoungeReview(loungeId, user.id);
 }
 
 /** Loads someone's profile and their public trips (all their trips, if it's you). Returns false if not found. */

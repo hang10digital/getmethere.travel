@@ -55,7 +55,7 @@ export type Lounge = {
 };
 
 const L = (airport: string, name: string, terminal: string, rest: Omit<Lounge, 'id' | 'airport' | 'name' | 'terminal'> = {}): Lounge => ({
-  id: `${airport}-${name}-${terminal}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+  id: `${airport}-${name}-${terminal}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
   airport,
   name,
   terminal,
@@ -146,6 +146,75 @@ export function airportsFor(place: string | undefined): Airport[] {
   return AIRPORTS.filter((a) => a.aliases.some((al) => words.includes(` ${al} `)));
 }
 
+export const loungeById = (id: string) => LOUNGES.find((l) => l.id === id);
+
+export type LoungeKind = 'centurion' | 'chase' | 'capital-one' | 'independent' | 'airline-club' | 'premium' | 'business';
+
+/** What sort of lounge it is, worked out from who gets in. */
+export function loungeKind(l: Lounge): LoungeKind {
+  const n = l.networks ?? [];
+  if (n.includes('centurion')) return 'centurion';
+  if (n.includes('chase-sapphire')) return 'chase';
+  if (n.includes('capital-one')) return 'capital-one';
+  if (n.length && n.every((x) => x === 'priority-pass')) return 'independent';
+  if (n.length) return 'airline-club';
+  if (/first|polaris|delta one|flagship|upper class/i.test(l.ticket ?? '') || /first/i.test(l.name)) return 'premium';
+  return 'business';
+}
+
+export type LoungeDetails = { kindLabel: string; about: string; hours: string; amenities: string[] };
+
+/**
+ * Description, usual hours and amenities. These are typical for the kind of lounge, not checked for
+ * each one, so the page labels hours as approximate. Replace with per-lounge data from a lounge feed later.
+ */
+const BY_KIND: Record<LoungeKind, LoungeDetails> = {
+  centurion: {
+    kindLabel: 'Card lounge',
+    about: "American Express's own lounges: chef-led hot food, a full cocktail bar, a coffee bar and quiet corners to work before your flight.",
+    hours: 'Usually about 5 AM to 11 PM',
+    amenities: ['Hot food', 'Cocktail bar', 'Coffee bar', 'Wi-Fi', 'Work spaces', 'Restrooms'],
+  },
+  chase: {
+    kindLabel: 'Card lounge',
+    about: "Chase's Sapphire Lounges, run with The Club: made-to-order dining, a bar with local cocktails and wellness rooms to reset between flights.",
+    hours: 'Usually about 5 AM to 10 PM',
+    amenities: ['Made-to-order food', 'Bar', 'Wellness rooms', 'Wi-Fi', 'Work spaces'],
+  },
+  'capital-one': {
+    kindLabel: 'Card lounge',
+    about: "Capital One's lounges: grab-and-go local food, a full bar, relaxation rooms and showers, designed for a quick, calm stop.",
+    hours: 'Usually about 5 AM to 11 PM',
+    amenities: ['Grab-and-go food', 'Bar', 'Showers', 'Relaxation rooms', 'Wi-Fi'],
+  },
+  independent: {
+    kindLabel: 'Independent lounge',
+    about: 'An independent lounge open to Priority Pass members and day-pass buyers: snacks, drinks and a quieter place to wait than the gate.',
+    hours: 'Usually from first flights to early evening',
+    amenities: ['Snacks', 'Drinks', 'Wi-Fi', 'Charging', 'Seating'],
+  },
+  'airline-club': {
+    kindLabel: 'Airline club',
+    about: "The airline's members club: snacks, coffee, a bar (premium drinks cost extra) and agents who can help if your flight changes.",
+    hours: 'Usually about 5 AM to 10 PM',
+    amenities: ['Snacks', 'Bar', 'Coffee', 'Wi-Fi', 'Help desk'],
+  },
+  premium: {
+    kindLabel: 'Premium cabin lounge',
+    about: 'A top-tier lounge for business and first class passengers: sit-down dining, Champagne, showers and quiet rooms before a long flight.',
+    hours: 'Opens around the airline’s long-haul departures',
+    amenities: ['Sit-down dining', 'Champagne', 'Showers', 'Quiet rooms', 'Wi-Fi'],
+  },
+  business: {
+    kindLabel: 'Airline lounge',
+    about: 'A business class lounge with hot and cold food, drinks and space to work or rest before your flight.',
+    hours: 'Opens around the airline’s departures',
+    amenities: ['Hot food', 'Drinks', 'Wi-Fi', 'Work spaces', 'Showers at some'],
+  },
+};
+
+export const loungeDetails = (l: Lounge): LoungeDetails => BY_KIND[loungeKind(l)];
+
 export const airportByCode = (code: string) => AIRPORTS.find((a) => a.code === code.toUpperCase());
 export const loungesAt = (code: string) => LOUNGES.filter((l) => l.airport === code.toUpperCase());
 
@@ -163,7 +232,8 @@ export type LoungeAccess = {
 
 const airlineName = (code: string) => ({ DL: 'Delta', UA: 'United', AA: 'American', AS: 'Alaska' })[code] ?? code;
 
-function rulesText(l: Lounge): string {
+/** Who gets in, one line per way in. */
+export function loungeRules(l: Lounge): string[] {
   const parts: string[] = [];
   for (const n of l.networks ?? []) {
     if (n === 'priority-pass') {
@@ -178,7 +248,15 @@ function rulesText(l: Lounge): string {
   }
   if (l.status) parts.push(`${l.status.min}${l.status.international ? ' on international trips' : ''}`);
   if (l.ticket) parts.push(l.ticket);
-  return parts.join(' · ');
+  return parts;
+}
+
+const rulesText = (l: Lounge) => loungeRules(l).join(' · ');
+
+/** Average star rating and how many people rated. */
+export function ratingSummary(reviews: { rating: number }[]): { average: number; count: number } | null {
+  if (!reviews.length) return null;
+  return { average: reviews.reduce((s, r) => s + r.rating, 0) / reviews.length, count: reviews.length };
 }
 
 /** Whether the wallet gets you into this lounge, and how. */

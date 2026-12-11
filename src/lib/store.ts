@@ -9,10 +9,11 @@
 import { useRef, useSyncExternalStore } from 'react';
 
 import { DEMO_FOLLOWS, DEMO_ITEMS, DEMO_TRIPS, DEMO_USERS } from './demo-data';
+import { SAMPLE_LOUNGE_REVIEWS } from './sample-lounge-reviews';
 import { tripDates } from './item-types';
 import { canCreateTrip } from './plans';
 import { isSupabaseConfigured } from './supabase';
-import type { ItineraryItem, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
+import type { ItineraryItem, LoungeReview, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
 import type { Wallet } from './wallet';
 
 export type FollowEdge = { follower: string; followee: string };
@@ -31,6 +32,8 @@ export type State = {
   savedTripIds?: string[];
   /** Travel cards, loyalty programs and memberships, by user id. Only ever the signed-in person's in Supabase mode. */
   wallets?: Record<string, Wallet>;
+  /** Lounge ratings we've loaded (demo mode: all of them), by lounge id. */
+  loungeReviews?: Record<string, LoungeReview[]>;
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
   invites?: Record<string, string>;
   /** False until we know whether someone is signed in (Supabase mode loads the session async). */
@@ -45,10 +48,24 @@ function withDates(trip: Trip, items: ItineraryItem[]): Trip {
   return { ...trip, startDate: start, endDate: end };
 }
 
+/** Demo mode: the sample lounge ratings, spread over the demo travellers. */
+function demoLoungeReviews(): Record<string, LoungeReview[]> {
+  const byHome: Record<string, string> = { LIS: 'u-ana', KIX: 'u-kenji', DEN: 'u-sam' };
+  const people = ['u-ana', 'u-kenji', 'u-sam'];
+  const out: Record<string, LoungeReview[]> = {};
+  SAMPLE_LOUNGE_REVIEWS.forEach((r, i) => {
+    const userId = byHome[r.who] ?? people[i % people.length];
+    if ((out[r.lounge] ?? []).some((x) => x.userId === userId)) return;
+    const createdAt = new Date(Date.now() - r.daysAgo * 86400000).toISOString();
+    (out[r.lounge] ??= []).push({ loungeId: r.lounge, userId, rating: r.rating, note: r.note, createdAt });
+  });
+  return out;
+}
+
 function initialState(): State {
   if (isSupabaseConfigured) return { users: [], trips: [], items: [], currentUserId: null, likedTripIds: [], authReady: false };
   const trips = DEMO_TRIPS.map((t) => withDates(t, DEMO_ITEMS));
-  return { users: DEMO_USERS, trips, items: DEMO_ITEMS, currentUserId: null, likedTripIds: [], followEdges: DEMO_FOLLOWS, authReady: true };
+  return { users: DEMO_USERS, trips, items: DEMO_ITEMS, currentUserId: null, likedTripIds: [], followEdges: DEMO_FOLLOWS, loungeReviews: demoLoungeReviews(), authReady: true };
 }
 
 function load(): State {
@@ -56,7 +73,10 @@ function load(): State {
   try {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return { ...(JSON.parse(raw) as State), authReady: true };
+      if (raw) {
+        const saved = JSON.parse(raw) as State;
+        return { ...saved, loungeReviews: saved.loungeReviews ?? demoLoungeReviews(), authReady: true };
+      }
     }
   } catch {
     // ignore corrupt storage and start fresh
@@ -143,6 +163,24 @@ export function cacheWallet(userId: string, wallet: Wallet) {
   setState({ ...state, wallets: { ...(state.wallets ?? {}), [userId]: wallet } });
 }
 
+/** Replaces the cached reviews of these lounges. */
+export function cacheLoungeReviews(loungeIds: string[], reviews: LoungeReview[]) {
+  const next = { ...(state.loungeReviews ?? {}) };
+  for (const id of loungeIds) next[id] = reviews.filter((r) => r.loungeId === id);
+  setState({ ...state, loungeReviews: next });
+}
+
+/** Adds or replaces the signed-in person's review of a lounge (demo backend and Supabase cache). */
+export function putLoungeReview(review: LoungeReview) {
+  const list = (state.loungeReviews?.[review.loungeId] ?? []).filter((r) => r.userId !== review.userId);
+  setState({ ...state, loungeReviews: { ...(state.loungeReviews ?? {}), [review.loungeId]: [review, ...list] } });
+}
+
+export function removeLoungeReview(loungeId: string, userId: string) {
+  const list = (state.loungeReviews?.[loungeId] ?? []).filter((r) => r.userId !== userId);
+  setState({ ...state, loungeReviews: { ...(state.loungeReviews ?? {}), [loungeId]: list } });
+}
+
 export function resetDemo() {
   setState(initialState());
 }
@@ -152,6 +190,9 @@ export function resetDemo() {
 const NO_WALLET: Wallet | null = null;
 /** The signed-in person's wallet, or null if they're signed out or haven't added anything. */
 export const selectMyWallet = (s: State) => (s.currentUserId ? (s.wallets?.[s.currentUserId] ?? NO_WALLET) : NO_WALLET);
+const NO_REVIEWS: LoungeReview[] = [];
+export const selectLoungeReviews = (loungeId: string) => (s: State) => s.loungeReviews?.[loungeId] ?? NO_REVIEWS;
+export const selectAllLoungeReviews = (s: State) => s.loungeReviews;
 export const selectAuthReady = (s: State) => s.authReady;
 export const selectCurrentUser = (s: State) => s.users.find((u) => u.id === s.currentUserId) ?? null;
 export const selectUser = (id: string) => (s: State) => s.users.find((u) => u.id === id) ?? null;
