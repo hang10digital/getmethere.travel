@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
-import { CardTile, MarkLogo, MarkTile, StatusBadge } from '@/components/wallet-ui';
+import { BalanceField, CardTile, MarkLogo, MarkTile, StatusBadge, StatusCard } from '@/components/wallet-ui';
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadWallet, saveWallet } from '@/lib/api';
@@ -13,18 +13,23 @@ import { selectAuthReady, selectCurrentUser, selectMyWallet, useStore } from '@/
 import {
   ALLIANCE_NAMES,
   allianceStatus,
+  balancesOf,
   cardById,
+  cleanWallet,
+  currenciesOf,
   CARDS,
   EMPTY_WALLET,
   MEMBERSHIPS,
   NETWORK_NAMES,
   passesOf,
+  pointsName,
   programById,
   PROGRAMS,
   type Program,
+  unitOf,
   type Wallet,
 } from '@/lib/wallet';
-import { allianceMetal, HOTEL_BRANDS, membershipMark, programMark, tierMetal } from '@/lib/wallet-art';
+import { allianceMetal, currencyMark, HOTEL_BRANDS, membershipMark, programMark, tierMetal } from '@/lib/wallet-art';
 
 /** How many not-yet-added things each section shows before "Show all". */
 const PREVIEW = 6;
@@ -44,7 +49,7 @@ export default function WalletScreen() {
 
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
-  const wallet = stored ?? EMPTY_WALLET;
+  const wallet = cleanWallet(stored ?? EMPTY_WALLET);
 
   const save = async (next: Wallet) => {
     setError(null);
@@ -63,6 +68,14 @@ export default function WalletScreen() {
     });
   const setTier = (id: string, tier: string) =>
     save({ ...wallet, programs: wallet.programs.map((p) => (p.id === id ? { id, tier: p.tier === tier ? undefined : tier } : p)) });
+
+  const setBalance = (id: string, balance: number, expires?: string) =>
+    save({ ...wallet, points: [...wallet.points.filter((b) => b.id !== id), ...(balance || expires ? [{ id, balance, expires }] : [])] });
+  const balanceField = (id: string) => {
+    const b = wallet.points.find((x) => x.id === id);
+    return <BalanceField key={`${id}-${b?.balance ?? 0}-${b?.expires ?? ''}`} unit={unitOf(id)} balance={b?.balance} expires={b?.expires} onSave={(n, e) => setBalance(id, n, e)} />;
+  };
+  const currencies = currenciesOf(wallet);
 
   // Two cards a row on a phone, four on a wide screen.
   const inner = Math.min(screenWidth, WideContentWidth) - Spacing.four * 2;
@@ -96,11 +109,14 @@ export default function WalletScreen() {
     return (
       <MarkTile key={p.id} width={tileWidth} mark={programMark(p)} title={p.name} subtitle={subtitle} held={!!wp} onPress={() => toggleProgram(p.id)}>
         {wp ? (
-          <View style={styles.badges}>
-            {p.tiers.map((t) => (
-              <StatusBadge key={t} label={t} metal={tierMetal(p.tiers, t)} outline={wp.tier !== t} onPress={() => setTier(p.id, t)} />
-            ))}
-          </View>
+          <>
+            <View style={styles.badges}>
+              {p.tiers.map((t) => (
+                <StatusBadge key={t} label={t} metal={tierMetal(p.tiers, t)} outline={wp.tier !== t} onPress={() => setTier(p.id, t)} />
+              ))}
+            </View>
+            {balanceField(p.id)}
+          </>
         ) : null}
       </MarkTile>
     );
@@ -126,6 +142,22 @@ export default function WalletScreen() {
           })}
         </View>
       </Section>
+
+      {currencies.length > 0 ? (
+        <Section title="Card points" hint="The points your cards earn. Type in your balances to see your total.">
+          <View style={styles.tiles}>
+            {currencies.map((c) => (
+              <View key={c.id} style={[styles.pointsTile, { width: tileWidth }]}>
+                <View style={styles.pointsHead}>
+                  <MarkLogo mark={currencyMark(c.id)} size={36} />
+                  <ThemedText type="smallBold">{c.name}</ThemedText>
+                </View>
+                {balanceField(c.id)}
+              </View>
+            ))}
+          </View>
+        </Section>
+      ) : null}
 
       <Section title="Airlines" hint="Add a program, then tap your status." onMore={airlines.more}>
         <View style={styles.tiles}>{airlines.visible.map(programTile)}</View>
@@ -157,8 +189,8 @@ export default function WalletScreen() {
       <ErrorText message={error} />
       {loading ? null : (
         <ThemedText type="small" themeColor="textSecondary">
-          Saved as you go. Perks change often, so check with your card or airline before you rely on them. Card designs are illustrations, not
-          the issuers&apos; artwork.
+          Saved as you go. Perks change often, so check with your card or airline before you rely on them. Card art and logos belong to their
+          issuers and brands.
         </ThemedText>
       )}
     </Screen>
@@ -173,7 +205,9 @@ function WalletHero({ wallet }: { wallet: Wallet }) {
   const statuses = wallet.programs
     .filter((wp) => wp.tier)
     .map((wp) => ({ p: programById(wp.id)!, tier: wp.tier! }));
-  const empty = cards.length + networks.length + alliances.length + statuses.length === 0;
+  const balances = balancesOf(wallet);
+  const total = balances.reduce((sum, b) => sum + b.balance, 0);
+  const empty = cards.length + networks.length + alliances.length + statuses.length + balances.length === 0;
 
   return (
     <View style={styles.hero}>
@@ -199,9 +233,21 @@ function WalletHero({ wallet }: { wallet: Wallet }) {
             </ThemedText>
           ) : (
             <>
+              {total > 0 ? (
+                <View style={{ gap: Spacing.one }}>
+                  <ThemedText style={styles.heroStat}>{formatPoints(total)} points & miles</ThemedText>
+                  <ThemedText type="small" style={{ color: 'rgba(255,255,255,0.7)' }}>
+                    {balances
+                      .slice(0, 4)
+                      .map((b) => `${pointsName(b.id)} ${b.balance.toLocaleString('en-US')}`)
+                      .join(' · ')}
+                    {balances.length > 4 ? ` · +${balances.length - 4} more` : ''}
+                  </ThemedText>
+                </View>
+              ) : null}
               {networks.length > 0 ? (
                 <View style={{ gap: Spacing.two }}>
-                  <ThemedText style={styles.heroStat}>
+                  <ThemedText style={total > 0 ? styles.heroStatSmall : styles.heroStat}>
                     {networks.length} lounge {networks.length === 1 ? 'network' : 'networks'}
                   </ThemedText>
                   <View style={styles.badges}>
@@ -215,16 +261,17 @@ function WalletHero({ wallet }: { wallet: Wallet }) {
                   </View>
                 </View>
               ) : null}
-              {alliances.length + statuses.length > 0 ? (
+              {alliances.length > 0 ? (
                 <View style={styles.badges}>
                   {alliances.map((l) => (
                     <StatusBadge key={l} label={l} metal={allianceMetal(l)} large />
                   ))}
+                </View>
+              ) : null}
+              {statuses.length > 0 ? (
+                <View style={styles.badges}>
                   {statuses.map(({ p, tier }) => (
-                    <View key={p.id} style={styles.statusChip}>
-                      <MarkLogo mark={programMark(p)} size={22} />
-                      <StatusBadge label={tier} metal={tierMetal(p.tiers, tier)} />
-                    </View>
+                    <StatusCard key={p.id} mark={programMark(p)} program={p.name} tier={tier} metal={tierMetal(p.tiers, tier)} />
                   ))}
                 </View>
               ) : null}
@@ -239,6 +286,11 @@ function WalletHero({ wallet }: { wallet: Wallet }) {
       </View>
     </View>
   );
+}
+
+/** 1,234,500 → "1.23M", 84,200 → "84,200". */
+function formatPoints(n: number) {
+  return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}M` : n.toLocaleString('en-US');
 }
 
 function Section({ title, hint, onMore, children }: { title: string; hint?: string; onMore?: () => void; children: React.ReactNode }) {
@@ -276,6 +328,8 @@ const styles = StyleSheet.create({
   heroText: { flex: 1, minWidth: 260, gap: Spacing.three },
   heroLabel: { color: '#9FC9C2', letterSpacing: 1.2, fontSize: 12 },
   heroStat: { color: '#FFFFFF', fontSize: 26, lineHeight: 32, fontWeight: '700' },
+  heroStatSmall: { color: '#FFFFFF', fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  pointsTile: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.three, backgroundColor: 'rgba(127,127,127,0.1)' },
+  pointsHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   pill: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
-  statusChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, padding: 3, paddingRight: 4 },
 });

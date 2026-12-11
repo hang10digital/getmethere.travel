@@ -1,12 +1,17 @@
 /**
- * How the wallet looks: card art, program marks and status colours.
+ * How the wallet looks: card art, program logos and status colours.
  *
- * Card art is drawn in code (a gradient in roughly the card's colour, the issuer, the card's name and a
- * chip), not copied from issuers' images, so there's nothing to license and no third-party images to
- * hotlink. Airlines use the same airline logo CDN as flight cards; hotels and memberships get a simple
- * monogram in a brand-ish colour.
+ * Card images are the issuers' own card art, loaded from the issuers' public sites (the same images
+ * their "compare cards" pages show), checked December 2026. Logos come from the airline logo CDN used
+ * on flight cards, the brands' own sites, or Simple Icons (bundled). Every image has a drawn fallback
+ * (a gradient card, or a monogram) so a moved or blocked image never leaves a hole.
+ *
+ * These are trademarks of their owners, shown only to name the product. Issuers' affiliate and
+ * partner programs usually grant explicit permission to use card art; until then, an issuer can ask
+ * for an image to be removed, which is a one-line change here.
  */
 import { airlineLogoUrl } from './airlines';
+import { BUNDLED_LOGOS } from './brand-logos';
 import type { CardProduct, Membership, Program } from './wallet';
 
 export type CardArt = { colors: [string, string]; ink: 'light' | 'dark' };
@@ -36,7 +41,33 @@ const CARD_ART: Record<string, CardArt> = {
 
 export const cardArt = (c: CardProduct): CardArt => CARD_ART[c.id] ?? DARK('#3A3F47', '#16181B');
 
-/** A program's or membership's mark: an airline logo (with a monogram if it fails to load) or a monogram. */
+const AMEX = 'https://icm.aexp-static.com/Internet/Acquisition/US_en/AppContent/OneSite/category/cardarts/';
+const CHASE = 'https://creditcards.chase.com/content/dam/jpmc-marketplace/card-art/';
+const C1 = 'https://ecm.capitalone.com/WCM/card/products/';
+const CITI = 'https://aemapi.citi.com/content/dam/cfs/uspb/usmkt/cards/en/static/images/';
+
+/** The issuer's card art, where we have it. Alaska Atmos Summit and Bilt use the drawn card for now. */
+const CARD_IMAGES: Record<string, string> = {
+  'amex-platinum': `${AMEX}platinum-card.png`,
+  'amex-gold': `${AMEX}gold-card.png`,
+  'delta-reserve': `${AMEX}delta-reserve.png`,
+  'delta-platinum': `${AMEX}platinum-delta-skymiles.png`,
+  'marriott-brilliant': `${AMEX}marriott-bonvoy-brilliant-card.png`,
+  'hilton-aspire': `${AMEX}hilton-honors-aspire.png`,
+  'chase-sapphire-reserve': `${CHASE}sapphire_reserve_card_Halo.png`,
+  'chase-sapphire-preferred': `${CHASE}sapphire-preferredcard2026.png`,
+  'united-explorer': `${CHASE}united_explorer_new_card.png`,
+  'united-club-infinite': `${CHASE}united_club_new_infinite_card.png`,
+  'world-of-hyatt': `${CHASE}world_of_hyatt_card.png`,
+  'capital-one-venture-x': `${C1}venture-x-card-art.png`,
+  'capital-one-venture': `${C1}venture_cardart_prim_323x203-1.png`,
+  'citi-strata-elite': `${CITI}citi-strata-elite-credit-card/citi-strata-elite-credit-card_306x192.webp`,
+  'citi-aadvantage-executive': `${CITI}citi-aadvantage-executive-world-legend-mastercard/citi-aadvantage-executive-world-legend-mastercard_306x192.webp`,
+};
+
+export const cardImage = (c: CardProduct): string | undefined => CARD_IMAGES[c.id];
+
+/** A program's or membership's mark: a logo image (with a monogram if it fails to load) or a monogram. */
 export type Mark = { logo?: string; text: string; color: string };
 
 const HOTEL_MARKS: Record<string, Omit<Mark, 'logo'>> = {
@@ -64,9 +95,18 @@ const AIRLINE_COLORS: Record<string, string> = {
 
 const airlineMark = (code: string): Mark => ({ logo: airlineLogoUrl(code), text: code, color: AIRLINE_COLORS[code] ?? '#3A3F47' });
 
+const HOTEL_LOGOS: Record<string, string> = {
+  marriott: BUNDLED_LOGOS.marriott,
+  hilton: 'https://www.google.com/s2/favicons?domain=hilton.com&sz=128',
+  hyatt: 'https://www.hyatt.com/hds/bookends/images/logos/_01/woh-horizontal_ol.svg',
+  ihg: 'https://digital.ihg.com/is/image/ihg/ihg-logo-nav',
+  accor: 'https://all.accor.com/a/content/dam/all/global-marketing/brand-identity/logos/all-accor/blue/vertical/Logo%20ALL%20ACCOR_BLUE_Vertical_RGB.svg',
+};
+
 export function programMark(p: Program): Mark {
   if (p.airline) return airlineMark(p.airline);
-  return HOTEL_MARKS[p.id] ?? { text: p.name[0], color: '#3A3F47' };
+  const m = HOTEL_MARKS[p.id] ?? { text: p.name[0], color: '#3A3F47' };
+  return { ...m, logo: HOTEL_LOGOS[p.id] };
 }
 
 const MEMBERSHIP_MARKS: Record<string, Mark> = {
@@ -77,7 +117,7 @@ const MEMBERSHIP_MARKS: Record<string, Mark> = {
   'alaska-lounge': airlineMark('AS'),
   'tsa-precheck': { text: '✓', color: '#1C7C54' },
   'global-entry': { text: 'GE', color: '#1F3A68' },
-  clear: { text: 'C', color: '#2A63F6' },
+  clear: { logo: 'https://www.google.com/s2/favicons?domain=clearme.com&sz=128', text: 'C', color: '#2A63F6' },
 };
 
 export const membershipMark = (m: Membership): Mark => MEMBERSHIP_MARKS[m.id] ?? { text: m.name[0], color: '#3A3F47' };
@@ -116,3 +156,13 @@ export function allianceMetal(level: string): Metal {
   if (/skyteam elite/i.test(level)) return METALS.silver;
   return tierMetal([], level);
 }
+
+const CURRENCY_MARKS: Record<string, Mark> = {
+  'amex-mr': { text: 'MR', color: '#006FCF' },
+  'chase-ur': { text: 'UR', color: '#117ACA' },
+  'capital-one-miles': { text: 'C1', color: '#004977' },
+  'citi-ty': { text: 'TY', color: '#056DAE' },
+  'bilt-points': { logo: 'https://www.google.com/s2/favicons?domain=bilt.com&sz=128', text: 'B', color: '#111111' },
+};
+
+export const currencyMark = (id: string): Mark => CURRENCY_MARKS[id] ?? { text: id[0].toUpperCase(), color: '#3A3F47' };
