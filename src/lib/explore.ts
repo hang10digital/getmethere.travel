@@ -44,10 +44,11 @@ export function tripFacts(trip: Trip, items: ItineraryItem[]): TripFacts {
     if (p && p !== from && !places.includes(p)) places.push(p);
   }
   const infos = places.map(placeInfo);
-  const countries = [...new Set(infos.map((i) => i.country).filter((c): c is string => !!c && c !== fromCountry))];
-  const continents = [
-    ...new Set(infos.filter((i) => i.country !== fromCountry).map((i) => i.continent).filter((c): c is Continent => !!c)),
-  ];
+  // Leave out the home country, unless the whole trip is at home (e.g. Chicago to New York).
+  const abroad = infos.some((i) => i.country && i.country !== fromCountry);
+  const visited = abroad ? infos.filter((i) => i.country !== fromCountry) : infos;
+  const countries = [...new Set(visited.map((i) => i.country).filter((c): c is string => !!c))];
+  const continents = [...new Set(visited.map((i) => i.continent).filter((c): c is Continent => !!c))];
 
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate).length : undefined;
   const length: LengthBucket | undefined = days === undefined ? undefined : days <= 4 ? 'weekend' : days <= 9 ? 'week' : 'long';
