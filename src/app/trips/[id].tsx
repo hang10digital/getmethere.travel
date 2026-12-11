@@ -28,8 +28,10 @@ import {
   loadTrip,
   PlanLimitError,
   updateItem,
+  loadComments,
   setRsvp,
   updateTrip,
+  watchComments,
   watchTrip,
 } from '@/lib/api';
 import { type SpanMarker, spanMarkers } from '@/lib/essentials';
@@ -41,10 +43,12 @@ import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { groupSummary, headcount, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib/group';
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
-import { canEditTrip, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
+import { TripChat } from '@/components/trip-chat';
+import { CoverPicker } from '@/components/cover-picker';
+import { canEditTrip, selectComments, selectUnread, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem, User } from '@/lib/types';
 
-type Tab = 'itinerary' | 'ideas' | 'budget' | 'settings';
+type Tab = 'itinerary' | 'ideas' | 'chat' | 'budget' | 'settings';
 type Filter = TypeFilterValue;
 
 export default function TripScreen() {
@@ -80,6 +84,12 @@ export default function TripScreen() {
   );
   // Co-planners see each other's changes as they happen, and who else has the trip open.
   useEffect(() => (onTrip ? watchTrip(id, setOnline) : undefined), [id, onTrip]);
+  // Trip chat: private to the people on the trip. Loaded up front for the unread count and per-plan counts.
+  useLoad(() => (onTrip ? loadComments(id) : Promise.resolve()), `${id}:${onTrip}`);
+  useEffect(() => (onTrip ? watchComments(id) : undefined), [id, onTrip]);
+  const comments = useStore(selectComments(id), id);
+  const unread = useStore(selectUnread(id), id);
+  const [chatAbout, setChatAbout] = useState<string | null>(null);
   // Tickets and files are private to planners: nothing is fetched for anyone else.
   const attachments = useTripAttachments(id, isPlanner);
   const filesFor = (itemId: string) => (isPlanner ? attachments.filter((a) => a.itemId === itemId) : undefined);
@@ -151,6 +161,11 @@ export default function TripScreen() {
   const budgetLabel = priced?.total ? formatMoney(priced.total, currency) : null;
 
   const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
+  const commentsOn = (itemId: string) => comments.filter((c) => c.itemId === itemId).length;
+  const commentOn = (itemId: string) => {
+    setChatAbout(itemId);
+    setTab('chat');
+  };
 
   const changeCover = () =>
     run(async () => {
@@ -186,6 +201,8 @@ export default function TripScreen() {
         badge={opts.badge}
         attachments={filesFor(item.id)}
         cost={costFor(item.id)}
+        comments={commentsOn(item.id)}
+        onComment={onTrip ? () => commentOn(item.id) : undefined}
         onEdit={editable ? () => setEditingId(item.id) : undefined}
         onDelete={editable ? () => run(() => deleteItem(trip.id, item.id)) : undefined}
       />
@@ -333,6 +350,7 @@ export default function TripScreen() {
   const tabs: { value: Tab; label: string }[] = [
     { value: 'itinerary', label: 'Itinerary' },
     { value: 'ideas', label: ideaCount ? `Ideas (${ideaCount})` : 'Ideas' },
+    ...(onTrip ? [{ value: 'chat' as Tab, label: unread ? `Chat · ${unread}` : 'Chat' }] : []),
     ...(editable ? [{ value: 'budget' as Tab, label: 'Budget' }, { value: 'settings' as Tab, label: 'Trip settings' }] : []),
   ];
 
@@ -441,6 +459,15 @@ export default function TripScreen() {
             defaultOpen
             attachments={filesFor(openItem.id)}
             cost={costFor(openItem.id)}
+            comments={commentsOn(openItem.id)}
+            onComment={
+              onTrip
+                ? () => {
+                    closeSheet();
+                    commentOn(openItem.id);
+                  }
+                : undefined
+            }
             onEdit={
               editable
                 ? () => {
@@ -522,6 +549,10 @@ export default function TripScreen() {
         </View>
       )}
 
+      {tab === 'chat' && onTrip && (
+        <TripChat trip={trip} items={items} aboutId={chatAbout} onClearAbout={() => setChatAbout(null)} onOpenItem={(i) => setSheetId(i.id)} />
+      )}
+
       {tab === 'budget' && editable && (
         <BudgetView
           trip={trip}
@@ -561,12 +592,7 @@ export default function TripScreen() {
           {isOwner && (
             <Card>
               <ThemedText type="smallBold">Cover photo</ThemedText>
-              <Row>
-                <Button label={coverBusy ? 'Uploading...' : trip.coverUrl ? 'Change cover' : 'Add a cover photo'} onPress={changeCover} />
-                {trip.coverUrl ? (
-                  <Button label="Remove cover" variant="secondary" onPress={() => run(() => updateTrip(trip.id, { coverUrl: '' }))} />
-                ) : null}
-              </Row>
+              <CoverPicker trip={trip} items={items} busy={coverBusy} onUpload={changeCover} onError={setError} />
             </Card>
           )}
           <Card>

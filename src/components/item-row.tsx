@@ -68,8 +68,13 @@ export function ItemRow({
   badge,
   attachments,
   cost,
+  comments = 0,
+  onComment,
 }: {
   item: ItineraryItem;
+  /** Trip chat messages about this plan, and opening the chat about it (people on the trip only). */
+  comments?: number;
+  onComment?: () => void;
   /** The item's price. Only passed for the trip's planners. */
   cost?: ItemCost;
   /** The item's tickets and files. Only passed for the trip's planners; leave it out for everyone else. */
@@ -155,6 +160,7 @@ export function ItemRow({
             {!item.day && <Tag label="Idea" />}
             {cost ? <Tag label={costLabel(cost)} quiet /> : null}
             {!open && (d.notes || d.confirmation) ? <Tag label={d.confirmation ? 'Booked' : 'Notes'} /> : null}
+            {!open && comments ? <Tag label={`💬 ${comments}`} quiet /> : null}
             {!open && attachments?.length ? (
               <Tag label={`🎫 ${attachments.length === 1 ? 'Ticket' : `${attachments.length} files`}`} />
             ) : null}
@@ -228,6 +234,13 @@ export function ItemRow({
                 Added by {addedBy.name}
               </ThemedText>
             ) : null}
+            {onComment && (
+              <Pressable onPress={onComment} accessibilityLabel={`Comment on ${item.title}`} hitSlop={8}>
+                <ThemedText type="smallBold" style={{ color: Accent }}>
+                  💬 {comments ? `${comments} ${comments === 1 ? 'comment' : 'comments'}` : 'Comment'}
+                </ThemedText>
+              </Pressable>
+            )}
             {onEdit && (
               <Pressable onPress={onEdit} accessibilityLabel={`Edit ${item.title}`} hitSlop={8}>
                 <ThemedText type="smallBold" style={{ color: Accent }}>
