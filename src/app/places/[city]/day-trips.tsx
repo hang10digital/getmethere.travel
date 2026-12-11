@@ -8,6 +8,7 @@ import { Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { filterPlaces, GETTING_THERE, gettingThere, INTERESTS, type Place } from '@/lib/discover';
 import { geocode, type LatLng } from '@/lib/geocode';
+import { formatDistanceValue, formatShortDistance } from '@/lib/prefs';
 
 type Sort = 'added' | 'near' | 'az';
 const SORTS: { value: Sort; label: string }[] = [
@@ -18,10 +19,12 @@ const SORTS: { value: Sort; label: string }[] = [
 
 type Far = 'near' | 'mid' | 'far';
 const DISTANCES: { value: Far; label: string; max: number }[] = [
-  { value: 'near', label: 'Under 60 km', max: 60 },
-  { value: 'mid', label: '60 to 150 km', max: 150 },
+  { value: 'near', label: '', max: 60 },
+  { value: 'mid', label: '', max: 150 },
   { value: 'far', label: 'Further', max: Infinity },
 ];
+const distanceLabel = (d: { value: Far; label: string }) =>
+  d.value === 'near' ? `Under ${formatShortDistance(60)}` : d.value === 'mid' ? `${formatDistanceValue(60).value} to ${formatShortDistance(150)}` : d.label;
 const farOf = (km: number): Far => DISTANCES.find((d) => km < d.max)!.value;
 
 function kmBetween(a: LatLng, b: LatLng) {
@@ -116,7 +119,7 @@ export default function DayTripsScreen() {
           <FilterRow>
             <Pill label="Any distance" selected={!far} onPress={() => setFar(undefined)} />
             {distances.map((d) => (
-              <Pill key={d.value} label={d.label} selected={far === d.value} onPress={() => setFar(far === d.value ? undefined : d.value)} />
+              <Pill key={d.value} label={distanceLabel(d)} selected={far === d.value} onPress={() => setFar(far === d.value ? undefined : d.value)} />
             ))}
           </FilterRow>
         )}
@@ -136,7 +139,7 @@ export default function DayTripsScreen() {
       ) : (
         <View style={{ gap: Spacing.three }}>
           {trips.map((p) => (
-            <PlaceRow key={p.key} place={p} extra={km[p.location] !== undefined ? `About ${km[p.location]} km away` : undefined} />
+            <PlaceRow key={p.key} place={p} extra={km[p.location] !== undefined ? `About ${formatShortDistance(km[p.location])} away` : undefined} />
           ))}
         </View>
       )}

@@ -14,6 +14,7 @@ import type { NewItem } from '@/lib/store';
 import type { Category, FlightLeg, ItineraryItem } from '@/lib/types';
 
 import { DateField } from './date-field';
+import { getPrefs } from '@/lib/prefs';
 import { PlaceNameField } from './place-name-field';
 import { ThemedText } from './themed-text';
 import { Button, Card, Chip, ErrorText, Field, Row } from './ui';
@@ -46,7 +47,7 @@ export function ItemForm({
   onSave,
   onCancel,
   cost,
-  defaultCurrency = 'USD',
+  defaultCurrency = getPrefs().currency,
 }: {
   initial?: ItineraryItem;
   defaultDay?: string | null;

@@ -13,6 +13,7 @@ import {
 } from '@/lib/flight-times';
 
 import { ThemedText } from './themed-text';
+import { formatTime } from '@/lib/prefs';
 
 /**
  * A flight at a glance, like a boarding pass:
@@ -40,7 +41,7 @@ export function FlightRoute({ j, size = 'regular' }: { j: Journey; size?: 'regul
   return (
     <View style={styles.route} accessible accessibilityLabel={routeA11y(j)}>
       <View style={styles.end}>
-        <ThemedText style={timeStyle}>{first.time ?? '--:--'}</ThemedText>
+        <ThemedText style={timeStyle}>{first.time ? formatTime(first.time) : '--:--'}</ThemedText>
         <ThemedText style={codeStyle}>{first.fromAirport?.code ?? abbreviate(first.from)}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.city}>
           {first.fromAirport?.city ?? first.from}
@@ -68,7 +69,7 @@ export function FlightRoute({ j, size = 'regular' }: { j: Journey; size?: 'regul
 
       <View style={[styles.end, styles.endRight]}>
         <View style={styles.arrivalTime}>
-          <ThemedText style={timeStyle}>{last.endTime ?? '--:--'}</ThemedText>
+          <ThemedText style={timeStyle}>{last.endTime ? formatTime(last.endTime) : '--:--'}</ThemedText>
           {shift ? <ThemedText style={[styles.shift, { color: Accent }]}>{shift}</ThemedText> : null}
         </View>
         <ThemedText style={codeStyle}>{last.toAirport?.code ?? abbreviate(last.to)}</ThemedText>
@@ -192,7 +193,7 @@ function Stop({
       <View style={styles.rail}>
         <View style={[styles.railDot, { borderColor: Accent, backgroundColor: filled ? Accent : first ? theme.background : theme.backgroundSelected }]} />
       </View>
-      <ThemedText style={styles.stopTime}>{time ?? '--:--'}</ThemedText>
+      <ThemedText style={styles.stopTime}>{time ? formatTime(time) : '--:--'}</ThemedText>
       <View style={{ flex: 1 }}>
         <ThemedText type="smallBold" numberOfLines={1}>
           {code ? `${code}  ` : ''}
@@ -218,8 +219,8 @@ function routeA11y(j: Journey): string {
   const first = j.segments[0];
   const last = j.segments[j.segments.length - 1];
   return [
-    `From ${first.fromAirport?.city ?? first.from} at ${first.time ?? 'unknown time'}`,
-    `to ${last.toAirport?.city ?? last.to} at ${last.endTime ?? 'unknown time'}${j.dayShift ? `, ${j.dayShift > 0 ? 'next day' : 'previous day'}` : ''}`,
+    `From ${first.fromAirport?.city ?? first.from} at ${first.time ? formatTime(first.time) : 'unknown time'}`,
+    `to ${last.toAirport?.city ?? last.to} at ${last.endTime ? formatTime(last.endTime) : 'unknown time'}${j.dayShift ? `, ${j.dayShift > 0 ? 'next day' : 'previous day'}` : ''}`,
     formatDuration(j.minutes),
     stopsLabel(j),
   ]
@@ -247,7 +248,7 @@ const styles = StyleSheet.create({
   plane: { position: 'absolute', left: '50%', marginLeft: -8, fontSize: 14, lineHeight: 18, width: 16, textAlign: 'center' },
   stopsText: { textAlign: 'center', fontSize: 12, lineHeight: 16 },
   stopRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38 },
-  stopTime: { width: 50, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  stopTime: { width: 76, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   rail: { width: 14, alignItems: 'center', alignSelf: 'stretch', justifyContent: 'center' },
   railDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
   railLine: { width: 2, flex: 1 },

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { countryByName, flag } from './countries';
 import { findAirport } from './flight-times';
+import { formatDistanceValue } from './prefs';
 import { placeOf } from './geo';
 import { airportLatLng, geocode, type LatLng } from './geocode';
 import { itemTime, tripPlaces } from './item-types';
@@ -121,11 +122,5 @@ export function useTripDistance(items: ItineraryItem[]): number | null {
   return result?.sig === sig ? result.km : null;
 }
 
-/** Miles where people think in miles (US, UK), otherwise kilometres. */
-export function formatDistance(kmTotal: number): { value: string; unit: string } {
-  const lang = typeof navigator !== 'undefined' && navigator.language ? navigator.language : 'en-US';
-  const miles = /-(US|GB|LR|MM)$/i.test(lang) || lang === 'en';
-  const n = miles ? kmTotal * 0.621371 : kmTotal;
-  const rounded = n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10;
-  return { value: rounded.toLocaleString('en-US'), unit: miles ? 'miles' : 'km' };
-}
+/** Miles or kilometres, following the person's distance preference. */
+export const formatDistance = formatDistanceValue;

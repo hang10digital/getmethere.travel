@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { Category, ItineraryItem } from './types';
+import { getPrefs } from './prefs';
 import { supabase } from './supabase';
 
 /**
@@ -220,5 +221,5 @@ export function tripCurrency(budget: TripBudget | null, costs: ItemCost[]): stri
   if (budget?.currency) return budget.currency;
   const counts = new Map<string, number>();
   for (const c of costs) counts.set(c.currency, (counts.get(c.currency) ?? 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'USD';
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? getPrefs().currency;
 }

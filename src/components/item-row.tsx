@@ -24,12 +24,13 @@ import { ItemIcon } from './item-icon';
 import { hasPlacePage, itemPlaceHref } from './place-card';
 
 import { ThemedText } from './themed-text';
+import { formatTime } from '@/lib/prefs';
 
 /** Label/value rows for the expanded card. Empty values are left out. */
 function detailRows(item: ItineraryItem, flight: boolean, cost?: ItemCost): [string, string][] {
   const d = item.details;
   const when = (day?: string | null, time?: string | null) =>
-    [day ? formatDay(day) : '', time ?? ''].filter(Boolean).join(' at ');
+    [day ? formatDay(day) : '', formatTime(time)].filter(Boolean).join(' at ');
   const rows: [string, string | undefined][] = [];
   if (flight) {
     // The timeline above shows the route, times and flight numbers.
@@ -49,7 +50,7 @@ function detailRows(item: ItineraryItem, flight: boolean, cost?: ItemCost): [str
     rows.push(
       ['Where', d.location],
       [multiDay || d.endTime ? 'Starts' : 'When', when(item.day, item.time)],
-      ['Ends', multiDay ? when(d.endDay, d.endTime) : (d.endTime ?? '')],
+      ['Ends', multiDay ? when(d.endDay, d.endTime) : formatTime(d.endTime)],
     );
   }
   rows.push(['Confirmation #', d.confirmation]);

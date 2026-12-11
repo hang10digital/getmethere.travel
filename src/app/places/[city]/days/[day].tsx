@@ -14,6 +14,7 @@ import { cityKeyOf, placeId } from '@/lib/discover';
 import { subtypeOf } from '@/lib/item-types';
 import { selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem } from '@/lib/types';
+import { formatTime } from '@/lib/prefs';
 
 /** The day's own photo, or the first stop's photo. */
 function DayHero({ day }: { day: { id: string; photoUrl?: string; items: ItineraryItem[] } }) {
@@ -121,7 +122,7 @@ function Stop({ item, cityKey, last }: { item: ItineraryItem; cityKey: string; l
   return (
     <View style={styles.stop}>
       <View style={styles.rail}>
-        <ThemedText type="smallBold">{item.time ?? ''}</ThemedText>
+        <ThemedText type="smallBold">{formatTime(item.time)}</ThemedText>
         <View style={[styles.dot, { backgroundColor: Accent }]} />
         {!last && <View style={[styles.line, { backgroundColor: theme.backgroundSelected }]} />}
       </View>
@@ -153,7 +154,7 @@ const styles = StyleSheet.create({
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
   bar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.three },
   stop: { flexDirection: 'row', gap: Spacing.three },
-  rail: { width: 52, alignItems: 'center', gap: Spacing.one },
+  rail: { width: 72, alignItems: 'center', gap: Spacing.one },
   dot: { width: 10, height: 10, borderRadius: 5 },
   line: { width: 2, flex: 1, minHeight: 20 },
   stopBody: { flex: 1, gap: Spacing.one, paddingBottom: Spacing.four },
