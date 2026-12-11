@@ -68,7 +68,7 @@ add('Nepal', 'Kathmandu,Pokhara');
 add('United Arab Emirates', 'Dubai,Abu Dhabi,DXB');
 add('Turkey', 'Istanbul,Cappadocia,Antalya,IST');
 add('Jordan', 'Amman,Petra,Wadi Rum');
-add('Portugal', 'Lisbon,Porto,Sintra,Cascais,Lagos,Faro,Madeira,Azores,Ericeira,Algarve,LIS,OPO');
+add('Portugal', 'Douro Valley,Vila Nova de Gaia,Lisbon,Porto,Sintra,Cascais,Lagos,Faro,Madeira,Azores,Ericeira,Algarve,LIS,OPO');
 add('Spain', 'Madrid,Barcelona,Seville,Granada,Valencia,Malaga,Ibiza,Mallorca,San Sebastian,Bilbao,MAD,BCN');
 add('France', 'Paris,Nice,Lyon,Marseille,Bordeaux,Provence,Chamonix,CDG,ORY');
 add('Italy', 'Rome,Florence,Venice,Milan,Naples,Amalfi,Positano,Cinque Terre,Sicily,Tuscany,Lake Como,FCO,MXP');
@@ -104,7 +104,7 @@ add('Argentina', 'Buenos Aires,Mendoza,Bariloche,Patagonia,El Calafate');
 add('Chile', 'Santiago,Valparaíso,Atacama,Torres del Paine');
 add('Colombia', 'Bogotá,Bogota,Medellín,Medellin,Cartagena');
 add('Ecuador', 'Quito,Galápagos,Galapagos');
-add('Australia', 'Sydney,Melbourne,Brisbane,Cairns,Perth,Adelaide,Gold Coast,Uluru,SYD,MEL');
+add('Australia', 'Blue Mountains,Palm Beach,Hunter Valley,Manly,Bondi,Katoomba,Byron Bay,Sydney,Melbourne,Brisbane,Cairns,Perth,Adelaide,Gold Coast,Uluru,SYD,MEL');
 add('New Zealand', 'Auckland,Queenstown,Wellington,Christchurch,Rotorua,AKL');
 
 export type PlaceInfo = { country?: string; continent?: Continent };

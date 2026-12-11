@@ -32,7 +32,7 @@ export function SiteHeader() {
         </Link>
         <View style={styles.links}>
           {LINKS.map((l) => {
-            const active = l.href === '/' ? pathname === '/' : pathname.startsWith(l.href);
+            const active = l.href === '/' ? pathname === '/' || pathname.startsWith('/places') : pathname.startsWith(l.href);
             return (
               <Link key={l.href} href={l.href} asChild>
                 <Pressable>

@@ -1,14 +1,16 @@
-import { router } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { CardGrid, CityCard, cityHref, Photo, PlaceCard } from '@/components/place-card';
 import { CardAction, TripCard, TripGrid } from '@/components/trip-card';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useLoad } from '@/hooks/use-load';
-import { copyTrip, loadPublicTrips, PlanLimitError, toggleLike } from '@/lib/api';
+import { useCities } from '@/hooks/use-cities';
+import { copyTrip, PlanLimitError, toggleLike } from '@/lib/api';
+import { searchCities, searchPlaces, type City } from '@/lib/discover';
 import {
   LENGTHS,
   matches,
@@ -36,7 +38,10 @@ export default function DiscoverScreen() {
   const theme = useTheme();
   const trips = useStore(selectPublicTrips);
   const items = useStore(selectAllItems);
-  const { loading, error } = useLoad(loadPublicTrips, 'public');
+  const { cities, loading, error } = useCities();
+  const params = useLocalSearchParams<{ view?: string }>();
+  const view: 'trips' | 'places' = params.view === 'places' ? 'places' : 'trips';
+  const setView = (v: 'trips' | 'places') => router.setParams({ view: v === 'places' ? 'places' : undefined });
   const [filters, setFilters] = useState<Filters>(EMPTY);
   const [sort, setSort] = useState<Sort>('popular');
   const [showMore, setShowMore] = useState(false);
@@ -66,12 +71,31 @@ export default function DiscoverScreen() {
   const activeCount = (['from', 'country', 'length', 'month', 'style'] as const).filter((k) => filters[k]).length;
   const anyFilter = activeCount > 0 || !!filters.continent || !!filters.query;
 
+  const cityMatches = searchCities(cities, filters.query);
+  const shownCities = cities.filter(
+    (c) =>
+      (!filters.continent || c.continent === filters.continent) &&
+      // Browsing shows cities with a few things to do; searching finds any city.
+      (filters.query.trim() ? cityMatches.includes(c) : c.places.length + c.dayTrips.length > 1),
+  );
+  const placeMatches = cityMatches.length ? [] : searchPlaces(cities, filters.query).slice(0, 12);
+
   return (
     <Screen>
       <View style={{ gap: Spacing.one }}>
-        <ThemedText type="subtitle">Explore trips</ThemedText>
+        <View style={styles.switch} accessibilityRole="tablist">
+          {(['trips', 'places'] as const).map((v) => (
+            <Pressable key={v} onPress={() => setView(v)} accessibilityRole="tab" accessibilityState={{ selected: view === v }}>
+              <ThemedText type="subtitle" themeColor={view === v ? 'text' : 'textSecondary'} style={view === v ? undefined : styles.switchOff}>
+                {v === 'trips' ? 'Trips' : 'Places'}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
         <ThemedText themeColor="textSecondary">
-          See where other travellers are going and how they plan it. Copy any trip and make it yours.
+          {view === 'trips'
+            ? 'See where other travellers are going and how they plan it. Copy any trip and make it yours.'
+            : 'Things to do, ranked by how often travellers put them in their trips.'}
         </ThemedText>
       </View>
 
@@ -79,7 +103,7 @@ export default function DiscoverScreen() {
         <TextInput
           value={filters.query}
           onChangeText={(query) => setFilters((f) => ({ ...f, query }))}
-          placeholder="Search a city, country or anything in a trip"
+          placeholder={view === 'trips' ? 'Search a city, country or anything in a trip' : 'Search a city or something to do'}
           placeholderTextColor={theme.textSecondary}
           style={[styles.search, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
         />
@@ -93,6 +117,7 @@ export default function DiscoverScreen() {
           </FilterRow>
         )}
 
+        {view === 'trips' && (
         <View style={styles.toolbar}>
           <Pressable onPress={() => setShowMore(!showMore)} hitSlop={8}>
             <ThemedText type="smallBold" style={{ color: Accent }}>
@@ -109,8 +134,9 @@ export default function DiscoverScreen() {
             ))}
           </View>
         </View>
+        )}
 
-        {showMore && (
+        {view === 'trips' && showMore && (
           <View style={{ gap: Spacing.three }}>
             <Group label="Going to" values={options.country} selected={filters.country} onPick={(v) => set('country', v)} />
             <Group label="Leaving from" values={options.from} selected={filters.from} onPick={(v) => set('from', v)} />
@@ -127,6 +153,13 @@ export default function DiscoverScreen() {
       </View>
 
       <ErrorText message={error} />
+      {view === 'places' ? (
+        <PlacesView cities={shownCities} places={placeMatches} query={filters.query} loading={loading} />
+      ) : (
+        <>
+      {cityMatches.slice(0, 2).map((c) => (
+        <CityBanner key={c.key} city={c} />
+      ))}
       {!loading && trips.length === 0 && (
         <ThemedText themeColor="textSecondary">No public trips yet. Make one of yours public to be the first.</ThemedText>
       )}
@@ -152,7 +185,63 @@ export default function DiscoverScreen() {
           <PublicTrip key={trip.id} trip={trip} facts={facts.get(trip.id)!} />
         ))}
       </TripGrid>
+        </>
+      )}
     </Screen>
+  );
+}
+
+function PlacesView({ cities, places, query, loading }: { cities: City[]; places: ReturnType<typeof searchPlaces>; query: string; loading: boolean }) {
+  const cityName = (key: string) => cities.find((c) => c.key === key)?.name;
+  if (places.length) {
+    return (
+      <CardGrid>
+        {places.map((p) => (
+          <PlaceCard key={`${p.cityKey}/${p.key}`} place={p} showCity={cityName(p.cityKey)} />
+        ))}
+      </CardGrid>
+    );
+  }
+  if (!cities.length) {
+    if (loading) return null;
+    return (
+      <ThemedText themeColor="textSecondary">
+        {query.trim() ? 'No places match yet. Try a city name.' : 'No places yet. They appear as travellers share trips.'}
+      </ThemedText>
+    );
+  }
+  return (
+    <CardGrid>
+      {cities.map((c) => (
+        <CityCard key={c.key} city={c} />
+      ))}
+    </CardGrid>
+  );
+}
+
+/** Shown above trip results when the search names a city: a way into its things to do. */
+function CityBanner({ city }: { city: City }) {
+  const top = city.places.slice(0, 3).map((p) => p.title);
+  const things = city.places.length + city.dayTrips.length;
+  return (
+    <Link href={cityHref(city)} asChild>
+      <Pressable style={styles.banner}>
+        <View style={styles.bannerPhoto}>
+          <Photo id={city.key} url={city.places.find((p) => p.photoUrl)?.photoUrl ?? city.photoUrl} icon="📍" height={88} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <ThemedText type="smallBold">
+            Things to do in {city.name} · {things}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+            {top.join(', ')}
+          </ThemedText>
+          <ThemedText type="small" style={{ color: Accent }}>
+            See {city.name} →
+          </ThemedText>
+        </View>
+      </Pressable>
+    </Link>
   );
 }
 
@@ -258,4 +347,8 @@ const styles = StyleSheet.create({
   toolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
   sorts: { flexDirection: 'row', gap: Spacing.three },
   sortActive: { fontWeight: '600' },
+  switch: { flexDirection: 'row', gap: Spacing.four, alignItems: 'baseline' },
+  switchOff: { opacity: 0.55 },
+  banner: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
+  bannerPhoto: { width: 120 },
 });

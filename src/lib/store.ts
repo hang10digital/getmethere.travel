@@ -26,7 +26,7 @@ export type State = {
   authReady: boolean;
 };
 
-const STORAGE_KEY = 'getmethere-demo-v3';
+const STORAGE_KEY = 'getmethere-demo-v5';
 
 /** Sets a trip's start and end date from its items (the database does this with a trigger). */
 function withDates(trip: Trip, items: ItineraryItem[]): Trip {
