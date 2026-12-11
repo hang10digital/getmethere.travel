@@ -55,7 +55,7 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
 }
 
 /** A city: big photo with its name, and how much travellers have planned there. */
-export function CityCard({ city }: { city: City }) {
+export function CityCard({ city, note }: { city: City; note?: string }) {
   const things = city.places.length + city.dayTrips.length;
   return (
     <Link href={cityHref(city)} asChild>
@@ -67,8 +67,8 @@ export function CityCard({ city }: { city: City }) {
             <ThemedText style={styles.cityTitle}>{city.name}</ThemedText>
           </View>
         </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          {city.trips.length} {city.trips.length === 1 ? 'trip' : 'trips'} · {things} {things === 1 ? 'thing' : 'things'} to do
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {note ?? `${city.trips.length} ${city.trips.length === 1 ? 'trip' : 'trips'} · ${things} ${things === 1 ? 'thing' : 'things'} to do`}
         </ThemedText>
       </Pressable>
     </Link>

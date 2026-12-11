@@ -28,8 +28,8 @@ export default function CityScreen() {
             <ThemedText type="subtitle">Nothing here yet</ThemedText>
             <ThemedText themeColor="textSecondary">
               No public trips go here yet.{' '}
-              <Link href="/?view=places">
-                <ThemedText style={{ color: Accent }}>Explore other places</ThemedText>
+              <Link href="/cities">
+                <ThemedText style={{ color: Accent }}>Explore other cities</ThemedText>
               </Link>
             </ThemedText>
           </View>
@@ -42,9 +42,9 @@ export default function CityScreen() {
 
   return (
     <Screen>
-      <Link href="/?view=places">
+      <Link href="/cities">
         <ThemedText type="small" themeColor="textSecondary">
-          ← All places
+          ← All cities
         </ThemedText>
       </Link>
 
