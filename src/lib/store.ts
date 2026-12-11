@@ -36,6 +36,10 @@ export type State = {
   placeReviews?: Record<string, PlaceReview[]>;
   /** Rows of the shared places table we've loaded, by place key. Null means "looked, not there". */
   placeRows?: Record<string, PlaceRecord | null>;
+  /** One stored photo per place (places.photo_url), by place key. */
+  placePhotos?: Record<string, PlacePhoto>;
+  /** True once placePhotos has been loaded, so cards know whether to look photos up themselves. */
+  placePhotosLoaded?: boolean;
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
   invites?: Record<string, string>;
   /** False until we know whether someone is signed in (Supabase mode loads the session async). */
@@ -43,6 +47,8 @@ export type State = {
 };
 
 /** A place in the shared places table (places.sql). */
+export type PlacePhoto = { url: string; credit?: string; link?: string };
+
 export type PlaceRecord = { name: string; category?: string; subtype?: string; location?: string; googlePlaceId?: string };
 
 const STORAGE_KEY = 'getmethere-demo-v6';
@@ -201,6 +207,10 @@ export function removePlaceReview(placeKey: string, userId: string) {
   setState({ ...state, placeReviews: { ...(state.placeReviews ?? {}), [placeKey]: list } });
 }
 
+export function cachePlacePhotos(photos: Record<string, PlacePhoto>) {
+  setState({ ...state, placePhotos: { ...(state.placePhotos ?? {}), ...photos }, placePhotosLoaded: true });
+}
+
 export function cachePlaceRow(placeKey: string, row: PlaceRecord | null) {
   setState({ ...state, placeRows: { ...(state.placeRows ?? {}), [placeKey]: row } });
 }
@@ -218,6 +228,7 @@ const NO_REVIEWS: LoungeReview[] = [];
 export const selectLoungeReviews = (loungeId: string) => (s: State) => s.loungeReviews?.[loungeId] ?? NO_REVIEWS;
 const NO_PLACE_REVIEWS: PlaceReview[] = [];
 export const selectPlaceReviews = (placeKey: string) => (s: State) => s.placeReviews?.[placeKey] ?? NO_PLACE_REVIEWS;
+export const selectPlacePhoto = (placeKey: string) => (s: State) => s.placePhotos?.[placeKey];
 export const selectPlaceRow = (placeKey: string) => (s: State) => s.placeRows?.[placeKey];
 export const selectAllLoungeReviews = (s: State) => s.loungeReviews;
 export const selectAuthReady = (s: State) => s.authReady;
