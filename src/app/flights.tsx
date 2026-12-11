@@ -169,7 +169,7 @@ function FlightDealCard({ deal: d, dream }: { deal: FlightDeal; dream: boolean }
       price={money(d.price)}
       priceNote={`round trip${d.cabin === 'Economy' ? '' : `, ${d.cabin.toLowerCase()}`}`}
       off={percentOff(d.price, d.usual)}
-      badge={dream ? '★ On your dream list' : undefined}
+      badge={dream ? '★ Dream list' : undefined}
       facts={`${d.airline} · ${stops} · e.g. ${formatDay(d.depart)} to ${formatDay(d.return)}`}
       tripTitle={`${cityOf(d)} trip`}
       items={flightDealItems(d)}
