@@ -158,7 +158,7 @@ export function loungeKind(l: Lounge): LoungeKind {
   if (n.includes('capital-one')) return 'capital-one';
   if (n.length && n.every((x) => x === 'priority-pass')) return 'independent';
   if (n.length) return 'airline-club';
-  if (/first|polaris|delta one|flagship|upper class/i.test(l.ticket ?? '') || /first/i.test(l.name)) return 'premium';
+  if (/^(first|polaris|delta one|flagship|virgin atlantic upper)/i.test(l.ticket ?? '') || /first/i.test(l.name)) return 'premium';
   return 'business';
 }
 

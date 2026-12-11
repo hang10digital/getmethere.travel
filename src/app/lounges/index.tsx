@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ExploreTabs, FilterRow, Pill } from '@/components/explore-ui';
 import { CardGrid, Photo } from '@/components/place-card';
+import { LoungeCard, LoungeShelf } from '@/components/lounge-card';
 import { Stars } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
@@ -11,7 +12,7 @@ import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadLoungeReviews } from '@/lib/api';
-import { AIRPORTS, airportByCode, loungeDetails, loungesAt, loungesFor, ratingSummary } from '@/lib/lounges';
+import { accessTo, AIRPORTS, airportByCode, LOUNGES, loungeDetails, loungeKind, loungesFor, ratingSummary } from '@/lib/lounges';
 import { usePlacePhoto } from '@/lib/place-photos';
 import { selectAllLoungeReviews, selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { walletSize } from '@/lib/wallet';
@@ -27,17 +28,51 @@ export default function LoungesScreen() {
   const [onlyMine, setOnlyMine] = useState(false);
   const theme = useTheme();
   const reviews = useStore(selectAllLoungeReviews);
-  useLoad(() => loadLoungeReviews(loungesAt(code).map((l) => l.id)), code);
+  // Every lounge's ratings: the shelves span all airports.
+  useLoad(() => loadLoungeReviews(LOUNGES.map((l) => l.id)), 'all');
 
   const found = loungesFor(code, wallet)!;
   const photo = usePlacePhoto(`${found.airport.city} skyline`);
   const shown = found.lounges.filter((l) => !onlyMine || l.access.yours);
   const mine = found.lounges.filter((l) => l.access.yours).length;
 
+  // Shelves across every airport: yours (home airport first), top rated, and the most luxurious.
+  const all = (id: string) => reviews?.[id] ?? [];
+  const yours = wallet
+    ? LOUNGES.filter((l) => accessTo(l, wallet).yours).sort((a, b) => Number(b.airport === home) - Number(a.airport === home))
+    : [];
+  const topRated = LOUNGES.map((l) => ({ l, r: ratingSummary(all(l.id)) }))
+    .filter((x) => x.r)
+    .sort((a, b) => b.r!.average - a.r!.average || b.r!.count - a.r!.count)
+    .slice(0, 10)
+    .map((x) => x.l);
+  const luxury = LOUNGES.filter((l) => ['premium', 'centurion', 'chase'].includes(loungeKind(l))).sort(
+    (a, b) => Number(loungeKind(b) === 'premium') - Number(loungeKind(a) === 'premium'),
+  );
+
   return (
     <Screen wide>
       <ExploreTabs active="lounges" intro="Airport lounges, and which ones your cards, memberships and airline status get you into." />
 
+      <LoungeShelf title="Lounges you can use" hint="With your cards, memberships and status.">
+        {yours.map((l) => (
+          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} width={260} note={l.airport === home ? 'Home airport' : undefined} />
+        ))}
+      </LoungeShelf>
+      <LoungeShelf title="Top rated by travellers">
+        {topRated.map((l) => (
+          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} width={260} />
+        ))}
+      </LoungeShelf>
+      <LoungeShelf title="Luxury lounges" hint="First class lounges, business class flagships and the best card lounges.">
+        {luxury.map((l) => (
+          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} width={260} note={loungeKind(l) === 'premium' ? 'Business & first' : undefined} />
+        ))}
+      </LoungeShelf>
+
+      <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
+        Browse by airport
+      </ThemedText>
       <FilterRow>
         {AIRPORTS.map((a) => (
           <Pill key={a.code} label={a.code === home ? `${a.code} · home` : a.code} selected={a.code === code} onPress={() => router.setParams({ airport: a.code })} />
