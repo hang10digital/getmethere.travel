@@ -111,19 +111,29 @@ export function startSession(): () => void {
   return () => data.subscription.unsubscribe();
 }
 
-/** Demo mode signs in immediately. Supabase mode emails a magic link and returns 'email-sent'. */
-export async function signIn(name: string, email: string): Promise<'signed-in' | 'email-sent'> {
+/** Signs in with email and password. In demo mode any password works. */
+export async function signIn(email: string, password: string) {
+  if (!supabase) return void store.signIn('', email);
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  fail(error);
+}
+
+/**
+ * Creates an account. Returns 'signed-in', or 'confirm-email' if the Supabase project requires
+ * people to confirm their email first (Authentication → Sign In / Providers → Email → Confirm email).
+ */
+export async function signUp(name: string, email: string, password: string): Promise<'signed-in' | 'confirm-email'> {
   if (!supabase) {
     store.signIn(name, email);
     return 'signed-in';
   }
-  const redirect = typeof window !== 'undefined' ? `${window.location.origin}/trips` : undefined;
-  const { error } = await supabase.auth.signInWithOtp({
+  const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
-    options: { emailRedirectTo: redirect, data: name.trim() ? { name: name.trim() } : undefined },
+    password,
+    options: { data: name.trim() ? { name: name.trim() } : undefined },
   });
   fail(error);
-  return 'email-sent';
+  return data.session ? 'signed-in' : 'confirm-email';
 }
 
 export async function signOut() {

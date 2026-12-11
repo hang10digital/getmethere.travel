@@ -10,8 +10,7 @@ npm install
 npm run web
 ```
 
-The site talks to Supabase using the public settings in `.env`. Sign in with your email and you'll get a
-magic link (no password).
+The site talks to Supabase using the public settings in `.env`. Create an account with an email and password.
 
 To work without Supabase, set `EXPO_PUBLIC_DEMO_MODE=true` in `.env`. The site then runs on sample trips stored in
 your browser; sign in with any email or pick a demo account, and "Reset demo data" on the account page starts over.
@@ -21,8 +20,9 @@ your browser; sign in with any email or pick a demo account, and "Reset demo dat
 1. In the Supabase dashboard, open **SQL Editor** and run each file in `supabase/migrations/`, oldest first.
 2. In **Authentication → URL Configuration**, set Site URL to `http://localhost:8081` and add
    `http://localhost:8081/**` to Redirect URLs. Add the live site's address here too once it's deployed.
-3. Supabase's built-in email sender is rate-limited and meant for testing. Add your own SMTP provider under
-   **Authentication → Emails** before real users sign up.
+3. For local testing, turn off **Authentication → Sign In / Providers → Email → Confirm email** so new accounts can
+   sign in straight away. Turn it back on, and add your own SMTP provider under **Authentication → Emails**, before
+   launch.
 
 ## What works today
 
@@ -49,7 +49,7 @@ your browser; sign in with any email or pick a demo account, and "Reset demo dat
 
 ## Next up
 
-1. Apple and Google sign-in (magic link works today)
+1. Apple, Google and magic-link sign-in (email and password works today)
 2. Profile editing and photo uploads
 3. Place search and maps (Google Maps Platform)
 4. Stripe yearly subscriptions
