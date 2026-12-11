@@ -1,0 +1,160 @@
+/**
+ * Admin dashboard API. Every call goes through a database function that checks the caller is an admin
+ * (see supabase/migrations/20261211100000_admin.sql), so hiding the UI is never the only protection.
+ */
+import { useEffect, useState } from 'react';
+
+import { supabase } from './supabase';
+import type { PlanId, Visibility } from './types';
+
+export type AdminStats = {
+  users: number;
+  users_7d: number;
+  users_30d: number;
+  active_7d: number;
+  suspended: number;
+  trips: number;
+  trips_7d: number;
+  public_trips: number;
+  hidden_trips: number;
+  featured_trips: number;
+  items: number;
+  likes: number;
+  copies: number;
+  shared_trips: number;
+  plans: Partial<Record<PlanId, number>>;
+  signups: { day: string; users: number; trips: number }[];
+};
+
+export type AdminUser = {
+  id: string;
+  name: string;
+  email: string;
+  avatar_url: string | null;
+  plan: PlanId;
+  home_city: string | null;
+  created_at: string;
+  last_sign_in_at: string | null;
+  trip_count: number;
+  is_admin: boolean;
+  suspended_at: string | null;
+  total: number;
+};
+
+export type AdminTrip = {
+  id: string;
+  title: string;
+  owner_id: string;
+  owner_name: string;
+  visibility: Visibility;
+  cover_url: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  created_at: string;
+  like_count: number;
+  copy_count: number;
+  item_count: number;
+  hidden_at: string | null;
+  hidden_reason: string | null;
+  featured_at: string | null;
+  owner_suspended: boolean;
+  total: number;
+};
+
+export type AdminUserDetail = Omit<AdminUser, 'trip_count' | 'total'> & {
+  bio: string | null;
+  email_confirmed_at: string | null;
+  suspended_reason: string | null;
+  followers: number;
+  following: number;
+  likes_given: number;
+  co_planning: number;
+  trips: Pick<
+    AdminTrip,
+    'id' | 'title' | 'visibility' | 'cover_url' | 'start_date' | 'end_date' | 'created_at' | 'like_count' | 'copy_count' | 'hidden_at' | 'featured_at' | 'item_count'
+  >[];
+  log: { action: string; detail: string | null; created_at: string }[];
+};
+
+export type AdminEvent = {
+  at: string;
+  kind: string;
+  user_id: string | null;
+  user_name: string | null;
+  trip_id: string | null;
+  trip_title: string | null;
+  detail: string | null;
+};
+
+export type UserFilter = 'all' | 'paid' | 'suspended' | 'admins';
+export type TripFilter = 'public' | 'featured' | 'hidden' | 'private' | 'all';
+
+async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  if (!supabase) throw new Error('The admin dashboard needs the live database (Supabase).');
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) {
+    if (error.code === 'PGRST202' || error.message.includes('Could not find the function')) {
+      throw new Error('Admin tools are not set up yet. Run admin.sql in the Supabase SQL Editor.');
+    }
+    throw new Error(error.message);
+  }
+  return data as T;
+}
+
+export const loadStats = () => rpc<AdminStats>('admin_stats');
+export const listUsers = (search: string, filter: UserFilter, offset = 0, limit = 50) =>
+  rpc<AdminUser[]>('admin_list_users', { search, filter, lim: limit, off: offset });
+export const userDetail = (id: string) => rpc<AdminUserDetail | null>('admin_user_detail', { target: id });
+export const setPlan = (id: string, plan: PlanId) => rpc<void>('admin_set_plan', { target: id, new_plan: plan });
+export const setSuspended = (id: string, suspend: boolean, reason = '') =>
+  rpc<void>('admin_set_suspended', { target: id, suspend, reason });
+export const deleteUser = (id: string) => rpc<void>('admin_delete_user', { target: id });
+export const setAdmin = (id: string, makeAdmin: boolean) => rpc<void>('admin_set_admin', { target: id, make_admin: makeAdmin });
+export const listTrips = (search: string, filter: TripFilter, offset = 0, limit = 50) =>
+  rpc<AdminTrip[]>('admin_list_trips', { search, filter, lim: limit, off: offset });
+export const setTripHidden = (id: string, hide: boolean, reason = '') => rpc<void>('admin_set_trip_hidden', { trip: id, hide, reason });
+export const setTripFeatured = (id: string, feature: boolean) => rpc<void>('admin_set_trip_featured', { trip: id, feature });
+export const deleteTrip = (id: string) => rpc<void>('admin_delete_trip', { trip: id });
+export const loadActivity = (limit = 150) => rpc<AdminEvent[]>('admin_activity', { lim: limit });
+
+// ---------- Is the signed-in user an admin? ----------
+
+const cache = new Map<string, boolean>();
+
+/** null while checking. Only decides whether to show admin links; the database enforces the real check. */
+export function useIsAdmin(userId: string | undefined): boolean | null {
+  // Kept in state (not just the module cache) so the React Compiler re-renders when the answer arrives.
+  const [result, setResult] = useState<{ id: string; admin: boolean } | null>(null);
+  useEffect(() => {
+    if (!userId || !supabase || cache.has(userId)) return;
+    let live = true;
+    supabase.rpc('is_admin').then(({ data, error }) => {
+      const admin = !error && data === true;
+      cache.set(userId, admin);
+      if (live) setResult({ id: userId, admin });
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+  if (!userId || !supabase) return false;
+  if (result?.id === userId) return result.admin;
+  return cache.get(userId) ?? null;
+}
+
+// ---------- Formatting ----------
+
+export function ago(iso: string | null | undefined): string {
+  if (!iso) return 'never';
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+export const formatDate = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—';

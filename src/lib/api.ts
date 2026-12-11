@@ -45,6 +45,8 @@ type TripRow = {
   like_count: number;
   copy_count: number;
   created_at: string;
+  /** Set by admins (admin.sql); undefined until that has been run. */
+  featured_at?: string | null;
   trip_members?: { user_id: string }[];
   owner?: ProfileRow | null;
 };
@@ -102,6 +104,7 @@ const toTrip = (r: TripRow): Trip => ({
   likes: r.like_count,
   copies: r.copy_count,
   createdAt: r.created_at,
+  featured: !!r.featured_at,
 });
 
 const toItem = (r: ItemRow): ItineraryItem => ({

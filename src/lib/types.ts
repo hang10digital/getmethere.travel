@@ -66,4 +66,6 @@ export type Trip = {
   likes: number;
   copies: number;
   createdAt: string;
+  /** Picked by an admin to show first on Discover. */
+  featured?: boolean;
 };
