@@ -8,8 +8,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { itemFacts, itemWhen, type SpanMarker } from '@/lib/essentials';
 import { journey, routeLabel } from '@/lib/flight-times';
 import { subtypeOf } from '@/lib/item-types';
-import { useItemPhoto } from '@/lib/place-photos';
-import type { ItineraryItem } from '@/lib/types';
+import { useItemPhoto, useTripPhotoChoice } from '@/lib/place-photos';
+import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon } from './item-icon';
@@ -18,12 +18,12 @@ import { ThemedText } from './themed-text';
 export type ItineraryView = 'day' | 'photos' | 'calendar' | 'map' | 'cards' | 'list';
 
 const VIEWS: { value: ItineraryView; label: string }[] = [
-  { value: 'photos', label: '▦ Photos' },
-  { value: 'day', label: '📅 Day by day' },
-  { value: 'cards', label: '☰ Cards' },
-  { value: 'list', label: '≡ List' },
-  { value: 'calendar', label: '🗓️ Calendar' },
-  { value: 'map', label: '🗺️ Map' },
+  { value: 'photos', label: 'Photos' },
+  { value: 'day', label: 'Day by day' },
+  { value: 'cards', label: 'Cards' },
+  { value: 'list', label: 'List' },
+  { value: 'calendar', label: 'Calendar' },
+  { value: 'map', label: 'Map' },
 ];
 
 // v2: everyone starts again on Photos, the new default.
@@ -58,30 +58,90 @@ export function ViewSwitch({
   /** Views that only make sense for dated plans (calendar, map) are hidden for ideas. */
   datedOnly?: boolean;
 }) {
-  const theme = useTheme();
   const views = VIEWS.filter((v) => (v.value !== 'day' || dayLabel) && (datedOnly || (v.value !== 'calendar' && v.value !== 'map'))).map((v) =>
-    v.value === 'day' && dayLabel ? { ...v, label: `📅 ${dayLabel}` } : v,
+    v.value === 'day' && dayLabel ? { ...v, label: dayLabel } : v,
   );
+  // Plain words, the current one in full colour: the photos below are the point, not the controls.
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ flexGrow: 0 }}>
-    <View style={[styles.switch, { backgroundColor: theme.backgroundElement }]} accessibilityRole="tablist">
-      {views.map((v) => {
-        const on = v.value === value;
-        return (
-          <Pressable
-            key={v.value}
-            onPress={() => onChange(v.value)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            style={[styles.switchItem, on && { backgroundColor: theme.background }]}>
-            <ThemedText type="small" themeColor={on ? 'text' : 'textSecondary'} style={on ? { fontWeight: '600' } : undefined}>
-              {v.label}
-            </ThemedText>
-          </Pressable>
-        );
-      })}
-    </View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ flexGrow: 0 }}>
+      <View style={styles.switch} accessibilityRole="tablist">
+        {views.map((v) => {
+          const on = v.value === value;
+          return (
+            <Pressable
+              key={v.value}
+              onPress={() => onChange(v.value)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              hitSlop={6}
+              style={styles.switchItem}>
+              <ThemedText type="small" themeColor={on ? 'text' : 'textSecondary'} style={on ? { fontWeight: '700' } : { opacity: 0.85 }}>
+                {v.label}
+              </ThemedText>
+            </Pressable>
+          );
+        })}
+      </View>
     </ScrollView>
+  );
+}
+
+export type TypeFilterValue = 'all' | Category;
+
+/**
+ * Which kinds of plans to show, as one quiet "All types ▾" control instead of a row of chips.
+ * The menu shows how many of each there are, so it doubles as the trip's breakdown.
+ */
+export function TypeFilter({ items, value, onChange }: { items: ItineraryItem[]; value: TypeFilterValue; onChange: (v: TypeFilterValue) => void }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const count = (c: Category) => items.filter((i) => i.category === c).length;
+  const options: { value: TypeFilterValue; label: string; n: number }[] = [
+    { value: 'all', label: 'All types', n: items.length },
+    { value: 'travel', label: 'Travel', n: count('travel') },
+    { value: 'stay', label: 'Stays', n: count('stay') },
+    { value: 'activity', label: 'Activities', n: count('activity') },
+    { value: 'other', label: 'Other', n: count('other') },
+  ].filter((o) => o.value === 'all' || o.n > 0 || o.value === value) as { value: TypeFilterValue; label: string; n: number }[];
+  const current = options.find((o) => o.value === value) ?? options[0];
+  return (
+    <View style={styles.filterWrap}>
+      <Pressable
+        onPress={() => setOpen(!open)}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`Show: ${current.label}`}
+        style={styles.filterButton}>
+        <ThemedText type="small" style={{ color: value === 'all' ? theme.textSecondary : Accent, fontWeight: value === 'all' ? '500' : '700' }}>
+          {current.label} ▾
+        </ThemedText>
+      </Pressable>
+      {open ? (
+        <>
+          {Platform.OS === 'web' ? <Pressable style={styles.menuCatcher} onPress={() => setOpen(false)} accessibilityLabel="Close" /> : null}
+          <View style={[styles.menu, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+            {options.map((o) => (
+              <Pressable
+                key={o.value}
+                onPress={() => {
+                  onChange(o.value);
+                  setOpen(false);
+                }}
+                accessibilityRole="menuitem"
+                style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: theme.backgroundElement }]}>
+                <ThemedText type="small" style={{ flex: 1, fontWeight: o.value === value ? '700' : '400' }}>
+                  {o.label}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {o.n}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : null}
+    </View>
   );
 }
 
@@ -122,14 +182,62 @@ export function CompactRow({ item, onPress }: { item: ItineraryItem; onPress: ()
 
 /** A stay or activity as a big photo with its name over it. Falls back to a colour wash with its icon. */
 export function PhotoTile({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
+  const choice = useTripPhotoChoice(item);
   const photo = useItemPhoto(item);
+  // No photo of its own left on this trip: a compact card rather than a repeat or a big empty tile.
+  if (choice === null) return <PlainTile item={item} onPress={onPress} />;
+  return <PhotoTileView item={item} photo={choice === 'loading' ? null : photo} loading={choice === 'loading'} onPress={onPress} />;
+}
+
+/** A stay or activity without a photo: icon, time, name and essentials on one quiet card. */
+export function PlainTile({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
+  const theme = useTheme();
+  const sub = subtypeOf(item.category, item.subtype);
+  const time = itemWhen(item);
+  const facts = itemFacts(item, { booked: false });
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.plain, { backgroundColor: theme.backgroundElement }]}
+      accessibilityRole="button"
+      accessibilityLabel={item.title}>
+      <View style={[styles.plainIcon, { backgroundColor: theme.background }]}>
+        <ItemIcon item={item} size={22} />
+      </View>
+      <View style={{ flex: 1, gap: 1 }}>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel} numberOfLines={1}>
+          {[time, sub.label].filter(Boolean).join(' · ')}
+        </ThemedText>
+        <ThemedText type="smallBold" style={{ fontSize: 16, lineHeight: 21 }} numberOfLines={2}>
+          {item.title}
+        </ThemedText>
+        {facts.length ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {facts.join(' · ')}
+          </ThemedText>
+        ) : null}
+      </View>
+      {!item.day ? (
+        <ThemedText type="small" style={{ color: Accent, fontWeight: '700', fontSize: 12 }}>
+          Idea
+        </ThemedText>
+      ) : item.details.confirmation ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+          ✓ Booked
+        </ThemedText>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function PhotoTileView({ item, photo, loading, onPress }: { item: ItineraryItem; photo: { url: string } | null; loading: boolean; onPress: () => void }) {
   const sub = subtypeOf(item.category, item.subtype);
   const time = itemWhen(item);
   const facts = itemFacts(item, { booked: false });
   return (
     <Pressable onPress={onPress} style={styles.tile} accessibilityRole="button" accessibilityLabel={item.title}>
       <LinearGradient colors={coverGradient(item.id)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill}>
-        {!photo && (
+        {!photo && !loading && (
           <View style={styles.tileIconWrap}>
             <ThemedText style={styles.tileIcon}>{sub.icon}</ThemedText>
           </View>
@@ -142,12 +250,8 @@ export function PhotoTile({ item, onPress }: { item: ItineraryItem; onPress: () 
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
+      {/* The kind of plan sits with the time below; only Idea and Booked get a tag up top. */}
       <View style={styles.tileTop}>
-        <View style={styles.tag}>
-          <ThemedText type="small" style={styles.tagText}>
-            {sub.icon} {sub.label}
-          </ThemedText>
-        </View>
         {!item.day ? (
           <View style={[styles.tag, { backgroundColor: AccentTint }]}>
             <ThemedText type="small" style={[styles.tagText, { color: Accent }]}>
@@ -165,7 +269,7 @@ export function PhotoTile({ item, onPress }: { item: ItineraryItem; onPress: () 
         ) : null}
       </View>
       <View style={styles.tileText}>
-        {time ? <ThemedText style={styles.tileTime}>{time}</ThemedText> : null}
+        <ThemedText style={styles.tileTime}>{[time, `${sub.icon} ${sub.label}`].filter(Boolean).join('  ·  ')}</ThemedText>
         <ThemedText style={styles.tileTitle} numberOfLines={2}>
           {item.title}
         </ThemedText>
@@ -301,8 +405,15 @@ export function ItemSheet({ children, onClose }: { children: React.ReactNode; on
 }
 
 const styles = StyleSheet.create({
-  switch: { flexDirection: 'row', borderRadius: 999, padding: 3, alignSelf: 'flex-start' },
-  switchItem: { borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 1 },
+  switch: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
+  switchItem: { paddingVertical: Spacing.one },
+  filterWrap: { position: 'relative', zIndex: 20 },
+  filterButton: { paddingVertical: Spacing.one },
+  menuCatcher: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 },
+  menu: { position: 'absolute', top: 30, right: 0, minWidth: 180, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 2, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  plain: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 18, padding: Spacing.three },
+  plainIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   compact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
   compactTimes: { width: 56 },
   compactTime: { fontVariant: ['tabular-nums'] },

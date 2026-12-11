@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { coverGradient, Spacing } from '@/constants/theme';
 import { cityKeyOf, placeId, timeLabel, type City, type Place } from '@/lib/discover';
 import { subtypeOf } from '@/lib/item-types';
+import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
 
 import { ThemedText } from './themed-text';
@@ -53,6 +54,15 @@ export function itemPlaceHref(item: ItineraryItem) {
   };
 }
 
+/**
+ * A place's photo (its own, its stored one or one found on Wikipedia), falling back to the gradient
+ * and icon while looking or when there's none.
+ */
+export function PlacePhoto({ place, id, height }: { place: PhotoSubject; id?: string; height: number }) {
+  const photo = usePlacePhotoFor(place);
+  return <Photo id={id ?? placeId(place.title)} url={photo?.url} icon={subtypeOf(place.category, place.subtype).icon} height={height} />;
+}
+
 export const placeHref = (p: Place) => `/places/${encodeURIComponent(p.cityKey)}/${p.key}` as const;
 export const cityHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}` as const;
 
@@ -64,7 +74,7 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
     <Link href={placeHref(place)} asChild>
       <Pressable style={styles.card}>
         <View>
-          <Photo id={place.key} url={place.photoUrl} icon={subtypeOf(place.category, place.subtype).icon} height={180} />
+          <PlacePhoto place={place} id={place.key} height={180} />
           <View style={styles.overlay}>
             <ThemedText style={styles.placeTitle} numberOfLines={2}>
               {place.title}

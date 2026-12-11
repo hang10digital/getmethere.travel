@@ -2,7 +2,8 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { CityMissing, dayHref, daysHref, useCity } from '@/components/city-ui';
-import { cityHref, Photo } from '@/components/place-card';
+import { cityHref, Photo, PlacePhoto } from '@/components/place-card';
+import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
@@ -13,6 +14,13 @@ import { cityKeyOf, placeId } from '@/lib/discover';
 import { subtypeOf } from '@/lib/item-types';
 import { selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem } from '@/lib/types';
+
+/** The day's own photo, or the first stop's photo. */
+function DayHero({ day }: { day: { id: string; photoUrl?: string; items: ItineraryItem[] } }) {
+  const first = day.items.find((i) => i.category === 'activity' || i.category === 'stay');
+  const found = usePlacePhotoFor(first ? { ...first, location: first.details.location, photoUrl: first.details.photoUrl } : null);
+  return <Photo id={day.id} url={day.photoUrl ?? found?.url} icon="🗓️" height={260} />;
+}
 
 /** One traveller's day in a city, hour by hour, with photos and tips. Save the whole day to your trip. */
 export default function SampleDayScreen() {
@@ -42,7 +50,7 @@ export default function SampleDayScreen() {
       </Link>
 
       <View>
-        <Photo id={day.id} url={day.photoUrl} icon="🗓️" height={260} />
+        <DayHero day={day} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>
             {formatDay(day.day)} · {day.items.length} stops
@@ -118,10 +126,10 @@ function Stop({ item, cityKey, last }: { item: ItineraryItem; cityKey: string; l
         {!last && <View style={[styles.line, { backgroundColor: theme.backgroundSelected }]} />}
       </View>
       <View style={styles.stopBody}>
-        {item.details.photoUrl ? (
+        {item.category === 'activity' || item.category === 'stay' || item.details.photoUrl ? (
           <Link href={href}>
             <View style={{ width: '100%' }}>
-              <Photo id={item.id} url={item.details.photoUrl} icon={type.icon} height={170} />
+              <PlacePhoto place={{ ...item, location: item.details.location, photoUrl: item.details.photoUrl }} id={item.id} height={170} />
             </View>
           </Link>
         ) : null}

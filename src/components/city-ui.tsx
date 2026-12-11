@@ -9,8 +9,10 @@ import { formatDay } from '@/lib/dates';
 import { gettingThere, timeLabel, typicalDay, type City, type Place, type SampleDay } from '@/lib/discover';
 import { subtypeOf } from '@/lib/item-types';
 import { selectUser, useStore } from '@/lib/store';
+import { usePlacePhotoFor } from '@/lib/stored-place-photos';
+import type { ItineraryItem } from '@/lib/types';
 
-import { cityHref, Photo, placeHref } from './place-card';
+import { cityHref, PlacePhoto, placeHref } from './place-card';
 import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { ErrorText } from './ui';
@@ -128,7 +130,7 @@ export function HowPeoplePlan({ city, stats }: { city: City; stats: { icon: stri
             {slots.map((s) => (
               <Link key={s.when} href={placeHref(s.place)} asChild>
                 <Pressable style={styles.slot}>
-                  <Photo id={s.place.key} url={s.place.photoUrl} icon={subtypeOf(s.place.category, s.place.subtype).icon} height={120} />
+                  <PlacePhoto place={s.place} id={s.place.key} height={120} />
                   <View style={styles.slotText}>
                     <ThemedText style={styles.slotWhen}>{s.when}</ThemedText>
                     <ThemedText style={styles.slotTitle} numberOfLines={2}>
@@ -168,7 +170,7 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
     <View style={[styles.row, { borderColor: theme.backgroundSelected }]}>
       <Link href={placeHref(place)} asChild>
         <Pressable style={narrow ? styles.rowPhotoFull : styles.rowPhoto}>
-          <Photo id={place.key} url={place.photoUrl} icon={subtypeOf(place.category, place.subtype).icon} height={narrow ? 180 : 128} />
+          <PlacePhoto place={place} id={place.key} height={narrow ? 180 : 128} />
         </Pressable>
       </Link>
       <View style={styles.rowBody}>
@@ -196,17 +198,30 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
   );
 }
 
+function StripPhoto({ item }: { item: ItineraryItem }) {
+  const theme = useTheme();
+  const photo = usePlacePhotoFor({ ...item, location: item.details.location, photoUrl: item.details.photoUrl });
+  return photo ? (
+    <Image source={{ uri: photo.url }} style={styles.stripPhoto} contentFit="cover" transition={200} />
+  ) : (
+    <View style={[styles.stripPhoto, { backgroundColor: theme.backgroundElement, alignItems: 'center', justifyContent: 'center' }]}>
+      <ThemedText style={{ fontSize: 24, lineHeight: 30 }}>{subtypeOf(item.category, item.subtype).icon}</ThemedText>
+    </View>
+  );
+}
+
 /** A sample day as a card: a strip of its photos, its title, and whose day it was. */
 export function DayPreview({ day }: { day: SampleDay }) {
   const theme = useTheme();
   const owner = useStore(selectUser(day.trip.ownerId), day.trip.ownerId);
-  const photos = day.items.filter((i) => i.details.photoUrl).slice(0, 3);
+  // The first few stops that are places (hotels and things to do), each with its own or a found photo.
+  const photos = day.items.filter((i) => i.category === 'activity' || i.category === 'stay').slice(0, 3);
   return (
     <Link href={dayHref(day)} asChild>
       <Pressable style={StyleSheet.flatten([styles.dayCard, { borderColor: theme.backgroundSelected }])}>
         <View style={styles.strip}>
           {photos.length ? (
-            photos.map((i) => <Image key={i.id} source={{ uri: i.details.photoUrl }} style={styles.stripPhoto} contentFit="cover" transition={200} />)
+            photos.map((i) => <StripPhoto key={i.id} item={i} />)
           ) : (
             <View style={[styles.stripPhoto, { backgroundColor: theme.backgroundElement, alignItems: 'center', justifyContent: 'center' }]}>
               <ThemedText style={{ fontSize: 28, lineHeight: 34 }}>🗓️</ThemedText>

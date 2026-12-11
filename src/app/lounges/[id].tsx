@@ -1,5 +1,8 @@
 import { Link, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
+
+import { AdminEditButton, LoungeEditor } from '@/components/admin-edit';
 
 import { Photo } from '@/components/place-card';
 import { RateBox, ReviewRow } from '@/components/reviews';
@@ -9,7 +12,7 @@ import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteLoungeRating, loadLoungeReviews, rateLounge } from '@/lib/api';
-import { accessTo, airportByCode, loungeById, loungeDetails, loungeRules, loungesAt, ratingSummary } from '@/lib/lounges';
+import { accessTo, airportByCode, hasOwnHours, loungeById, loungeDetails, loungeRules, loungesAt, ratingSummary } from '@/lib/lounges';
 import { usePlacePhoto } from '@/lib/place-photos';
 import { selectCurrentUser, selectLoungeReviews, selectMyWallet, useStore } from '@/lib/store';
 import { walletSize } from '@/lib/wallet';
@@ -26,6 +29,7 @@ export default function LoungeScreen() {
   const own = usePlacePhoto(lounge ? `${lounge.name} ${airport?.city ?? ''}` : '');
   const airportPhoto = usePlacePhoto(airport?.name ?? '');
   const theme = useTheme();
+  const [editing, setEditing] = useState(false);
 
   if (!lounge || !airport) {
     return (
@@ -44,15 +48,20 @@ export default function LoungeScreen() {
   const summary = ratingSummary(reviews);
   const mine = user ? reviews.find((r) => r.userId === user.id) : undefined;
   const others = loungesAt(lounge.airport).filter((l) => l.id !== lounge.id);
-  const photo = own ?? airportPhoto;
+  const auto = own ?? airportPhoto;
+  const photo = lounge.photo ?? auto;
 
   return (
     <Screen>
-      <Link href={{ pathname: '/lounges', params: { airport: airport.code } }}>
-        <ThemedText type="small" themeColor="textSecondary">
-          ← Lounges at {airport.code}
-        </ThemedText>
-      </Link>
+      <View style={styles.top}>
+        <Link href={{ pathname: '/lounges', params: { airport: airport.code } }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            ← Lounges at {airport.code}
+          </ThemedText>
+        </Link>
+        <AdminEditButton onPress={() => setEditing(true)} />
+      </View>
+      {editing ? <LoungeEditor lounge={lounge} autoPhoto={auto?.url} onClose={() => setEditing(false)} /> : null}
 
       <View>
         <Photo id={lounge.id} url={photo?.url} icon="🛋️" height={300} />
@@ -67,10 +76,14 @@ export default function LoungeScreen() {
           </ThemedText>
         </View>
       </View>
-      {photo && !own ? (
-        <Pressable onPress={() => Linking.openURL(photo.link)} style={{ marginTop: -Spacing.three }}>
+      {lounge.photo?.credit ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11, marginTop: -Spacing.three }}>
+          {lounge.photo.credit}
+        </ThemedText>
+      ) : !lounge.photo && airportPhoto && !own ? (
+        <Pressable onPress={() => Linking.openURL(airportPhoto.link)} style={{ marginTop: -Spacing.three }}>
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
-            Photo of {airport.name}, from {photo.credit}
+            Photo of {airport.name}, from {airportPhoto.credit}
           </ThemedText>
         </Pressable>
       ) : null}
@@ -98,7 +111,7 @@ export default function LoungeScreen() {
       )}
 
       <View style={styles.stats}>
-        <Stat icon="🕘" value={details.hours} label="Hours (approximate)" />
+        <Stat icon="🕘" value={details.hours} label={hasOwnHours(lounge) ? 'Hours' : 'Hours (approximate)'} />
         <Stat icon="📍" value={lounge.terminal} label="Where" />
         <Stat icon="⭐" value={summary ? `${summary.average.toFixed(1)} of 5` : 'No ratings yet'} label={summary ? `${summary.count} ${summary.count === 1 ? 'rating' : 'ratings'}` : 'Be the first'} />
       </View>
@@ -212,6 +225,7 @@ function Stat({ icon, value, label }: { icon: string; value: string; label: stri
 }
 
 const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   kicker: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.92 },
   heroTitle: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontWeight: '800' },

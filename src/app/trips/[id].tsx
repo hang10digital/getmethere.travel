@@ -6,12 +6,13 @@ import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
-import { CompactRow, ItemSheet, PhotoDay, SpanMarkerRow, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
+import { CompactRow, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { isTripOngoing, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
+import { TripSummary } from '@/components/trip-summary';
 import { TripMap } from '@/components/trip-map';
 import { Button, Card, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -30,35 +31,16 @@ import {
   watchTrip,
 } from '@/lib/api';
 import { type SpanMarker, spanMarkers } from '@/lib/essentials';
-import { itemTime, tripPlaces } from '@/lib/item-types';
+import { itemTime } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
-import { setItemCost, tripCurrency, useTripBudget } from '@/lib/budget';
+import { formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
+import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { canEditTrip, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
-import type { Category, ItineraryItem, User } from '@/lib/types';
+import type { ItineraryItem, User } from '@/lib/types';
 
 type Tab = 'itinerary' | 'ideas' | 'budget' | 'settings';
-type Filter = 'all' | Category;
-
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'travel', label: 'Travel' },
-  { value: 'stay', label: 'Stays' },
-  { value: 'activity', label: 'Activities' },
-  { value: 'other', label: 'Other' },
-];
-
-/** "3 Travel · 2 Stays · 8 Activities" */
-function countsLine(items: ItineraryItem[]): string {
-  const n = (c: Category) => items.filter((i) => i.category === c).length;
-  const parts = [
-    n('travel') ? `${n('travel')} Travel` : '',
-    n('stay') ? `${n('stay')} ${n('stay') === 1 ? 'Stay' : 'Stays'}` : '',
-    n('activity') ? `${n('activity')} ${n('activity') === 1 ? 'Activity' : 'Activities'}` : '',
-    n('other') ? `${n('other')} Other` : '',
-  ];
-  return parts.filter(Boolean).join(' · ');
-}
+type Filter = TypeFilterValue;
 
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -101,6 +83,10 @@ export default function TripScreen() {
     if (!cost && !had) return Promise.resolve();
     return setItemCost(id, itemId, cost);
   };
+  const travellers = money.budget?.travellers ?? Math.max(1, 1 + (trip?.memberIds.length ?? 0));
+  const rates = useRates(currency, isPlanner && money.costs.some((c) => c.currency !== currency));
+  // One photo per stay and activity across the trip: nothing repeats, and the cover counts.
+  const photos = useTripPhotos(items, trip?.coverUrl);
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -132,11 +118,13 @@ export default function TripScreen() {
   const isOwner = user?.id === trip.ownerId;
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
   const countdown = trip.startDate ? daysUntil(trip.startDate) : null;
-  const places = tripPlaces(items);
   const shown = items.filter((i) => filter === 'all' || i.category === filter);
   const ideas = shown.filter((i) => !i.day);
   const ideaCount = items.filter((i) => !i.day).length;
   const byTime = (a: ItineraryItem, b: ItineraryItem) => itemTime(a).localeCompare(itemTime(b));
+
+  const priced = isPlanner && money.costs.length ? summarize(items, money.costs, currency, travellers, rates) : null;
+  const budgetLabel = priced?.total ? formatMoney(priced.total, currency) : null;
 
   const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
 
@@ -250,33 +238,17 @@ export default function TripScreen() {
 
   return (
     <Screen overlay={fab}>
+      <TripPhotosProvider value={photos}>
       <TripCover trip={trip} height={320}>
-        <View style={styles.heroTop}>
-          {isOwner ? (
+        {isOwner && !trip.coverUrl ? (
+          <View style={styles.heroTop}>
             <Pressable onPress={changeCover} style={styles.pill} accessibilityRole="button">
               <ThemedText type="small" style={styles.pillText}>
-                {coverBusy ? 'Uploading...' : trip.coverUrl ? '📷 Change cover' : '📷 Add a cover photo'}
+                {coverBusy ? 'Uploading...' : '📷 Add a cover photo'}
               </ThemedText>
             </Pressable>
-          ) : !editable ? (
-            // Someone else's trip: a quiet way to start your own from it.
-            <Pressable onPress={onCopy} style={styles.pill} accessibilityRole="button" accessibilityLabel="Copy this trip to my trips">
-              <ThemedText type="small" style={styles.pillText}>
-                ⧉ Copy to my trips
-              </ThemedText>
-            </Pressable>
-          ) : (
-            <View />
-          )}
-          {places.length > 0 && (
-            <View style={styles.pill}>
-              <ThemedText type="small" style={styles.pillText}>
-                📍 {places[0]}
-                {places.length > 1 ? ` +${places.length - 1}` : ''}
-              </ThemedText>
-            </View>
-          )}
-        </View>
+          </View>
+        ) : null}
         <View style={styles.heroBottom}>
           {trip.startDate && trip.endDate ? (
             <ThemedText style={styles.heroDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText>
@@ -285,52 +257,47 @@ export default function TripScreen() {
         </View>
       </TripCover>
 
-      <View style={{ gap: Spacing.one }}>
-        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-          {countsLine(items) || (editable ? 'Tap + to add flights, stays and things to do.' : 'Nothing planned yet.')}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {[
-            owner && editable ? `by ${owner.name}` : '',
-            places.length > 1 ? places.slice(0, 5).join(', ') + (places.length > 5 ? ` and ${places.length - 5} more` : '') : '',
-            countdown !== null ? (countdown === 0 ? 'Leaving today!' : `${countdown} days to go`) : '',
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </ThemedText>
-      </View>
+      <TripSummary
+        trip={trip}
+        items={items}
+        countdown={countdown}
+        budget={budgetLabel}
+        emptyText={editable ? 'Tap + to add flights, stays and things to do.' : 'Nothing planned yet.'}
+      />
 
-      {!editable ? <TripAuthorBar trip={trip} owner={owner} onError={setError} /> : null}
+      {!editable ? <TripAuthorBar trip={trip} owner={owner} onError={setError} onCopy={onCopy} /> : null}
 
       {editable ? (
         <View style={styles.planners}>
-          {editable ? (
-            <Pressable onPress={() => setSharing(true)} style={styles.plannersLeft} accessibilityRole="button">
-              <PlannerAvatars people={people} online={online} />
-              <ThemedText type="small" themeColor="textSecondary">
-                {people.length > 1 ? `${people.length} planning` : 'Just you so far'}
-                {online.length ? ` · ${online.join(', ')} here now` : ''}
-              </ThemedText>
-            </Pressable>
-          ) : (
-            <View />
-          )}
-          {editable ? (
-            <Pressable onPress={() => setSharing(true)} style={styles.shareButton} accessibilityRole="button">
-              <ThemedText type="smallBold" style={{ color: Accent }}>
-                👥 Invite & share
-              </ThemedText>
-            </Pressable>
-          ) : null}
+          <Pressable onPress={() => setSharing(true)} style={styles.plannersLeft} accessibilityRole="button">
+            <PlannerAvatars people={people} online={online} size={26} />
+            <ThemedText type="small" themeColor="textSecondary">
+              {people.length > 1 ? `${people.length} planning` : 'Just you so far'}
+              {online.length ? ` · ${online.join(', ')} here now` : ''}
+            </ThemedText>
+          </Pressable>
+          <Pressable onPress={() => setSharing(true)} hitSlop={8} accessibilityRole="button">
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              Invite & share
+            </ThemedText>
+          </Pressable>
         </View>
       ) : null}
       {editable && <ShareSheet trip={trip} people={people} online={online} visible={sharing} onClose={() => setSharing(false)} />}
 
       <ErrorText message={error} />
 
-      <Tabs tabs={tabs} value={tab} onChange={setTab} />
-
-      {(tab === 'itinerary' || tab === 'ideas') && <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} />}
+      <View style={{ gap: Spacing.two, zIndex: 10 }}>
+        <Tabs tabs={tabs} value={tab} onChange={setTab} />
+        {(tab === 'itinerary' || tab === 'ideas') && (
+          <View style={styles.toolbar}>
+            <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} />
+            {(tab === 'itinerary' && !ownLayout) || tab === 'ideas' ? (
+              <TypeFilter items={tab === 'ideas' ? items.filter((i) => !i.day) : items.filter((i) => i.day)} value={filter} onChange={setFilter} />
+            ) : null}
+          </View>
+        )}
+      </View>
 
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={items} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
       {tab === 'itinerary' && view === 'map' && <TripMap items={items} onOpen={(i) => setSheetId(i.id)} />}
@@ -360,14 +327,6 @@ export default function TripScreen() {
           />
         </ItemSheet>
       ) : null}
-
-      {((tab === 'itinerary' && !ownLayout) || tab === 'ideas') && (
-        <View style={styles.filters}>
-          {FILTERS.map((f) => (
-            <FilterChip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />
-          ))}
-        </View>
-      )}
 
       {tab === 'itinerary' && view === 'calendar' && <CalendarView trip={trip} items={shown} onOpen={(i) => setSheetId(i.id)} />}
 
@@ -508,6 +467,7 @@ export default function TripScreen() {
           </ScrollView>
         </View>
       </Modal>
+      </TripPhotosProvider>
     </Screen>
   );
 }
@@ -530,20 +490,9 @@ function Tabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string }[]
   );
 }
 
-function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={[styles.filter, selected && { backgroundColor: Accent }]}>
-      <ThemedText type="small" style={{ color: selected ? '#ffffff' : Accent, fontWeight: '600' }}>
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   planners: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   plannersLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  shareButton: { borderWidth: 1.5, borderColor: Accent, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', padding: Spacing.three },
   heroBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
   heroDates: { color: '#ffffff', fontSize: 15, fontWeight: '600', opacity: 0.95 },
@@ -552,8 +501,7 @@ const styles = StyleSheet.create({
   pillText: { color: '#11181C', fontWeight: '600' },
   tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: 1 },
   tab: { paddingVertical: Spacing.two, borderBottomWidth: 3, borderColor: 'transparent', marginBottom: -1 },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  filter: { borderWidth: 1.5, borderColor: Accent, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, zIndex: 10 },
   fab: {
     position: 'absolute',
     right: 24,

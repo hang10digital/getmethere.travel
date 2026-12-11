@@ -8,6 +8,7 @@
  */
 import { airlineCode } from './airlines';
 import { placeInfo } from './places';
+import { onContentEdits, type ContentEdits } from './site-content';
 import type { ItineraryItem } from './types';
 import {
   ALLIANCE_NAMES,
@@ -52,6 +53,29 @@ export type Lounge = {
   status?: StatusRule;
   /** Who else gets in by ticket, e.g. "Business class on United long-haul flights". */
   ticket?: string;
+  /** Set by an admin (site_content): a photo, and this lounge's own hours, description and amenities. */
+  photo?: { url: string; credit?: string };
+  hours?: string;
+  about?: string;
+  amenities?: string[];
+};
+
+/** What an admin can change about a lounge, as stored in site_content (kind 'lounge', key = lounge id). */
+export type LoungeEdit = {
+  name?: string;
+  terminal?: string;
+  photo_url?: string;
+  photo_credit?: string;
+  hours?: string;
+  about?: string;
+  amenities?: string[];
+  ticket?: string;
+  networks?: Network[];
+  /** Taken off the site (kept so it can be brought back). */
+  hidden?: boolean;
+  /** A lounge that isn't in the built-in list; needs airport, name and terminal. */
+  added?: boolean;
+  airport?: string;
 };
 
 const L = (airport: string, name: string, terminal: string, rest: Omit<Lounge, 'id' | 'airport' | 'name' | 'terminal'> = {}): Lounge => ({
@@ -69,7 +93,8 @@ const OW_EMERALD: StatusRule = { alliance: 'oneworld', min: 'oneworld Emerald' }
 const ST_ELITE_PLUS_INTL: StatusRule = { alliance: 'skyteam', min: 'SkyTeam Elite Plus', international: true };
 const STAR_GOLD: StatusRule = { alliance: 'star', min: 'Star Alliance Gold' };
 
-export const LOUNGES: Lounge[] = [
+/** The built-in list. Admin changes are applied on top of it into LOUNGES. */
+export const BUILT_IN_LOUNGES: Lounge[] = [
   // San Diego
   L('SAN', 'Chase Sapphire Lounge by The Club', 'Terminal 2', { networks: ['chase-sapphire', 'priority-pass'] }),
   L('SAN', 'Airspace Lounge', 'Terminal 2', { networks: ['priority-pass'] }),
@@ -126,6 +151,46 @@ export const LOUNGES: Lounge[] = [
   L('LIS', 'ANA Lounge', 'Terminal 1', { networks: ['priority-pass'] }),
   L('LIS', 'TAP Premium Lounge', 'Terminal 1', { status: STAR_GOLD, ticket: 'Business class on a Star Alliance flight' }),
 ];
+
+/** A lounge with an admin's changes applied. */
+export function withEdit(l: Lounge, e: LoungeEdit | undefined): Lounge {
+  if (!e) return l;
+  const text = (v: string | undefined) => (v?.trim() ? v.trim() : undefined);
+  return {
+    ...l,
+    name: text(e.name) ?? l.name,
+    terminal: text(e.terminal) ?? l.terminal,
+    ticket: e.ticket !== undefined ? text(e.ticket) : l.ticket,
+    networks: e.networks ?? l.networks,
+    photo: e.photo_url ? { url: e.photo_url, credit: text(e.photo_credit) } : l.photo,
+    hours: text(e.hours) ?? l.hours,
+    about: text(e.about) ?? l.about,
+    amenities: e.amenities?.length ? e.amenities : l.amenities,
+  };
+}
+
+/** Every lounge, built-in and admin-added, with edits applied and whether it's hidden (for the admin list). */
+export function allLoungesWithEdits(all: ContentEdits): { lounge: Lounge; edit?: LoungeEdit }[] {
+  const edits = all as Record<string, LoungeEdit>;
+  const out = BUILT_IN_LOUNGES.map((l) => ({ lounge: withEdit(l, edits[l.id]), edit: edits[l.id] }));
+  for (const [id, e] of Object.entries(edits)) {
+    if (!e.added || !e.airport || !e.name || BUILT_IN_LOUNGES.some((l) => l.id === id)) continue;
+    out.push({ lounge: withEdit({ id, airport: e.airport.toUpperCase(), name: e.name, terminal: e.terminal ?? '' }, e), edit: e });
+  }
+  return out;
+}
+
+/** The lounges shown on the site: built-in plus added, with admins' changes, minus hidden ones. */
+export const LOUNGES: Lounge[] = [];
+onContentEdits('lounge', (edits) => {
+  const next = allLoungesWithEdits(edits)
+    .filter((x) => !x.edit?.hidden)
+    .map((x) => x.lounge);
+  LOUNGES.splice(0, LOUNGES.length, ...next);
+});
+
+/** A new lounge's id, made the same way as the built-in ones. */
+export const newLoungeId = (airport: string, name: string, terminal: string) => L(airport, name, terminal).id;
 
 const norm = (s: string) =>
   s
@@ -213,7 +278,13 @@ const BY_KIND: Record<LoungeKind, LoungeDetails> = {
   },
 };
 
-export const loungeDetails = (l: Lounge): LoungeDetails => BY_KIND[loungeKind(l)];
+export const loungeDetails = (l: Lounge): LoungeDetails => {
+  const d = BY_KIND[loungeKind(l)];
+  return { kindLabel: d.kindLabel, about: l.about ?? d.about, hours: l.hours ?? d.hours, amenities: l.amenities ?? d.amenities };
+};
+
+/** Whether the hours are the lounge's own (set by an admin) rather than typical for its kind. */
+export const hasOwnHours = (l: Lounge) => !!l.hours;
 
 export const airportByCode = (code: string) => AIRPORTS.find((a) => a.code === code.toUpperCase());
 export const loungesAt = (code: string) => LOUNGES.filter((l) => l.airport === code.toUpperCase());
