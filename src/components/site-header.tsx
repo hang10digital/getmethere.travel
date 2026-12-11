@@ -1,0 +1,73 @@
+import { Link, usePathname } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
+import { selectCurrentUser, useStore } from '@/lib/store';
+
+import { ThemedText } from './themed-text';
+import { ThemedView } from './themed-view';
+
+const LINKS = [
+  { href: '/', label: 'Discover' },
+  { href: '/trips', label: 'My trips' },
+  { href: '/pricing', label: 'Pricing' },
+] as const;
+
+export function SiteHeader() {
+  const pathname = usePathname();
+  const user = useStore(selectCurrentUser);
+
+  return (
+    <ThemedView type="backgroundElement" style={styles.bar}>
+      <View style={styles.inner}>
+        <Link href="/" asChild>
+          <Pressable>
+            <ThemedText type="smallBold" style={styles.brand}>
+              getmethere<ThemedText type="smallBold" style={{ color: Accent }}>.travel</ThemedText>
+            </ThemedText>
+          </Pressable>
+        </Link>
+        <View style={styles.links}>
+          {LINKS.map((l) => {
+            const active = l.href === '/' ? pathname === '/' : pathname.startsWith(l.href);
+            return (
+              <Link key={l.href} href={l.href} asChild>
+                <Pressable>
+                  <ThemedText type="small" themeColor={active ? 'text' : 'textSecondary'} style={active ? styles.active : undefined}>
+                    {l.label}
+                  </ThemedText>
+                </Pressable>
+              </Link>
+            );
+          })}
+          <Link href={user ? '/account' : '/sign-in'} asChild>
+            <Pressable style={styles.account}>
+              <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
+                {user ? user.name.split(' ')[0] : 'Sign in'}
+              </ThemedText>
+            </Pressable>
+          </Link>
+        </View>
+      </View>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { width: '100%', alignItems: 'center' },
+  inner: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  brand: { fontSize: 18 },
+  links: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
+  active: { textDecorationLine: 'underline' },
+  account: { backgroundColor: Accent, paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: 999 },
+});

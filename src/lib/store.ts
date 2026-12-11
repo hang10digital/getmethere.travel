@@ -1,0 +1,246 @@
+/**
+ * Demo data store. Runs entirely in the browser so the site works before Supabase is connected.
+ * The function names here mirror what the Supabase-backed version will expose
+ * (see supabase/migrations for the matching tables), so screens won't need to change.
+ */
+import { useRef, useSyncExternalStore } from 'react';
+
+import { DEMO_ITEMS, DEMO_TRIPS, DEMO_USERS } from './demo-data';
+import { canCreateTrip } from './plans';
+import type { ItemDetails, ItineraryItem, PlanId, Trip, User, Visibility } from './types';
+
+type State = {
+  users: User[];
+  trips: Trip[];
+  items: ItineraryItem[];
+  currentUserId: string | null;
+  likedTripIds: string[];
+};
+
+const STORAGE_KEY = 'getmethere-demo-v1';
+
+function initialState(): State {
+  return { users: DEMO_USERS, trips: DEMO_TRIPS, items: DEMO_ITEMS, currentUserId: null, likedTripIds: [] };
+}
+
+function load(): State {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw) as State;
+    }
+  } catch {
+    // ignore corrupt storage and start fresh
+  }
+  return initialState();
+}
+
+let state: State = load();
+const listeners = new Set<() => void>();
+
+function setState(next: State) {
+  state = next;
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // storage full or unavailable; keep in memory
+  }
+  listeners.forEach((l) => l());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * Subscribe a component to part of the store. The selector's result is cached per state
+ * snapshot so selectors that build new arrays don't cause render loops. Pass `key` (for example
+ * a trip id) when the selector depends on a value other than the store.
+ */
+export function useStore<T>(selector: (s: State) => T, key = ''): T {
+  const cache = useRef<{ state: State; key: string; value: T } | null>(null);
+  const get = () => {
+    const c = cache.current;
+    if (c && c.state === state && c.key === key) return c.value;
+    const value = selector(state);
+    cache.current = { state, key, value };
+    return value;
+  };
+  return useSyncExternalStore(subscribe, get, get);
+}
+
+const newId = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
+
+// ---------- Auth (demo) ----------
+
+export function signIn(name: string, email: string): User {
+  const normalized = email.trim().toLowerCase();
+  let user = state.users.find((u) => u.email === normalized);
+  if (!user) {
+    user = { id: newId('u'), name: name.trim() || normalized.split('@')[0], email: normalized, plan: 'free' };
+    setState({ ...state, users: [...state.users, user], currentUserId: user.id });
+  } else {
+    setState({ ...state, currentUserId: user.id });
+  }
+  return user;
+}
+
+export function signOut() {
+  setState({ ...state, currentUserId: null });
+}
+
+export function setPlan(plan: PlanId) {
+  const id = state.currentUserId;
+  if (!id) return;
+  setState({ ...state, users: state.users.map((u) => (u.id === id ? { ...u, plan } : u)) });
+}
+
+export function resetDemo() {
+  setState(initialState());
+}
+
+// ---------- Selectors ----------
+
+export const selectCurrentUser = (s: State) => s.users.find((u) => u.id === s.currentUserId) ?? null;
+export const selectUser = (id: string) => (s: State) => s.users.find((u) => u.id === id) ?? null;
+export const selectPublicTrips = (s: State) =>
+  s.trips.filter((t) => t.visibility === 'public').sort((a, b) => b.likes + b.copies * 3 - (a.likes + a.copies * 3));
+export const selectMyTrips = (s: State) =>
+  s.trips.filter((t) => t.ownerId === s.currentUserId || (s.currentUserId && t.memberIds.includes(s.currentUserId)));
+export const selectOwnedTripCount = (s: State) => s.trips.filter((t) => t.ownerId === s.currentUserId).length;
+export const selectTrip = (id: string) => (s: State) => s.trips.find((t) => t.id === id) ?? null;
+export const selectItems = (tripId: string) => (s: State) => s.items.filter((i) => i.tripId === tripId);
+export const selectLiked = (tripId: string) => (s: State) => s.likedTripIds.includes(tripId);
+
+export function canEditTrip(trip: Trip, userId: string | null) {
+  return !!userId && (trip.ownerId === userId || trip.memberIds.includes(userId));
+}
+
+// ---------- Trips ----------
+
+export class PlanLimitError extends Error {
+  constructor() {
+    super('Your plan has reached its trip limit. Upgrade to plan more trips.');
+  }
+}
+
+function requireUser(): User {
+  const user = selectCurrentUser(state);
+  if (!user) throw new Error('Sign in first.');
+  return user;
+}
+
+export function createTrip(input: {
+  title: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  visibility: Visibility;
+  coverEmoji?: string;
+}): Trip {
+  const user = requireUser();
+  if (!canCreateTrip(user.plan, selectOwnedTripCount(state))) throw new PlanLimitError();
+  const trip: Trip = {
+    id: newId('t'),
+    ownerId: user.id,
+    title: input.title.trim(),
+    destination: input.destination.trim(),
+    startDate: input.startDate,
+    endDate: input.endDate,
+    coverEmoji: input.coverEmoji ?? '✈️',
+    visibility: input.visibility,
+    memberIds: [],
+    likes: 0,
+    copies: 0,
+    createdAt: new Date().toISOString(),
+  };
+  setState({ ...state, trips: [trip, ...state.trips] });
+  return trip;
+}
+
+export function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'destination' | 'visibility' | 'startDate' | 'endDate'>>) {
+  setState({ ...state, trips: state.trips.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+}
+
+export function deleteTrip(id: string) {
+  setState({ ...state, trips: state.trips.filter((t) => t.id !== id), items: state.items.filter((i) => i.tripId !== id) });
+}
+
+/** "Copy to my trips": duplicates a public trip and its itinerary into the current user's account. */
+export function copyTrip(sourceId: string): Trip {
+  const user = requireUser();
+  const source = selectTrip(sourceId)(state);
+  if (!source) throw new Error('Trip not found.');
+  if (!canCreateTrip(user.plan, selectOwnedTripCount(state))) throw new PlanLimitError();
+  const trip: Trip = {
+    ...source,
+    id: newId('t'),
+    ownerId: user.id,
+    title: `${source.title} (my copy)`,
+    visibility: 'private',
+    memberIds: [],
+    copiedFromId: source.id,
+    likes: 0,
+    copies: 0,
+    createdAt: new Date().toISOString(),
+  };
+  const items = selectItems(source.id)(state).map((i) => ({ ...i, id: newId('i'), tripId: trip.id, createdBy: user.id }));
+  setState({
+    ...state,
+    trips: [trip, ...state.trips.map((t) => (t.id === source.id ? { ...t, copies: t.copies + 1 } : t))],
+    items: [...state.items, ...items],
+  });
+  return trip;
+}
+
+export function toggleLike(tripId: string) {
+  const liked = state.likedTripIds.includes(tripId);
+  setState({
+    ...state,
+    likedTripIds: liked ? state.likedTripIds.filter((id) => id !== tripId) : [...state.likedTripIds, tripId],
+    trips: state.trips.map((t) => (t.id === tripId ? { ...t, likes: t.likes + (liked ? -1 : 1) } : t)),
+  });
+}
+
+// ---------- Co-planners ----------
+
+/** Adds a co-planner by email. In demo mode, an unknown email creates a placeholder account. */
+export function inviteMember(tripId: string, email: string): User {
+  const normalized = email.trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(normalized)) throw new Error('Enter a valid email address.');
+  let users = state.users;
+  let member = users.find((u) => u.email === normalized);
+  if (!member) {
+    member = { id: newId('u'), name: normalized.split('@')[0], email: normalized, plan: 'free' };
+    users = [...users, member];
+  }
+  const memberId = member.id;
+  const trips = state.trips.map((t) =>
+    t.id === tripId && t.ownerId !== memberId && !t.memberIds.includes(memberId)
+      ? { ...t, memberIds: [...t.memberIds, memberId] }
+      : t,
+  );
+  setState({ ...state, users, trips });
+  return member;
+}
+
+export function removeMember(tripId: string, userId: string) {
+  setState({
+    ...state,
+    trips: state.trips.map((t) => (t.id === tripId ? { ...t, memberIds: t.memberIds.filter((m) => m !== userId) } : t)),
+  });
+}
+
+// ---------- Itinerary ----------
+
+export function addItem(tripId: string, day: string, title: string, details: ItemDetails): ItineraryItem {
+  const user = requireUser();
+  const item: ItineraryItem = { id: newId('i'), tripId, day, title: title.trim(), details, createdBy: user.id };
+  setState({ ...state, items: [...state.items, item] });
+  return item;
+}
+
+export function deleteItem(id: string) {
+  setState({ ...state, items: state.items.filter((i) => i.id !== id) });
+}
