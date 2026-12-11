@@ -86,22 +86,29 @@ export function ItemForm({
     }
   };
 
+  // Travel times are local at each end, so crossing time zones can make an arrival look earlier than the
+  // departure (Tokyo → Honolulu lands "yesterday"). Local clocks differ by at most 26 hours worldwide,
+  // so anything inside that is allowed for travel, with a note; beyond it is a typo.
+  const travelGap = category === 'travel' && isIsoDate(day) && TIME.test(time) && TIME.test(endTime) ? localMinutes(endDay || day, endTime) - localMinutes(day, time) : null;
+  const landsEarlier = travelGap !== null && travelGap <= 0 && travelGap > -MAX_CLOCK_GAP;
+
   const save = async () => {
     if (!category) return;
     setError(null);
     if (day && !isIsoDate(day)) return setError('Pick a valid date.');
     if (endDay && !isIsoDate(endDay)) return setError('Pick a valid end date.');
-    if (endDay && day && endDay < day) return setError('The end date is before the start date.');
+    if (endDay && day && endDay < day && category !== 'travel') return setError('The end date is before the start date.');
     if (endDay && !day) return setError('Add a start date too.');
     if (time && !TIME.test(time)) return setError('Times look like 09:30.');
     if (endTime && !TIME.test(endTime)) return setError('Times look like 09:30.');
     // If there's an end, it must come after the start. Times are local at each end, as on a ticket.
     if (endTime && !day) return setError('Add a start date too.');
-    if (day && endTime && time && (endDay || day) === day && endTime <= time) {
+    if (category === 'travel') {
+      if (travelGap !== null && travelGap <= -MAX_CLOCK_GAP) return setError('The arrival is more than a day before the departure. Check the dates.');
+      if (endDay && day && !endTime && endDay < day) return setError('Add the arrival time too, so we can check it.');
+    } else if (day && endTime && time && (endDay || day) === day && endTime <= time) {
       return setError(
-        category === 'travel'
-          ? 'It arrives before it leaves. If it lands the next day, set the arrival date.'
-          : category === 'stay'
+        category === 'stay'
             ? 'Check-out is before check-in.'
             : 'It ends before it starts. If it runs past midnight, set the end date.',
       );
@@ -216,6 +223,12 @@ export function ItemForm({
                 <DateField label="Arrival date (if another day)" value={endDay} onChange={setEndDay} />
                 <DateField label="Arrives" value={endTime} onChange={setEndTime} mode="time" />
               </Row>
+              {landsEarlier ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  🕒 Lands before it takes off in local time. That&apos;s normal when you cross time zones or the date line. If it
+                  actually lands the next day, set the arrival date.
+                </ThemedText>
+              ) : null}
               {subtype === 'flight' && airline ? (
                 <ThemedText type="small" themeColor="textSecondary">
                   {airline} {flightNumber} (sample data until a flight API is connected)
@@ -317,3 +330,11 @@ const styles = StyleSheet.create({
   photoRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   photo: { width: 72, height: 72, borderRadius: 12 },
 });
+
+/** Largest difference between two local clocks on Earth (UTC+14 vs UTC-12), in minutes. */
+const MAX_CLOCK_GAP = 26 * 60;
+
+/** Minutes since 1970 for a local date and time, ignoring time zones. */
+function localMinutes(day: string, time: string): number {
+  return Date.parse(`${day}T${time}:00Z`) / 60000;
+}
