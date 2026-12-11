@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { FollowButton } from '@/components/follow-button';
+import { FriendButton } from '@/components/friend-button';
 import { ProfileView } from '@/components/profile-view';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
@@ -25,7 +26,12 @@ export default function PersonScreen() {
     <Screen>
       <ErrorText message={error ?? followError} />
       {user ? (
-        <ProfileView user={user} trips={trips} actions={<FollowButton userId={user.id} onError={setFollowError} />} />
+        <ProfileView user={user} trips={trips} actions={
+            <>
+              <FollowButton userId={user.id} onError={setFollowError} />
+              <FriendButton userId={user.id} onError={setFollowError} />
+            </>
+          } />
       ) : loading ? null : (
         <ThemedText themeColor="textSecondary">We couldn&apos;t find this traveller.</ThemedText>
       )}

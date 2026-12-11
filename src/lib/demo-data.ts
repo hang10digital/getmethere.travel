@@ -52,3 +52,11 @@ export const DEMO_FOLLOWS: { follower: string; followee: string }[] = [
   ['u-jordan', 'u-sam'], ['u-sam', 'u-jordan'], ['u-priya', 'u-ana'], ['u-lucas', 'u-sam'], ['u-noah', 'u-kenji'],
   ['u-ana', 'u-priya'], ['u-sam', 'u-kenji'], ['u-maya', 'u-ana'],
 ].map(([follower, followee]) => ({ follower, followee }));
+
+/** Demo travel friends: [asked, was asked, accepted?]. */
+export const DEMO_FRIENDSHIPS: { from: string; to: string; status: 'pending' | 'accepted' }[] = (
+  [
+    ['u-sam', 'u-ana', true], ['u-kenji', 'u-sam', true], ['u-sam', 'u-jordan', true], ['u-maya', 'u-sam', true],
+    ['u-priya', 'u-sam', false], ['u-ana', 'u-kenji', true], ['u-lucas', 'u-sam', false],
+  ] as [string, string, boolean][]
+).map(([from, to, ok]) => ({ from, to, status: ok ? 'accepted' : 'pending' }));

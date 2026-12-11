@@ -71,6 +71,42 @@ async function wikiImage(search: string, mustMatch?: string): Promise<AutoPhoto 
   };
 }
 
+/**
+ * Several good photos of a place, for picking a trip cover: the place's own lead photo, then photos from
+ * articles about it ("Tourism in Portugal", its sights). Only real photos (JPEGs): no maps, flags or logos.
+ */
+export async function placeImages(name: string, limit = 6): Promise<AutoPhoto[]> {
+  const key = `images:${name}`;
+  const cached = imageMemory.get(key);
+  if (cached) return cached;
+  const search = async (q: string, n: number) => {
+    const url =
+      'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search' +
+      `&gsrlimit=${n}&gsrsearch=${encodeURIComponent(q)}&prop=pageimages&piprop=thumbnail&pithumbsize=1600`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { query?: { pages?: Record<string, { title: string; index?: number; thumbnail?: { source: string } }> } };
+    return Object.values(data.query?.pages ?? {})
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      .filter((p) => p.thumbnail?.source && /\.jpe?g/i.test(p.thumbnail.source) && !/map|flag|logo|locator|coat|seal|portrait/i.test(p.thumbnail.source))
+      .map((p) => ({
+        url: p.thumbnail!.source,
+        credit: `Wikipedia: ${p.title}`,
+        link: `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}`,
+      }));
+  };
+  try {
+    const lists = await Promise.all([search(name, 3), search(`Tourism in ${name}`, 4), search(`${name} landmark`, 8)]);
+    const seen = new Set<string>();
+    const out = lists.flat().filter((p) => !seen.has(photoKey(p.url)) && seen.add(photoKey(p.url))).slice(0, limit);
+    imageMemory.set(key, out);
+    return out;
+  } catch {
+    return []; // Offline or blocked: covers from other trips still show.
+  }
+}
+const imageMemory = new Map<string, AutoPhoto[]>();
+
 /** The place an item is about, for the town-level fallback. */
 function placeOf(item: ItineraryItem): string | undefined {
   return (item.category === 'travel' ? item.details.to : item.details.location)?.trim() || undefined;

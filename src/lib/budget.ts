@@ -183,8 +183,11 @@ export function summarize(items: ItineraryItem[], costs: ItemCost[], currency: s
   const ids = new Set(items.map((i) => i.id));
   const live = costs.filter((c) => ids.has(c.itemId));
   const cat = new Map(items.map((i) => [i.id, i.category]));
+  // A per-person price on a plan only part of the group is doing counts just those people.
+  const who = new Map(items.map((i) => [i.id, i.details.who?.length || travellers]));
+  const people = (c: ItemCost) => who.get(c.itemId) ?? travellers;
   const convert = (c: ItemCost): number | null => {
-    const amount = groupAmount(c, travellers);
+    const amount = groupAmount(c, people(c));
     if (c.currency === currency) return amount;
     const rate = rates?.rates[c.currency];
     return rate ? amount / rate : null;
@@ -192,7 +195,7 @@ export function summarize(items: ItineraryItem[], costs: ItemCost[], currency: s
   const byCurrency = new Map<string, number>();
   let total: number | null = 0;
   for (const c of live) {
-    byCurrency.set(c.currency, (byCurrency.get(c.currency) ?? 0) + groupAmount(c, travellers));
+    byCurrency.set(c.currency, (byCurrency.get(c.currency) ?? 0) + groupAmount(c, people(c)));
     const v = convert(c);
     total = v === null || total === null ? null : total + v;
   }
