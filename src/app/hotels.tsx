@@ -11,9 +11,19 @@ import { daysBetween, formatDay } from '@/lib/dates';
 import { hotelDealItems, hotelStatus, isDream, money, monthOf, percentOff, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
 import { MONTH_ORDER } from '@/lib/explore';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
-import { programById, type Wallet } from '@/lib/wallet';
+import { hotelProgramOf, programById, type Wallet } from '@/lib/wallet';
 
 type Sort = 'drop' | 'cheapest';
+/** The big chains, by loyalty program, plus everything else. */
+const BRANDS: { value: string; label: string }[] = [
+  { value: 'hilton', label: 'Hilton' },
+  { value: 'marriott', label: 'Marriott' },
+  { value: 'hyatt', label: 'Hyatt' },
+  { value: 'ihg', label: 'IHG' },
+  { value: 'accor', label: 'Accor' },
+  { value: 'independent', label: 'Independent' },
+];
+const brandOf = (name: string) => hotelProgramOf(name)?.id ?? 'independent';
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'drop', label: 'Best deal' },
   { value: 'cheapest', label: 'Cheapest' },
@@ -26,6 +36,7 @@ export default function HotelsScreen() {
   const [query, setQuery] = useState('');
   const [month, setMonth] = useState<string>();
   const [mine, setMine] = useState(false);
+  const [brand, setBrand] = useState<string>();
   const [sort, setSort] = useState<Sort>('drop');
   const [showMore, setShowMore] = useState(false);
 
@@ -38,13 +49,14 @@ export default function HotelsScreen() {
     (d) =>
       (!q || `${d.name} ${d.city} ${d.country}`.toLowerCase().includes(q)) &&
       (!month || monthOf(d.checkIn) === month) &&
-      (!mine || !!hotelStatus(wallet, d.name)?.status),
+      (!mine || !!hotelStatus(wallet, d.name)?.status) &&
+      (!brand || brandOf(d.name) === brand),
   ).sort((a, b) => {
     const dream = Number(isDream(dreams, b.city, b.country)) - Number(isDream(dreams, a.city, a.country));
     if (dream) return dream;
     return sort === 'cheapest' ? a.nightly - b.nightly : percentOff(b.nightly, b.usual) - percentOff(a.nightly, a.usual);
   });
-  const filtered = !!(q || month || mine);
+  const filtered = !!(q || month || mine || brand);
 
   return (
     <Screen wide>
@@ -52,12 +64,13 @@ export default function HotelsScreen() {
 
       <View style={{ gap: Spacing.three }}>
         <SearchBox value={query} onChange={setQuery} placeholder="Search a city, country or hotel" />
-        {hasPrograms && (
-          <FilterRow>
-            <Pill label="All hotels" selected={!mine} onPress={() => setMine(false)} />
-            <Pill label="Where I have status" selected={mine} onPress={() => setMine(true)} />
-          </FilterRow>
-        )}
+        <FilterRow>
+          <Pill label="All hotels" selected={!brand && !mine} onPress={() => (setBrand(undefined), setMine(false))} />
+          {hasPrograms && <Pill label="Where I have status" selected={mine} onPress={() => setMine(!mine)} />}
+          {BRANDS.map((b) => (
+            <Pill key={b.value} label={b.label} selected={brand === b.value} onPress={() => setBrand(brand === b.value ? undefined : b.value)} />
+          ))}
+        </FilterRow>
         <Toolbar showMore={showMore} onToggle={() => setShowMore(!showMore)} activeCount={month ? 1 : 0} sorts={SORTS} sort={sort} onSort={setSort} />
         {showMore && (
           <View style={{ gap: Spacing.one }}>
@@ -83,6 +96,7 @@ export default function HotelsScreen() {
                 setQuery('');
                 setMonth(undefined);
                 setMine(false);
+                setBrand(undefined);
               }
             : undefined
         }

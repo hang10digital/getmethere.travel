@@ -5,8 +5,8 @@ import { TripCard, TripGrid } from '@/components/trip-card';
 import { Button, Card, ErrorText, Row, Screen } from '@/components/ui';
 import { canCreateTrip, planById } from '@/lib/plans';
 import { useLoad } from '@/hooks/use-load';
-import { loadMyTrips, loadSavedTrips } from '@/lib/api';
-import { selectAuthReady, selectCurrentUser, selectMyTrips, selectOwnedTripCount, selectSavedTrips, useStore } from '@/lib/store';
+import { loadLikedTrips, loadMyTrips } from '@/lib/api';
+import { selectAuthReady, selectCurrentUser, selectMyTrips, selectLikedTrips, selectOwnedTripCount, useStore } from '@/lib/store';
 
 export default function MyTripsScreen() {
   const user = useStore(selectCurrentUser);
@@ -14,10 +14,10 @@ export default function MyTripsScreen() {
   const trips = useStore(selectMyTrips);
   const owned = useStore(selectOwnedTripCount);
   const { loading, error } = useLoad(loadMyTrips, user?.id ?? '');
-  // Other people's trips you saved, below your own.
-  const saved = useStore(selectSavedTrips);
-  const savedCount = useStore((s) => (s.savedTripIds ?? []).length);
-  useLoad(loadSavedTrips, `${user?.id ?? ''}:${savedCount}`);
+  // Other people's trips you hearted, below your own.
+  const liked = useStore(selectLikedTrips);
+  const likedCount = useStore((s) => s.likedTripIds.length);
+  useLoad(loadLikedTrips, `${user?.id ?? ''}:${likedCount}`);
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
 
@@ -60,16 +60,16 @@ export default function MyTripsScreen() {
         </TripGrid>
       )}
 
-      {saved.length > 0 && (
+      {liked.length > 0 && (
         <>
           <ThemedText type="subtitle" style={{ fontSize: 22, marginTop: 16 }}>
-            Saved
+            Liked
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Trips you saved from other travellers. Only you can see this list.
+            Trips you&apos;ve hearted from other travellers, so you can find them again.
           </ThemedText>
           <TripGrid>
-            {saved.map((t) => (
+            {liked.map((t) => (
               <TripCard key={t.id} trip={t} />
             ))}
           </TripGrid>

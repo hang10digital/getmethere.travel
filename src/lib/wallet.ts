@@ -332,6 +332,8 @@ export const levelRank = (l: AllianceLevel) => RANK[l];
 /** The hotel program a hotel name belongs to ("Park Hyatt Tokyo" → World of Hyatt), if any. */
 export function hotelProgramOf(name: string): Program | undefined {
   const n = name.toLowerCase();
+  // "W Barcelona": W Hotels go by a single letter, so match it only at the start.
+  if (/^w /.test(n)) return PROGRAMS.find((p) => p.id === 'marriott');
   return PROGRAMS.find((p) => p.kind === 'hotel' && p.brands?.some((b) => n.includes(b)));
 }
 

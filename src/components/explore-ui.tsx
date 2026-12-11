@@ -1,4 +1,5 @@
 import { Link } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -156,7 +157,40 @@ export function ResultCount({ count, noun, onClear }: { count: number; noun: [st
   );
 }
 
+/**
+ * Shows a long list a page at a time. Starts over at the first page whenever `resetKey` changes
+ * (new filters or sort), so a fresh search never opens halfway down.
+ */
+export function usePaging<T>(items: T[], resetKey: string, pageSize = 24) {
+  const [paging, setPaging] = useState({ key: resetKey, count: pageSize });
+  const count = paging.key === resetKey ? paging.count : pageSize;
+  return {
+    page: items.slice(0, count),
+    more: () => setPaging({ key: resetKey, count: count + pageSize }),
+    shown: Math.min(count, items.length),
+    total: items.length,
+  };
+}
+
+/** "Showing 24 of 450" and a quiet button for the next page. Hidden once everything is shown. */
+export function ShowMore({ shown, total, noun, onPress }: { shown: number; total: number; noun: string; onPress: () => void }) {
+  const theme = useTheme();
+  if (shown >= total) return null;
+  return (
+    <View style={styles.more}>
+      <ThemedText type="small" themeColor="textSecondary">
+        Showing {shown} of {total} {noun}
+      </ThemedText>
+      <Pressable onPress={onPress} accessibilityRole="button" style={[styles.moreButton, { borderColor: theme.backgroundSelected }]}>
+        <ThemedText type="smallBold">Show more</ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  more: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
+  moreButton: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one, alignItems: 'baseline' },
   smallTab: { fontSize: 17, lineHeight: 24 },
   off: { opacity: 0.55 },

@@ -30,7 +30,7 @@ const item = (i: Omit<ItineraryItem, 'details' | 'time'> & { time?: string; deta
 });
 
 export const DEMO_ITEMS: ItineraryItem[] = [
-  item({ id: 'i-1', tripId: 't-tokyo', category: 'travel', subtype: 'flight', title: 'Fly LAX to Tokyo', day: '2027-04-02', time: '11:40', createdBy: 'u-kenji', details: { airline: 'ANA', flightNumber: 'NH105', from: 'LAX', to: 'Tokyo', endDay: '2027-04-03', endTime: '15:25', confirmation: 'DEMO42' } }),
+  item({ id: 'i-1', tripId: 't-tokyo', category: 'travel', subtype: 'flight', title: 'Fly LAX to Tokyo', day: '2027-04-02', time: '15:45', createdBy: 'u-kenji', details: { airline: 'ANA', flightNumber: 'NH125', from: 'LAX', to: 'Tokyo', endDay: '2027-04-03', endTime: '21:05', confirmation: 'DEMO42' } }),
   item({ id: 'i-2', tripId: 't-tokyo', category: 'stay', subtype: 'hotel', title: 'Shibuya Stream Hotel', day: '2027-04-03', createdBy: 'u-kenji', details: { location: 'Tokyo', endDay: '2027-04-07' } }),
   item({ id: 'i-3', tripId: 't-tokyo', category: 'activity', subtype: 'tour', title: 'Morning at Meiji Shrine', day: '2027-04-04', time: '09:00', createdBy: 'u-kenji', details: { location: 'Tokyo', notes: 'Go early, then walk to Harajuku.' } }),
   item({ id: 'i-4', tripId: 't-tokyo', category: 'travel', subtype: 'train', title: 'Shinkansen to Kyoto', day: '2027-04-07', time: '10:00', createdBy: 'u-kenji', details: { from: 'Tokyo', to: 'Kyoto', endTime: '12:15' } }),
