@@ -124,3 +124,36 @@ export function useItemPhoto(item: ItineraryItem): { url: string; auto?: AutoPho
   if (own) return { url: own };
   return auto ? { url: auto.url, auto } : null;
 }
+
+/** A found photo of a place by name ("Patagonia", "Kyoto in spring"), or null while looking / if none. */
+export function usePlacePhoto(place: string): AutoPhoto | null {
+  const name = place.trim();
+  const key = `place:${name}`;
+  const [photo, setPhoto] = useState<AutoPhoto | null>(memory.get(key) ?? null);
+  useEffect(() => {
+    if (!name) return;
+    let live = true;
+    const job =
+      memory.has(key)
+        ? Promise.resolve(memory.get(key) ?? null)
+        : (pending.get(key) ??
+          (async () => {
+            try {
+              const found = await wikiImage(name);
+              memory.set(key, found);
+              persist();
+              return found;
+            } catch {
+              return null;
+            } finally {
+              pending.delete(key);
+            }
+          })());
+    if (!pending.has(key) && !memory.has(key)) pending.set(key, job);
+    void job.then((p) => live && setPhoto(p));
+    return () => {
+      live = false;
+    };
+  }, [key, name]);
+  return photo;
+}

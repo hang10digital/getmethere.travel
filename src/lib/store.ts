@@ -8,11 +8,13 @@
  */
 import { useRef, useSyncExternalStore } from 'react';
 
-import { DEMO_ITEMS, DEMO_TRIPS, DEMO_USERS } from './demo-data';
+import { DEMO_FOLLOWS, DEMO_ITEMS, DEMO_TRIPS, DEMO_USERS } from './demo-data';
 import { tripDates } from './item-types';
 import { canCreateTrip } from './plans';
 import { isSupabaseConfigured } from './supabase';
 import type { ItineraryItem, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
+
+export type FollowEdge = { follower: string; followee: string };
 
 export type State = {
   users: User[];
@@ -22,13 +24,15 @@ export type State = {
   likedTripIds: string[];
   /** People the signed-in person follows. */
   followingIds?: string[];
+  /** Who follows whom, for the people we've looked at. Demo mode keeps the whole graph here. */
+  followEdges?: FollowEdge[];
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
   invites?: Record<string, string>;
   /** False until we know whether someone is signed in (Supabase mode loads the session async). */
   authReady: boolean;
 };
 
-const STORAGE_KEY = 'getmethere-demo-v5';
+const STORAGE_KEY = 'getmethere-demo-v6';
 
 /** Sets a trip's start and end date from its items (the database does this with a trigger). */
 function withDates(trip: Trip, items: ItineraryItem[]): Trip {
@@ -39,7 +43,7 @@ function withDates(trip: Trip, items: ItineraryItem[]): Trip {
 function initialState(): State {
   if (isSupabaseConfigured) return { users: [], trips: [], items: [], currentUserId: null, likedTripIds: [], authReady: false };
   const trips = DEMO_TRIPS.map((t) => withDates(t, DEMO_ITEMS));
-  return { users: DEMO_USERS, trips, items: DEMO_ITEMS, currentUserId: null, likedTripIds: [], authReady: true };
+  return { users: DEMO_USERS, trips, items: DEMO_ITEMS, currentUserId: null, likedTripIds: [], followEdges: DEMO_FOLLOWS, authReady: true };
 }
 
 function load(): State {
@@ -105,7 +109,9 @@ export function signIn(name: string, email: string): User {
     user = { id: newId('u'), name: name.trim() || normalized.split('@')[0], email: normalized, plan: 'free' };
     setState({ ...state, users: [...state.users, user], currentUserId: user.id });
   } else {
-    setState({ ...state, currentUserId: user.id });
+    const id = user.id;
+    const followingIds = (state.followEdges ?? []).filter((e) => e.follower === id).map((e) => e.followee);
+    setState({ ...state, currentUserId: id, followingIds });
   }
   return user;
 }
@@ -147,6 +153,21 @@ export const selectLiked = (tripId: string) => (s: State) => s.likedTripIds.incl
 const NO_ONE: string[] = [];
 export const selectFollowingIds = (s: State) => s.followingIds ?? NO_ONE;
 export const selectFollows = (userId: string) => (s: State) => (s.followingIds ?? NO_ONE).includes(userId);
+const NO_EDGES: FollowEdge[] = [];
+export const selectFollowEdges = (s: State) => s.followEdges ?? NO_EDGES;
+
+/** Followers, following and friends (people who follow each other) of one person. */
+export function followGraph(edges: FollowEdge[], userId: string) {
+  const followers = [...new Set(edges.filter((e) => e.followee === userId).map((e) => e.follower))];
+  const following = [...new Set(edges.filter((e) => e.follower === userId).map((e) => e.followee))];
+  const friends = following.filter((id) => followers.includes(id));
+  return { followers, following, friends };
+}
+
+function withMyFollows(edges: FollowEdge[], me: string | null, followingIds: string[]): FollowEdge[] {
+  if (!me) return edges;
+  return [...edges.filter((e) => e.follower !== me), ...followingIds.map((followee) => ({ follower: me, followee }))];
+}
 
 export function canEditTrip(trip: Trip, userId: string | null) {
   return !!userId && (trip.ownerId === userId || trip.memberIds.includes(userId));
@@ -234,7 +255,19 @@ export function toggleLike(tripId: string) {
 export function setFollowing(userId: string, follow: boolean) {
   const ids = state.followingIds ?? [];
   if (ids.includes(userId) === follow) return;
-  setState({ ...state, followingIds: follow ? [...ids, userId] : ids.filter((id) => id !== userId) });
+  const followingIds = follow ? [...ids, userId] : ids.filter((id) => id !== userId);
+  setState({ ...state, followingIds, followEdges: withMyFollows(state.followEdges ?? [], state.currentUserId, followingIds) });
+}
+
+/** Supabase mode: what we loaded about who follows `userId` and whom they follow. */
+export function cacheFollows(userId: string, followers: string[], following: string[]) {
+  const others = (state.followEdges ?? []).filter((e) => e.follower !== userId && e.followee !== userId);
+  const edges = [
+    ...others,
+    ...followers.map((follower) => ({ follower, followee: userId })),
+    ...following.map((followee) => ({ follower: userId, followee })),
+  ];
+  setState({ ...state, followEdges: withMyFollows(edges, state.currentUserId, state.followingIds ?? []) });
 }
 
 // ---------- Co-planners ----------
@@ -370,6 +403,7 @@ export function cacheSession(user: User | null, likedTripIds: string[] = [], fol
     currentUserId: user?.id ?? null,
     likedTripIds,
     followingIds,
+    followEdges: withMyFollows(state.followEdges ?? [], user?.id ?? null, followingIds),
     authReady: true,
   });
 }
