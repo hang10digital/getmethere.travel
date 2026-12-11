@@ -45,7 +45,7 @@ import { groupSummary, headcount, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
 import { CoverPicker } from '@/components/cover-picker';
-import { canEditTrip, selectComments, selectUnread, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
+import { canEditTrip, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem, User } from '@/lib/types';
 
 type Tab = 'itinerary' | 'ideas' | 'chat' | 'budget' | 'settings';
@@ -89,6 +89,7 @@ export default function TripScreen() {
   useEffect(() => (onTrip ? watchComments(id) : undefined), [id, onTrip]);
   const comments = useStore(selectComments(id), id);
   const unread = useStore(selectUnread(id), id);
+  const unreadMentions = useStore(selectUnreadMentions(id), id);
   const [chatAbout, setChatAbout] = useState<string | null>(null);
   // Tickets and files are private to planners: nothing is fetched for anyone else.
   const attachments = useTripAttachments(id, isPlanner);
@@ -296,8 +297,8 @@ export default function TripScreen() {
       {onTrip ? (
         <View style={styles.plannersRow}>
           <Pressable onPress={() => setSharing(true)} style={styles.plannersLeft} accessibilityRole="button">
-            <PlannerAvatars people={people} online={online} size={26} />
-            <ThemedText type="small" themeColor="textSecondary">
+            <PlannerAvatars people={people} online={online} size={26} max={4} />
+            <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
               {groupSummary(trip)}
               {online.length ? ` · ${online.join(', ')} here now` : ''}
             </ThemedText>
@@ -350,7 +351,7 @@ export default function TripScreen() {
   const tabs: { value: Tab; label: string }[] = [
     { value: 'itinerary', label: 'Itinerary' },
     { value: 'ideas', label: ideaCount ? `Ideas (${ideaCount})` : 'Ideas' },
-    ...(onTrip ? [{ value: 'chat' as Tab, label: unread ? `Chat · ${unread}` : 'Chat' }] : []),
+    ...(onTrip ? [{ value: 'chat' as Tab, label: unreadMentions ? `Chat · @${unreadMentions}` : unread ? `Chat · ${unread}` : 'Chat' }] : []),
     ...(editable ? [{ value: 'budget' as Tab, label: 'Budget' }, { value: 'settings' as Tab, label: 'Trip settings' }] : []),
   ];
 
@@ -550,7 +551,7 @@ export default function TripScreen() {
       )}
 
       {tab === 'chat' && onTrip && (
-        <TripChat trip={trip} items={items} aboutId={chatAbout} onClearAbout={() => setChatAbout(null)} onOpenItem={(i) => setSheetId(i.id)} />
+        <TripChat trip={trip} items={items} people={people} aboutId={chatAbout} onClearAbout={() => setChatAbout(null)} onOpenItem={(i) => setSheetId(i.id)} />
       )}
 
       {tab === 'budget' && editable && (
@@ -683,9 +684,9 @@ const styles = StyleSheet.create({
   mainCol: { flex: 1, minWidth: 0, gap: Spacing.four },
   sideCol: { width: 330, position: 'sticky' as 'relative', top: Spacing.three },
   daySection: { gap: Spacing.two, paddingTop: Spacing.two },
-  plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   invite: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
-  plannersLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  plannersLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1, minWidth: 0 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', padding: Spacing.three },
   heroBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
   heroDates: { color: '#ffffff', fontSize: 15, fontWeight: '600', opacity: 0.95 },
