@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { TripCard, TripGrid } from '@/components/trip-card';
-import { Button, ErrorText, Row, Screen } from '@/components/ui';
+import { CardAction, TripCard, TripGrid } from '@/components/trip-card';
+import { ErrorText, Screen } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { copyTrip, loadPublicTrips, PlanLimitError, toggleLike } from '@/lib/api';
 import { selectCurrentUser, selectLiked, selectPublicTrips, useStore } from '@/lib/store';
@@ -52,21 +54,21 @@ function PublicTrip({ trip }: { trip: Trip }) {
   };
 
   return (
-    <TripCard
-      trip={trip}
-      footer={
-        <>
-          <Row>
-            <Button label="Copy to my trips" onPress={onCopy} />
-            <Button
-              label={liked ? 'Liked' : 'Like'}
-              variant="secondary"
+    <View style={{ flex: 1, gap: Spacing.one }}>
+      <TripCard
+        trip={trip}
+        actions={
+          <>
+            <CardAction
+              label={`${liked ? '♥' : '♡'} ${trip.likes}`}
+              active={liked}
               onPress={() => (user ? toggleLike(trip.id).catch((e: Error) => setError(e.message)) : requireSignIn())}
             />
-          </Row>
-          <ErrorText message={error} />
-        </>
-      }
-    />
+            <CardAction label="Copy" onPress={onCopy} />
+          </>
+        }
+      />
+      <ErrorText message={error} />
+    </View>
   );
 }
