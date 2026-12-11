@@ -1,21 +1,33 @@
 import { Link } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ThemedText } from './themed-text';
 
-/** The Trips / Cities switch at the top of Explore. Each is its own page with its own search and filters. */
-export function ExploreTabs({ active, intro }: { active: 'trips' | 'cities'; intro: string }) {
+export type ExploreTab = 'trips' | 'cities' | 'flights' | 'hotels' | 'lounges';
+const TABS: { value: ExploreTab; label: string; href: '/' | '/cities' | '/flights' | '/hotels' | '/lounges' }[] = [
+  { value: 'trips', label: 'Trips', href: '/' },
+  { value: 'cities', label: 'Cities', href: '/cities' },
+  { value: 'flights', label: 'Flights', href: '/flights' },
+  { value: 'hotels', label: 'Hotels', href: '/hotels' },
+  { value: 'lounges', label: 'Lounges', href: '/lounges' },
+];
+export const EXPLORE_PATHS = TABS.map((t) => t.href).filter((h) => h !== '/');
+
+/** The Trips / Cities / Flights / Hotels / Lounges switch at the top of Explore. Each is its own page. */
+export function ExploreTabs({ active, intro }: { active: ExploreTab; intro: string }) {
+  const { width } = useWindowDimensions();
+  const small = width < 600 ? styles.smallTab : undefined;
   return (
     <View style={{ gap: Spacing.one }}>
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {(['trips', 'cities'] as const).map((v) => (
-          <Link key={v} href={v === 'trips' ? '/' : '/cities'} asChild>
-            <Pressable accessibilityRole="tab" accessibilityState={{ selected: active === v }}>
-              <ThemedText type="subtitle" themeColor={active === v ? 'text' : 'textSecondary'} style={active === v ? undefined : styles.off}>
-                {v === 'trips' ? 'Trips' : 'Cities'}
+      <View style={[styles.tabs, width < 600 && { columnGap: Spacing.two + 4 }]} accessibilityRole="tablist">
+        {TABS.map((t) => (
+          <Link key={t.value} href={t.href} asChild>
+            <Pressable accessibilityRole="tab" accessibilityState={{ selected: active === t.value }}>
+              <ThemedText type="subtitle" themeColor={active === t.value ? 'text' : 'textSecondary'} style={StyleSheet.flatten([small, active === t.value ? undefined : styles.off])}>
+                {t.label}
               </ThemedText>
             </Pressable>
           </Link>
@@ -145,7 +157,8 @@ export function ResultCount({ count, noun, onClear }: { count: number; noun: [st
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: 'row', gap: Spacing.four, alignItems: 'baseline' },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one, alignItems: 'baseline' },
+  smallTab: { fontSize: 17, lineHeight: 24 },
   off: { opacity: 0.55 },
   search: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 4, fontSize: 16 },
   row: { flexDirection: 'row', gap: Spacing.two },

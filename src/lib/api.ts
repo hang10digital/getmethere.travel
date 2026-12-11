@@ -7,6 +7,7 @@ import * as store from './store';
 import { removeAttachmentFiles } from './attachments';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
+import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import type { Category, ItemDetails, ItineraryItem, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
 
 export { PlanLimitError } from './store';
@@ -158,6 +159,7 @@ export function startSession(): () => void {
       (follows ?? []).map((f) => f.followee_id as string),
       (saves ?? []).map((s) => s.trip_id as string),
     );
+    void loadWallet().catch(() => undefined);
   };
   supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null, data.session?.user.email ?? ''));
   const { data } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -223,6 +225,41 @@ export async function updateProfile(patch: ProfilePatch) {
   }
   fail(error);
   if (data) store.cacheUsers([toUser(data, user.email)]);
+}
+
+// ---------- Wallet (private: cards, loyalty programs, memberships) ----------
+
+/** Loads the signed-in person's wallet into the cache. Empty until wallets.sql has been run. */
+export async function loadWallet(): Promise<Wallet> {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) return EMPTY_WALLET;
+  if (!supabase) return store.selectMyWallet(storeSnapshot()) ?? EMPTY_WALLET;
+  const { data, error } = await db()
+    .from('traveller_wallets')
+    .select('cards, programs, memberships')
+    .eq('user_id', user.id)
+    .maybeSingle<Wallet>();
+  if (error) return EMPTY_WALLET; // Table not created yet: behave as an empty wallet.
+  const wallet = cleanWallet(data);
+  store.cacheWallet(user.id, wallet);
+  return wallet;
+}
+
+/** Saves the signed-in person's wallet. Only ids from the built-in lists are kept. */
+export async function saveWallet(next: Wallet) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const wallet = cleanWallet(next);
+  if (supabase) {
+    const { error } = await db()
+      .from('traveller_wallets')
+      .upsert({ user_id: user.id, ...wallet, updated_at: new Date().toISOString() });
+    if (error && /relation|schema cache|does not exist/i.test(error.message)) {
+      throw new Error('Your wallet needs a database update first: run wallets.sql in the Supabase SQL Editor.');
+    }
+    fail(error);
+  }
+  store.cacheWallet(user.id, wallet);
 }
 
 /** Loads someone's profile and their public trips (all their trips, if it's you). Returns false if not found. */

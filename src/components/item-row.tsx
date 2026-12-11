@@ -14,6 +14,7 @@ import type { Attachment } from '@/lib/attachments';
 import type { ItineraryItem } from '@/lib/types';
 
 import { ExploreLinks } from './explore-links';
+import { FlightLounges } from './flight-lounges';
 import { ItemAttachments } from './item-attachments';
 import { ItemIcon } from './item-icon';
 
@@ -159,6 +160,7 @@ export function ItemRow({
             </View>
           ) : null}
           {attachments ? <ItemAttachments item={item} attachments={attachments} /> : null}
+          <FlightLounges item={item} />
           <ExploreLinks item={item} />
           <View style={styles.actions}>
             {mapPlace ? (
