@@ -11,7 +11,7 @@ import type { NewItem } from './store';
 import { thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
-import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Rsvp, Trip, TripRole, User, Visibility } from './types';
+import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Rsvp, Trip, TripComment, TripRole, User, Visibility } from './types';
 
 export { PlanLimitError } from './store';
 
@@ -1064,6 +1064,93 @@ export async function acceptFriendInvite(code: string): Promise<string | null> {
   const tripId = (data as string | null) ?? null;
   if (tripId) await loadTrip(tripId);
   return tripId;
+}
+
+// ---------- Trip chat (trip-chat.sql) ----------
+
+type CommentRow = { id: string; trip_id: string; item_id: string | null; user_id: string; body: string; created_at: string };
+const toComment = (r: CommentRow): TripComment => ({
+  id: r.id,
+  tripId: r.trip_id,
+  itemId: r.item_id ?? undefined,
+  userId: r.user_id,
+  body: r.body,
+  createdAt: r.created_at,
+});
+
+/** Loads a trip's chat and when you last read it. Returns false if chat isn't set up yet (trip-chat.sql). */
+export async function loadComments(tripId: string): Promise<boolean> {
+  if (!supabase) return true;
+  const me = store.selectCurrentUser(storeSnapshot());
+  const [msgs, read] = await Promise.all([
+    db().from('trip_comments').select('*').eq('trip_id', tripId).order('created_at').limit(500),
+    me ? db().from('trip_comment_reads').select('read_at').eq('trip_id', tripId).eq('user_id', me.id).maybeSingle() : null,
+  ]);
+  if (msgs.error) return false;
+  const list = ((msgs.data ?? []) as CommentRow[]).map(toComment);
+  const people = [...new Set(list.map((c) => c.userId))].filter((id) => !store.selectUser(id)(storeSnapshot()));
+  if (people.length) store.cacheUsers((await fetchProfiles(people)).map((r) => toUser(r)));
+  store.cacheComments(tripId, list);
+  if (me && read?.data?.read_at) store.cacheCommentRead(tripId, read.data.read_at as string);
+  return true;
+}
+
+export async function postComment(tripId: string, body: string, itemId?: string) {
+  const text = body.trim();
+  if (!text) return;
+  if (!supabase) return void store.addComment(tripId, text, itemId);
+  const me = store.selectCurrentUser(storeSnapshot());
+  if (!me) throw new Error('Sign in first.');
+  const { data, error } = await db()
+    .from('trip_comments')
+    .insert({ trip_id: tripId, item_id: itemId ?? null, user_id: me.id, body: text })
+    .select('*')
+    .single<CommentRow>();
+  if (error && /trip_comments|schema cache|relation/i.test(error.message)) {
+    throw new Error('Chat needs a database update first: run trip-chat.sql in the Supabase SQL Editor.');
+  }
+  fail(error);
+  store.putComment(toComment(data!));
+}
+
+export async function deleteComment(tripId: string, id: string) {
+  if (supabase) fail((await db().from('trip_comments').delete().eq('id', id)).error);
+  store.removeComment(tripId, id);
+}
+
+/** Marks the chat read (so the unread count clears) for you, here and on the server. */
+export async function markCommentsRead(tripId: string) {
+  store.markCommentsRead(tripId);
+  const me = store.selectCurrentUser(storeSnapshot());
+  if (!supabase || !me) return;
+  await db().from('trip_comment_reads').upsert({ trip_id: tripId, user_id: me.id, read_at: new Date().toISOString() });
+}
+
+/** Unread chat messages on each of your trips, for My trips. */
+export async function loadUnreadComments() {
+  if (!supabase) return;
+  const { data, error } = await db().rpc('unread_trip_comments');
+  if (error) return;
+  store.cacheUnread(Object.fromEntries(((data ?? []) as { trip_id: string; unread: number }[]).map((r) => [r.trip_id, r.unread])));
+}
+
+/** New messages arrive live while the trip is open. Returns a function that stops listening. */
+export function watchComments(tripId: string): () => void {
+  if (!supabase) return () => {};
+  const client = supabase;
+  const channel = client
+    .channel(`chat:${tripId}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_comments', filter: `trip_id=eq.${tripId}` }, (p) => {
+      const c = toComment(p.new as CommentRow);
+      if (!store.selectUser(c.userId)(storeSnapshot())) void loadPeople([c.userId]);
+      store.putComment(c);
+    })
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_comments' }, (p) => {
+      const id = p.old && 'id' in p.old ? String(p.old.id) : '';
+      if (id) store.removeComment(tripId, id);
+    })
+    .subscribe();
+  return () => void client.removeChannel(channel);
 }
 
 // ---------- Itinerary ----------
