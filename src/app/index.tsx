@@ -77,7 +77,12 @@ export default function TripsExploreScreen() {
 
   const sorted = (list: Trip[]) =>
     list.sort((a, b) =>
-      sort === 'newest' ? b.createdAt.localeCompare(a.createdAt) : sort === 'copied' ? b.copies - a.copies : 0,
+      sort === 'newest'
+        ? b.createdAt.localeCompare(a.createdAt)
+        : sort === 'copied'
+          ? b.copies - a.copies
+          : // Popular: trips an admin featured come first.
+            Number(!!b.featured) - Number(!!a.featured),
     );
   let shown = sorted(trips.filter((t) => matches(facts.get(t.id)!, filters)));
 
