@@ -10,18 +10,18 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Accent, MaxContentWidth, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
-/** A scrolling page. `overlay` stays put while the page scrolls, e.g. a floating button. */
-export function Screen({ children, overlay }: { children: ReactNode; overlay?: ReactNode }) {
+/** A scrolling page. `overlay` stays put while the page scrolls, e.g. a floating button. `wide` is for photo feeds. */
+export function Screen({ children, overlay, wide }: { children: ReactNode; overlay?: ReactNode; wide?: boolean }) {
   return (
     <ThemedView style={styles.fill}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.content}>{children}</View>
+        <View style={[styles.content, wide && { maxWidth: WideContentWidth }]}>{children}</View>
       </ScrollView>
       {overlay}
     </ThemedView>

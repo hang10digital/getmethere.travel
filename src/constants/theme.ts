@@ -63,6 +63,8 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+/** Wider pages for photo feeds (Explore), so desktop fits three columns. */
+export const WideContentWidth = 1180;
 
 /** Placeholder brand colour until a real brand exists. */
 export const Accent = '#0E9F8B';

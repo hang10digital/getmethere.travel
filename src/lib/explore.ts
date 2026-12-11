@@ -18,6 +18,8 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /** Everything the explorer can filter a trip on, worked out from its itinerary. */
 export type TripFacts = {
   from?: string;
+  fromCountry?: string;
+  fromContinent?: Continent;
   places: string[];
   countries: string[];
   continents: Continent[];
@@ -35,7 +37,8 @@ export function tripFacts(trip: Trip, items: ItineraryItem[]): TripFacts {
   const sorted = ordered(items);
   const firstLeg = sorted.find((i) => i.category === 'travel' && i.details.from);
   const from = firstLeg?.details.from?.trim();
-  const fromCountry = from ? placeInfo(from).country : undefined;
+  const fromInfo = from ? placeInfo(from) : {};
+  const fromCountry = fromInfo.country;
 
   // Where the trip goes: every destination and location, minus the home city it starts and ends in.
   const places: string[] = [];
@@ -69,34 +72,49 @@ export function tripFacts(trip: Trip, items: ItineraryItem[]): TripFacts {
     }
   }
 
-  const text = [trip.title, from, ...places, ...countries, ...continents, ...items.map((i) => i.title)]
+  const text = [trip.title, ...places, ...countries, ...continents, ...items.map((i) => i.title)]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
 
-  return { from, places, countries, continents, days, length, month, styles: [...styles], text };
+  return { from, fromCountry, fromContinent: fromInfo.continent, places, countries, continents, days, length, month, styles: [...styles], text };
 }
 
 export type Filters = {
-  query: string;
-  from?: string;
-  country?: string;
-  continent?: Continent;
+  /** Where the trip goes: a city, country, continent, or anything in the trip ("food", "Bondi"). */
+  to: string;
+  /** Where the trip starts: a city, airport code, country or continent. */
+  from: string;
   length?: LengthBucket;
   month?: string;
   style?: Style;
 };
 
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** "San Diego" matches trips leaving San Diego; "United States" or "North America" matches any trip starting there. */
+export function matchesFrom(f: TripFacts, from: string): boolean {
+  const q = norm(from.split(',')[0]);
+  if (!q) return true;
+  return [f.from, f.fromCountry, f.fromContinent].some((v) => v && norm(v).startsWith(q));
+}
+
 export function matches(f: TripFacts, filters: Filters): boolean {
-  const words = filters.query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.some((w) => !f.text.includes(w))) return false;
-  if (filters.from && f.from !== filters.from) return false;
-  if (filters.country && !f.countries.includes(filters.country)) return false;
-  if (filters.continent && !f.continents.includes(filters.continent)) return false;
+  const words = norm(filters.to).split(/[\s,]+/).filter(Boolean);
+  const text = norm(f.text);
+  if (words.some((w) => !text.includes(w))) return false;
+  if (!matchesFrom(f, filters.from)) return false;
   if (filters.length && f.length !== filters.length) return false;
   if (filters.month && f.month !== filters.month) return false;
   if (filters.style && !f.styles.includes(filters.style)) return false;
   return true;
+}
+
+/** Places to suggest as someone types: cities, countries and continents, most common first. */
+export function suggest(options: string[], typed: string, limit = 6): string[] {
+  const q = norm(typed);
+  if (!q) return [];
+  return options.filter((o) => norm(o).startsWith(q) && norm(o) !== q).slice(0, limit);
 }
 
 /** The options that actually occur in a set of trips, most common first. */

@@ -51,7 +51,7 @@ export default function CitiesScreen() {
   const activeCount = (['country', 'style', 'stay', 'month'] as const).filter((k) => filters[k]).length;
 
   return (
-    <Screen>
+    <Screen wide>
       <ExploreTabs active="cities" intro="Where travellers go and what they do there, ranked by how often it shows up in real trips." />
 
       <View style={{ gap: Spacing.three }}>
