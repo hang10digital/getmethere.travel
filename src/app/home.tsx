@@ -129,7 +129,7 @@ export default function HomeScreen() {
   );
 
   return (
-    <Screen wide>
+    <Screen>
       <ThemedText type="subtitle">
         {greeting()}, {user.name.split(' ')[0]}
       </ThemedText>

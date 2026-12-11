@@ -73,7 +73,7 @@ export default function HotelsScreen() {
   };
 
   return (
-    <Screen wide>
+    <Screen>
       <ExploreTabs active="hotels" intro="Hotel deals worth a trip, with your status on the chains you belong to." />
 
       <SearchBox value={query} onChange={setQuery} placeholder="Search a city, country or hotel" />

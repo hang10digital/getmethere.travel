@@ -52,7 +52,7 @@ export default function CitiesScreen() {
   const paged = usePaging(results, JSON.stringify([filters, sort]));
 
   return (
-    <Screen wide>
+    <Screen>
       <ExploreTabs active="cities" intro="Where travellers go and what they do there, ranked by how often it shows up in real trips." />
 
       <SearchBox

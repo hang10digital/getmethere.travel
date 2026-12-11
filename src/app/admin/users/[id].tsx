@@ -68,7 +68,7 @@ export default function AdminUserScreen() {
 
   if (user === undefined) {
     return (
-      <Screen wide>
+      <Screen>
         <AdminNav title="User" />
         <ErrorText message={error} />
       </Screen>
@@ -76,7 +76,7 @@ export default function AdminUserScreen() {
   }
   if (user === null) {
     return (
-      <Screen wide>
+      <Screen>
         <AdminNav title="User not found" intro="This account may have been deleted." />
       </Screen>
     );
@@ -84,7 +84,7 @@ export default function AdminUserScreen() {
   const self = user.id === me?.id;
 
   return (
-    <Screen wide>
+    <Screen>
       <AdminNav title={user.name || 'No name'} />
       <View style={{ flexDirection: 'row', gap: Spacing.three, alignItems: 'center' }}>
         <Avatar user={{ id: user.id, name: user.name, avatarUrl: user.avatar_url ?? undefined }} size={64} />

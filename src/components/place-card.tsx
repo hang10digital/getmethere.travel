@@ -1,8 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
-import { Children } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { coverGradient, Spacing } from '@/constants/theme';
 import { cityKeyOf, placeId, timeLabel, type City, type Place } from '@/lib/discover';
@@ -11,6 +10,7 @@ import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
 
 import { ThemedText } from './themed-text';
+import { Grid } from './ui';
 
 /** A photo, or a colour gradient with an icon when there's no photo yet, with a dark fade for text. */
 export function Photo({ id, url, icon, height }: { id: string; url?: string; icon: string; height: number }) {
@@ -110,23 +110,12 @@ export function CityCard({ city, note }: { city: City; note?: string }) {
   );
 }
 
-/** Responsive grid: one column on phones, `wide` columns on wider screens. */
+/** Photo cards in a responsive grid: one column on phones, two on tablets, up to `wide` on desktop. */
 export function CardGrid({ children, wide = 3 }: { children: React.ReactNode; wide?: number }) {
-  const { width } = useWindowDimensions();
-  const columns = width >= 900 ? wide : width >= 560 ? 2 : 1;
-  const w = columns === 1 ? '100%' : columns === 2 ? '48.9%' : '31.9%';
   return (
-    <View style={styles.grid}>
-      {Children.toArray(children).map((child, i) => (
-        <View key={i} style={{ width: w }}>
-          {child}
-        </View>
-      ))}
-      {/* Keeps the last row left-aligned. */}
-      {Array.from({ length: (columns - (Children.count(children) % columns)) % columns }, (_, i) => (
-        <View key={`pad-${i}`} style={{ width: w }} />
-      ))}
-    </View>
+    <Grid minWidth={260} max={wide}>
+      {children}
+    </Grid>
   );
 }
 
@@ -138,5 +127,4 @@ const styles = StyleSheet.create({
   placeTitle: { color: '#ffffff', fontSize: 18, lineHeight: 23, fontWeight: '700' },
   kicker: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.9 },
   cityTitle: { color: '#ffffff', fontSize: 28, lineHeight: 34, fontWeight: '800' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: Spacing.four },
 });

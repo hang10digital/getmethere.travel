@@ -114,7 +114,7 @@ export default function TripsExploreScreen() {
   if (params.view === 'places') return <Redirect href="/cities" />;
 
   return (
-    <Screen wide>
+    <Screen>
       <ExploreTabs active="trips" intro="See where other travellers are going and how they plan it. Copy any trip and make it yours." />
 
       <View style={{ gap: Spacing.two, zIndex: 10 }}>
@@ -179,7 +179,7 @@ export default function TripsExploreScreen() {
       {trips.length > 0 && shown.length === 0 && (
         <ThemedText themeColor="textSecondary">No trips match yet. Try a wider place, like a country or continent.</ThemedText>
       )}
-      <TripGrid wide>
+      <TripGrid>
         {paged.page.map((trip) => (
           <PublicTrip key={trip.id} trip={trip} facts={facts.get(trip.id)!} />
         ))}

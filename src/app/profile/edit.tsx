@@ -107,7 +107,7 @@ function Editor({ user }: { user: User }) {
   const inputStyle = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }];
 
   return (
-    <Screen>
+    <Screen narrow>
       <ThemedText type="subtitle">Edit profile</ThemedText>
 
       <View style={styles.photoRow}>

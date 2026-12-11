@@ -59,7 +59,7 @@ export default function AdminTrips() {
   const total = rows[0]?.total ?? 0;
 
   return (
-    <Screen wide>
+    <Screen>
       <AdminNav
         title="Trips"
         intro="Featured trips show first on Discover. Hidden trips disappear for everyone except the people planning them."

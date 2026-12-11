@@ -50,7 +50,7 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen>
+    <Screen narrow>
       <ThemedText type="subtitle">{creating ? 'Create your account' : 'Sign in'}</ThemedText>
       <Card>
         <Row>

@@ -80,7 +80,7 @@ export default function AdminActivity() {
   const shown = useMemo(() => events.filter((e) => kind === 'all' || group(e.kind) === kind), [events, kind]);
 
   return (
-    <Screen wide>
+    <Screen>
       <AdminNav title="Activity" />
       <FilterRow>
         {KINDS.map((k) => (

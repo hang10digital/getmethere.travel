@@ -150,7 +150,7 @@ function WhenSection({ city, name, month, onMonth }: { city: string; name: strin
           Nothing seasonal we know of in {monthName}. The things to do below are good any time.
         </ThemedText>
       ) : (
-        <CardGrid wide={2}>
+        <CardGrid wide={3}>
           {events.map((e) => (
             <EventCard key={e.id} event={e} location={name} />
           ))}

@@ -79,7 +79,7 @@ export default function LoungesScreen() {
   );
 
   return (
-    <Screen wide>
+    <Screen>
       <ExploreTabs active="lounges" intro="Airport lounges, and which ones your cards, memberships and airline status get you into." />
 
       <LoungeShelf title="Lounges you can use" hint="With your cards, memberships and status.">

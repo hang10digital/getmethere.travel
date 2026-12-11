@@ -18,7 +18,7 @@ export default function AdminOverview() {
   const revenue = stats ? PLANS.reduce((n, p) => n + p.pricePerYear * (stats.plans[p.id] ?? 0), 0) : 0;
 
   return (
-    <Screen wide>
+    <Screen>
       <AdminNav title="Overview" />
       <ErrorText message={error} />
       {stats && (

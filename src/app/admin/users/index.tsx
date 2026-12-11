@@ -55,7 +55,7 @@ export default function AdminUsers() {
   };
 
   return (
-    <Screen wide>
+    <Screen>
       <AdminNav title="Users" />
       <SearchBox value={search} onChange={setSearch} placeholder="Search by name or email" />
       <FilterRow>

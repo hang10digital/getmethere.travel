@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
 import { CardTile, MarkLogo, MarkTile, StatusBadge } from '@/components/wallet-ui';
-import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadWallet, saveWallet } from '@/lib/api';
 import { selectAuthReady, selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
@@ -65,7 +65,7 @@ export default function WalletScreen() {
     save({ ...wallet, programs: wallet.programs.map((p) => (p.id === id ? { id, tier: p.tier === tier ? undefined : tier } : p)) });
 
   // Two cards a row on a phone, four on a wide screen.
-  const inner = Math.min(screenWidth, MaxContentWidth) - Spacing.four * 2;
+  const inner = Math.min(screenWidth, WideContentWidth) - Spacing.four * 2;
   const perRow = inner >= 600 ? 4 : inner >= 420 ? 3 : 2;
   const cardWidth = Math.floor((inner - Spacing.three * (perRow - 1)) / perRow);
   const tileWidth = inner >= 560 ? Math.floor((inner - Spacing.two) / 2) : inner;
