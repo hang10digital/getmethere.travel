@@ -10,13 +10,16 @@ import { subtypeOf } from '@/lib/item-types';
 import { useItemPhoto } from '@/lib/place-photos';
 import type { ItineraryItem } from '@/lib/types';
 
+import { ItemIcon } from './item-icon';
 import { ThemedText } from './themed-text';
 
-export type ItineraryView = 'day' | 'photos' | 'cards' | 'list';
+export type ItineraryView = 'day' | 'photos' | 'calendar' | 'map' | 'cards' | 'list';
 
 const VIEWS: { value: ItineraryView; label: string }[] = [
   { value: 'day', label: '📅 Day by day' },
   { value: 'photos', label: '▦ Photos' },
+  { value: 'calendar', label: '🗓️ Calendar' },
+  { value: 'map', label: '🗺️ Map' },
   { value: 'cards', label: '☰ Cards' },
   { value: 'list', label: '≡ List' },
 ];
@@ -29,7 +32,7 @@ export function useItineraryView(): [ItineraryView | null, (v: ItineraryView) =>
   const [view, setView] = useState<ItineraryView | null>(() => {
     if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem(VIEW_KEY);
-      if (saved === 'day' || saved === 'photos' || saved === 'cards' || saved === 'list') return saved;
+      if (saved && VIEWS.some((v) => v.value === saved)) return saved as ItineraryView;
     }
     return null;
   });
@@ -44,17 +47,21 @@ export function ViewSwitch({
   value,
   onChange,
   dayLabel,
+  datedOnly = true,
 }: {
   value: ItineraryView;
   onChange: (v: ItineraryView) => void;
   /** Label for the day-by-day view, or omit to hide it (e.g. for undated ideas). */
   dayLabel?: string;
+  /** Views that only make sense for dated plans (calendar, map) are hidden for ideas. */
+  datedOnly?: boolean;
 }) {
   const theme = useTheme();
-  const views = VIEWS.filter((v) => v.value !== 'day' || dayLabel).map((v) =>
+  const views = VIEWS.filter((v) => (v.value !== 'day' || dayLabel) && (datedOnly || (v.value !== 'calendar' && v.value !== 'map'))).map((v) =>
     v.value === 'day' && dayLabel ? { ...v, label: `📅 ${dayLabel}` } : v,
   );
   return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ flexGrow: 0 }}>
     <View style={[styles.switch, { backgroundColor: theme.backgroundElement }]} accessibilityRole="tablist">
       {views.map((v) => {
         const on = v.value === value;
@@ -72,6 +79,7 @@ export function ViewSwitch({
         );
       })}
     </View>
+    </ScrollView>
   );
 }
 
@@ -79,7 +87,7 @@ export function ViewSwitch({
 export function CompactRow({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
   const theme = useTheme();
   const sub = subtypeOf(item.category, item.subtype);
-  const facts = itemFacts(item);
+  const facts = item.category === 'travel' ? [sub.label, ...itemFacts(item)] : itemFacts(item);
   const when = item.category === 'stay' ? (item.time ?? 'Stay') : item.time;
   return (
     <Pressable onPress={onPress} style={[styles.compact, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
@@ -93,7 +101,9 @@ export function CompactRow({ item, onPress }: { item: ItineraryItem; onPress: ()
           </ThemedText>
         ) : null}
       </View>
-      <ThemedText style={styles.compactIcon}>{sub.icon}</ThemedText>
+      <View style={styles.compactIconWrap}>
+        <ItemIcon item={item} size={16} />
+      </View>
       <View style={{ flex: 1 }}>
         <ThemedText type="smallBold" numberOfLines={1}>
           {item.title}
@@ -175,9 +185,12 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
   return (
     <Pressable onPress={onPress} style={[styles.strip, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
       <View style={styles.stripIcon}>
-        <ThemedText style={{ fontSize: 18, lineHeight: 22 }}>{sub.icon}</ThemedText>
+        <ItemIcon item={item} size={18} />
       </View>
       <View style={{ flex: 1 }}>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel}>
+          {sub.label}
+        </ThemedText>
         <ThemedText type="smallBold">
           {[d.from, d.to].filter(Boolean).join('  →  ') || item.title}
         </ThemedText>
@@ -244,6 +257,8 @@ const styles = StyleSheet.create({
   compactTimes: { width: 56 },
   compactTime: { fontVariant: ['tabular-nums'] },
   marker: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  typeLabel: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
+  compactIconWrap: { width: 24, alignItems: 'center' },
   compactIcon: { fontSize: 16, lineHeight: 20, width: 22, textAlign: 'center' },
   grid: { gap: Spacing.three },
   tile: { width: '100%', height: 240, borderRadius: 18, overflow: 'hidden', backgroundColor: '#1d2a30' },

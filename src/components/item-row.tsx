@@ -14,6 +14,7 @@ import type { Attachment } from '@/lib/attachments';
 import type { ItineraryItem } from '@/lib/types';
 
 import { ItemAttachments } from './item-attachments';
+import { ItemIcon } from './item-icon';
 
 import { ThemedText } from './themed-text';
 
@@ -81,12 +82,17 @@ export function ItemRow({
         accessibilityLabel={`${item.title}, ${open ? 'hide' : 'show'} details`}
         style={styles.main}>
         <View style={[styles.iconCircle, { backgroundColor: scheme === 'dark' ? '#12352F' : AccentTint }]}>
-          <ThemedText style={styles.icon}>{sub.icon}</ThemedText>
+          <ItemIcon item={item} size={22} />
         </View>
         <View style={styles.text}>
           {badge ? (
             <ThemedText type="small" style={{ color: Accent, fontWeight: '700', textTransform: 'uppercase', fontSize: 11, letterSpacing: 0.6 }}>
               {badge}
+            </ThemedText>
+          ) : null}
+          {item.category === 'travel' ? (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel}>
+              {sub.label}
             </ThemedText>
           ) : null}
           <ThemedText type="smallBold" style={styles.title}>
@@ -208,6 +214,7 @@ const styles = StyleSheet.create({
   icon: { fontSize: 22, lineHeight: 28 },
   text: { flex: 1, gap: 2 },
   title: { fontSize: 16, lineHeight: 22 },
+  typeLabel: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
   photo: { width: 84, height: 84, borderRadius: 12 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
   tag: { backgroundColor: AccentTint, borderRadius: 6, paddingHorizontal: Spacing.two, paddingVertical: 1, marginTop: 2 },

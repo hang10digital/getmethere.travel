@@ -1,0 +1,83 @@
+import type { ItineraryItem } from './types';
+
+/** Airline names people type, mapped to their two-letter IATA code. Lower-case keys. */
+const BY_NAME: Record<string, string> = {
+  'aer lingus': 'EI',
+  aeromexico: 'AM',
+  'air canada': 'AC',
+  'air china': 'CA',
+  'air france': 'AF',
+  'air india': 'AI',
+  'air new zealand': 'NZ',
+  'alaska airlines': 'AS',
+  alaska: 'AS',
+  alitalia: 'AZ',
+  'all nippon airways': 'NH',
+  'american airlines': 'AA',
+  american: 'AA',
+  ana: 'NH',
+  avianca: 'AV',
+  'british airways': 'BA',
+  'cathay pacific': 'CX',
+  'china airlines': 'CI',
+  'china eastern': 'MU',
+  'china southern': 'CZ',
+  'copa airlines': 'CM',
+  delta: 'DL',
+  'delta air lines': 'DL',
+  easyjet: 'U2',
+  'emirates': 'EK',
+  'ethiopian airlines': 'ET',
+  etihad: 'EY',
+  'eva air': 'BR',
+  finnair: 'AY',
+  frontier: 'F9',
+  'hawaiian airlines': 'HA',
+  hawaiian: 'HA',
+  iberia: 'IB',
+  icelandair: 'FI',
+  'ita airways': 'AZ',
+  'japan airlines': 'JL',
+  jal: 'JL',
+  jetblue: 'B6',
+  jetstar: 'JQ',
+  klm: 'KL',
+  'korean air': 'KE',
+  latam: 'LA',
+  lufthansa: 'LH',
+  norwegian: 'DY',
+  qantas: 'QF',
+  'qatar airways': 'QR',
+  ryanair: 'FR',
+  sas: 'SK',
+  'singapore airlines': 'SQ',
+  southwest: 'WN',
+  'southwest airlines': 'WN',
+  spirit: 'NK',
+  swiss: 'LX',
+  'tap air portugal': 'TP',
+  tap: 'TP',
+  'thai airways': 'TG',
+  'turkish airlines': 'TK',
+  united: 'UA',
+  'united airlines': 'UA',
+  'virgin atlantic': 'VS',
+  'virgin australia': 'VA',
+  volaris: 'Y4',
+  vueling: 'VY',
+  westjet: 'WS',
+  'wizz air': 'W6',
+};
+
+/** The airline's IATA code for a flight, from its flight number ("NH105") or the airline's name. */
+export function airlineCode(item: ItineraryItem): string | null {
+  if (item.category !== 'travel' || item.subtype !== 'flight') return null;
+  const number = (item.details.flightNumber ?? '').toUpperCase().replace(/\s+/g, '');
+  const fromNumber = number.match(/^([A-Z][A-Z0-9]|[0-9][A-Z])\d{1,4}[A-Z]?$/);
+  if (fromNumber) return fromNumber[1];
+  const name = item.details.airline?.trim().toLowerCase();
+  return (name && BY_NAME[name]) || null;
+}
+
+/** A small airline logo. Falls back to the plane icon if it can't be loaded. */
+export const airlineLogoUrl = (code: string) => `https://www.gstatic.com/flights/airline_logos/70px/${code}.png`;
