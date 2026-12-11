@@ -9,9 +9,10 @@
 import { useRef, useSyncExternalStore } from 'react';
 
 import { DEMO_ITEMS, DEMO_TRIPS, DEMO_USERS } from './demo-data';
+import { tripDates } from './item-types';
 import { canCreateTrip } from './plans';
 import { isSupabaseConfigured } from './supabase';
-import type { ItemDetails, ItineraryItem, PlanId, Trip, User, Visibility } from './types';
+import type { ItineraryItem, PlanId, Trip, User, Visibility } from './types';
 
 export type State = {
   users: User[];
@@ -23,11 +24,18 @@ export type State = {
   authReady: boolean;
 };
 
-const STORAGE_KEY = 'getmethere-demo-v1';
+const STORAGE_KEY = 'getmethere-demo-v2';
+
+/** Sets a trip's start and end date from its items (the database does this with a trigger). */
+function withDates(trip: Trip, items: ItineraryItem[]): Trip {
+  const { start, end } = tripDates(items.filter((i) => i.tripId === trip.id));
+  return { ...trip, startDate: start, endDate: end };
+}
 
 function initialState(): State {
   if (isSupabaseConfigured) return { users: [], trips: [], items: [], currentUserId: null, likedTripIds: [], authReady: false };
-  return { users: DEMO_USERS, trips: DEMO_TRIPS, items: DEMO_ITEMS, currentUserId: null, likedTripIds: [], authReady: true };
+  const trips = DEMO_TRIPS.map((t) => withDates(t, DEMO_ITEMS));
+  return { users: DEMO_USERS, trips, items: DEMO_ITEMS, currentUserId: null, likedTripIds: [], authReady: true };
 }
 
 function load(): State {
@@ -144,26 +152,18 @@ function requireUser(): User {
   return user;
 }
 
-export function createTrip(input: {
-  title: string;
-  destination: string;
-  startDate: string;
-  endDate: string;
-  visibility: Visibility;
-  coverEmoji?: string;
-}): Trip {
+export function createTrip(input: { title: string; visibility: Visibility; coverEmoji?: string }): Trip {
   const user = requireUser();
   if (!canCreateTrip(user.plan, selectOwnedTripCount(state))) throw new PlanLimitError();
   const trip: Trip = {
     id: newId('t'),
     ownerId: user.id,
     title: input.title.trim(),
-    destination: input.destination.trim(),
-    startDate: input.startDate,
-    endDate: input.endDate,
     coverEmoji: input.coverEmoji ?? '✈️',
     visibility: input.visibility,
     memberIds: [],
+    startDate: null,
+    endDate: null,
     likes: 0,
     copies: 0,
     createdAt: new Date().toISOString(),
@@ -172,7 +172,7 @@ export function createTrip(input: {
   return trip;
 }
 
-export function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'destination' | 'visibility' | 'startDate' | 'endDate'>>) {
+export function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji'>>) {
   setState({ ...state, trips: state.trips.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
 }
 
@@ -247,15 +247,29 @@ export function removeMember(tripId: string, userId: string) {
 
 // ---------- Itinerary ----------
 
-export function addItem(tripId: string, day: string, title: string, details: ItemDetails): ItineraryItem {
+export type NewItem = Omit<ItineraryItem, 'id' | 'tripId' | 'createdBy'>;
+
+function setItems(items: ItineraryItem[], tripId: string) {
+  setState({ ...state, items, trips: state.trips.map((t) => (t.id === tripId ? withDates(t, items) : t)) });
+}
+
+export function addItem(tripId: string, input: NewItem): ItineraryItem {
   const user = requireUser();
-  const item: ItineraryItem = { id: newId('i'), tripId, day, title: title.trim(), details, createdBy: user.id };
-  setState({ ...state, items: [...state.items, item] });
+  const item: ItineraryItem = { ...input, id: newId('i'), tripId, title: input.title.trim(), createdBy: user.id };
+  setItems([...state.items, item], tripId);
   return item;
 }
 
+export function updateItem(id: string, input: NewItem) {
+  const existing = state.items.find((i) => i.id === id);
+  if (!existing) return;
+  setItems(state.items.map((i) => (i.id === id ? { ...i, ...input, title: input.title.trim() } : i)), existing.tripId);
+}
+
 export function deleteItem(id: string) {
-  setState({ ...state, items: state.items.filter((i) => i.id !== id) });
+  const existing = state.items.find((i) => i.id === id);
+  if (!existing) return;
+  setItems(state.items.filter((i) => i.id !== id), existing.tripId);
 }
 
 // ---------- Cache writers (Supabase mode) ----------

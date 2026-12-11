@@ -21,7 +21,7 @@ export function TripCard({ trip, footer }: { trip: Trip; footer?: React.ReactNod
               {trip.title}
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              {trip.destination} · {formatRange(trip.startDate, trip.endDate)}
+              {trip.startDate && trip.endDate ? formatRange(trip.startDate, trip.endDate) : 'Dates not set yet'}
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               by {owner?.name ?? 'someone'} · {trip.likes} likes · {trip.copies} copies

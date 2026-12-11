@@ -1,0 +1,46 @@
+import { StyleSheet, View } from 'react-native';
+
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+import { ThemedText } from './themed-text';
+
+/** Date (YYYY-MM-DD) or time (HH:MM) input using the browser's own pickers. */
+export function DateField({
+  label,
+  value,
+  onChange,
+  mode = 'date',
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  mode?: 'date' | 'time';
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.field}>
+      <ThemedText type="smallBold">{label}</ThemedText>
+      <input
+        type={mode}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={label}
+        style={{
+          border: `1px solid ${theme.backgroundSelected}`,
+          borderRadius: Spacing.two,
+          padding: `${Spacing.two}px ${Spacing.three}px`,
+          fontSize: 16,
+          fontFamily: 'inherit',
+          color: theme.text,
+          backgroundColor: theme.background,
+          colorScheme: theme.background === '#000000' ? 'dark' : 'light',
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { gap: Spacing.one, flexGrow: 1, minWidth: 150 },
+});

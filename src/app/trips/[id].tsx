@@ -2,14 +2,15 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { AddItemForm } from '@/components/add-item-form';
-import { ItemRow, itemTime } from '@/components/item-row';
+import { ItemForm } from '@/components/item-form';
+import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { daysBetween, daysUntil, formatDay, formatRange } from '@/lib/dates';
 import { useLoad } from '@/hooks/use-load';
 import {
+  addItem,
   copyTrip,
   deleteItem,
   deleteTrip,
@@ -17,10 +18,12 @@ import {
   loadTrip,
   PlanLimitError,
   removeMember,
+  updateItem,
   updateTrip,
 } from '@/lib/api';
+import { itemTime, tripPlaces } from '@/lib/item-types';
 import { canEditTrip, selectAuthReady, selectCurrentUser, selectItems, selectTrip, useStore } from '@/lib/store';
-import type { Trip, User, Visibility } from '@/lib/types';
+import type { ItineraryItem, Trip, User, Visibility } from '@/lib/types';
 
 const VISIBILITY: { value: Visibility; label: string }[] = [
   { value: 'private', label: 'Private' },
@@ -35,6 +38,7 @@ export default function TripScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   // Reload when the signed-in user changes: a private trip only becomes visible once its planner is signed in.
   const { loading } = useLoad(() => loadTrip(id), `${id}:${authReady}:${user?.id ?? ''}`);
 
@@ -51,8 +55,31 @@ export default function TripScreen() {
 
   const editable = canEditTrip(trip, user?.id ?? null);
   const isOwner = user?.id === trip.ownerId;
-  const days = daysBetween(trip.startDate, trip.endDate);
-  const countdown = daysUntil(trip.startDate);
+  const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
+  const countdown = trip.startDate ? daysUntil(trip.startDate) : null;
+  const places = tripPlaces(items);
+  const ideas = items.filter((i) => !i.day);
+  const byTime = (a: ItineraryItem, b: ItineraryItem) => itemTime(a).localeCompare(itemTime(b));
+
+  const renderItem = (item: ItineraryItem) =>
+    editingId === item.id ? (
+      <ItemForm
+        key={item.id}
+        initial={item}
+        onCancel={() => setEditingId(null)}
+        onSave={async (input) => {
+          await updateItem(trip.id, item.id, input);
+          setEditingId(null);
+        }}
+      />
+    ) : (
+      <ItemRow
+        key={item.id}
+        item={item}
+        onEdit={editable ? () => setEditingId(item.id) : undefined}
+        onDelete={editable ? () => run(() => deleteItem(trip.id, item.id)) : undefined}
+      />
+    );
 
   const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
 
@@ -73,13 +100,49 @@ export default function TripScreen() {
         <ThemedText style={{ fontSize: 48, lineHeight: 56 }}>{trip.coverEmoji}</ThemedText>
         <ThemedText type="subtitle">{trip.title}</ThemedText>
         <ThemedText themeColor="textSecondary">
-          {trip.destination} · {formatRange(trip.startDate, trip.endDate)}
-          {countdown !== null ? ` · ${countdown === 0 ? 'Leaving today!' : `${countdown} days to go`}` : ''}
+          {[
+            places.slice(0, 4).join(', ') + (places.length > 4 ? ` and ${places.length - 4} more` : ''),
+            trip.startDate && trip.endDate ? formatRange(trip.startDate, trip.endDate) : '',
+            countdown !== null ? (countdown === 0 ? 'Leaving today!' : `${countdown} days to go`) : '',
+          ]
+            .filter(Boolean)
+            .join(' · ') || (editable ? 'Start adding flights, stays and things to do below.' : 'Nothing planned yet.')}
         </ThemedText>
       </View>
 
       {!editable && <Button label="Copy to my trips" onPress={onCopy} />}
       <ErrorText message={error} />
+
+
+      <View style={{ gap: Spacing.three }}>
+        {days.map((day, index) => {
+          const dayItems = items.filter((i) => i.day === day).sort(byTime);
+          return (
+            <Card key={day}>
+              <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                Day {index + 1} · {formatDay(day)}
+              </ThemedText>
+              {dayItems.length === 0 ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Nothing planned yet.
+                </ThemedText>
+              ) : (
+                dayItems.map(renderItem)
+              )}
+            </Card>
+          );
+        })}
+        {ideas.length > 0 && (
+          <Card>
+            <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+              Ideas · not scheduled yet
+            </ThemedText>
+            {ideas.map(renderItem)}
+          </Card>
+        )}
+      </View>
+
+      {editable && <ItemForm defaultDay={trip.endDate} onSave={(input) => addItem(trip.id, input)} />}
 
       {isOwner && (
         <Card>
@@ -98,30 +161,6 @@ export default function TripScreen() {
       )}
 
       {editable && <Members trip={trip} isOwner={isOwner} />}
-
-      <View style={{ gap: Spacing.three }}>
-        {days.map((day, index) => {
-          const dayItems = items.filter((i) => i.day === day).sort((a, b) => itemTime(a).localeCompare(itemTime(b)));
-          return (
-            <Card key={day}>
-              <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-                Day {index + 1} · {formatDay(day)}
-              </ThemedText>
-              {dayItems.length === 0 ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  Nothing planned yet.
-                </ThemedText>
-              ) : (
-                dayItems.map((item) => (
-                  <ItemRow key={item.id} item={item} onDelete={editable ? () => run(() => deleteItem(item.id)) : undefined} />
-                ))
-              )}
-            </Card>
-          );
-        })}
-      </View>
-
-      {editable && <AddItemForm tripId={trip.id} days={days} />}
 
       {isOwner && (
         <Button

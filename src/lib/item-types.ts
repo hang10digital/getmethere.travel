@@ -1,0 +1,86 @@
+import type { Category, ItineraryItem } from './types';
+
+export type Subtype = { value: string; label: string; icon: string };
+
+export const CATEGORIES: { value: Category; label: string; icon: string; subtypes: Subtype[] }[] = [
+  {
+    value: 'travel',
+    label: 'Travel',
+    icon: '✈️',
+    subtypes: [
+      { value: 'flight', label: 'Flight', icon: '✈️' },
+      { value: 'train', label: 'Train', icon: '🚆' },
+      { value: 'bus', label: 'Bus', icon: '🚌' },
+      { value: 'car', label: 'Drive', icon: '🚗' },
+      { value: 'ferry', label: 'Ferry', icon: '⛴️' },
+      { value: 'other', label: 'Other', icon: '🧭' },
+    ],
+  },
+  {
+    value: 'stay',
+    label: 'Stay',
+    icon: '🏨',
+    subtypes: [
+      { value: 'hotel', label: 'Hotel', icon: '🏨' },
+      { value: 'hostel', label: 'Hostel', icon: '🛏️' },
+      { value: 'rental', label: 'Airbnb / rental', icon: '🏠' },
+      { value: 'camping', label: 'Camping', icon: '⛺' },
+      { value: 'other', label: 'Other', icon: '🛌' },
+    ],
+  },
+  {
+    value: 'activity',
+    label: 'Activity',
+    icon: '📍',
+    subtypes: [
+      { value: 'hike', label: 'Hike', icon: '🥾' },
+      { value: 'tour', label: 'Tour', icon: '🗺️' },
+      { value: 'food', label: 'Food & drink', icon: '🍽️' },
+      { value: 'beach', label: 'Beach', icon: '🏖️' },
+      { value: 'museum', label: 'Museum', icon: '🏛️' },
+      { value: 'nightlife', label: 'Nightlife', icon: '🎶' },
+      { value: 'other', label: 'Other', icon: '🎟️' },
+    ],
+  },
+  {
+    value: 'other',
+    label: 'Other',
+    icon: '📌',
+    subtypes: [
+      { value: 'car-rental', label: 'Car rental', icon: '🚙' },
+      { value: 'insurance', label: 'Insurance', icon: '🛡️' },
+      { value: 'reservation', label: 'Reservation', icon: '🎫' },
+      { value: 'note', label: 'Note', icon: '📝' },
+      { value: 'other', label: 'Other', icon: '📌' },
+    ],
+  },
+];
+
+export function categoryOf(category: Category) {
+  return CATEGORIES.find((c) => c.value === category) ?? CATEGORIES[3];
+}
+
+export function subtypeOf(category: Category, subtype: string): Subtype {
+  const c = categoryOf(category);
+  return c.subtypes.find((s) => s.value === subtype) ?? c.subtypes[c.subtypes.length - 1];
+}
+
+/** Sort key so items within a day appear in time order; untimed items go last. */
+export const itemTime = (item: Pick<ItineraryItem, 'time'>) => item.time ?? '99:99';
+
+/** The trip's first and last day, from its items. */
+export function tripDates(items: ItineraryItem[]): { start: string | null; end: string | null } {
+  const days = items.flatMap((i) => [i.day, i.details.endDay]).filter((d): d is string => !!d).sort();
+  return { start: days[0] ?? null, end: days[days.length - 1] ?? null };
+}
+
+/** Places the trip visits, in itinerary order, from travel destinations and item locations. */
+export function tripPlaces(items: ItineraryItem[]): string[] {
+  const ordered = [...items].sort((a, b) => `${a.day ?? '9999'}${itemTime(a)}`.localeCompare(`${b.day ?? '9999'}${itemTime(b)}`));
+  const places: string[] = [];
+  for (const i of ordered) {
+    const place = i.category === 'travel' ? i.details.to : i.details.location;
+    if (place && !places.includes(place.trim())) places.push(place.trim());
+  }
+  return places;
+}
