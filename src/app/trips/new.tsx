@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { isIsoDate } from '@/lib/dates';
-import { createTrip, PlanLimitError, selectCurrentUser, useStore } from '@/lib/store';
+import { createTrip, PlanLimitError } from '@/lib/api';
+import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 import type { Visibility } from '@/lib/types';
 
 const EMOJIS = ['✈️', '🏝️', '🏔️', '🗺️', '🏙️', '🚗', '🎒', '🌋'];
@@ -16,6 +17,7 @@ const VISIBILITY: { value: Visibility; label: string }[] = [
 
 export default function NewTripScreen() {
   const user = useStore(selectCurrentUser);
+  const authReady = useStore(selectAuthReady);
   const [title, setTitle] = useState('');
   const [destination, setDestination] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -24,14 +26,15 @@ export default function NewTripScreen() {
   const [visibility, setVisibility] = useState<Visibility>('private');
   const [error, setError] = useState<string | null>(null);
 
+  if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
 
-  const submit = () => {
+  const submit = async () => {
     if (!title.trim() || !destination.trim()) return setError('Give the trip a name and a destination.');
     if (!isIsoDate(startDate) || !isIsoDate(endDate)) return setError('Dates must look like 2027-04-02.');
     if (endDate < startDate) return setError('The trip has to end on or after the day it starts.');
     try {
-      const trip = createTrip({ title, destination, startDate, endDate, visibility, coverEmoji: emoji });
+      const trip = await createTrip({ title, destination, startDate, endDate, visibility, coverEmoji: emoji });
       router.replace(`/trips/${trip.id}`);
     } catch (e) {
       if (e instanceof PlanLimitError) router.replace('/pricing');

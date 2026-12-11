@@ -1,33 +1,41 @@
 /**
- * Demo data store. Runs entirely in the browser so the site works before Supabase is connected.
- * The function names here mirror what the Supabase-backed version will expose
- * (see supabase/migrations for the matching tables), so screens won't need to change.
+ * Client-side store. Screens read from it with `useStore`.
+ *
+ * - Demo mode (no Supabase keys): this store is the whole backend, seeded with sample trips and
+ *   saved in the browser. The mutation functions below are the demo backend.
+ * - Supabase mode: this store is only a cache. `src/lib/api.ts` talks to Supabase and writes the
+ *   results in here with the `cache*` functions. Screens should call `api`, not the mutations below.
  */
 import { useRef, useSyncExternalStore } from 'react';
 
 import { DEMO_ITEMS, DEMO_TRIPS, DEMO_USERS } from './demo-data';
 import { canCreateTrip } from './plans';
+import { isSupabaseConfigured } from './supabase';
 import type { ItemDetails, ItineraryItem, PlanId, Trip, User, Visibility } from './types';
 
-type State = {
+export type State = {
   users: User[];
   trips: Trip[];
   items: ItineraryItem[];
   currentUserId: string | null;
   likedTripIds: string[];
+  /** False until we know whether someone is signed in (Supabase mode loads the session async). */
+  authReady: boolean;
 };
 
 const STORAGE_KEY = 'getmethere-demo-v1';
 
 function initialState(): State {
-  return { users: DEMO_USERS, trips: DEMO_TRIPS, items: DEMO_ITEMS, currentUserId: null, likedTripIds: [] };
+  if (isSupabaseConfigured) return { users: [], trips: [], items: [], currentUserId: null, likedTripIds: [], authReady: false };
+  return { users: DEMO_USERS, trips: DEMO_TRIPS, items: DEMO_ITEMS, currentUserId: null, likedTripIds: [], authReady: true };
 }
 
 function load(): State {
+  if (isSupabaseConfigured) return initialState();
   try {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw) as State;
+      if (raw) return { ...(JSON.parse(raw) as State), authReady: true };
     }
   } catch {
     // ignore corrupt storage and start fresh
@@ -41,11 +49,15 @@ const listeners = new Set<() => void>();
 function setState(next: State) {
   state = next;
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (!isSupabaseConfigured && typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // storage full or unavailable; keep in memory
   }
   listeners.forEach((l) => l());
+}
+
+export function getState(): State {
+  return state;
 }
 
 function subscribe(listener: () => void) {
@@ -102,6 +114,7 @@ export function resetDemo() {
 
 // ---------- Selectors ----------
 
+export const selectAuthReady = (s: State) => s.authReady;
 export const selectCurrentUser = (s: State) => s.users.find((u) => u.id === s.currentUserId) ?? null;
 export const selectUser = (id: string) => (s: State) => s.users.find((u) => u.id === id) ?? null;
 export const selectPublicTrips = (s: State) =>
@@ -243,4 +256,53 @@ export function addItem(tripId: string, day: string, title: string, details: Ite
 
 export function deleteItem(id: string) {
   setState({ ...state, items: state.items.filter((i) => i.id !== id) });
+}
+
+// ---------- Cache writers (Supabase mode) ----------
+
+function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
+  const byId = new Map(existing.map((x) => [x.id, x]));
+  incoming.forEach((x) => byId.set(x.id, x));
+  return [...byId.values()];
+}
+
+export function cacheUsers(users: User[]) {
+  setState({ ...state, users: mergeById(state.users, users) });
+}
+
+export function cacheTrips(trips: Trip[]) {
+  setState({ ...state, trips: mergeById(state.trips, trips) });
+}
+
+/** Replaces every cached item of the given trip with `items`. */
+export function cacheTripItems(tripId: string, items: ItineraryItem[]) {
+  setState({ ...state, items: [...state.items.filter((i) => i.tripId !== tripId), ...items] });
+}
+
+export function uncacheTrip(tripId: string) {
+  setState({ ...state, trips: state.trips.filter((t) => t.id !== tripId), items: state.items.filter((i) => i.tripId !== tripId) });
+}
+
+export function uncacheItem(itemId: string) {
+  setState({ ...state, items: state.items.filter((i) => i.id !== itemId) });
+}
+
+export function cacheSession(user: User | null, likedTripIds: string[] = []) {
+  setState({
+    ...state,
+    users: user ? mergeById(state.users, [user]) : state.users,
+    currentUserId: user?.id ?? null,
+    likedTripIds,
+    authReady: true,
+  });
+}
+
+export function cacheLike(tripId: string, liked: boolean) {
+  const was = state.likedTripIds.includes(tripId);
+  if (was === liked) return;
+  setState({
+    ...state,
+    likedTripIds: liked ? [...state.likedTripIds, tripId] : state.likedTripIds.filter((id) => id !== tripId),
+    trips: state.trips.map((t) => (t.id === tripId ? { ...t, likes: t.likes + (liked ? 1 : -1) } : t)),
+  });
 }

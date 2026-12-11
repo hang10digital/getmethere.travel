@@ -6,6 +6,8 @@ import type { ItineraryItem } from '@/lib/types';
 
 import { ThemedText } from './themed-text';
 
+export { itemTime } from '@/lib/item-time';
+
 const ICONS = { flight: '✈️', hotel: '🛏️', transport: '🚆', activity: '📍' } as const;
 
 export function describeItem(item: ItineraryItem): string {
@@ -22,14 +24,6 @@ export function describeItem(item: ItineraryItem): string {
     case 'activity':
       return `${d.place}${d.startsAt ? ` · ${d.startsAt}` : ''}`;
   }
-}
-
-/** Sort key so items within a day appear in time order. */
-export function itemTime(item: ItineraryItem): string {
-  const d = item.details;
-  if (d.kind === 'flight' || d.kind === 'transport') return timeOf(d.departAt);
-  if (d.kind === 'activity') return d.startsAt ?? '99:99';
-  return '15:00'; // hotel check-in
 }
 
 export function ItemRow({ item, onDelete }: { item: ItineraryItem; onDelete?: () => void }) {

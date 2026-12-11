@@ -1,31 +1,65 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { mode, signIn, signUp } from '@/lib/api';
 import { DEMO_USERS } from '@/lib/demo-data';
-import { signIn } from '@/lib/store';
+import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
 export default function SignInScreen() {
+  const user = useStore(selectCurrentUser);
+  const authReady = useStore(selectAuthReady);
+  const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const submit = (n: string, e: string) => {
-    if (!/^\S+@\S+\.\S+$/.test(e.trim())) return setError('Enter a valid email address.');
-    signIn(n, e);
-    router.replace('/trips');
+  if (!authReady) return null;
+  if (user) return <Redirect href="/trips" />;
+
+  const submit = async () => {
+    setError(null);
+    setNotice(null);
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Enter a valid email address.');
+    if (mode === 'supabase' && password.length < 6) return setError('Password must be at least 6 characters.');
+    setBusy(true);
+    try {
+      if (creating) {
+        const result = await signUp(name, email, password);
+        if (result === 'confirm-email') {
+          setNotice('Account created. Check your email to confirm it, then sign in.');
+          setCreating(false);
+          return;
+        }
+      } else {
+        await signIn(email, password);
+      }
+      router.replace('/trips');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <Screen>
-      <ThemedText type="subtitle">Sign in</ThemedText>
+      <ThemedText type="subtitle">{creating ? 'Create your account' : 'Sign in'}</ThemedText>
       <Card>
-        <ThemedText type="small" themeColor="textSecondary">
-          Demo mode: no password or email is sent yet. Apple, Google and magic-link sign-in arrive when Supabase is
-          connected.
-        </ThemedText>
-        <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" />
+        <Row>
+          <Chip label="Sign in" selected={!creating} onPress={() => setCreating(false)} />
+          <Chip label="Create account" selected={creating} onPress={() => setCreating(true)} />
+        </Row>
+        {mode === 'demo' && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Demo mode: any email and password work.
+          </ThemedText>
+        )}
+        {creating && <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" />}
         <Field
           label="Email"
           value={email}
@@ -33,19 +67,43 @@ export default function SignInScreen() {
           placeholder="you@example.com"
           autoCapitalize="none"
           keyboardType="email-address"
-          onSubmitEditing={() => submit(name, email)}
+          autoComplete="email"
+        />
+        <Field
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          placeholder={creating ? 'At least 6 characters' : 'Your password'}
+          secureTextEntry
+          autoComplete={creating ? 'new-password' : 'current-password'}
+          onSubmitEditing={submit}
         />
         <ErrorText message={error} />
-        <Button label="Continue" onPress={() => submit(name, email)} />
+        {notice && <ThemedText type="small">{notice}</ThemedText>}
+        <Button
+          label={busy ? 'Please wait...' : creating ? 'Create account' : 'Sign in'}
+          disabled={busy}
+          onPress={submit}
+        />
       </Card>
-      <Card>
-        <ThemedText type="smallBold">Or try a demo account</ThemedText>
-        <Row>
-          {DEMO_USERS.map((u) => (
-            <Button key={u.id} variant="secondary" label={u.name} onPress={() => submit(u.name, u.email)} />
-          ))}
-        </Row>
-      </Card>
+      {mode === 'demo' && (
+        <Card>
+          <ThemedText type="smallBold">Or try a demo account</ThemedText>
+          <Row>
+            {DEMO_USERS.map((u) => (
+              <Button
+                key={u.id}
+                variant="secondary"
+                label={u.name}
+                onPress={async () => {
+                  await signIn(u.email, '');
+                  router.replace('/trips');
+                }}
+              />
+            ))}
+          </Row>
+        </Card>
+      )}
     </Screen>
   );
 }
