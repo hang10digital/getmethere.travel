@@ -1,56 +1,40 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, thingsHref, useCity } from '@/components/city-ui';
 import { FilterRow, Pill } from '@/components/explore-ui';
 import { CardGrid, Photo, PlaceCard } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
-import { ErrorText, Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
-import { useCities } from '@/hooks/use-cities';
+import { Screen } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDay } from '@/lib/dates';
 import { eventsFor, MONTHS_SHORT, type CityEvent } from '@/lib/city-events';
-import { filterPlaces, INTERESTS, PLACE_SORTS, planningNotes, type PlaceSort, type SampleDay } from '@/lib/discover';
+import { INTERESTS, nightsRange, topMonths } from '@/lib/discover';
 import { MONTH_ORDER } from '@/lib/explore';
-import { subtypeOf } from '@/lib/item-types';
-import { selectUser, useStore } from '@/lib/store';
 
 export default function CityScreen() {
-  const { city: raw } = useLocalSearchParams<{ city: string }>();
-  const key = decodeURIComponent(raw ?? '').toLowerCase();
-  const { cities, loading, error } = useCities();
-  const city = cities.find((c) => c.key === key);
-  const [interest, setInterest] = useState<string>();
-  const [sort, setSort] = useState<PlaceSort>('added');
+  const { city, loading, error } = useCity();
+  const theme = useTheme();
   const [month, setMonth] = useState<number>();
 
   if (!city) {
     return (
       <Screen>
-        <ErrorText message={error} />
-        {!loading && (
-          <View style={{ gap: Spacing.two }}>
-            <ThemedText type="subtitle">Nothing here yet</ThemedText>
-            <ThemedText themeColor="textSecondary">
-              No public trips go here yet.{' '}
-              <Link href="/cities">
-                <ThemedText style={{ color: Accent }}>Explore other cities</ThemedText>
-              </Link>
-            </ThemedText>
-          </View>
-        )}
+        <CityMissing loading={loading} error={error} />
       </Screen>
     );
   }
 
-  const notes = planningNotes(city);
-  const all = [...city.places, ...city.dayTrips];
-  const interests = INTERESTS.filter((i) => all.some((p) => i.subtypes.includes(p.subtype))).map((i) => i.label);
-  const places = filterPlaces(city.places, interest, sort);
-  const dayTrips = filterPlaces(city.dayTrips, interest, sort);
+  const things = city.places.length;
+  const stats = [
+    { icon: '🛏️', value: nightsRange(city.nights), label: 'Typical stay' },
+    { icon: '📅', value: topMonths(city), label: 'When people go' },
+    { icon: '📍', value: `${things} ${things === 1 ? 'thing' : 'things'}`, label: 'To do in the city' },
+    city.dayTrips.length ? { icon: '🚆', value: `${city.dayTrips.length} day ${city.dayTrips.length === 1 ? 'trip' : 'trips'}`, label: `Out of ${city.name}` } : null,
+  ].filter((s): s is { icon: string; value: string; label: string } => !!s?.value);
 
   return (
     <Screen>
@@ -71,94 +55,71 @@ export default function CityScreen() {
         </View>
       </View>
 
-      {notes.length > 0 && (
-        <Section title="How people plan it">
-          <View style={{ gap: Spacing.two }}>
-            {notes.map((n) => (
-              <ThemedText key={n}>· {n}</ThemedText>
-            ))}
-          </View>
-        </Section>
-      )}
+      <CitySection title="How people plan it">
+        <HowPeoplePlan city={city} stats={stats} />
+      </CitySection>
 
-      {city.places.length + city.dayTrips.length > 0 && (
-        <Section title={`Things to do in ${city.name}`} note="Ranked by how many trips include them.">
-          <View style={{ gap: Spacing.three }}>
-            <FilterRow>
-              <Pill label="Everything" selected={!interest} onPress={() => setInterest(undefined)} />
-              {interests.map((i) => (
-                <Pill key={i} label={i} selected={interest === i} onPress={() => setInterest(interest === i ? undefined : i)} />
-              ))}
-            </FilterRow>
-            <View style={styles.sorts}>
-              {PLACE_SORTS.map((o) => (
-                <Pressable key={o.value} onPress={() => setSort(o.value)} hitSlop={6}>
-                  <ThemedText type="small" themeColor={sort === o.value ? 'text' : 'textSecondary'} style={sort === o.value ? { fontWeight: '600' } : undefined}>
-                    {o.label}
-                  </ThemedText>
+      {things > 0 && (
+        <CitySection
+          title={`Things to do in ${city.name}`}
+          note="Ranked by how many trips include them."
+          more={things > PREVIEW ? { href: thingsHref(city), label: `View all ${things}` } : { href: thingsHref(city), label: 'Filter' }}>
+          <FilterRow>
+            {INTERESTS.filter((i) => city.places.some((p) => i.subtypes.includes(p.subtype))).map((i) => (
+              <Link key={i.label} href={{ pathname: '/places/[city]/things-to-do', params: { city: city.key, interest: i.label } }} asChild>
+                <Pressable style={StyleSheet.flatten([styles.chip, { borderColor: theme.backgroundSelected }])}>
+                  <ThemedText type="small">{i.label}</ThemedText>
                 </Pressable>
-              ))}
-            </View>
-          </View>
-          {places.length > 0 && (
-            <CardGrid>
-              {places.map((p) => (
-                <PlaceCard key={p.key} place={p} />
-              ))}
-            </CardGrid>
-          )}
-          {places.length === 0 && dayTrips.length === 0 && (
-            <ThemedText themeColor="textSecondary">Nothing like that in {city.name} trips yet.</ThemedText>
-          )}
-        </Section>
-      )}
-
-      {dayTrips.length > 0 && (
-        <Section title={`Day trips from ${city.name}`}>
+              </Link>
+            ))}
+          </FilterRow>
           <CardGrid>
-            {dayTrips.map((p) => (
+            {city.places.slice(0, PREVIEW).map((p) => (
               <PlaceCard key={p.key} place={p} />
             ))}
           </CardGrid>
-        </Section>
+        </CitySection>
+      )}
+
+      {city.dayTrips.length > 0 && (
+        <CitySection
+          title={`Day trips from ${city.name}`}
+          more={{ href: dayTripsHref(city), label: city.dayTrips.length > 3 ? `View all ${city.dayTrips.length}` : 'More detail' }}>
+          <CardGrid>
+            {city.dayTrips.slice(0, 3).map((p) => (
+              <PlaceCard key={p.key} place={p} />
+            ))}
+          </CardGrid>
+        </CitySection>
       )}
 
       <WhenSection city={city.key} name={city.name} month={month} onMonth={setMonth} />
 
       {city.sampleDays.length > 0 && (
-        <Section title="Sample days" note="Real days from travellers' itineraries.">
-          <View style={{ gap: Spacing.three }}>
+        <CitySection
+          title="Sample days"
+          note="Real days from travellers' itineraries. Open one to see it hour by hour."
+          more={city.days.length > city.sampleDays.length ? { href: daysHref(city), label: `View all ${city.days.length}` } : undefined}>
+          <CardGrid>
             {city.sampleDays.map((d) => (
-              <DayCard key={`${d.trip.id}-${d.day}`} day={d} />
+              <DayPreview key={d.id} day={d} />
             ))}
-          </View>
-        </Section>
+          </CardGrid>
+        </CitySection>
       )}
 
-      <Section title={`Trips through ${city.name}`} note="Copy any of them and make it yours.">
+      <CitySection title={`Trips through ${city.name}`} note="Copy any of them and make it yours.">
         <TripGrid>
           {city.trips.map((t) => (
             <TripCard key={t.id} trip={t} />
           ))}
         </TripGrid>
-      </Section>
+      </CitySection>
     </Screen>
   );
 }
 
-function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
-  return (
-    <View style={{ gap: Spacing.three, marginTop: Spacing.two }}>
-      <View style={{ gap: Spacing.one }}>
-        <ThemedText type="subtitle" style={styles.sectionTitle}>
-          {title}
-        </ThemedText>
-        {note ? <ThemedText themeColor="textSecondary">{note}</ThemedText> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
+const PREVIEW = 6;
 
 /** Festivals, events and seasons, with a month picker so people can see what's on when they go. */
 function WhenSection({ city, name, month, onMonth }: { city: string; name: string; month?: number; onMonth: (m?: number) => void }) {
@@ -167,7 +128,7 @@ function WhenSection({ city, name, month, onMonth }: { city: string; name: strin
   const events = eventsFor(city, month);
   const monthName = month ? MONTH_ORDER[month - 1] : undefined;
   return (
-    <Section title={monthName ? `Happening in ${monthName}` : 'Festivals and seasons'} note="When are you going?">
+    <CitySection title={monthName ? `Happening in ${monthName}` : 'Festivals and seasons'} note="When are you going?">
       <FilterRow>
         <Pill label="Any time" selected={!month} onPress={() => onMonth(undefined)} />
         {MONTHS_SHORT.map((m, i) => (
@@ -185,7 +146,7 @@ function WhenSection({ city, name, month, onMonth }: { city: string; name: strin
           ))}
         </CardGrid>
       )}
-    </Section>
+    </CitySection>
   );
 }
 
@@ -214,46 +175,11 @@ function EventCard({ event, location }: { event: CityEvent; location: string }) 
   );
 }
 
-function DayCard({ day }: { day: SampleDay }) {
-  const theme = useTheme();
-  const owner = useStore(selectUser(day.trip.ownerId), day.trip.ownerId);
-  return (
-    <View style={[styles.day, { borderColor: theme.backgroundSelected }]}>
-      <View style={{ gap: 2 }}>
-        <ThemedText type="smallBold">{day.title}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {formatDay(day.day)} ·{' '}
-          <Link href={`/trips/${day.trip.id}`}>
-            <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
-              {day.trip.title}
-            </ThemedText>
-          </Link>
-          {owner ? ` by ${owner.name.split(' ')[0]}` : ''}
-        </ThemedText>
-      </View>
-      {day.items.map((i) => (
-        <View key={i.id} style={styles.dayRow}>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.time}>
-            {i.time ?? ''}
-          </ThemedText>
-          <ThemedText type="small" style={{ flexShrink: 1 }}>
-            {subtypeOf(i.category, i.subtype).icon} {i.title}
-          </ThemedText>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
-  sectionTitle: { fontSize: 24, lineHeight: 30 },
-  day: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
-  dayRow: { flexDirection: 'row', gap: Spacing.three },
-  time: { width: 44 },
-  sorts: { flexDirection: 'row', gap: Spacing.three },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
   event: { flex: 1, borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
   eventHead: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
   eventIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

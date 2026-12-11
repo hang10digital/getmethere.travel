@@ -19,7 +19,19 @@ const selectAllItems = (s: State) => s.items;
  * "Save to my trip": pick one of your trips and the place lands in its Ideas (an item with no date),
  * where everyone planning the trip can see it and schedule it later.
  */
-export function SaveToTrip({ place, tip, label = '+ Save to my trip' }: { place: Saveable; tip?: string; label?: string }) {
+export function SaveToTrip({
+  place,
+  tip,
+  places,
+  label = '+ Save to my trip',
+}: {
+  place?: Saveable;
+  tip?: string;
+  /** Save several at once, like every stop of a sample day. */
+  places?: (Saveable & { tip?: string })[];
+  label?: string;
+}) {
+  const list = places ?? (place ? [{ ...place, tip }] : []);
   const user = useStore(selectCurrentUser);
   const myTrips = useStore(selectMyTrips).filter((t) => canEditTrip(t, user?.id ?? null));
   const items = useStore(selectAllItems);
@@ -29,20 +41,23 @@ export function SaveToTrip({ place, tip, label = '+ Save to my trip' }: { place:
   const [error, setError] = useState<string | null>(null);
   useLoad(loadMyTrips, open && user ? user.id : '');
 
-  const has = (tripId: string) => items.some((i) => i.tripId === tripId && slug(i.title) === slug(place.title));
+  const has = (tripId: string) => list.every((p) => items.some((i) => i.tripId === tripId && slug(i.title) === slug(p.title)));
 
   const save = async (tripId: string, title: string) => {
     setBusy(tripId);
     setError(null);
     try {
-      await addItem(tripId, {
-        category: place.category,
-        subtype: place.subtype,
-        title: place.title,
-        day: null,
-        time: null,
-        details: { location: place.location, photoUrl: place.photoUrl, notes: tip },
-      });
+      for (const p of list) {
+        if (items.some((i) => i.tripId === tripId && slug(i.title) === slug(p.title))) continue;
+        await addItem(tripId, {
+          category: p.category,
+          subtype: p.subtype,
+          title: p.title,
+          day: null,
+          time: null,
+          details: { location: p.location, photoUrl: p.photoUrl, notes: p.tip },
+        });
+      }
       setSaved({ id: tripId, title });
       setOpen(false);
     } catch (e) {
