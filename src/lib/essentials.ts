@@ -1,4 +1,5 @@
 import { daysBetween, formatDay } from './dates';
+import { formatDuration, journey, routeLabel, stopsLabel } from './flight-times';
 import type { ItineraryItem } from './types';
 
 /**
@@ -30,9 +31,13 @@ export function itemFacts(item: ItineraryItem, opts: { place?: boolean; booked?:
   const d = item.details;
   const facts: string[] = [];
   if (item.category === 'travel') {
+    const j = journey(item);
     const flight = [d.airline, d.flightNumber].filter(Boolean).join(' ');
     if (flight) facts.push(flight);
-    if (place && (d.from || d.to)) facts.push([d.from, d.to].filter(Boolean).join(' → '));
+    // Flights read by airport code ("SAN → MUC"), other travel by place.
+    if (place && (d.from || d.to)) facts.push(item.subtype === 'flight' && j ? routeLabel(j) : [d.from, d.to].filter(Boolean).join(' → '));
+    if (j?.minutes) facts.push(formatDuration(j.minutes));
+    if (j && j.layovers.length) facts.push(stopsLabel(j));
     if (d.endDay && d.endDay !== item.day) facts.push(`arrives ${formatDay(d.endDay)}`);
   } else if (item.category === 'stay') {
     const n = stayNights(item);

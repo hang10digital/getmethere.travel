@@ -6,10 +6,12 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-
 import { Accent, AccentTint, coverGradient, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { itemFacts, itemWhen, type SpanMarker } from '@/lib/essentials';
+import { journey, routeLabel } from '@/lib/flight-times';
 import { subtypeOf } from '@/lib/item-types';
 import { useItemPhoto } from '@/lib/place-photos';
 import type { ItineraryItem } from '@/lib/types';
 
+import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon } from './item-icon';
 import { ThemedText } from './themed-text';
 
@@ -182,6 +184,31 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
   const theme = useTheme();
   const sub = subtypeOf(item.category, item.subtype);
   const d = item.details;
+  const j = item.subtype === 'flight' ? journey(item) : null;
+  if (j) {
+    const numbers = j.segments.map((s) => [j.segments.length > 1 ? '' : s.airline, s.flightNumber].filter(Boolean).join(' ')).filter(Boolean);
+    return (
+      <Pressable
+        onPress={onPress}
+        style={[styles.strip, styles.flightStrip, { borderColor: theme.backgroundSelected }]}
+        accessibilityRole="button">
+        <View style={styles.flightHead}>
+          <ItemIcon item={item} size={14} />
+          <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel} numberOfLines={1}>
+            {['Flight', numbers.join(' + ')].filter(Boolean).join(' · ')}
+          </ThemedText>
+          <View style={{ flex: 1 }} />
+          {d.confirmation ? (
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+              ✓ Booked
+            </ThemedText>
+          ) : null}
+        </View>
+        <FlightRoute j={j} />
+        <FlightNote j={j} />
+      </Pressable>
+    );
+  }
   return (
     <Pressable onPress={onPress} style={[styles.strip, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
       <View style={styles.stripIcon}>
@@ -222,14 +249,18 @@ function markerText(marker: SpanMarker): [string, string] {
   const { item } = marker;
   const d = item.details;
   const at = d.endTime ? ` ${d.endTime}` : '';
-  const route = [d.from, d.to].filter(Boolean).join(' → ');
+  const j = item.subtype === 'flight' ? journey(item) : null;
+  const route = j ? routeLabel(j) : [d.from, d.to].filter(Boolean).join(' → ');
   switch (marker.kind) {
     case 'night':
       return [`🌙 Night ${marker.night} of ${marker.total}`, [item.title, d.location].filter(Boolean).join(' · ')];
     case 'checkout':
       return [`🧳 Check out${at}`, [item.title, d.location].filter(Boolean).join(' · ')];
-    case 'arrive':
-      return [`${item.subtype === 'flight' ? '🛬' : '📍'} Arrives${at}`, [route || item.title, [d.airline, d.flightNumber].filter(Boolean).join(' ')].filter(Boolean).join(' · ')];
+    case 'arrive': {
+      const lastLeg = j ? j.segments[j.segments.length - 1] : null;
+      const flight = lastLeg ? [lastLeg.airline, lastLeg.flightNumber] : [d.airline, d.flightNumber];
+      return [`${item.subtype === 'flight' ? '🛬' : '📍'} Arrives${at}`, [route || item.title, flight.filter(Boolean).join(' ')].filter(Boolean).join(' · ')];
+    }
     case 'continues':
       return [`↻ Day ${marker.dayNo} of ${marker.total}`, [item.title, d.location].filter(Boolean).join(' · ')];
     case 'ends':
@@ -291,6 +322,8 @@ const styles = StyleSheet.create({
   tileTitle: { color: '#ffffff', fontSize: 20, lineHeight: 25, fontWeight: '800' },
   tilePlace: { color: '#ffffff', fontSize: 13, opacity: 0.9 },
   strip: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.three },
+  flightStrip: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two, borderStyle: 'solid' },
+  flightHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   stripIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: AccentTint, alignItems: 'center', justifyContent: 'center' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheetWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },

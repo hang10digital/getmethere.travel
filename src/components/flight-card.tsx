@@ -1,0 +1,258 @@
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { Accent } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { formatDay } from '@/lib/dates';
+import {
+  airportLabel,
+  clockChangeLabel,
+  dayShiftLabel,
+  formatDuration,
+  type Journey,
+  stopsLabel,
+} from '@/lib/flight-times';
+
+import { ThemedText } from './themed-text';
+
+/**
+ * A flight at a glance, like a boarding pass:
+ *
+ *   17:35          11h 10m          13:45 +1
+ *   SAN  ●━━━━━━━━━━━✈━━━━━━━━━━━●  MUC
+ *   San Diego      Nonstop          Munich
+ *
+ * Layovers show as dots on the line, placed by when they happen.
+ */
+export function FlightRoute({ j, size = 'regular' }: { j: Journey; size?: 'regular' | 'small' }) {
+  const theme = useTheme();
+  const first = j.segments[0];
+  const last = j.segments[j.segments.length - 1];
+  const { width } = useWindowDimensions();
+  const small = size === 'small' || width < 480;
+  const shift = dayShiftLabel(j.dayShift);
+  const total = first.departs !== null && last.arrives !== null ? last.arrives - first.departs : null;
+  const stops = j.layovers.map((l, n) => {
+    const at = j.segments[n].arrives;
+    return total && at !== null && first.departs !== null ? (at - first.departs) / total : (n + 1) / (j.layovers.length + 1);
+  });
+  const timeStyle = [styles.time, small && styles.timeSmall];
+  const codeStyle = [styles.code, small && styles.codeSmall];
+  return (
+    <View style={styles.route} accessible accessibilityLabel={routeA11y(j)}>
+      <View style={styles.end}>
+        <ThemedText style={timeStyle}>{first.time ?? '--:--'}</ThemedText>
+        <ThemedText style={codeStyle}>{first.fromAirport?.code ?? abbreviate(first.from)}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.city}>
+          {first.fromAirport?.city ?? first.from}
+        </ThemedText>
+      </View>
+
+      <View style={styles.middle}>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.duration}>
+          {formatDuration(j.minutes) || ' '}
+        </ThemedText>
+        <View style={styles.lineWrap}>
+          <View style={[styles.dot, { borderColor: Accent }]} />
+          <View style={[styles.line, { backgroundColor: theme.backgroundSelected }]}>
+            {stops.map((p, n) => (
+              <View key={n} style={[styles.stop, { left: `${Math.min(92, Math.max(8, p * 100))}%`, backgroundColor: theme.background, borderColor: theme.textSecondary }]} />
+            ))}
+          </View>
+          <ThemedText style={[styles.plane, { color: Accent, backgroundColor: theme.background }]}>✈</ThemedText>
+          <View style={[styles.dot, { borderColor: Accent, backgroundColor: Accent }]} />
+        </View>
+        <ThemedText type="small" themeColor={j.layovers.length ? 'text' : 'textSecondary'} numberOfLines={1} style={styles.stopsText}>
+          {stopsLabel(j)}
+        </ThemedText>
+      </View>
+
+      <View style={[styles.end, styles.endRight]}>
+        <View style={styles.arrivalTime}>
+          <ThemedText style={timeStyle}>{last.endTime ?? '--:--'}</ThemedText>
+          {shift ? <ThemedText style={[styles.shift, { color: Accent }]}>{shift}</ThemedText> : null}
+        </View>
+        <ThemedText style={codeStyle}>{last.toAirport?.code ?? abbreviate(last.to)}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.city, { textAlign: 'right' }]}>
+          {last.toAirport?.city ?? last.to}
+        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
+/** One quiet line under the route: the day change and the time zone, e.g. "Lands Thu, Sep 23 · Munich is 9 hours ahead". */
+export function FlightNote({ j }: { j: Journey }) {
+  const last = j.segments[j.segments.length - 1];
+  const parts = [
+    j.dayShift && last.endDay ? `Lands ${formatDay(last.endDay)}` : '',
+    clockChangeLabel(j),
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  return (
+    <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+      🕒 {parts.join(' · ')}
+    </ThemedText>
+  );
+}
+
+/**
+ * Every flight of the journey top to bottom, for the open card:
+ *
+ *   ● 17:35  SAN  San Diego International      Wed, Sep 22
+ *   │        Lufthansa LH467 · 11h 10m
+ *   ● 13:45  MUC  Munich Airport               Thu, Sep 23  +1
+ *   ┆        Layover 1h 45m in Munich
+ */
+export function FlightTimeline({ j }: { j: Journey }) {
+  const theme = useTheme();
+  const rows: React.ReactNode[] = [];
+  j.segments.forEach((s, n) => {
+    const flight = [s.airline, s.flightNumber].filter(Boolean).join(' ');
+    rows.push(
+      <Stop key={`d${n}`} time={s.time} code={s.fromAirport?.code} place={s.fromAirport ? airportLabel(s.fromAirport) : s.from} day={s.day} first={n === 0} />,
+      <View key={`f${n}`} style={styles.legRow}>
+        <View style={styles.rail}>
+          <View style={[styles.railLine, { backgroundColor: Accent }]} />
+        </View>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.legText}>
+          ✈ {[flight, formatDuration(s.minutes)].filter(Boolean).join(' · ') || 'Flight'}
+        </ThemedText>
+      </View>,
+      <Stop
+        key={`a${n}`}
+        time={s.endTime}
+        code={s.toAirport?.code}
+        place={s.toAirport ? airportLabel(s.toAirport) : s.to}
+        day={s.endDay}
+        shift={s.dayShift}
+        last={n === j.segments.length - 1}
+      />,
+    );
+    const lay = j.layovers[n];
+    if (lay) {
+      rows.push(
+        <View key={`l${n}`} style={styles.legRow}>
+          <View style={styles.rail}>
+            <View style={[styles.railDashed, { borderColor: theme.textSecondary }]} />
+          </View>
+          <View style={[styles.layover, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText type="small">
+              ⏱ {lay.minutes !== null ? `${formatDuration(lay.minutes)} layover` : 'Layover'} in {lay.at?.city ?? lay.place}
+            </ThemedText>
+            {lay.changeAirport ? (
+              <ThemedText type="small" style={{ color: '#C2410C' }}>
+                Change airports: {j.segments[n].toAirport?.code} → {j.segments[n + 1].fromAirport?.code}
+              </ThemedText>
+            ) : null}
+            {lay.minutes !== null && lay.minutes < 60 && !lay.changeAirport ? (
+              <ThemedText type="small" style={{ color: '#C2410C' }}>
+                Tight connection
+              </ThemedText>
+            ) : null}
+          </View>
+        </View>,
+      );
+    }
+  });
+  const totalNote = j.segments.length > 1 && j.minutes !== null ? `Total ${formatDuration(j.minutes)}` : '';
+  const clock = clockChangeLabel(j);
+  return (
+    <View>
+      {rows}
+      {totalNote || clock ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: 6 }}>
+          {[totalNote, clock ? `🕒 ${clock}` : ''].filter(Boolean).join(' · ')}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+function Stop({
+  time,
+  code,
+  place,
+  day,
+  shift = 0,
+  first,
+  last,
+}: {
+  time: string | null;
+  code?: string;
+  place: string;
+  day: string | null;
+  shift?: number;
+  first?: boolean;
+  last?: boolean;
+}) {
+  const theme = useTheme();
+  const filled = last;
+  return (
+    <View style={styles.stopRow}>
+      <View style={styles.rail}>
+        <View style={[styles.railDot, { borderColor: Accent, backgroundColor: filled ? Accent : first ? theme.background : theme.backgroundSelected }]} />
+      </View>
+      <ThemedText style={styles.stopTime}>{time ?? '--:--'}</ThemedText>
+      <View style={{ flex: 1 }}>
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {code ? `${code}  ` : ''}
+          <ThemedText type="small" themeColor="textSecondary">
+            {place}
+          </ThemedText>
+        </ThemedText>
+        {day ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
+            {formatDay(day)}
+            {shift ? <ThemedText type="small" style={{ color: Accent, fontWeight: '700', fontSize: 12 }}>{`  ${dayShiftLabel(shift)}`}</ThemedText> : null}
+          </ThemedText>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** A stand-in code for a place with no known airport: "Tijuana" → "TIJ". */
+const abbreviate = (place: string) => place.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || '—';
+
+function routeA11y(j: Journey): string {
+  const first = j.segments[0];
+  const last = j.segments[j.segments.length - 1];
+  return [
+    `From ${first.fromAirport?.city ?? first.from} at ${first.time ?? 'unknown time'}`,
+    `to ${last.toAirport?.city ?? last.to} at ${last.endTime ?? 'unknown time'}${j.dayShift ? `, ${j.dayShift > 0 ? 'next day' : 'previous day'}` : ''}`,
+    formatDuration(j.minutes),
+    stopsLabel(j),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+const styles = StyleSheet.create({
+  route: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
+  end: { minWidth: 56, maxWidth: 110 },
+  endRight: { alignItems: 'flex-end' },
+  time: { fontSize: 22, lineHeight: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  timeSmall: { fontSize: 18, lineHeight: 23 },
+  code: { fontSize: 14, lineHeight: 18, fontWeight: '700', letterSpacing: 1 },
+  codeSmall: { fontSize: 13 },
+  city: { fontSize: 12, lineHeight: 16 },
+  arrivalTime: { flexDirection: 'row', alignItems: 'flex-start' },
+  shift: { fontSize: 11, lineHeight: 14, fontWeight: '800', marginLeft: 2 },
+  middle: { flex: 1, justifyContent: 'center', alignItems: 'stretch', paddingTop: 2 },
+  duration: { textAlign: 'center', fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  lineWrap: { flexDirection: 'row', alignItems: 'center', height: 18 },
+  line: { flex: 1, height: 2, borderRadius: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4, borderWidth: 2 },
+  stop: { position: 'absolute', top: -3, width: 8, height: 8, marginLeft: -4, borderRadius: 4, borderWidth: 2 },
+  plane: { position: 'absolute', left: '50%', marginLeft: -8, fontSize: 14, lineHeight: 18, width: 16, textAlign: 'center' },
+  stopsText: { textAlign: 'center', fontSize: 12, lineHeight: 16 },
+  stopRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38 },
+  stopTime: { width: 50, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  rail: { width: 14, alignItems: 'center', alignSelf: 'stretch', justifyContent: 'center' },
+  railDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
+  railLine: { width: 2, flex: 1 },
+  railDashed: { width: 0, flex: 1, borderLeftWidth: 2, borderStyle: 'dashed' },
+  legRow: { flexDirection: 'row', gap: 10, minHeight: 30 },
+  legText: { paddingLeft: 60, alignSelf: 'center' },
+  layover: { flex: 1, marginLeft: 60, marginVertical: 4, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+});

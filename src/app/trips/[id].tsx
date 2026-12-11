@@ -2,8 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
-import { ItemForm } from '@/components/item-form';
+import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
 import { CompactRow, ItemSheet, PhotoDay, SpanMarkerRow, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
@@ -31,11 +32,12 @@ import {
 import { type SpanMarker, spanMarkers } from '@/lib/essentials';
 import { itemTime, tripPlaces } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
+import { setItemCost, tripCurrency, useTripBudget } from '@/lib/budget';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { canEditTrip, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import type { Category, ItineraryItem, User } from '@/lib/types';
 
-type Tab = 'itinerary' | 'ideas' | 'settings';
+type Tab = 'itinerary' | 'ideas' | 'budget' | 'settings';
 type Filter = 'all' | Category;
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -89,6 +91,16 @@ export default function TripScreen() {
   // Tickets and files are private to planners: nothing is fetched for anyone else.
   const attachments = useTripAttachments(id, isPlanner);
   const filesFor = (itemId: string) => (isPlanner ? attachments.filter((a) => a.itemId === itemId) : undefined);
+  // Prices are private to planners too.
+  const money = useTripBudget(id, isPlanner);
+  const costFor = (itemId: string) => (isPlanner ? money.costs.find((c) => c.itemId === itemId) : undefined);
+  const currency = tripCurrency(money.budget, money.costs);
+  const saveCost = (itemId: string, cost: CostDraft) => {
+    const had = money.costs.some((c) => c.itemId === itemId);
+    // Leave things alone when there was no price and none was typed (and before budget.sql is run).
+    if (!cost && !had) return Promise.resolve();
+    return setItemCost(id, itemId, cost);
+  };
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -144,9 +156,12 @@ export default function TripScreen() {
       <ItemForm
         key={item.id}
         initial={item}
+        cost={costFor(item.id)}
+        defaultCurrency={currency}
         onCancel={() => setEditingId(null)}
-        onSave={async (input) => {
+        onSave={async (input, cost) => {
           await updateItem(trip.id, item.id, input);
+          await saveCost(item.id, cost);
           setEditingId(null);
         }}
       />
@@ -157,6 +172,7 @@ export default function TripScreen() {
         defaultOpen={opts.open}
         badge={opts.badge}
         attachments={filesFor(item.id)}
+        cost={costFor(item.id)}
         onEdit={editable ? () => setEditingId(item.id) : undefined}
         onDelete={editable ? () => run(() => deleteItem(trip.id, item.id)) : undefined}
       />
@@ -229,7 +245,7 @@ export default function TripScreen() {
   const tabs: { value: Tab; label: string }[] = [
     { value: 'itinerary', label: 'Itinerary' },
     { value: 'ideas', label: ideaCount ? `Ideas (${ideaCount})` : 'Ideas' },
-    ...(editable ? [{ value: 'settings' as Tab, label: 'Trip settings' }] : []),
+    ...(editable ? [{ value: 'budget' as Tab, label: 'Budget' }, { value: 'settings' as Tab, label: 'Trip settings' }] : []),
   ];
 
   return (
@@ -324,6 +340,7 @@ export default function TripScreen() {
             item={openItem}
             defaultOpen
             attachments={filesFor(openItem.id)}
+            cost={costFor(openItem.id)}
             onEdit={
               editable
                 ? () => {
@@ -404,6 +421,19 @@ export default function TripScreen() {
         </View>
       )}
 
+      {tab === 'budget' && editable && (
+        <BudgetView
+          trip={trip}
+          items={items}
+          costs={money.costs}
+          budget={money.budget}
+          planners={people.length}
+          missingTables={money.missingTables}
+          onOpen={(i) => setSheetId(i.id)}
+          onError={setError}
+        />
+      )}
+
       {tab === 'settings' && editable && (
         <>
           <Card>
@@ -466,11 +496,13 @@ export default function TripScreen() {
           <ScrollView style={styles.sheet} contentContainerStyle={{ padding: Spacing.three }}>
             <ItemForm
               defaultDay={tab === 'ideas' ? null : trip.endDate}
+              defaultCurrency={currency}
               onCancel={() => setAdding(false)}
-              onSave={async (input) => {
-                await addItem(trip.id, input);
+              onSave={async (input, cost) => {
+                const newId = await addItem(trip.id, input);
+                if (cost) await saveCost(newId, cost);
                 setAdding(false);
-                setTab(input.day ? 'itinerary' : 'ideas');
+                if (tab !== 'budget') setTab(input.day ? 'itinerary' : 'ideas');
               }}
             />
           </ScrollView>
