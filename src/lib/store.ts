@@ -20,6 +20,8 @@ export type State = {
   items: ItineraryItem[];
   currentUserId: string | null;
   likedTripIds: string[];
+  /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
+  invites?: Record<string, string>;
   /** False until we know whether someone is signed in (Supabase mode loads the session async). */
   authReady: boolean;
 };
@@ -236,6 +238,34 @@ export function inviteMember(tripId: string, email: string): User {
   );
   setState({ ...state, users, trips });
   return member;
+}
+
+/** Demo mode: the trip's invite code, creating one (or a fresh one) if needed. */
+export function inviteCode(tripId: string, reset = false): string {
+  const invites = state.invites ?? {};
+  if (invites[tripId] && !reset) return invites[tripId];
+  const code = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+  setState({ ...state, invites: { ...invites, [tripId]: code } });
+  return code;
+}
+
+export function tripIdForInvite(code: string): string | null {
+  const entry = Object.entries(state.invites ?? {}).find(([, c]) => c === code);
+  return entry ? entry[0] : null;
+}
+
+/** Demo mode: join the trip behind an invite code as a co-planner. */
+export function joinTrip(code: string): string {
+  const user = requireUser();
+  const tripId = tripIdForInvite(code);
+  if (!tripId) throw new Error('This invite link is no longer valid. Ask for a new one.');
+  setState({
+    ...state,
+    trips: state.trips.map((t) =>
+      t.id === tripId && t.ownerId !== user.id && !t.memberIds.includes(user.id) ? { ...t, memberIds: [...t.memberIds, user.id] } : t,
+    ),
+  });
+  return tripId;
 }
 
 export function removeMember(tripId: string, userId: string) {
