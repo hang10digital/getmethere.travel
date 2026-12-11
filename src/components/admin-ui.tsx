@@ -13,10 +13,11 @@ const TABS = [
   { href: '/admin', label: 'Overview' },
   { href: '/admin/users', label: 'Users' },
   { href: '/admin/trips', label: 'Trips' },
+  { href: '/admin/content', label: 'Content' },
   { href: '/admin/activity', label: 'Activity' },
 ] as const;
 
-/** Page title plus the Overview / Users / Trips / Activity switch. */
+/** Page title plus the Overview / Users / Trips / Content / Activity switch. */
 export function AdminNav({ title, intro }: { title: string; intro?: string }) {
   const pathname = usePathname();
   return (

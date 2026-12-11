@@ -31,6 +31,10 @@ const ADMIN_VERBS: Record<string, string> = {
   unfeature_trip: 'unfeatured a trip by',
   delete_trip: 'deleted a trip by',
   delete_user: 'deleted an account',
+  edit_lounge: 'edited the lounge',
+  reset_lounge: 'undid changes to the lounge',
+  edit_place_photo: 'changed the photo of',
+  reset_place_photo: 'reset the photo of',
 };
 
 function group(kind: string): Kind {
@@ -62,7 +66,7 @@ function sentence(e: AdminEvent): { who: string; text: string } {
       const action = e.kind.replace(/^admin:/, '');
       const [admin, ...rest] = (e.detail ?? '').split(': ');
       const note = rest.join(': ');
-      const target = action === 'delete_user' ? note : `${who}${e.trip_title ? ` (${trip})` : ''}${note ? `: ${note}` : ''}`;
+      const target = action === 'delete_user' || !e.user_id ? note : `${who}${e.trip_title ? ` (${trip})` : ''}${note ? `: ${note}` : ''}`;
       return { who: admin || 'An admin', text: `${ADMIN_VERBS[action] ?? action} ${target}` };
     }
   }

@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { Link, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AdminEditButton, isChosenPhoto, PlacePhotoEditor } from '@/components/admin-edit';
 import { cityHref, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
 import { RateBox, ReviewRow } from '@/components/reviews';
@@ -15,7 +16,7 @@ import { useCities } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { deletePlaceRating, loadPlace, ratePlace, rememberPlace, type PlaceToRemember } from '@/lib/api';
-import { cityKeyOf, placeFromTrips, timeLabel, type Place, type Tip } from '@/lib/discover';
+import { cityKeyOf, placeFromTrips, placeKeyOf, timeLabel, type Place, type Tip } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { ratingSummary } from '@/lib/lounges';
 import { usePlaceInfo } from '@/lib/place-info';
@@ -76,6 +77,7 @@ export default function PlaceScreen() {
   }, []);
   const storedPhoto = usePlacePhotoFor(name && category ? { title: name, location: town, category, subtype } : null);
   const info = usePlaceInfo(row === undefined && rowLoad.loading ? '' : name, town, known, saveId);
+  const [editingPhoto, setEditingPhoto] = useState(false);
 
   if (!name) {
     return (
@@ -101,10 +103,12 @@ export default function PlaceScreen() {
   const mine = user ? reviews.find((r) => r.userId === user.id) : undefined;
   const n = place?.trips.length ?? 0;
 
-  // Photos: travellers' own first, then Wikipedia's, then Google's.
+  // Photos: one an admin chose first, then travellers' own, then Wikipedia's, then Google's.
   const photos: { url: string; credit?: string; link?: string }[] = [];
+  const chosen = storedPhoto && isChosenPhoto(storedPhoto.url) ? storedPhoto : null;
+  if (chosen) photos.push(chosen);
   if (place?.photoUrl) photos.push({ url: place.photoUrl });
-  else if (storedPhoto) photos.push(storedPhoto);
+  else if (storedPhoto && !chosen) photos.push(storedPhoto);
   if (info.wiki?.photo && info.wiki.photo !== storedPhoto?.url) photos.push({ url: info.wiki.photo, credit: `Wikipedia: ${info.wiki.title}`, link: info.wiki.link });
   for (const p of g?.photos ?? []) photos.push({ url: p.url, credit: p.author ? `${p.author} on Google Maps` : 'Google Maps', link: p.authorLink });
   const [hero, ...more] = photos;
@@ -115,19 +119,30 @@ export default function PlaceScreen() {
 
   return (
     <Screen>
-      {city ? (
-        <Link href={cityHref(city)}>
-          <ThemedText type="small" themeColor="textSecondary">
-            ← {city.name}
-          </ThemedText>
-        </Link>
-      ) : (
-        <Link href="/cities">
-          <ThemedText type="small" themeColor="textSecondary">
-            ← Explore cities
-          </ThemedText>
-        </Link>
-      )}
+      <View style={styles.top}>
+        {city ? (
+          <Link href={cityHref(city)}>
+            <ThemedText type="small" themeColor="textSecondary">
+              ← {city.name}
+            </ThemedText>
+          </Link>
+        ) : (
+          <Link href="/cities">
+            <ThemedText type="small" themeColor="textSecondary">
+              ← Explore cities
+            </ThemedText>
+          </Link>
+        )}
+        {toRemember ? <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} /> : null}
+      </View>
+      {editingPhoto && toRemember ? (
+        <PlacePhotoEditor
+          place={toRemember}
+          current={storedPhoto ?? hero}
+          cardKey={placeKeyOf(name, town)}
+          onClose={() => setEditingPhoto(false)}
+        />
+      ) : null}
 
       <View>
         <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} />
@@ -326,6 +341,7 @@ function TipRow({ tip }: { tip: Tip }) {
 }
 
 const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
   heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800' },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },

@@ -1,0 +1,336 @@
+import { Image } from 'expo-image';
+import { useState, type ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { useIsAdmin } from '@/lib/admin';
+import { adminSetPlacePhoto, type PlaceToRemember } from '@/lib/api';
+import { AIRPORTS, BUILT_IN_LOUNGES, loungeDetails, newLoungeId, type Lounge, type LoungeEdit } from '@/lib/lounges';
+import { contentEdits, pickSitePhoto, resetContent, saveContent } from '@/lib/site-content';
+import { selectCurrentUser, useStore } from '@/lib/store';
+import { NETWORK_NAMES, type Network } from '@/lib/wallet';
+
+import { ThemedText } from './themed-text';
+import { Button, Chip, ErrorText, Field, Row } from './ui';
+
+/** Whether the signed-in person is a site admin (false while checking). */
+export function useAdmin() {
+  const user = useStore(selectCurrentUser);
+  return useIsAdmin(user?.id) === true;
+}
+
+/** A small "Edit" pill for public pages. Renders nothing for anyone who isn't an admin. */
+export function AdminEditButton({ label = 'Edit', onPress }: { label?: string; onPress: () => void }) {
+  const admin = useAdmin();
+  const theme = useTheme();
+  if (!admin) return null;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      hitSlop={6}
+      style={[styles.editPill, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+      <ThemedText type="small" style={{ fontWeight: '600' }}>
+        ✎ {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+/** A panel that slides over the page: on the right on desktop, full width on phones. */
+export function EditSheet({ title, note, onClose, children }: { title: string; note?: string; onClose: () => void; children: ReactNode }) {
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= 760;
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <View style={[styles.backdrop, wide ? styles.backdropWide : null]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <View style={[styles.sheet, { backgroundColor: theme.background }, wide ? styles.sheetWide : styles.sheetPhone]}>
+          <View style={styles.sheetHead}>
+            <View style={{ flex: 1 }}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>
+                ADMIN
+              </ThemedText>
+              <ThemedText type="smallBold" style={{ fontSize: 18 }}>
+                {title}
+              </ThemedText>
+            </View>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close">
+              <ThemedText style={{ fontSize: 22 }} themeColor="textSecondary">
+                ×
+              </ThemedText>
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={styles.sheetBody}>
+            {note ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {note}
+              </ThemedText>
+            ) : null}
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** A photo with Upload / paste a link / Remove. `fallback` is what shows when none is set. */
+export function PhotoField({
+  url,
+  onChange,
+  folder,
+  fallback,
+}: {
+  url: string;
+  onChange: (url: string) => void;
+  folder: string;
+  fallback?: string;
+}) {
+  const theme = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const shown = url || fallback;
+  const upload = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const got = await pickSitePhoto(folder);
+      if (got) onChange(got);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="smallBold">Photo</ThemedText>
+      <View style={[styles.preview, { backgroundColor: theme.backgroundElement }]}>
+        {shown ? <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+        {!url ? (
+          <View style={styles.previewTag}>
+            <ThemedText type="small" style={{ color: '#fff', fontSize: 11 }}>
+              {shown ? 'Found automatically' : 'No photo'}
+            </ThemedText>
+          </View>
+        ) : null}
+      </View>
+      <Row style={{ alignItems: 'center' }}>
+        <Button label={busy ? 'Uploading…' : 'Upload photo'} variant="secondary" onPress={upload} disabled={busy} />
+        {url ? (
+          <Pressable onPress={() => onChange('')} hitSlop={6}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {fallback ? 'Use the automatic photo' : 'Remove photo'}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </Row>
+      <Field
+        label="Or paste a photo link"
+        value={url.startsWith('data:') ? '' : url}
+        onChangeText={(v) => onChange(v.trim())}
+        placeholder="https://…"
+        autoCapitalize="none"
+      />
+      <ErrorText message={error} />
+    </View>
+  );
+}
+
+const ALL_NETWORKS = Object.keys(NETWORK_NAMES) as Network[];
+
+/**
+ * Edit a lounge (or add one when `lounge` is null): photo, name, terminal, hours, about, amenities,
+ * who gets in, and whether it's shown. Only the fields that differ from the built-in lounge are stored.
+ */
+export function LoungeEditor({ lounge, autoPhoto, onClose }: { lounge: Lounge | null; autoPhoto?: string; onClose: () => void }) {
+  const builtIn = lounge ? BUILT_IN_LOUNGES.find((l) => l.id === lounge.id) : undefined;
+  const saved = (lounge ? (contentEdits('lounge')[lounge.id] as LoungeEdit | undefined) : undefined) ?? {};
+  const base = builtIn ? loungeDetails(builtIn) : undefined;
+  const now = lounge ? loungeDetails(lounge) : undefined;
+
+  const [airport, setAirport] = useState(lounge?.airport ?? AIRPORTS[0].code);
+  const [name, setName] = useState(lounge?.name ?? '');
+  const [terminal, setTerminal] = useState(lounge?.terminal ?? '');
+  const [photo, setPhoto] = useState(saved.photo_url ?? '');
+  const [credit, setCredit] = useState(saved.photo_credit ?? '');
+  const [hours, setHours] = useState(saved.hours ?? (builtIn ? '' : (now?.hours ?? '')));
+  const [about, setAbout] = useState(saved.about ?? (builtIn ? '' : (now?.about ?? '')));
+  const [amenities, setAmenities] = useState((saved.amenities ?? (builtIn ? [] : (now?.amenities ?? []))).join(', '));
+  const [ticket, setTicket] = useState(lounge?.ticket ?? '');
+  const [networks, setNetworks] = useState<Network[]>(lounge?.networks ?? []);
+  const [hidden, setHidden] = useState(!!saved.hidden);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const isNew = !lounge;
+  const added = isNew || !!saved.added;
+  const id = lounge?.id ?? newLoungeId(airport, name || 'lounge', terminal || 'terminal');
+  const label = `${name || 'Lounge'} (${airport})`;
+
+  const save = async () => {
+    if (!name.trim() || !terminal.trim()) return setError('Add a name and terminal.');
+    if (photo && !/^(https:\/\/|data:image\/)/.test(photo)) return setError('Photo links must start with https://');
+    if (isNew && BUILT_IN_LOUNGES.some((l) => l.id === id)) return setError('That lounge is already on the list.');
+    const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const list = amenities
+      .split(',')
+      .map((a) => a.trim())
+      .filter(Boolean);
+    const edit: LoungeEdit = {};
+    if (added) Object.assign(edit, { added: true, airport });
+    if (added || name.trim() !== builtIn?.name) edit.name = name.trim();
+    if (added || terminal.trim() !== builtIn?.terminal) edit.terminal = terminal.trim();
+    if (photo) edit.photo_url = photo;
+    if (photo && credit.trim()) edit.photo_credit = credit.trim();
+    if (hours.trim() && hours.trim() !== base?.hours) edit.hours = hours.trim();
+    if (about.trim() && about.trim() !== base?.about) edit.about = about.trim();
+    if (list.length && !same(list, base?.amenities)) edit.amenities = list;
+    if (added || !same(ticket.trim() || undefined, builtIn?.ticket)) edit.ticket = ticket.trim();
+    if (added || !same(networks, builtIn?.networks ?? [])) edit.networks = networks;
+    if (hidden) edit.hidden = true;
+    setBusy(true);
+    setError(null);
+    try {
+      if (!added && Object.keys(edit).length === 0) await resetContent('lounge', id, label);
+      else await saveContent('lounge', id, edit as Record<string, unknown>, label);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  const reset = async () => {
+    setBusy(true);
+    try {
+      await resetContent('lounge', id, label);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <EditSheet
+      title={isNew ? 'Add a lounge' : `Edit ${lounge.name}`}
+      note={isNew ? undefined : 'Leave a field blank to keep the standard text. Changes show for everyone as soon as you save.'}
+      onClose={onClose}>
+      {isNew ? (
+        <View style={{ gap: Spacing.one }}>
+          <ThemedText type="smallBold">Airport</ThemedText>
+          <Row>
+            {AIRPORTS.map((a) => (
+              <Chip key={a.code} label={a.code} selected={a.code === airport} onPress={() => setAirport(a.code)} />
+            ))}
+          </Row>
+        </View>
+      ) : null}
+      <PhotoField url={photo} onChange={setPhoto} folder="lounges" fallback={autoPhoto} />
+      {photo ? <Field label="Photo credit (optional)" value={credit} onChangeText={setCredit} placeholder="e.g. Photo: Chase" /> : null}
+      <Field label="Name" value={name} onChangeText={setName} />
+      <Field label="Terminal" value={terminal} onChangeText={setTerminal} placeholder="e.g. Terminal 2" />
+      <Field label="Hours" value={hours} onChangeText={setHours} placeholder={base?.hours ?? 'e.g. 5 AM to 11 PM daily'} />
+      <Field label="About" value={about} onChangeText={setAbout} placeholder={base?.about} multiline numberOfLines={4} />
+      <Field label="Amenities, separated by commas" value={amenities} onChangeText={setAmenities} placeholder={base?.amenities.join(', ')} />
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">Memberships and cards that get you in</ThemedText>
+        <Row>
+          {ALL_NETWORKS.map((n) => (
+            <Chip
+              key={n}
+              label={NETWORK_NAMES[n]}
+              selected={networks.includes(n)}
+              onPress={() => setNetworks(networks.includes(n) ? networks.filter((x) => x !== n) : [...networks, n])}
+            />
+          ))}
+        </Row>
+      </View>
+      <Field label="Who else gets in, by ticket (optional)" value={ticket} onChangeText={setTicket} placeholder="e.g. Business class on a oneworld flight" />
+      {!isNew ? (
+        <Pressable onPress={() => setHidden(!hidden)} style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked: hidden }}>
+          <ThemedText>{hidden ? '☑' : '☐'}</ThemedText>
+          <ThemedText type="small">Hide this lounge from the site</ThemedText>
+        </Pressable>
+      ) : null}
+      <ErrorText message={error} />
+      <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <Button label={busy ? 'Saving…' : isNew ? 'Add lounge' : 'Save'} onPress={save} disabled={busy} />
+        {!isNew && Object.keys(saved).length ? (
+          <Pressable onPress={reset} disabled={busy} hitSlop={6}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {saved.added ? 'Delete this lounge' : 'Undo all my changes'}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </Row>
+    </EditSheet>
+  );
+}
+
+/** Whether a stored place photo was chosen by an admin rather than found on Wikipedia. */
+export const isChosenPhoto = (url: string | undefined) => !!url && !/^https:\/\/upload\.wikimedia\.org\//.test(url);
+
+/**
+ * Change a place's photo (hotels, sights, restaurants). It's stored on the shared place, so it shows on
+ * the place page and on every card for it. Clearing it lets the site find one on Wikipedia again.
+ */
+export function PlacePhotoEditor({
+  place,
+  current,
+  cardKey,
+  onClose,
+}: {
+  place: Omit<PlaceToRemember, 'googlePlaceId'>;
+  current?: { url: string; credit?: string };
+  cardKey?: string;
+  onClose: () => void;
+}) {
+  const chosen = isChosenPhoto(current?.url);
+  const [photo, setPhoto] = useState(chosen ? (current?.url ?? '') : '');
+  const [credit, setCredit] = useState(chosen ? (current?.credit ?? '') : '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    if (photo && !/^(https:\/\/|data:image\/)/.test(photo)) return setError('Photo links must start with https://');
+    setBusy(true);
+    setError(null);
+    try {
+      await adminSetPlacePhoto(place, photo ? { url: photo, credit: credit.trim() || undefined } : null, cardKey);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <EditSheet
+      title={`Photo of ${place.name}`}
+      note="This photo shows on the place page and on every card for this place, for everyone."
+      onClose={onClose}>
+      <PhotoField url={photo} onChange={setPhoto} folder="places" fallback={chosen ? undefined : current?.url} />
+      {photo ? <Field label="Photo credit (optional)" value={credit} onChangeText={setCredit} placeholder="e.g. Photo: Hotel del Coronado" /> : null}
+      <ErrorText message={error} />
+      <Button label={busy ? 'Saving…' : 'Save'} onPress={save} disabled={busy} />
+    </EditSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  editPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 4, alignSelf: 'flex-start' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
+  backdropWide: { flexDirection: 'row', justifyContent: 'flex-end' },
+  sheet: { overflow: 'hidden' },
+  sheetWide: { width: 440, height: '100%' },
+  sheetPhone: { maxHeight: '92%', borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.four, paddingBottom: Spacing.two },
+  sheetBody: { padding: Spacing.four, paddingTop: Spacing.two, gap: Spacing.three, paddingBottom: Spacing.six },
+  kicker: { fontSize: 11, letterSpacing: 1 },
+  preview: { height: 180, borderRadius: 12, overflow: 'hidden' },
+  previewTag: { position: 'absolute', left: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  check: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+});
