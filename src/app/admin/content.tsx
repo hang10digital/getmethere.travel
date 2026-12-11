@@ -36,7 +36,7 @@ export default function AdminContent() {
   const hidden = all.filter((x) => x.edit?.hidden).length;
 
   return (
-    <Screen wide>
+    <Screen>
       <AdminNav title="Content" intro="Change what the site shows. Edits go live for everyone as soon as you save." />
 
       <Card>

@@ -157,7 +157,7 @@ export default function PeopleScreen() {
   const nothing = !near.length && !alike.length && !dreamers.length && !popular.length && !rest.length;
 
   return (
-    <Screen wide>
+    <Screen>
       <Header query={query} setQuery={setQuery} />
       <ErrorText message={error ?? followError} />
       {me && (!me.travelStyles?.length || !me.dreamDestinations?.length || !home) ? (

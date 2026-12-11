@@ -121,7 +121,7 @@ export default function FlightsScreen() {
   };
 
   return (
-    <Screen wide>
+    <Screen>
       <ExploreTabs active="flights" intro="Good fares we've found. Tap one to turn it into a trip." />
 
       <View style={{ gap: Spacing.three }}>

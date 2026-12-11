@@ -14,6 +14,7 @@ import type { Category, ItineraryItem } from '@/lib/types';
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon } from './item-icon';
 import { ThemedText } from './themed-text';
+import { Grid } from './ui';
 
 export type ItineraryView = 'day' | 'photos' | 'calendar' | 'map' | 'cards' | 'list';
 
@@ -335,13 +336,24 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
 
 /** Lays out one day's items in the photo view: one photo per row, in time order, travel as slim strips. */
 export function PhotoDay({ items, onOpen }: { items: ItineraryItem[]; onOpen: (item: ItineraryItem) => void }) {
+  // Photo tiles sit side by side on wide screens; travel strips run full width between them, keeping the day's order.
+  const runs: ItineraryItem[][] = [];
+  for (const i of items) {
+    const last = runs[runs.length - 1];
+    if (i.category !== 'travel' && last && last[0].category !== 'travel') last.push(i);
+    else runs.push([i]);
+  }
   return (
     <View style={styles.grid}>
-      {items.map((i) =>
-        i.category === 'travel' ? (
-          <TransitStrip key={i.id} item={i} onPress={() => onOpen(i)} />
+      {runs.map((run) =>
+        run[0].category === 'travel' ? (
+          <TransitStrip key={run[0].id} item={run[0]} onPress={() => onOpen(run[0])} />
         ) : (
-          <PhotoTile key={i.id} item={i} onPress={() => onOpen(i)} />
+          <Grid key={run[0].id} minWidth={320} max={3} rowGap={Spacing.three}>
+            {run.map((i) => (
+              <PhotoTile key={i.id} item={i} onPress={() => onOpen(i)} />
+            ))}
+          </Grid>
         ),
       )}
     </View>

@@ -15,7 +15,7 @@ export default function SampleDaysScreen() {
   return (
     <Screen>
       <SubpageHead city={city} title={`Days in ${city.name}`} note="Real days from travellers' itineraries. Open one to see it hour by hour." />
-      <CardGrid wide={2}>
+      <CardGrid wide={3}>
         {city.days.map((d) => (
           <DayPreview key={d.id} day={d} />
         ))}
