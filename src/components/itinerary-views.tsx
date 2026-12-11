@@ -1,11 +1,11 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Accent, AccentTint, coverGradient, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDay } from '@/lib/dates';
+import { itemFacts, itemWhen, type StayMarker } from '@/lib/essentials';
 import { subtypeOf } from '@/lib/item-types';
 import { useItemPhoto } from '@/lib/place-photos';
 import type { ItineraryItem } from '@/lib/types';
@@ -21,7 +21,8 @@ const VIEWS: { value: ItineraryView; label: string }[] = [
   { value: 'list', label: '≡ List' },
 ];
 
-const VIEW_KEY = 'getmethere-itinerary-view';
+// v2: everyone starts again on Photos, the new default.
+const VIEW_KEY = 'getmethere-itinerary-view-v2';
 
 /** The itinerary layout the person picked last time, remembered in this browser. Null until they pick one. */
 export function useItineraryView(): [ItineraryView | null, (v: ItineraryView) => void] {
@@ -74,42 +75,47 @@ export function ViewSwitch({
   );
 }
 
-const placeOf = (item: ItineraryItem) =>
-  item.category === 'travel'
-    ? [item.details.from, item.details.to].filter(Boolean).join(' → ')
-    : (item.details.location ?? '');
-
-const timeOf = (item: ItineraryItem) => {
-  if (item.category === 'travel') return [item.time, item.details.endTime].filter(Boolean).join(' – ');
-  if (item.category === 'stay' && item.details.endDay) return `until ${formatDay(item.details.endDay)}`;
-  return item.time ?? '';
-};
-
-/** One tight line per item: time, icon, title and place. */
+/** One tight row per item: time, icon, title, and the essentials underneath. */
 export function CompactRow({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
   const theme = useTheme();
   const sub = subtypeOf(item.category, item.subtype);
+  const facts = itemFacts(item);
+  const when = item.category === 'stay' ? (item.time ?? 'Stay') : item.time;
   return (
     <Pressable onPress={onPress} style={[styles.compact, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
-      <ThemedText type="small" themeColor="textSecondary" style={styles.compactTime}>
-        {item.category === 'stay' ? 'Stay' : (item.time ?? '—')}
-      </ThemedText>
+      <View style={styles.compactTimes}>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.compactTime}>
+          {when ?? '—'}
+        </ThemedText>
+        {item.category === 'travel' && item.details.endTime ? (
+          <ThemedText type="small" themeColor="textSecondary" style={[styles.compactTime, { fontSize: 12, opacity: 0.8 }]}>
+            {`→ ${item.details.endTime}`}
+          </ThemedText>
+        ) : null}
+      </View>
       <ThemedText style={styles.compactIcon}>{sub.icon}</ThemedText>
-      <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }}>
-        <ThemedText type="smallBold">{item.title}</ThemedText>
-        {placeOf(item) ? <ThemedText type="small" themeColor="textSecondary">{`  ${placeOf(item)}`}</ThemedText> : null}
-      </ThemedText>
+      <View style={{ flex: 1 }}>
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {item.title}
+        </ThemedText>
+        {facts.length ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {facts.join(' · ')}
+          </ThemedText>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
 
 /** A stay or activity as a big photo with its name over it. Falls back to a colour wash with its icon. */
-export function PhotoTile({ item, onPress, wide }: { item: ItineraryItem; onPress: () => void; wide: boolean }) {
+export function PhotoTile({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
   const photo = useItemPhoto(item);
   const sub = subtypeOf(item.category, item.subtype);
-  const time = timeOf(item);
+  const time = itemWhen(item);
+  const facts = itemFacts(item, { booked: false });
   return (
-    <Pressable onPress={onPress} style={[styles.tile, { width: wide ? '48.9%' : '100%' }]} accessibilityRole="button" accessibilityLabel={item.title}>
+    <Pressable onPress={onPress} style={styles.tile} accessibilityRole="button" accessibilityLabel={item.title}>
       <LinearGradient colors={coverGradient(item.id)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill}>
         {!photo && (
           <View style={styles.tileIconWrap}>
@@ -137,15 +143,23 @@ export function PhotoTile({ item, onPress, wide }: { item: ItineraryItem; onPres
             </ThemedText>
           </View>
         ) : null}
+        <View style={{ flex: 1 }} />
+        {item.details.confirmation ? (
+          <View style={styles.tag}>
+            <ThemedText type="small" style={styles.tagText}>
+              ✓ Booked
+            </ThemedText>
+          </View>
+        ) : null}
       </View>
       <View style={styles.tileText}>
         {time ? <ThemedText style={styles.tileTime}>{time}</ThemedText> : null}
         <ThemedText style={styles.tileTitle} numberOfLines={2}>
           {item.title}
         </ThemedText>
-        {item.details.location ? (
+        {facts.length ? (
           <ThemedText style={styles.tilePlace} numberOfLines={1}>
-            📍 {item.details.location}
+            {facts.join(' · ')}
           </ThemedText>
         ) : null}
       </View>
@@ -168,29 +182,44 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
           {[d.from, d.to].filter(Boolean).join('  →  ') || item.title}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {[timeOf(item), [d.airline, d.flightNumber].filter(Boolean).join(' '), d.endDay && d.endDay !== item.day ? `arrives ${formatDay(d.endDay)}` : '']
-            .filter(Boolean)
-            .join(' · ')}
+          {[itemWhen(item), ...itemFacts(item, { place: false })].filter(Boolean).join(' · ')}
         </ThemedText>
       </View>
     </Pressable>
   );
 }
 
-/** Lays out one day's items in the photo view: photos in a grid, travel as full-width strips. */
+/** Lays out one day's items in the photo view: one photo per row, in time order, travel as slim strips. */
 export function PhotoDay({ items, onOpen }: { items: ItineraryItem[]; onOpen: (item: ItineraryItem) => void }) {
-  const { width } = useWindowDimensions();
-  const wide = width >= 640;
   return (
     <View style={styles.grid}>
       {items.map((i) =>
         i.category === 'travel' ? (
           <TransitStrip key={i.id} item={i} onPress={() => onOpen(i)} />
         ) : (
-          <PhotoTile key={i.id} item={i} wide={wide} onPress={() => onOpen(i)} />
+          <PhotoTile key={i.id} item={i} onPress={() => onOpen(i)} />
         ),
       )}
     </View>
+  );
+}
+
+/** A multi-night stay on the days after check-in: "Night 2 of 4" in the evening, "Check out" in the morning. */
+export function StayMarkerRow({ marker, onPress }: { marker: StayMarker; onPress: () => void }) {
+  const theme = useTheme();
+  const { item } = marker;
+  const label = marker.kind === 'night' ? `🌙 Night ${marker.night} of ${marker.total}` : '🧳 Check out';
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${item.title}`}
+      style={[styles.marker, { backgroundColor: theme.backgroundElement }]}>
+      <ThemedText type="smallBold">{label}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flex: 1 }}>
+        {[item.title, item.details.location].filter(Boolean).join(' · ')}
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -212,10 +241,12 @@ const styles = StyleSheet.create({
   switch: { flexDirection: 'row', borderRadius: 999, padding: 3, alignSelf: 'flex-start' },
   switchItem: { borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 1 },
   compact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
-  compactTime: { width: 52, fontVariant: ['tabular-nums'] },
+  compactTimes: { width: 56 },
+  compactTime: { fontVariant: ['tabular-nums'] },
+  marker: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   compactIcon: { fontSize: 16, lineHeight: 20, width: 22, textAlign: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: Spacing.three },
-  tile: { height: 230, borderRadius: 18, overflow: 'hidden', backgroundColor: '#1d2a30' },
+  grid: { gap: Spacing.three },
+  tile: { width: '100%', height: 240, borderRadius: 18, overflow: 'hidden', backgroundColor: '#1d2a30' },
   tileIconWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 50 },
   tileIcon: { fontSize: 64, lineHeight: 76, opacity: 0.9 },
   tileTop: { flexDirection: 'row', gap: Spacing.one, padding: Spacing.three },

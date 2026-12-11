@@ -4,12 +4,12 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ItemForm } from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
-import { CompactRow, ItemSheet, PhotoDay, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
+import { CompactRow, ItemSheet, PhotoDay, StayMarkerRow, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { isTripOngoing, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
-import { Button, Card, ErrorText, Row, Screen } from '@/components/ui';
+import { Button, Card, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { daysBetween, daysUntil, formatDay, formatRange } from '@/lib/dates';
@@ -25,6 +25,7 @@ import {
   updateTrip,
   watchTrip,
 } from '@/lib/api';
+import { type StayMarker, stayMarkers } from '@/lib/essentials';
 import { itemTime, tripPlaces } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
 import { pickAndUploadPhoto } from '@/lib/photos';
@@ -67,6 +68,10 @@ export default function TripScreen() {
   const [sharing, setSharing] = useState(false);
   const [savedView, setView] = useItineraryView();
   const [openId, setOpenId] = useState<string | null>(null);
+  // An item opened from a stay's night or check-out line, in any view.
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const [titleSaved, setTitleSaved] = useState(false);
   const [online, setOnline] = useState<string[]>([]);
   const isPlanner = !!trip && canEditTrip(trip, user?.id ?? null);
   const people = useStore(
@@ -179,7 +184,23 @@ export default function TripScreen() {
     }
     return group.map((i) => renderItem(i));
   };
-  const openItem = view === 'photos' && openId ? items.find((i) => i.id === openId) : undefined;
+  const openItem = items.find((i) => i.id === (sheetId ?? (view === 'photos' ? openId : null)));
+  const closeSheet = () => {
+    setOpenId(null);
+    setSheetId(null);
+  };
+  const markerRows = (markers: StayMarker[]) =>
+    markers.map((m) => <StayMarkerRow key={`${m.kind}-${m.item.id}`} marker={m} onPress={() => setSheetId(m.item.id)} />);
+
+  const titleValue = titleDraft ?? trip.title;
+  const saveTitle = () =>
+    run(async () => {
+      const title = titleValue.trim();
+      if (!title) throw new Error('Give your trip a name.');
+      await updateTrip(trip.id, { title });
+      setTitleDraft(null);
+      setTitleSaved(true);
+    });
 
   const onCopy = async () => {
     if (!user) return router.push('/sign-in');
@@ -279,9 +300,9 @@ export default function TripScreen() {
 
       {(tab === 'itinerary' || tab === 'ideas') && <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} />}
 
-      {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={items} renderItem={renderItem} />}
+      {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={items} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
       {openItem ? (
-        <ItemSheet onClose={() => setOpenId(null)}>
+        <ItemSheet onClose={closeSheet}>
           <ItemRow
             item={openItem}
             defaultOpen
@@ -289,7 +310,7 @@ export default function TripScreen() {
             onEdit={
               editable
                 ? () => {
-                    setOpenId(null);
+                    closeSheet();
                     setEditingId(openItem.id);
                   }
                 : undefined
@@ -297,7 +318,7 @@ export default function TripScreen() {
             onDelete={
               editable
                 ? () => {
-                    setOpenId(null);
+                    closeSheet();
                     run(() => deleteItem(trip.id, openItem.id));
                   }
                 : undefined
@@ -323,7 +344,10 @@ export default function TripScreen() {
           )}
           {days.map((day, index) => {
             const dayItems = shown.filter((i) => i.day === day).sort(byTime);
-            if (filter !== 'all' && dayItems.length === 0) return null;
+            // Multi-night stays show up on every night, and on the morning you check out.
+            const { checkouts, nights } = filter === 'all' || filter === 'stay' ? stayMarkers(items, day) : { checkouts: [], nights: [] };
+            const empty = dayItems.length === 0 && checkouts.length === 0 && nights.length === 0;
+            if (filter !== 'all' && empty) return null;
             return (
               <View key={day} style={{ gap: Spacing.two }}>
                 <ThemedText type="smallBold" style={{ fontSize: 16 }}>
@@ -332,13 +356,14 @@ export default function TripScreen() {
                     {formatDay(day)}
                   </ThemedText>
                 </ThemedText>
-                {dayItems.length === 0 ? (
+                {markerRows(checkouts)}
+                {dayItems.length > 0 ? renderGroup(dayItems) : null}
+                {markerRows(nights)}
+                {empty ? (
                   <ThemedText type="small" themeColor="textSecondary">
                     Free day. Nothing planned yet.
                   </ThemedText>
-                ) : (
-                  renderGroup(dayItems)
-                )}
+                ) : null}
               </View>
             );
           })}
@@ -359,6 +384,27 @@ export default function TripScreen() {
 
       {tab === 'settings' && editable && (
         <>
+          <Card>
+            <Field
+              label="Trip name"
+              value={titleValue}
+              onChangeText={(t) => {
+                setTitleDraft(t);
+                setTitleSaved(false);
+              }}
+              onSubmitEditing={saveTitle}
+              maxLength={120}
+              placeholder="Summer in Japan"
+            />
+            <Row style={{ alignItems: 'center' }}>
+              <Button label="Save name" onPress={saveTitle} />
+              {titleSaved && titleDraft === null ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Saved
+                </ThemedText>
+              ) : null}
+            </Row>
+          </Card>
           {isOwner && (
             <Card>
               <ThemedText type="smallBold">Cover photo</ThemedText>
