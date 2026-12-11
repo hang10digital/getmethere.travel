@@ -6,7 +6,7 @@ import { ProfileView } from '@/components/profile-view';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
-import { loadProfile } from '@/lib/api';
+import { loadFollows, loadProfile } from '@/lib/api';
 import { selectUser, useStore, type State } from '@/lib/store';
 
 /** Someone's public traveller profile. */
@@ -18,7 +18,7 @@ export default function PersonScreen() {
       s.trips.filter((t) => t.ownerId === id && t.visibility === 'public').sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     id,
   );
-  const { loading, error } = useLoad(() => loadProfile(id), id);
+  const { loading, error } = useLoad(() => Promise.all([loadProfile(id), loadFollows(id)]), id);
   const [followError, setFollowError] = useState<string | null>(null);
 
   return (

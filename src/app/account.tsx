@@ -7,22 +7,23 @@ import { CardAction } from '@/components/trip-card';
 import { Button, Card, Row, Screen } from '@/components/ui';
 import { Accent } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { loadMyTrips, loadProfile, mode, signOut } from '@/lib/api';
+import { loadFollows, loadMyTrips, loadProfile, mode, signOut } from '@/lib/api';
 import { planById } from '@/lib/plans';
 import { resetDemo, selectAuthReady, selectCurrentUser, selectOwnedTripCount, useStore, type State } from '@/lib/store';
 
-const selectMyPublicTrips = (s: State) =>
+/** Trips you own, public first, then newest first. */
+const selectOwnTrips = (s: State) =>
   s.trips
-    .filter((t) => t.ownerId === s.currentUserId && t.visibility === 'public')
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .filter((t) => t.ownerId === s.currentUserId)
+    .sort((a, b) => Number(b.visibility === 'public') - Number(a.visibility === 'public') || b.createdAt.localeCompare(a.createdAt));
 
 /** Your own traveller profile, with your account and plan underneath. */
 export default function AccountScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const owned = useStore(selectOwnedTripCount);
-  const trips = useStore(selectMyPublicTrips);
-  useLoad(() => Promise.all([loadMyTrips(), user ? loadProfile(user.id) : null]), user?.id ?? '');
+  const trips = useStore(selectOwnTrips);
+  useLoad(() => Promise.all([loadMyTrips(), user ? loadProfile(user.id) : null, user ? loadFollows(user.id) : null]), user?.id ?? '');
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
   const plan = planById(user.plan);
@@ -42,6 +43,7 @@ export default function AccountScreen() {
                 </ThemedText>
               </Pressable>
             </Link>
+            <CardAction label="Find travellers" onPress={() => router.push('/people')} />
             <CardAction label="View as others see it" onPress={() => router.push(`/people/${user.id}`)} />
           </>
         }

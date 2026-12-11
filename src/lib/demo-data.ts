@@ -45,3 +45,10 @@ export const DEMO_ITEMS: ItineraryItem[] = [
   item({ id: 'i-10', tripId: 't-iceland', category: 'activity', subtype: 'hike', title: 'Glacier hike', day: '2027-07-06', time: '10:00', createdBy: 'u-sam', details: { location: 'Skaftafell' } }),
   ...PLACE_ITEMS,
 ];
+
+/** Who follows whom in demo mode. */
+export const DEMO_FOLLOWS: { follower: string; followee: string }[] = [
+  ['u-ana', 'u-sam'], ['u-sam', 'u-ana'], ['u-kenji', 'u-sam'], ['u-kenji', 'u-ana'], ['u-maya', 'u-sam'],
+  ['u-jordan', 'u-sam'], ['u-sam', 'u-jordan'], ['u-priya', 'u-ana'], ['u-lucas', 'u-sam'], ['u-noah', 'u-kenji'],
+  ['u-ana', 'u-priya'], ['u-sam', 'u-kenji'], ['u-maya', 'u-ana'],
+].map(([follower, followee]) => ({ follower, followee }));

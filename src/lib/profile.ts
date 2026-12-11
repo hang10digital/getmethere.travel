@@ -61,3 +61,32 @@ export function travelStats(user: Pick<User, 'countriesVisited'>) {
   const continents = new Set<Continent>(countries.map((c) => c!.continent));
   return { countries: countries.length, continents: continents.size };
 }
+
+const words = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/\(.*?\)/g, ' ')
+    .split(/[^\p{L}]+/u)
+    .filter((w) => w.length > 3 && !['with', 'kids', 'winter', 'summer', 'spring', 'autumn', 'island', 'islands', 'coast', 'south', 'north', 'road', 'ring', 'trip'].includes(w));
+
+/** Dream destinations two people share, by name ("Patagonia" ~ "patagonia"; "Kyoto in spring" ~ "Kyoto"). */
+export function sharedDreams(mine: string[] = [], theirs: string[] = []): string[] {
+  const my = new Set(mine.flatMap(words));
+  return theirs.filter((d) => words(d).some((w) => my.has(w)));
+}
+
+/** Travel styles two people share. */
+export function sharedStyles(mine: string[] = [], theirs: string[] = []): string[] {
+  return theirs.filter((s) => mine.includes(s));
+}
+
+/** Matches a person against a search: name, home, styles and dream destinations. */
+export function personMatches(p: User, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const text = [p.name, p.homeCity, p.homeAirport, ...(p.travelStyles ?? []), ...(p.dreamDestinations ?? [])]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return q.split(/\s+/).every((w) => text.includes(w));
+}

@@ -13,6 +13,7 @@ const LINKS = [
   { href: '/home', label: 'Home', signedIn: true },
   { href: '/', label: 'Discover', signedIn: false },
   { href: '/trips', label: 'My trips', signedIn: false },
+  { href: '/people', label: 'People', signedIn: true },
   { href: '/pricing', label: 'Pricing', signedIn: false },
 ] as const;
 
@@ -85,7 +86,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   brand: { fontSize: 18 },
-  links: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
+  links: { flexDirection: 'row', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two, flexWrap: 'wrap', flexShrink: 1 },
   active: { textDecorationLine: 'underline' },
   toggle: { fontSize: 18, lineHeight: 22 },
   me: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

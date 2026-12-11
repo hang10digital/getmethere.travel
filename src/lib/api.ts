@@ -260,6 +260,32 @@ export async function setFollowing(userId: string, follow: boolean) {
   }
 }
 
+/** Who follows this person and whom they follow, with those people's profiles. Empty until follows.sql has run. */
+export async function loadFollows(userId: string) {
+  if (!supabase) return;
+  const [followers, following] = await Promise.all([
+    db().from('follows').select('follower_id').eq('followee_id', userId),
+    db().from('follows').select('followee_id').eq('follower_id', userId),
+  ]);
+  if (followers.error || following.error) return;
+  const followerIds = (followers.data ?? []).map((r) => r.follower_id as string);
+  const followingIds = (following.data ?? []).map((r) => r.followee_id as string);
+  store.cacheFollows(userId, followerIds, followingIds);
+  const ids = [...new Set([...followerIds, ...followingIds])];
+  if (ids.length) store.cacheUsers((await fetchProfiles(ids)).map((r) => toUser(r)));
+}
+
+/** Travellers to browse on the people page: everyone with a profile, most recent first. */
+export async function loadAllPeople() {
+  if (!supabase) return;
+  const full = await db().from('profiles').select(PROFILE_FULL).order('created_at', { ascending: false }).limit(300);
+  const rows = full.error
+    ? await db().from('profiles').select(PROFILE_BASIC).order('created_at', { ascending: false }).limit(300)
+    : full;
+  fail(rows.error);
+  store.cacheUsers(((rows.data ?? []) as ProfileRow[]).map((r) => toUser(r)));
+}
+
 /** Full profiles of these people (travel styles, dreams…), for suggesting who to follow. */
 export async function loadPeople(ids: string[]) {
   if (!supabase || !ids.length) return;
