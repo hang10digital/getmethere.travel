@@ -2,16 +2,19 @@ import { Link, Redirect } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
+import { FollowButton } from '@/components/follow-button';
 import { CityCard, Photo } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
 import { TripCover } from '@/components/trip-cover';
 import { localToday } from '@/components/today-view';
-import { Screen } from '@/components/ui';
+import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useCities } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
-import { loadItemsFor, loadMyTrips } from '@/lib/api';
+import { useTheme } from '@/hooks/use-theme';
+import { loadItemsFor, loadMyTrips, loadPeople } from '@/lib/api';
 import { cityKeyOf } from '@/lib/discover';
 import { daysBetween, daysUntil, formatRange } from '@/lib/dates';
 import { tripFacts, type TripFacts } from '@/lib/explore';
@@ -21,15 +24,26 @@ import {
   greeting,
   homeOf,
   savedIdeas,
+  suggestPeople,
   tripsFromHome,
   tripsToDreams,
+  tripsYouMayLike,
   upcomingTrips,
 } from '@/lib/home';
 import { subtypeOf } from '@/lib/item-types';
-import { selectAuthReady, selectCurrentUser, selectMyTrips, selectPublicTrips, useStore, type State } from '@/lib/store';
-import type { ItineraryItem, Trip } from '@/lib/types';
+import {
+  selectAuthReady,
+  selectCurrentUser,
+  selectFollowingIds,
+  selectMyTrips,
+  selectPublicTrips,
+  useStore,
+  type State,
+} from '@/lib/store';
+import type { ItineraryItem, Trip, User } from '@/lib/types';
 
 const selectAllItems = (s: State) => s.items;
+const selectAllUsers = (s: State) => s.users;
 const SHELF_MAX = 8;
 
 /**
@@ -43,10 +57,16 @@ export default function HomeScreen() {
   const myTrips = useStore(selectMyTrips);
   const publicTrips = useStore(selectPublicTrips);
   const items = useStore(selectAllItems);
+  const users = useStore(selectAllUsers);
+  const followingIds = useStore(selectFollowingIds);
   const { cities } = useCities();
   useLoad(loadMyTrips, user?.id ?? '');
   const myIds = myTrips.map((t) => t.id).join(',');
   useLoad(() => loadItemsFor(myTrips.map((t) => t.id)), user ? myIds : '');
+  // Full profiles of everyone with a public trip (and everyone you follow), for "travellers to follow".
+  const peopleIds = [...new Set([...publicTrips.map((t) => t.ownerId), ...followingIds])].sort();
+  useLoad(() => loadPeople(peopleIds), user ? peopleIds.join(',') : '');
+  const [followError, setFollowError] = useState<string | null>(null);
 
   const today = localToday();
   const facts = useMemo(
@@ -61,14 +81,33 @@ export default function HomeScreen() {
   // Other people's trips only, and not ones you've already copied.
   const copied = new Set(myTrips.map((t) => t.copiedFromId).filter(Boolean));
   const others = publicTrips.filter((t) => !mine.has(t.id) && !copied.has(t.id));
+  // Each trip shows in one row only: the first one it fits.
+  const shown = new Set<string>();
+  const take = <T,>(list: T[], id: (x: T) => string) => {
+    const out = list.filter((x) => !shown.has(id(x))).slice(0, SHELF_MAX);
+    out.forEach((x) => shown.add(id(x)));
+    return out;
+  };
 
   const upcoming = upcomingTrips(myTrips, today);
   const [next, ...later] = upcoming;
+  const ideas = savedIdeas(upcoming, items).slice(0, SHELF_MAX);
+
+  const followed = followingIds.map((id) => users.find((u) => u.id === id)).filter((u): u is User => !!u);
+  const friendsTrips = take(
+    others.filter((t) => followingIds.includes(t.ownerId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    (t) => t.id,
+  );
 
   const dreams = user.dreamDestinations ?? [];
-  const dreamTrips = dreams.length ? tripsToDreams(dreams, others, facts) : [];
+  const dreamTrips = take(dreams.length ? tripsToDreams(dreams, others, facts) : [], (x) => x.trip.id);
   const home = homeOf(user);
   const fromHome = home ? tripsFromHome(home, others, facts) : null;
+  const homeTrips = fromHome ? take(fromHome.trips, (t) => t.id) : [];
+  const mayLike = take(tripsYouMayLike(user, others, facts, followingIds), (x) => x.trip.id);
+
+  const publicOwners = new Set(publicTrips.map((t) => t.ownerId));
+  const suggestions = suggestPeople(user, users.filter((u) => publicOwners.has(u.id)), followingIds, home).slice(0, SHELF_MAX);
 
   // Cities you're already going to don't need suggesting.
   const going = new Set(
@@ -79,8 +118,15 @@ export default function HomeScreen() {
   );
   const styles_ = exploreStyles(user.travelStyles);
   const styleCities = citiesForStyles(styles_, cities, going).slice(0, SHELF_MAX);
-  const ideas = savedIdeas(upcoming, items).slice(0, SHELF_MAX);
   const profileGaps = !dreams.length || !home || !styles_.length;
+
+  const peopleToFollow = suggestions.length > 0 && (
+    <PeopleRow title={followed.length ? 'More travellers to follow' : 'Travellers to follow'} note="Their trips will show up here">
+      {suggestions.map(({ person, why }) => (
+        <PersonCard key={person.id} person={person} why={why} onError={setFollowError} />
+      ))}
+    </PeopleRow>
+  );
 
   return (
     <Screen wide>
@@ -111,26 +157,53 @@ export default function HomeScreen() {
         </Shelf>
       )}
 
+      {ideas.length > 0 && (
+        <Shelf title="Ideas you've saved" note="Not on a day yet">
+          {ideas.map(({ item, trip }) => (
+            <Idea key={item.id} item={item} trip={trip} />
+          ))}
+        </Shelf>
+      )}
+
+      <ErrorText message={followError} />
+      {followed.length > 0 && (
+        <PeopleRow title="People you follow">
+          {followed.map((p) => (
+            <Friend key={p.id} person={p} trips={others.filter((t) => t.ownerId === p.id).length} />
+          ))}
+        </PeopleRow>
+      )}
+
+      {friendsTrips.length > 0 && (
+        <Shelf title="From people you follow">
+          {friendsTrips.map((trip) => (
+            <TripCard key={trip.id} trip={trip} />
+          ))}
+        </Shelf>
+      )}
+
+      {!followed.length && peopleToFollow}
+
       {dreamTrips.length > 0 && (
         <Shelf title="To your dream destinations" note={dreams.join(' · ')}>
-          {dreamTrips.slice(0, SHELF_MAX).map(({ trip, dream }) => (
+          {dreamTrips.map(({ trip, dream }) => (
             <TripCard key={trip.id} trip={trip} note={`${dream} · ${facts.get(trip.id)?.days ?? '?'} days`} />
           ))}
         </Shelf>
       )}
 
-      {fromHome && fromHome.trips.length > 0 && (
+      {fromHome && homeTrips.length > 0 && (
         <Shelf title={fromHome.title}>
-          {fromHome.trips.slice(0, SHELF_MAX).map((trip) => (
+          {homeTrips.map((trip) => (
             <TripCard key={trip.id} trip={trip} note={tripNote(facts.get(trip.id))} />
           ))}
         </Shelf>
       )}
 
-      {ideas.length > 0 && (
-        <Shelf title="Ideas you've saved" note="Not on a day yet">
-          {ideas.map(({ item, trip }) => (
-            <Idea key={item.id} item={item} trip={trip} />
+      {mayLike.length > 0 && (
+        <Shelf title="Trips you may like" more={{ href: '/', label: 'Discover' }}>
+          {mayLike.map(({ trip, why }) => (
+            <TripCard key={trip.id} trip={trip} note={[why, facts.get(trip.id)?.days ? `${facts.get(trip.id)!.days} days` : ''].filter(Boolean).join(' · ')} />
           ))}
         </Shelf>
       )}
@@ -143,6 +216,8 @@ export default function HomeScreen() {
         </Shelf>
       )}
 
+      {followed.length > 0 && peopleToFollow}
+
       {profileGaps && (
         <ThemedText type="small" themeColor="textSecondary">
           {!home ? 'Add your home city' : !dreams.length ? 'Add your dream destinations' : 'Add your travel styles'} to see more trips picked for you.{' '}
@@ -153,13 +228,68 @@ export default function HomeScreen() {
           </Link>
         </ThemedText>
       )}
-
-      <Link href="/">
-        <ThemedText type="small" style={{ color: Accent }}>
-          Discover more trips →
-        </ThemedText>
-      </Link>
     </Screen>
+  );
+}
+
+/** Someone you follow: their photo and first name. */
+function Friend({ person, trips }: { person: User; trips: number }) {
+  return (
+    <Link href={`/people/${person.id}`} asChild>
+      <Pressable style={s.friend} accessibilityLabel={person.name}>
+        <Avatar user={person} size={72} />
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {person.name.split(' ')[0]}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {trips} {trips === 1 ? 'trip' : 'trips'}
+        </ThemedText>
+      </Pressable>
+    </Link>
+  );
+}
+
+/** A traveller you might follow: photo, name, why, and a Follow button. */
+function PersonCard({ person, why, onError }: { person: User; why: string; onError: (m: string) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[s.person, { backgroundColor: theme.backgroundElement }]}>
+      <Link href={`/people/${person.id}`} asChild>
+        <Pressable style={{ alignItems: 'center', gap: Spacing.one }}>
+          <Avatar user={person} size={64} />
+          <ThemedText type="smallBold" numberOfLines={1}>
+            {person.name}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {why}
+          </ThemedText>
+        </Pressable>
+      </Link>
+      <View style={{ alignItems: 'center' }}>
+        <FollowButton userId={person.id} onError={onError} />
+      </View>
+    </View>
+  );
+}
+
+/** A titled row of people that scrolls sideways. */
+function PeopleRow({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <View style={{ gap: 2 }}>
+        <ThemedText type="smallBold" style={s.shelfTitle}>
+          {title}
+        </ThemedText>
+        {note ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {note}
+          </ThemedText>
+        ) : null}
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.shelf}>
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -299,4 +429,6 @@ const s = StyleSheet.create({
   shelfHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: Spacing.three },
   shelfTitle: { fontSize: 18 },
   shelf: { gap: Spacing.three },
+  friend: { width: 96, alignItems: 'center', gap: 2 },
+  person: { width: 200, borderRadius: 18, padding: Spacing.three, gap: Spacing.two },
 });

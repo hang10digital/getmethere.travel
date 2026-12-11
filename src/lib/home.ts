@@ -129,3 +129,68 @@ export function greeting(now = new Date()) {
   const h = now.getHours();
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
+
+/** Continents someone dreams of, from dream destinations like "Japan", "Patagonia" or "Europe". */
+function dreamContinents(dreams: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const d of dreams) {
+    const info = placeInfo(d);
+    if (info.continent) out.add(info.continent);
+    for (const c of ['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania', 'Antarctica']) {
+      if (d.toLowerCase().includes(c.toLowerCase())) out.add(c);
+    }
+    for (const w of dreamWords(d)) {
+      const c = placeInfo(w).continent;
+      if (c) out.add(c);
+    }
+  }
+  return out;
+}
+
+/**
+ * "Trips you may like": other people's trips that do what you like doing, go to the part of the world
+ * you dream of, or come from people you follow, with popular trips breaking ties.
+ */
+export function tripsYouMayLike(
+  user: Pick<User, 'travelStyles' | 'dreamDestinations'>,
+  trips: Trip[],
+  facts: Map<string, TripFacts>,
+  followingIds: string[],
+) {
+  const styles = exploreStyles(user.travelStyles);
+  const continents = dreamContinents(user.dreamDestinations ?? []);
+  return trips
+    .map((t) => {
+      const f = facts.get(t.id);
+      const shared = f ? f.styles.filter((s) => styles.includes(s)) : [];
+      const dreamy = f ? f.continents.some((c) => continents.has(c)) : false;
+      const score =
+        shared.length * 3 + (dreamy ? 2 : 0) + (followingIds.includes(t.ownerId) ? 1 : 0) + Math.log10(1 + t.likes + t.copies * 3);
+      const why = shared.length ? `For ${shared.slice(0, 2).join(' & ').toLowerCase()}` : dreamy ? 'Somewhere you dream of' : 'Popular';
+      return { trip: t, score, why };
+    })
+    .sort((a, b) => b.score - a.score);
+}
+
+/** Travellers you might like to follow: same travel styles, same dreams, or from near you. */
+export function suggestPeople(me: User, people: User[], followingIds: string[], home: Home | null) {
+  const mine = new Set(me.travelStyles ?? []);
+  const myDreams = new Set((me.dreamDestinations ?? []).flatMap(dreamWords));
+  return people
+    .filter((p) => p.id !== me.id && !followingIds.includes(p.id))
+    .map((p) => {
+      const styles = (p.travelStyles ?? []).filter((s) => mine.has(s));
+      const dreams = (p.dreamDestinations ?? []).filter((d) => dreamWords(d).some((w) => myDreams.has(w)));
+      const near = !!home && [norm(p.homeCity), norm(p.homeAirport)].some((x) => x && home.places.has(x));
+      const score = styles.length * 2 + dreams.length * 2 + (near ? 3 : 0);
+      const why = near
+        ? `Also near ${home!.label}`
+        : dreams.length
+          ? `Also dreams of ${dreams[0]}`
+          : styles.length
+            ? `Also into ${styles.slice(0, 2).join(' & ').toLowerCase()}`
+            : 'Plans great trips';
+      return { person: p, score, why };
+    })
+    .sort((a, b) => b.score - a.score);
+}
