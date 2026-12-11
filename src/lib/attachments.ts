@@ -205,7 +205,9 @@ export async function removeAttachmentFiles(tripId: string, itemId?: string) {
 
 function friendly(message: string): string {
   if (/row-level security|not authorized|unauthorized/i.test(message)) return 'Only people planning this trip can add tickets.';
-  if (/bucket not found|item_attachments/i.test(message)) return 'Tickets aren’t set up yet. Run item-attachments.sql in Supabase.';
+  if (/permission denied/i.test(message)) return 'Tickets need one more database step: run item-attachments-fix.sql in Supabase.';
+  if (/bucket not found|relation .*item_attachments.* does not exist|could not find the table/i.test(message))
+    return 'Tickets aren’t set up yet. Run item-attachments.sql in Supabase.';
   return message;
 }
 
