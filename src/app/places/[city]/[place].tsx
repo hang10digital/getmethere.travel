@@ -3,6 +3,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { BookLinks } from '@/components/book-links';
 import { AdminEditButton, isChosenPhoto, PlacePhotoEditor } from '@/components/admin-edit';
 import { cityHref, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
@@ -16,6 +17,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useCities } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
+import { hasTickets, hotelSearchUrl, ticketsUrl } from '@/lib/affiliate';
 import { deletePlaceRating, loadPlace, ratePlace, rememberPlace, type PlaceToRemember } from '@/lib/api';
 import { cityKeyOf, placeFromTrips, placeKeyOf, timeLabel, type Place, type Tip } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
@@ -194,6 +196,18 @@ export default function PlaceScreen() {
           />
         ) : null}
       </View>
+
+      <BookLinks
+        source="place"
+        style={{ marginTop: -Spacing.two }}
+        links={
+          category === 'stay'
+            ? [{ label: 'See prices', url: hotelSearchUrl(name, town) }]
+            : category === 'activity' && hasTickets(subtype)
+              ? [{ label: 'Tickets', url: ticketsUrl([name, town].filter(Boolean).join(' ')) }]
+              : []
+        }
+      />
 
       {info.wiki?.summary ? (
         <Section title="About">

@@ -18,6 +18,7 @@ import type { Attachment } from '@/lib/attachments';
 import type { ItineraryItem } from '@/lib/types';
 
 import { useInfoHref } from './explore-links';
+import { BookLinks, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
@@ -231,6 +232,7 @@ export function ItemRow({
           ) : null}
           {attachments ? <ItemAttachments attachments={attachments} /> : null}
           <FlightLounges item={item} />
+          <BookLinks links={itemBookLinks(item)} source="trip" />
           <View style={styles.actions}>
             {mapPlace ? (
               <IconButton
