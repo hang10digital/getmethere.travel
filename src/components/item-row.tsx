@@ -7,6 +7,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useScheme } from '@/lib/color-scheme';
 import { daysBetween, formatDay } from '@/lib/dates';
 import { subtypeOf } from '@/lib/item-types';
+import { useItemPhoto } from '@/lib/place-photos';
 import { selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem } from '@/lib/types';
 
@@ -79,7 +80,8 @@ export function ItemRow({
   const place = placeLine(item);
   const time = timeLine(item);
   const d = item.details;
-  const photo = d.photoUrl;
+  const found = useItemPhoto(item);
+  const photo = found?.url;
   const mapPlace = item.category === 'travel' ? d.to : d.location;
   const mapQuery = [item.category === 'travel' ? '' : item.title, mapPlace].filter(Boolean).join(', ');
 
@@ -130,6 +132,13 @@ export function ItemRow({
       {open && (
         <View style={[styles.details, { borderColor: theme.backgroundSelected }]}>
           {photo ? <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} /> : null}
+          {found?.auto ? (
+            <Pressable onPress={() => Linking.openURL(found.auto!.link)} hitSlop={6} style={{ marginTop: -Spacing.one }}>
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
+                Photo from {found.auto.credit}
+              </ThemedText>
+            </Pressable>
+          ) : null}
           {detailRows(item).map(([label, value]) => (
             <View key={label} style={styles.detailRow}>
               <ThemedText type="small" themeColor="textSecondary" style={styles.detailLabel}>
