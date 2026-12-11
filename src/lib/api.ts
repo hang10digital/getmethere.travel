@@ -239,6 +239,11 @@ export function setPlan(plan: PlanId) {
 
 // ---------- Trips ----------
 
+/** How many public trips Explore loads, most liked first. */
+const PUBLIC_TRIPS_LIMIT = 500;
+/** Trips per itinerary request; keeps each response under Supabase's 1,000-row cap. */
+const ITEMS_CHUNK = 30;
+
 export async function loadPublicTrips() {
   if (!supabase) return;
   const { data, error } = await db()
@@ -246,19 +251,12 @@ export async function loadPublicTrips() {
     .select(TRIP_SELECT)
     .eq('visibility', 'public')
     .order('like_count', { ascending: false })
-    .limit(100);
+    .limit(PUBLIC_TRIPS_LIMIT);
   fail(error);
   const rows = (data ?? []) as TripRow[];
   cacheTripRows(rows);
   // The explorer filters on where trips go and what's in them, so it needs their itineraries too.
-  if (!rows.length) return;
-  const { data: items, error: itemsError } = await db()
-    .from('itinerary_items')
-    .select(ITEM_SELECT)
-    .in('trip_id', rows.map((r) => r.id));
-  fail(itemsError);
-  const all = ((items ?? []) as ItemRow[]).map(toItem);
-  for (const r of rows) store.cacheTripItems(r.id, all.filter((i) => i.tripId === r.id));
+  await loadItemsFor(rows.map((r) => r.id));
 }
 
 export async function loadMyTrips() {
@@ -276,10 +274,20 @@ export async function loadMyTrips() {
 /** Loads the itineraries of trips already in the cache (e.g. to work out where your trips went). */
 export async function loadItemsFor(tripIds: string[]) {
   if (!supabase || !tripIds.length) return;
-  const { data, error } = await db().from('itinerary_items').select(ITEM_SELECT).in('trip_id', tripIds);
-  fail(error);
-  const all = ((data ?? []) as ItemRow[]).map(toItem);
-  for (const id of tripIds) store.cacheTripItems(id, all.filter((i) => i.tripId === id));
+  // Supabase returns at most 1,000 rows per request, so ask for a few dozen trips' items at a time.
+  const chunks: string[][] = [];
+  for (let i = 0; i < tripIds.length; i += ITEMS_CHUNK) chunks.push(tripIds.slice(i, i + ITEMS_CHUNK));
+  const results = await Promise.all(
+    chunks.map((ids) => db().from('itinerary_items').select(ITEM_SELECT).in('trip_id', ids)),
+  );
+  const all: ItineraryItem[] = [];
+  for (const { data, error } of results) {
+    fail(error);
+    all.push(...((data ?? []) as ItemRow[]).map(toItem));
+  }
+  const byTrip = new Map<string, ItineraryItem[]>(tripIds.map((id) => [id, []]));
+  for (const item of all) byTrip.get(item.tripId)?.push(item);
+  for (const [id, items] of byTrip) store.cacheTripItems(id, items);
 }
 
 /** Loads a trip, its itinerary and its planners. Returns false if it doesn't exist or isn't visible. */
