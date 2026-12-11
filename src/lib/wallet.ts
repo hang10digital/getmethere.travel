@@ -270,10 +270,41 @@ export const ALLIANCE_NAMES: Record<Alliance, string> = { star: 'Star Alliance',
 
 export type WalletProgram = { id: string; tier?: string };
 
-/** What someone holds. Only ids from the lists above. */
-export type Wallet = { cards: string[]; programs: WalletProgram[]; memberships: string[] };
+/** A bank's transferable points, earned by some of the cards above. */
+export type BankCurrency = { id: string; name: string; cards: string[] };
 
-export const EMPTY_WALLET: Wallet = { cards: [], programs: [], memberships: [] };
+export const BANK_CURRENCIES: BankCurrency[] = [
+  { id: 'amex-mr', name: 'Amex Membership Rewards', cards: ['amex-platinum', 'amex-gold'] },
+  { id: 'chase-ur', name: 'Chase Ultimate Rewards', cards: ['chase-sapphire-reserve', 'chase-sapphire-preferred'] },
+  { id: 'capital-one-miles', name: 'Capital One Miles', cards: ['capital-one-venture-x', 'capital-one-venture'] },
+  { id: 'citi-ty', name: 'Citi ThankYou Points', cards: ['citi-strata-elite'] },
+  { id: 'bilt-points', name: 'Bilt Points', cards: ['bilt'] },
+];
+
+/** A balance typed in by the traveller: a program's or bank currency's id, the number, and when it expires. */
+export type PointsBalance = { id: string; balance: number; expires?: string };
+
+/** What someone holds. Only ids from the lists above, plus balances they typed in. */
+export type Wallet = { cards: string[]; programs: WalletProgram[]; memberships: string[]; points: PointsBalance[] };
+
+export const EMPTY_WALLET: Wallet = { cards: [], programs: [], memberships: [], points: [] };
+
+/** Airline programs that count in points rather than miles (Avios, Atmos points and so on). */
+const POINTS_AIRLINES = new Set(['southwest', 'jetblue', 'british-airways', 'qantas', 'aeroplan', 'virgin-atlantic', 'alaska']);
+
+/** "miles" or "points", for a program or bank currency id. */
+export const unitOf = (id: string) => (id === 'capital-one-miles' || (programById(id)?.kind === 'airline' && !POINTS_AIRLINES.has(id)) ? 'miles' : 'points');
+
+/** The bank currencies the wallet's cards earn. */
+export const currenciesOf = (w: Wallet) => BANK_CURRENCIES.filter((c) => c.cards.some((id) => w.cards.includes(id)));
+
+/** Balances that still belong to something in the wallet, biggest first. */
+export function balancesOf(w: Wallet): PointsBalance[] {
+  const live = new Set([...w.programs.map((p) => p.id), ...currenciesOf(w).map((c) => c.id)]);
+  return w.points.filter((b) => live.has(b.id) && b.balance > 0).sort((a, b) => b.balance - a.balance);
+}
+
+export const pointsName = (id: string) => programById(id)?.name ?? BANK_CURRENCIES.find((c) => c.id === id)?.name ?? id;
 
 export const cardById = (id: string) => CARDS.find((c) => c.id === id);
 export const programById = (id: string) => PROGRAMS.find((p) => p.id === id);
@@ -291,6 +322,19 @@ export function cleanWallet(raw: Partial<Wallet> | null | undefined): Wallet {
       .filter((p, i, all) => !!programById(p.id) && all.findIndex((q) => q.id === p.id) === i)
       .map((p) => ({ id: p.id, tier: p.tier && programById(p.id)!.tiers.includes(p.tier) ? p.tier : undefined })),
     memberships: uniq((w.memberships ?? []).filter((id) => !!membershipById(id))),
+    points: (w.points ?? [])
+      .filter(
+        (b, i, all) =>
+          (!!programById(b.id) || BANK_CURRENCIES.some((c) => c.id === b.id)) &&
+          Number.isFinite(b.balance) &&
+          b.balance >= 0 &&
+          all.findIndex((x) => x.id === b.id) === i,
+      )
+      .map((b) => ({
+        id: b.id,
+        balance: Math.min(Math.round(b.balance), 99_999_999),
+        expires: b.expires && /^\d{4}-\d{2}$/.test(b.expires) ? b.expires : undefined,
+      })),
   };
 }
 

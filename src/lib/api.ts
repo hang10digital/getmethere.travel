@@ -271,7 +271,7 @@ export async function loadWallet(): Promise<Wallet> {
   if (!supabase) return store.selectMyWallet(storeSnapshot()) ?? EMPTY_WALLET;
   const { data, error } = await db()
     .from('traveller_wallets')
-    .select('cards, programs, memberships')
+    .select('*')
     .eq('user_id', user.id)
     .maybeSingle<Wallet>();
   if (error) return EMPTY_WALLET; // Table not created yet: behave as an empty wallet.
@@ -286,9 +286,16 @@ export async function saveWallet(next: Wallet) {
   if (!user) throw new Error('Sign in first.');
   const wallet = cleanWallet(next);
   if (supabase) {
-    const { error } = await db()
-      .from('traveller_wallets')
-      .upsert({ user_id: user.id, ...wallet, updated_at: new Date().toISOString() });
+    const row = { user_id: user.id, ...wallet, updated_at: new Date().toISOString() };
+    let { error } = await db().from('traveller_wallets').upsert(row);
+    if (error && /points/i.test(error.message) && /column|schema cache/i.test(error.message)) {
+      // Balances need wallet-points.sql; until then, still save cards, programs and memberships.
+      const { points, ...rest } = row;
+      ({ error } = await db().from('traveller_wallets').upsert(rest));
+      if (!error && points.length) {
+        throw new Error('Point balances need a database update first: run wallet-points.sql in the Supabase SQL Editor.');
+      }
+    }
     if (error && /relation|schema cache|does not exist/i.test(error.message)) {
       throw new Error('Your wallet needs a database update first: run wallets.sql in the Supabase SQL Editor.');
     }
