@@ -22,6 +22,8 @@ export type State = {
   likedTripIds: string[];
   /** People the signed-in person follows. */
   followingIds?: string[];
+  /** Other people's trips the signed-in person saved (private bookmarks). */
+  savedTripIds?: string[];
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
   invites?: Record<string, string>;
   /** False until we know whether someone is signed in (Supabase mode loads the session async). */
@@ -111,7 +113,7 @@ export function signIn(name: string, email: string): User {
 }
 
 export function signOut() {
-  setState({ ...state, currentUserId: null, followingIds: [] });
+  setState({ ...state, currentUserId: null, followingIds: [], savedTripIds: [] });
 }
 
 export function setPlan(plan: PlanId) {
@@ -146,6 +148,10 @@ export const selectItems = (tripId: string) => (s: State) => s.items.filter((i) 
 export const selectLiked = (tripId: string) => (s: State) => s.likedTripIds.includes(tripId);
 const NO_ONE: string[] = [];
 export const selectFollowingIds = (s: State) => s.followingIds ?? NO_ONE;
+export const selectSaved = (tripId: string) => (s: State) => (s.savedTripIds ?? NO_ONE).includes(tripId);
+/** Saved trips we have loaded, most recently saved first. */
+export const selectSavedTrips = (s: State) =>
+  [...(s.savedTripIds ?? NO_ONE)].reverse().map((id) => s.trips.find((t) => t.id === id)).filter((t): t is Trip => !!t);
 export const selectFollows = (userId: string) => (s: State) => (s.followingIds ?? NO_ONE).includes(userId);
 
 export function canEditTrip(trip: Trip, userId: string | null) {
@@ -228,6 +234,13 @@ export function toggleLike(tripId: string) {
     likedTripIds: liked ? state.likedTripIds.filter((id) => id !== tripId) : [...state.likedTripIds, tripId],
     trips: state.trips.map((t) => (t.id === tripId ? { ...t, likes: t.likes + (liked ? -1 : 1) } : t)),
   });
+}
+
+/** Demo mode: save or unsave a trip. Also how Supabase mode updates the cache. */
+export function setSaved(tripId: string, saved: boolean) {
+  const ids = state.savedTripIds ?? [];
+  if (ids.includes(tripId) === saved) return;
+  setState({ ...state, savedTripIds: saved ? [...ids, tripId] : ids.filter((id) => id !== tripId) });
 }
 
 /** Demo mode: follow or unfollow someone. Also how Supabase mode updates the cache. */
@@ -363,13 +376,14 @@ export function uncacheItem(itemId: string) {
   setState({ ...state, items: state.items.filter((i) => i.id !== itemId) });
 }
 
-export function cacheSession(user: User | null, likedTripIds: string[] = [], followingIds: string[] = []) {
+export function cacheSession(user: User | null, likedTripIds: string[] = [], followingIds: string[] = [], savedTripIds: string[] = []) {
   setState({
     ...state,
     users: user ? mergeUsers(state.users, [user]) : state.users,
     currentUserId: user?.id ?? null,
     likedTripIds,
     followingIds,
+    savedTripIds,
     authReady: true,
   });
 }

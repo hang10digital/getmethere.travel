@@ -10,6 +10,7 @@ import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { isTripOngoing, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
+import { TripAuthorBar } from '@/components/trip-author';
 import { TripMap } from '@/components/trip-map';
 import { Button, Card, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -274,7 +275,7 @@ export default function TripScreen() {
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {[
-            owner ? `by ${owner.name}` : '',
+            owner && editable ? `by ${owner.name}` : '',
             places.length > 1 ? places.slice(0, 5).join(', ') + (places.length > 5 ? ` and ${places.length - 5} more` : '') : '',
             countdown !== null ? (countdown === 0 ? 'Leaving today!' : `${countdown} days to go`) : '',
           ]
@@ -282,6 +283,8 @@ export default function TripScreen() {
             .join(' · ')}
         </ThemedText>
       </View>
+
+      {!editable ? <TripAuthorBar trip={trip} owner={owner} onError={setError} /> : null}
 
       {editable ? (
         <View style={styles.planners}>

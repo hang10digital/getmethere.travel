@@ -140,11 +140,13 @@ export function startSession(): () => void {
   if (!supabase) return () => {};
   const load = async (userId: string | null, email: string) => {
     if (!userId) return store.cacheSession(null);
-    const [profile, { data: likes }, { data: follows }] = await Promise.all([
+    const [profile, { data: likes }, { data: follows }, { data: saves }] = await Promise.all([
       fetchProfiles([userId]).then((rows) => rows[0]).catch(() => undefined),
       db().from('trip_likes').select('trip_id').eq('user_id', userId),
       // Empty until follows.sql has been run.
       db().from('follows').select('followee_id').eq('follower_id', userId),
+      // Empty until trip-saves.sql has been run.
+      db().from('trip_saves').select('trip_id').eq('user_id', userId).order('created_at'),
     ]);
     // If the profile row is missing (for example the migrations haven't run), still treat them as signed in.
     const user = profile
@@ -154,6 +156,7 @@ export function startSession(): () => void {
       user,
       (likes ?? []).map((l) => l.trip_id as string),
       (follows ?? []).map((f) => f.followee_id as string),
+      (saves ?? []).map((s) => s.trip_id as string),
     );
   };
   supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null, data.session?.user.email ?? ''));
@@ -408,6 +411,36 @@ export async function toggleLike(tripId: string) {
     store.cacheLike(tripId, liked);
     fail(error);
   }
+}
+
+// ---------- Saving other people's trips ----------
+
+/** Save (bookmark) a trip, or unsave it. Saves are private to you. */
+export async function setSaved(tripId: string, saved: boolean) {
+  const me = store.selectCurrentUser(storeSnapshot());
+  if (!me) throw new Error('Sign in first.');
+  store.setSaved(tripId, saved); // optimistic
+  if (!supabase) return;
+  const { error } = saved
+    ? await db().from('trip_saves').upsert({ user_id: me.id, trip_id: tripId }, { ignoreDuplicates: true })
+    : await db().from('trip_saves').delete().eq('user_id', me.id).eq('trip_id', tripId);
+  if (error) {
+    store.setSaved(tripId, !saved);
+    if (/trip_saves|schema cache|relation/i.test(error.message)) {
+      throw new Error('Saving needs a database update first: run trip-saves.sql in the Supabase SQL Editor.');
+    }
+    fail(error);
+  }
+}
+
+/** Loads the trips you've saved (ones you can still see). */
+export async function loadSavedTrips() {
+  if (!supabase) return;
+  const ids = store.getState().savedTripIds ?? [];
+  if (!ids.length) return;
+  const { data, error } = await db().from('trips').select(TRIP_SELECT).in('id', ids);
+  fail(error);
+  cacheTripRows((data ?? []) as TripRow[]);
 }
 
 // ---------- Co-planners ----------
