@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 
-import { ContinentRow, ExploreTabs, Group, ResultCount, SearchBox, ShowMore, Toolbar, usePaging } from '@/components/explore-ui';
+import { ExploreTabs, FilterPanel, SearchBox, Select, ShowMore, usePaging } from '@/components/explore-ui';
 import { CardGrid, CityCard } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
 import { useCities } from '@/hooks/use-cities';
-import { CITY_STYLES, filterCities, STAY_LENGTHS, stayLength, type CityFilters, type CityStyle } from '@/lib/discover';
+import { CITY_STYLES, filterCities, STAY_LENGTHS, stayLength, type CityFilters } from '@/lib/discover';
 import { MONTH_ORDER, optionsFrom } from '@/lib/explore';
 
 type Sort = 'popular' | 'things' | 'az';
@@ -27,7 +25,8 @@ export default function CitiesScreen() {
 
   const options = {
     continent: optionsFrom(cities.map((c) => c.continent)),
-    country: optionsFrom(cities.map((c) => c.country)),
+    // Countries in the chosen continent.
+    country: optionsFrom(cities.filter((c) => !filters.continent || c.continent === filters.continent).map((c) => c.country)),
     style: CITY_STYLES.filter((s) => cities.some((c) => c.styles.includes(s))),
     stay: STAY_LENGTHS.filter((l) => cities.some((c) => stayLength(c) === l.value)),
     month: MONTH_ORDER.filter((m) => cities.some((c) => c.months.includes(m))),
@@ -46,9 +45,9 @@ export default function CitiesScreen() {
           : b.city.trips.length - a.city.trips.length || things(b.city) - things(a.city),
     );
 
-  const set = <K extends keyof CityFilters>(key: K, value: CityFilters[K]) =>
-    setFilters((f) => ({ ...f, [key]: f[key] === value ? undefined : value }));
-  const activeCount = (['country', 'style', 'stay', 'month'] as const).filter((k) => filters[k]).length;
+  const set = <K extends keyof CityFilters>(key: K, value: CityFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
+  const activeCount = (['continent', 'country', 'style', 'stay', 'month'] as const).filter((k) => filters[k]).length;
+  const opts = <T extends string>(values: readonly T[]) => values.map((v) => ({ value: v, label: v }));
 
   const paged = usePaging(results, JSON.stringify([filters, sort]));
 
@@ -56,35 +55,37 @@ export default function CitiesScreen() {
     <Screen wide>
       <ExploreTabs active="cities" intro="Where travellers go and what they do there, ranked by how often it shows up in real trips." />
 
-      <View style={{ gap: Spacing.three }}>
-        <SearchBox
-          value={filters.query}
-          onChange={(query) => setFilters((f) => ({ ...f, query }))}
-          placeholder="Search a city, country or something to do"
+      <SearchBox
+        value={filters.query}
+        onChange={(query) => setFilters((f) => ({ ...f, query }))}
+        placeholder="Search a city, country or something to do"
+      />
+      <FilterPanel
+        open={showMore}
+        onToggle={() => setShowMore(!showMore)}
+        activeCount={activeCount}
+        count={results.length}
+        noun={['city', 'cities']}
+        onClear={filtered ? () => setFilters(EMPTY) : undefined}
+        sorts={SORTS}
+        sort={sort}
+        onSort={setSort}>
+        <Select
+          label="Continent"
+          any="Anywhere"
+          value={filters.continent}
+          options={opts(options.continent)}
+          onChange={(v) => setFilters((f) => ({ ...f, continent: v, country: undefined }))}
         />
-        <ContinentRow values={options.continent} selected={filters.continent} onPick={(c) => setFilters((f) => ({ ...f, continent: c }))} />
-        <Toolbar showMore={showMore} onToggle={() => setShowMore(!showMore)} activeCount={activeCount} sorts={SORTS} sort={sort} onSort={setSort} />
-        {showMore && (
-          <View style={{ gap: Spacing.three }}>
-            <Group label="Country" values={options.country} selected={filters.country} onPick={(v) => set('country', v)} />
-            <Group label="Good for" values={options.style} selected={filters.style} onPick={(v) => set('style', v as CityStyle)} />
-            <Group
-              label="How long people stay"
-              values={options.stay.map((l) => l.label)}
-              selected={STAY_LENGTHS.find((l) => l.value === filters.stay)?.label}
-              onPick={(label) => set('stay', STAY_LENGTHS.find((l) => l.label === label)?.value)}
-            />
-            <Group label="When people go" values={options.month} selected={filters.month} onPick={(v) => set('month', v)} />
-          </View>
-        )}
-      </View>
+        <Select label="Country" any="Any country" value={filters.country} options={opts(options.country)} onChange={(v) => set('country', v)} />
+        <Select label="Good for" any="Anything" value={filters.style} options={opts(options.style)} onChange={(v) => set('style', v)} />
+        <Select label="How long people stay" any="Any length" value={filters.stay} options={options.stay} onChange={(v) => set('stay', v)} />
+        <Select label="When people go" any="Any month" value={filters.month} options={opts(options.month)} onChange={(v) => set('month', v)} />
+      </FilterPanel>
 
       <ErrorText message={error} />
       {!loading && cities.length === 0 && (
         <ThemedText themeColor="textSecondary">No cities yet. They appear as travellers share trips.</ThemedText>
-      )}
-      {cities.length > 0 && (
-        <ResultCount count={results.length} noun={['city', 'cities']} onClear={filtered ? () => setFilters(EMPTY) : undefined} />
       )}
       {cities.length > 0 && results.length === 0 && (
         <ThemedText themeColor="textSecondary">No cities match yet. Try fewer filters.</ThemedText>

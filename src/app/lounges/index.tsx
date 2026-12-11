@@ -2,7 +2,7 @@ import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ExploreTabs, FilterRow, Pill } from '@/components/explore-ui';
+import { ExploreTabs, FilterPanel, Select } from '@/components/explore-ui';
 import { CardGrid, Photo } from '@/components/place-card';
 import { LoungeCard, LoungeShelf } from '@/components/lounge-card';
 import { Stars } from '@/components/stars';
@@ -17,6 +17,14 @@ import { usePlacePhoto } from '@/lib/place-photos';
 import { selectAllLoungeReviews, selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { walletSize } from '@/lib/wallet';
 
+type LoungeSort = 'rated' | 'az' | 'terminal';
+const LOUNGE_SORTS: { value: LoungeSort; label: string }[] = [
+  { value: 'rated', label: 'Yours, then top rated' },
+  { value: 'terminal', label: 'By terminal' },
+  { value: 'az', label: 'A to Z' },
+];
+const RATINGS = [4, 4.5].map((n) => ({ value: n, label: `${n}+ stars` }));
+
 /** Explore → Lounges: the lounges at an airport, and which ones your cards and status get you into. */
 export default function LoungesScreen() {
   const params = useLocalSearchParams<{ airport?: string }>();
@@ -26,6 +34,10 @@ export default function LoungesScreen() {
   const home = user?.homeAirport && airportByCode(user.homeAirport) ? user.homeAirport : undefined;
   const code = (params.airport && airportByCode(params.airport) ? params.airport : (home ?? 'LAX')).toUpperCase();
   const [onlyMine, setOnlyMine] = useState(false);
+  const [kind, setKind] = useState<string>();
+  const [minRating, setMinRating] = useState<number>();
+  const [sort, setSort] = useState<LoungeSort>('rated');
+  const [showFilters, setShowFilters] = useState(true);
   const theme = useTheme();
   const reviews = useStore(selectAllLoungeReviews);
   // Every lounge's ratings: the shelves span all airports.
@@ -33,7 +45,23 @@ export default function LoungesScreen() {
 
   const found = loungesFor(code, wallet)!;
   const photo = usePlacePhoto(`${found.airport.city} skyline`);
-  const shown = found.lounges.filter((l) => !onlyMine || l.access.yours);
+  const rated = (id: string) => ratingSummary(reviews?.[id] ?? [])?.average ?? 0;
+  const kinds = [...new Set(found.lounges.map((l) => loungeDetails(l.lounge).kindLabel))].sort();
+  const shown = found.lounges
+    .filter(
+      (l) =>
+        (!onlyMine || l.access.yours) &&
+        (!kind || loungeDetails(l.lounge).kindLabel === kind) &&
+        (!minRating || rated(l.lounge.id) >= minRating),
+    )
+    .sort((a, b) =>
+      sort === 'az'
+        ? a.lounge.name.localeCompare(b.lounge.name)
+        : sort === 'terminal'
+          ? a.lounge.terminal.localeCompare(b.lounge.terminal)
+          : Number(!!b.access.yours) - Number(!!a.access.yours) || rated(b.lounge.id) - rated(a.lounge.id),
+    );
+  const activeCount = [onlyMine, kind, minRating].filter(Boolean).length;
   const mine = found.lounges.filter((l) => l.access.yours).length;
 
   // Shelves across every airport: yours (home airport first), top rated, and the most luxurious.
@@ -73,11 +101,42 @@ export default function LoungesScreen() {
       <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
         Browse by airport
       </ThemedText>
-      <FilterRow>
-        {AIRPORTS.map((a) => (
-          <Pill key={a.code} label={a.code === home ? `${a.code} · home` : a.code} selected={a.code === code} onPress={() => router.setParams({ airport: a.code })} />
-        ))}
-      </FilterRow>
+      <FilterPanel
+        open={showFilters}
+        onToggle={() => setShowFilters(!showFilters)}
+        activeCount={activeCount}
+        count={shown.length}
+        noun={['lounge', 'lounges']}
+        onClear={
+          activeCount
+            ? () => {
+                setOnlyMine(false);
+                setKind(undefined);
+                setMinRating(undefined);
+              }
+            : undefined
+        }
+        sorts={LOUNGE_SORTS}
+        sort={sort}
+        onSort={setSort}>
+        <Select
+          label="Airport"
+          value={code}
+          options={AIRPORTS.map((a) => ({ value: a.code, label: `${a.code} · ${a.city}${a.code === home ? ' (home)' : ''}` }))}
+          onChange={(v) => v && router.setParams({ airport: v })}
+        />
+        <Select label="Type" any="Any type" value={kind} options={kinds.map((k) => ({ value: k, label: k }))} onChange={setKind} />
+        <Select label="Rating" any="Any rating" value={minRating} options={RATINGS} onChange={setMinRating} />
+        {wallet ? (
+          <Select
+            label="Access"
+            any="All lounges"
+            value={onlyMine ? 'mine' : undefined}
+            options={[{ value: 'mine', label: 'Ones I can use' }]}
+            onChange={(v) => setOnlyMine(!!v)}
+          />
+        ) : null}
+      </FilterPanel>
 
       <View>
         <Photo id={code} url={photo?.url} icon="🛋️" height={220} />
@@ -94,7 +153,6 @@ export default function LoungesScreen() {
           <ThemedText type="small" themeColor="textSecondary">
             {mine ? `You can use ${mine} of ${found.lounges.length} lounges here` : `None of the ${found.lounges.length} lounges here match your wallet`}
           </ThemedText>
-          {mine > 0 && <Pill label="Only mine" selected={onlyMine} onPress={() => setOnlyMine(!onlyMine)} />}
         </View>
       ) : (
         <Link href={user ? '/wallet' : '/sign-in'}>

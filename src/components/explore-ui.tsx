@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { Children, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -73,86 +73,168 @@ export function Pill({ label, selected, onPress }: { label: string; selected: bo
   );
 }
 
-/** "Everywhere" plus one pill per continent. */
-export function ContinentRow({ values, selected, onPick }: { values: string[]; selected?: string; onPick: (v?: string) => void }) {
-  if (!values.length) return null;
-  return (
-    <FilterRow>
-      <Pill label="Everywhere" selected={!selected} onPress={() => onPick(undefined)} />
-      {values.map((c) => (
-        <Pill key={c} label={c} selected={selected === c} onPress={() => onPick(selected === c ? undefined : c)} />
-      ))}
-    </FilterRow>
-  );
-}
+export type Option<V extends string | number> = { value: V; label: string; hint?: string };
 
-/** A labelled row of pills for one filter. Tapping the selected pill clears it. */
-export function Group({ label, values, selected, onPick }: { label: string; values: readonly string[]; selected?: string; onPick: (value: string) => void }) {
-  if (!values.length) return null;
+/**
+ * A labelled dropdown: "Trip length · Any length ▾". Picking "Any" clears it. The menu floats over what's
+ * below, and a tap anywhere else closes it.
+ */
+export function Select<V extends string | number>({
+  label,
+  value,
+  options,
+  any,
+  onChange,
+  compact,
+}: {
+  label?: string;
+  value?: V;
+  options: Option<V>[];
+  /** The "no filter" choice, such as "Any length". Leave out for a select that always has a value (sort). */
+  any?: string;
+  onChange: (v: V | undefined) => void;
+  compact?: boolean;
+}) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.value === value);
+  const choices: (Option<V> | { value: undefined; label: string; hint?: string })[] = any ? [{ value: undefined, label: any }, ...options] : options;
   return (
-    <View style={{ gap: Spacing.one }}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {label}
-      </ThemedText>
-      <FilterRow>
-        {values.map((v) => (
-          <Pill key={v} label={v} selected={selected === v} onPress={() => onPick(v)} />
-        ))}
-      </FilterRow>
+    <View style={[compact ? null : styles.field, { zIndex: open ? 50 : 1 }]}>
+      {label ? (
+        <ThemedText type="small" themeColor="textSecondary" style={styles.fieldLabel}>
+          {label}
+        </ThemedText>
+      ) : null}
+      <Pressable
+        onPress={() => setOpen(!open)}
+        accessibilityRole="button"
+        accessibilityLabel={`${label ?? 'Choose'}: ${current?.label ?? any ?? ''}`}
+        style={[styles.select, { borderColor: open || current ? theme.textSecondary : theme.backgroundSelected, backgroundColor: theme.background }]}>
+        <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }} themeColor={current ? 'text' : 'textSecondary'}>
+          {current?.label ?? any}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {open ? '▴' : '▾'}
+        </ThemedText>
+      </Pressable>
+      {open && (
+        <>
+          {/* Closes the menu on a tap anywhere else. */}
+          <Pressable onPress={() => setOpen(false)} style={styles.backdrop} accessibilityLabel="Close menu" />
+          <View style={[styles.menu, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+            <ScrollView style={{ maxHeight: 300 }}>
+              {choices.map((o) => {
+                const on = o.value === value;
+                return (
+                  <Pressable
+                    key={String(o.value ?? 'any')}
+                    onPress={() => {
+                      onChange(o.value as V | undefined);
+                      setOpen(false);
+                    }}
+                    style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+                      styles.option,
+                      (pressed || hovered) && { backgroundColor: theme.backgroundElement },
+                    ]}>
+                    <ThemedText type="small" style={on ? { color: Accent, fontWeight: '600' } : undefined}>
+                      {o.label}
+                    </ThemedText>
+                    {o.hint ? (
+                      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                        {o.hint}
+                      </ThemedText>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </>
+      )}
     </View>
   );
 }
 
-/** "More filters (2)" on the left, sort options on the right. */
-export function Toolbar<S extends string>({
-  showMore,
+/**
+ * The filter card at the top of an Explore list: a Filters button (with how many are on), the result
+ * count, Clear all, and Sort. Open, it shows `children` (Selects) in a grid.
+ */
+export function FilterPanel<S extends string>({
+  open,
   onToggle,
   activeCount,
+  count,
+  noun,
+  onClear,
   sorts,
   sort,
   onSort,
+  children,
 }: {
-  showMore: boolean;
+  open: boolean;
   onToggle: () => void;
   activeCount: number;
+  count: number;
+  noun: [string, string];
+  onClear?: () => void;
   sorts: { value: S; label: string }[];
   sort: S;
   onSort: (s: S) => void;
+  children?: React.ReactNode;
 }) {
+  const theme = useTheme();
+  // Five filters across on desktop, three on tablets, two on phones.
+  const [width, setWidth] = useState(0);
+  const gap = Spacing.three;
+  const cols = width >= 900 ? 5 : width >= 560 ? 3 : 2;
+  const cell = width ? (width - gap * (cols - 1)) / cols : undefined;
+  const fields = Children.toArray(children).filter(Boolean);
   return (
-    <View style={styles.bar}>
-      <Pressable onPress={onToggle} hitSlop={8}>
-        <ThemedText type="smallBold" style={{ color: Accent }}>
-          {showMore ? 'Hide filters' : `More filters${activeCount ? ` (${activeCount})` : ''}`}
-        </ThemedText>
-      </Pressable>
-      <View style={styles.sorts}>
-        {sorts.map((s) => (
-          <Pressable key={s.value} onPress={() => onSort(s.value)} hitSlop={6}>
-            <ThemedText type="small" themeColor={sort === s.value ? 'text' : 'textSecondary'} style={sort === s.value ? styles.sortActive : undefined}>
-              {s.label}
-            </ThemedText>
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-/** "12 trips" and, when anything is filtered, "Clear all". */
-export function ResultCount({ count, noun, onClear }: { count: number; noun: [string, string]; onClear?: () => void }) {
-  return (
-    <View style={styles.bar}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {count} {count === 1 ? noun[0] : noun[1]}
-      </ThemedText>
-      {onClear && (
-        <Pressable onPress={onClear} hitSlop={8}>
-          <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
-            Clear all
+    <View style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+      <View style={styles.panelHead}>
+        <View style={styles.panelLeft}>
+          {children ? (
+            <Pressable
+              onPress={onToggle}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              style={[styles.filtersButton, { borderColor: open || activeCount ? Accent : theme.backgroundSelected }]}>
+              <ThemedText type="smallBold" style={{ color: open || activeCount ? Accent : theme.text }}>
+                Filters{activeCount ? ` · ${activeCount}` : ''} {open ? '▴' : '▾'}
+              </ThemedText>
+            </Pressable>
+          ) : null}
+          <ThemedText type="smallBold">
+            {count.toLocaleString('en-US')} {count === 1 ? noun[0] : noun[1]}
           </ThemedText>
-        </Pressable>
-      )}
+          {onClear ? (
+            <Pressable onPress={onClear} hitSlop={8}>
+              <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
+                Clear all
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+        <View style={styles.sortBox}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Sort
+          </ThemedText>
+          <View style={{ minWidth: 150 }}>
+            <Select compact value={sort} options={sorts} onChange={(v) => v && onSort(v)} />
+          </View>
+        </View>
+      </View>
+      {open && fields.length ? (
+        <View style={[styles.grid, { borderTopColor: theme.backgroundSelected }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          {fields.map((f, i) => (
+            // Earlier fields sit above later ones, so an open menu covers the row below it.
+            <View key={i} style={{ width: cell, zIndex: fields.length - i }}>
+              {f}
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -189,6 +271,18 @@ export function ShowMore({ shown, total, noun, onPress }: { shown: number; total
 }
 
 const styles = StyleSheet.create({
+  panel: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.three, zIndex: 5 },
+  panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two, zIndex: 3 },
+  panelLeft: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
+  filtersButton: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
+  sortBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, zIndex: 3 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, borderTopWidth: 1, paddingTop: Spacing.three, zIndex: 2 },
+  field: { gap: 4 },
+  fieldLabel: { fontSize: 12, fontWeight: '600' },
+  select: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  backdrop: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40, cursor: 'default' } as object,
+  menu: { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 60, minWidth: 160, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' } as object,
+  option: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, gap: 1 },
   more: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   moreButton: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one, alignItems: 'baseline' },
