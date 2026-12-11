@@ -1,11 +1,11 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isIsoDate } from '@/lib/dates';
-import { COMMON_CURRENCIES, type ItemCost } from '@/lib/budget';
+import type { ItemCost } from '@/lib/budget';
 import { findAirport, airportLabel } from '@/lib/flight-times';
 import { lookupFlight } from '@/lib/flights';
 import { pickAndUploadPhoto } from '@/lib/photos';
@@ -50,6 +50,7 @@ export function ItemForm({
   cost,
   defaultCurrency = getPrefs().currency,
   group = [],
+  sheet,
 }: {
   initial?: ItineraryItem;
   defaultDay?: string | null;
@@ -63,6 +64,8 @@ export function ItemForm({
   defaultCurrency?: string;
   /** Everyone on a group trip, to say who's doing this when only some of them are. */
   group?: User[];
+  /** In a pop-up: the fields scroll between a fixed title bar and a fixed Save bar. */
+  sheet?: boolean;
 }) {
   const theme = useTheme();
   const [category, setCategory] = useState<Category | null>(initial?.category ?? null);
@@ -83,7 +86,8 @@ export function ItemForm({
   const [airline, setAirline] = useState((firstLeg ? firstLeg.airline : d.airline) ?? '');
   const [connections, setConnections] = useState<LegDraft[]>(() => (d.legs && d.legs.length > 1 ? d.legs.slice(1).map(toDraft) : []));
   const [price, setPrice] = useState(cost ? String(cost.amount) : '');
-  const [currency, setCurrency] = useState(cost?.currency ?? defaultCurrency);
+  // Prices are in the traveller's own currency (profile preferences); one saved in another currency keeps it.
+  const [currency] = useState(cost?.currency ?? defaultCurrency);
   const [perPerson, setPerPerson] = useState(cost?.perPerson ?? false);
   const [confirmation, setConfirmation] = useState(d.confirmation ?? '');
   const [notes, setNotes] = useState(d.notes ?? '');
@@ -92,6 +96,22 @@ export function ItemForm({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Only the essentials show at first; everything else sits behind "More options". It starts open when
+  // editing something that already uses those fields, so nothing is hidden by surprise.
+  const [more, setMore] = useState(
+    () =>
+      !!initial &&
+      !!(
+        (d.legs && d.legs.length > 1) ||
+        d.confirmation ||
+        d.notes ||
+        d.who?.length ||
+        cost ||
+        d.photoUrl ||
+        (initial.category === 'travel' && initial.title) ||
+        (initial.category !== 'travel' && (initial.category === 'stay' ? initial.time || d.endTime : d.endDay || d.endTime))
+      ),
+  );
 
   const pickCategory = (c: Category) => {
     setCategory(c);
@@ -260,11 +280,14 @@ export function ItemForm({
     }
   };
 
-  return (
-    <Card>
-      <ThemedText type="smallBold" style={{ fontSize: 18 }}>
-        {initial ? 'Edit' : 'Add to your trip'}
-      </ThemedText>
+  const heading = (
+    <ThemedText type="smallBold" style={{ fontSize: 18 }}>
+      {initial ? 'Edit' : 'Add to your trip'}
+    </ThemedText>
+  );
+
+  const fields = (
+    <>
 
       <View style={styles.categories}>
         {CATEGORIES.map((c) => {
@@ -313,11 +336,11 @@ export function ItemForm({
               </Row>
               {subtype === 'flight' ? <AirportHint from={from} to={to} /> : null}
               <Row>
-                <DateField label="Date" value={day} onChange={setDay} />
+                <DateField label="Departure date" value={day} onChange={setDay} />
                 <DateField label="Departs" value={time} onChange={setTime} mode="time" />
               </Row>
               <Row>
-                <DateField label="Arrival date (if another day)" value={endDay} onChange={setEndDay} />
+                <DateField label="Arrival date (if not the same day)" value={endDay} onChange={setEndDay} />
                 <DateField label="Arrives" value={endTime} onChange={setEndTime} mode="time" />
               </Row>
               {landsEarlier ? (
@@ -331,7 +354,7 @@ export function ItemForm({
                   {airline} {flightNumber} (sample data until a flight API is connected)
                 </ThemedText>
               ) : null}
-              {subtype === 'flight' &&
+              {more && subtype === 'flight' &&
                 connections.map((c, n) => {
                   const set = (patch: Partial<LegDraft>) => setConnections(connections.map((x, k) => (k === n ? { ...x, ...patch } : x)));
                   return (
@@ -356,17 +379,17 @@ export function ItemForm({
                       </Row>
                       <AirportHint from={c.from} to={c.to} />
                       <Row>
-                        <DateField label="Date" value={c.day} onChange={(v) => set({ day: v })} />
+                        <DateField label="Departure date" value={c.day} onChange={(v) => set({ day: v })} />
                         <DateField label="Departs" value={c.time} onChange={(v) => set({ time: v })} mode="time" />
                       </Row>
                       <Row>
-                        <DateField label="Arrival date (if another day)" value={c.endDay} onChange={(v) => set({ endDay: v })} />
+                        <DateField label="Arrival date (if not the same day)" value={c.endDay} onChange={(v) => set({ endDay: v })} />
                         <DateField label="Arrives" value={c.endTime} onChange={(v) => set({ endTime: v })} mode="time" />
                       </Row>
                     </View>
                   );
                 })}
-              {subtype === 'flight' ? (
+              {more && subtype === 'flight' ? (
                 <Pressable
                   onPress={() => {
                     const prev = connections[connections.length - 1] ?? { to, endDay, day };
@@ -411,13 +434,15 @@ export function ItemForm({
           {category === 'stay' && (
             <>
               <Row>
-                <DateField label="Check in" value={day} onChange={setDay} />
-                <DateField label="Check-in time (optional)" value={time} onChange={setTime} mode="time" />
+                <DateField label="Check-in date" value={day} onChange={setDay} />
+                <DateField label="Check-out date" value={endDay} onChange={setEndDay} />
               </Row>
-              <Row>
-                <DateField label="Check out" value={endDay} onChange={setEndDay} />
-                <DateField label="Check-out time (optional)" value={endTime} onChange={setEndTime} mode="time" />
-              </Row>
+              {more ? (
+                <Row>
+                  <DateField label="Check-in time" value={time} onChange={setTime} mode="time" />
+                  <DateField label="Check-out time" value={endTime} onChange={setEndTime} mode="time" />
+                </Row>
+              ) : null}
             </>
           )}
           {(category === 'activity' || category === 'other') && (
@@ -426,13 +451,42 @@ export function ItemForm({
                 <DateField label="Date" value={day} onChange={setDay} />
                 <DateField label="Starts" value={time} onChange={setTime} mode="time" />
               </Row>
-              <Row>
-                <DateField label="End date (if another day)" value={endDay} onChange={setEndDay} />
-                <DateField label="Ends (optional)" value={endTime} onChange={setEndTime} mode="time" />
-              </Row>
+              {more ? (
+                <Row>
+                  <DateField label="End date (if not the same day)" value={endDay} onChange={setEndDay} />
+                  <DateField label="Ends" value={endTime} onChange={setEndTime} mode="time" />
+                </Row>
+              ) : null}
             </>
           )}
 
+          <Pressable
+            onPress={() => setMore(!more)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: more }}
+            style={[styles.moreToggle, { borderColor: theme.backgroundSelected }]}>
+            <ThemedText type="smallBold" style={{ color: Accent, flexShrink: 0 }} numberOfLines={1}>
+              {more ? '− Fewer options' : '+ More options'}
+            </ThemedText>
+            {!more ? (
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {[
+                  category === 'travel' && subtype === 'flight' ? 'connecting flights' : '',
+                  category === 'stay' ? 'times' : category === 'activity' || category === 'other' ? 'end time' : '',
+                  category === 'travel' ? 'name' : '',
+                  category !== 'activity' ? 'confirmation #' : '',
+                  'notes',
+                  group.length > 1 ? "who's going" : '',
+                  'price',
+                  'photo',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+              </ThemedText>
+            ) : null}
+          </Pressable>
+          {more ? (
+            <>
           <Row>
             {category === 'travel' && (
               <Field label="Name (optional)" value={title} onChangeText={setTitle} placeholder="Leave blank to auto-fill" />
@@ -462,22 +516,13 @@ export function ItemForm({
 
           <Row style={{ alignItems: 'flex-end' }}>
             <Field
-              label="Price (optional)"
+              label={`Price (${currency})`}
               value={price}
               onChangeText={setPrice}
               placeholder="0"
               keyboardType="decimal-pad"
               style={{ minWidth: 120 }}
             />
-            <View style={{ gap: Spacing.one }}>
-              <ThemedText type="smallBold">Currency</ThemedText>
-              <View style={styles.currencies}>
-                {[...new Set([currency, ...COMMON_CURRENCIES.slice(0, 4)])].map((c) => (
-                  <Chip key={c} label={c} selected={c === currency} onPress={() => setCurrency(c)} />
-                ))}
-                <TextInputSmall value={COMMON_CURRENCIES.slice(0, 4).includes(currency) ? '' : currency} onChange={(v) => setCurrency(v.toUpperCase())} />
-              </View>
-            </View>
             <Chip label={perPerson ? '✓ Per person' : 'Per person'} selected={perPerson} onPress={() => setPerPerson(!perPerson)} />
           </Row>
 
@@ -492,16 +537,52 @@ export function ItemForm({
             {photoUrl ? <Button label="Remove photo" variant="secondary" onPress={() => setPhotoUrl('')} /> : null}
           </View>
 
+            </>
+          ) : null}
+
           <ThemedText type="small" themeColor="textSecondary">
             No date yet? Leave it blank and it goes under Ideas until you schedule it.
           </ThemedText>
-          <ErrorText message={error} />
-          <Row>
-            <Button label={busy ? 'Saving...' : initial ? 'Save' : 'Add'} disabled={busy || uploading} onPress={save} />
-            {onCancel && <Button label="Cancel" variant="secondary" onPress={onCancel} />}
-          </Row>
         </>
       )}
+    </>
+  );
+
+  const footer = category ? (
+    <>
+      <ErrorText message={error} />
+      <Row>
+        <Button label={busy ? 'Saving...' : initial ? 'Save' : 'Add'} disabled={busy || uploading} onPress={save} />
+        {onCancel && <Button label="Cancel" variant="secondary" onPress={onCancel} />}
+      </Row>
+    </>
+  ) : null;
+
+  if (sheet) {
+    return (
+      <View style={[styles.sheet, { backgroundColor: theme.backgroundElement }]}>
+        <View style={[styles.sheetHead, { borderColor: theme.backgroundSelected }]}>
+          {heading}
+          {onCancel ? (
+            <Pressable onPress={onCancel} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+              <ThemedText style={{ fontSize: 20, lineHeight: 24 }} themeColor="textSecondary">
+                ✕
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+        <ScrollView style={styles.sheetBody} contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
+          {fields}
+        </ScrollView>
+        {footer ? <View style={[styles.sheetFoot, { borderColor: theme.backgroundSelected }]}>{footer}</View> : null}
+      </View>
+    );
+  }
+  return (
+    <Card>
+      {heading}
+      {fields}
+      {footer}
     </Card>
   );
 }
@@ -519,39 +600,26 @@ function AirportHint({ from, to }: { from: string; to: string }) {
   );
 }
 
-/** A small box for any other three-letter currency code. */
-function TextInputSmall({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const theme = useTheme();
-  return (
-    <TextInput
-      value={value}
-      onChangeText={onChange}
-      placeholder="Other"
-      placeholderTextColor={theme.textSecondary}
-      maxLength={3}
-      autoCapitalize="characters"
-      accessibilityLabel="Other currency code"
-      style={[styles.smallInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
+  moreToggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.three },
+  sheet: { borderRadius: 18, overflow: 'hidden', maxHeight: '100%', flexShrink: 1, width: '100%' },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, borderBottomWidth: 1 },
+  sheetBody: { flexGrow: 0, flexShrink: 1 },
+  sheetContent: { padding: Spacing.three, gap: Spacing.two },
+  sheetFoot: { borderTopWidth: 1, paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, gap: Spacing.two },
   legHeading: { fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.6 },
   leg: { borderTopWidth: 1, paddingTop: Spacing.three, gap: Spacing.two },
-  currencies: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one, alignItems: 'center' },
-  smallInput: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one, width: 64, fontSize: 14 },
   categories: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   category: {
     flexGrow: 1,
-    flexBasis: 120,
+    flexBasis: 70,
     alignItems: 'center',
-    gap: Spacing.one,
-    paddingVertical: Spacing.three,
+    gap: 2,
+    paddingVertical: Spacing.two,
     borderRadius: Spacing.three,
     borderWidth: 2,
   },
-  categoryIcon: { fontSize: 28, lineHeight: 34 },
+  categoryIcon: { fontSize: 22, lineHeight: 28 },
   photoRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   photo: { width: 72, height: 72, borderRadius: 12 },
 });

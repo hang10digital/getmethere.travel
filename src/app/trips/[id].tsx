@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
@@ -41,6 +41,7 @@ import { useTripAttachments } from '@/lib/attachments';
 import { formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { pickAndUploadPhoto } from '@/lib/photos';
+import { getPrefs } from '@/lib/prefs';
 import { groupSummary, headcount, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib/group';
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
@@ -97,6 +98,8 @@ export default function TripScreen() {
   const money = useTripBudget(id, isPlanner);
   const costFor = (itemId: string) => (isPlanner ? money.costs.find((c) => c.itemId === itemId) : undefined);
   const currency = tripCurrency(money.budget, money.costs);
+  // New prices: the trip's budget currency if one was set, else the traveller's own (profile preferences).
+  const newPriceCurrency = money.budget?.currency ?? getPrefs().currency;
   const saveCost = (itemId: string, cost: CostDraft) => {
     const had = money.costs.some((c) => c.itemId === itemId);
     // Leave things alone when there was no price and none was typed (and before budget.sql is run).
@@ -184,7 +187,7 @@ export default function TripScreen() {
         key={item.id}
         initial={item}
         cost={costFor(item.id)}
-        defaultCurrency={currency}
+        defaultCurrency={newPriceCurrency}
         group={people}
         onCancel={() => setEditingId(null)}
         onSave={async (input, cost) => {
@@ -626,12 +629,13 @@ export default function TripScreen() {
       <Modal visible={adding} transparent animationType="fade" onRequestClose={() => setAdding(false)}>
         <Pressable style={styles.backdrop} onPress={() => setAdding(false)} />
         <View style={styles.sheetWrap} pointerEvents="box-none">
-          <ScrollView style={styles.sheet} contentContainerStyle={{ padding: Spacing.three }}>
+          <View style={styles.sheet}>
             <ItemForm
+              sheet
               key={`${addDefaults.day}-${addDefaults.time}`}
               defaultDay={addDefaults.day}
               defaultTime={addDefaults.time}
-              defaultCurrency={currency}
+              defaultCurrency={newPriceCurrency}
               group={people}
               onCancel={() => setAdding(false)}
               onSave={async (input, cost) => {
@@ -641,7 +645,7 @@ export default function TripScreen() {
                 if (tab !== 'budget') setTab(input.day ? 'itinerary' : 'ideas');
               }}
             />
-          </ScrollView>
+          </View>
         </View>
       </Modal>
       </TripPhotosProvider>
@@ -698,5 +702,5 @@ const styles = StyleSheet.create({
   editToggle: { borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheetWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
-  sheet: { width: '100%', maxWidth: MaxContentWidth - 100, maxHeight: '90%', flexGrow: 0 },
+  sheet: { width: '100%', maxWidth: MaxContentWidth - 100, maxHeight: '90%', flexShrink: 1 },
 });
