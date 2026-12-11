@@ -14,7 +14,7 @@ import { ThemedText } from './themed-text';
 
 /**
  * Shown on someone else's trip: who made it (tap through to their profile, or follow them), then the
- * trip's two quiet actions side by side: heart it (also saves it to My trips → Liked) and copy it.
+ * trip's two quiet actions side by side: heart it (also saves it to My travel → Liked) and copy it.
  */
 export function TripAuthorBar({
   trip,
@@ -74,7 +74,7 @@ export function TripAuthorBar({
           style={({ pressed }) => [styles.action, pressed && { backgroundColor: theme.backgroundElement }]}
           accessibilityRole="button"
           accessibilityState={{ selected: liked }}
-          accessibilityLabel={liked ? 'Unlike this trip and remove it from My trips' : 'Like this trip and save it to My trips'}>
+          accessibilityLabel={liked ? 'Unlike this trip and remove it from My travel' : 'Like this trip and save it to My travel'}>
           <ThemedText type="small" style={{ color: liked ? Accent : theme.text, fontWeight: '600' }}>
             {liked ? '♥' : '♡'} {trip.likes}
           </ThemedText>

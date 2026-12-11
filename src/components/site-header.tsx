@@ -14,7 +14,7 @@ import { ThemedView } from './themed-view';
 const LINKS = [
   { href: '/home', label: 'Home', signedIn: true },
   { href: '/', label: 'Discover', signedIn: false },
-  { href: '/trips', label: 'My trips', signedIn: false },
+  { href: '/trips', label: 'My travel', signedIn: false },
   { href: '/people', label: 'People', signedIn: true },
   { href: '/pricing', label: 'Pricing', signedIn: false },
 ] as const;
@@ -37,7 +37,7 @@ export function SiteHeader() {
         </Link>
         <View style={styles.links}>
           {LINKS.filter((l) => user || !l.signedIn).map((l) => {
-            const active = l.href === '/' ? pathname === '/' || pathname.startsWith('/places') || EXPLORE_PATHS.some((p) => pathname.startsWith(p)) : pathname.startsWith(l.href) || (l.href === '/trips' && pathname.startsWith('/saved'));
+            const active = l.href === '/' ? pathname === '/' || pathname.startsWith('/places') || EXPLORE_PATHS.some((p) => pathname.startsWith(p)) : pathname.startsWith(l.href);
             return (
               <Link key={l.href} href={l.href} asChild>
                 <Pressable>
