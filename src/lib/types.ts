@@ -23,6 +23,7 @@ export type ItemDetails = {
   endTime?: string; // HH:MM
   confirmation?: string;
   notes?: string;
+  photoUrl?: string;
 };
 
 export type ItineraryItem = {
@@ -43,6 +44,7 @@ export type Trip = {
   ownerId: string;
   title: string;
   coverEmoji: string;
+  coverUrl?: string;
   visibility: Visibility;
   memberIds: string[]; // co-planners, not including owner
   copiedFromId?: string;

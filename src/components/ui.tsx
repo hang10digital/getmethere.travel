@@ -16,12 +16,14 @@ import { useTheme } from '@/hooks/use-theme';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
-export function Screen({ children }: { children: ReactNode }) {
+/** A scrolling page. `overlay` stays put while the page scrolls, e.g. a floating button. */
+export function Screen({ children, overlay }: { children: ReactNode; overlay?: ReactNode }) {
   return (
     <ThemedView style={styles.fill}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.content}>{children}</View>
       </ScrollView>
+      {overlay}
     </ThemedView>
   );
 }

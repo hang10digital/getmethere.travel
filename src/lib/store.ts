@@ -24,7 +24,7 @@ export type State = {
   authReady: boolean;
 };
 
-const STORAGE_KEY = 'getmethere-demo-v2';
+const STORAGE_KEY = 'getmethere-demo-v3';
 
 /** Sets a trip's start and end date from its items (the database does this with a trigger). */
 function withDates(trip: Trip, items: ItineraryItem[]): Trip {
@@ -172,7 +172,7 @@ export function createTrip(input: { title: string; visibility: Visibility; cover
   return trip;
 }
 
-export function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji'>>) {
+export function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl'>>) {
   setState({ ...state, trips: state.trips.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
 }
 

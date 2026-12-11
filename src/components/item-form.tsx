@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -5,6 +6,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isIsoDate } from '@/lib/dates';
 import { lookupFlight } from '@/lib/flights';
+import { pickAndUploadPhoto } from '@/lib/photos';
 import { CATEGORIES, categoryOf, subtypeOf } from '@/lib/item-types';
 import type { NewItem } from '@/lib/store';
 import type { Category, ItineraryItem } from '@/lib/types';
@@ -46,6 +48,8 @@ export function ItemForm({
   const [airline, setAirline] = useState(d.airline ?? '');
   const [confirmation, setConfirmation] = useState(d.confirmation ?? '');
   const [notes, setNotes] = useState(d.notes ?? '');
+  const [photoUrl, setPhotoUrl] = useState(d.photoUrl ?? '');
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -67,6 +71,19 @@ export function ItemForm({
     setTime(f.departTime);
     setEndDay(f.endDay !== day ? f.endDay : '');
     setEndTime(f.endTime);
+  };
+
+  const addPhoto = async () => {
+    setError(null);
+    setUploading(true);
+    try {
+      const url = await pickAndUploadPhoto('items');
+      if (url) setPhotoUrl(url);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
   };
 
   const save = async () => {
@@ -108,6 +125,7 @@ export function ItemForm({
           endTime: category === 'travel' ? endTime || undefined : undefined,
           confirmation: clean(confirmation),
           notes: clean(notes),
+          photoUrl: photoUrl || undefined,
         },
       });
       if (!initial) {
@@ -123,6 +141,7 @@ export function ItemForm({
         setAirline('');
         setConfirmation('');
         setNotes('');
+        setPhotoUrl('');
       }
     } catch (e) {
       setError((e as Error).message);
@@ -235,12 +254,23 @@ export function ItemForm({
             <Field label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Anything to remember" />
           </Row>
 
+          <View style={styles.photoRow}>
+            {photoUrl ? <Image source={{ uri: photoUrl }} style={styles.photo} contentFit="cover" /> : null}
+            <Button
+              label={uploading ? 'Uploading...' : photoUrl ? 'Change photo' : '📷 Add a photo'}
+              variant="secondary"
+              disabled={uploading}
+              onPress={addPhoto}
+            />
+            {photoUrl ? <Button label="Remove photo" variant="secondary" onPress={() => setPhotoUrl('')} /> : null}
+          </View>
+
           <ThemedText type="small" themeColor="textSecondary">
             No date yet? Leave it blank and it goes under Ideas until you schedule it.
           </ThemedText>
           <ErrorText message={error} />
           <Row>
-            <Button label={busy ? 'Saving...' : initial ? 'Save' : 'Add'} disabled={busy} onPress={save} />
+            <Button label={busy ? 'Saving...' : initial ? 'Save' : 'Add'} disabled={busy || uploading} onPress={save} />
             {onCancel && <Button label="Cancel" variant="secondary" onPress={onCancel} />}
           </Row>
         </>
@@ -261,4 +291,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   categoryIcon: { fontSize: 28, lineHeight: 34 },
+  photoRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
+  photo: { width: 72, height: 72, borderRadius: 12 },
 });

@@ -65,4 +65,22 @@ export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
 
 /** Placeholder brand colour until a real brand exists. */
-export const Accent = '#1F7AE0';
+export const Accent = '#0E9F8B';
+/** Light tint of the accent, for icon circles and tags. */
+export const AccentTint = '#E2F4F1';
+
+/** Fallback cover gradients for trips without a photo, picked by trip id. */
+export const CoverGradients: [string, string][] = [
+  ['#0E9F8B', '#0B5D73'],
+  ['#F08A5D', '#B83B5E'],
+  ['#4F7CAC', '#2E3F6E'],
+  ['#E9B949', '#D9622B'],
+  ['#6A9C78', '#2F5D50'],
+  ['#9B6FCF', '#4B3A8C'],
+];
+
+export function coverGradient(id: string): [string, string] {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return CoverGradients[Math.abs(h) % CoverGradients.length];
+}
