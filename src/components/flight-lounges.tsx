@@ -31,17 +31,22 @@ export function FlightLounges({ item }: { item: ItineraryItem }) {
       </ThemedText>
       {yours.length > 0 ? (
         yours.slice(0, 3).map(({ lounge, access }) => (
-          <ThemedText key={lounge.id} type="small">
-            <ThemedText type="smallBold" style={{ color: Accent }}>
-              ✓{' '}
+          <Link key={lounge.id} href={`/lounges/${lounge.id}`}>
+            <ThemedText type="small">
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                ✓{' '}
+              </ThemedText>
+              <ThemedText type="small" style={{ textDecorationLine: 'underline' }}>
+                {lounge.name}
+              </ThemedText>{' '}
+              · {lounge.terminal}
+              <ThemedText type="small" themeColor="textSecondary">
+                {' '}
+                · {access.yours}
+                {access.condition ? `, ${access.condition}` : ''}
+              </ThemedText>
             </ThemedText>
-            {lounge.name} · {lounge.terminal}
-            <ThemedText type="small" themeColor="textSecondary">
-              {' '}
-              · {access.yours}
-              {access.condition ? `, ${access.condition}` : ''}
-            </ThemedText>
-          </ThemedText>
+          </Link>
         ))
       ) : (
         <ThemedText type="small">
