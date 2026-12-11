@@ -168,12 +168,15 @@ export type Filters = {
   to: string;
   /** Where the trip starts: a city, airport code, country or continent. */
   from: string;
-  length?: LengthBucket;
-  month?: string;
-  style?: Style;
-  budget?: Budget;
-  stops?: Stops;
+  /** Each filter matches any of its picks; an empty list means no filter. */
+  length: LengthBucket[];
+  month: string[];
+  style: Style[];
+  budget: Budget[];
+  stops: Stops[];
 };
+
+export const EMPTY_FILTERS: Filters = { to: '', from: '', length: [], month: [], style: [], budget: [], stops: [] };
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
@@ -213,11 +216,12 @@ export function matches(f: TripFacts, q: Query): boolean {
   const { filters } = q;
   if (!matchesTo(f, q)) return false;
   if (!matchesFrom(f, q)) return false;
-  if (filters.length && f.length !== filters.length) return false;
-  if (filters.month && f.month !== filters.month) return false;
-  if (filters.style && !f.styles.includes(filters.style)) return false;
-  if (filters.budget && f.budget !== filters.budget) return false;
-  if (filters.stops && f.stops !== filters.stops) return false;
+  const any = <T,>(picked: T[], value: T | undefined) => !picked.length || (value !== undefined && picked.includes(value));
+  if (!any(filters.length, f.length)) return false;
+  if (!any(filters.month, f.month)) return false;
+  if (filters.style.length && !filters.style.some((st) => f.styles.includes(st))) return false;
+  if (!any(filters.budget, f.budget)) return false;
+  if (!any(filters.stops, f.stops)) return false;
   return true;
 }
 

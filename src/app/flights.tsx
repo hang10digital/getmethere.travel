@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DealCard, SampleNote } from '@/components/deal-card';
-import { ExploreTabs, FilterPanel, Select } from '@/components/explore-ui';
+import { ExploreTabs, FilterBar, MultiSelect } from '@/components/explore-ui';
 import { CardGrid } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
@@ -33,12 +33,21 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: 'drop', label: 'Best deal' },
   { value: 'cheapest', label: 'Cheapest' },
 ];
-const STOP_OPTIONS: { value: '0' | '1'; label: string }[] = [
-  { value: '0', label: 'Nonstop' },
-  { value: '1', label: '1 stop or fewer' },
+type StopsPick = 'nonstop' | 'one' | 'more';
+const stopsOf = (d: FlightDeal): StopsPick => (d.stops === 0 ? 'nonstop' : d.stops === 1 ? 'one' : 'more');
+const STOP_OPTIONS: { value: StopsPick; label: string }[] = [
+  { value: 'nonstop', label: 'Nonstop' },
+  { value: 'one', label: '1 stop' },
+  { value: 'more', label: '2+ stops' },
 ];
 const CABINS: FlightDeal['cabin'][] = ['Economy', 'Premium economy', 'Business'];
-const PRICES = [300, 500, 1000, 2000].map((n) => ({ value: n, label: `Under ${money(n)}` }));
+/** Round-trip price bands. */
+const PRICE_BANDS = [
+  { min: 0, max: 300, label: 'Under $300' },
+  { min: 300, max: 600, label: '$300 to $600' },
+  { min: 600, max: 1000, label: '$600 to $1,000' },
+  { min: 1000, max: Infinity, label: '$1,000+' },
+];
 
 /**
  * Explore → Flights: fare deals. From and To work like Explore Trips: airport codes, cities, states,
@@ -48,13 +57,12 @@ export default function FlightsScreen() {
   const user = useStore(selectCurrentUser);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [month, setMonth] = useState<string>();
-  const [stops, setStops] = useState<'0' | '1'>();
-  const [cabin, setCabin] = useState<FlightDeal['cabin']>();
-  const [maxPrice, setMaxPrice] = useState<number>();
-  const [airline, setAirline] = useState<string>();
+  const [month, setMonth] = useState<string[]>([]);
+  const [stops, setStops] = useState<StopsPick[]>([]);
+  const [cabin, setCabin] = useState<FlightDeal['cabin'][]>([]);
+  const [price, setPrice] = useState<number[]>([]);
+  const [airline, setAirline] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>('drop');
-  const [showMore, setShowMore] = useState(false);
 
   const dreams = user?.dreamDestinations ?? [];
   const airlines = [...new Set(SAMPLE_FLIGHT_DEALS.map((d) => d.airline))].sort();
@@ -81,11 +89,11 @@ export default function FlightsScreen() {
     });
   const rest = (d: FlightDeal) =>
     dealGoesTo(d, query) &&
-    (!month || monthOf(d.depart) === month) &&
-    (!stops || d.stops <= Number(stops)) &&
-    (!cabin || d.cabin === cabin) &&
-    (!maxPrice || d.price <= maxPrice) &&
-    (!airline || d.airline === airline);
+    (!month.length || month.includes(monthOf(d.depart))) &&
+    (!stops.length || stops.includes(stopsOf(d))) &&
+    (!cabin.length || cabin.includes(d.cabin)) &&
+    (!price.length || price.some((i) => d.price >= PRICE_BANDS[i].min && d.price < PRICE_BANDS[i].max)) &&
+    (!airline.length || airline.includes(d.airline));
   let results = sorted(SAMPLE_FLIGHT_DEALS.filter((d) => dealLeavesFrom(d, query) && rest(d)));
 
   // Nothing leaves from that exact place: widen to its state, then its country (San Diego → California).
@@ -100,16 +108,16 @@ export default function FlightsScreen() {
       }
     }
   }
-  const activeCount = [month, stops, cabin, maxPrice, airline].filter(Boolean).length;
+  const activeCount = [month, stops, cabin, price, airline].filter((v) => v.length).length;
   const filtered = !!(from.trim() || to.trim() || activeCount);
   const clear = () => {
     setFrom('');
     setTo('');
-    setMonth(undefined);
-    setStops(undefined);
-    setCabin(undefined);
-    setMaxPrice(undefined);
-    setAirline(undefined);
+    setMonth([]);
+    setStops([]);
+    setCabin([]);
+    setPrice([]);
+    setAirline([]);
   };
 
   return (
@@ -122,22 +130,13 @@ export default function FlightsScreen() {
           <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or continent" continents known={toKnown} />
         </View>
       </View>
-      <FilterPanel
-        open={showMore}
-        onToggle={() => setShowMore(!showMore)}
-        activeCount={activeCount}
-        count={results.length}
-        noun={['deal', 'deals']}
-        onClear={filtered ? clear : undefined}
-        sorts={SORTS}
-        sort={sort}
-        onSort={setSort}>
-        <Select label="Month" any="Any month" value={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
-        <Select label="Stops" any="Any" value={stops} options={STOP_OPTIONS} onChange={setStops} />
-        <Select label="Cabin" any="Any cabin" value={cabin} options={CABINS.filter((c) => SAMPLE_FLIGHT_DEALS.some((d) => d.cabin === c)).map((c) => ({ value: c, label: c }))} onChange={setCabin} />
-        <Select label="Price" any="Any price" value={maxPrice} options={PRICES} onChange={setMaxPrice} />
-        <Select label="Airline" any="Any airline" value={airline} options={airlines.map((a) => ({ value: a, label: a }))} onChange={setAirline} />
-      </FilterPanel>
+      <FilterBar count={results.length} noun={['deal', 'deals']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+        <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
+        <MultiSelect label="Stops" values={stops} options={STOP_OPTIONS} onChange={setStops} />
+        <MultiSelect label="Cabin" values={cabin} options={CABINS.filter((c) => SAMPLE_FLIGHT_DEALS.some((d) => d.cabin === c)).map((c) => ({ value: c, label: c }))} onChange={setCabin} />
+        <MultiSelect label="Price" values={price} options={PRICE_BANDS.map((b, i) => ({ value: i, label: b.label }))} onChange={setPrice} />
+        <MultiSelect label="Airline" values={airline} options={airlines.map((a) => ({ value: a, label: a }))} onChange={setAirline} />
+      </FilterBar>
 
       <SampleNote what="fares" />
       {widened && (
