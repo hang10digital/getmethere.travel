@@ -57,10 +57,23 @@ function detailRows(item: ItineraryItem): [string, string][] {
 }
 
 /** One itinerary item as a card: icon circle, title, place, time, optional photo. Tap it to see everything. */
-export function ItemRow({ item, onEdit, onDelete }: { item: ItineraryItem; onEdit?: () => void; onDelete?: () => void }) {
+export function ItemRow({
+  item,
+  onEdit,
+  onDelete,
+  defaultOpen = false,
+  badge,
+}: {
+  item: ItineraryItem;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  defaultOpen?: boolean;
+  /** A highlighted label above the title, e.g. "Next up". */
+  badge?: string;
+}) {
   const theme = useTheme();
   const scheme = useScheme();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const addedBy = useStore(selectUser(item.createdBy), item.createdBy);
   const sub = subtypeOf(item.category, item.subtype);
   const place = placeLine(item);
@@ -82,6 +95,11 @@ export function ItemRow({ item, onEdit, onDelete }: { item: ItineraryItem; onEdi
           <ThemedText style={styles.icon}>{sub.icon}</ThemedText>
         </View>
         <View style={styles.text}>
+          {badge ? (
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '700', textTransform: 'uppercase', fontSize: 11, letterSpacing: 0.6 }}>
+              {badge}
+            </ThemedText>
+          ) : null}
           <ThemedText type="smallBold" style={styles.title}>
             {item.title}
           </ThemedText>

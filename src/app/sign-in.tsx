@@ -1,4 +1,4 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
@@ -8,9 +8,12 @@ import { DEMO_USERS } from '@/lib/demo-data';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
 export default function SignInScreen() {
+  // Where to go after signing in, e.g. back to an invite link. Only paths on this site.
+  const params = useLocalSearchParams<{ next?: string; create?: string }>();
+  const next = params.next?.startsWith('/') && !params.next.startsWith('//') ? params.next : '/trips';
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(params.create === '1');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,7 +22,7 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
 
   if (!authReady) return null;
-  if (user) return <Redirect href="/trips" />;
+  if (user) return <Redirect href={next as never} />;
 
   const submit = async () => {
     setError(null);
@@ -38,7 +41,7 @@ export default function SignInScreen() {
       } else {
         await signIn(email, password);
       }
-      router.replace('/trips');
+      router.replace(next as never);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -97,7 +100,7 @@ export default function SignInScreen() {
                 label={u.name}
                 onPress={async () => {
                   await signIn(u.email, '');
-                  router.replace('/trips');
+                  router.replace(next as never);
                 }}
               />
             ))}

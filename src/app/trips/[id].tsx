@@ -1,12 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ItemForm } from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
+import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
+import { isTripOngoing, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
-import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { Button, Card, ErrorText, Row, Screen } from '@/components/ui';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { daysBetween, daysUntil, formatDay, formatRange } from '@/lib/dates';
@@ -16,25 +18,18 @@ import {
   copyTrip,
   deleteItem,
   deleteTrip,
-  inviteMember,
   loadTrip,
   PlanLimitError,
-  removeMember,
   updateItem,
   updateTrip,
+  watchTrip,
 } from '@/lib/api';
 import { itemTime, tripPlaces } from '@/lib/item-types';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { canEditTrip, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
-import type { Category, ItineraryItem, Trip, User, Visibility } from '@/lib/types';
+import type { Category, ItineraryItem, User } from '@/lib/types';
 
-const VISIBILITY: { value: Visibility; label: string }[] = [
-  { value: 'private', label: 'Private' },
-  { value: 'unlisted', label: 'Link only' },
-  { value: 'public', label: 'Public' },
-];
-
-type Tab = 'itinerary' | 'ideas' | 'settings';
+type Tab = 'today' | 'itinerary' | 'ideas' | 'settings';
 type Filter = 'all' | Category;
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -66,7 +61,19 @@ export default function TripScreen() {
   const owner = useStore(selectUser(trip?.ownerId ?? ''), trip?.ownerId ?? '');
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('itinerary');
+  const [chosenTab, setTab] = useState<Tab | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [online, setOnline] = useState<string[]>([]);
+  const isPlanner = !!trip && canEditTrip(trip, user?.id ?? null);
+  const people = useStore(
+    (s) =>
+      trip
+        ? [trip.ownerId, ...trip.memberIds].map((uid) => s.users.find((u) => u.id === uid)).filter((u): u is User => !!u)
+        : [],
+    trip ? [trip.ownerId, ...trip.memberIds].join(',') : '',
+  );
+  // Co-planners see each other's changes as they happen, and who else has the trip open.
+  useEffect(() => (isPlanner ? watchTrip(id, setOnline) : undefined), [id, isPlanner]);
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -85,6 +92,8 @@ export default function TripScreen() {
   }
 
   const editable = canEditTrip(trip, user?.id ?? null);
+  // During the trip, open straight to today's plan.
+  const tab: Tab = chosenTab ?? (isTripOngoing(trip) ? 'today' : 'itinerary');
   const isOwner = user?.id === trip.ownerId;
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
   const countdown = trip.startDate ? daysUntil(trip.startDate) : null;
@@ -107,7 +116,7 @@ export default function TripScreen() {
       }
     });
 
-  const renderItem = (item: ItineraryItem) =>
+  const renderItem = (item: ItineraryItem, opts: { open?: boolean; badge?: string } = {}) =>
     editingId === item.id ? (
       <ItemForm
         key={item.id}
@@ -122,6 +131,8 @@ export default function TripScreen() {
       <ItemRow
         key={item.id}
         item={item}
+        defaultOpen={opts.open}
+        badge={opts.badge}
         onEdit={editable ? () => setEditingId(item.id) : undefined}
         onDelete={editable ? () => run(() => deleteItem(trip.id, item.id)) : undefined}
       />
@@ -146,6 +157,7 @@ export default function TripScreen() {
     ) : null;
 
   const tabs: { value: Tab; label: string }[] = [
+    ...(trip.startDate ? [{ value: 'today' as Tab, label: isTripOngoing(trip) ? 'Today' : 'Day by day' }] : []),
     { value: 'itinerary', label: 'Itinerary' },
     { value: 'ideas', label: ideaCount ? `Ideas (${ideaCount})` : 'Ideas' },
     ...(editable ? [{ value: 'settings' as Tab, label: 'Trip settings' }] : []),
@@ -196,12 +208,36 @@ export default function TripScreen() {
         </ThemedText>
       </View>
 
+      <View style={styles.planners}>
+        {editable ? (
+          <Pressable onPress={() => setSharing(true)} style={styles.plannersLeft} accessibilityRole="button">
+            <PlannerAvatars people={people} online={online} />
+            <ThemedText type="small" themeColor="textSecondary">
+              {people.length > 1 ? `${people.length} planning` : 'Just you so far'}
+              {online.length ? ` · ${online.join(', ')} here now` : ''}
+            </ThemedText>
+          </Pressable>
+        ) : (
+          <View />
+        )}
+        {editable ? (
+          <Pressable onPress={() => setSharing(true)} style={styles.shareButton} accessibilityRole="button">
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              👥 Invite & share
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
+      {editable && <ShareSheet trip={trip} people={people} online={online} visible={sharing} onClose={() => setSharing(false)} />}
+
       {!editable && <Button label="Copy to my trips" onPress={onCopy} />}
       <ErrorText message={error} />
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
-      {tab !== 'settings' && (
+      {tab === 'today' && <TodayView trip={trip} items={items} renderItem={renderItem} />}
+
+      {(tab === 'itinerary' || tab === 'ideas') && (
         <View style={styles.filters}>
           {FILTERS.map((f) => (
             <FilterChip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />
@@ -232,7 +268,7 @@ export default function TripScreen() {
                     Free day. Nothing planned yet.
                   </ThemedText>
                 ) : (
-                  dayItems.map(renderItem)
+                  dayItems.map((i) => renderItem(i))
                 )}
               </View>
             );
@@ -247,7 +283,7 @@ export default function TripScreen() {
               No ideas yet. Anything you add without a date lands here until you schedule it.
             </ThemedText>
           ) : (
-            ideas.map(renderItem)
+            ideas.map((i) => renderItem(i))
           )}
         </View>
       )}
@@ -265,22 +301,13 @@ export default function TripScreen() {
               </Row>
             </Card>
           )}
-          {isOwner && (
-            <Card>
-              <ThemedText type="smallBold">Who can see it</ThemedText>
-              <Row>
-                {VISIBILITY.map((v) => (
-                  <Chip
-                    key={v.value}
-                    label={v.label}
-                    selected={trip.visibility === v.value}
-                    onPress={() => run(() => updateTrip(trip.id, { visibility: v.value }))}
-                  />
-                ))}
-              </Row>
-            </Card>
-          )}
-          <Members trip={trip} isOwner={isOwner} />
+          <Card>
+            <ThemedText type="smallBold">People and sharing</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Invite co-planners, see who&apos;s planning, and choose who can view the trip.
+            </ThemedText>
+            <Button label="Invite & share" variant="secondary" onPress={() => setSharing(true)} />
+          </Card>
           {isOwner && (
             <Button
               label="Delete trip"
@@ -344,64 +371,10 @@ function FilterChip({ label, selected, onPress }: { label: string; selected: boo
   );
 }
 
-function Members({ trip, isOwner }: { trip: Trip; isOwner: boolean }) {
-  const owner = useStore((s) => s.users.find((u) => u.id === trip.ownerId) ?? null, trip.ownerId);
-  const members = useStore(
-    (s) => trip.memberIds.map((id) => s.users.find((u) => u.id === id)).filter((u): u is User => !!u),
-    trip.memberIds.join(','),
-  );
-  const [email, setEmail] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  const invite = async () => {
-    try {
-      await inviteMember(trip.id, email);
-      setEmail('');
-      setError(null);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-
-  return (
-    <Card>
-      <ThemedText type="smallBold">Planning together</ThemedText>
-      <ThemedText type="small">
-        {owner?.name ?? 'Owner'} (owner)
-      </ThemedText>
-      {members.map((m) => (
-        <Row key={m.id} style={{ justifyContent: 'space-between' }}>
-          <ThemedText type="small">
-            {m.name}
-            {m.email ? ` · ${m.email}` : ''}
-          </ThemedText>
-          {isOwner && (
-            <Pressable onPress={() => removeMember(trip.id, m.id).catch((e: Error) => setError(e.message))}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Remove
-              </ThemedText>
-            </Pressable>
-          )}
-        </Row>
-      ))}
-      <Row>
-        <Field
-          label="Invite by email"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="friend@example.com"
-          autoCapitalize="none"
-          keyboardType="email-address"
-          onSubmitEditing={invite}
-        />
-        <Button label="Invite" variant="secondary" onPress={invite} />
-      </Row>
-      <ErrorText message={error} />
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
+  planners: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  plannersLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  shareButton: { borderWidth: 1.5, borderColor: Accent, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', padding: Spacing.three },
   heroBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
   heroDates: { color: '#ffffff', fontSize: 15, fontWeight: '600', opacity: 0.95 },

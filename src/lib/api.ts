@@ -308,6 +308,114 @@ export async function inviteMember(tripId: string, email: string) {
   await loadTrip(tripId);
 }
 
+/** The link that lets someone join this trip as a co-planner. `reset` makes the old link stop working. */
+export async function getInviteCode(tripId: string, reset = false): Promise<string> {
+  if (!supabase) return store.inviteCode(tripId, reset);
+  const { data, error } = await db().rpc('get_invite_code', { trip: tripId, reset });
+  fail(error);
+  return data as string;
+}
+
+export type InvitePreview = {
+  tripId: string;
+  title: string;
+  coverUrl?: string;
+  coverEmoji: string;
+  ownerName: string;
+  startDate: string | null;
+  endDate: string | null;
+  planners: number;
+};
+
+/** What the join page shows: works for anyone holding the link, signed in or not. */
+export async function previewInvite(code: string): Promise<InvitePreview | null> {
+  if (!supabase) {
+    const tripId = store.tripIdForInvite(code);
+    const snapshot = storeSnapshot();
+    const trip = tripId ? store.selectTrip(tripId)(snapshot) : null;
+    if (!trip) return null;
+    const owner = store.selectUser(trip.ownerId)(snapshot);
+    return {
+      tripId: trip.id,
+      title: trip.title,
+      coverUrl: trip.coverUrl,
+      coverEmoji: trip.coverEmoji,
+      ownerName: owner?.name ?? 'Someone',
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      planners: 1 + trip.memberIds.length,
+    };
+  }
+  const { data, error } = await db().rpc('preview_invite', { code });
+  fail(error);
+  const row = (data as Record<string, unknown>[] | null)?.[0];
+  if (!row) return null;
+  return {
+    tripId: row.trip_id as string,
+    title: row.title as string,
+    coverUrl: (row.cover_url as string | null) ?? undefined,
+    coverEmoji: row.cover_emoji as string,
+    ownerName: row.owner_name as string,
+    startDate: row.start_date as string | null,
+    endDate: row.end_date as string | null,
+    planners: row.planners as number,
+  };
+}
+
+/** Joins the trip behind an invite code and returns its id. */
+export async function joinTrip(code: string): Promise<string> {
+  if (!supabase) return store.joinTrip(code);
+  const { data, error } = await db().rpc('join_trip', { code });
+  fail(error);
+  const tripId = data as string;
+  await loadTrip(tripId);
+  return tripId;
+}
+
+/**
+ * Keeps an open trip in sync with co-planners: reloads it when anyone changes its items, details or
+ * members, and reports who else has it open right now. Returns a function that stops listening.
+ */
+export function watchTrip(tripId: string, onPresence: (names: string[]) => void): () => void {
+  if (!supabase) return () => {};
+  const client = supabase;
+  const me = store.selectCurrentUser(storeSnapshot());
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const reload = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void loadTrip(tripId), 300);
+  };
+  const channel = client
+    .channel(`trip:${tripId}`, { config: { presence: { key: me?.id ?? 'viewer' } } })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
+    // Supabase can't filter delete events and only sends the deleted row's id, so check it against this trip.
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'itinerary_items' }, (p) => {
+      const id = p.old && 'id' in p.old ? String(p.old.id) : '';
+      if (id && store.selectItems(tripId)(storeSnapshot()).some((i) => i.id === id)) {
+        store.uncacheItem(id);
+        reload();
+      }
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'trips', filter: `id=eq.${tripId}` }, reload)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_members', filter: `trip_id=eq.${tripId}` }, reload)
+    .on('presence', { event: 'sync' }, () => {
+      const state = channel.presenceState<{ name: string; id: string }>();
+      const names = Object.values(state)
+        .flat()
+        .filter((p) => p.id && p.id !== me?.id)
+        .map((p) => p.name);
+      onPresence([...new Set(names)]);
+    })
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED' && me) void channel.track({ id: me.id, name: me.name.split(' ')[0] });
+    });
+  return () => {
+    clearTimeout(timer);
+    void client.removeChannel(channel);
+  };
+}
+
 export async function removeMember(tripId: string, userId: string) {
   if (!supabase) return store.removeMember(tripId, userId);
   const { error } = await db().from('trip_members').delete().eq('trip_id', tripId).eq('user_id', userId);
