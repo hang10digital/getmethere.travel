@@ -1,6 +1,7 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect } from 'react';
 
+import { ErrorScreen, isChunkLoadError, PageErrorBoundary, reloadForNewVersion } from '@/components/error-boundary';
 import { SiteHeader } from '@/components/site-header';
 import { ThemedView } from '@/components/themed-view';
 import { startSession } from '@/lib/api';
@@ -8,13 +9,29 @@ import { useScheme } from '@/lib/color-scheme';
 
 export default function RootLayout() {
   const scheme = useScheme();
+  const pathname = usePathname();
   useEffect(() => startSession(), []);
   return (
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
       <ThemedView style={{ flex: 1 }}>
         <SiteHeader />
-        <Stack screenOptions={{ headerShown: false }} />
+        {/* resetKey: a crash on one page clears when you go to another page. */}
+        <PageErrorBoundary resetKey={pathname}>
+          <Stack screenOptions={{ headerShown: false }} />
+        </PageErrorBoundary>
       </ThemedView>
     </ThemeProvider>
+  );
+}
+
+/** Last resort if the layout itself (header, theme) crashes: a friendly screen instead of a white page. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    if (isChunkLoadError(error)) reloadForNewVersion();
+  }, [error]);
+  return (
+    <ThemedView style={{ flex: 1 }}>
+      <ErrorScreen error={error} onRetry={() => void retry()} />
+    </ThemedView>
   );
 }
