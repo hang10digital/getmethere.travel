@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { CalendarView } from '@/components/calendar-view';
 import { ItemForm } from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
 import { CompactRow, ItemSheet, PhotoDay, StayMarkerRow, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
@@ -9,6 +10,7 @@ import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { isTripOngoing, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
+import { TripMap } from '@/components/trip-map';
 import { Button, Card, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -109,7 +111,10 @@ export default function TripScreen() {
   const hasDays = !!trip.startDate;
   const itineraryView = (savedView === 'day' && !hasDays ? null : savedView) ?? (isTripOngoing(trip) ? 'day' : 'photos');
   // Undated ideas can't be shown day by day.
-  const view = tab === 'ideas' && itineraryView === 'day' ? 'photos' : itineraryView;
+  // Ideas have no dates, so they can't go day by day, on a calendar or on the route map.
+  const view = tab === 'ideas' && ['day', 'calendar', 'map'].includes(itineraryView) ? 'photos' : itineraryView;
+  // These views lay out the whole trip themselves, without day headings or filters.
+  const ownLayout = view === 'day' || view === 'map';
   const dayLabel = hasDays && tab === 'itinerary' ? (isTripOngoing(trip) ? 'Today' : 'Day by day') : undefined;
   const isOwner = user?.id === trip.ownerId;
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
@@ -298,9 +303,10 @@ export default function TripScreen() {
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
-      {(tab === 'itinerary' || tab === 'ideas') && <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} />}
+      {(tab === 'itinerary' || tab === 'ideas') && <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} />}
 
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={items} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
+      {tab === 'itinerary' && view === 'map' && <TripMap items={items} onOpen={(i) => setSheetId(i.id)} />}
       {openItem ? (
         <ItemSheet onClose={closeSheet}>
           <ItemRow
@@ -327,7 +333,7 @@ export default function TripScreen() {
         </ItemSheet>
       ) : null}
 
-      {((tab === 'itinerary' && view !== 'day') || tab === 'ideas') && (
+      {((tab === 'itinerary' && !ownLayout) || tab === 'ideas') && (
         <View style={styles.filters}>
           {FILTERS.map((f) => (
             <FilterChip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />
@@ -335,7 +341,9 @@ export default function TripScreen() {
         </View>
       )}
 
-      {tab === 'itinerary' && view !== 'day' && (
+      {tab === 'itinerary' && view === 'calendar' && <CalendarView trip={trip} items={shown} onOpen={(i) => setSheetId(i.id)} />}
+
+      {tab === 'itinerary' && !ownLayout && view !== 'calendar' && (
         <View style={{ gap: Spacing.four }}>
           {days.length === 0 && (
             <ThemedText themeColor="textSecondary">
