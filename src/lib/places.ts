@@ -41,6 +41,16 @@ const COUNTRIES: Record<string, Continent> = {
 const CITIES: Record<string, string> = {};
 const add = (country: string, names: string) => names.split(',').forEach((n) => (CITIES[n.trim().toLowerCase()] = country));
 
+add('Italy', 'Positano,Ravello,Capri,Sorrento,Amalfi Coast,Naples');
+add('Morocco', 'Imlil,Atlas Mountains');
+add('Canada', 'Lake Louise,Jasper,Revelstoke');
+add('Argentina', 'El Chaltén,El Chalten,Ushuaia');
+add('Chile', 'Puerto Natales,Punta Arenas');
+add('Indonesia', 'Uluwatu,Kintamani,Canggu,Seminyak');
+add('Mexico', 'Teotihuacán,Teotihuacan');
+add('South Africa', 'Stellenbosch,Knysna,Plettenberg Bay,Tsitsikamma,Garden Route');
+add('New Zealand', 'Milford Sound,Wanaka,Glenorchy,Te Anau');
+add('Peru', 'Aguas Calientes,Ollantaytambo,Pisac,Rainbow Mountain');
 add('Japan', 'Tokyo,Kyoto,Osaka,Hiroshima,Nara,Sapporo,Fukuoka,Okinawa,Nagoya,Hakone,Nikko,Kanazawa,Hachiōji,Hachioji,HND,NRT,KIX,ITM');
 add('South Korea', 'Seoul,Busan,Jeju,ICN');
 add('China', 'Beijing,Shanghai,Xian,Chengdu,Guilin,PEK,PVG');
