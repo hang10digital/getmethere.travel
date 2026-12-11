@@ -94,7 +94,7 @@ add('Egypt', 'Cairo,Luxor,Aswan');
 add('South Africa', 'Cape Town,Johannesburg,Kruger');
 add('Kenya', 'Nairobi,Maasai Mara');
 add('Tanzania', 'Zanzibar,Serengeti,Kilimanjaro,Arusha');
-add('United States', 'Los Angeles,New York,New York City,San Francisco,Denver,Chicago,Seattle,Boston,Miami,Las Vegas,Austin,Nashville,New Orleans,Honolulu,Maui,Hawaii,San Diego,Portland,Washington,Atlanta,Dallas,Houston,Phoenix,Salt Lake City,Yosemite,Yellowstone,Grand Canyon,Anchorage,LAX,JFK,SFO,DEN,ORD,SEA,BOS,MIA,LAS,EWR,ATL,DFW,SAN,HNL');
+add('United States', 'San Diego,Sacramento,Orange County,Palm Springs,Santa Barbara,Minneapolis,Detroit,Philadelphia,Pittsburgh,Charlotte,Raleigh,Tampa,Orlando,Fort Lauderdale,Kansas City,St. Louis,Baltimore,Albuquerque,Tucson,Boise,Oakland,San Jose CA,Los Angeles,New York,New York City,San Francisco,Denver,Chicago,Seattle,Boston,Miami,Las Vegas,Austin,Nashville,New Orleans,Honolulu,Maui,Hawaii,San Diego,Portland,Washington,Atlanta,Dallas,Houston,Phoenix,Salt Lake City,Yosemite,Yellowstone,Grand Canyon,Anchorage,LAX,JFK,SFO,DEN,ORD,SEA,BOS,MIA,LAS,EWR,ATL,DFW,SAN,HNL,SMF,SNA,MSP,DTW,PHL,PHX,CLT,MCO,TPA,FLL,BWI,IAD,DCA,AUS,BNA,MSY,PDX,SLC');
 add('Canada', 'Toronto,Vancouver,Montreal,Quebec City,Banff,Calgary,Whistler,YYZ,YVR');
 add('Mexico', 'Mexico City,Cancun,Tulum,Oaxaca,Playa del Carmen,Puerto Vallarta,Cabo San Lucas,Guadalajara,MEX,CUN');
 add('Costa Rica', 'San José,San Jose,Arenal,Monteverde,Manuel Antonio');
