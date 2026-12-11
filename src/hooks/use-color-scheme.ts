@@ -1,4 +1,2 @@
-/** The site always uses the light (white) theme for now, whatever the device is set to. */
-export function useColorScheme(): 'light' | 'dark' {
-  return 'light';
-}
+/** The site's own light/dark setting (light by default), not the device's. */
+export { useScheme as useColorScheme } from '@/lib/color-scheme';
