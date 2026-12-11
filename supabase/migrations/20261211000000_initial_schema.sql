@@ -121,7 +121,10 @@ create policy "profiles are readable" on public.profiles for select using (true)
 create policy "users update own profile" on public.profiles for update using (id = auth.uid())
   with check (id = auth.uid() and plan = (select plan from public.profiles where id = auth.uid()));
 
-create policy "view public, unlisted or own trips" on public.trips for select using (public.can_view_trip(id));
+-- Checks the row's own columns first: a trip being inserted isn't yet visible to can_view_trip's lookup,
+-- and insert ... returning needs this policy to pass.
+create policy "view public, unlisted or own trips" on public.trips for select
+  using (owner_id = auth.uid() or visibility <> 'private' or public.can_edit_trip(id));
 create policy "create own trips" on public.trips for insert with check (owner_id = auth.uid());
 create policy "planners update trips" on public.trips for update using (public.can_edit_trip(id));
 create policy "owner deletes trip" on public.trips for delete using (owner_id = auth.uid());

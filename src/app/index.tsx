@@ -4,25 +4,24 @@ import { useState } from 'react';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
 import { Button, ErrorText, Row, Screen } from '@/components/ui';
-import {
-  copyTrip,
-  PlanLimitError,
-  selectCurrentUser,
-  selectLiked,
-  selectPublicTrips,
-  toggleLike,
-  useStore,
-} from '@/lib/store';
+import { useLoad } from '@/hooks/use-load';
+import { copyTrip, loadPublicTrips, PlanLimitError, toggleLike } from '@/lib/api';
+import { selectCurrentUser, selectLiked, selectPublicTrips, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 
 export default function DiscoverScreen() {
   const trips = useStore(selectPublicTrips);
+  const { loading, error } = useLoad(loadPublicTrips, 'public');
   return (
     <Screen>
       <ThemedText type="subtitle">Trips worth stealing</ThemedText>
       <ThemedText themeColor="textSecondary">
         Real itineraries from other travellers. Copy one to your trips and make it your own.
       </ThemedText>
+      <ErrorText message={error} />
+      {!loading && trips.length === 0 && (
+        <ThemedText themeColor="textSecondary">No public trips yet. Make one of yours public to be the first.</ThemedText>
+      )}
       {trips.map((trip) => (
         <PublicTrip key={trip.id} trip={trip} />
       ))}
@@ -39,11 +38,11 @@ function PublicTrip({ trip }: { trip: Trip }) {
     router.push('/sign-in');
   };
 
-  const onCopy = () => {
+  const onCopy = async () => {
     if (!user) return requireSignIn();
     try {
-      const copy = copyTrip(trip.id);
-      router.push(`/trips/${copy.id}`);
+      const copyId = await copyTrip(trip.id);
+      router.push(`/trips/${copyId}`);
     } catch (e) {
       if (e instanceof PlanLimitError) router.push('/pricing');
       else setError((e as Error).message);
@@ -60,7 +59,7 @@ function PublicTrip({ trip }: { trip: Trip }) {
             <Button
               label={liked ? 'Liked' : 'Like'}
               variant="secondary"
-              onPress={() => (user ? toggleLike(trip.id) : requireSignIn())}
+              onPress={() => (user ? toggleLike(trip.id).catch((e: Error) => setError(e.message)) : requireSignIn())}
             />
           </Row>
           <ErrorText message={error} />

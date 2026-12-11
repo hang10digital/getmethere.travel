@@ -3,11 +3,16 @@ import { Redirect, router } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row, Screen } from '@/components/ui';
 import { planById } from '@/lib/plans';
-import { resetDemo, selectCurrentUser, selectOwnedTripCount, signOut, useStore } from '@/lib/store';
+import { useLoad } from '@/hooks/use-load';
+import { loadMyTrips, mode, signOut } from '@/lib/api';
+import { resetDemo, selectAuthReady, selectCurrentUser, selectOwnedTripCount, useStore } from '@/lib/store';
 
 export default function AccountScreen() {
   const user = useStore(selectCurrentUser);
+  const authReady = useStore(selectAuthReady);
   const owned = useStore(selectOwnedTripCount);
+  useLoad(loadMyTrips, user?.id ?? '');
+  if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
   const plan = planById(user.plan);
 
@@ -28,19 +33,21 @@ export default function AccountScreen() {
           <Button
             label="Sign out"
             variant="secondary"
-            onPress={() => {
-              signOut();
+            onPress={async () => {
+              await signOut();
               router.replace('/');
             }}
           />
-          <Button
-            label="Reset demo data"
-            variant="danger"
-            onPress={() => {
-              resetDemo();
-              router.replace('/');
-            }}
-          />
+          {mode === 'demo' && (
+            <Button
+              label="Reset demo data"
+              variant="danger"
+              onPress={() => {
+                resetDemo();
+                router.replace('/');
+              }}
+            />
+          )}
         </Row>
       </Card>
     </Screen>

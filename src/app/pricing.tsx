@@ -5,7 +5,8 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { PLANS } from '@/lib/plans';
-import { selectCurrentUser, setPlan, useStore } from '@/lib/store';
+import { canSwitchPlanInApp, setPlan } from '@/lib/api';
+import { selectCurrentUser, useStore } from '@/lib/store';
 
 export default function PricingScreen() {
   const user = useStore(selectCurrentUser);
@@ -13,8 +14,10 @@ export default function PricingScreen() {
     <Screen>
       <ThemedText type="subtitle">Plans</ThemedText>
       <ThemedText themeColor="textSecondary">
-        Start free with 2 trips. Paid plans are billed yearly. Payments are not connected yet, so choosing a plan here
-        just switches it in the demo.
+        Start free with 2 trips. Paid plans are billed yearly.{' '}
+        {canSwitchPlanInApp
+          ? 'Payments are not connected yet, so choosing a plan here just switches it in the demo.'
+          : 'Paid plans open soon.'}
       </ThemedText>
       <View style={styles.grid}>
         {PLANS.map((p) => {
@@ -34,9 +37,9 @@ export default function PricingScreen() {
                 </ThemedText>
               ))}
               <Button
-                label={current ? 'Current plan' : 'Choose'}
+                label={current ? 'Current plan' : canSwitchPlanInApp ? 'Choose' : 'Coming soon'}
                 variant={current ? 'secondary' : 'primary'}
-                disabled={current}
+                disabled={current || (!!user && !canSwitchPlanInApp)}
                 onPress={() => {
                   if (!user) return router.push('/sign-in');
                   setPlan(p.id);

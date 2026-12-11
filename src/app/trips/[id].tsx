@@ -8,20 +8,18 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { daysBetween, daysUntil, formatDay, formatRange } from '@/lib/dates';
+import { useLoad } from '@/hooks/use-load';
 import {
-  canEditTrip,
   copyTrip,
   deleteItem,
   deleteTrip,
   inviteMember,
+  loadTrip,
   PlanLimitError,
   removeMember,
-  selectCurrentUser,
-  selectItems,
-  selectTrip,
   updateTrip,
-  useStore,
-} from '@/lib/store';
+} from '@/lib/api';
+import { canEditTrip, selectAuthReady, selectCurrentUser, selectItems, selectTrip, useStore } from '@/lib/store';
 import type { Trip, User, Visibility } from '@/lib/types';
 
 const VISIBILITY: { value: Visibility; label: string }[] = [
@@ -35,9 +33,13 @@ export default function TripScreen() {
   const trip = useStore(selectTrip(id), id);
   const items = useStore(selectItems(id), id);
   const user = useStore(selectCurrentUser);
+  const authReady = useStore(selectAuthReady);
   const [error, setError] = useState<string | null>(null);
+  // Reload when the signed-in user changes: a private trip only becomes visible once its planner is signed in.
+  const { loading } = useLoad(() => loadTrip(id), `${id}:${authReady}:${user?.id ?? ''}`);
 
   const canView = trip && (trip.visibility !== 'private' || canEditTrip(trip, user?.id ?? null));
+  if (!trip && (loading || !authReady)) return null;
   if (!trip || !canView) {
     return (
       <Screen>
@@ -52,11 +54,13 @@ export default function TripScreen() {
   const days = daysBetween(trip.startDate, trip.endDate);
   const countdown = daysUntil(trip.startDate);
 
-  const onCopy = () => {
+  const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
+
+  const onCopy = async () => {
     if (!user) return router.push('/sign-in');
     try {
-      const copy = copyTrip(trip.id);
-      router.replace(`/trips/${copy.id}`);
+      const copyId = await copyTrip(trip.id);
+      router.replace(`/trips/${copyId}`);
     } catch (e) {
       if (e instanceof PlanLimitError) router.push('/pricing');
       else setError((e as Error).message);
@@ -74,12 +78,8 @@ export default function TripScreen() {
         </ThemedText>
       </View>
 
-      {!editable && (
-        <Row>
-          <Button label="Copy to my trips" onPress={onCopy} />
-          <ErrorText message={error} />
-        </Row>
-      )}
+      {!editable && <Button label="Copy to my trips" onPress={onCopy} />}
+      <ErrorText message={error} />
 
       {isOwner && (
         <Card>
@@ -90,7 +90,7 @@ export default function TripScreen() {
                 key={v.value}
                 label={v.label}
                 selected={trip.visibility === v.value}
-                onPress={() => updateTrip(trip.id, { visibility: v.value })}
+                onPress={() => run(() => updateTrip(trip.id, { visibility: v.value }))}
               />
             ))}
           </Row>
@@ -113,7 +113,7 @@ export default function TripScreen() {
                 </ThemedText>
               ) : (
                 dayItems.map((item) => (
-                  <ItemRow key={item.id} item={item} onDelete={editable ? () => deleteItem(item.id) : undefined} />
+                  <ItemRow key={item.id} item={item} onDelete={editable ? () => run(() => deleteItem(item.id)) : undefined} />
                 ))
               )}
             </Card>
@@ -127,10 +127,12 @@ export default function TripScreen() {
         <Button
           label="Delete trip"
           variant="danger"
-          onPress={() => {
-            deleteTrip(trip.id);
-            router.replace('/trips');
-          }}
+          onPress={() =>
+            run(async () => {
+              await deleteTrip(trip.id);
+              router.replace('/trips');
+            })
+          }
         />
       )}
     </Screen>
@@ -146,9 +148,9 @@ function Members({ trip, isOwner }: { trip: Trip; isOwner: boolean }) {
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const invite = () => {
+  const invite = async () => {
     try {
-      inviteMember(trip.id, email);
+      await inviteMember(trip.id, email);
       setEmail('');
       setError(null);
     } catch (e) {
@@ -165,10 +167,11 @@ function Members({ trip, isOwner }: { trip: Trip; isOwner: boolean }) {
       {members.map((m) => (
         <Row key={m.id} style={{ justifyContent: 'space-between' }}>
           <ThemedText type="small">
-            {m.name} · {m.email}
+            {m.name}
+            {m.email ? ` · ${m.email}` : ''}
           </ThemedText>
           {isOwner && (
-            <Pressable onPress={() => removeMember(trip.id, m.id)}>
+            <Pressable onPress={() => removeMember(trip.id, m.id).catch((e: Error) => setError(e.message))}>
               <ThemedText type="small" themeColor="textSecondary">
                 Remove
               </ThemedText>

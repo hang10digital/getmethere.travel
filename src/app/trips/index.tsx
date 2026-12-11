@@ -2,14 +2,19 @@ import { Redirect, router } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
-import { Button, Card, Row, Screen } from '@/components/ui';
+import { Button, Card, ErrorText, Row, Screen } from '@/components/ui';
 import { canCreateTrip, planById } from '@/lib/plans';
-import { selectCurrentUser, selectMyTrips, selectOwnedTripCount, useStore } from '@/lib/store';
+import { useLoad } from '@/hooks/use-load';
+import { loadMyTrips } from '@/lib/api';
+import { selectAuthReady, selectCurrentUser, selectMyTrips, selectOwnedTripCount, useStore } from '@/lib/store';
 
 export default function MyTripsScreen() {
   const user = useStore(selectCurrentUser);
+  const authReady = useStore(selectAuthReady);
   const trips = useStore(selectMyTrips);
   const owned = useStore(selectOwnedTripCount);
+  const { loading, error } = useLoad(loadMyTrips, user?.id ?? '');
+  if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
 
   const plan = planById(user.plan);
@@ -30,7 +35,8 @@ export default function MyTripsScreen() {
           {!canCreate && 'Upgrade to plan more trips.'}
         </ThemedText>
       )}
-      {trips.length === 0 ? (
+      <ErrorText message={error} />
+      {loading && trips.length === 0 ? null : trips.length === 0 ? (
         <Card>
           <ThemedText>No trips yet. Start one, or copy a trip from Discover.</ThemedText>
         </Card>

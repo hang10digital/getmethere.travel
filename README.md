@@ -10,8 +10,19 @@ npm install
 npm run web
 ```
 
-The site runs entirely on demo data stored in your browser, so no accounts or keys are needed yet.
-Sign in with any email, or pick a demo account. "Reset demo data" on the account page starts over.
+The site talks to Supabase using the public settings in `.env`. Sign in with your email and you'll get a
+magic link (no password).
+
+To work without Supabase, set `EXPO_PUBLIC_DEMO_MODE=true` in `.env`. The site then runs on sample trips stored in
+your browser; sign in with any email or pick a demo account, and "Reset demo data" on the account page starts over.
+
+## Supabase setup (once per project)
+
+1. In the Supabase dashboard, open **SQL Editor** and run each file in `supabase/migrations/`, oldest first.
+2. In **Authentication → URL Configuration**, set Site URL to `http://localhost:8081` and add
+   `http://localhost:8081/**` to Redirect URLs. Add the live site's address here too once it's deployed.
+3. Supabase's built-in email sender is rate-limited and meant for testing. Add your own SMTP provider under
+   **Authentication → Emails** before real users sign up.
 
 ## What works today
 
@@ -30,15 +41,16 @@ Sign in with any email, or pick a demo account. "Reset demo data" on the account
 | --- | --- |
 | `src/app/` | Screens (Expo Router: each file is a route) |
 | `src/components/` | Shared UI |
-| `src/lib/store.ts` | Demo data store; function names match what the Supabase version will expose |
+| `src/lib/api.ts` | Everything the screens call: Supabase queries, or the demo store in demo mode |
+| `src/lib/store.ts` | Client cache the screens read from; also the whole backend in demo mode |
 | `src/lib/types.ts` | Trip, itinerary item and user types |
 | `src/lib/plans.ts` | Plans, prices and trip limits |
 | `supabase/migrations/` | Postgres schema with row-level security, ready for Supabase |
 
 ## Next up
 
-1. Connect Supabase: create a project, run the migration, set the keys from `.env.example`, swap the store for Supabase calls
-2. Apple, Google and magic-link sign-in
+1. Apple and Google sign-in (magic link works today)
+2. Profile editing and photo uploads
 3. Place search and maps (Google Maps Platform)
 4. Stripe yearly subscriptions
 5. Real flight data API

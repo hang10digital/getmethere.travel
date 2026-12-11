@@ -1,0 +1,329 @@
+/**
+ * The app's backend API. Screens call these functions; each one works in both modes:
+ * - Supabase mode: reads and writes the database, then updates the client cache in store.ts.
+ * - Demo mode: delegates to the in-browser demo store.
+ */
+import { itemTime } from './item-time';
+import * as store from './store';
+import { isSupabaseConfigured, supabase } from './supabase';
+import type { ItemDetails, ItineraryItem, PlanId, Trip, User, Visibility } from './types';
+
+export { PlanLimitError } from './store';
+
+export const mode: 'supabase' | 'demo' = isSupabaseConfigured ? 'supabase' : 'demo';
+
+// ---------- Row mapping ----------
+
+type ProfileRow = { id: string; name: string; home_city: string | null; plan: PlanId };
+type TripRow = {
+  id: string;
+  owner_id: string;
+  title: string;
+  destination: string;
+  start_date: string;
+  end_date: string;
+  cover_emoji: string;
+  visibility: Visibility;
+  copied_from_id: string | null;
+  like_count: number;
+  copy_count: number;
+  created_at: string;
+  trip_members?: { user_id: string }[];
+  owner?: ProfileRow | null;
+};
+type ItemRow = { id: string; trip_id: string; day: string; title: string; details: ItemDetails; created_by: string | null };
+
+const TRIP_SELECT = '*, trip_members(user_id), owner:profiles!trips_owner_id_fkey(id, name, home_city, plan)';
+
+const toUser = (p: ProfileRow, email = ''): User => ({
+  id: p.id,
+  name: p.name || 'Traveller',
+  email,
+  homeCity: p.home_city ?? undefined,
+  plan: p.plan,
+});
+
+const toTrip = (r: TripRow): Trip => ({
+  id: r.id,
+  ownerId: r.owner_id,
+  title: r.title,
+  destination: r.destination,
+  startDate: r.start_date,
+  endDate: r.end_date,
+  coverEmoji: r.cover_emoji,
+  visibility: r.visibility,
+  memberIds: (r.trip_members ?? []).map((m) => m.user_id),
+  copiedFromId: r.copied_from_id ?? undefined,
+  likes: r.like_count,
+  copies: r.copy_count,
+  createdAt: r.created_at,
+});
+
+const toItem = (r: ItemRow): ItineraryItem => ({
+  id: r.id,
+  tripId: r.trip_id,
+  day: r.day,
+  title: r.title,
+  details: r.details,
+  createdBy: r.created_by ?? '',
+});
+
+function db() {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  return supabase;
+}
+
+/** Turns database errors into messages people can read. */
+function fail(error: { message: string } | null): never | void {
+  if (!error) return;
+  if (error.message.includes('PLAN_LIMIT')) throw new store.PlanLimitError();
+  throw new Error(error.message);
+}
+
+function cacheTripRows(rows: TripRow[]) {
+  const owners = rows.map((r) => r.owner).filter((o): o is ProfileRow => !!o);
+  if (owners.length) store.cacheUsers(owners.map((o) => toUser(o)));
+  store.cacheTrips(rows.map(toTrip));
+}
+
+// ---------- Auth ----------
+
+/** Loads the signed-in user (if any) and keeps the cache in sync with sign-in and sign-out. */
+export function startSession(): () => void {
+  if (!supabase) return () => {};
+  const load = async (userId: string | null, email: string) => {
+    if (!userId) return store.cacheSession(null);
+    const [{ data: profile }, { data: likes }] = await Promise.all([
+      db().from('profiles').select('id, name, home_city, plan').eq('id', userId).single<ProfileRow>(),
+      db().from('trip_likes').select('trip_id').eq('user_id', userId),
+    ]);
+    // If the profile row is missing (for example the migrations haven't run), still treat them as signed in.
+    const user = profile
+      ? toUser(profile, email)
+      : { id: userId, name: email.split('@')[0], email, plan: 'free' as PlanId };
+    store.cacheSession(user, (likes ?? []).map((l) => l.trip_id as string));
+  };
+  supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null, data.session?.user.email ?? ''));
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    // Defer so we don't call Supabase from inside its own auth callback.
+    setTimeout(() => load(session?.user.id ?? null, session?.user.email ?? ''), 0);
+  });
+  return () => data.subscription.unsubscribe();
+}
+
+/** Demo mode signs in immediately. Supabase mode emails a magic link and returns 'email-sent'. */
+export async function signIn(name: string, email: string): Promise<'signed-in' | 'email-sent'> {
+  if (!supabase) {
+    store.signIn(name, email);
+    return 'signed-in';
+  }
+  const redirect = typeof window !== 'undefined' ? `${window.location.origin}/trips` : undefined;
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.trim(),
+    options: { emailRedirectTo: redirect, data: name.trim() ? { name: name.trim() } : undefined },
+  });
+  fail(error);
+  return 'email-sent';
+}
+
+export async function signOut() {
+  if (!supabase) return store.signOut();
+  await supabase.auth.signOut();
+  store.cacheSession(null);
+}
+
+export async function updateProfile(patch: { name?: string; homeCity?: string }) {
+  if (!supabase) return;
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const { data, error } = await db()
+    .from('profiles')
+    .update({ name: patch.name, home_city: patch.homeCity })
+    .eq('id', user.id)
+    .select('id, name, home_city, plan')
+    .single<ProfileRow>();
+  fail(error);
+  if (data) store.cacheUsers([toUser(data, user.email)]);
+}
+
+/** Plan changes will come from Stripe. Until then only demo mode can switch plans. */
+export const canSwitchPlanInApp = !isSupabaseConfigured;
+export function setPlan(plan: PlanId) {
+  if (canSwitchPlanInApp) store.setPlan(plan);
+}
+
+// ---------- Trips ----------
+
+export async function loadPublicTrips() {
+  if (!supabase) return;
+  const { data, error } = await db()
+    .from('trips')
+    .select(TRIP_SELECT)
+    .eq('visibility', 'public')
+    .order('like_count', { ascending: false })
+    .limit(50);
+  fail(error);
+  cacheTripRows((data ?? []) as TripRow[]);
+}
+
+export async function loadMyTrips() {
+  if (!supabase) return;
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) return;
+  const { data: memberRows } = await db().from('trip_members').select('trip_id').eq('user_id', user.id);
+  const ids = (memberRows ?? []).map((m) => m.trip_id as string);
+  const filter = ids.length ? `owner_id.eq.${user.id},id.in.(${ids.join(',')})` : `owner_id.eq.${user.id}`;
+  const { data, error } = await db().from('trips').select(TRIP_SELECT).or(filter).order('start_date');
+  fail(error);
+  cacheTripRows((data ?? []) as TripRow[]);
+}
+
+/** Loads a trip, its itinerary and its planners. Returns false if it doesn't exist or isn't visible. */
+export async function loadTrip(id: string): Promise<boolean> {
+  if (!supabase) return !!store.selectTrip(id)(storeSnapshot());
+  const { data, error } = await db().from('trips').select(TRIP_SELECT).eq('id', id).maybeSingle<TripRow>();
+  if (error || !data) return false;
+  cacheTripRows([data]);
+  const memberIds = (data.trip_members ?? []).map((m) => m.user_id);
+  const [{ data: items }, { data: people }] = await Promise.all([
+    db().from('itinerary_items').select('id, trip_id, day, title, details, created_by').eq('trip_id', id),
+    memberIds.length
+      ? db().from('profiles').select('id, name, home_city, plan').in('id', memberIds)
+      : Promise.resolve({ data: [] as ProfileRow[] }),
+  ]);
+  store.cacheTripItems(id, ((items ?? []) as ItemRow[]).map(toItem));
+  if (people?.length) store.cacheUsers((people as ProfileRow[]).map((p) => toUser(p)));
+  return true;
+}
+
+export async function createTrip(input: {
+  title: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  visibility: Visibility;
+  coverEmoji?: string;
+}): Promise<Trip> {
+  if (!supabase) return store.createTrip(input);
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const { data, error } = await db()
+    .from('trips')
+    .insert({
+      owner_id: user.id,
+      title: input.title.trim(),
+      destination: input.destination.trim(),
+      start_date: input.startDate,
+      end_date: input.endDate,
+      visibility: input.visibility,
+      cover_emoji: input.coverEmoji ?? '✈️',
+    })
+    .select(TRIP_SELECT)
+    .single<TripRow>();
+  fail(error);
+  cacheTripRows([data!]);
+  return toTrip(data!);
+}
+
+export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'destination' | 'visibility' | 'startDate' | 'endDate'>>) {
+  if (!supabase) return store.updateTrip(id, patch);
+  const { data, error } = await db()
+    .from('trips')
+    .update({
+      title: patch.title,
+      destination: patch.destination,
+      visibility: patch.visibility,
+      start_date: patch.startDate,
+      end_date: patch.endDate,
+    })
+    .eq('id', id)
+    .select(TRIP_SELECT)
+    .single<TripRow>();
+  fail(error);
+  cacheTripRows([data!]);
+}
+
+export async function deleteTrip(id: string) {
+  if (!supabase) return store.deleteTrip(id);
+  const { error } = await db().from('trips').delete().eq('id', id);
+  fail(error);
+  store.uncacheTrip(id);
+}
+
+export async function copyTrip(sourceId: string): Promise<string> {
+  if (!supabase) return store.copyTrip(sourceId).id;
+  const { data, error } = await db().rpc('copy_trip', { source: sourceId });
+  fail(error);
+  const newId = data as string;
+  await Promise.all([loadTrip(newId), loadTrip(sourceId)]);
+  return newId;
+}
+
+export async function toggleLike(tripId: string) {
+  if (!supabase) return store.toggleLike(tripId);
+  const snapshot = storeSnapshot();
+  const user = store.selectCurrentUser(snapshot);
+  if (!user) throw new Error('Sign in first.');
+  const liked = store.selectLiked(tripId)(snapshot);
+  store.cacheLike(tripId, !liked); // optimistic
+  const { error } = liked
+    ? await db().from('trip_likes').delete().eq('trip_id', tripId).eq('user_id', user.id)
+    : await db().from('trip_likes').insert({ trip_id: tripId, user_id: user.id });
+  if (error) {
+    store.cacheLike(tripId, liked);
+    fail(error);
+  }
+}
+
+// ---------- Co-planners ----------
+
+export async function inviteMember(tripId: string, email: string) {
+  if (!supabase) return void store.inviteMember(tripId, email);
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new Error('Enter a valid email address.');
+  const { error } = await db().rpc('invite_member', { trip: tripId, email: email.trim() });
+  fail(error);
+  await loadTrip(tripId);
+}
+
+export async function removeMember(tripId: string, userId: string) {
+  if (!supabase) return store.removeMember(tripId, userId);
+  const { error } = await db().from('trip_members').delete().eq('trip_id', tripId).eq('user_id', userId);
+  fail(error);
+  await loadTrip(tripId);
+}
+
+// ---------- Itinerary ----------
+
+export async function addItem(tripId: string, day: string, title: string, details: ItemDetails) {
+  if (!supabase) return void store.addItem(tripId, day, title, details);
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const draft = { id: '', tripId, day, title, details, createdBy: user.id };
+  const time = itemTime(draft);
+  const { error } = await db()
+    .from('itinerary_items')
+    .insert({
+      trip_id: tripId,
+      day,
+      kind: details.kind,
+      title: title.trim(),
+      details,
+      sort_time: time === '99:99' ? null : time,
+      created_by: user.id,
+    });
+  fail(error);
+  await loadTrip(tripId);
+}
+
+export async function deleteItem(id: string) {
+  if (!supabase) return store.deleteItem(id);
+  const { error } = await db().from('itinerary_items').delete().eq('id', id);
+  fail(error);
+  store.uncacheItem(id);
+}
+
+// ---------- Helpers ----------
+
+function storeSnapshot() {
+  return store.getState();
+}

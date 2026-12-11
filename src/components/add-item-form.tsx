@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Spacing } from '@/constants/theme';
 import { formatDay, isIsoDate } from '@/lib/dates';
 import { lookupFlight } from '@/lib/flights';
-import { addItem } from '@/lib/store';
+import { addItem } from '@/lib/api';
 import type { FlightDetails, TransportDetails } from '@/lib/types';
 
 import { ThemedText } from './themed-text';
@@ -55,21 +55,21 @@ export function AddItemForm({ tripId, days }: { tripId: string; days: string[] }
 
   const validTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 
-  const save = () => {
+  const save = async () => {
     setSaved(null);
     if (!isIsoDate(day)) return setError('Pick a day.');
     const conf = confirmation.trim() || undefined;
     try {
       if (kind === 'flight') {
         if (!flight) return setError('Look up the flight first.');
-        addItem(tripId, day, title || `Fly ${flight.from} to ${flight.to}`, { ...flight, confirmation: conf });
+        await addItem(tripId, day, title || `Fly ${flight.from} to ${flight.to}`, { ...flight, confirmation: conf });
       } else if (kind === 'hotel') {
         const n = Number(nights);
         if (!hotelName.trim()) return setError('Enter the hotel name.');
         if (!Number.isInteger(n) || n < 1) return setError('Nights must be 1 or more.');
         const out = new Date(`${day}T00:00:00Z`);
         out.setUTCDate(out.getUTCDate() + n);
-        addItem(tripId, day, title || `Stay at ${hotelName.trim()}`, {
+        await addItem(tripId, day, title || `Stay at ${hotelName.trim()}`, {
           kind: 'hotel',
           name: hotelName.trim(),
           checkIn: day,
@@ -79,7 +79,7 @@ export function AddItemForm({ tripId, days }: { tripId: string; days: string[] }
       } else if (kind === 'transport') {
         if (!from.trim() || !to.trim()) return setError('Enter where it leaves from and goes to.');
         if (!validTime(time)) return setError('Departure time must look like 09:30.');
-        addItem(tripId, day, title || `${mode[0].toUpperCase()}${mode.slice(1)} to ${to.trim()}`, {
+        await addItem(tripId, day, title || `${mode[0].toUpperCase()}${mode.slice(1)} to ${to.trim()}`, {
           kind: 'transport',
           mode,
           from: from.trim(),
@@ -90,7 +90,7 @@ export function AddItemForm({ tripId, days }: { tripId: string; days: string[] }
       } else {
         if (!place.trim()) return setError('Enter a place.');
         if (time && !validTime(time)) return setError('Time must look like 09:30.');
-        addItem(tripId, day, title || place.trim(), {
+        await addItem(tripId, day, title || place.trim(), {
           kind: 'activity',
           place: place.trim(),
           startsAt: time || undefined,
