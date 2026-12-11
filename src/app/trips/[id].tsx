@@ -6,6 +6,7 @@ import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
+import { AddHere, EditableRow } from '@/components/edit-controls';
 import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { isTripOngoing, TodayView } from '@/components/today-view';
@@ -32,6 +33,7 @@ import {
   watchTrip,
 } from '@/lib/api';
 import { type SpanMarker, spanMarkers } from '@/lib/essentials';
+import { moveItem, nextFreeTime } from '@/lib/reorder';
 import { itemTime } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
 import { formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
@@ -101,6 +103,9 @@ export default function TripScreen() {
   const theme = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
+  // Edit mode: + on each day, and move / edit / delete on every plan, right in the feed.
+  const [editMode, setEditMode] = useState(false);
+  const [addDefaults, setAddDefaults] = useState<{ day: string | null; time?: string }>({ day: null });
   const [coverBusy, setCoverBusy] = useState(false);
   // Reload when the signed-in user changes: a private trip only becomes visible once its planner is signed in.
   const { loading } = useLoad(() => loadTrip(id), `${id}:${authReady}:${user?.id ?? ''}`);
@@ -123,7 +128,9 @@ export default function TripScreen() {
   const itineraryView = (savedView === 'day' && !hasDays ? null : savedView) ?? (isTripOngoing(trip) ? 'day' : 'photos');
   // Undated ideas can't be shown day by day.
   // Ideas have no dates, so they can't go day by day, on a calendar or on the route map.
-  const view = tab === 'ideas' && ['day', 'calendar', 'map'].includes(itineraryView) ? 'photos' : itineraryView;
+  const editing = editable && editMode && (tab === 'itinerary' || tab === 'ideas');
+  // Editing lays every plan out as a compact row with its controls, whatever view was picked.
+  const view = editing ? 'list' : tab === 'ideas' && ['day', 'calendar', 'map'].includes(itineraryView) ? 'photos' : itineraryView;
   // These views lay out the whole trip themselves, without day headings or filters.
   const ownLayout = view === 'day' || view === 'map';
   const dayLabel = hasDays && tab === 'itinerary' ? (isTripOngoing(trip) ? 'Today' : 'Day by day') : undefined;
@@ -134,7 +141,8 @@ export default function TripScreen() {
   const isGroup = trip.memberIds.length > 0;
   const hasSplitPlans = items.some((i) => i.details.who?.length);
   const mine = (i: ItineraryItem) => !mineOnly || !i.details.who?.length || (!!user && i.details.who.includes(user.id));
-  const shown = items.filter((i) => (filter === 'all' || i.category === filter) && mine(i));
+  // While editing, show everything, so moving a plan never jumps over hidden ones.
+  const shown = editing ? items : items.filter((i) => (filter === 'all' || i.category === filter) && mine(i));
   const ideas = shown.filter((i) => !i.day);
   const ideaCount = items.filter((i) => !i.day).length;
   const byTime = (a: ItineraryItem, b: ItineraryItem) => itemTime(a).localeCompare(itemTime(b));
@@ -186,6 +194,30 @@ export default function TripScreen() {
   // One group of items (a day, or the ideas) in the chosen layout. Editing always uses the full form.
   const renderGroup = (group: ItineraryItem[]) => {
     const editingHere = group.find((i) => i.id === editingId);
+    if (editing) {
+      return (
+        <View>
+          {group.map((i, n) => {
+            if (i.id === editingId) return <View key={i.id} style={{ marginVertical: Spacing.two }}>{renderItem(i)}</View>;
+            const dayIndex = i.day ? days.indexOf(i.day) : -1;
+            return (
+              <EditableRow
+                key={i.id}
+                item={i}
+                canUp={n > 0 || dayIndex > 0}
+                canDown={n < group.length - 1 || (dayIndex >= 0 && dayIndex < days.length - 1)}
+                upLabel={n > 0 ? `Move ${i.title} earlier` : `Move ${i.title} to the day before`}
+                downLabel={n < group.length - 1 ? `Move ${i.title} later` : `Move ${i.title} to the next day`}
+                onMove={i.day ? (dir) => move(group, i, dir) : undefined}
+                onEdit={() => setEditingId(i.id)}
+                onDelete={() => run(() => deleteItem(trip.id, i.id))}
+                onOpen={() => setSheetId(i.id)}
+              />
+            );
+          })}
+        </View>
+      );
+    }
     if (view === 'photos') {
       return (
         <>
@@ -274,12 +306,29 @@ export default function TripScreen() {
     </TripOverview>
   );
 
-  const fab =
-    editable && tab !== 'settings' && !adding ? (
-      <Pressable accessibilityRole="button" accessibilityLabel="Add to your trip" onPress={() => setAdding(true)} style={styles.fab}>
-        <ThemedText style={styles.fabPlus}>+</ThemedText>
-      </Pressable>
-    ) : null;
+  const openAdd = (day: string | null, time?: string) => {
+    setAddDefaults({ day, time });
+    setAdding(true);
+  };
+  const move = (group: ItineraryItem[], item: ItineraryItem, dir: -1 | 1) =>
+    run(async () => {
+      for (const p of moveItem(group, item, dir, days)) await updateItem(trip.id, p.item.id, p.input);
+    });
+  const editToggle = editable ? (
+    <Pressable
+      onPress={() => {
+        setEditMode(!editMode);
+        setEditingId(null);
+      }}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityState={{ selected: editMode }}
+      style={[styles.editToggle, editMode ? { backgroundColor: Accent, borderColor: Accent } : { borderColor: theme.backgroundSelected }]}>
+      <ThemedText type="small" style={{ fontWeight: '700', color: editMode ? '#ffffff' : theme.text }}>
+        {editMode ? '✓ Done' : '✎ Edit trip'}
+      </ThemedText>
+    </Pressable>
+  ) : null;
 
   const tabs: { value: Tab; label: string }[] = [
     { value: 'itinerary', label: 'Itinerary' },
@@ -288,7 +337,7 @@ export default function TripScreen() {
   ];
 
   return (
-    <Screen overlay={fab}>
+    <Screen>
       <TripPhotosProvider value={photos}>
       <TripCover trip={trip} height={320}>
         {isOwner && !trip.coverUrl ? (
@@ -361,7 +410,13 @@ export default function TripScreen() {
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
         {(tab === 'itinerary' || tab === 'ideas') && (
           <View style={styles.toolbar}>
-            <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} />
+            {editing ? (
+              <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
+                Use + to add to a day, ↑ ↓ to move plans (past the top or bottom moves them a day).
+              </ThemedText>
+            ) : (
+              <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} />
+            )}
             {isGroup && hasSplitPlans && onTrip ? (
               <Pressable onPress={() => setMineOnly(!mineOnly)} hitSlop={8} accessibilityRole="switch" accessibilityState={{ checked: mineOnly }}>
                 <ThemedText type="small" style={{ color: mineOnly ? Accent : theme.textSecondary, fontWeight: mineOnly ? '700' : '400' }}>
@@ -369,7 +424,8 @@ export default function TripScreen() {
                 </ThemedText>
               </Pressable>
             ) : null}
-            {(tab === 'itinerary' && !ownLayout) || tab === 'ideas' ? (
+            {editToggle}
+            {!editing && ((tab === 'itinerary' && !ownLayout) || tab === 'ideas') ? (
               <TypeFilter items={tab === 'ideas' ? items.filter((i) => !i.day) : items.filter((i) => i.day)} value={filter} onChange={setFilter} />
             ) : null}
           </View>
@@ -411,9 +467,10 @@ export default function TripScreen() {
         <View style={{ gap: Spacing.three }}>
           {days.length === 0 && (
             <ThemedText themeColor="textSecondary">
-              {editable ? 'Nothing scheduled yet. Tap + to add your first flight, stay or activity.' : 'Nothing scheduled yet.'}
+              {editable ? 'Nothing scheduled yet. Add your first flight, stay or activity.' : 'Nothing scheduled yet.'}
             </ThemedText>
           )}
+          {editable && days.length === 0 ? <AddHere label="+ Add a plan" onPress={() => openAdd(null)} /> : null}
           {days.map((day, index) => {
             const dayItems = shown.filter((i) => i.day === day).sort(byTime);
             // Items that span days show up on every day they cover: stays each night and at check-out,
@@ -432,6 +489,7 @@ export default function TripScreen() {
                   night={nights[0]}
                   count={dayItems.length}
                   onOpenNight={nights[0] ? () => setSheetId(nights[0].item.id) : undefined}
+                  action={editing ? <AddHere onPress={() => openAdd(day, nextFreeTime(dayItems))} /> : undefined}
                 />
                 {markerRows(checkouts)}
                 {dayItems.length > 0 ? renderGroup(dayItems) : null}
@@ -449,6 +507,11 @@ export default function TripScreen() {
 
       {tab === 'ideas' && (
         <View style={{ gap: Spacing.two }}>
+          {editing ? (
+            <View style={{ alignSelf: 'flex-start' }}>
+              <AddHere label="+ Add an idea" onPress={() => openAdd(null)} />
+            </View>
+          ) : null}
           {ideas.length === 0 ? (
             <ThemedText themeColor="textSecondary">
               No ideas yet. Anything you add without a date lands here until you schedule it.
@@ -539,7 +602,9 @@ export default function TripScreen() {
         <View style={styles.sheetWrap} pointerEvents="box-none">
           <ScrollView style={styles.sheet} contentContainerStyle={{ padding: Spacing.three }}>
             <ItemForm
-              defaultDay={tab === 'ideas' ? null : trip.endDate}
+              key={`${addDefaults.day}-${addDefaults.time}`}
+              defaultDay={addDefaults.day}
+              defaultTime={addDefaults.time}
               defaultCurrency={currency}
               group={people}
               onCancel={() => setAdding(false)}
@@ -604,19 +669,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: 1 },
   tab: { paddingVertical: Spacing.two, borderBottomWidth: 3, borderColor: 'transparent', marginBottom: -1 },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, zIndex: 10 },
-  fab: {
-    position: 'absolute',
-    right: 24,
-    bottom: 24,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: Accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 6px 16px rgba(0,0,0,0.25)',
-  },
-  fabPlus: { color: '#ffffff', fontSize: 34, lineHeight: 38, fontWeight: '400' },
+  editToggle: { borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheetWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
   sheet: { width: '100%', maxWidth: MaxContentWidth - 100, maxHeight: '90%', flexGrow: 0 },

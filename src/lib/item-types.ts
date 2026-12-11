@@ -1,4 +1,4 @@
-import type { Category, ItineraryItem } from './types';
+import type { Category, ItemDetails, ItineraryItem } from './types';
 
 export type Subtype = { value: string; label: string; icon: string };
 
@@ -67,7 +67,7 @@ export function subtypeOf(category: Category, subtype: string): Subtype {
 }
 
 /** Sort key so items within a day appear in time order; untimed items go last. */
-export const itemTime = (item: Pick<ItineraryItem, 'time'>) => item.time ?? '99:99';
+export const itemTime = (item: Pick<ItineraryItem, 'time'> & { details?: ItemDetails }) => item.time ?? item.details?.sortAt ?? '99:99';
 
 /** The trip's first and last day, from its items. */
 export function tripDates(items: ItineraryItem[]): { start: string | null; end: string | null } {

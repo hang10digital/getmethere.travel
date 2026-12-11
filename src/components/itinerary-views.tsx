@@ -418,6 +418,7 @@ export function DayHeader({
   night,
   count,
   onOpenNight,
+  action,
 }: {
   index: number;
   day: string;
@@ -426,6 +427,8 @@ export function DayHeader({
   night?: SpanMarker;
   count: number;
   onOpenNight?: () => void;
+  /** Shown at the right of the header instead of the plan count, e.g. "+ Add" in edit mode. */
+  action?: React.ReactNode;
 }) {
   const theme = useTheme();
   const date = new Date(`${day}T12:00:00Z`);
@@ -445,11 +448,11 @@ export function DayHeader({
             {weekday}
           </ThemedText>
           <View style={{ flex: 1 }} />
-          {count ? (
+          {action ?? (count ? (
             <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
               {count === 1 ? '1 plan' : `${count} plans`}
             </ThemedText>
-          ) : null}
+          ) : null)}
         </View>
         {places.length || sleep ? (
           <Pressable onPress={sleep ? onOpenNight : undefined} disabled={!sleep} accessibilityRole={sleep ? 'button' : undefined}>
