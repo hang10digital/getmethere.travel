@@ -5,11 +5,11 @@ import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useScheme } from '@/lib/color-scheme';
 import { daysBetween, formatDay } from '@/lib/dates';
-import { stayMarkers } from '@/lib/essentials';
+import { spanMarkers } from '@/lib/essentials';
 import { itemTime } from '@/lib/item-types';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
-import { CompactRow, StayMarkerRow } from './itinerary-views';
+import { CompactRow, SpanMarkerRow } from './itinerary-views';
 import { ItemIcon } from './item-icon';
 import { localToday } from './today-view';
 import { ThemedText } from './themed-text';
@@ -57,13 +57,24 @@ export function CalendarView({ trip, items, onOpen }: { trip: Trip; items: Itine
     if (!months.some((m) => m.year === year && m.month === month)) months.push({ year, month });
   }
   const stays = items.filter((i) => i.category === 'stay' && i.day);
-  const onDay = (day: string) => items.filter((i) => i.day === day && i.category !== 'stay').sort((a, b) => itemTime(a).localeCompare(itemTime(b)));
+  // Everything happening that day except stays (those are the bars): items starting that day, plus
+  // overnight travel landing and multi-day events still running.
+  const onDay = (day: string) =>
+    items
+      .filter((i) => i.category !== 'stay' && i.day && (i.day === day || (i.day < day && !!i.details.endDay && day <= i.details.endDay)))
+      .sort((a, b) => (a.day === day ? itemTime(a) : '00:00').localeCompare(b.day === day ? itemTime(b) : '00:00'));
+  const entryText = (i: ItineraryItem, day: string) => {
+    if (i.day === day) return `${i.time ? `${i.time} ` : ''}${i.title}`;
+    if (i.category === 'travel') return `Arrives ${i.details.endTime ?? ''} ${i.details.to ?? i.title}`.replace(/\s+/g, ' ');
+    return `↳ ${i.title}`;
+  };
   // The stay you sleep in that night (check-in day up to the night before check-out).
   const stayFor = (day: string) => stays.find((s) => s.day! <= day && (s.details.endDay ? day < s.details.endDay : s.day === day));
   const barColor = scheme === 'dark' ? '#12352F' : AccentTint;
 
   const selectedItems = selected ? items.filter((i) => i.day === selected).sort((a, b) => itemTime(a).localeCompare(itemTime(b))) : [];
-  const markers = selected ? stayMarkers(items, selected) : { checkouts: [], nights: [] };
+  const spans = selected ? spanMarkers(items, selected) : { morning: [], evening: [] };
+  const markers = { checkouts: spans.morning, nights: spans.evening };
 
   return (
     <View style={{ gap: Spacing.four }}>
@@ -136,8 +147,7 @@ export function CalendarView({ trip, items, onOpen }: { trip: Trip; items: Itine
                         <Pressable key={i.id} onPress={() => onOpen(i)} style={styles.entry} accessibilityRole="button">
                           <ItemIcon item={i} size={12} />
                           <ThemedText type="small" numberOfLines={1} style={styles.entryText}>
-                            {i.time ? `${i.time} ` : ''}
-                            {i.title}
+                            {entryText(i, day)}
                           </ThemedText>
                         </Pressable>
                       ))
@@ -172,7 +182,7 @@ export function CalendarView({ trip, items, onOpen }: { trip: Trip; items: Itine
             </ThemedText>
           </ThemedText>
           {markers.checkouts.map((m) => (
-            <StayMarkerRow key={m.item.id} marker={m} onPress={() => onOpen(m.item)} />
+            <SpanMarkerRow key={m.item.id} marker={m} onPress={() => onOpen(m.item)} />
           ))}
           <View>
             {selectedItems.map((i) => (
@@ -180,7 +190,7 @@ export function CalendarView({ trip, items, onOpen }: { trip: Trip; items: Itine
             ))}
           </View>
           {markers.nights.map((m) => (
-            <StayMarkerRow key={m.item.id} marker={m} onPress={() => onOpen(m.item)} />
+            <SpanMarkerRow key={m.item.id} marker={m} onPress={() => onOpen(m.item)} />
           ))}
           {!selectedItems.length && !markers.checkouts.length && !markers.nights.length ? (
             <ThemedText type="small" themeColor="textSecondary">

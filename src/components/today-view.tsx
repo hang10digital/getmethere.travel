@@ -4,11 +4,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { daysBetween, daysUntil, formatDay } from '@/lib/dates';
-import { stayMarkers } from '@/lib/essentials';
+import { spanMarkers } from '@/lib/essentials';
 import { itemTime } from '@/lib/item-types';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
-import { StayMarkerRow } from './itinerary-views';
+import { SpanMarkerRow } from './itinerary-views';
 import { ThemedText } from './themed-text';
 
 /** Today's date as YYYY-MM-DD in the viewer's own time zone. */
@@ -54,7 +54,7 @@ export function TodayView({
   const tonight = items.find(
     (i) => i.category === 'stay' && i.day && i.day <= day && (i.details.endDay ? day < i.details.endDay : i.day === day),
   );
-  const { checkouts, nights } = stayMarkers(items, day);
+  const { morning: checkouts, evening: nights } = spanMarkers(items, day);
   const tonightNight = nights.find((m) => m.item.id === tonight?.id);
   const isToday = day === today;
   const nowTime = new Date().toTimeString().slice(0, 5);
@@ -103,7 +103,7 @@ export function TodayView({
       </View>
 
       {checkouts.map((m) => (
-        <StayMarkerRow key={m.item.id} marker={m} onPress={() => onOpen(m.item)} />
+        <SpanMarkerRow key={m.item.id} marker={m} onPress={() => onOpen(m.item)} />
       ))}
 
       {dayItems.length === 0 && checkouts.length === 0 ? (
