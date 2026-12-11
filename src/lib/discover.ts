@@ -85,7 +85,7 @@ export const slug = (s: string) =>
     .replace(/^-|-$/g, '');
 
 /** Groups the same activity typed slightly differently ("The Rocks Markets" / "the rocks markets"). */
-const placeId = (title: string) => slug(title.replace(/^(the|a|an)\s+/i, ''));
+export const placeId = (title: string) => slug(title.replace(/^(the|a|an)\s+/i, ''));
 
 function timeOfDay(item: ItineraryItem, dayTrip: boolean): TimeOfDay | undefined {
   if (dayTrip || /day trip/i.test(item.title)) return 'full day';
