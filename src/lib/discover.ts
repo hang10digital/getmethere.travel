@@ -26,9 +26,14 @@ export type Place = {
   trips: Trip[]; // trips that include it, most liked first
   tips: Tip[];
   timeOfDay?: TimeOfDay;
+  /** The usual start time travellers give it ("09:30"), the middle of their times. */
+  usualTime?: string;
   /** Done as a day out from this city (it's somewhere else, but they slept in the city). */
   dayTrip: boolean;
 };
+
+/** How many sample days a city page shows before "View all". */
+export const SAMPLE_DAYS = 3;
 
 export type SampleDay = { id: string; cityKey: string; title: string; trip: Trip; day: string; items: ItineraryItem[]; photoUrl?: string };
 
@@ -51,6 +56,8 @@ export type City = {
   monthCounts: number[]; // trips here by month, January first
   styles: CityStyle[]; // what people do there
   months: string[]; // months trips go, in calendar order
+  /** Things to do that travellers did on the same day, by place key: proof two places fit in one day. */
+  together: Record<string, Record<string, number>>;
 };
 
 export const CITY_STYLES = ['Outdoors', 'Beach', 'Food', 'Culture', 'Nightlife'] as const;
@@ -110,6 +117,8 @@ function timeOfDay(item: ItineraryItem, dayTrip: boolean): TimeOfDay | undefined
   if (dayTrip || /day trip/i.test(item.title)) return 'full day';
   if (!item.time) return undefined;
   const h = Number(item.time.slice(0, 2));
+  // A late-morning meal is lunch, not a morning out.
+  if (item.subtype === 'food' && h === 11) return 'afternoon';
   return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
 }
 
@@ -129,7 +138,10 @@ function stayCityOn(stays: ItineraryItem[], day: string): string | null {
   return stay ? cityKeyOf(stay.details.location) : null;
 }
 
-type Draft = { place: Omit<Place, 'trips' | 'timeOfDay'>; trips: Set<Trip>; times: (TimeOfDay | undefined)[]; names: string[] };
+type Draft = { place: Omit<Place, 'trips' | 'timeOfDay'>; trips: Set<Trip>; times: (TimeOfDay | undefined)[]; names: string[]; clock?: string[] };
+
+/** The middle value of some "HH:MM" times. */
+const middleTime = (times: string[] | undefined) => (times?.length ? [...times].sort()[Math.floor((times.length - 1) / 2)] : undefined);
 
 /** Works out every city and place from public trips and their items. Cities with the most trips come first. */
 export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
@@ -146,11 +158,12 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
       places: Map<string, Draft>;
       stays: Map<string, Draft>;
       days: SampleDay[];
+      together: Record<string, Record<string, number>>;
     }
   >();
   const city = (key: string) => {
     let c = cities.get(key);
-    if (!c) cities.set(key, (c = { names: [], trips: new Set(), nights: new Map(), months: new Map(), places: new Map(), stays: new Map(), days: [] }));
+    if (!c) cities.set(key, (c = { names: [], trips: new Set(), nights: new Map(), months: new Map(), places: new Map(), stays: new Map(), days: [], together: {} }));
     return c;
   };
 
@@ -221,6 +234,7 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
       }
       d.trips.add(trip);
       d.times.push(timeOfDay(item, dayTrip));
+      if (item.time && !dayTrip) (d.clock ??= []).push(item.time.slice(0, 5));
       d.place.photoUrl ??= item.details.photoUrl;
       if (item.details.notes) d.place.tips.push({ text: item.details.notes, userId: item.createdBy || trip.ownerId, tripId: trip.id });
 
@@ -237,6 +251,10 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
     for (const [day, sd] of dayList) {
       if (sd.items.length < 2) continue;
       const c = city(sd.cityKey);
+      // Every pair of places done that day fits in one day.
+      const keys = [...new Set(sd.items.map((i) => placeId(i.title)))];
+      for (const a of keys)
+        for (const b of keys) if (a !== b) (c.together[a] ??= {})[b] = (c.together[a][b] ?? 0) + 1;
       const sorted = [...sd.items].sort((a, b) => itemTime(a).localeCompare(itemTime(b)));
       const away = sorted.find((i) => cityKeyOf(i.details.location) !== sd.cityKey);
       const first = !seen.has(sd.cityKey);
@@ -252,19 +270,18 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
   const out: City[] = [];
   for (const [key, c] of cities) {
     const places = [...c.places.values()].map(
-      (d): Place => ({ ...d.place, trips: [...d.trips].sort(byLikes), timeOfDay: mostCommon(d.times, true) }),
+      (d): Place => ({ ...d.place, trips: [...d.trips].sort(byLikes), timeOfDay: mostCommon(d.times, true), usualTime: middleTime(d.clock) }),
     );
     places.sort((a, b) => b.trips.length - a.trips.length || byLikes(a.trips[0], b.trips[0]) || a.title.localeCompare(b.title));
     const name = mostCommon(c.names) ?? key;
     const info = placeInfo(name);
     const cityTrips = [...c.trips].sort(byLikes);
     const inCity = places.filter((p) => !p.dayTrip);
-    // A variety of days: the best few, at most one per trip.
-    const days: SampleDay[] = [];
+    // A variety of days: the best few, one per trip where there are enough trips, then the next fullest.
     const allDays = [...c.days].sort((a, b) => b.items.length - a.items.length || byLikes(a.trip, b.trip));
-    for (const d of allDays) {
-      if (days.length < 3 && !days.some((x) => x.trip.id === d.trip.id || x.title === d.title)) days.push(d);
-    }
+    const days: SampleDay[] = [];
+    for (const d of allDays) if (days.length < SAMPLE_DAYS && !days.some((x) => x.trip.id === d.trip.id)) days.push(d);
+    for (const d of allDays) if (days.length < SAMPLE_DAYS && !days.includes(d)) days.push(d);
     if (!inCity.length && !c.nights.size) continue;
     out.push({
       key,
@@ -286,6 +303,7 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
         const undated = cityTrips.filter((t) => !c.months.has(t.id) && t.startDate && Number(t.startDate.slice(5, 7)) - 1 === m).length;
         return fromStays + undated;
       }),
+      together: c.together,
       styles: CITY_STYLES.filter((st) => places.some((p) => STYLE_OF[p.subtype] === st)),
       months: MONTHS.filter(
         (_, m) => [...c.months.values()].includes(m) || cityTrips.some((t) => t.startDate && Number(t.startDate.slice(5, 7)) - 1 === m),
@@ -391,11 +409,6 @@ export const INTERESTS: { label: string; subtypes: string[] }[] = [
 ];
 
 export type PlaceSort = 'added' | 'time' | 'az';
-export const PLACE_SORTS: { value: PlaceSort; label: string }[] = [
-  { value: 'added', label: 'Most added' },
-  { value: 'time', label: 'Time of day' },
-  { value: 'az', label: 'A to Z' },
-];
 const TIME_ORDER: Record<string, number> = { morning: 0, afternoon: 1, evening: 2, 'full day': 3 };
 
 export function filterPlaces(places: Place[], interest: string | undefined, sort: PlaceSort): Place[] {
@@ -425,31 +438,6 @@ export function topMonths(c: City, n = 3): string | null {
     .slice(0, n)
     .sort((a, b) => a.m - b.m);
   return ranked.length ? ranked.map((x) => SHORT[x.m]).join(', ') : null;
-}
-
-export type DaySlot = { when: 'Morning' | 'Afternoon' | 'Evening' | 'Day out'; place: Place };
-
-/**
- * A typical day built from what's most popular at each time: the top morning, afternoon and evening
- * thing to do, plus the favourite day out. Each place is used once.
- */
-export function typicalDay(c: City): DaySlot[] {
-  const used = new Set<string>();
-  const slots: DaySlot[] = [];
-  const pick = (when: TimeOfDay) => c.places.find((p) => p.timeOfDay === when && !used.has(p.key));
-  for (const [when, label] of [
-    ['morning', 'Morning'],
-    ['afternoon', 'Afternoon'],
-    ['evening', 'Evening'],
-  ] as const) {
-    const p = pick(when);
-    if (p) {
-      used.add(p.key);
-      slots.push({ when: label, place: p });
-    }
-  }
-  if (c.dayTrips[0]) slots.push({ when: 'Day out', place: c.dayTrips[0] });
-  return slots;
 }
 
 /** How travellers get to a day trip, read from their tips ("Train from Central to Katoomba"). */
