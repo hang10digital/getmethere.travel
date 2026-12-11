@@ -134,3 +134,6 @@ export type PlaceReview = {
   note?: string;
   createdAt: string;
 };
+
+/** A message in a trip's chat, optionally about one plan. Only people on the trip see these. */
+export type TripComment = { id: string; tripId: string; itemId?: string; userId: string; body: string; createdAt: string };

@@ -13,7 +13,7 @@ import { SAMPLE_LOUNGE_REVIEWS } from './sample-lounge-reviews';
 import { tripDates } from './item-types';
 import { canCreateTrip } from './plans';
 import { isSupabaseConfigured } from './supabase';
-import type { ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Rsvp, Trip, TripMember, TripRole, User, Visibility } from './types';
+import type { ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Rsvp, Trip, TripComment, TripMember, TripRole, User, Visibility } from './types';
 import { isPlannerOf, membersOf } from './group';
 import type { Wallet } from './wallet';
 import { thingId, type Heart, type HeartKind, type ThingStats } from './hearts';
@@ -54,6 +54,12 @@ export type State = {
   thingStats?: Record<string, ThingStats>;
   /** Travel friends and requests. Supabase mode: only the signed-in person's. */
   friendships?: Friendship[];
+  /** Trip chat messages we've loaded (demo mode: all of them), by trip id, oldest first. */
+  comments?: Record<string, TripComment[]>;
+  /** When the signed-in person last read each trip's chat (demo mode: by "userId|tripId"). */
+  commentReads?: Record<string, string>;
+  /** Supabase mode: unread chat messages per trip, from the server. */
+  unreadComments?: Record<string, number>;
   /** Demo mode only: email invites waiting for someone to sign up with that address. */
   emailInvites?: { code: string; email: string; from: string; tripId?: string; role: TripRole }[];
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
@@ -686,6 +692,66 @@ export function claimEmailInvites() {
   }
   if (mine.length) setState({ ...state, emailInvites: (state.emailInvites ?? []).filter((i) => !mine.includes(i)) });
 }
+
+// ---------- Trip chat ----------
+
+const NO_COMMENTS: TripComment[] = [];
+export const selectComments = (tripId: string) => (s: State) => s.comments?.[tripId] ?? NO_COMMENTS;
+
+export function cacheComments(tripId: string, list: TripComment[]) {
+  setState({ ...state, comments: { ...(state.comments ?? {}), [tripId]: list } });
+}
+
+export function cacheUnread(counts: Record<string, number>) {
+  setState({ ...state, unreadComments: counts });
+}
+
+/** Demo mode: post a message (also how Supabase mode adds one to the cache). */
+export function putComment(c: TripComment) {
+  const list = (state.comments?.[c.tripId] ?? []).filter((x) => x.id !== c.id);
+  cacheComments(c.tripId, [...list, c].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+}
+
+export function addComment(tripId: string, body: string, itemId?: string): TripComment {
+  const me = requireUser();
+  const c: TripComment = { id: newId('c'), tripId, itemId, userId: me.id, body: body.trim(), createdAt: new Date().toISOString() };
+  putComment(c);
+  return c;
+}
+
+export function removeComment(tripId: string, id: string) {
+  cacheComments(tripId, (state.comments?.[tripId] ?? []).filter((c) => c.id !== id));
+}
+
+/** Supabase mode: when you last read this chat, unless we already know a later time. */
+export function cacheCommentRead(tripId: string, at: string) {
+  const me = state.currentUserId;
+  if (!me) return;
+  const key = `${me}|${tripId}`;
+  if ((state.commentReads?.[key] ?? '') >= at) return;
+  setState({ ...state, commentReads: { ...(state.commentReads ?? {}), [key]: at } });
+}
+
+/** Marks a trip's chat as read now. */
+export function markCommentsRead(tripId: string) {
+  const me = state.currentUserId;
+  if (!me) return;
+  setState({
+    ...state,
+    commentReads: { ...(state.commentReads ?? {}), [`${me}|${tripId}`]: new Date().toISOString() },
+    unreadComments: { ...(state.unreadComments ?? {}), [tripId]: 0 },
+  });
+}
+
+/** Other people's messages since you last read the chat. */
+export const selectUnread = (tripId: string) => (s: State): number => {
+  const me = s.currentUserId;
+  if (!me) return 0;
+  const list = s.comments?.[tripId];
+  if (!list) return s.unreadComments?.[tripId] ?? 0;
+  const read = s.commentReads?.[`${me}|${tripId}`] ?? '';
+  return list.filter((c) => c.userId !== me && c.createdAt > read).length;
+};
 
 // ---------- Itinerary ----------
 

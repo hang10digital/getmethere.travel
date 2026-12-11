@@ -8,10 +8,10 @@ import { TripCard, TripGrid } from '@/components/trip-card';
 import { Button, Card, Chip, ErrorText, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { loadMyTrips, setRsvp } from '@/lib/api';
+import { loadMyTrips, loadUnreadComments, setRsvp } from '@/lib/api';
 import { memberOf, ROLE_LABEL, RSVP_CHOICES, RSVP_LABEL } from '@/lib/group';
 import { canCreateTrip, planById } from '@/lib/plans';
-import { selectAuthReady, selectCurrentUser, selectMyTrips, selectOwnedTripCount, useStore } from '@/lib/store';
+import { selectAuthReady, selectCurrentUser, selectMyTrips, selectOwnedTripCount, selectUnread, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 
 /** Today as YYYY-MM-DD in the traveller's own time zone. */
@@ -49,6 +49,9 @@ export default function MyTravelScreen() {
   const { loading, error } = useLoad(loadMyTrips, user?.id ?? '');
   const users = useStore((s) => s.users);
   const [rsvpError, setRsvpError] = useState<string | null>(null);
+  // New chat messages on each trip, shown on its card.
+  useLoad(loadUnreadComments, user?.id ?? '');
+  const snapshot = useStore((s) => s);
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
 
@@ -59,6 +62,11 @@ export default function MyTravelScreen() {
   const { upcoming, drafts, past } = groupTrips(trips.filter((t) => !invites.includes(t)));
   const nameOf = (id?: string) => users.find((u) => u.id === id)?.name.split(' ')[0] ?? 'Someone';
   const note = (t: Trip) => {
+    const unread = selectUnread(t.id)(snapshot);
+    const base = baseNote(t);
+    return unread ? `💬 ${unread} new · ${base}` : base;
+  };
+  const baseNote = (t: Trip) => {
     if (t.ownerId === user.id) {
       const n = t.memberIds.length;
       const vis = t.visibility === 'public' ? 'Public' : t.visibility === 'unlisted' ? 'Anyone with the link' : 'Private';
