@@ -13,7 +13,7 @@ const COUNTRIES: Record<string, Continent> = {
   Vietnam: 'Asia', Cambodia: 'Asia', Laos: 'Asia', Malaysia: 'Asia', Singapore: 'Asia', Indonesia: 'Asia',
   Philippines: 'Asia', India: 'Asia', 'Sri Lanka': 'Asia', Nepal: 'Asia', Maldives: 'Asia', 'United Arab Emirates': 'Asia',
   Qatar: 'Asia', Jordan: 'Asia', Israel: 'Asia', Turkey: 'Europe', Oman: 'Asia', 'Saudi Arabia': 'Asia', Mongolia: 'Asia',
-  Uzbekistan: 'Asia', Georgia: 'Europe', Azerbaijan: 'Asia', Bhutan: 'Asia', Macau: 'Asia',
+  Uzbekistan: 'Asia', Georgia: 'Europe', Azerbaijan: 'Asia', Bhutan: 'Asia', Macau: 'Asia', Armenia: 'Asia', Kazakhstan: 'Asia',
   // Europe
   Portugal: 'Europe', Spain: 'Europe', France: 'Europe', Italy: 'Europe', Germany: 'Europe', 'United Kingdom': 'Europe',
   Ireland: 'Europe', Iceland: 'Europe', Netherlands: 'Europe', Belgium: 'Europe', Switzerland: 'Europe', Austria: 'Europe',
@@ -25,17 +25,20 @@ const COUNTRIES: Record<string, Continent> = {
   'United States': 'North America', Canada: 'North America', Mexico: 'North America', 'Costa Rica': 'North America',
   Panama: 'North America', Guatemala: 'North America', Belize: 'North America', Cuba: 'North America',
   'Dominican Republic': 'North America', Jamaica: 'North America', Bahamas: 'North America', 'Puerto Rico': 'North America',
-  Bermuda: 'North America',
+  Bermuda: 'North America', Nicaragua: 'North America', 'El Salvador': 'North America', Honduras: 'North America',
+  'Cayman Islands': 'North America', 'Turks and Caicos': 'North America', Aruba: 'North America', Barbados: 'North America',
+  'Antigua and Barbuda': 'North America', 'Saint Lucia': 'North America', Dominica: 'North America',
   // South America
   Brazil: 'South America', Argentina: 'South America', Chile: 'South America', Peru: 'South America',
   Colombia: 'South America', Ecuador: 'South America', Bolivia: 'South America', Uruguay: 'South America',
   // Africa
   Morocco: 'Africa', Egypt: 'Africa', 'South Africa': 'Africa', Kenya: 'Africa', Tanzania: 'Africa', Namibia: 'Africa',
   Botswana: 'Africa', Rwanda: 'Africa', Uganda: 'Africa', Ghana: 'Africa', Senegal: 'Africa', Tunisia: 'Africa',
-  Mauritius: 'Africa', Seychelles: 'Africa', Madagascar: 'Africa', Zimbabwe: 'Africa',
+  Mauritius: 'Africa', Seychelles: 'Africa', Madagascar: 'Africa', Zimbabwe: 'Africa', Zambia: 'Africa',
+  Mozambique: 'Africa', Ethiopia: 'Africa', "Côte d'Ivoire": 'Africa', Nigeria: 'Africa', 'Cape Verde': 'Africa',
   // Oceania
   Australia: 'Oceania', 'New Zealand': 'Oceania', Fiji: 'Oceania', 'French Polynesia': 'Oceania', Samoa: 'Oceania',
-  'Cook Islands': 'Oceania',
+  'Cook Islands': 'Oceania', Vanuatu: 'Oceania', 'New Caledonia': 'Oceania',
   // Antarctica
   Antarctica: 'Antarctica',
 };
@@ -210,6 +213,101 @@ add('Poland', 'Kraków,Zakopane');
 add('Spain', 'San Sebastián');
 add('Cook Islands', 'Rarotonga');
 add('Antarctica', 'Antarctic Peninsula');
+
+// Towns used by the globe sample trips.
+add('Puerto Rico', 'Vieques');
+add('United States', 'Alta,Bend,Big Sky,Borrego Springs,Breckenridge,Capitol Reef National Park,Carlsbad,Charlottesville,Clarksdale,Crater Lake National Park,Duluth,Ely,Galveston,Gatlinburg,Gettysburg,Grand Marais,Grand Teton National Park,Hood River,Hudson,Jackson,Joshua Tree National Park,Baileys Harbor,Kalaloch,Lake Powell,Mackinac Island,Miami Beach,Mount Rainier,Ojo Caliente,Olympic National Park,Paso Robles,Pismo Beach,Seward,Shenandoah National Park,Springdale,St. Augustine,St. George,Sun Valley,Taos,Taos Ski Valley,Telluride,Three Sisters Wilderness,Williamsburg');
+add('Canada', 'Baie-Saint-Paul,Kelowna,Lake O\'Hara,Mont-Tremblant,Niagara-on-the-Lake,Tadoussac,Thunder Bay,Waterton Park,Yellowknife');
+add('Mexico', 'Copper Canyon,Creel,Cozumel,Guanajuato,Holbox,Huatulco,Mazatlán,Mazunte,Palenque,Puebla,Puerto Escondido,San Cristóbal de las Casas,San Ignacio Lagoon,Sayulita');
+add('Belize', 'Caye Caulker,San Ignacio,San Pedro');
+add('Guatemala', 'Flores');
+add('Costa Rica', 'Guanacaste,La Fortuna,Osa Peninsula');
+add('Panama', 'Bocas del Toro');
+add('Nicaragua', 'Ometepe');
+add('El Salvador', 'El Tunco');
+add('Honduras', 'Roatán');
+add('Dominican Republic', 'Las Terrenas,Samaná');
+add('Bahamas', 'Great Exuma');
+add('Cayman Islands', 'Grand Cayman');
+add('Turks and Caicos', 'Providenciales');
+add('Aruba', 'Aruba');
+add('Barbados', 'Barbados');
+add('Antigua and Barbuda', 'Antigua');
+add('Saint Lucia', 'Soufrière');
+add('Dominica', 'Dominica');
+add('Colombia', 'Barichara,Minca,Tayrona National Park,Villa de Leyva');
+add('Ecuador', 'Cuenca,Mindo,Otavalo');
+add('Peru', 'Amazon,Huacachina,Huaraz,Máncora,Paracas,Puno');
+add('Bolivia', 'Madidi National Park,Sucre');
+add('Brazil', 'Anavilhanas,Barreirinhas,Bonito,Búzios,Fernando de Noronha,Jericoacoara,Pantanal,Paraty,Trancoso');
+add('Argentina', 'Cafayate,Iguazú,Puerto Madryn,Salta,San Martín de los Andes,Uco Valley');
+add('Chile', 'Chiloé,Easter Island,Elqui Valley,Portillo,Pucón,Puerto Río Tranquilo,Puyuhuapi,Valle Nevado');
+add('Uruguay', 'José Ignacio');
+add('France', 'Beaune,Biarritz,Bonifacio,Colmar,Dinard,Marne-la-Vallée,Reims,Saint-Malo,Sarlat-la-Canéda');
+add('Spain', 'Arcos de la Frontera,Cádiz,Cangas de Onís,Deià,Fuerteventura,Lanzarote,Menorca,Oviedo,Tenerife');
+add('Portugal', 'Comporta,Sagres');
+add('Italy', 'Costa Smeralda,Lago di Braies,Matera,Portofino,Vernazza,Vulcano');
+add('United Kingdom', 'Betws-y-Coed,Bushmills,Grasmere,Islay,Isle of Mull');
+add('Ireland', 'Donegal,Kilkenny,Westport');
+add('Germany', 'Bad Schandau,Dresden,Garmisch-Partenkirchen');
+add('Switzerland', 'Grindelwald');
+add('Austria', 'Dürnstein,Kitzbühel');
+add('Czechia', 'Český Krumlov');
+add('Poland', 'Wrocław');
+add('Hungary', 'Tihany');
+add('Slovenia', 'Piran');
+add('Croatia', 'Rovinj');
+add('Montenegro', 'Žabljak');
+add('Romania', 'Sibiu');
+add('Denmark', 'Bornholm,Skagen');
+add('Sweden', 'Sandhamn');
+add('Norway', 'Geiranger,Longyearbyen,Reine,Stavanger,Trysil,Ålesund');
+add('Finland', 'Saariselkä');
+add('Iceland', 'Höfn');
+add('Georgia', 'Gudauri,Stepantsminda');
+add('Armenia', 'Yerevan');
+add('Kazakhstan', 'Almaty');
+add('Uzbekistan', 'Bukhara,Samarkand');
+add('Saudi Arabia', 'AlUla');
+add('United Arab Emirates', 'Ras Al Khaimah');
+add('Oman', 'Musandam');
+add('India', 'Amritsar,Coorg,Darjeeling,Havelock Island,Jaisalmer,Kalpa,Kaza,Kaziranga,Leh,Manali,Mysuru,Pangong Lake,Puducherry,Rishikesh,Shimla');
+add('Nepal', 'Khumbu');
+add('China', 'Hangzhou,Harbin,Lijiang,Tiger Leaping Gorge,Xi\'an,Yangshuo,Zhangjiajie');
+add('Taiwan', 'Tainan,Taroko');
+add('South Korea', 'Gangneung,Gyeongju,Sokcho');
+add('Japan', 'Beppu,Furano,Hakuba,Ishigaki,Kawaguchiko,Kinosaki Onsen,Koyasan,Nagasaki,Naoshima,Nozawa Onsen,Yakushima,Yufuin');
+add('Thailand', 'Cheow Lan Lake,Chiang Khong,Chiang Rai,Khao Sok,Koh Lipe,Koh Phangan,Pai');
+add('Laos', 'Pakbeng');
+add('Vietnam', 'Con Dao,Da Lat,Mui Ne,Phu Quoc');
+add('Malaysia', 'Cameron Highlands,Kota Kinabalu,Mabul,Malacca,Mount Kinabalu');
+add('Indonesia', 'Bromo,Kuta,Nusa Lembongan,Raja Ampat,Sumba');
+add('Philippines', 'Bohol');
+add('Australia', 'Airlie Beach,Barossa Valley,Cape Le Grand National Park,Cooktown,Cradle Mountain,Daylesford,Jervis Bay,K\'gari,Kakadu,Kangaroo Island,Lady Elliot Island,Lakefield National Park,Lord Howe Island,Margaret River,Monkey Mia,Moreton Island,Mornington Peninsula,Ningaloo,Noosa,Thredbo,Whitsunday Islands,Broome');
+add('New Zealand', 'Abel Tasman National Park,Akaroa,Aoraki Mount Cook,Blenheim,Fiordland National Park,Hanmer Springs,Methven,Otago Peninsula,Queen Charlotte Sound,Rakiura National Park,Routeburn Track,South Island,Stewart Island,Tongariro National Park,Waiheke Island,Whanganui National Park');
+add('Cook Islands', 'Aitutaki');
+add('Fiji', 'Malolo Island');
+add('Vanuatu', 'Port Vila,Tanna');
+add('New Caledonia', 'Isle of Pines,Nouméa');
+add('Morocco', 'Dakhla,Skoura,Taghazout,Tangier');
+add('Tunisia', 'Djerba,Sidi Bou Said');
+add('Egypt', 'Dahab');
+add('Senegal', 'Dakar,Saint-Louis');
+add('Ghana', 'Elmina,Mole National Park');
+add("Côte d'Ivoire", 'Abidjan');
+add('Nigeria', 'Victoria Island');
+add('Cape Verde', 'Sal');
+add('Ethiopia', 'Gondar,Simien Mountains National Park');
+add('Kenya', 'Amboseli,Diani Beach,Lamu,Samburu');
+add('Uganda', 'Bwindi,Entebbe');
+add('Rwanda', 'Gisenyi');
+add('Seychelles', 'La Digue,Praslin');
+add('Madagascar', 'Andasibe,Antananarivo,Morondava');
+add('Mozambique', 'Bazaruto Island,Tofo');
+add('Zambia', 'Livingstone,South Luangwa');
+add('Botswana', 'Kasane,Makgadikgadi Pans,Okavango Delta');
+add('Namibia', 'Etosha National Park,Sesriem');
+add('South Africa', 'Cederberg,Drakensberg,Kruger National Park,Madikwe Game Reserve,Sun City');
 
 export type PlaceInfo = { country?: string; continent?: Continent };
 
