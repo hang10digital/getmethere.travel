@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import type { ItineraryItem } from './types';
@@ -107,8 +107,11 @@ function lookup(item: ItineraryItem): Promise<AutoPhoto | null> {
 
 /** The item's own photo if it has one, otherwise a found photo of the place (or null while looking / if none). */
 export function useItemPhoto(item: ItineraryItem): { url: string; auto?: AutoPhoto } | null {
+  // Inside a trip, the trip decides, so the same picture never shows twice.
+  const trip = useContext(TripPhotosContext);
+  const chosen = trip && (item.category === 'stay' || item.category === 'activity') ? trip.get(item.id) : undefined;
   const own = item.details.photoUrl;
-  const skip = !!own || item.category === 'other';
+  const skip = !!own || item.category === 'other' || !!trip;
   const [auto, setAuto] = useState<AutoPhoto | null>(null);
   const key = `${item.category}|${item.title}|${placeOf(item) ?? ''}`;
   useEffect(() => {
@@ -121,6 +124,7 @@ export function useItemPhoto(item: ItineraryItem): { url: string; auto?: AutoPho
     // The key captures everything the lookup depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, skip]);
+  if (trip && (item.category === 'stay' || item.category === 'activity')) return chosen ? { url: chosen } : null;
   if (own) return { url: own };
   return auto ? { url: auto.url, auto } : null;
 }
@@ -156,4 +160,100 @@ export function usePlacePhoto(place: string): AutoPhoto | null {
     };
   }, [key, name]);
   return photo;
+}
+
+// ---------- One photo per item across a whole trip ----------
+
+/** The same picture at any size or crop: Unsplash query strings and Wikimedia "900px-" thumbs drop away. */
+export function photoKey(url: string): string {
+  const path = url.split(/[?#]/)[0];
+  const file = path.split('/').pop() ?? path;
+  return /upload\.wikimedia\.org/.test(path) ? file.replace(/^\d+px-/, '') : path;
+}
+
+function cached(key: string, find: () => Promise<AutoPhoto | null>): Promise<AutoPhoto | null> {
+  if (memory.has(key)) return Promise.resolve(memory.get(key) ?? null);
+  if (pending.has(key)) return pending.get(key)!;
+  const job = (async () => {
+    try {
+      const photo = await find();
+      memory.set(key, photo);
+      persist();
+      return photo;
+    } catch {
+      return null;
+    } finally {
+      pending.delete(key);
+    }
+  })();
+  pending.set(key, job);
+  return job;
+}
+
+/** A photo of the item itself (not its town), found on Wikipedia. */
+const ownPhoto = (item: ItineraryItem) => {
+  const place = placeOf(item);
+  return cached(`own:${item.title}|${place ?? ''}`, () => wikiImage([item.title, place].filter(Boolean).join(' '), item.title));
+};
+const townPhoto = (place: string) => cached(`place:${place}`, () => wikiImage(place));
+
+const known = (key: string): AutoPhoto | null | undefined => (memory.has(key) ? (memory.get(key) ?? null) : undefined);
+
+/** Item id → its photo URL, or null for "show it without a photo". Ids that are still loading are missing. */
+export type TripPhotos = Map<string, string | null>;
+
+const TripPhotosContext = createContext<TripPhotos | null>(null);
+export const TripPhotosProvider = TripPhotosContext.Provider;
+
+/**
+ * Picks one photo per stay and activity so no picture shows twice on a trip (the cover counts too).
+ * In trip order, each item takes its own photo, else a Wikipedia photo of the place itself, else its
+ * town's photo, skipping any picture already used. An item left with nothing shows as a compact card.
+ */
+export function useTripPhotos(items: ItineraryItem[], coverUrl?: string): TripPhotos {
+  const [, bump] = useState(0);
+  const eligible = items
+    .filter((i) => i.category === 'stay' || i.category === 'activity')
+    .sort((a, b) => `${a.day ?? '9999'}${a.time ?? '99:99'}`.localeCompare(`${b.day ?? '9999'}${b.time ?? '99:99'}`));
+  const sig = eligible.map((i) => `${i.id}|${i.title}|${placeOf(i) ?? ''}|${i.details.photoUrl ?? ''}`).join('\n');
+  useEffect(() => {
+    let live = true;
+    const jobs: Promise<unknown>[] = [];
+    for (const i of eligible) {
+      jobs.push(ownPhoto(i));
+      const place = placeOf(i);
+      if (place) jobs.push(townPhoto(place));
+    }
+    void Promise.all(jobs).then(() => live && bump((n) => n + 1));
+    return () => {
+      live = false;
+    };
+    // sig captures everything the lookups depend on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig]);
+
+  const used = new Set<string>(coverUrl ? [photoKey(coverUrl)] : []);
+  const out: TripPhotos = new Map();
+  let waiting = false;
+  for (const i of eligible) {
+    const place = placeOf(i);
+    const own = known(`own:${i.title}|${place ?? ''}`);
+    const town = place ? known(`place:${place}`) : null;
+    // Wait for earlier items first, so a town photo always goes to the first item there.
+    if (waiting || own === undefined || town === undefined) {
+      waiting = true;
+      continue;
+    }
+    const pick = [i.details.photoUrl, own?.url, town?.url].find((u): u is string => !!u && !used.has(photoKey(u))) ?? null;
+    if (pick) used.add(photoKey(pick));
+    out.set(i.id, pick);
+  }
+  return out;
+}
+
+/** Inside a trip: the photo chosen for this item, null for none, or 'loading'. Undefined outside a trip. */
+export function useTripPhotoChoice(item: ItineraryItem): string | null | 'loading' | undefined {
+  const trip = useContext(TripPhotosContext);
+  if (!trip || (item.category !== 'stay' && item.category !== 'activity')) return undefined;
+  return trip.has(item.id) ? (trip.get(item.id) ?? null) : 'loading';
 }
