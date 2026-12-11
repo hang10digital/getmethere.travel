@@ -175,3 +175,29 @@ export async function findPlaceId(query: string): Promise<string | null> {
 export function embedMapUrl(placeId: string): string | null {
   return GOOGLE_KEY ? `https://www.google.com/maps/embed/v1/place?key=${GOOGLE_KEY}&q=place_id:${encodeURIComponent(placeId)}` : null;
 }
+
+const photoJobs = new Map<string, Promise<{ url: string; credit?: string; link?: string } | null>>();
+
+/**
+ * A live Google photo of a place we know by name, for when no free photo fits. Asks only for the id
+ * and the photo list (the cheapest fields), then loads one photo. Shown, never stored.
+ */
+export function googlePhotoFor(name: string, town?: string): Promise<{ url: string; credit?: string; link?: string } | null> {
+  if (!GOOGLE_KEY) return Promise.resolve(null);
+  const query = [name, town].filter(Boolean).join(', ');
+  let job = photoJobs.get(query);
+  if (!job) {
+    job = (async () => {
+      const id = await findPlaceId(query);
+      if (!id) return null;
+      type Res = { photos?: { name: string; authorAttributions?: { displayName?: string; uri?: string }[] }[] };
+      const d = await call<Res>(`places/${encodeURIComponent(id)}`, 'id,photos');
+      const p = d?.photos?.[0];
+      if (!p) return null;
+      const who = p.authorAttributions?.[0];
+      return { url: `${BASE}/${p.name}/media?maxWidthPx=1200&key=${GOOGLE_KEY}`, credit: who?.displayName ? `${who.displayName} on Google Maps` : 'Google Maps', link: who?.uri };
+    })();
+    photoJobs.set(query, job);
+  }
+  return job;
+}

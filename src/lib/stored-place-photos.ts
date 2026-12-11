@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 import { loadPlacePhotos, savePlacePhoto } from './api';
 import { cityKeyOf, placeKeyOf } from './discover';
+import { geocode, type LatLng } from './geocode';
+import { googlePhotoFor, hasGoogle } from './google-places';
 import { selectPlacePhoto, useStore } from './store';
 import type { Category } from './types';
 
@@ -34,19 +36,6 @@ const words = (s: string) =>
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length >= 3 && !GENERIC.has(w));
 
-/**
- * Whether a Wikipedia article title is about this place. The name's own words (not the town's) must
- * mostly appear in it, so "Kimpton Alma San Diego" doesn't get the San Diego article.
- */
-export function titleMatches(name: string, town: string | undefined, articleTitle: string): boolean {
-  const townWords = new Set(words(town ?? ''));
-  const own = words(name).filter((w) => !townWords.has(w));
-  if (!own.length) return false;
-  const got = new Set(words(articleTitle));
-  const hits = own.filter((w) => got.has(w)).length;
-  return hits >= Math.max(1, Math.ceil(own.length / 2));
-}
-
 // A few lookups at a time, so a city page with 20 cards doesn't fire 20 requests at once.
 let running = 0;
 const queue: (() => void)[] = [];
@@ -63,31 +52,186 @@ async function limited<T>(job: () => Promise<T>): Promise<T> {
 
 const found = new Map<string, Promise<FoundPhoto | null>>();
 
-async function wikiPhoto(name: string, town?: string): Promise<FoundPhoto | null> {
+/** fetch with a time limit, so one slow lookup can't hold up the queue. */
+async function getJson<T>(url: string): Promise<T | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    return res.ok ? ((await res.json()) as T) : null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Kilometres between two points. */
+function km(a: LatLng, b: LatLng): number {
+  const r = Math.PI / 180;
+  const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+/** How close a photo's place must be to the town: day trips and big metro areas fit inside this. */
+const NEAR_KM = 80;
+
+type Strictness = 'loose' | 'half' | 'all';
+
+/** How many words of a name are its own (not generic, not the town's). */
+function ownWords(name: string, town?: string): number {
+  const townWords = new Set(words(town ?? ''));
+  return words(name).filter((w) => !townWords.has(w)).length;
+}
+
+/**
+ * Whether a page or file title fits a name, at a given strictness:
+ * - loose: one of the name's own words (used when the page is pinned near the town),
+ * - half: at least half of them,
+ * - all: all of them (up to 3 words; one may be missing from longer names).
+ * The town's own words never count, so "Kimpton Alma San Diego" can't match the "San Diego" article.
+ */
+export function wordsFit(name: string, town: string | undefined, title: string, how: Strictness): boolean {
+  const townWords = new Set(words(town ?? ''));
+  const own = words(name).filter((w) => !townWords.has(w));
+  if (!own.length) return false;
+  const got = new Set(words(title));
+  const hits = own.filter((w) => got.has(w)).length;
+  if (how === 'loose') return hits >= 1;
+  if (how === 'half') return hits >= Math.max(1, Math.ceil(own.length / 2));
+  return hits >= (own.length <= 3 ? own.length : own.length - 1);
+}
+
+/**
+ * Likely names to search for, best first: "Fish tacos at Oscar's Mexican Seafood" → the whole title,
+ * then "Oscar's Mexican Seafood"; "Balboa Park and the Japanese Friendship Garden" → "Balboa Park";
+ * "Kayak the La Jolla sea caves" → "La Jolla". Names that are only the town are dropped.
+ */
+export function searchNames(title: string, town?: string): string[] {
+  const out: string[] = [];
+  const townWords = new Set(words(town ?? ''));
+  const add = (s?: string) => {
+    const t = s?.replace(/[,:;]+$/, '').replace(/\s+/g, ' ').trim();
+    if (!t || t.length < 3 || out.some((o) => o.toLowerCase() === t.toLowerCase())) return;
+    if (!words(t).some((w) => !townWords.has(w))) return; // just the town, or only generic words
+    out.push(t);
+  };
+  const clean = title.replace(/\s+/g, ' ').trim();
+  add(clean);
+  const tail = clean.includes(':') ? clean.slice(clean.lastIndexOf(':') + 1).trim() : clean;
+  add(tail);
+  // The part after "at / in / up / to …", when it starts like a name: "dinner at George's at the Cove".
+  const after = tail.match(/^.+?\s(?:at|in|on|up|to|from|near|around|along|inside|through)\s+(?:the\s+)?([\p{Lu}0-9][^]*)$/u)?.[1];
+  add(after);
+  // The first of a pair: "Little Italy and the waterfront" → "Little Italy".
+  // Shorter pieces need two words or more, so "Whale" or "Cove" alone never stands for a place.
+  const piece = (t?: string) => t && /\s/.test(t.trim()) && add(t);
+  for (const c of [tail, after]) {
+    const first = c?.split(/\s+(?:and|&|\+|with|then|plus)\s+/i)[0];
+    if (first && first !== c) piece(first.replace(/^.+?\s(?:at|in|on|up|to|from|near)\s+(?:the\s+)?(?=[\p{Lu}0-9])/u, ''));
+  }
+  // Runs of capitalised words: "Kayak the La Jolla sea caves" → "La Jolla", "Modern Times in North Park" → "Modern Times".
+  const runs = tail.match(/[\p{Lu}0-9][\p{L}\p{N}'’.-]*(?:\s+(?:(?:de|del|la|le|los|las|di|da|do|dos|of|y|du|des|van|von|am|im)\s+)*[\p{Lu}0-9][\p{L}\p{N}'’.-]*)*/gu) ?? [];
+  for (const r of runs) piece(r);
+  return out.slice(0, 5);
+}
+
+type Hit = { title: string; src: string; at?: LatLng; link: string; credit: string };
+
+const BAD_IMAGE = /map|flag|logo|locator|coat_of_arms|seal|icon|diagram|plan\b|signature/i;
+
+/** Wikipedia articles for a search, best first, with their lead photo and map pin. */
+async function wikiHits(query: string): Promise<Hit[]> {
   const url =
-    'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3' +
-    `&gsrsearch=${encodeURIComponent([name, town].filter(Boolean).join(' '))}&prop=pageimages&piprop=thumbnail&pithumbsize=1200`;
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  type Page = { title: string; index?: number; thumbnail?: { source: string } };
-  const data = (await res.json()) as { query?: { pages?: Record<string, Page> } };
-  const pages = Object.values(data.query?.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-  for (const p of pages) {
-    const src = p.thumbnail?.source;
-    if (!src || !titleMatches(name, town, p.title)) continue;
-    // Maps, flags and logos make poor travel photos.
-    if (/\.svg/i.test(src) || /map|flag|logo|locator|coat_of_arms|seal/i.test(src)) continue;
-    return { url: src, credit: `Wikipedia: ${p.title}`, link: `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}` };
+    'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=4' +
+    `&gsrsearch=${encodeURIComponent(query)}&prop=pageimages|coordinates&piprop=thumbnail&pithumbsize=1200&colimit=max`;
+  type Page = { title: string; index?: number; thumbnail?: { source: string }; coordinates?: { lat: number; lon: number }[] };
+  const data = await getJson<{ query?: { pages?: Record<string, Page> } }>(url);
+  return Object.values(data?.query?.pages ?? {})
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .filter((p) => p.thumbnail?.source && !/\.svg/i.test(p.thumbnail.source) && !BAD_IMAGE.test(p.thumbnail.source))
+    .map((p) => ({
+      title: p.title,
+      src: p.thumbnail!.source,
+      at: p.coordinates?.[0] ? { lat: p.coordinates[0].lat, lng: p.coordinates[0].lon } : undefined,
+      link: `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}`,
+      credit: `Wikipedia: ${p.title}`,
+    }));
+}
+
+/**
+ * Photos on Wikimedia Commons, which has pictures of many hotels, restaurants and viewpoints that have
+ * no Wikipedia article. Only landscape-ish JPEGs big enough for a card.
+ */
+async function commonsHits(query: string): Promise<Hit[]> {
+  const url =
+    'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=6' +
+    `&gsrsearch=${encodeURIComponent(query)}&prop=imageinfo|coordinates&iiprop=url|size|mime&iiurlwidth=1200&colimit=max`;
+  type Page = {
+    title: string;
+    index?: number;
+    imageinfo?: { thumburl?: string; width?: number; height?: number; mime?: string }[];
+    coordinates?: { lat: number; lon: number }[];
+  };
+  const data = await getJson<{ query?: { pages?: Record<string, Page> } }>(url);
+  return Object.values(data?.query?.pages ?? {})
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .filter((p) => {
+      const i = p.imageinfo?.[0];
+      return !!i?.thumburl && i.mime === 'image/jpeg' && (i.width ?? 0) >= 800 && (i.height ?? 0) <= (i.width ?? 0) * 1.4 && !BAD_IMAGE.test(p.title);
+    })
+    .map((p) => {
+      const file = p.title.replace(/^File:/, '');
+      return {
+        title: file.replace(/\.[a-z]+$/i, '').replace(/[_-]+/g, ' '),
+        src: p.imageinfo![0].thumburl!,
+        at: p.coordinates?.[0] ? { lat: p.coordinates[0].lat, lng: p.coordinates[0].lon } : undefined,
+        // English Wikipedia shows Commons files too, with their author and licence.
+        link: `https://en.wikipedia.org/wiki/File:${encodeURIComponent(file.replace(/ /g, '_'))}`,
+        credit: 'Wikimedia Commons',
+      };
+    });
+}
+
+/**
+ * The best hit for a name: pinned near the town (any of its own words will do for things to do), or
+ * with no pin, a closer word match. Hits pinned far away (another Valencia) are never used.
+ */
+function pick(hits: Hit[], name: string, town: string | undefined, near: LatLng | null, stay: boolean): Hit | null {
+  for (const h of hits) {
+    const dist = h.at && near ? km(h.at, near) : null;
+    if (dist !== null && dist > NEAR_KM) continue;
+    // Pinned near the town: one word is enough for a short name ("North Park"), half for longer ones.
+    const how: Strictness = dist !== null ? (stay || ownWords(name, town) > 2 ? 'half' : 'loose') : stay ? 'all' : 'half';
+    if (wordsFit(name, town, h.title, how)) return h;
   }
   return null;
 }
 
-/** A Wikipedia photo of a place, looked up once per visit. Null if none fits. */
-export function findPlacePhoto(name: string, town?: string): Promise<FoundPhoto | null> {
-  const key = `${name}|${town ?? ''}`;
+async function lookUp(title: string, town: string | undefined, category: Category | undefined): Promise<FoundPhoto | null> {
+  const near = town ? await geocode(town).catch(() => null) : null;
+  const stay = category === 'stay';
+  // Hotels go by their own name only; a thing to do can be found by the place it happens at.
+  const names = stay ? [title.trim()] : searchNames(title, town);
+  const q = (n: string) => [n, town && !words(n).some((w) => words(town).includes(w)) ? town : ''].filter(Boolean).join(' ');
+  for (const n of names) {
+    const hit = pick(await wikiHits(q(n)), n, town, near, stay);
+    if (hit) return { url: hit.src, credit: hit.credit, link: hit.link };
+  }
+  for (const n of names.slice(0, 2)) {
+    const hit = pick(await commonsHits(q(n)), n, town, near, stay);
+    if (hit) return { url: hit.src, credit: hit.credit, link: hit.link };
+  }
+  return null;
+}
+
+/**
+ * A free photo of a place (Wikipedia, then Wikimedia Commons), looked up once per visit. Null if
+ * nothing fits. Pass the item's category: hotels are matched more strictly than things to do.
+ */
+export function findPlacePhoto(name: string, town?: string, category?: Category): Promise<FoundPhoto | null> {
+  const key = `${name}|${town ?? ''}|${category ?? ''}`;
   let job = found.get(key);
   if (!job) {
-    job = limited(() => wikiPhoto(name, town)).catch(() => null);
+    job = limited(() => lookUp(name, town, category)).catch(() => null);
     found.set(key, job);
   }
   return job;
@@ -124,12 +268,14 @@ export function usePlacePhotoFor(p: PhotoSubject | null | undefined): FoundPhoto
   useEffect(() => {
     if (!p || own || stored || !ready || !cityKeyOf(p.location)) return;
     let live = true;
-    void findPlacePhoto(p.title, town).then((photo) => {
+    void findPlacePhoto(p.title, town, p.category).then(async (photo) => {
       if (!live) return;
-      setResult({ key, photo });
       if (photo && (p.category === 'stay' || p.category === 'activity')) {
-        void savePlacePhoto({ placeKey: key, name: p.title.trim(), category: p.category, subtype: p.subtype, location: town }, photo);
+        void savePlacePhoto({ placeKey: key, name: p.title.trim(), category: p.category, subtype: p.subtype, location: town }, photo).catch(() => undefined);
       }
+      // Nothing free: a live Google photo when the site has a key (Google's terms don't allow storing it).
+      const shown = photo ?? (hasGoogle ? await googlePhotoFor(p.title, town) : null);
+      if (live) setResult({ key, photo: shown });
     });
     return () => {
       live = false;
