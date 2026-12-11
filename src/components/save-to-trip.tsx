@@ -36,6 +36,7 @@ export function SaveToTrip({
   items: given,
   newTripTitle,
   label = '+ Add to trip',
+  quiet,
 }: {
   place?: Saveable;
   tip?: string;
@@ -46,6 +47,8 @@ export function SaveToTrip({
   /** Name for a new trip started from here, e.g. "Lisbon trip". */
   newTripTitle?: string;
   label?: string;
+  /** A small grey link instead of the bold teal one, for busy cards. */
+  quiet?: boolean;
 }) {
   const list: NewItem[] = given ?? (places ?? (place ? [{ ...place, tip }] : [])).map(asItem);
   const dated = list.some((i) => i.day);
@@ -114,7 +117,10 @@ export function SaveToTrip({
         hitSlop={8}
         onPress={() => (user ? setOpen(!open) : router.push('/sign-in'))}
         style={styles.save}>
-        <ThemedText type="smallBold" style={{ color: Accent }}>
+        <ThemedText
+          type={quiet ? 'small' : 'smallBold'}
+          themeColor={quiet ? 'textSecondary' : undefined}
+          style={quiet ? undefined : { color: Accent }}>
           {open ? 'Cancel' : label}
         </ThemedText>
       </Pressable>
