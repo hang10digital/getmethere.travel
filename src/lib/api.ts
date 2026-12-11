@@ -22,6 +22,7 @@ type TripRow = {
   start_date: string | null;
   end_date: string | null;
   cover_emoji: string;
+  cover_url: string | null;
   visibility: Visibility;
   copied_from_id: string | null;
   like_count: number;
@@ -60,6 +61,7 @@ const toTrip = (r: TripRow): Trip => ({
   startDate: r.start_date,
   endDate: r.end_date,
   coverEmoji: r.cover_emoji,
+  coverUrl: r.cover_url ?? undefined,
   visibility: r.visibility,
   memberIds: (r.trip_members ?? []).map((m) => m.user_id),
   copiedFromId: r.copied_from_id ?? undefined,
@@ -237,11 +239,16 @@ export async function createTrip(input: { title: string; visibility: Visibility;
   return toTrip(data!);
 }
 
-export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji'>>) {
+export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl'>>) {
   if (!supabase) return store.updateTrip(id, patch);
   const { data, error } = await db()
     .from('trips')
-    .update({ title: patch.title, visibility: patch.visibility, cover_emoji: patch.coverEmoji })
+    .update({
+      title: patch.title,
+      visibility: patch.visibility,
+      cover_emoji: patch.coverEmoji,
+      cover_url: patch.coverUrl === undefined ? undefined : patch.coverUrl || null,
+    })
     .eq('id', id)
     .select(TRIP_SELECT)
     .single<TripRow>();

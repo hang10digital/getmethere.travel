@@ -1,12 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ItemForm } from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
+import { TripCover } from '@/components/trip-cover';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { daysBetween, daysUntil, formatDay, formatRange } from '@/lib/dates';
 import { useLoad } from '@/hooks/use-load';
 import {
@@ -22,8 +24,9 @@ import {
   updateTrip,
 } from '@/lib/api';
 import { itemTime, tripPlaces } from '@/lib/item-types';
-import { canEditTrip, selectAuthReady, selectCurrentUser, selectItems, selectTrip, useStore } from '@/lib/store';
-import type { ItineraryItem, Trip, User, Visibility } from '@/lib/types';
+import { pickAndUploadPhoto } from '@/lib/photos';
+import { canEditTrip, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
+import type { Category, ItineraryItem, Trip, User, Visibility } from '@/lib/types';
 
 const VISIBILITY: { value: Visibility; label: string }[] = [
   { value: 'private', label: 'Private' },
@@ -31,14 +34,42 @@ const VISIBILITY: { value: Visibility; label: string }[] = [
   { value: 'public', label: 'Public' },
 ];
 
+type Tab = 'itinerary' | 'ideas' | 'settings';
+type Filter = 'all' | Category;
+
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'travel', label: 'Travel' },
+  { value: 'stay', label: 'Stays' },
+  { value: 'activity', label: 'Activities' },
+  { value: 'other', label: 'Other' },
+];
+
+/** "3 Travel · 2 Stays · 8 Activities" */
+function countsLine(items: ItineraryItem[]): string {
+  const n = (c: Category) => items.filter((i) => i.category === c).length;
+  const parts = [
+    n('travel') ? `${n('travel')} Travel` : '',
+    n('stay') ? `${n('stay')} ${n('stay') === 1 ? 'Stay' : 'Stays'}` : '',
+    n('activity') ? `${n('activity')} ${n('activity') === 1 ? 'Activity' : 'Activities'}` : '',
+    n('other') ? `${n('other')} Other` : '',
+  ];
+  return parts.filter(Boolean).join(' · ');
+}
+
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const trip = useStore(selectTrip(id), id);
   const items = useStore(selectItems(id), id);
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
+  const owner = useStore(selectUser(trip?.ownerId ?? ''), trip?.ownerId ?? '');
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('itinerary');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [adding, setAdding] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
   // Reload when the signed-in user changes: a private trip only becomes visible once its planner is signed in.
   const { loading } = useLoad(() => loadTrip(id), `${id}:${authReady}:${user?.id ?? ''}`);
 
@@ -58,8 +89,23 @@ export default function TripScreen() {
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
   const countdown = trip.startDate ? daysUntil(trip.startDate) : null;
   const places = tripPlaces(items);
-  const ideas = items.filter((i) => !i.day);
+  const shown = items.filter((i) => filter === 'all' || i.category === filter);
+  const ideas = shown.filter((i) => !i.day);
+  const ideaCount = items.filter((i) => !i.day).length;
   const byTime = (a: ItineraryItem, b: ItineraryItem) => itemTime(a).localeCompare(itemTime(b));
+
+  const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
+
+  const changeCover = () =>
+    run(async () => {
+      setCoverBusy(true);
+      try {
+        const url = await pickAndUploadPhoto('covers');
+        if (url) await updateTrip(trip.id, { coverUrl: url });
+      } finally {
+        setCoverBusy(false);
+      }
+    });
 
   const renderItem = (item: ItineraryItem) =>
     editingId === item.id ? (
@@ -81,8 +127,6 @@ export default function TripScreen() {
       />
     );
 
-  const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
-
   const onCopy = async () => {
     if (!user) return router.push('/sign-in');
     try {
@@ -94,87 +138,209 @@ export default function TripScreen() {
     }
   };
 
+  const fab =
+    editable && tab !== 'settings' && !adding ? (
+      <Pressable accessibilityRole="button" accessibilityLabel="Add to your trip" onPress={() => setAdding(true)} style={styles.fab}>
+        <ThemedText style={styles.fabPlus}>+</ThemedText>
+      </Pressable>
+    ) : null;
+
+  const tabs: { value: Tab; label: string }[] = [
+    { value: 'itinerary', label: 'Itinerary' },
+    { value: 'ideas', label: ideaCount ? `Ideas (${ideaCount})` : 'Ideas' },
+    ...(editable ? [{ value: 'settings' as Tab, label: 'Trip settings' }] : []),
+  ];
+
   return (
-    <Screen>
+    <Screen overlay={fab}>
+      <TripCover trip={trip} height={320}>
+        <View style={styles.heroTop}>
+          {isOwner ? (
+            <Pressable onPress={changeCover} style={styles.pill} accessibilityRole="button">
+              <ThemedText type="small" style={styles.pillText}>
+                {coverBusy ? 'Uploading...' : trip.coverUrl ? '📷 Change cover' : '📷 Add a cover photo'}
+              </ThemedText>
+            </Pressable>
+          ) : (
+            <View />
+          )}
+          {places.length > 0 && (
+            <View style={styles.pill}>
+              <ThemedText type="small" style={styles.pillText}>
+                📍 {places[0]}
+                {places.length > 1 ? ` +${places.length - 1}` : ''}
+              </ThemedText>
+            </View>
+          )}
+        </View>
+        <View style={styles.heroBottom}>
+          {trip.startDate && trip.endDate ? (
+            <ThemedText style={styles.heroDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText>
+          ) : null}
+          <ThemedText style={styles.heroTitle}>{trip.title}</ThemedText>
+        </View>
+      </TripCover>
+
       <View style={{ gap: Spacing.one }}>
-        <ThemedText style={{ fontSize: 48, lineHeight: 56 }}>{trip.coverEmoji}</ThemedText>
-        <ThemedText type="subtitle">{trip.title}</ThemedText>
-        <ThemedText themeColor="textSecondary">
+        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          {countsLine(items) || (editable ? 'Tap + to add flights, stays and things to do.' : 'Nothing planned yet.')}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
           {[
-            places.slice(0, 4).join(', ') + (places.length > 4 ? ` and ${places.length - 4} more` : ''),
-            trip.startDate && trip.endDate ? formatRange(trip.startDate, trip.endDate) : '',
+            owner ? `by ${owner.name}` : '',
+            places.length > 1 ? places.slice(0, 5).join(', ') + (places.length > 5 ? ` and ${places.length - 5} more` : '') : '',
             countdown !== null ? (countdown === 0 ? 'Leaving today!' : `${countdown} days to go`) : '',
           ]
             .filter(Boolean)
-            .join(' · ') || (editable ? 'Start adding flights, stays and things to do below.' : 'Nothing planned yet.')}
+            .join(' · ')}
         </ThemedText>
       </View>
 
       {!editable && <Button label="Copy to my trips" onPress={onCopy} />}
       <ErrorText message={error} />
 
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
-      <View style={{ gap: Spacing.three }}>
-        {days.map((day, index) => {
-          const dayItems = items.filter((i) => i.day === day).sort(byTime);
-          return (
-            <Card key={day}>
-              <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-                Day {index + 1} · {formatDay(day)}
-              </ThemedText>
-              {dayItems.length === 0 ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  Nothing planned yet.
-                </ThemedText>
-              ) : (
-                dayItems.map(renderItem)
-              )}
-            </Card>
-          );
-        })}
-        {ideas.length > 0 && (
-          <Card>
-            <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-              Ideas · not scheduled yet
+      {tab !== 'settings' && (
+        <View style={styles.filters}>
+          {FILTERS.map((f) => (
+            <FilterChip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />
+          ))}
+        </View>
+      )}
+
+      {tab === 'itinerary' && (
+        <View style={{ gap: Spacing.four }}>
+          {days.length === 0 && (
+            <ThemedText themeColor="textSecondary">
+              {editable ? 'Nothing scheduled yet. Tap + to add your first flight, stay or activity.' : 'Nothing scheduled yet.'}
             </ThemedText>
-            {ideas.map(renderItem)}
-          </Card>
-        )}
-      </View>
-
-      {editable && <ItemForm defaultDay={trip.endDate} onSave={(input) => addItem(trip.id, input)} />}
-
-      {isOwner && (
-        <Card>
-          <ThemedText type="smallBold">Who can see it</ThemedText>
-          <Row>
-            {VISIBILITY.map((v) => (
-              <Chip
-                key={v.value}
-                label={v.label}
-                selected={trip.visibility === v.value}
-                onPress={() => run(() => updateTrip(trip.id, { visibility: v.value }))}
-              />
-            ))}
-          </Row>
-        </Card>
+          )}
+          {days.map((day, index) => {
+            const dayItems = shown.filter((i) => i.day === day).sort(byTime);
+            if (filter !== 'all' && dayItems.length === 0) return null;
+            return (
+              <View key={day} style={{ gap: Spacing.two }}>
+                <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                  Day {index + 1}{' '}
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {formatDay(day)}
+                  </ThemedText>
+                </ThemedText>
+                {dayItems.length === 0 ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Free day. Nothing planned yet.
+                  </ThemedText>
+                ) : (
+                  dayItems.map(renderItem)
+                )}
+              </View>
+            );
+          })}
+        </View>
       )}
 
-      {editable && <Members trip={trip} isOwner={isOwner} />}
-
-      {isOwner && (
-        <Button
-          label="Delete trip"
-          variant="danger"
-          onPress={() =>
-            run(async () => {
-              await deleteTrip(trip.id);
-              router.replace('/trips');
-            })
-          }
-        />
+      {tab === 'ideas' && (
+        <View style={{ gap: Spacing.two }}>
+          {ideas.length === 0 ? (
+            <ThemedText themeColor="textSecondary">
+              No ideas yet. Anything you add without a date lands here until you schedule it.
+            </ThemedText>
+          ) : (
+            ideas.map(renderItem)
+          )}
+        </View>
       )}
+
+      {tab === 'settings' && editable && (
+        <>
+          {isOwner && (
+            <Card>
+              <ThemedText type="smallBold">Cover photo</ThemedText>
+              <Row>
+                <Button label={coverBusy ? 'Uploading...' : trip.coverUrl ? 'Change cover' : 'Add a cover photo'} onPress={changeCover} />
+                {trip.coverUrl ? (
+                  <Button label="Remove cover" variant="secondary" onPress={() => run(() => updateTrip(trip.id, { coverUrl: '' }))} />
+                ) : null}
+              </Row>
+            </Card>
+          )}
+          {isOwner && (
+            <Card>
+              <ThemedText type="smallBold">Who can see it</ThemedText>
+              <Row>
+                {VISIBILITY.map((v) => (
+                  <Chip
+                    key={v.value}
+                    label={v.label}
+                    selected={trip.visibility === v.value}
+                    onPress={() => run(() => updateTrip(trip.id, { visibility: v.value }))}
+                  />
+                ))}
+              </Row>
+            </Card>
+          )}
+          <Members trip={trip} isOwner={isOwner} />
+          {isOwner && (
+            <Button
+              label="Delete trip"
+              variant="danger"
+              onPress={() =>
+                run(async () => {
+                  await deleteTrip(trip.id);
+                  router.replace('/trips');
+                })
+              }
+            />
+          )}
+        </>
+      )}
+
+      <Modal visible={adding} transparent animationType="fade" onRequestClose={() => setAdding(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setAdding(false)} />
+        <View style={styles.sheetWrap} pointerEvents="box-none">
+          <ScrollView style={styles.sheet} contentContainerStyle={{ padding: Spacing.three }}>
+            <ItemForm
+              defaultDay={tab === 'ideas' ? null : trip.endDate}
+              onCancel={() => setAdding(false)}
+              onSave={async (input) => {
+                await addItem(trip.id, input);
+                setAdding(false);
+                setTab(input.day ? 'itinerary' : 'ideas');
+              }}
+            />
+          </ScrollView>
+        </View>
+      </Modal>
     </Screen>
+  );
+}
+
+function Tabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string }[]; value: Tab; onChange: (t: Tab) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.tabs, { borderColor: theme.backgroundSelected }]}>
+      {tabs.map((t) => {
+        const active = t.value === value;
+        return (
+          <Pressable key={t.value} onPress={() => onChange(t.value)} style={[styles.tab, active && { borderColor: Accent }]}>
+            <ThemedText type="smallBold" style={{ color: active ? Accent : theme.textSecondary }}>
+              {t.label}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.filter, selected && { backgroundColor: Accent }]}>
+      <ThemedText type="small" style={{ color: selected ? '#ffffff' : Accent, fontWeight: '600' }}>
+        {label}
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -234,3 +400,32 @@ function Members({ trip, isOwner }: { trip: Trip; isOwner: boolean }) {
     </Card>
   );
 }
+
+const styles = StyleSheet.create({
+  heroTop: { flexDirection: 'row', justifyContent: 'space-between', padding: Spacing.three },
+  heroBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
+  heroDates: { color: '#ffffff', fontSize: 15, fontWeight: '600', opacity: 0.95 },
+  heroTitle: { color: '#ffffff', fontSize: 34, lineHeight: 40, fontWeight: '800' },
+  pill: { backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
+  pillText: { color: '#11181C', fontWeight: '600' },
+  tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: 1 },
+  tab: { paddingVertical: Spacing.two, borderBottomWidth: 3, borderColor: 'transparent', marginBottom: -1 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  filter: { borderWidth: 1.5, borderColor: Accent, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
+  fab: {
+    position: 'absolute',
+    right: 24,
+    bottom: 24,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: Accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 6px 16px rgba(0,0,0,0.25)',
+  },
+  fabPlus: { color: '#ffffff', fontSize: 34, lineHeight: 38, fontWeight: '400' },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheetWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
+  sheet: { width: '100%', maxWidth: MaxContentWidth - 100, maxHeight: '90%', flexGrow: 0 },
+});

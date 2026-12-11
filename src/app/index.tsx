@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
-import { TripCard } from '@/components/trip-card';
+import { TripCard, TripGrid } from '@/components/trip-card';
 import { Button, ErrorText, Row, Screen } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
 import { copyTrip, loadPublicTrips, PlanLimitError, toggleLike } from '@/lib/api';
@@ -22,9 +22,11 @@ export default function DiscoverScreen() {
       {!loading && trips.length === 0 && (
         <ThemedText themeColor="textSecondary">No public trips yet. Make one of yours public to be the first.</ThemedText>
       )}
-      {trips.map((trip) => (
-        <PublicTrip key={trip.id} trip={trip} />
-      ))}
+      <TripGrid>
+        {trips.map((trip) => (
+          <PublicTrip key={trip.id} trip={trip} />
+        ))}
+      </TripGrid>
     </Screen>
   );
 }

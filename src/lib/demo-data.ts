@@ -15,9 +15,9 @@ const trip = (t: Omit<Trip, 'startDate' | 'endDate' | 'memberIds'> & { memberIds
 
 // Start and end dates are filled in from the items when the demo store loads.
 export const DEMO_TRIPS: Trip[] = [
-  trip({ id: 't-tokyo', ownerId: 'u-kenji', title: 'Ten days of Tokyo and Kyoto', coverEmoji: '🗾', visibility: 'public', likes: 214, copies: 38, createdAt: '2026-11-02T10:00:00Z' }),
-  trip({ id: 't-lisbon', ownerId: 'u-ana', title: 'Long weekend in Lisbon', coverEmoji: '🚋', visibility: 'public', memberIds: ['u-sam'], likes: 96, copies: 12, createdAt: '2026-11-20T10:00:00Z' }),
-  trip({ id: 't-iceland', ownerId: 'u-sam', title: 'Iceland Ring Road for first-timers', coverEmoji: '🌋', visibility: 'public', likes: 341, copies: 77, createdAt: '2026-10-11T10:00:00Z' }),
+  trip({ id: 't-tokyo', ownerId: 'u-kenji', title: 'Ten days of Tokyo and Kyoto', coverEmoji: '🗾', coverUrl: 'https://images.unsplash.com/photo-1578469645742-46cae010e5d4?w=1600&q=80&auto=format&fit=crop', visibility: 'public', likes: 214, copies: 38, createdAt: '2026-11-02T10:00:00Z' }),
+  trip({ id: 't-lisbon', ownerId: 'u-ana', title: 'Long weekend in Lisbon', coverEmoji: '🚋', coverUrl: 'https://images.unsplash.com/photo-1585208798174-6cedd86e019a?w=1600&q=80&auto=format&fit=crop', visibility: 'public', memberIds: ['u-sam'], likes: 96, copies: 12, createdAt: '2026-11-20T10:00:00Z' }),
+  trip({ id: 't-iceland', ownerId: 'u-sam', title: 'Iceland Ring Road for first-timers', coverEmoji: '🌋', coverUrl: 'https://images.unsplash.com/photo-1503104538136-7491acef4d5d?w=1600&q=80&auto=format&fit=crop', visibility: 'public', likes: 341, copies: 77, createdAt: '2026-10-11T10:00:00Z' }),
 ];
 
 const item = (i: Omit<ItineraryItem, 'details' | 'time'> & { time?: string; details?: ItineraryItem['details'] }): ItineraryItem => ({
