@@ -25,6 +25,21 @@ export type ProfilePatch = Partial<
 
 export type Category = 'travel' | 'stay' | 'activity' | 'other';
 
+/** One flight of a journey with connections. Times are local at each airport, as on a ticket. */
+export type FlightLeg = {
+  from?: string;
+  to?: string;
+  /** IATA codes, when known. Otherwise the airport is worked out from `from` / `to`. */
+  fromCode?: string;
+  toCode?: string;
+  day?: string; // YYYY-MM-DD
+  time?: string; // HH:MM
+  endDay?: string;
+  endTime?: string;
+  airline?: string;
+  flightNumber?: string;
+};
+
 /** Optional fields; which ones apply depends on the category (see src/lib/item-types.ts). */
 export type ItemDetails = {
   from?: string; // travel
@@ -32,6 +47,14 @@ export type ItemDetails = {
   location?: string; // stay, activity, other
   airline?: string; // flights
   flightNumber?: string; // flights
+  /** IATA codes for flights, when known (e.g. "SAN"). Otherwise worked out from `from` / `to`. */
+  fromCode?: string;
+  toCode?: string;
+  /**
+   * Connecting flights, in order, when there are two or more. The item's own from/day/time are then the
+   * first take-off and to/endDay/endTime the last landing, so every view still reads it as one journey.
+   */
+  legs?: FlightLeg[];
   endDay?: string; // YYYY-MM-DD: arrival day for travel, check-out for stays
   endTime?: string; // HH:MM
   confirmation?: string;

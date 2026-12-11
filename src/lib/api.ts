@@ -689,15 +689,19 @@ const itemRow = (input: NewItem) => ({
   details: input.details,
 });
 
-export async function addItem(tripId: string, input: NewItem) {
-  if (!supabase) return void store.addItem(tripId, input);
+/** Adds an item and returns its id. */
+export async function addItem(tripId: string, input: NewItem): Promise<string> {
+  if (!supabase) return store.addItem(tripId, input).id;
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) throw new Error('Sign in first.');
-  const { error } = await db()
+  const { data, error } = await db()
     .from('itinerary_items')
-    .insert({ ...itemRow(input), trip_id: tripId, created_by: user.id });
+    .insert({ ...itemRow(input), trip_id: tripId, created_by: user.id })
+    .select('id')
+    .single();
   fail(error);
   await loadTrip(tripId);
+  return (data as { id: string }).id;
 }
 
 export async function updateItem(tripId: string, id: string, input: NewItem) {
