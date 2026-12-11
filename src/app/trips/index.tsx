@@ -11,7 +11,7 @@ import { useLoad } from '@/hooks/use-load';
 import { loadMyTrips, loadUnreadComments, setRsvp } from '@/lib/api';
 import { memberOf, ROLE_LABEL, RSVP_CHOICES, RSVP_LABEL } from '@/lib/group';
 import { canCreateTrip, planById } from '@/lib/plans';
-import { selectAuthReady, selectCurrentUser, selectMyTrips, selectOwnedTripCount, selectUnread, useStore } from '@/lib/store';
+import { selectAuthReady, selectCurrentUser, selectMyTrips, selectOwnedTripCount, selectUnread, selectUnreadMentions, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 
 /** Today as YYYY-MM-DD in the traveller's own time zone. */
@@ -63,7 +63,9 @@ export default function MyTravelScreen() {
   const nameOf = (id?: string) => users.find((u) => u.id === id)?.name.split(' ')[0] ?? 'Someone';
   const note = (t: Trip) => {
     const unread = selectUnread(t.id)(snapshot);
+    const mentioned = selectUnreadMentions(t.id)(snapshot);
     const base = baseNote(t);
+    if (mentioned) return `💬 @you · ${unread} new · ${base}`;
     return unread ? `💬 ${unread} new · ${base}` : base;
   };
   const baseNote = (t: Trip) => {

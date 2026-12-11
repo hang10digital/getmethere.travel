@@ -2,10 +2,12 @@ import { Link, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, WideContentWidth, Spacing } from '@/constants/theme';
+import { useLoad } from '@/hooks/use-load';
 import { useIsAdmin } from '@/lib/admin';
+import { loadUnreadComments } from '@/lib/api';
 import { setScheme, useScheme } from '@/lib/color-scheme';
 import { memberOf } from '@/lib/group';
-import { friendLists, selectCurrentUser, selectFriendships, selectMyTrips, useStore } from '@/lib/store';
+import { friendLists, selectAllUnreadMentions, selectCurrentUser, selectFriendships, selectMyTrips, useStore } from '@/lib/store';
 
 import { Avatar } from './avatar';
 import { EXPLORE_PATHS } from './explore-ui';
@@ -28,9 +30,12 @@ export function SiteHeader() {
   // Small counts for things waiting on you: travel friend requests and trip invites.
   const friendships = useStore(selectFriendships);
   const myTrips = useStore(selectMyTrips);
+  // Chat messages that @mention you count too.
+  useLoad(loadUnreadComments, user?.id ?? '');
+  const mentions = useStore(selectAllUnreadMentions);
   const waiting: Record<string, number> = {
     '/people': friendLists(friendships, user?.id ?? null).incoming.length,
-    '/trips': user ? myTrips.filter((t) => memberOf(t, user.id)?.rsvp === 'invited').length : 0,
+    '/trips': user ? myTrips.filter((t) => memberOf(t, user.id)?.rsvp === 'invited').length + mentions : 0,
   };
 
   return (

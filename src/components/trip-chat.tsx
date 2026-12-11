@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteComment, loadComments, markCommentsRead, postComment } from '@/lib/api';
 import { subtypeOf } from '@/lib/item-types';
+import { encodeMentions, mentionQuery, mentions, splitMentions } from '@/lib/mentions';
 import { formatTime } from '@/lib/prefs';
 import { selectComments, selectCurrentUser, useStore, type State } from '@/lib/store';
 import type { ItineraryItem, Trip, TripComment, User } from '@/lib/types';
@@ -38,12 +39,15 @@ const clock = (iso: string) => {
 export function TripChat({
   trip,
   items,
+  people,
   aboutId,
   onClearAbout,
   onOpenItem,
 }: {
   trip: Trip;
   items: ItineraryItem[];
+  /** Everyone on the trip, for @mentions. */
+  people: User[];
   /** A plan the next message is about (from a plan's "Comment" action). */
   aboutId: string | null;
   onClearAbout: () => void;
@@ -56,6 +60,19 @@ export function TripChat({
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(true);
+  // People @mentioned in the draft, swapped for their ids when it's sent.
+  const [picked, setPicked] = useState<{ id: string; name: string }[]>([]);
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  // After picking a name, keep typing right after it (applied once the new draft is on screen).
+  const caretTo = useRef<number | null>(null);
+  useEffect(() => {
+    if (caretTo.current === null) return;
+    const at = caretTo.current;
+    caretTo.current = null;
+    const el = input.current as unknown as { focus: () => void; setSelectionRange?: (a: number, b: number) => void } | null;
+    el?.focus();
+    el?.setSelectionRange?.(at, at);
+  }, [draft]);
   const { loading } = useLoad(async () => setReady(await loadComments(trip.id)), trip.id);
   // Reading the tab counts as reading the messages, including ones that arrive while it's open.
   useEffect(() => {
@@ -65,13 +82,31 @@ export function TripChat({
   const about = aboutId ? items.find((i) => i.id === aboutId) : undefined;
   const person = (id: string): Pick<User, 'id' | 'name' | 'avatarUrl'> => users.find((u) => u.id === id) ?? { id, name: 'Someone' };
 
+  // Typing "@" (or "@an") suggests people on the trip.
+  const query = mentionQuery(draft);
+  const suggestions =
+    query === null
+      ? []
+      : people
+          .filter((p) => p.id !== me?.id && p.name.toLowerCase().split(' ').some((w) => w.startsWith(query.toLowerCase())))
+          .slice(0, 6);
+  const pick = (p: User) => {
+    const next = draft.replace(/@[^\s@]*$/, `@${p.name} `);
+    setDraft(next);
+    setPicked((list) => [...list.filter((x) => x.id !== p.id), { id: p.id, name: p.name }]);
+    caretTo.current = next.length;
+  };
+
   const send = async () => {
-    const text = draft.trim();
+    const text = encodeMentions(draft.trim(), picked);
     if (!text) return;
+    // Enter picks the top suggestion while one is showing.
+    if (suggestions.length) return pick(suggestions[0]);
     setError(null);
     try {
       await postComment(trip.id, text, about?.id);
       setDraft('');
+      setPicked([]);
       onClearAbout();
     } catch (e) {
       setError((e as Error).message);
@@ -118,6 +153,9 @@ export function TripChat({
                 grouped={grouped}
                 item={c.itemId ? items.find((x) => x.id === c.itemId) : undefined}
                 mine={c.userId === me?.id}
+                mentionsMe={c.userId !== me?.id && mentions(c.body, me?.id)}
+                meId={me?.id}
+                nameOf={(uid) => person(uid).name}
                 canDelete={c.userId === me?.id || trip.ownerId === me?.id}
                 onDelete={() => deleteComment(trip.id, c.id).catch((e: Error) => setError(e.message))}
                 onOpenItem={onOpenItem}
@@ -141,13 +179,29 @@ export function TripChat({
               </Pressable>
             </View>
           ) : null}
+          {suggestions.length ? (
+            <View style={styles.suggestions} accessibilityRole="menu">
+              {suggestions.map((p, i) => (
+                <Pressable
+                  key={p.id}
+                  onPress={() => pick(p)}
+                  style={[styles.suggestion, i === 0 && { backgroundColor: theme.backgroundElement }]}
+                  accessibilityRole="menuitem">
+                  <Avatar user={p} size={24} />
+                  <ThemedText type="small">{p.name}</ThemedText>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           <View style={styles.composeRow}>
             {me ? <Avatar user={me} size={32} /> : null}
             <TextInput
+              ref={input}
               value={draft}
               onChangeText={setDraft}
               onSubmitEditing={send}
-              placeholder={about ? `Say something about ${about.title}` : 'Message everyone on the trip'}
+              blurOnSubmit={false}
+              placeholder={about ? `Say something about ${about.title}` : 'Message everyone on the trip, @ to mention someone'}
               placeholderTextColor={theme.textSecondary}
               style={[styles.input, { color: theme.text }]}
               accessibilityLabel="Message"
@@ -169,6 +223,9 @@ function Message({
   grouped,
   item,
   mine,
+  mentionsMe,
+  meId,
+  nameOf,
   canDelete,
   onDelete,
   onOpenItem,
@@ -178,6 +235,10 @@ function Message({
   grouped: boolean;
   item?: ItineraryItem;
   mine: boolean;
+  /** Someone else's message that @mentions you: lightly highlighted. */
+  mentionsMe: boolean;
+  meId?: string;
+  nameOf: (userId: string) => string;
   canDelete: boolean;
   onDelete: () => void;
   onOpenItem: (item: ItineraryItem) => void;
@@ -186,7 +247,7 @@ function Message({
   const [hover, setHover] = useState(false);
   return (
     <View
-      style={[styles.message, grouped && { paddingTop: 2 }]}
+      style={[styles.message, grouped && { paddingTop: 2 }, mentionsMe && styles.mentioned]}
       // Web: Delete shows on hover so the list stays quiet.
       {...({ onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false) } as object)}>
       <View style={{ width: 36 }}>
@@ -213,7 +274,18 @@ function Message({
           </Pressable>
         ) : null}
         <ThemedText selectable style={{ fontSize: 15, lineHeight: 21 }}>
-          {comment.body}
+          {splitMentions(comment.body).map((part, i) =>
+            'text' in part ? (
+              part.text
+            ) : (
+              <ThemedText
+                key={i}
+                onPress={() => router.push(`/people/${part.userId}`)}
+                style={[styles.mention, part.userId === meId && styles.mentionMe]}>
+                @{nameOf(part.userId).split(' ')[0]}
+              </ThemedText>
+            ),
+          )}
         </ThemedText>
       </View>
       {canDelete ? (
@@ -236,6 +308,11 @@ const styles = StyleSheet.create({
   itemRef: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two, paddingVertical: 2, marginVertical: 2, maxWidth: '100%' },
   composer: { borderWidth: 1, borderRadius: 20, padding: Spacing.two, gap: Spacing.two, position: 'sticky' as 'relative', bottom: Spacing.two },
   aboutChip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 4, maxWidth: '100%' },
+  mentioned: { backgroundColor: 'rgba(14,159,139,0.07)', borderRadius: 12, marginHorizontal: -Spacing.two, paddingHorizontal: Spacing.two, paddingBottom: Spacing.two },
+  mention: { color: Accent, fontWeight: '600' },
+  mentionMe: { backgroundColor: 'rgba(14,159,139,0.14)', borderRadius: 4, paddingHorizontal: 2 },
+  suggestions: { gap: 2 },
+  suggestion: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.two, paddingVertical: 6, borderRadius: 10 },
   composeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   input: { flex: 1, fontSize: 15, paddingVertical: Spacing.two, outlineStyle: 'none' } as object,
 });

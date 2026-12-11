@@ -1131,7 +1131,12 @@ export async function loadUnreadComments() {
   if (!supabase) return;
   const { data, error } = await db().rpc('unread_trip_comments');
   if (error) return;
-  store.cacheUnread(Object.fromEntries(((data ?? []) as { trip_id: string; unread: number }[]).map((r) => [r.trip_id, r.unread])));
+  // trip-chat-mentions.sql adds the mentions column; before it's run there are none.
+  const rows = (data ?? []) as { trip_id: string; unread: number; mentions?: number }[];
+  store.cacheUnread(
+    Object.fromEntries(rows.map((r) => [r.trip_id, r.unread])),
+    Object.fromEntries(rows.map((r) => [r.trip_id, r.mentions ?? 0])),
+  );
 }
 
 /** New messages arrive live while the trip is open. Returns a function that stops listening. */

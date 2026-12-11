@@ -60,6 +60,8 @@ export type State = {
   commentReads?: Record<string, string>;
   /** Supabase mode: unread chat messages per trip, from the server. */
   unreadComments?: Record<string, number>;
+  /** Supabase mode: unread messages that @mention you, by trip (until the chat itself is loaded). */
+  unreadMentions?: Record<string, number>;
   /** Demo mode only: email invites waiting for someone to sign up with that address. */
   emailInvites?: { code: string; email: string; from: string; tripId?: string; role: TripRole }[];
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
@@ -702,8 +704,8 @@ export function cacheComments(tripId: string, list: TripComment[]) {
   setState({ ...state, comments: { ...(state.comments ?? {}), [tripId]: list } });
 }
 
-export function cacheUnread(counts: Record<string, number>) {
-  setState({ ...state, unreadComments: counts });
+export function cacheUnread(counts: Record<string, number>, mentions: Record<string, number> = {}) {
+  setState({ ...state, unreadComments: counts, unreadMentions: mentions });
 }
 
 /** Demo mode: post a message (also how Supabase mode adds one to the cache). */
@@ -740,6 +742,7 @@ export function markCommentsRead(tripId: string) {
     ...state,
     commentReads: { ...(state.commentReads ?? {}), [`${me}|${tripId}`]: new Date().toISOString() },
     unreadComments: { ...(state.unreadComments ?? {}), [tripId]: 0 },
+    unreadMentions: { ...(state.unreadMentions ?? {}), [tripId]: 0 },
   });
 }
 
@@ -751,6 +754,26 @@ export const selectUnread = (tripId: string) => (s: State): number => {
   if (!list) return s.unreadComments?.[tripId] ?? 0;
   const read = s.commentReads?.[`${me}|${tripId}`] ?? '';
   return list.filter((c) => c.userId !== me && c.createdAt > read).length;
+};
+
+/** Unread messages that @mention you. */
+export const selectUnreadMentions = (tripId: string) => (s: State): number => {
+  const me = s.currentUserId;
+  if (!me) return 0;
+  const list = s.comments?.[tripId];
+  if (!list) return s.unreadMentions?.[tripId] ?? 0;
+  const read = s.commentReads?.[`${me}|${tripId}`] ?? '';
+  return list.filter((c) => c.userId !== me && c.createdAt > read && c.body.includes(`<@${me}>`)).length;
+};
+
+/** All unread @mentions across your trips, for the header badge. */
+export const selectAllUnreadMentions = (s: State): number => {
+  const me = s.currentUserId;
+  if (!me) return 0;
+  const ids = new Set([...Object.keys(s.unreadMentions ?? {}), ...Object.keys(s.comments ?? {})]);
+  let n = 0;
+  for (const id of ids) n += selectUnreadMentions(id)(s);
+  return n;
 };
 
 // ---------- Itinerary ----------
