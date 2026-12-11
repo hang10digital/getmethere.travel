@@ -10,6 +10,7 @@ import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
 import { thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
+import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
 import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
 
 export { PlanLimitError } from './store';
@@ -157,6 +158,9 @@ export function startSession(): () => void {
     const user = profile
       ? toUser(profile, email)
       : { id: userId, name: email.split('@')[0], email, plan: 'free' as PlanId };
+    // Display preferences saved on the profile (empty until preferences.sql has been run).
+    const prefs = await db().from('profiles').select('preferences').eq('id', userId).maybeSingle();
+    if (!prefs.error) adoptProfilePrefs(prefs.data?.preferences);
     store.cacheSession(
       user,
       (likes ?? []).map((l) => l.trip_id as string),
@@ -202,6 +206,19 @@ export async function signOut() {
   if (!supabase) return store.signOut();
   await supabase.auth.signOut();
   store.cacheSession(null);
+}
+
+/** Saves display preferences: on this device straight away, and on the profile when signed in. */
+export async function savePreferences(next: Partial<Prefs>) {
+  setPrefs(next);
+  if (!supabase) return;
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) return;
+  const { error } = await db().from('profiles').update({ preferences: getChosenPrefs() }).eq('id', user.id);
+  if (error && /column|schema cache/i.test(error.message)) {
+    throw new Error('Saved on this device. To keep them on your account, run preferences.sql in the Supabase SQL Editor.');
+  }
+  fail(error);
 }
 
 export async function updateProfile(patch: ProfilePatch) {

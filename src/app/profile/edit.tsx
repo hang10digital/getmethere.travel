@@ -9,7 +9,9 @@ import { Button, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { loadItemsFor, loadMyTrips, updateProfile } from '@/lib/api';
+import { loadItemsFor, loadMyTrips, savePreferences, updateProfile } from '@/lib/api';
+import { COMMON_CURRENCIES } from '@/lib/budget';
+import { getPrefs, localeDefaults, type Prefs } from '@/lib/prefs';
 import { countryByCode, flag, searchCountries } from '@/lib/countries';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { BIO_MAX, countriesFromTrips, MAX_DREAMS, MAX_STYLES, normalizeAirport, TRAVEL_STYLES } from '@/lib/profile';
@@ -48,6 +50,8 @@ function Editor({ user }: { user: User }) {
   const [dreamDraft, setDreamDraft] = useState('');
   const [visited, setVisited] = useState<string[]>(user.countriesVisited ?? []);
   const [countryQuery, setCountryQuery] = useState('');
+  const [prefs, setPrefsDraft] = useState<Prefs>(getPrefs());
+  const [otherCurrency, setOtherCurrency] = useState('');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +100,11 @@ function Editor({ user }: { user: User }) {
         travelStyles: styles_,
         dreamDestinations: dreams,
         countriesVisited: visited,
+      });
+      await savePreferences(prefs).catch((e) => {
+        // The profile itself saved; only the account copy of the preferences needs the SQL update.
+        setError((e as Error).message);
+        throw e;
       });
       router.replace('/account');
     } catch (e) {
@@ -228,6 +237,43 @@ function Editor({ user }: { user: User }) {
         </View>
       </View>
 
+      <View style={[styles.block, styles.prefs, { borderColor: theme.backgroundSelected }]}>
+        <ThemedText type="smallBold">Preferences</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          How times, dates, distances and prices are shown to you. Starts from your device&apos;s settings.
+        </ThemedText>
+        <PrefRow label="Time">
+          <Chip label="1:30 PM" selected={prefs.timeFormat === '12h'} onPress={() => setPrefsDraft({ ...prefs, timeFormat: '12h' })} />
+          <Chip label="13:30" selected={prefs.timeFormat === '24h'} onPress={() => setPrefsDraft({ ...prefs, timeFormat: '24h' })} />
+        </PrefRow>
+        <PrefRow label="Date">
+          <Chip label="Fri, Apr 2" selected={prefs.dateOrder === 'md'} onPress={() => setPrefsDraft({ ...prefs, dateOrder: 'md' })} />
+          <Chip label="Fri, 2 Apr" selected={prefs.dateOrder === 'dm'} onPress={() => setPrefsDraft({ ...prefs, dateOrder: 'dm' })} />
+        </PrefRow>
+        <PrefRow label="Distance">
+          <Chip label="Miles" selected={prefs.distance === 'mi'} onPress={() => setPrefsDraft({ ...prefs, distance: 'mi' })} />
+          <Chip label="Kilometres" selected={prefs.distance === 'km'} onPress={() => setPrefsDraft({ ...prefs, distance: 'km' })} />
+        </PrefRow>
+        <PrefRow label="Currency">
+          {[...new Set([prefs.currency, ...COMMON_CURRENCIES])].map((c) => (
+            <Chip key={c} label={c} selected={prefs.currency === c} onPress={() => setPrefsDraft({ ...prefs, currency: c })} />
+          ))}
+          <TextInput
+            value={otherCurrency}
+            onChangeText={(t) => {
+              setOtherCurrency(t.toUpperCase());
+              if (/^[A-Za-z]{3}$/.test(t.trim())) setPrefsDraft({ ...prefs, currency: t.trim().toUpperCase() });
+            }}
+            placeholder="Other"
+            placeholderTextColor={theme.textSecondary}
+            autoCapitalize="characters"
+            maxLength={3}
+            style={[inputStyle, { width: 80, paddingVertical: 4 }]}
+          />
+        </PrefRow>
+        <CardAction label="Use my device's settings" onPress={() => setPrefsDraft(localeDefaults())} />
+      </View>
+
       <ErrorText message={error} />
       <Row style={{ alignItems: 'center', gap: Spacing.four }}>
         <Button label={saving ? 'Saving…' : 'Save profile'} onPress={save} disabled={saving || uploading} />
@@ -237,7 +283,20 @@ function Editor({ user }: { user: User }) {
   );
 }
 
+function PrefRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.prefRow}>
+      <ThemedText type="small" themeColor="textSecondary" style={{ width: 76 }}>
+        {label}
+      </ThemedText>
+      <View style={[styles.wrap, { flex: 1, alignItems: 'center' }]}>{children}</View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  prefs: { borderTopWidth: 1, paddingTop: Spacing.three, marginTop: Spacing.two, gap: Spacing.three },
+  prefRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
   block: { gap: Spacing.two },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

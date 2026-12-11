@@ -1,3 +1,5 @@
+import { getPrefs } from './prefs';
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -16,17 +18,20 @@ export function daysBetween(start: string, end: string): string[] {
   return out;
 }
 
-/** "Fri, Apr 2" */
+/** "Apr 2", or "2 Apr" when people write the day first. */
+const monthDay = (d: Date) => (getPrefs().dateOrder === 'dm' ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`);
+
+/** "Fri, Apr 2" (or "Fri, 2 Apr") */
 export function formatDay(iso: string): string {
   const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
-  return `${WEEKDAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  return `${WEEKDAYS[d.getUTCDay()]}, ${monthDay(d)}`;
 }
 
 /** "Apr 2 to Apr 11, 2027" */
 export function formatRange(start: string, end: string): string {
   const s = new Date(`${start}T00:00:00Z`);
   const e = new Date(`${end}T00:00:00Z`);
-  return `${MONTHS[s.getUTCMonth()]} ${s.getUTCDate()} to ${MONTHS[e.getUTCMonth()]} ${e.getUTCDate()}, ${e.getUTCFullYear()}`;
+  return `${monthDay(s)} to ${monthDay(e)}, ${e.getUTCFullYear()}`;
 }
 
 /** "11:40" from "2027-04-02T11:40" */

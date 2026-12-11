@@ -15,6 +15,7 @@ import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon } from './item-icon';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
+import { formatTime } from '@/lib/prefs';
 
 export type ItineraryView = 'day' | 'photos' | 'calendar' | 'map' | 'cards' | 'list';
 
@@ -151,7 +152,7 @@ export function CompactRow({ item, onPress }: { item: ItineraryItem; onPress: ()
   const theme = useTheme();
   const sub = subtypeOf(item.category, item.subtype);
   const facts = item.category === 'travel' ? [sub.label, ...itemFacts(item)] : itemFacts(item);
-  const when = item.category === 'stay' ? (item.time ?? 'Stay') : item.time;
+  const when = item.category === 'stay' ? (item.time ? formatTime(item.time) : 'Stay') : formatTime(item.time);
   return (
     <Pressable onPress={onPress} style={[styles.compact, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
       <View style={styles.compactTimes}>
@@ -160,7 +161,7 @@ export function CompactRow({ item, onPress }: { item: ItineraryItem; onPress: ()
         </ThemedText>
         {item.category === 'travel' && item.details.endTime ? (
           <ThemedText type="small" themeColor="textSecondary" style={[styles.compactTime, { fontSize: 12, opacity: 0.8 }]}>
-            {`→ ${item.details.endTime}`}
+            {`→ ${formatTime(item.details.endTime)}`}
           </ThemedText>
         ) : null}
       </View>
@@ -364,7 +365,7 @@ export function PhotoDay({ items, onOpen }: { items: ItineraryItem[]; onOpen: (i
 function markerText(marker: SpanMarker): [string, string] {
   const { item } = marker;
   const d = item.details;
-  const at = d.endTime ? ` ${d.endTime}` : '';
+  const at = d.endTime ? ` ${formatTime(d.endTime)}` : '';
   const j = item.subtype === 'flight' ? journey(item) : null;
   const route = j ? routeLabel(j) : [d.from, d.to].filter(Boolean).join(' → ');
   switch (marker.kind) {
@@ -483,7 +484,7 @@ const styles = StyleSheet.create({
   plain: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 18, padding: Spacing.three },
   plainIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   compact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
-  compactTimes: { width: 56 },
+  compactTimes: { width: 76 },
   compactTime: { fontVariant: ['tabular-nums'] },
   marker: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderLeftWidth: 3, paddingLeft: Spacing.three, paddingVertical: Spacing.one + 2 },
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.two },

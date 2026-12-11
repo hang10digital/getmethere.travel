@@ -1,6 +1,7 @@
 import { daysBetween, formatDay } from './dates';
 import { formatDuration, journey, routeLabel, stopsLabel } from './flight-times';
 import type { ItineraryItem } from './types';
+import { formatTime } from './prefs';
 
 /**
  * The essentials of an item that every itinerary view shows without tapping:
@@ -16,13 +17,13 @@ export function stayNights(item: ItineraryItem): number {
 /** When it happens, e.g. "11:40 → 15:25", "Check in 15:00", "09:00". Empty if there's no time. */
 export function itemWhen(item: ItineraryItem): string {
   const d = item.details;
-  if (item.category === 'travel') return [item.time, d.endTime].filter(Boolean).join(' → ');
-  if (item.category === 'stay') return item.time ? `Check in ${item.time}` : item.day ? 'Check in' : '';
+  if (item.category === 'travel') return [item.time, d.endTime].filter(Boolean).map(formatTime).join(' → ');
+  if (item.category === 'stay') return item.time ? `Check in ${formatTime(item.time)}` : item.day ? 'Check in' : '';
   // Same-day end time: "09:00 → 12:30". A later end day shows as "until ..." in the facts.
   const sameDay = !d.endDay || d.endDay === item.day;
-  if (item.time && d.endTime && sameDay) return `${item.time} → ${d.endTime}`;
-  if (!item.time && d.endTime && sameDay) return `until ${d.endTime}`;
-  return item.time ?? '';
+  if (item.time && d.endTime && sameDay) return `${formatTime(item.time)} → ${formatTime(d.endTime)}`;
+  if (!item.time && d.endTime && sameDay) return `until ${formatTime(d.endTime)}`;
+  return formatTime(item.time);
 }
 
 /** Short type-specific facts, in order of importance. */
@@ -42,11 +43,11 @@ export function itemFacts(item: ItineraryItem, opts: { place?: boolean; booked?:
   } else if (item.category === 'stay') {
     const n = stayNights(item);
     if (n) facts.push(`${n} ${n === 1 ? 'night' : 'nights'}`);
-    if (d.endDay) facts.push(`out ${formatDay(d.endDay)}${d.endTime ? ` ${d.endTime}` : ''}`);
+    if (d.endDay) facts.push(`out ${formatDay(d.endDay)}${d.endTime ? ` ${formatTime(d.endTime)}` : ''}`);
     if (place && d.location) facts.push(d.location);
   } else {
     if (place && d.location) facts.push(d.location);
-    if (d.endDay && d.endDay !== item.day) facts.push(`until ${formatDay(d.endDay)}${d.endTime ? ` ${d.endTime}` : ''}`);
+    if (d.endDay && d.endDay !== item.day) facts.push(`until ${formatDay(d.endDay)}${d.endTime ? ` ${formatTime(d.endTime)}` : ''}`);
   }
   if (booked && d.confirmation) facts.push('✓ Booked');
   return facts;
@@ -87,7 +88,7 @@ export function spanMarkers(items: ItineraryItem[], day: string): { morning: Spa
       morning.push({ item, kind: 'continues', dayNo: daysBetween(item.day, day).length, total: daysBetween(item.day, end).length });
     }
   }
-  const at = (m: SpanMarker) => (m.kind === 'arrive' || m.kind === 'ends' || m.kind === 'checkout' ? (m.item.details.endTime ?? '') : '');
+  const at = (m: SpanMarker) => (m.kind === 'arrive' || m.kind === 'ends' || m.kind === 'checkout' ? formatTime(m.item.details.endTime) : '');
   morning.sort((a, b) => at(a).localeCompare(at(b)));
   return { morning, evening };
 }

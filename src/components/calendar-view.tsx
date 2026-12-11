@@ -13,6 +13,7 @@ import { CompactRow, SpanMarkerRow } from './itinerary-views';
 import { ItemIcon } from './item-icon';
 import { localToday } from './today-view';
 import { ThemedText } from './themed-text';
+import { formatTime } from '@/lib/prefs';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -64,8 +65,8 @@ export function CalendarView({ trip, items, onOpen }: { trip: Trip; items: Itine
       .filter((i) => i.category !== 'stay' && i.day && (i.day === day || (i.day < day && !!i.details.endDay && day <= i.details.endDay)))
       .sort((a, b) => (a.day === day ? itemTime(a) : '00:00').localeCompare(b.day === day ? itemTime(b) : '00:00'));
   const entryText = (i: ItineraryItem, day: string) => {
-    if (i.day === day) return `${i.time ? `${i.time} ` : ''}${i.title}`;
-    if (i.category === 'travel') return `Arrives ${i.details.endTime ?? ''} ${i.details.to ?? i.title}`.replace(/\s+/g, ' ');
+    if (i.day === day) return `${i.time ? `${formatTime(i.time)} ` : ''}${i.title}`;
+    if (i.category === 'travel') return `Arrives ${formatTime(i.details.endTime)} ${i.details.to ?? i.title}`.replace(/\s+/g, ' ');
     return `↳ ${i.title}`;
   };
   // The stay you sleep in that night (check-in day up to the night before check-out).
