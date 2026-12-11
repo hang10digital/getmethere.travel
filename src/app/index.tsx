@@ -2,7 +2,7 @@ import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ExploreTabs, FilterPanel, Select, ShowMore, usePaging } from '@/components/explore-ui';
+import { ExploreTabs, FilterBar, MultiSelect, ShowMore, usePaging } from '@/components/explore-ui';
 import { cityHref } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
@@ -17,6 +17,7 @@ import {
   LENGTHS,
   STOPS,
   compile,
+  EMPTY_FILTERS,
   matches,
   MONTH_ORDER,
   optionsFrom,
@@ -37,7 +38,7 @@ const SORTS: { value: Sort; label: string }[] = [
 ];
 
 const selectAllItems = (s: State) => s.items;
-const EMPTY: Filters = { to: '', from: '' };
+const EMPTY = EMPTY_FILTERS;
 
 /**
  * Explore → Trips. Two boxes do most of the work: From (a city, country or continent) and To (a place, or
@@ -51,7 +52,6 @@ export default function TripsExploreScreen() {
   const { cities, loading, error } = useCities();
   const [filters, setFilters] = useState<Filters>(EMPTY);
   const [sort, setSort] = useState<Sort>('popular');
-  const [showMore, setShowMore] = useState(false);
 
   const facts = useMemo(
     () => new Map(trips.map((t) => [t.id, tripFacts(t, items.filter((i) => i.tripId === t.id))])),
@@ -105,7 +105,7 @@ export default function TripsExploreScreen() {
   }
 
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
-  const moreCount = (['length', 'month', 'style', 'budget', 'stops'] as const).filter((k) => filters[k]).length;
+  const moreCount = (['length', 'month', 'style', 'budget', 'stops'] as const).filter((k) => filters[k].length).length;
   const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim();
   const city = searchCities(cities, filters.to)[0];
   const paged = usePaging(shown, JSON.stringify([filters, sort]));
@@ -139,22 +139,19 @@ export default function TripsExploreScreen() {
         </View>
       </View>
 
-      <FilterPanel
-        open={showMore}
-        onToggle={() => setShowMore(!showMore)}
-        activeCount={moreCount}
+      <FilterBar
         count={shown.length}
         noun={['trip', 'trips']}
         onClear={anyFilter ? () => setFilters(EMPTY) : undefined}
         sorts={SORTS}
         sort={sort}
         onSort={setSort}>
-        <Select label="Trip length" any="Any length" value={filters.length} options={more.length} onChange={(v) => set('length', v)} />
-        <Select label="Month" any="Any month" value={filters.month} options={more.month.map((m) => ({ value: m, label: m }))} onChange={(v) => set('month', v)} />
-        <Select label="Style" any="Any style" value={filters.style} options={more.style.map((st) => ({ value: st, label: st }))} onChange={(v) => set('style', v)} />
-        <Select label="Budget" any="Any budget" value={filters.budget} options={more.budget} onChange={(v) => set('budget', v)} />
-        <Select label="Places" any="Any number" value={filters.stops} options={more.stops} onChange={(v) => set('stops', v)} />
-      </FilterPanel>
+        <MultiSelect label="Trip length" values={filters.length} options={more.length} onChange={(v) => set('length', v)} />
+        <MultiSelect label="Month" values={filters.month} options={more.month.map((m) => ({ value: m, label: m }))} onChange={(v) => set('month', v)} />
+        <MultiSelect label="Style" values={filters.style} options={more.style.map((st) => ({ value: st, label: st }))} onChange={(v) => set('style', v)} />
+        <MultiSelect label="Budget" values={filters.budget} options={more.budget} onChange={(v) => set('budget', v)} />
+        <MultiSelect label="Places" values={filters.stops} options={more.stops} onChange={(v) => set('stops', v)} />
+      </FilterBar>
 
       <ErrorText message={error} />
       {!loading && trips.length === 0 && (

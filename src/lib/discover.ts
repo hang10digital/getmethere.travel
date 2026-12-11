@@ -331,13 +331,14 @@ export function timeLabel(t?: TimeOfDay): string | undefined {
   return t === 'full day' ? 'Full day' : `Usually ${t === 'afternoon' ? 'an afternoon' : t === 'evening' ? 'an evening' : 'a morning'}`;
 }
 
+/** Each filter matches any of its picks; an empty list means no filter. */
 export type CityFilters = {
   query: string;
-  continent?: string;
-  country?: string;
-  style?: CityStyle;
-  stay?: StayLength;
-  month?: string;
+  continent: string[];
+  country: string[];
+  style: CityStyle[];
+  stay: StayLength[];
+  month: string[];
 };
 
 /**
@@ -348,11 +349,11 @@ export function filterCities(cities: City[], f: CityFilters): { city: City; hits
   const words = f.query.toLowerCase().split(/\s+/).filter(Boolean);
   const out: { city: City; hits: Place[] }[] = [];
   for (const c of cities) {
-    if (f.continent && c.continent !== f.continent) continue;
-    if (f.country && c.country !== f.country) continue;
-    if (f.style && !c.styles.includes(f.style)) continue;
-    if (f.stay && stayLength(c) !== f.stay) continue;
-    if (f.month && !c.months.includes(f.month)) continue;
+    if (f.continent.length && !f.continent.includes(c.continent ?? '')) continue;
+    if (f.country.length && !f.country.includes(c.country ?? '')) continue;
+    if (f.style.length && !f.style.some((st) => c.styles.includes(st))) continue;
+    if (f.stay.length && !f.stay.includes(stayLength(c) as StayLength)) continue;
+    if (f.month.length && !f.month.some((m) => c.months.includes(m))) continue;
     if (!words.length) {
       out.push({ city: c, hits: [] });
       continue;

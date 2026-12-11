@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { Children, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ThemedText } from './themed-text';
@@ -73,97 +73,151 @@ export function Pill({ label, selected, onPress }: { label: string; selected: bo
   );
 }
 
+/** A floating menu under a button; a tap anywhere else closes it. */
+function Menu({ open, onClose, children, align = 'left' }: { open: boolean; onClose: () => void; children: React.ReactNode; align?: 'left' | 'right' }) {
+  const theme = useTheme();
+  if (!open) return null;
+  return (
+    <>
+      <Pressable onPress={onClose} style={styles.backdrop} accessibilityLabel="Close menu" />
+      <View style={[styles.menu, align === 'right' ? { right: 0 } : { left: 0 }, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+        <ScrollView style={{ maxHeight: 340 }}>{children}</ScrollView>
+      </View>
+    </>
+  );
+}
+
+/** The dropdown button: "Month ▾", or "Month: March" / "Month · 3" once something is picked. */
+function DropButton({ text, active, open, onPress, label }: { text: string; active: boolean; open: boolean; onPress: () => void; label: string }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ expanded: open }}
+      style={[
+        styles.drop,
+        {
+          borderColor: active ? Accent : open ? theme.textSecondary : theme.backgroundSelected,
+          backgroundColor: active ? AccentTint : theme.background,
+        },
+      ]}>
+      <ThemedText type="small" numberOfLines={1} style={[{ flexShrink: 1 }, active ? { color: Accent, fontWeight: '600' } : undefined]}>
+        {text}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 10 }}>
+        {open ? '▲' : '▼'}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 export type Option<V extends string | number> = { value: V; label: string; hint?: string };
 
 /**
- * A labelled dropdown: "Trip length · Any length ▾". Picking "Any" clears it. The menu floats over what's
- * below, and a tap anywhere else closes it.
+ * A filter as a checkbox dropdown: pick any number of options. Shows the filter's name until something is
+ * picked, then the pick ("Month: March") or how many ("Month · 3"). An empty list means no filter.
  */
-export function Select<V extends string | number>({
+export function MultiSelect<V extends string | number>({
+  label,
+  values,
+  options,
+  onChange,
+}: {
+  label: string;
+  values: V[];
+  options: Option<V>[];
+  onChange: (v: V[]) => void;
+}) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  if (!options.length) return null;
+  const picked = options.filter((o) => values.includes(o.value));
+  const text = !picked.length ? label : picked.length === 1 ? `${label}: ${picked[0].label}` : `${label} · ${picked.length}`;
+  return (
+    <View style={{ zIndex: open ? 50 : 1 }}>
+      <DropButton text={text} active={picked.length > 0} open={open} onPress={() => setOpen(!open)} label={`${label} filter`} />
+      <Menu open={open} onClose={() => setOpen(false)}>
+        {options.map((o) => {
+          const on = values.includes(o.value);
+          return (
+            <Pressable
+              key={String(o.value)}
+              onPress={() => onChange(on ? values.filter((v) => v !== o.value) : [...values, o.value])}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.check, (pressed || hovered) && { backgroundColor: theme.backgroundElement }]}>
+              <View style={[styles.box, { borderColor: on ? Accent : theme.textSecondary, backgroundColor: on ? Accent : 'transparent' }]}>
+                {on ? <ThemedText style={styles.tick}>✓</ThemedText> : null}
+              </View>
+              <View style={{ flexShrink: 1 }}>
+                <ThemedText type="small">{o.label}</ThemedText>
+                {o.hint ? (
+                  <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                    {o.hint}
+                  </ThemedText>
+                ) : null}
+              </View>
+            </Pressable>
+          );
+        })}
+        {values.length > 0 && (
+          <Pressable onPress={() => onChange([])} style={[styles.menuFoot, { borderTopColor: theme.backgroundSelected }]}>
+            <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
+              Clear
+            </ThemedText>
+          </Pressable>
+        )}
+      </Menu>
+    </View>
+  );
+}
+
+/** Pick one: the Sort menu, or a filter that always has a value (such as which airport). */
+export function SingleSelect<V extends string | number>({
   label,
   value,
   options,
-  any,
   onChange,
-  compact,
+  align,
 }: {
-  label?: string;
-  value?: V;
+  label: string;
+  value: V;
   options: Option<V>[];
-  /** The "no filter" choice, such as "Any length". Leave out for a select that always has a value (sort). */
-  any?: string;
-  onChange: (v: V | undefined) => void;
-  compact?: boolean;
+  onChange: (v: V) => void;
+  align?: 'left' | 'right';
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const current = options.find((o) => o.value === value);
-  const choices: (Option<V> | { value: undefined; label: string; hint?: string })[] = any ? [{ value: undefined, label: any }, ...options] : options;
   return (
-    <View style={[compact ? null : styles.field, { zIndex: open ? 50 : 1 }]}>
-      {label ? (
-        <ThemedText type="small" themeColor="textSecondary" style={styles.fieldLabel}>
-          {label}
-        </ThemedText>
-      ) : null}
-      <Pressable
-        onPress={() => setOpen(!open)}
-        accessibilityRole="button"
-        accessibilityLabel={`${label ?? 'Choose'}: ${current?.label ?? any ?? ''}`}
-        style={[styles.select, { borderColor: open || current ? theme.textSecondary : theme.backgroundSelected, backgroundColor: theme.background }]}>
-        <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }} themeColor={current ? 'text' : 'textSecondary'}>
-          {current?.label ?? any}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {open ? '▴' : '▾'}
-        </ThemedText>
-      </Pressable>
-      {open && (
-        <>
-          {/* Closes the menu on a tap anywhere else. */}
-          <Pressable onPress={() => setOpen(false)} style={styles.backdrop} accessibilityLabel="Close menu" />
-          <View style={[styles.menu, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-            <ScrollView style={{ maxHeight: 300 }}>
-              {choices.map((o) => {
-                const on = o.value === value;
-                return (
-                  <Pressable
-                    key={String(o.value ?? 'any')}
-                    onPress={() => {
-                      onChange(o.value as V | undefined);
-                      setOpen(false);
-                    }}
-                    style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-                      styles.option,
-                      (pressed || hovered) && { backgroundColor: theme.backgroundElement },
-                    ]}>
-                    <ThemedText type="small" style={on ? { color: Accent, fontWeight: '600' } : undefined}>
-                      {o.label}
-                    </ThemedText>
-                    {o.hint ? (
-                      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-                        {o.hint}
-                      </ThemedText>
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </>
-      )}
+    <View style={{ zIndex: open ? 50 : 1 }}>
+      <DropButton text={`${label}: ${current?.label ?? ''}`} active={false} open={open} onPress={() => setOpen(!open)} label={`${label}: ${current?.label ?? ''}`} />
+      <Menu open={open} onClose={() => setOpen(false)} align={align}>
+        {options.map((o) => (
+          <Pressable
+            key={String(o.value)}
+            onPress={() => {
+              onChange(o.value);
+              setOpen(false);
+            }}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.check, (pressed || hovered) && { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText type="small" style={o.value === value ? { color: Accent, fontWeight: '600' } : undefined}>
+              {o.label}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </Menu>
     </View>
   );
 }
 
 /**
- * The filter card at the top of an Explore list: a Filters button (with how many are on), the result
- * count, Clear all, and Sort. Open, it shows `children` (Selects) in a grid.
+ * The filter bar at the top of an Explore list, always open: the filters (`children`, MultiSelects) on
+ * the left, then the result count, Clear all and Sort. Wraps onto more lines on narrow screens.
  */
-export function FilterPanel<S extends string>({
-  open,
-  onToggle,
-  activeCount,
+export function FilterBar<S extends string>({
   count,
   noun,
   onClear,
@@ -172,9 +226,6 @@ export function FilterPanel<S extends string>({
   onSort,
   children,
 }: {
-  open: boolean;
-  onToggle: () => void;
-  activeCount: number;
   count: number;
   noun: [string, string];
   onClear?: () => void;
@@ -183,58 +234,30 @@ export function FilterPanel<S extends string>({
   onSort: (s: S) => void;
   children?: React.ReactNode;
 }) {
-  const theme = useTheme();
-  // Five filters across on desktop, three on tablets, two on phones.
-  const [width, setWidth] = useState(0);
-  const gap = Spacing.three;
-  const cols = width >= 900 ? 5 : width >= 560 ? 3 : 2;
-  const cell = width ? (width - gap * (cols - 1)) / cols : undefined;
   const fields = Children.toArray(children).filter(Boolean);
   return (
-    <View style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-      <View style={styles.panelHead}>
-        <View style={styles.panelLeft}>
-          {children ? (
-            <Pressable
-              onPress={onToggle}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: open }}
-              style={[styles.filtersButton, { borderColor: open || activeCount ? Accent : theme.backgroundSelected }]}>
-              <ThemedText type="smallBold" style={{ color: open || activeCount ? Accent : theme.text }}>
-                Filters{activeCount ? ` · ${activeCount}` : ''} {open ? '▴' : '▾'}
-              </ThemedText>
-            </Pressable>
-          ) : null}
-          <ThemedText type="smallBold">
-            {count.toLocaleString('en-US')} {count === 1 ? noun[0] : noun[1]}
-          </ThemedText>
-          {onClear ? (
-            <Pressable onPress={onClear} hitSlop={8}>
-              <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
-                Clear all
-              </ThemedText>
-            </Pressable>
-          ) : null}
-        </View>
-        <View style={styles.sortBox}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Sort
-          </ThemedText>
-          <View style={{ minWidth: 150 }}>
-            <Select compact value={sort} options={sorts} onChange={(v) => v && onSort(v)} />
+    <View style={styles.filterBar}>
+      <View style={styles.filters}>
+        {fields.map((f, i) => (
+          // Earlier filters sit above later ones, so an open menu covers the next line when the bar wraps.
+          <View key={i} style={{ zIndex: fields.length - i + 2 }}>
+            {f}
           </View>
-        </View>
+        ))}
       </View>
-      {open && fields.length ? (
-        <View style={[styles.grid, { borderTopColor: theme.backgroundSelected }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-          {fields.map((f, i) => (
-            // Earlier fields sit above later ones, so an open menu covers the row below it.
-            <View key={i} style={{ width: cell, zIndex: fields.length - i }}>
-              {f}
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <View style={styles.barEnd}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {count.toLocaleString('en-US')} {count === 1 ? noun[0] : noun[1]}
+        </ThemedText>
+        {onClear ? (
+          <Pressable onPress={onClear} hitSlop={8}>
+            <ThemedText type="small" style={{ color: Accent }}>
+              Clear all
+            </ThemedText>
+          </Pressable>
+        ) : null}
+        <SingleSelect label="Sort" value={sort} options={sorts} onChange={onSort} align="right" />
+      </View>
     </View>
   );
 }
@@ -271,18 +294,16 @@ export function ShowMore({ shown, total, noun, onPress }: { shown: number; total
 }
 
 const styles = StyleSheet.create({
-  panel: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.three, zIndex: 5 },
-  panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two, zIndex: 3 },
-  panelLeft: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
-  filtersButton: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
-  sortBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, zIndex: 3 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, borderTopWidth: 1, paddingTop: Spacing.three, zIndex: 2 },
-  field: { gap: 4 },
-  fieldLabel: { fontSize: 12, fontWeight: '600' },
-  select: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  filterBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, zIndex: 5 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, flexShrink: 1, zIndex: 3 },
+  barEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginLeft: 'auto', zIndex: 2 },
+  drop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 3, maxWidth: 240 },
   backdrop: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40, cursor: 'default' } as object,
-  menu: { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 60, minWidth: 160, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' } as object,
-  option: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, gap: 1 },
+  menu: { position: 'absolute', top: '100%', marginTop: 6, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 60, minWidth: 220, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' } as object,
+  check: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  box: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  tick: { color: '#ffffff', fontSize: 12, lineHeight: 14, fontWeight: '800' },
+  menuFoot: { borderTopWidth: 1, marginTop: Spacing.one, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.one },
   more: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   moreButton: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one, alignItems: 'baseline' },
