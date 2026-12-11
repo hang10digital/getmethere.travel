@@ -9,8 +9,19 @@ import { selectCurrentUser, selectFollows, useStore } from '@/lib/store';
 
 import { ThemedText } from './themed-text';
 
-/** Follow / Following, as a small outlined pill. Hidden on your own profile. */
-export function FollowButton({ userId, onError }: { userId: string; onError?: (message: string) => void }) {
+/**
+ * Follow / Following. `pill` is a small outlined pill; `quiet` is plain text ("+ Follow" in the accent
+ * colour, "Following ✓" in grey) for lists and cards. Hidden on your own profile.
+ */
+export function FollowButton({
+  userId,
+  onError,
+  variant = 'pill',
+}: {
+  userId: string;
+  onError?: (message: string) => void;
+  variant?: 'pill' | 'quiet';
+}) {
   const me = useStore(selectCurrentUser);
   const following = useStore(selectFollows(userId), userId);
   const theme = useTheme();
@@ -28,6 +39,22 @@ export function FollowButton({ userId, onError }: { userId: string; onError?: (m
       setBusy(false);
     }
   };
+
+  if (variant === 'quiet') {
+    return (
+      <Pressable
+        onPress={toggle}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel={following ? 'Unfollow' : 'Follow'}
+        hitSlop={8}
+        style={({ pressed }) => ({ opacity: busy || pressed ? 0.5 : 1, paddingVertical: 2 })}>
+        <ThemedText type="smallBold" style={{ color: following ? theme.textSecondary : Accent }}>
+          {following ? 'Following ✓' : '+ Follow'}
+        </ThemedText>
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
