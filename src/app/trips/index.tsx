@@ -1,8 +1,10 @@
-import { Redirect, router } from 'expo-router';
+import { Link, Redirect, router } from 'expo-router';
 
+import { MyTripsTabs } from '@/components/my-trips-tabs';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
-import { Button, Card, ErrorText, Row, Screen } from '@/components/ui';
+import { Button, Card, ErrorText, Screen } from '@/components/ui';
+import { Accent } from '@/constants/theme';
 import { canCreateTrip, planById } from '@/lib/plans';
 import { useLoad } from '@/hooks/use-load';
 import { loadLikedTrips, loadMyTrips } from '@/lib/api';
@@ -26,10 +28,7 @@ export default function MyTripsScreen() {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <ThemedText type="subtitle">My trips</ThemedText>
-        <Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : '/pricing')} />
-      </Row>
+      <MyTripsTabs active="trips" right={<Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : '/pricing')} />} />
       {plan.tripLimit !== null && (
         <ThemedText type="small" themeColor="textSecondary">
           {owned} of {plan.tripLimit} free trips used. {!canCreate && 'Upgrade to plan more trips.'}
@@ -66,7 +65,12 @@ export default function MyTripsScreen() {
             Liked
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Trips you&apos;ve hearted from other travellers, so you can find them again.
+            Trips you&apos;ve hearted from other travellers.{' '}
+            <Link href="/saved">
+              <ThemedText type="small" style={{ color: Accent }}>
+                Hotels, places and lounges you&apos;ve hearted are in Saved →
+              </ThemedText>
+            </Link>
           </ThemedText>
           <TripGrid>
             {liked.map((t) => (

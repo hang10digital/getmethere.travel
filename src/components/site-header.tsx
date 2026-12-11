@@ -37,7 +37,7 @@ export function SiteHeader() {
         </Link>
         <View style={styles.links}>
           {LINKS.filter((l) => user || !l.signedIn).map((l) => {
-            const active = l.href === '/' ? pathname === '/' || pathname.startsWith('/places') || EXPLORE_PATHS.some((p) => pathname.startsWith(p)) : pathname.startsWith(l.href);
+            const active = l.href === '/' ? pathname === '/' || pathname.startsWith('/places') || EXPLORE_PATHS.some((p) => pathname.startsWith(p)) : pathname.startsWith(l.href) || (l.href === '/trips' && pathname.startsWith('/saved'));
             return (
               <Link key={l.href} href={l.href} asChild>
                 <Pressable>

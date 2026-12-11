@@ -8,6 +8,7 @@ import { Screen } from '@/components/ui';
 import { Accent } from '@/constants/theme';
 import { daysBetween, formatDay } from '@/lib/dates';
 import { hotelDealItems, hotelStatus, isDream, money, monthOf, percentOff, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
+import { placeKeyOf } from '@/lib/discover';
 import { MONTH_ORDER } from '@/lib/explore';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { hotelProgramOf, programById, type Wallet } from '@/lib/wallet';
@@ -130,6 +131,7 @@ function HotelDealCard({ deal: d, wallet, dream }: { deal: HotelDeal; wallet: Wa
       }
       tripTitle={`${d.city} trip`}
       items={hotelDealItems(d)}
+      heart={{ kind: 'place', key: placeKeyOf(d.name, d.city), name: d.name, category: 'stay', subtype: 'hotel', location: d.city }}
     />
   );
 }

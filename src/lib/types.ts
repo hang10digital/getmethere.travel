@@ -65,6 +65,8 @@ export type ItemDetails = {
    * Google lets apps keep place ids; everything else (hours, phone, photos) is fetched live.
    */
   googlePlaceId?: string;
+  /** The airport lounge this item is (src/lib/lounges.ts id), when it was added from a lounge page. */
+  loungeId?: string;
 };
 
 export type ItineraryItem = {

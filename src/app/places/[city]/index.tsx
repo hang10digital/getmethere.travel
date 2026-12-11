@@ -177,7 +177,7 @@ function EventCard({ event, location }: { event: CityEvent; location: string }) 
       </View>
       <ThemedText type="small">{event.blurb}</ThemedText>
       <SaveToTrip
-        label="+ Save idea"
+        label="+ Add to trip"
         tip={`${event.when}. Check this year's dates.`}
         place={{ title: event.title, category: event.category, subtype: event.subtype, location }}
       />

@@ -70,7 +70,7 @@ export default function SampleDayScreen() {
           by {who}
         </ThemedText>
         <SaveToTrip
-          label="+ Save this day to my trip"
+          label="+ Add this day to a trip"
           places={day.items.map((i) => ({
             title: i.title,
             category: i.category,
