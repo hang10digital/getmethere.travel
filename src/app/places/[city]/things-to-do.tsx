@@ -2,28 +2,49 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { CityMissing, cityStyles, PlaceRow, SubpageHead, useCity } from '@/components/city-ui';
-import { FilterRow, Pill, SearchBox } from '@/components/explore-ui';
+import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
+import { FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
-import { filterPlaces, INTERESTS, PLACE_SORTS, placeMatches, type PlaceSort, type TimeOfDay } from '@/lib/discover';
+import { Grid, Screen } from '@/components/ui';
+import { Accent, Spacing } from '@/constants/theme';
+import { INTERESTS, placeMatches, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
+import { subtypeOf } from '@/lib/item-types';
 
 const TIMES: { value: TimeOfDay; label: string }[] = [
   { value: 'morning', label: 'Morning' },
   { value: 'afternoon', label: 'Afternoon' },
   { value: 'evening', label: 'Evening' },
 ];
+const SORTS: { value: PlaceSort; label: string }[] = [
+  { value: 'added', label: 'Most added' },
+  { value: 'time', label: 'Time of day' },
+  { value: 'az', label: 'A to Z' },
+];
+const TIME_ORDER: Record<string, number> = { morning: 0, afternoon: 1, evening: 2, 'full day': 3 };
 
-/** Every thing to do in a city, with search, interests, time of day and sorts. */
+/** Every thing to do in a city: search, one filter bar, and a dense photo grid. */
 export default function ThingsToDoScreen() {
   const params = useLocalSearchParams<{ interest?: string }>();
   const { city, loading, error } = useCity();
   const [query, setQuery] = useState('');
-  const [interest, setInterest] = useState<string | undefined>(params.interest);
-  const [time, setTime] = useState<TimeOfDay>();
-  const [tips, setTips] = useState(false);
+  const [interest, setInterest] = useState<string[]>(params.interest ? [params.interest] : []);
+  const [time, setTime] = useState<TimeOfDay[]>([]);
+  const [extras, setExtras] = useState<string[]>([]);
   const [sort, setSort] = useState<PlaceSort>('added');
+
+  const subtypes = INTERESTS.filter((i) => interest.includes(i.label)).flatMap((i) => i.subtypes);
+  const all = city?.places ?? [];
+  const places = all
+    .filter(
+      (p) =>
+        placeMatches(p, query) &&
+        (!subtypes.length || subtypes.includes(p.subtype)) &&
+        (!time.length || (p.timeOfDay && time.includes(p.timeOfDay))) &&
+        (!extras.includes('tips') || p.tips.length > 0) &&
+        (!extras.includes('popular') || p.trips.length > 1),
+    )
+    .sort(sorter(sort));
+  const { page, more, shown, total } = usePaging(places, `${query}|${interest}|${time}|${extras}|${sort}`, 24);
 
   if (!city) {
     return (
@@ -33,72 +54,67 @@ export default function ThingsToDoScreen() {
     );
   }
 
-  const interests = INTERESTS.filter((i) => city.places.some((p) => i.subtypes.includes(p.subtype)));
-  const times = TIMES.filter((t) => city.places.some((p) => p.timeOfDay === t.value));
-  const places = filterPlaces(city.places, interest, sort).filter(
-    (p) => placeMatches(p, query) && (!time || p.timeOfDay === time) && (!tips || p.tips.length > 0),
-  );
-  const filtered = !!(query || interest || time || tips);
+  const interests = INTERESTS.filter((i) => all.some((p) => i.subtypes.includes(p.subtype)));
+  const times = TIMES.filter((t) => all.some((p) => p.timeOfDay === t.value));
+  const filtered = !!(query || interest.length || time.length || extras.length);
+  const clear = () => {
+    setQuery('');
+    setInterest([]);
+    setTime([]);
+    setExtras([]);
+  };
 
   return (
     <Screen>
-      <SubpageHead
-        city={city}
-        title={`Things to do in ${city.name}`}
-        note={`${city.places.length} places travellers put in their trips, ranked by how many include them.`}
-      />
+      <SubpageHead city={city} title={`Things to do in ${city.name}`} note={`${all.length} places travellers put in their trips.`} />
 
-      <View style={{ gap: Spacing.three }}>
+      <View style={{ gap: Spacing.three, zIndex: 5 }}>
         <SearchBox value={query} onChange={setQuery} placeholder="Search names and tips" />
-        <FilterRow>
-          <Pill label="Everything" selected={!interest} onPress={() => setInterest(undefined)} />
-          {interests.map((i) => (
-            <Pill key={i.label} label={i.label} selected={interest === i.label} onPress={() => setInterest(interest === i.label ? undefined : i.label)} />
-          ))}
-        </FilterRow>
-        <FilterRow>
-          <Pill label="Any time" selected={!time} onPress={() => setTime(undefined)} />
-          {times.map((t) => (
-            <Pill key={t.value} label={t.label} selected={time === t.value} onPress={() => setTime(time === t.value ? undefined : t.value)} />
-          ))}
-          <Pill label="Has tips" selected={tips} onPress={() => setTips(!tips)} />
-        </FilterRow>
-        <View style={cityStyles.sorts}>
-          {PLACE_SORTS.map((o) => (
-            <Pressable key={o.value} onPress={() => setSort(o.value)} hitSlop={6}>
-              <ThemedText type="small" themeColor={sort === o.value ? 'text' : 'textSecondary'} style={sort === o.value ? { fontWeight: '600' } : undefined}>
-                {o.label}
-              </ThemedText>
-            </Pressable>
-          ))}
-          <ThemedText type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>
-            {places.length} {places.length === 1 ? 'place' : 'places'}
-          </ThemedText>
-        </View>
+        <FilterBar count={places.length} noun={['place', 'places']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+          <MultiSelect
+            label="Type"
+            values={interest}
+            options={interests.map((i) => ({ value: i.label, label: i.label, hint: `${all.filter((p) => i.subtypes.includes(p.subtype)).length} places` }))}
+            onChange={setInterest}
+          />
+          <MultiSelect label="Time of day" values={time} options={times} onChange={setTime} />
+          <MultiSelect
+            label="More"
+            values={extras}
+            options={[
+              { value: 'popular', label: 'In more than one trip' },
+              { value: 'tips', label: 'Has travellers’ tips' },
+            ]}
+            onChange={setExtras}
+          />
+        </FilterBar>
       </View>
 
       {places.length === 0 ? (
         <View style={{ gap: Spacing.two }}>
           <ThemedText themeColor="textSecondary">Nothing like that in {city.name} trips yet.</ThemedText>
-          {filtered && (
-            <Pressable
-              onPress={() => {
-                setQuery('');
-                setInterest(undefined);
-                setTime(undefined);
-                setTips(false);
-              }}>
-              <ThemedText type="smallBold">Clear filters</ThemedText>
-            </Pressable>
-          )}
+          <Pressable onPress={clear}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              Clear filters
+            </ThemedText>
+          </Pressable>
         </View>
       ) : (
-        <View style={{ gap: Spacing.three }}>
-          {places.map((p) => (
-            <PlaceRow key={p.key} place={p} />
-          ))}
-        </View>
+        <>
+          <Grid minWidth={220} max={4} rowGap={Spacing.four}>
+            {page.map((p) => (
+              <ThingCard key={p.key} place={p} kicker={subtypeOf(p.category, p.subtype).label} />
+            ))}
+          </Grid>
+          <ShowMore shown={shown} total={total} noun="places" onPress={more} />
+        </>
       )}
     </Screen>
   );
+}
+
+function sorter(sort: PlaceSort) {
+  if (sort === 'az') return (a: Place, b: Place) => a.title.localeCompare(b.title);
+  if (sort === 'time') return (a: Place, b: Place) => (TIME_ORDER[a.timeOfDay ?? ''] ?? 4) - (TIME_ORDER[b.timeOfDay ?? ''] ?? 4) || (a.usualTime ?? '').localeCompare(b.usualTime ?? '');
+  return () => 0; // buildCities already ranks by how many trips include them
 }

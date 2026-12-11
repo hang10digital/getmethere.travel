@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, thingsHref, useCity } from '@/components/city-ui';
+import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, staysHref, thingsHref, tripsHref, useCity } from '@/components/city-ui';
 import { FilterRow, Pill } from '@/components/explore-ui';
 import { CardGrid, Photo, PlaceCard } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
@@ -94,7 +94,10 @@ export default function CityScreen() {
       )}
 
       {city.stays.length > 0 && (
-        <CitySection title={`Where travellers stay in ${city.name}`} note="Hotels, hostels and campsites from their trips.">
+        <CitySection
+          title={`Where travellers stay in ${city.name}`}
+          note="Hotels, hostels and campsites from their trips."
+          more={{ href: staysHref(city), label: city.stays.length > PREVIEW ? `View all ${city.stays.length} on a map` : 'See them on a map' }}>
           <CardGrid>
             {city.stays.slice(0, PREVIEW).map((p) => (
               <PlaceCard key={p.key} place={p} />
@@ -109,7 +112,7 @@ export default function CityScreen() {
         <CitySection
           title="Sample days"
           note="Real days from travellers' itineraries. Open one to see it hour by hour."
-          more={city.days.length > city.sampleDays.length ? { href: daysHref(city), label: `View all ${city.days.length}` } : undefined}>
+          more={{ href: daysHref(city), label: city.days.length > city.sampleDays.length ? `View all ${city.days.length}` : 'Compare them' }}>
           <CardGrid>
             {city.sampleDays.map((d) => (
               <DayPreview key={d.id} day={d} />
@@ -118,9 +121,12 @@ export default function CityScreen() {
         </CitySection>
       )}
 
-      <CitySection title={`Trips through ${city.name}`} note="Copy any of them and make it yours.">
+      <CitySection
+        title={`Trips through ${city.name}`}
+        note="Copy any of them and make it yours."
+        more={city.trips.length > PREVIEW ? { href: tripsHref(city), label: `View all ${city.trips.length}` } : { href: tripsHref(city), label: 'Filter' }}>
         <TripGrid>
-          {city.trips.map((t) => (
+          {city.trips.slice(0, PREVIEW).map((t) => (
             <TripCard key={t.id} trip={t} />
           ))}
         </TripGrid>

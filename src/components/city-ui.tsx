@@ -1,14 +1,19 @@
 import { Image } from 'expo-image';
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useCities } from '@/hooks/use-cities';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
-import { gettingThere, timeLabel, typicalDay, type City, type Place, type SampleDay } from '@/lib/discover';
+import { hasAlternatives, planDay, type PlannedSlot } from '@/lib/day-planner';
+import { gettingThere, timeLabel, type City, type Place, type SampleDay } from '@/lib/discover';
+import type { LatLng } from '@/lib/geocode';
+import { usePlaceCoords } from '@/lib/place-coords';
+import { formatShortDistance, formatTime, usePrefsVersion } from '@/lib/prefs';
 import { subtypeOf } from '@/lib/item-types';
-import { selectUser, useStore } from '@/lib/store';
+import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
 
@@ -29,6 +34,8 @@ export function useCity() {
 export const thingsHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}/things-to-do` as const;
 export const dayTripsHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}/day-trips` as const;
 export const daysHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}/days` as const;
+export const staysHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}/stays` as const;
+export const tripsHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}/trips` as const;
 export const dayHref = (d: SampleDay) => `/places/${encodeURIComponent(d.cityKey)}/days/${encodeURIComponent(d.id)}` as const;
 
 export function CityMissing({ loading, error }: { loading: boolean; error: string | null }) {
@@ -103,10 +110,9 @@ export function CitySection({
   );
 }
 
-/** "How people plan it": a few numbers, then a typical day made of the most popular thing at each time. */
+/** "How people plan it": a few numbers, then a typical day the reader can reshuffle. */
 export function HowPeoplePlan({ city, stats }: { city: City; stats: { icon: string; value: string; label: string }[] }) {
   const theme = useTheme();
-  const slots = typicalDay(city);
   return (
     <View style={{ gap: Spacing.four }}>
       {stats.length > 0 && (
@@ -124,30 +130,111 @@ export function HowPeoplePlan({ city, stats }: { city: City; stats: { icon: stri
           ))}
         </View>
       )}
-      {slots.length > 0 && (
-        <View style={{ gap: Spacing.two }}>
-          <ThemedText type="smallBold">A typical day, from the most added things to do</ThemedText>
-          <View style={styles.slots}>
-            {slots.map((s) => (
-              <Link key={s.when} href={placeHref(s.place)} asChild>
-                <Pressable style={styles.slot}>
-                  <PlacePhoto place={s.place} id={s.place.key} height={120} />
-                  <View style={styles.slotText}>
-                    <ThemedText style={styles.slotWhen}>{s.when}</ThemedText>
-                    <ThemedText style={styles.slotTitle} numberOfLines={2}>
-                      {s.place.title}
-                    </ThemedText>
-                  </View>
-                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                    {s.place.trips.length} of {city.trips.length} trips
-                  </ThemedText>
-                </Pressable>
-              </Link>
-            ))}
-          </View>
-        </View>
-      )}
+      <TypicalDay city={city} />
     </View>
+  );
+}
+
+/**
+ * A typical day: morning, afternoon, evening and a day out, picked to suit the time of day, to sit near
+ * each other, and to match the reader's travel styles. "New ideas" draws another batch.
+ */
+export function TypicalDay({ city }: { city: City }) {
+  const theme = useTheme();
+  usePrefsVersion();
+  const user = useStore(selectCurrentUser);
+  const styles_ = user?.travelStyles ?? NO_STYLES;
+  const [batch, setBatch] = useState<{ seed: number; avoid: string[] }>({ seed: 0, avoid: [] });
+  // Look up where the most likely picks are, so later batches can keep the day in one part of town.
+  const candidates = useMemo(() => city.places.slice(0, 14).map((p) => ({ key: p.key, name: p.title, town: p.location })), [city]);
+  const found = usePlaceCoords(candidates);
+  // Only use coordinates known when this batch was drawn, so the cards don't reshuffle as lookups land.
+  const known = () => {
+    const out: Record<string, LatLng | null> = {};
+    for (const [k, v] of Object.entries(found)) if (v !== undefined) out[k] = v?.at ?? null;
+    return out;
+  };
+  const [where, setWhere] = useState<Record<string, LatLng | null>>(known);
+  const slots = useMemo(
+    () => planDay(city, { styles: styles_, seed: batch.seed, avoid: batch.avoid, where }),
+    [city, styles_, batch, where],
+  );
+  if (!slots.length) return null;
+  const refresh = () => {
+    setWhere(known());
+    setBatch((b) => ({ seed: b.seed + 1, avoid: slots.map((s) => s.place.key) }));
+  };
+  const note = styles_.length
+    ? `Picked for you: ${styles_.slice(0, 3).join(', ')}${styles_.length > 3 ? ' and more' : ''}`
+    : 'What travellers do here, at the time they do it';
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <View style={styles.dayHead}>
+        <View style={{ flexShrink: 1 }}>
+          <ThemedText type="smallBold">A typical day</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {note}
+            {!styles_.length && user ? (
+              <>
+                {' · '}
+                <Link href="/profile/edit">
+                  <ThemedText type="small" style={{ color: Accent }}>
+                    Add your travel styles
+                  </ThemedText>
+                </Link>
+              </>
+            ) : null}
+          </ThemedText>
+        </View>
+        {hasAlternatives(city) && (
+          <Pressable
+            onPress={refresh}
+            accessibilityRole="button"
+            accessibilityLabel="Show a different day"
+            style={({ pressed }) => [styles.refresh, { borderColor: theme.backgroundSelected }, pressed && { opacity: 0.6 }]}>
+            <ThemedText type="small" style={{ fontWeight: '600' }}>
+              ↻ New ideas
+            </ThemedText>
+          </Pressable>
+        )}
+      </View>
+      <View style={styles.slots}>
+        {slots.map((s) => (
+          <DaySlotCard key={s.when} slot={s} city={city} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const NO_STYLES: string[] = [];
+
+function DaySlotCard({ slot: s, city }: { slot: PlannedSlot; city: City }) {
+  const when = s.when === 'Day out' ? 'Day out' : `${s.when} · ${formatTime(s.time)}`;
+  const reason = s.km !== undefined && s.km < 3 ? (s.km < 1 ? 'A short walk from the last stop' : `${formatShortDistance(s.km)} from the last stop`) : s.why[0];
+  return (
+    <Link href={placeHref(s.place)} asChild>
+      <Pressable style={styles.slot}>
+        <View>
+          <PlacePhoto place={s.place} id={s.place.key} height={130} />
+          <View style={styles.slotText}>
+            <ThemedText style={styles.slotWhen}>{when}</ThemedText>
+            <ThemedText style={styles.slotTitle} numberOfLines={2}>
+              {s.place.title}
+            </ThemedText>
+          </View>
+          <HeartButton thing={placeHeart(s.place)} />
+        </View>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {[s.place.dayTrip ? s.place.location : null, `In ${s.place.trips.length} of ${city.trips.length} trips`].filter(Boolean).join(' · ')}
+        </ThemedText>
+        {reason ? (
+          <ThemedText type="small" style={{ color: Accent }} numberOfLines={1}>
+            {reason}
+          </ThemedText>
+        ) : null}
+      </Pressable>
+    </Link>
   );
 }
 
@@ -196,6 +283,48 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
         ) : null}
         <SaveToTrip place={place} tip={tip?.text} />
       </View>
+    </View>
+  );
+}
+
+/**
+ * A compact card for the "View all" grids: photo with the name over it and a heart, one line of numbers,
+ * the best tip, and Add to trip. `kicker` sits above the name (e.g. "Museum"), `extra` under the numbers.
+ */
+export function ThingCard({ place, kicker, meta, extra, highlight, onHover }: { place: Place; kicker?: string; meta?: string; extra?: React.ReactNode; highlight?: boolean; onHover?: (on: boolean) => void }) {
+  const numbers = usePlaceMeta(place);
+  const tip = place.tips[0];
+  const line = meta ?? [...numbers, timeLabel(place.timeOfDay)].filter(Boolean).join(' · ');
+  return (
+    <View
+      style={[styles.thing, highlight && { transform: [{ translateY: -2 }] }]}
+      {...({ onMouseEnter: () => onHover?.(true), onMouseLeave: () => onHover?.(false) } as object)}>
+      <Link href={placeHref(place)} asChild>
+        <Pressable>
+          <View style={highlight ? { borderRadius: 18, boxShadow: `0 0 0 3px ${Accent}` } as object : undefined}>
+            <PlacePhoto place={place} id={place.key} height={150} />
+          </View>
+          <View style={styles.thingText}>
+            {kicker ? <ThemedText style={styles.slotWhen}>{kicker}</ThemedText> : null}
+            <ThemedText style={styles.thingTitle} numberOfLines={2}>
+              {place.title}
+            </ThemedText>
+          </View>
+          <HeartButton thing={placeHeart(place)} />
+        </Pressable>
+      </Link>
+      {line ? (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {line}
+        </ThemedText>
+      ) : null}
+      {extra}
+      {tip ? (
+        <ThemedText type="small" numberOfLines={2} style={{ fontStyle: 'italic' }}>
+          “{tip.text}”
+        </ThemedText>
+      ) : null}
+      <SaveToTrip place={place} tip={tip?.text} />
     </View>
   );
 }
@@ -258,8 +387,13 @@ const styles = StyleSheet.create({
   statIcon: { fontSize: 22, lineHeight: 28 },
   statValue: { fontSize: 20, lineHeight: 26, fontWeight: '700' },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  slot: { flexGrow: 1, flexBasis: 160, gap: Spacing.one },
-  slotText: { position: 'absolute', left: 0, right: 0, top: 0, height: 120, justifyContent: 'flex-end', padding: Spacing.two + 2 },
+  slot: { flexGrow: 1, flexBasis: 150, maxWidth: '100%', gap: Spacing.one },
+  thing: { gap: 4 },
+  thingText: { position: 'absolute', left: 0, right: 0, top: 0, height: 150, justifyContent: 'flex-end', padding: Spacing.two + 4 },
+  thingTitle: { color: '#ffffff', fontSize: 16, lineHeight: 20, fontWeight: '700' },
+  dayHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.three },
+  refresh: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
+  slotText: { position: 'absolute', left: 0, right: 0, top: 0, height: 130, justifyContent: 'flex-end', padding: Spacing.two + 2 },
   slotWhen: { color: '#ffffff', fontSize: 12, lineHeight: 16, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, opacity: 0.9 },
   slotTitle: { color: '#ffffff', fontSize: 15, lineHeight: 19, fontWeight: '700' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, borderBottomWidth: 1, paddingBottom: Spacing.three },
