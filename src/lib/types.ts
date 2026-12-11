@@ -70,6 +70,11 @@ export type ItemDetails = {
    * Lets a big group plan different things on the same day.
    */
   who?: string[];
+  /**
+   * Where an item without a time sits in its day, as a hidden "HH:MM(.fraction)" sort key, set when
+   * someone moves it with the up/down arrows. Never shown; a real time always wins.
+   */
+  sortAt?: string;
   /** The airport lounge this item is (src/lib/lounges.ts id), when it was added from a lounge page. */
   loungeId?: string;
 };

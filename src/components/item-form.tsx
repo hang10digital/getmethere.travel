@@ -44,6 +44,7 @@ export type CostDraft = Omit<ItemCost, 'itemId' | 'tripId'> | null;
 export function ItemForm({
   initial,
   defaultDay,
+  defaultTime,
   onSave,
   onCancel,
   cost,
@@ -52,6 +53,8 @@ export function ItemForm({
 }: {
   initial?: ItineraryItem;
   defaultDay?: string | null;
+  /** For a new item: a starting time, e.g. after the day's last plan. */
+  defaultTime?: string;
   onSave: (item: NewItem, cost: CostDraft) => Promise<void>;
   onCancel?: () => void;
   /** The item's current price, if it has one. */
@@ -73,7 +76,7 @@ export function ItemForm({
   const [location, setLocation] = useState(d.location ?? '');
   const [googlePlaceId, setGooglePlaceId] = useState(d.googlePlaceId ?? '');
   const [day, setDay] = useState(initial?.day ?? defaultDay ?? '');
-  const [time, setTime] = useState(initial?.time ?? '');
+  const [time, setTime] = useState(initial?.time ?? defaultTime ?? '');
   const [endDay, setEndDay] = useState((firstLeg ? (firstLeg.endDay !== firstLeg.day ? firstLeg.endDay : '') : d.endDay) ?? '');
   const [endTime, setEndTime] = useState((firstLeg ? firstLeg.endTime : d.endTime) ?? '');
   const [flightNumber, setFlightNumber] = useState((firstLeg ? firstLeg.flightNumber : d.flightNumber) ?? '');
@@ -222,6 +225,8 @@ export function ItemForm({
           flightNumber: subtype === 'flight' ? clean(flightNumber.toUpperCase()) : undefined,
           endDay: category === 'travel' ? itemEndDay : endDay || undefined,
           endTime: category === 'travel' && multi ? last.endTime : endTime || undefined,
+          // A hand-placed spot in the day survives edits until a real time is given.
+          sortAt: time ? undefined : d.sortAt,
           confirmation: clean(confirmation),
           notes: clean(notes),
           photoUrl: photoUrl || undefined,
