@@ -85,3 +85,6 @@ export async function geocode(name: string): Promise<LatLng | null> {
   }
   return null;
 }
+
+/** Built-in coordinates for a busy airport, without any network call. */
+export const airportLatLng = (code: string | undefined): LatLng | null => (code ? (AIRPORTS[code.toUpperCase()] ?? null) : null);

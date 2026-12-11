@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { toggleLike } from '@/lib/api';
 import { selectCurrentUser, selectLiked, useStore } from '@/lib/store';
 import type { Trip, User } from '@/lib/types';
@@ -12,10 +13,21 @@ import { FollowButton } from './follow-button';
 import { ThemedText } from './themed-text';
 
 /**
- * Shown on someone else's trip: who made it (tap through to their profile, or follow them), and quiet
- * heart to keep the trip: hearting also saves it to My trips → Liked. Copying lives on the cover.
+ * Shown on someone else's trip: who made it (tap through to their profile, or follow them), then the
+ * trip's two quiet actions side by side: heart it (also saves it to My trips → Liked) and copy it.
  */
-export function TripAuthorBar({ trip, owner, onError }: { trip: Trip; owner: User | null; onError: (message: string) => void }) {
+export function TripAuthorBar({
+  trip,
+  owner,
+  onError,
+  onCopy,
+}: {
+  trip: Trip;
+  owner: User | null;
+  onError: (message: string) => void;
+  onCopy?: () => void;
+}) {
+  const theme = useTheme();
   const me = useStore(selectCurrentUser);
   const liked = useStore(selectLiked(trip.id), trip.id);
   const [busy, setBusy] = useState(false);
@@ -41,15 +53,15 @@ export function TripAuthorBar({ trip, owner, onError }: { trip: Trip; owner: Use
             accessibilityRole="link"
             accessibilityLabel={`${owner.name}'s profile`}
             style={styles.author}>
-            <Avatar user={owner} size={32} />
-            <View>
-              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11, lineHeight: 14 }}>
-                Trip by
-              </ThemedText>
-              <ThemedText type="smallBold">{owner.name}</ThemedText>
-            </View>
+            <Avatar user={owner} size={28} />
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+              by <ThemedText type="smallBold">{owner.name}</ThemedText>
+            </ThemedText>
           </Pressable>
-          <FollowButton userId={owner.id} onError={onError} />
+          <ThemedText type="small" themeColor="textSecondary">
+            ·
+          </ThemedText>
+          <FollowButton userId={owner.id} onError={onError} variant="text" />
         </View>
       ) : (
         <View />
@@ -59,20 +71,34 @@ export function TripAuthorBar({ trip, owner, onError }: { trip: Trip; owner: Use
           onPress={signedIn(() => toggleLike(trip.id))}
           disabled={busy}
           hitSlop={8}
+          style={({ pressed }) => [styles.action, pressed && { backgroundColor: theme.backgroundElement }]}
           accessibilityRole="button"
           accessibilityState={{ selected: liked }}
           accessibilityLabel={liked ? 'Unlike this trip and remove it from My trips' : 'Like this trip and save it to My trips'}>
-          <ThemedText type="smallBold" style={{ color: liked ? Accent : undefined }} themeColor={liked ? undefined : 'textSecondary'}>
+          <ThemedText type="small" style={{ color: liked ? Accent : theme.text, fontWeight: '600' }}>
             {liked ? '♥' : '♡'} {trip.likes}
           </ThemedText>
         </Pressable>
+        {onCopy ? (
+          <Pressable
+            onPress={onCopy}
+            hitSlop={8}
+            style={({ pressed }) => [styles.action, pressed && { backgroundColor: theme.backgroundElement }]}
+            accessibilityRole="button"
+            accessibilityLabel="Copy this trip to my trips">
+            <ThemedText type="small" style={{ fontWeight: '600' }}>
+              ⧉ Copy
+            </ThemedText>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.three },
-  author: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  author: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  action: { borderRadius: 8, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
 });
