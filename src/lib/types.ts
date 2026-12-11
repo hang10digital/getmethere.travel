@@ -65,6 +65,11 @@ export type ItemDetails = {
    * Google lets apps keep place ids; everything else (hours, phone, photos) is fetched live.
    */
   googlePlaceId?: string;
+  /**
+   * Group trips: who's doing this (user ids), when only part of the group is. Missing or empty = everyone.
+   * Lets a big group plan different things on the same day.
+   */
+  who?: string[];
   /** The airport lounge this item is (src/lib/lounges.ts id), when it was added from a lounge page. */
   loungeId?: string;
 };
@@ -81,6 +86,13 @@ export type ItineraryItem = {
   createdBy: string;
 };
 
+/** What someone on a trip can do: planners edit it, viewers only see it (and the who's going list). */
+export type TripRole = 'planner' | 'viewer';
+/** Whether someone added to a trip is coming. People added by someone else start as invited. */
+export type Rsvp = 'invited' | 'going' | 'maybe' | 'no';
+/** Someone on a trip other than its owner. */
+export type TripMember = { userId: string; role: TripRole; rsvp: Rsvp; invitedBy?: string };
+
 /** Dates and places aren't entered on the trip: they come from its itinerary items. */
 export type Trip = {
   id: string;
@@ -89,7 +101,11 @@ export type Trip = {
   coverEmoji: string;
   coverUrl?: string;
   visibility: Visibility;
-  memberIds: string[]; // co-planners, not including owner
+  memberIds: string[]; // everyone on the trip (planners and viewers), not including owner
+  /** Each member's role and RSVP. Missing (older data) means everyone in memberIds plans and is going. */
+  members?: TripMember[];
+  /** The main place the trip goes, picked when it was made ("Portugal"). Optional: items still say where it goes. */
+  destination?: string;
   copiedFromId?: string;
   startDate: string | null; // earliest item day, kept up to date by the backend
   endDate: string | null; // latest item day (or check-out / arrival)

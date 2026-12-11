@@ -1,0 +1,101 @@
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Avatar } from '@/components/avatar';
+import { ThemedText } from '@/components/themed-text';
+import { TripCover } from '@/components/trip-cover';
+import { Button, ErrorText, Row, Screen } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { useLoad } from '@/hooks/use-load';
+import { acceptFriendInvite, previewFriendInvite, type FriendInvitePreview } from '@/lib/api';
+import { friendStatus, selectAuthReady, selectCurrentUser, selectFriendships, useStore } from '@/lib/store';
+
+/**
+ * Where an emailed invite (or someone's personal invite link) lands: who invited you and to which trip.
+ * Accepting makes you travel friends and, for a trip invite, puts you on the trip.
+ */
+export default function InviteScreen() {
+  const { code } = useLocalSearchParams<{ code: string }>();
+  const user = useStore(selectCurrentUser);
+  const authReady = useStore(selectAuthReady);
+  const friendships = useStore(selectFriendships);
+  const [preview, setPreview] = useState<FriendInvitePreview | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useLoad(async () => setPreview(await previewFriendInvite(code)), `${code}:${authReady}`);
+
+  if (preview === undefined || !authReady) return null;
+  if (!preview) {
+    return (
+      <Screen>
+        <ThemedText type="subtitle">This invite has expired</ThemedText>
+        <ThemedText themeColor="textSecondary">Ask whoever sent it for a new one.</ThemedText>
+      </Screen>
+    );
+  }
+  if (user && user.id === preview.inviterId) return <Redirect href={preview.tripId ? `/trips/${preview.tripId}` : '/friends'} />;
+
+  const here = `/invite/${code}`;
+  const first = preview.inviterName.split(' ')[0];
+  const already = user ? friendStatus(friendships, user.id, preview.inviterId) === 'friends' : false;
+  const accept = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const tripId = await acceptFriendInvite(code);
+      router.replace(tripId ? `/trips/${tripId}` : '/friends');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const inviter = { id: preview.inviterId, name: preview.inviterName, avatarUrl: preview.inviterAvatar };
+  return (
+    <Screen>
+      <View style={styles.who}>
+        <Avatar user={inviter} size={56} />
+        <View style={{ flex: 1 }}>
+          <ThemedText type="smallBold" style={{ fontSize: 18 }}>
+            {preview.tripId ? `${first} invited you on a trip` : `${first} wants to be travel friends`}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {preview.tripId
+              ? 'Join to see the plan, add ideas, and say if you’re coming.'
+              : 'Travel friends can add each other to trips and plan together.'}
+          </ThemedText>
+        </View>
+      </View>
+      {preview.tripId ? (
+        <TripCover trip={{ id: preview.tripId, coverUrl: preview.coverUrl, coverEmoji: preview.coverEmoji ?? '✈️' }} height={300}>
+          <View style={styles.overlay}>
+            <ThemedText style={styles.title}>{preview.tripTitle}</ThemedText>
+          </View>
+        </TripCover>
+      ) : null}
+      {user ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button
+            label={busy ? 'Joining...' : preview.tripId ? 'Join the trip' : already ? 'Open travel friends' : `Be travel friends with ${first}`}
+            disabled={busy}
+            onPress={already && !preview.tripId ? () => router.replace('/friends') : accept}
+          />
+        </View>
+      ) : (
+        <Row>
+          <Button label="Create an account" onPress={() => router.push(`/sign-in?create=1&next=${encodeURIComponent(here)}`)} />
+          <Button label="I have an account" variant="secondary" onPress={() => router.push(`/sign-in?next=${encodeURIComponent(here)}`)} />
+        </Row>
+      )}
+      <ErrorText message={error} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  who: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four },
+  title: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontWeight: '800' },
+});

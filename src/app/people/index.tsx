@@ -9,13 +9,13 @@ import { FollowButton } from '@/components/follow-button';
 import { PersonRow } from '@/components/person-row';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
-import { coverGradient, Spacing } from '@/constants/theme';
+import { Accent, coverGradient, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadAllFollows, loadAllPeople, loadPublicTrips } from '@/lib/api';
 import { homeOf } from '@/lib/home';
 import { personMatches, sharedDreams, sharedStyles, travelStats } from '@/lib/profile';
-import { selectCurrentUser, selectFollowEdges, selectFollowingIds, selectPublicTrips, useStore, type State } from '@/lib/store';
+import { friendLists, selectCurrentUser, selectFriendships, selectFollowEdges, selectFollowingIds, selectPublicTrips, useStore, type State } from '@/lib/store';
 import type { Trip, User } from '@/lib/types';
 
 const selectUsers = (s: State) => s.users;
@@ -185,9 +185,23 @@ export default function PeopleScreen() {
 
 function Header({ query, setQuery }: { query: string; setQuery: (q: string) => void }) {
   const theme = useTheme();
+  const me = useStore(selectCurrentUser);
+  const friendships = useStore(selectFriendships);
+  const { friends, incoming } = friendLists(friendships, me?.id ?? null);
   return (
     <View style={{ gap: Spacing.three }}>
-      <ThemedText type="subtitle">Find travellers</ThemedText>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.three, flexWrap: 'wrap' }}>
+        <ThemedText type="subtitle">Find travellers</ThemedText>
+        {me ? (
+          <Link href="/friends">
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              {incoming.length
+                ? `${incoming.length} travel friend ${incoming.length === 1 ? 'request' : 'requests'} →`
+                : `Travel friends${friends.length ? ` (${friends.length})` : ''} →`}
+            </ThemedText>
+          </Link>
+        ) : null}
+      </View>
       <TextInput
         value={query}
         onChangeText={setQuery}

@@ -44,6 +44,7 @@ export default function AccountScreen() {
               </Pressable>
             </Link>
             <CardAction label="Cards & memberships" onPress={() => router.push('/wallet')} />
+            <CardAction label="Travel friends" onPress={() => router.push('/friends')} />
             <CardAction label="Find travellers" onPress={() => router.push('/people')} />
             <CardAction label="View as others see it" onPress={() => router.push(`/people/${user.id}`)} />
           </>

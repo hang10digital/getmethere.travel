@@ -13,6 +13,7 @@ import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon } from './item-icon';
+import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 import { formatTime } from '@/lib/prefs';
@@ -178,6 +179,7 @@ export function CompactRow({ item, onPress }: { item: ItineraryItem; onPress: ()
           </ThemedText>
         ) : null}
       </View>
+      <WhoFaces item={item} />
     </Pressable>
   );
 }
@@ -218,6 +220,7 @@ export function PlainTile({ item, onPress }: { item: ItineraryItem; onPress: () 
             {facts.join(' · ')}
           </ThemedText>
         ) : null}
+        <WhoFaces item={item} />
       </View>
       {!item.day ? (
         <ThemedText type="small" style={{ color: Accent, fontWeight: '700', fontSize: 12 }}>
@@ -280,6 +283,7 @@ function PhotoTileView({ item, photo, loading, onPress }: { item: ItineraryItem;
             {facts.join(' · ')}
           </ThemedText>
         ) : null}
+        <WhoFaces item={item} light />
       </View>
     </Pressable>
   );

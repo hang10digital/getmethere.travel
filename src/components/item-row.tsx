@@ -23,6 +23,7 @@ import { ItemAttachments } from './item-attachments';
 import { ItemIcon } from './item-icon';
 import { hasPlacePage, itemPlaceHref } from './place-card';
 
+import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { formatTime } from '@/lib/prefs';
 
@@ -149,6 +150,7 @@ export function ItemRow({
               🕘 {time}
             </ThemedText>
           ) : null}
+          <WhoFaces item={item} />
           <View style={styles.tags}>
             {!item.day && <Tag label="Idea" />}
             {cost ? <Tag label={costLabel(cost)} quiet /> : null}

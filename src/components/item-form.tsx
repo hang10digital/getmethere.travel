@@ -11,7 +11,7 @@ import { lookupFlight } from '@/lib/flights';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { CATEGORIES, categoryOf, subtypeOf } from '@/lib/item-types';
 import type { NewItem } from '@/lib/store';
-import type { Category, FlightLeg, ItineraryItem } from '@/lib/types';
+import type { Category, FlightLeg, ItineraryItem, User } from '@/lib/types';
 
 import { DateField } from './date-field';
 import { getPrefs } from '@/lib/prefs';
@@ -48,6 +48,7 @@ export function ItemForm({
   onCancel,
   cost,
   defaultCurrency = getPrefs().currency,
+  group = [],
 }: {
   initial?: ItineraryItem;
   defaultDay?: string | null;
@@ -57,6 +58,8 @@ export function ItemForm({
   cost?: ItemCost;
   /** Currency for a new price: usually the trip's. */
   defaultCurrency?: string;
+  /** Everyone on a group trip, to say who's doing this when only some of them are. */
+  group?: User[];
 }) {
   const theme = useTheme();
   const [category, setCategory] = useState<Category | null>(initial?.category ?? null);
@@ -81,6 +84,7 @@ export function ItemForm({
   const [perPerson, setPerPerson] = useState(cost?.perPerson ?? false);
   const [confirmation, setConfirmation] = useState(d.confirmation ?? '');
   const [notes, setNotes] = useState(d.notes ?? '');
+  const [who, setWho] = useState<string[]>(d.who ?? []);
   const [photoUrl, setPhotoUrl] = useState(d.photoUrl ?? '');
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -222,6 +226,7 @@ export function ItemForm({
           notes: clean(notes),
           photoUrl: photoUrl || undefined,
           googlePlaceId: (category === 'stay' || category === 'activity') && googlePlaceId ? googlePlaceId : undefined,
+          who: who.length && group.length > 1 && who.length < group.length ? who : undefined,
         },
       }, amount === null ? null : { amount, currency: cur, perPerson });
       if (!initial) {
@@ -432,6 +437,23 @@ export function ItemForm({
             )}
             <Field label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Anything to remember" />
           </Row>
+
+          {group.length > 1 ? (
+            <View style={{ gap: Spacing.one }}>
+              <ThemedText type="smallBold">Who&apos;s doing this</ThemedText>
+              <Row>
+                <Chip label="Everyone" selected={!who.length} onPress={() => setWho([])} />
+                {group.map((p) => (
+                  <Chip
+                    key={p.id}
+                    label={p.name.split(' ')[0]}
+                    selected={who.includes(p.id)}
+                    onPress={() => setWho(who.includes(p.id) ? who.filter((x) => x !== p.id) : [...who, p.id])}
+                  />
+                ))}
+              </Row>
+            </View>
+          ) : null}
 
           <Row style={{ alignItems: 'flex-end' }}>
             <Field

@@ -11,7 +11,7 @@ import type { NewItem } from './store';
 import { thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
-import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
+import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Rsvp, Trip, TripRole, User, Visibility } from './types';
 
 export { PlanLimitError } from './store';
 
@@ -50,7 +50,8 @@ type TripRow = {
   created_at: string;
   /** Set by admins (admin.sql); undefined until that has been run. */
   featured_at?: string | null;
-  trip_members?: { user_id: string }[];
+  trip_members?: { user_id: string; role?: TripRole; rsvp?: Rsvp; invited_by?: string | null }[];
+  destination?: string | null;
   owner?: ProfileRow | null;
 };
 type ItemRow = {
@@ -66,7 +67,8 @@ type ItemRow = {
 };
 const ITEM_SELECT = 'id, trip_id, category, subtype, day, sort_time, title, details, created_by';
 
-const TRIP_SELECT = `*, trip_members(user_id), owner:profiles!trips_owner_id_fkey(${PROFILE_BASIC})`;
+// trip_members(*): role and rsvp come with travel-friends.sql; before that only user_id exists.
+const TRIP_SELECT = `*, trip_members(*), owner:profiles!trips_owner_id_fkey(${PROFILE_BASIC})`;
 
 /** Fields missing from the row (not selected) stay undefined, so the cache keeps what it already had. */
 const toUser = (p: ProfileRow, email = ''): User => ({
@@ -103,6 +105,13 @@ const toTrip = (r: TripRow): Trip => ({
   coverUrl: r.cover_url ?? undefined,
   visibility: r.visibility,
   memberIds: (r.trip_members ?? []).map((m) => m.user_id),
+  members: (r.trip_members ?? []).map((m) => ({
+    userId: m.user_id,
+    role: m.role ?? 'planner',
+    rsvp: m.rsvp ?? 'going',
+    invitedBy: m.invited_by ?? undefined,
+  })),
+  destination: r.destination ?? undefined,
   copiedFromId: r.copied_from_id ?? undefined,
   likes: r.like_count,
   copies: r.copy_count,
@@ -168,6 +177,11 @@ export function startSession(): () => void {
     );
     void loadWallet().catch(() => undefined);
     void loadMyHearts(userId).catch(() => undefined);
+    // Invites sent to this email (before they had an account) connect them now; then load their friends.
+    void db()
+      .rpc('claim_email_invites')
+      .then(() => loadFriends())
+      .then(undefined, () => undefined);
   };
   supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null, data.session?.user.email ?? ''));
   const { data } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -682,7 +696,7 @@ export async function loadTrip(id: string): Promise<boolean> {
   return true;
 }
 
-export async function createTrip(input: { title: string; visibility: Visibility; coverEmoji?: string }): Promise<Trip> {
+export async function createTrip(input: store.NewTrip): Promise<Trip> {
   if (!supabase) return store.createTrip(input);
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) throw new Error('Sign in first.');
@@ -693,6 +707,8 @@ export async function createTrip(input: { title: string; visibility: Visibility;
       title: input.title.trim(),
       visibility: input.visibility,
       cover_emoji: input.coverEmoji ?? '✈️',
+      cover_url: input.coverUrl || null,
+      destination: input.destination?.trim() || null,
     })
     .select(TRIP_SELECT)
     .single<TripRow>();
@@ -886,6 +902,168 @@ export async function removeMember(tripId: string, userId: string) {
   const { error } = await db().from('trip_members').delete().eq('trip_id', tripId).eq('user_id', userId);
   fail(error);
   await loadTrip(tripId);
+}
+
+// ---------- Group trips: roles and RSVPs (travel-friends.sql) ----------
+
+/** Turns "function not found" into a pointer at the SQL file that adds it. */
+function failGroup(error: { message: string } | null) {
+  if (error && /function|schema cache|does not exist|column/i.test(error.message)) {
+    throw new Error('This needs a database update first: run travel-friends.sql in the Supabase SQL Editor.');
+  }
+  fail(error);
+}
+
+/** Adds people to a trip as invited (they answer Going, Maybe or Can't make it). */
+export async function addTripPeople(tripId: string, userIds: string[], role: TripRole = 'planner') {
+  if (!userIds.length) return;
+  if (!supabase) return store.addPeople(tripId, userIds, role);
+  const { error } = await db().rpc('add_trip_people', { trip: tripId, people: userIds, role });
+  if (error && /function|schema cache/i.test(error.message)) {
+    // Before travel-friends.sql: the owner can still add people directly, as co-planners.
+    const plain = await db().from('trip_members').upsert(userIds.map((user_id) => ({ trip_id: tripId, user_id })), { ignoreDuplicates: true });
+    fail(plain.error);
+  } else fail(error);
+  await loadTrip(tripId);
+}
+
+/** Your answer to a trip invite. */
+export async function setRsvp(tripId: string, rsvp: Exclude<Rsvp, 'invited'>) {
+  if (!supabase) return store.setRsvp(tripId, rsvp);
+  failGroup((await db().rpc('set_rsvp', { trip: tripId, rsvp })).error);
+  await loadTrip(tripId);
+}
+
+/** Owner only: make someone a planner (can add and edit) or a viewer (follows along). */
+export async function setMemberRole(tripId: string, userId: string, role: TripRole) {
+  if (!supabase) return store.setMemberRole(tripId, userId, role);
+  failGroup((await db().rpc('set_member_role', { trip: tripId, member: userId, role })).error);
+  await loadTrip(tripId);
+}
+
+export type EmailInviteResult = { email: string; status: 'existing' | 'invited'; code?: string };
+
+/**
+ * Invites someone by email, optionally to a trip. Someone with an account gets a travel friend request
+ * (and is added to the trip as invited) straight away. Someone without one gets a link to send them:
+ * when they sign up with that email they're connected automatically.
+ */
+export async function inviteByEmail(email: string, tripId?: string, role: TripRole = 'planner'): Promise<EmailInviteResult> {
+  const addr = email.trim().toLowerCase();
+  if (!supabase) return { email: addr, ...store.inviteByEmail(addr, tripId, role) };
+  const { data, error } = await db().rpc('invite_by_email', { email: addr, trip: tripId ?? null, role });
+  failGroup(error);
+  const r = data as { status: 'existing' | 'invited'; code?: string };
+  if (tripId) await loadTrip(tripId);
+  if (r.status === 'existing') await loadFriends();
+  return { email: addr, status: r.status, code: r.code };
+}
+
+// ---------- Travel friends (travel-friends.sql) ----------
+
+/** Your travel friends and requests, with those people's profiles. Empty until travel-friends.sql has run. */
+export async function loadFriends() {
+  if (!supabase) return;
+  const me = store.selectCurrentUser(storeSnapshot());
+  if (!me) return;
+  const { data, error } = await db().from('friendships').select('requester_id, addressee_id, status');
+  if (error) return;
+  const list = (data ?? []).map((r) => ({
+    from: r.requester_id as string,
+    to: r.addressee_id as string,
+    status: r.status as 'pending' | 'accepted',
+  }));
+  const ids = [...new Set(list.map((f) => (f.from === me.id ? f.to : f.from)))];
+  if (ids.length) store.cacheUsers((await fetchProfiles(ids)).map((r) => toUser(r)));
+  store.cacheFriendships(list);
+}
+
+/** Ask someone to be travel friends; if they already asked you, you're friends now. */
+export async function requestFriend(userId: string) {
+  if (!supabase) return void store.requestFriend(userId);
+  failGroup((await db().rpc('request_friend', { other: userId })).error);
+  await loadFriends();
+}
+
+export async function respondFriend(userId: string, accept: boolean) {
+  if (!supabase) return store.respondFriend(userId, accept);
+  failGroup((await db().rpc('respond_friend', { other: userId, accept })).error);
+  await loadFriends();
+}
+
+/** Unfriend, or cancel a request you sent. */
+export async function removeFriend(userId: string) {
+  const me = store.selectCurrentUser(storeSnapshot());
+  if (!me) throw new Error('Sign in first.');
+  if (!supabase) return store.removeFriend(userId);
+  const { error } = await db()
+    .from('friendships')
+    .delete()
+    .or(`and(requester_id.eq.${me.id},addressee_id.eq.${userId}),and(requester_id.eq.${userId},addressee_id.eq.${me.id})`);
+  fail(error);
+  await loadFriends();
+}
+
+/** Your personal "be my travel friend" link code. `reset` makes the old link stop working. */
+export async function friendLink(reset = false): Promise<string> {
+  if (!supabase) return store.friendLinkCode(reset);
+  const { data, error } = await db().rpc('friend_link', { reset });
+  failGroup(error);
+  return data as string;
+}
+
+export type FriendInvitePreview = {
+  inviterId: string;
+  inviterName: string;
+  inviterAvatar?: string;
+  tripId?: string;
+  tripTitle?: string;
+  coverUrl?: string;
+  coverEmoji?: string;
+};
+
+/** What the invite page shows: works for anyone holding the link, signed in or not. */
+export async function previewFriendInvite(code: string): Promise<FriendInvitePreview | null> {
+  if (!supabase) {
+    const inv = store.friendInviteFor(code);
+    if (!inv) return null;
+    const snap = storeSnapshot();
+    const who = store.selectUser(inv.from)(snap);
+    const trip = inv.tripId ? store.selectTrip(inv.tripId)(snap) : null;
+    return {
+      inviterId: inv.from,
+      inviterName: who?.name ?? 'Someone',
+      inviterAvatar: who?.avatarUrl,
+      tripId: trip?.id,
+      tripTitle: trip?.title,
+      coverUrl: trip?.coverUrl,
+      coverEmoji: trip?.coverEmoji,
+    };
+  }
+  const { data, error } = await db().rpc('preview_friend_invite', { code });
+  if (error) return null;
+  const row = (data as Record<string, string | null>[] | null)?.[0];
+  if (!row) return null;
+  return {
+    inviterId: row.inviter_id!,
+    inviterName: row.inviter_name ?? 'Someone',
+    inviterAvatar: row.inviter_avatar ?? undefined,
+    tripId: row.trip_id ?? undefined,
+    tripTitle: row.trip_title ?? undefined,
+    coverUrl: row.cover_url ?? undefined,
+    coverEmoji: row.cover_emoji ?? undefined,
+  };
+}
+
+/** Accepts an invite link: you and whoever sent it become travel friends (and you join their trip). */
+export async function acceptFriendInvite(code: string): Promise<string | null> {
+  if (!supabase) return store.acceptFriendInvite(code);
+  const { data, error } = await db().rpc('accept_friend_invite', { code });
+  failGroup(error);
+  await loadFriends();
+  const tripId = (data as string | null) ?? null;
+  if (tripId) await loadTrip(tripId);
+  return tripId;
 }
 
 // ---------- Itinerary ----------
