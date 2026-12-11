@@ -28,8 +28,9 @@ your browser; sign in with any email or pick a demo account, and "Reset demo dat
 
 - **Discover:** public trips ranked by likes and copies, with "Copy to my trips" and likes
 - **My trips:** trips you own or co-plan; the Free plan stops at 2 owned trips
-- **Trip page:** day-by-day itinerary with flights, hotels, transport and activities; invite co-planners by email;
-  set the trip to private, link-only or public; countdown to departure
+- **Trip page:** a trip starts with just a name. Add items in four categories (travel, stay, activity, other), each
+  with subtypes. Dates and places fill in from the items; anything without a date sits under Ideas. Invite
+  co-planners by email; set the trip to private, link-only or public; countdown to departure
 - **Flights:** "Look up" fills in sample flight details from the flight number (`src/lib/flights.ts`).
   Swap that function for a real flight data API later
 - **Pricing:** Free (2 trips), Traveller $19/yr, Explorer $39/yr, Planner $99/yr. No payments yet; choosing a plan

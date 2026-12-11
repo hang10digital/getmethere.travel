@@ -3,10 +3,10 @@
  * - Supabase mode: reads and writes the database, then updates the client cache in store.ts.
  * - Demo mode: delegates to the in-browser demo store.
  */
-import { itemTime } from './item-time';
 import * as store from './store';
 import { isSupabaseConfigured, supabase } from './supabase';
-import type { ItemDetails, ItineraryItem, PlanId, Trip, User, Visibility } from './types';
+import type { NewItem } from './store';
+import type { Category, ItemDetails, ItineraryItem, PlanId, Trip, User, Visibility } from './types';
 
 export { PlanLimitError } from './store';
 
@@ -19,9 +19,8 @@ type TripRow = {
   id: string;
   owner_id: string;
   title: string;
-  destination: string;
-  start_date: string;
-  end_date: string;
+  start_date: string | null;
+  end_date: string | null;
   cover_emoji: string;
   visibility: Visibility;
   copied_from_id: string | null;
@@ -31,7 +30,18 @@ type TripRow = {
   trip_members?: { user_id: string }[];
   owner?: ProfileRow | null;
 };
-type ItemRow = { id: string; trip_id: string; day: string; title: string; details: ItemDetails; created_by: string | null };
+type ItemRow = {
+  id: string;
+  trip_id: string;
+  category: Category;
+  subtype: string;
+  day: string | null;
+  sort_time: string | null; // HH:MM:SS
+  title: string;
+  details: ItemDetails;
+  created_by: string | null;
+};
+const ITEM_SELECT = 'id, trip_id, category, subtype, day, sort_time, title, details, created_by';
 
 const TRIP_SELECT = '*, trip_members(user_id), owner:profiles!trips_owner_id_fkey(id, name, home_city, plan)';
 
@@ -47,7 +57,6 @@ const toTrip = (r: TripRow): Trip => ({
   id: r.id,
   ownerId: r.owner_id,
   title: r.title,
-  destination: r.destination,
   startDate: r.start_date,
   endDate: r.end_date,
   coverEmoji: r.cover_emoji,
@@ -62,9 +71,12 @@ const toTrip = (r: TripRow): Trip => ({
 const toItem = (r: ItemRow): ItineraryItem => ({
   id: r.id,
   tripId: r.trip_id,
+  category: r.category,
+  subtype: r.subtype,
   day: r.day,
+  time: r.sort_time ? r.sort_time.slice(0, 5) : null,
   title: r.title,
-  details: r.details,
+  details: r.details ?? {},
   createdBy: r.created_by ?? '',
 });
 
@@ -183,7 +195,7 @@ export async function loadMyTrips() {
   const { data: memberRows } = await db().from('trip_members').select('trip_id').eq('user_id', user.id);
   const ids = (memberRows ?? []).map((m) => m.trip_id as string);
   const filter = ids.length ? `owner_id.eq.${user.id},id.in.(${ids.join(',')})` : `owner_id.eq.${user.id}`;
-  const { data, error } = await db().from('trips').select(TRIP_SELECT).or(filter).order('start_date');
+  const { data, error } = await db().from('trips').select(TRIP_SELECT).or(filter).order('created_at', { ascending: false });
   fail(error);
   cacheTripRows((data ?? []) as TripRow[]);
 }
@@ -196,7 +208,7 @@ export async function loadTrip(id: string): Promise<boolean> {
   cacheTripRows([data]);
   const memberIds = (data.trip_members ?? []).map((m) => m.user_id);
   const [{ data: items }, { data: people }] = await Promise.all([
-    db().from('itinerary_items').select('id, trip_id, day, title, details, created_by').eq('trip_id', id),
+    db().from('itinerary_items').select(ITEM_SELECT).eq('trip_id', id),
     memberIds.length
       ? db().from('profiles').select('id, name, home_city, plan').in('id', memberIds)
       : Promise.resolve({ data: [] as ProfileRow[] }),
@@ -206,14 +218,7 @@ export async function loadTrip(id: string): Promise<boolean> {
   return true;
 }
 
-export async function createTrip(input: {
-  title: string;
-  destination: string;
-  startDate: string;
-  endDate: string;
-  visibility: Visibility;
-  coverEmoji?: string;
-}): Promise<Trip> {
+export async function createTrip(input: { title: string; visibility: Visibility; coverEmoji?: string }): Promise<Trip> {
   if (!supabase) return store.createTrip(input);
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) throw new Error('Sign in first.');
@@ -222,9 +227,6 @@ export async function createTrip(input: {
     .insert({
       owner_id: user.id,
       title: input.title.trim(),
-      destination: input.destination.trim(),
-      start_date: input.startDate,
-      end_date: input.endDate,
       visibility: input.visibility,
       cover_emoji: input.coverEmoji ?? '✈️',
     })
@@ -235,17 +237,11 @@ export async function createTrip(input: {
   return toTrip(data!);
 }
 
-export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'destination' | 'visibility' | 'startDate' | 'endDate'>>) {
+export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji'>>) {
   if (!supabase) return store.updateTrip(id, patch);
   const { data, error } = await db()
     .from('trips')
-    .update({
-      title: patch.title,
-      destination: patch.destination,
-      visibility: patch.visibility,
-      start_date: patch.startDate,
-      end_date: patch.endDate,
-    })
+    .update({ title: patch.title, visibility: patch.visibility, cover_emoji: patch.coverEmoji })
     .eq('id', id)
     .select(TRIP_SELECT)
     .single<TripRow>();
@@ -304,32 +300,38 @@ export async function removeMember(tripId: string, userId: string) {
 
 // ---------- Itinerary ----------
 
-export async function addItem(tripId: string, day: string, title: string, details: ItemDetails) {
-  if (!supabase) return void store.addItem(tripId, day, title, details);
+const itemRow = (input: NewItem) => ({
+  category: input.category,
+  subtype: input.subtype,
+  title: input.title.trim(),
+  day: input.day,
+  sort_time: input.time,
+  details: input.details,
+});
+
+export async function addItem(tripId: string, input: NewItem) {
+  if (!supabase) return void store.addItem(tripId, input);
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) throw new Error('Sign in first.');
-  const draft = { id: '', tripId, day, title, details, createdBy: user.id };
-  const time = itemTime(draft);
   const { error } = await db()
     .from('itinerary_items')
-    .insert({
-      trip_id: tripId,
-      day,
-      kind: details.kind,
-      title: title.trim(),
-      details,
-      sort_time: time === '99:99' ? null : time,
-      created_by: user.id,
-    });
+    .insert({ ...itemRow(input), trip_id: tripId, created_by: user.id });
   fail(error);
   await loadTrip(tripId);
 }
 
-export async function deleteItem(id: string) {
+export async function updateItem(tripId: string, id: string, input: NewItem) {
+  if (!supabase) return store.updateItem(id, input);
+  const { error } = await db().from('itinerary_items').update(itemRow(input)).eq('id', id);
+  fail(error);
+  await loadTrip(tripId);
+}
+
+export async function deleteItem(tripId: string, id: string) {
   if (!supabase) return store.deleteItem(id);
   const { error } = await db().from('itinerary_items').delete().eq('id', id);
   fail(error);
-  store.uncacheItem(id);
+  await loadTrip(tripId); // refreshes the trip's dates too
 }
 
 // ---------- Helpers ----------

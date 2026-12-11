@@ -10,65 +10,44 @@ export type User = {
   plan: PlanId;
 };
 
-export type FlightDetails = {
-  kind: 'flight';
-  airline: string;
-  flightNumber: string;
-  from: string; // IATA code, e.g. LAX
-  to: string;
-  departAt: string; // ISO date-time, local to departure airport
-  arriveAt: string;
-  confirmation?: string;
-};
+export type Category = 'travel' | 'stay' | 'activity' | 'other';
 
-export type HotelDetails = {
-  kind: 'hotel';
-  name: string;
-  address?: string;
-  checkIn: string; // YYYY-MM-DD
-  checkOut: string;
+/** Optional fields; which ones apply depends on the category (see src/lib/item-types.ts). */
+export type ItemDetails = {
+  from?: string; // travel
+  to?: string; // travel
+  location?: string; // stay, activity, other
+  airline?: string; // flights
+  flightNumber?: string; // flights
+  endDay?: string; // YYYY-MM-DD: arrival day for travel, check-out for stays
+  endTime?: string; // HH:MM
   confirmation?: string;
-};
-
-export type TransportDetails = {
-  kind: 'transport';
-  mode: 'train' | 'bus' | 'car' | 'ferry' | 'transfer';
-  from: string;
-  to: string;
-  departAt: string;
-  arriveAt?: string;
-  confirmation?: string;
-};
-
-export type ActivityDetails = {
-  kind: 'activity';
-  place: string;
-  startsAt?: string; // HH:MM
   notes?: string;
 };
-
-export type ItemDetails = FlightDetails | HotelDetails | TransportDetails | ActivityDetails;
 
 export type ItineraryItem = {
   id: string;
   tripId: string;
-  day: string; // YYYY-MM-DD the item sits on
+  category: Category;
+  subtype: string; // e.g. flight, hotel, hike (see item-types.ts)
   title: string;
+  day: string | null; // YYYY-MM-DD; null = not scheduled yet
+  time: string | null; // HH:MM
   details: ItemDetails;
   createdBy: string;
 };
 
+/** Dates and places aren't entered on the trip: they come from its itinerary items. */
 export type Trip = {
   id: string;
   ownerId: string;
   title: string;
-  destination: string;
-  startDate: string; // YYYY-MM-DD
-  endDate: string;
   coverEmoji: string;
   visibility: Visibility;
   memberIds: string[]; // co-planners, not including owner
   copiedFromId?: string;
+  startDate: string | null; // earliest item day, kept up to date by the backend
+  endDate: string | null; // latest item day (or check-out / arrival)
   likes: number;
   copies: number;
   createdAt: string;

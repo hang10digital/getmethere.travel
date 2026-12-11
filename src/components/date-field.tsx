@@ -1,0 +1,24 @@
+import { Field } from './ui';
+
+/** Date (YYYY-MM-DD) or time (HH:MM) input. The web version uses the browser's own pickers. */
+export function DateField({
+  label,
+  value,
+  onChange,
+  mode = 'date',
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  mode?: 'date' | 'time';
+}) {
+  return (
+    <Field
+      label={label}
+      value={value}
+      onChangeText={onChange}
+      placeholder={mode === 'date' ? 'YYYY-MM-DD' : 'HH:MM'}
+      keyboardType="numbers-and-punctuation"
+    />
+  );
+}
