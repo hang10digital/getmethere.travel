@@ -1,0 +1,177 @@
+/**
+ * Flight and hotel deals for Explore.
+ *
+ * SAMPLE DATA: there is no fare or rate feed yet, so these are made-up but realistic deals, clearly
+ * labelled in the UI. To go live, replace SAMPLE_FLIGHT_DEALS with a fare API and keep the FlightDeal
+ * shape. Options: Duffel (offers + booking, pay per order), Amadeus Self-Service "Flight Inspiration
+ * Search" (cheapest destinations from an origin; note the self-service tier is being retired, so check
+ * status), Kiwi Tequila (flexible "anywhere" search). Hotel deals could come from Duffel Stays, Amadeus
+ * Hotel Search, or an affiliate feed (Expedia Rapid, Booking.com Affiliate Partner).
+ */
+import { homeOf } from './home';
+import type { NewItem } from './store';
+import type { User } from './types';
+import { hotelProgramOf, statusIn, type Program, type Wallet } from './wallet';
+
+export type FlightDeal = {
+  id: string;
+  from: string; // IATA
+  fromCity: string;
+  to: string; // IATA
+  toCity: string;
+  country: string;
+  airline: string;
+  stops: number;
+  cabin: 'Economy' | 'Premium economy' | 'Business';
+  price: number; // USD round trip
+  usual: number; // typical price, for "% off"
+  depart: string; // YYYY-MM-DD, an example date that has this fare
+  return: string;
+};
+
+export type HotelDeal = {
+  id: string;
+  name: string;
+  city: string;
+  country: string;
+  nightly: number; // USD
+  usual: number;
+  checkIn: string;
+  checkOut: string;
+  /** Short reason it's a deal: "4th night free". */
+  note?: string;
+};
+
+const F = (
+  id: string,
+  from: string,
+  fromCity: string,
+  to: string,
+  toCity: string,
+  country: string,
+  airline: string,
+  stops: number,
+  price: number,
+  usual: number,
+  depart: string,
+  ret: string,
+  cabin: FlightDeal['cabin'] = 'Economy',
+): FlightDeal => ({ id, from, fromCity, to, toCity, country, airline, stops, cabin, price, usual, depart, return: ret });
+
+export const SAMPLE_FLIGHT_DEALS: FlightDeal[] = [
+  F('san-lis', 'SAN', 'San Diego', 'LIS', 'Lisbon', 'Portugal', 'TAP Air Portugal', 1, 548, 980, '2027-03-04', '2027-03-14'),
+  F('san-nrt', 'SAN', 'San Diego', 'NRT', 'Tokyo', 'Japan', 'Japan Airlines', 0, 689, 1250, '2027-04-08', '2027-04-19'),
+  F('san-kef', 'SAN', 'San Diego', 'KEF', 'Reykjavík', 'Iceland', 'Icelandair', 1, 512, 890, '2027-02-11', '2027-02-18'),
+  F('san-cun', 'SAN', 'San Diego', 'CUN', 'Cancún', 'Mexico', 'Alaska Airlines', 0, 219, 420, '2027-01-21', '2027-01-26'),
+  F('san-hnl', 'SAN', 'San Diego', 'HNL', 'Honolulu', 'United States', 'Hawaiian Airlines', 0, 238, 460, '2027-02-03', '2027-02-10'),
+  F('san-oax', 'SAN', 'San Diego', 'OAX', 'Oaxaca', 'Mexico', 'Aeroméxico', 1, 296, 540, '2027-03-18', '2027-03-24'),
+  F('san-lhr', 'SAN', 'San Diego', 'LHR', 'London', 'United Kingdom', 'British Airways', 0, 1890, 4200, '2027-05-06', '2027-05-16', 'Business'),
+  F('lax-syd', 'LAX', 'Los Angeles', 'SYD', 'Sydney', 'Australia', 'Qantas', 0, 899, 1500, '2027-05-12', '2027-05-26'),
+  F('lax-lim', 'LAX', 'Los Angeles', 'LIM', 'Lima', 'Peru', 'LATAM', 0, 398, 720, '2027-04-15', '2027-04-25'),
+  F('lax-dps', 'LAX', 'Los Angeles', 'DPS', 'Bali', 'Indonesia', 'EVA Air', 1, 742, 1300, '2027-03-02', '2027-03-16'),
+  F('lax-cdg', 'LAX', 'Los Angeles', 'CDG', 'Paris', 'France', 'Air France', 0, 568, 1050, '2027-02-24', '2027-03-04'),
+  F('lax-scl', 'LAX', 'Los Angeles', 'SCL', 'Santiago (for Patagonia)', 'Chile', 'LATAM', 0, 712, 1250, '2027-01-14', '2027-01-28'),
+  F('sfo-kix', 'SFO', 'San Francisco', 'KIX', 'Osaka', 'Japan', 'United', 0, 712, 1180, '2027-03-25', '2027-04-05'),
+  F('sfo-akl', 'SFO', 'San Francisco', 'AKL', 'Auckland', 'New Zealand', 'Air New Zealand', 0, 838, 1450, '2027-02-17', '2027-03-03'),
+  F('jfk-fco', 'JFK', 'New York', 'FCO', 'Rome', 'Italy', 'ITA Airways', 0, 488, 900, '2027-03-10', '2027-03-18'),
+  F('jfk-ath', 'JFK', 'New York', 'ATH', 'Athens', 'Greece', 'Delta', 0, 539, 980, '2027-05-04', '2027-05-14'),
+  F('jfk-cpt', 'JFK', 'New York', 'CPT', 'Cape Town', 'South Africa', 'United', 0, 948, 1600, '2027-02-04', '2027-02-16'),
+  F('den-kef', 'DEN', 'Denver', 'KEF', 'Reykjavík', 'Iceland', 'Icelandair', 0, 458, 820, '2027-03-03', '2027-03-10'),
+  F('sea-yyc', 'SEA', 'Seattle', 'YYC', 'Calgary (for Banff)', 'Canada', 'Alaska Airlines', 0, 198, 380, '2027-02-26', '2027-03-02'),
+  F('lhr-rak', 'LHR', 'London', 'RAK', 'Marrakech', 'Morocco', 'British Airways', 0, 98, 240, '2027-02-19', '2027-02-23'),
+  F('lhr-lis', 'LHR', 'London', 'LIS', 'Lisbon', 'Portugal', 'TAP Air Portugal', 0, 74, 190, '2027-03-12', '2027-03-15'),
+  F('syd-zqn', 'SYD', 'Sydney', 'ZQN', 'Queenstown', 'New Zealand', 'Qantas', 0, 289, 520, '2027-04-22', '2027-04-29'),
+  F('ord-dub', 'ORD', 'Chicago', 'DUB', 'Dublin', 'Ireland', 'Aer Lingus', 0, 468, 860, '2027-03-14', '2027-03-21'),
+];
+
+const H = (id: string, name: string, city: string, country: string, nightly: number, usual: number, checkIn: string, checkOut: string, note?: string): HotelDeal => ({
+  id,
+  name,
+  city,
+  country,
+  nightly,
+  usual,
+  checkIn,
+  checkOut,
+  note,
+});
+
+export const SAMPLE_HOTEL_DEALS: HotelDeal[] = [
+  H('h-lis-1', 'Memmo Alfama', 'Lisbon', 'Portugal', 189, 310, '2027-03-05', '2027-03-09', 'Rooftop pool, river views'),
+  H('h-lis-2', 'Sheraton Lisboa Hotel & Spa', 'Lisbon', 'Portugal', 142, 240, '2027-03-05', '2027-03-09', '4th night free'),
+  H('h-tyo-1', 'Park Hyatt Tokyo', 'Tokyo', 'Japan', 640, 980, '2027-04-09', '2027-04-12', 'Newly renovated'),
+  H('h-tyo-2', 'Hotel Indigo Tokyo Shibuya', 'Tokyo', 'Japan', 198, 330, '2027-04-09', '2027-04-13'),
+  H('h-kyo-1', 'The Thousand Kyoto', 'Kyoto', 'Japan', 260, 420, '2027-04-13', '2027-04-16'),
+  H('h-rey-1', 'Reykjavík EDITION', 'Reykjavík', 'Iceland', 310, 520, '2027-02-12', '2027-02-15', 'Northern lights season'),
+  H('h-cun-1', 'Hilton Cancun, an All-Inclusive Resort', 'Cancún', 'Mexico', 289, 470, '2027-01-21', '2027-01-26', 'All-inclusive'),
+  H('h-oax-1', 'Casa Antonieta', 'Oaxaca', 'Mexico', 168, 260, '2027-03-18', '2027-03-22'),
+  H('h-hnl-1', 'Waikiki Beach Marriott Resort & Spa', 'Honolulu', 'United States', 229, 389, '2027-02-03', '2027-02-08'),
+  H('h-ldn-1', 'The Hoxton, Southwark', 'London', 'United Kingdom', 179, 290, '2027-05-06', '2027-05-10'),
+  H('h-par-1', 'Le Pavillon de la Reine', 'Paris', 'France', 320, 520, '2027-02-25', '2027-02-28'),
+  H('h-bal-1', 'Alila Villas Uluwatu', 'Bali', 'Indonesia', 520, 900, '2027-03-03', '2027-03-07', 'Free breakfast and spa credit'),
+  H('h-syd-1', 'InterContinental Sydney', 'Sydney', 'Australia', 268, 420, '2027-05-13', '2027-05-17'),
+  H('h-rom-1', 'Hotel Artemide', 'Rome', 'Italy', 158, 260, '2027-03-11', '2027-03-15'),
+  H('h-cpt-1', 'The Silo Hotel', 'Cape Town', 'South Africa', 690, 1100, '2027-02-05', '2027-02-08'),
+  H('h-qtn-1', 'Eichardt’s Private Hotel', 'Queenstown', 'New Zealand', 420, 690, '2027-04-23', '2027-04-27'),
+  H('h-ban-1', 'Fairmont Banff Springs', 'Banff', 'Canada', 349, 560, '2027-02-26', '2027-03-01', 'Ski season'),
+  H('h-rak-1', 'Riad Yasmine', 'Marrakech', 'Morocco', 112, 180, '2027-02-19', '2027-02-23'),
+];
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const monthOf = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1];
+export const percentOff = (price: number, usual: number) => Math.round((1 - price / usual) * 100);
+export const money = (n: number) => `$${n.toLocaleString('en-US')}`;
+
+const words = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .split(/[^a-z]+/)
+    .filter((w) => w.length > 3);
+
+/** Whether a deal's destination is one of the traveller's dream destinations ("Kyoto in spring" ~ Kyoto). */
+export function isDream(dreams: string[] = [], city: string, country: string): boolean {
+  const mine = new Set(dreams.flatMap(words));
+  return [...words(city), ...words(country)].some((w) => mine.has(w));
+}
+
+/** Whether a flight leaves from near the traveller's home (San Diego counts LAX too). */
+export function fromNearHome(user: Pick<User, 'homeCity' | 'homeAirport'> | null, deal: FlightDeal): boolean {
+  const home = user ? homeOf(user) : null;
+  return !!home && (home.places.has(deal.from.toLowerCase()) || home.places.has(deal.fromCity.toLowerCase()));
+}
+
+/** "Hilton Honors Gold" when the wallet holds the hotel's program. */
+export function hotelStatus(wallet: Wallet | null, name: string): { program: Program; status?: string } | null {
+  const program = hotelProgramOf(name);
+  if (!program) return null;
+  return { program, status: wallet ? statusIn(wallet, program.id) : undefined };
+}
+
+/** "Santiago (for Patagonia)" → "Santiago". */
+export const cityOf = (d: FlightDeal) => d.toCity.replace(/\s*\(.*\)$/, '');
+
+/** Itinerary items for a new trip built from a flight deal: out and back. */
+export function flightDealItems(d: FlightDeal): NewItem[] {
+  const city = cityOf(d);
+  const base = { category: 'travel' as const, subtype: 'flight', time: null };
+  return [
+    { ...base, title: `Fly ${d.fromCity} to ${city}`, day: d.depart, details: { from: d.fromCity, to: city, airline: d.airline } },
+    { ...base, title: `Fly home from ${city}`, day: d.return, details: { from: city, to: d.fromCity, airline: d.airline } },
+  ];
+}
+
+/** An itinerary item for a new trip built from a hotel deal. */
+export function hotelDealItems(d: HotelDeal): NewItem[] {
+  return [
+    {
+      category: 'stay',
+      subtype: 'hotel',
+      title: d.name,
+      day: d.checkIn,
+      time: null,
+      details: { location: `${d.city}, ${d.country}`, endDay: d.checkOut },
+    },
+  ];
+}
