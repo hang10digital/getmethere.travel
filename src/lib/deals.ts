@@ -8,6 +8,7 @@
  * status), Kiwi Tequila (flexible "anywhere" search). Hotel deals could come from Duffel Stays, Amadeus
  * Hotel Search, or an affiliate feed (Expedia Rapid, Booking.com Affiliate Partner).
  */
+import { norm, regionNameOf, resolvePlace, type Place } from './geo';
 import { homeOf } from './home';
 import type { NewItem } from './store';
 import type { User } from './types';
@@ -115,6 +116,18 @@ export const SAMPLE_HOTEL_DEALS: HotelDeal[] = [
   H('h-qtn-1', 'Eichardt’s Private Hotel', 'Queenstown', 'New Zealand', 420, 690, '2027-04-23', '2027-04-27'),
   H('h-ban-1', 'Fairmont Banff Springs', 'Banff', 'Canada', 349, 560, '2027-02-26', '2027-03-01', 'Ski season'),
   H('h-rak-1', 'Riad Yasmine', 'Marrakech', 'Morocco', 112, 180, '2027-02-19', '2027-02-23'),
+  H('h-san-1', 'Hotel del Coronado, Curio Collection by Hilton', 'San Diego', 'United States', 389, 620, '2027-03-12', '2027-03-15', 'Beachfront'),
+  H('h-san-2', 'Manchester Grand Hyatt San Diego', 'San Diego', 'United States', 219, 360, '2027-02-18', '2027-02-21', 'Bay views'),
+  H('h-tyo-3', 'Conrad Tokyo', 'Tokyo', 'Japan', 455, 720, '2027-04-09', '2027-04-12'),
+  H('h-ldn-2', 'Hilton London Bankside', 'London', 'United Kingdom', 228, 380, '2027-05-06', '2027-05-10'),
+  H('h-kyo-2', 'The Ritz-Carlton, Kyoto', 'Kyoto', 'Japan', 880, 1350, '2027-04-13', '2027-04-16', 'Riverside, cherry blossom season'),
+  H('h-bcn-1', 'W Barcelona', 'Barcelona', 'Spain', 265, 430, '2027-05-20', '2027-05-24', 'On the beach'),
+  H('h-ldn-3', 'Andaz London Liverpool Street', 'London', 'United Kingdom', 205, 340, '2027-05-06', '2027-05-10'),
+  H('h-syd-2', 'Park Hyatt Sydney', 'Sydney', 'Australia', 690, 1050, '2027-05-13', '2027-05-16', 'Opera House views'),
+  H('h-ams-1', 'Kimpton De Witt Amsterdam', 'Amsterdam', 'Netherlands', 189, 310, '2027-04-22', '2027-04-25'),
+  H('h-por-1', 'Six Senses Douro Valley', 'Douro Valley', 'Portugal', 410, 680, '2027-03-09', '2027-03-12', 'Harvest-season tastings'),
+  H('h-ams-2', 'Sofitel Legend The Grand Amsterdam', 'Amsterdam', 'Netherlands', 298, 480, '2027-04-22', '2027-04-25'),
+  H('h-par-2', 'Pullman Paris Tour Eiffel', 'Paris', 'France', 199, 330, '2027-02-25', '2027-02-28', 'Eiffel Tower views'),
 ];
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -174,4 +187,49 @@ export function hotelDealItems(d: HotelDeal): NewItem[] {
       details: { location: `${d.city}, ${d.country}`, endDay: d.checkOut },
     },
   ];
+}
+
+const keysMemo = new Map<string, string[]>();
+/** Every place an airport is in (SAN → San Diego, California, United States, North America). */
+function airportKeys(code: string): string[] {
+  let keys = keysMemo.get(code);
+  if (!keys) keysMemo.set(code, (keys = resolvePlace(code)?.keys ?? []));
+  return keys;
+}
+
+/** Flight search: what's in the From and To boxes, worked out once. */
+export type FlightQuery = { from?: Place; fromText: string; to?: Place; toText: string };
+
+export function flightQuery(from: string, to: string): FlightQuery {
+  return { from: resolvePlace(from), fromText: norm(from), to: resolvePlace(to), toText: norm(to) };
+}
+
+/** "SAN", "San Diego", "California", "United States" or "North America" all match a deal leaving SAN. */
+export function dealLeavesFrom(d: FlightDeal, q: FlightQuery, key = q.from?.key): boolean {
+  if (!q.fromText) return true;
+  if (key) return airportKeys(d.from).includes(key);
+  return norm(`${d.fromCity} ${d.from}`).includes(q.fromText);
+}
+
+/** "Japan", "Asia", "KIX" or "Osaka" match a deal to Osaka; anything else searches the city and country names. */
+export function dealGoesTo(d: FlightDeal, q: FlightQuery): boolean {
+  if (!q.toText) return true;
+  if (q.to) return airportKeys(d.to).includes(q.to.key) || norm(d.toCity).includes(norm(q.to.name));
+  return q.toText.split(/[\s,]+/).every((w) => norm(`${d.toCity} ${d.to} ${d.country}`).includes(w));
+}
+
+/**
+ * When nothing leaves from the exact place typed, the wider places to try, nearest first:
+ * San Diego → California → United States.
+ */
+export function widerFrom(q: FlightQuery): { key: string; name: string }[] {
+  const p = q.from;
+  if (!p || p.kind === 'country' || p.kind === 'continent') return [];
+  const out: { key: string; name: string }[] = [];
+  const region = p.keys.find((k) => k.startsWith('r:'));
+  const regionName = region && p.kind !== 'region' ? regionNameOf(region.slice(2)) : undefined;
+  if (region && regionName) out.push({ key: region, name: regionName });
+  const country = p.keys.find((k) => k.startsWith('n:'));
+  if (country && p.country) out.push({ key: country, name: p.country });
+  return out;
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { ContinentRow, ExploreTabs, Group, ResultCount, SearchBox, Toolbar } from '@/components/explore-ui';
+import { ContinentRow, ExploreTabs, Group, ResultCount, SearchBox, ShowMore, Toolbar, usePaging } from '@/components/explore-ui';
 import { CardGrid, CityCard } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
@@ -50,6 +50,8 @@ export default function CitiesScreen() {
     setFilters((f) => ({ ...f, [key]: f[key] === value ? undefined : value }));
   const activeCount = (['country', 'style', 'stay', 'month'] as const).filter((k) => filters[k]).length;
 
+  const paged = usePaging(results, JSON.stringify([filters, sort]));
+
   return (
     <Screen wide>
       <ExploreTabs active="cities" intro="Where travellers go and what they do there, ranked by how often it shows up in real trips." />
@@ -88,10 +90,11 @@ export default function CitiesScreen() {
         <ThemedText themeColor="textSecondary">No cities match yet. Try fewer filters.</ThemedText>
       )}
       <CardGrid>
-        {results.map(({ city, hits }) => (
+        {paged.page.map(({ city, hits }) => (
           <CityCard key={city.key} city={city} note={hits.length ? `Has ${hits.slice(0, 2).map((h) => h.title).join(', ')}` : undefined} />
         ))}
       </CardGrid>
+      <ShowMore shown={paged.shown} total={paged.total} noun="cities" onPress={paged.more} />
     </Screen>
   );
 }

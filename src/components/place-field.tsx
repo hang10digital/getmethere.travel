@@ -1,29 +1,52 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { suggest } from '@/lib/explore';
+import { searchPlaces } from '@/lib/geo';
 
 import { ThemedText } from './themed-text';
 
-/** A labelled place box ("From", "To") that suggests matching cities, countries and continents as you type. */
+export type Hint = { label: string; detail?: string };
+
+/**
+ * A labelled place box ("From", "To") that suggests airports, cities, states, countries (and, with
+ * `continents`, continents) as you type. `known` holds place keys that have trips, so those rank first.
+ * `extra` adds free-typed places from trips that aren't in the gazetteer ("Bondi"). `idle` is shown when
+ * the box is focused and empty, such as your home city.
+ */
 export function PlaceField({
   label,
   value,
   onChange,
   placeholder,
-  options,
+  continents,
+  known,
+  extra = [],
+  idle = [],
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
-  options: string[];
+  continents?: boolean;
+  known?: Set<string>;
+  extra?: string[];
+  idle?: Hint[];
 }) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
-  const hints = focused ? suggest(options, value) : [];
+  const hints = useMemo(() => {
+    if (!focused) return [];
+    if (!value.trim()) return idle;
+    const places: Hint[] = searchPlaces(value, { continents, known });
+    const q = value.trim().toLowerCase();
+    for (const e of extra) {
+      if (places.length >= 6) break;
+      if (e.toLowerCase().startsWith(q) && !places.some((p) => p.label.toLowerCase() === e.toLowerCase())) places.push({ label: e });
+    }
+    return places.filter((p) => p.label.toLowerCase() !== q);
+  }, [focused, value, continents, known, extra, idle]);
   return (
     <View style={styles.wrap}>
       <View style={[styles.box, { borderColor: focused ? theme.textSecondary : theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}>
@@ -51,13 +74,18 @@ export function PlaceField({
         <View style={[styles.list, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
           {hints.map((h) => (
             <Pressable
-              key={h}
+              key={h.label}
               onPress={() => {
-                onChange(h);
+                onChange(h.label);
                 setFocused(false);
               }}
               style={({ pressed }) => [styles.option, pressed ? { backgroundColor: theme.backgroundElement } : null]}>
-              <ThemedText type="small">{h}</ThemedText>
+              <ThemedText type="small">{h.label}</ThemedText>
+              {h.detail ? (
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.detail}>
+                  {h.detail}
+                </ThemedText>
+              ) : null}
             </Pressable>
           ))}
         </View>
@@ -72,5 +100,6 @@ const styles = StyleSheet.create({
   label: { width: 36 },
   input: { flex: 1, fontSize: 16, paddingVertical: 2, outlineStyle: 'none' } as object,
   list: { position: 'absolute', top: '100%', left: Spacing.three, right: Spacing.three, marginTop: 4, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.one, zIndex: 20 },
-  option: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  option: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  detail: { flexShrink: 1, fontSize: 12 },
 });

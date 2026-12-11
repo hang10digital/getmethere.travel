@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
-import { setSaved, toggleLike } from '@/lib/api';
-import { selectCurrentUser, selectLiked, selectSaved, useStore } from '@/lib/store';
+import { toggleLike } from '@/lib/api';
+import { selectCurrentUser, selectLiked, useStore } from '@/lib/store';
 import type { Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
@@ -13,12 +13,11 @@ import { ThemedText } from './themed-text';
 
 /**
  * Shown on someone else's trip: who made it (tap through to their profile, or follow them), and quiet
- * ways to keep the trip: like it, or save it to My trips → Saved. Copying lives on the cover.
+ * heart to keep the trip: hearting also saves it to My trips → Liked. Copying lives on the cover.
  */
 export function TripAuthorBar({ trip, owner, onError }: { trip: Trip; owner: User | null; onError: (message: string) => void }) {
   const me = useStore(selectCurrentUser);
   const liked = useStore(selectLiked(trip.id), trip.id);
-  const saved = useStore(selectSaved(trip.id), trip.id);
   const [busy, setBusy] = useState(false);
 
   const signedIn = (action: () => Promise<unknown>) => async () => {
@@ -62,20 +61,9 @@ export function TripAuthorBar({ trip, owner, onError }: { trip: Trip; owner: Use
           hitSlop={8}
           accessibilityRole="button"
           accessibilityState={{ selected: liked }}
-          accessibilityLabel={liked ? 'Unlike this trip' : 'Like this trip'}>
+          accessibilityLabel={liked ? 'Unlike this trip and remove it from My trips' : 'Like this trip and save it to My trips'}>
           <ThemedText type="smallBold" style={{ color: liked ? Accent : undefined }} themeColor={liked ? undefined : 'textSecondary'}>
             {liked ? '♥' : '♡'} {trip.likes}
-          </ThemedText>
-        </Pressable>
-        <Pressable
-          onPress={signedIn(() => setSaved(trip.id, !saved))}
-          disabled={busy}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityState={{ selected: saved }}
-          accessibilityLabel={saved ? 'Remove from saved trips' : 'Save this trip'}>
-          <ThemedText type="smallBold" style={{ color: saved ? Accent : undefined }} themeColor={saved ? undefined : 'textSecondary'}>
-            {saved ? '★ Saved' : '☆ Save'}
           </ThemedText>
         </Pressable>
       </View>
