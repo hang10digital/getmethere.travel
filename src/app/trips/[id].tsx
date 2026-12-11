@@ -26,6 +26,7 @@ import {
   watchTrip,
 } from '@/lib/api';
 import { itemTime, tripPlaces } from '@/lib/item-types';
+import { useTripAttachments } from '@/lib/attachments';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { canEditTrip, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import type { Category, ItineraryItem, User } from '@/lib/types';
@@ -77,6 +78,9 @@ export default function TripScreen() {
   );
   // Co-planners see each other's changes as they happen, and who else has the trip open.
   useEffect(() => (isPlanner ? watchTrip(id, setOnline) : undefined), [id, isPlanner]);
+  // Tickets and files are private to planners: nothing is fetched for anyone else.
+  const attachments = useTripAttachments(id, isPlanner);
+  const filesFor = (itemId: string) => (isPlanner ? attachments.filter((a) => a.itemId === itemId) : undefined);
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -141,6 +145,7 @@ export default function TripScreen() {
         item={item}
         defaultOpen={opts.open}
         badge={opts.badge}
+        attachments={filesFor(item.id)}
         onEdit={editable ? () => setEditingId(item.id) : undefined}
         onDelete={editable ? () => run(() => deleteItem(trip.id, item.id)) : undefined}
       />
@@ -280,6 +285,7 @@ export default function TripScreen() {
           <ItemRow
             item={openItem}
             defaultOpen
+            attachments={filesFor(openItem.id)}
             onEdit={
               editable
                 ? () => {

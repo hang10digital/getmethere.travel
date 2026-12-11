@@ -9,7 +9,10 @@ import { daysBetween, formatDay } from '@/lib/dates';
 import { subtypeOf } from '@/lib/item-types';
 import { useItemPhoto } from '@/lib/place-photos';
 import { selectUser, useStore } from '@/lib/store';
+import type { Attachment } from '@/lib/attachments';
 import type { ItineraryItem } from '@/lib/types';
+
+import { ItemAttachments } from './item-attachments';
 
 import { ThemedText } from './themed-text';
 
@@ -64,8 +67,11 @@ export function ItemRow({
   onDelete,
   defaultOpen = false,
   badge,
+  attachments,
 }: {
   item: ItineraryItem;
+  /** The item's tickets and files. Only passed for the trip's planners; leave it out for everyone else. */
+  attachments?: Attachment[];
   onEdit?: () => void;
   onDelete?: () => void;
   defaultOpen?: boolean;
@@ -121,6 +127,9 @@ export function ItemRow({
               <Tag label={`${item.category === 'travel' ? 'Arrives' : 'Until'} ${formatDay(d.endDay)}`} />
             )}
             {!open && (d.notes || d.confirmation) ? <Tag label={d.confirmation ? 'Booked' : 'Notes'} /> : null}
+            {!open && attachments?.length ? (
+              <Tag label={`🎫 ${attachments.length === 1 ? 'Ticket' : `${attachments.length} files`}`} />
+            ) : null}
           </View>
         </View>
         {photo && !open ? <Image source={{ uri: photo }} style={styles.photo} contentFit="cover" transition={150} /> : null}
@@ -159,6 +168,7 @@ export function ItemRow({
               </ThemedText>
             </View>
           ) : null}
+          {attachments ? <ItemAttachments item={item} attachments={attachments} /> : null}
           <View style={styles.actions}>
             {mapPlace ? (
               <Pressable

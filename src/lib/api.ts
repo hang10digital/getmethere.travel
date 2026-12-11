@@ -4,6 +4,7 @@
  * - Demo mode: delegates to the in-browser demo store.
  */
 import * as store from './store';
+import { removeAttachmentFiles } from './attachments';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
 import type { Category, ItemDetails, ItineraryItem, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
@@ -337,6 +338,7 @@ export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' |
 
 export async function deleteTrip(id: string) {
   if (!supabase) return store.deleteTrip(id);
+  await removeAttachmentFiles(id);
   const { error } = await db().from('trips').delete().eq('id', id);
   fail(error);
   store.uncacheTrip(id);
@@ -523,6 +525,7 @@ export async function updateItem(tripId: string, id: string, input: NewItem) {
 
 export async function deleteItem(tripId: string, id: string) {
   if (!supabase) return store.deleteItem(id);
+  await removeAttachmentFiles(tripId, id);
   const { error } = await db().from('itinerary_items').delete().eq('id', id);
   fail(error);
   await loadTrip(tripId); // refreshes the trip's dates too
