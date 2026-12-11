@@ -13,6 +13,7 @@ import { tripDates } from './item-types';
 import { canCreateTrip } from './plans';
 import { isSupabaseConfigured } from './supabase';
 import type { ItineraryItem, PlanId, ProfilePatch, Trip, User, Visibility } from './types';
+import type { Wallet } from './wallet';
 
 export type FollowEdge = { follower: string; followee: string };
 
@@ -28,6 +29,8 @@ export type State = {
   followEdges?: FollowEdge[];
   /** Other people's trips the signed-in person saved (private bookmarks). */
   savedTripIds?: string[];
+  /** Travel cards, loyalty programs and memberships, by user id. Only ever the signed-in person's in Supabase mode. */
+  wallets?: Record<string, Wallet>;
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
   invites?: Record<string, string>;
   /** False until we know whether someone is signed in (Supabase mode loads the session async). */
@@ -135,12 +138,20 @@ export function updateProfile(patch: ProfilePatch) {
   setState({ ...state, users: mergeUsers(state.users, [{ ...patch, id } as User]) });
 }
 
+/** Saves the signed-in person's wallet (demo backend and Supabase cache). */
+export function cacheWallet(userId: string, wallet: Wallet) {
+  setState({ ...state, wallets: { ...(state.wallets ?? {}), [userId]: wallet } });
+}
+
 export function resetDemo() {
   setState(initialState());
 }
 
 // ---------- Selectors ----------
 
+const NO_WALLET: Wallet | null = null;
+/** The signed-in person's wallet, or null if they're signed out or haven't added anything. */
+export const selectMyWallet = (s: State) => (s.currentUserId ? (s.wallets?.[s.currentUserId] ?? NO_WALLET) : NO_WALLET);
 export const selectAuthReady = (s: State) => s.authReady;
 export const selectCurrentUser = (s: State) => s.users.find((u) => u.id === s.currentUserId) ?? null;
 export const selectUser = (id: string) => (s: State) => s.users.find((u) => u.id === id) ?? null;
@@ -414,6 +425,7 @@ export function cacheSession(user: User | null, likedTripIds: string[] = [], fol
     ...state,
     users: user ? mergeUsers(state.users, [user]) : state.users,
     currentUserId: user?.id ?? null,
+    wallets: user ? state.wallets : {},
     likedTripIds,
     followingIds,
     followEdges: withMyFollows(state.followEdges ?? [], user?.id ?? null, followingIds),

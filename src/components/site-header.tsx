@@ -7,6 +7,7 @@ import { setScheme, useScheme } from '@/lib/color-scheme';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
 import { Avatar } from './avatar';
+import { EXPLORE_PATHS } from './explore-ui';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
@@ -36,7 +37,7 @@ export function SiteHeader() {
         </Link>
         <View style={styles.links}>
           {LINKS.filter((l) => user || !l.signedIn).map((l) => {
-            const active = l.href === '/' ? pathname === '/' || pathname.startsWith('/places') || pathname.startsWith('/cities') : pathname.startsWith(l.href);
+            const active = l.href === '/' ? pathname === '/' || pathname.startsWith('/places') || EXPLORE_PATHS.some((p) => pathname.startsWith(p)) : pathname.startsWith(l.href);
             return (
               <Link key={l.href} href={l.href} asChild>
                 <Pressable>

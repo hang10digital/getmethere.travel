@@ -59,6 +59,9 @@ create index if not exists item_attachments_trip_idx on public.item_attachments 
 
 alter table public.item_attachments enable row level security;
 revoke all on public.item_attachments from anon;
+-- Newer Supabase projects don't grant table access to the API roles automatically.
+grant select, insert, delete on public.item_attachments to authenticated;
+grant execute on function public.attachment_trip_id(text) to authenticated;
 
 drop policy if exists "planners see attachments" on public.item_attachments;
 create policy "planners see attachments" on public.item_attachments for select to authenticated
