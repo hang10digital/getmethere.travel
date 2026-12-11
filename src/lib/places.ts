@@ -1,0 +1,116 @@
+/**
+ * A small built-in gazetteer so the trip explorer can group places by country and continent.
+ * Places are typed freely for now, so this matches common cities, countries and airport codes.
+ * Unknown places still work in search; they just don't get a country or continent.
+ * When we add Google Places, each item will carry its real country and this can go.
+ */
+
+export type Continent = 'Africa' | 'Asia' | 'Europe' | 'North America' | 'South America' | 'Oceania' | 'Antarctica';
+
+const COUNTRIES: Record<string, Continent> = {
+  // Asia
+  Japan: 'Asia', China: 'Asia', 'South Korea': 'Asia', Taiwan: 'Asia', 'Hong Kong': 'Asia', Thailand: 'Asia',
+  Vietnam: 'Asia', Cambodia: 'Asia', Laos: 'Asia', Malaysia: 'Asia', Singapore: 'Asia', Indonesia: 'Asia',
+  Philippines: 'Asia', India: 'Asia', 'Sri Lanka': 'Asia', Nepal: 'Asia', Maldives: 'Asia', 'United Arab Emirates': 'Asia',
+  Qatar: 'Asia', Jordan: 'Asia', Israel: 'Asia', Turkey: 'Europe', Oman: 'Asia', 'Saudi Arabia': 'Asia', Mongolia: 'Asia',
+  Uzbekistan: 'Asia', Georgia: 'Europe',
+  // Europe
+  Portugal: 'Europe', Spain: 'Europe', France: 'Europe', Italy: 'Europe', Germany: 'Europe', 'United Kingdom': 'Europe',
+  Ireland: 'Europe', Iceland: 'Europe', Netherlands: 'Europe', Belgium: 'Europe', Switzerland: 'Europe', Austria: 'Europe',
+  Czechia: 'Europe', Poland: 'Europe', Hungary: 'Europe', Croatia: 'Europe', Greece: 'Europe', Norway: 'Europe',
+  Sweden: 'Europe', Denmark: 'Europe', Finland: 'Europe', Slovenia: 'Europe', Montenegro: 'Europe', Albania: 'Europe',
+  Malta: 'Europe', Romania: 'Europe', Bulgaria: 'Europe', Estonia: 'Europe', Latvia: 'Europe', Lithuania: 'Europe',
+  // North America
+  'United States': 'North America', Canada: 'North America', Mexico: 'North America', 'Costa Rica': 'North America',
+  Panama: 'North America', Guatemala: 'North America', Belize: 'North America', Cuba: 'North America',
+  'Dominican Republic': 'North America', Jamaica: 'North America', Bahamas: 'North America', 'Puerto Rico': 'North America',
+  // South America
+  Brazil: 'South America', Argentina: 'South America', Chile: 'South America', Peru: 'South America',
+  Colombia: 'South America', Ecuador: 'South America', Bolivia: 'South America', Uruguay: 'South America',
+  // Africa
+  Morocco: 'Africa', Egypt: 'Africa', 'South Africa': 'Africa', Kenya: 'Africa', Tanzania: 'Africa', Namibia: 'Africa',
+  Botswana: 'Africa', Rwanda: 'Africa', Uganda: 'Africa', Ghana: 'Africa', Senegal: 'Africa', Tunisia: 'Africa',
+  Mauritius: 'Africa', Seychelles: 'Africa', Madagascar: 'Africa',
+  // Oceania
+  Australia: 'Oceania', 'New Zealand': 'Oceania', Fiji: 'Oceania', 'French Polynesia': 'Oceania',
+  // Antarctica
+  Antarctica: 'Antarctica',
+};
+
+/** City (or airport code) → country. Lower-case keys. */
+const CITIES: Record<string, string> = {};
+const add = (country: string, names: string) => names.split(',').forEach((n) => (CITIES[n.trim().toLowerCase()] = country));
+
+add('Japan', 'Tokyo,Kyoto,Osaka,Hiroshima,Nara,Sapporo,Fukuoka,Okinawa,Nagoya,Hakone,Nikko,Kanazawa,Hachiōji,Hachioji,HND,NRT,KIX,ITM');
+add('South Korea', 'Seoul,Busan,Jeju,ICN');
+add('China', 'Beijing,Shanghai,Xian,Chengdu,Guilin,PEK,PVG');
+add('Hong Kong', 'HKG');
+add('Taiwan', 'Taipei,TPE');
+add('Thailand', 'Bangkok,Chiang Mai,Phuket,Krabi,Koh Samui,BKK');
+add('Vietnam', 'Hanoi,Ho Chi Minh City,Saigon,Hoi An,Da Nang,Ha Long Bay,SGN,HAN');
+add('Cambodia', 'Siem Reap,Phnom Penh');
+add('Singapore', 'SIN');
+add('Malaysia', 'Kuala Lumpur,Penang,Langkawi,KUL');
+add('Indonesia', 'Bali,Jakarta,Ubud,Lombok,Yogyakarta,DPS');
+add('Philippines', 'Manila,Palawan,El Nido,Cebu,Boracay');
+add('India', 'Delhi,New Delhi,Mumbai,Goa,Jaipur,Agra,Kerala,Udaipur,DEL,BOM');
+add('Nepal', 'Kathmandu,Pokhara');
+add('United Arab Emirates', 'Dubai,Abu Dhabi,DXB');
+add('Turkey', 'Istanbul,Cappadocia,Antalya,IST');
+add('Jordan', 'Amman,Petra,Wadi Rum');
+add('Portugal', 'Lisbon,Porto,Sintra,Cascais,Lagos,Faro,Madeira,Azores,Ericeira,Algarve,LIS,OPO');
+add('Spain', 'Madrid,Barcelona,Seville,Granada,Valencia,Malaga,Ibiza,Mallorca,San Sebastian,Bilbao,MAD,BCN');
+add('France', 'Paris,Nice,Lyon,Marseille,Bordeaux,Provence,Chamonix,CDG,ORY');
+add('Italy', 'Rome,Florence,Venice,Milan,Naples,Amalfi,Positano,Cinque Terre,Sicily,Tuscany,Lake Como,FCO,MXP');
+add('Germany', 'Berlin,Munich,Hamburg,Frankfurt,Cologne,FRA,MUC,BER');
+add('United Kingdom', 'London,Edinburgh,Manchester,Liverpool,Glasgow,Bath,Oxford,Cambridge,LHR,LGW');
+add('Ireland', 'Dublin,Galway,Cork,DUB');
+add('Iceland', 'Reykjavík,Reykjavik,Keflavík,Keflavik,Keflavík Airport,Vík,Vik,Skaftafell,Jökulsárlón,Seyðisfjörður,Mývatn,Húsavík,Akureyri,Grindavík,Þingvellir,KEF');
+add('Netherlands', 'Amsterdam,Rotterdam,AMS');
+add('Belgium', 'Brussels,Bruges,Ghent');
+add('Switzerland', 'Zurich,Geneva,Zermatt,Interlaken,Lucerne,ZRH');
+add('Austria', 'Vienna,Salzburg,Innsbruck,Hallstatt,VIE');
+add('Czechia', 'Prague,PRG');
+add('Hungary', 'Budapest');
+add('Croatia', 'Dubrovnik,Split,Zagreb,Hvar');
+add('Greece', 'Athens,Santorini,Mykonos,Crete,Corfu,Naxos,ATH');
+add('Norway', 'Oslo,Bergen,Tromsø,Tromso,Lofoten');
+add('Sweden', 'Stockholm,Gothenburg');
+add('Denmark', 'Copenhagen,CPH');
+add('Finland', 'Helsinki,Rovaniemi');
+add('Poland', 'Krakow,Warsaw');
+add('Morocco', 'Marrakech,Fes,Chefchaouen,Casablanca,Essaouira');
+add('Egypt', 'Cairo,Luxor,Aswan');
+add('South Africa', 'Cape Town,Johannesburg,Kruger');
+add('Kenya', 'Nairobi,Maasai Mara');
+add('Tanzania', 'Zanzibar,Serengeti,Kilimanjaro,Arusha');
+add('United States', 'Los Angeles,New York,New York City,San Francisco,Denver,Chicago,Seattle,Boston,Miami,Las Vegas,Austin,Nashville,New Orleans,Honolulu,Maui,Hawaii,San Diego,Portland,Washington,Atlanta,Dallas,Houston,Phoenix,Salt Lake City,Yosemite,Yellowstone,Grand Canyon,Anchorage,LAX,JFK,SFO,DEN,ORD,SEA,BOS,MIA,LAS,EWR,ATL,DFW,SAN,HNL');
+add('Canada', 'Toronto,Vancouver,Montreal,Quebec City,Banff,Calgary,Whistler,YYZ,YVR');
+add('Mexico', 'Mexico City,Cancun,Tulum,Oaxaca,Playa del Carmen,Puerto Vallarta,Cabo San Lucas,Guadalajara,MEX,CUN');
+add('Costa Rica', 'San José,San Jose,Arenal,Monteverde,Manuel Antonio');
+add('Peru', 'Lima,Cusco,Machu Picchu,Sacred Valley');
+add('Brazil', 'Rio de Janeiro,São Paulo,Sao Paulo,Florianópolis,Salvador,Iguazu');
+add('Argentina', 'Buenos Aires,Mendoza,Bariloche,Patagonia,El Calafate');
+add('Chile', 'Santiago,Valparaíso,Atacama,Torres del Paine');
+add('Colombia', 'Bogotá,Bogota,Medellín,Medellin,Cartagena');
+add('Ecuador', 'Quito,Galápagos,Galapagos');
+add('Australia', 'Sydney,Melbourne,Brisbane,Cairns,Perth,Adelaide,Gold Coast,Uluru,SYD,MEL');
+add('New Zealand', 'Auckland,Queenstown,Wellington,Christchurch,Rotorua,AKL');
+
+export type PlaceInfo = { country?: string; continent?: Continent };
+
+/** Looks a typed place up: "Kyoto" → Japan, Asia. Accepts "City, Country" too. */
+export function placeInfo(place: string): PlaceInfo {
+  const raw = place.trim();
+  if (!raw) return {};
+  const parts = raw.split(',').map((p) => p.trim());
+  for (const part of [...parts].reverse()) {
+    const country = Object.keys(COUNTRIES).find((c) => c.toLowerCase() === part.toLowerCase());
+    if (country) return { country, continent: COUNTRIES[country] };
+  }
+  for (const part of parts) {
+    const country = CITIES[part.toLowerCase()];
+    if (country) return { country, continent: COUNTRIES[country] };
+  }
+  return {};
+}

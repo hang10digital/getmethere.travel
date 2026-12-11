@@ -185,9 +185,19 @@ export async function loadPublicTrips() {
     .select(TRIP_SELECT)
     .eq('visibility', 'public')
     .order('like_count', { ascending: false })
-    .limit(50);
+    .limit(100);
   fail(error);
-  cacheTripRows((data ?? []) as TripRow[]);
+  const rows = (data ?? []) as TripRow[];
+  cacheTripRows(rows);
+  // The explorer filters on where trips go and what's in them, so it needs their itineraries too.
+  if (!rows.length) return;
+  const { data: items, error: itemsError } = await db()
+    .from('itinerary_items')
+    .select(ITEM_SELECT)
+    .in('trip_id', rows.map((r) => r.id));
+  fail(itemsError);
+  const all = ((items ?? []) as ItemRow[]).map(toItem);
+  for (const r of rows) store.cacheTripItems(r.id, all.filter((i) => i.tripId === r.id));
 }
 
 export async function loadMyTrips() {
