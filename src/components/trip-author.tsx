@@ -97,8 +97,8 @@ export function TripAuthorBar({
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  author: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: Spacing.two, columnGap: Spacing.two },
+  author: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   action: { borderRadius: 8, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
 });

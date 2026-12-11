@@ -25,15 +25,57 @@ export function tripDestinations(items: ItineraryItem[]): string[] {
   return out.length ? out : tripPlaces(items);
 }
 
+/** The ISO code of the country a typed place is in, if we know it. */
+export function countryCodeOf(place: string): string | undefined {
+  const name = placeOf(place)?.country ?? placeInfo(place).country;
+  return name ? countryByName(name)?.code : undefined;
+}
+
 /** The countries those places are in, as ISO codes, in trip order. */
 export function tripCountries(places: string[]): string[] {
   const codes: string[] = [];
   for (const p of places) {
-    const name = placeOf(p)?.country ?? placeInfo(p).country;
-    const code = name ? countryByName(name)?.code : undefined;
+    const code = countryCodeOf(p);
     if (code && !codes.includes(code)) codes.push(code);
   }
   return codes;
+}
+
+/** A stop on the trip's route: home at either end, destinations in between with their nights. */
+export type RouteStop = { name: string; code?: string; day?: string; nights: number; home?: boolean };
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * The trip as a short route: where it starts, each destination once in the order you first reach it
+ * (with the nights you stay there), and where it ends. Layovers and day-trip returns drop out.
+ */
+export function tripRoute(items: ItineraryItem[]): RouteStop[] {
+  const dated = items
+    .filter((i) => i.day)
+    .sort((a, b) => `${a.day}${itemTime(a)}`.localeCompare(`${b.day}${itemTime(b)}`));
+  const stops: RouteStop[] = [];
+  const travel = dated.filter((i) => i.category === 'travel');
+  const start = travel[0]?.details.from?.trim();
+  const end = travel[travel.length - 1]?.details.to?.trim();
+  if (start) stops.push({ name: start, code: countryCodeOf(start), day: travel[0].day!, nights: 0, home: true });
+  for (const i of dated) {
+    if (i.category !== 'stay' && i.category !== 'activity') continue;
+    const name = i.details.location?.trim();
+    if (!name) continue;
+    let stop = stops.find((s) => !s.home && sameName(s.name, name));
+    if (!stop) {
+      stop = { name, code: countryCodeOf(name), day: i.day!, nights: 0 };
+      stops.push(stop);
+    }
+    if (i.category === 'stay' && i.details.endDay && i.day) {
+      stop.nights += Math.max(0, Math.round((Date.parse(i.details.endDay) - Date.parse(i.day)) / 86400000));
+    }
+  }
+  if (end && stops.length > 1 && !stops.slice(1).some((s) => !s.home && sameName(s.name, end))) {
+    stops.push({ name: end, code: countryCodeOf(end), day: travel[travel.length - 1].details.endDay ?? travel[travel.length - 1].day!, nights: 0, home: true });
+  }
+  return stops;
 }
 
 export const flagsOf = (codes: string[]) => codes.map(flag).join(' ');
