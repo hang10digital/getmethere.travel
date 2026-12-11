@@ -315,3 +315,30 @@ export function searchCities(cities: City[], query: string): City[] {
   if (q.length < 2) return [];
   return cities.filter((c) => c.name.toLowerCase().startsWith(q) || c.key.startsWith(q));
 }
+
+/** Interests to filter a city's things to do by, from the activity types travellers pick. */
+export const INTERESTS: { label: string; subtypes: string[] }[] = [
+  { label: 'Beaches', subtypes: ['beach'] },
+  { label: 'Food & drink', subtypes: ['food'] },
+  { label: 'Museums', subtypes: ['museum'] },
+  { label: 'Walks & hikes', subtypes: ['hike'] },
+  { label: 'Tours & sights', subtypes: ['tour'] },
+  { label: 'Nightlife', subtypes: ['nightlife'] },
+  { label: 'Other', subtypes: ['other'] },
+];
+
+export type PlaceSort = 'added' | 'time' | 'az';
+export const PLACE_SORTS: { value: PlaceSort; label: string }[] = [
+  { value: 'added', label: 'Most added' },
+  { value: 'time', label: 'Time of day' },
+  { value: 'az', label: 'A to Z' },
+];
+const TIME_ORDER: Record<string, number> = { morning: 0, afternoon: 1, evening: 2, 'full day': 3 };
+
+export function filterPlaces(places: Place[], interest: string | undefined, sort: PlaceSort): Place[] {
+  const subtypes = INTERESTS.find((i) => i.label === interest)?.subtypes;
+  const out = subtypes ? places.filter((p) => subtypes.includes(p.subtype)) : [...places];
+  if (sort === 'az') out.sort((a, b) => a.title.localeCompare(b.title));
+  if (sort === 'time') out.sort((a, b) => (TIME_ORDER[a.timeOfDay ?? ''] ?? 4) - (TIME_ORDER[b.timeOfDay ?? ''] ?? 4));
+  return out; // 'added' keeps buildCities' order
+}
