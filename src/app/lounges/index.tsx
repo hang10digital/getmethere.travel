@@ -3,17 +3,15 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ExploreTabs, FilterBar, MultiSelect, SingleSelect } from '@/components/explore-ui';
-import { CardGrid, Photo } from '@/components/place-card';
+import { CardGrid } from '@/components/place-card';
 import { LoungeCard, LoungeShelf } from '@/components/lounge-card';
-import { Stars } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
-import { Accent, AccentTint, Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadLoungeReviews } from '@/lib/api';
-import { accessTo, AIRPORTS, airportByCode, LOUNGES, loungeDetails, loungeKind, loungesFor, ratingSummary } from '@/lib/lounges';
-import { usePlacePhoto } from '@/lib/place-photos';
+import { accessTo, AIRPORTS, airportByCode, LOUNGES, loungeDetails, loungesFor, ratingSummary } from '@/lib/lounges';
 import { selectAllLoungeReviews, selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { walletSize } from '@/lib/wallet';
 
@@ -50,7 +48,6 @@ export default function LoungesScreen() {
   useLoad(() => loadLoungeReviews(LOUNGES.map((l) => l.id)), 'all');
 
   const found = loungesFor(code, wallet)!;
-  const photo = usePlacePhoto(`${found.airport.city} skyline`);
   const rated = (id: string) => ratingSummary(reviews?.[id] ?? [])?.average ?? 0;
   const kinds = [...new Set(found.lounges.map((l) => loungeDetails(l.lounge).kindLabel))].sort();
   const shown = found.lounges
@@ -80,17 +77,14 @@ export default function LoungesScreen() {
     .sort((a, b) => b.r!.average - a.r!.average || b.r!.count - a.r!.count)
     .slice(0, 10)
     .map((x) => x.l);
-  const luxury = LOUNGES.filter((l) => ['premium', 'centurion', 'chase'].includes(loungeKind(l))).sort(
-    (a, b) => Number(loungeKind(b) === 'premium') - Number(loungeKind(a) === 'premium'),
-  );
 
   return (
     <Screen>
       <ExploreTabs active="lounges" intro="Airport lounges, and which ones your cards, memberships and airline status get you into." />
 
-      <LoungeShelf title="Lounges you can use" hint="With your cards, memberships and status.">
+      <LoungeShelf title="Lounges you can use">
         {yours.map((l) => (
-          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} note={l.airport === home ? 'Home airport' : undefined} />
+          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} note={l.airport === home ? 'Home' : undefined} />
         ))}
       </LoungeShelf>
       <LoungeShelf title="Top rated by travellers">
@@ -98,13 +92,8 @@ export default function LoungesScreen() {
           <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} />
         ))}
       </LoungeShelf>
-      <LoungeShelf title="Luxury lounges" hint="First class lounges, business class flagships and the best card lounges.">
-        {luxury.map((l) => (
-          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} note={loungeKind(l) === 'premium' ? 'Business & first' : undefined} />
-        ))}
-      </LoungeShelf>
 
-      <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
+      <ThemedText type="smallBold" style={{ fontSize: 18, lineHeight: 24 }}>
         Browse by airport
       </ThemedText>
       <FilterBar
@@ -135,16 +124,6 @@ export default function LoungesScreen() {
         ) : null}
       </FilterBar>
 
-      <View>
-        <Photo id={code} url={photo?.url} icon="🛋️" height={220} />
-        <View style={styles.overlay}>
-          <ThemedText style={styles.kicker}>
-            {found.airport.city} · {code}
-          </ThemedText>
-          <ThemedText style={styles.title}>{found.airport.name}</ThemedText>
-        </View>
-      </View>
-
       {wallet ? (
         <View style={styles.bar}>
           <ThemedText type="small" themeColor="textSecondary">
@@ -159,49 +138,30 @@ export default function LoungesScreen() {
         </Link>
       )}
 
-      <CardGrid wide={2}>
+      <CardGrid wide={3}>
         {shown.map(({ lounge, access }) => {
           const rating = ratingSummary(reviews?.[lounge.id] ?? []);
           return (
             <Link key={lounge.id} href={`/lounges/${lounge.id}`} asChild>
               <Pressable style={StyleSheet.flatten([styles.card, { borderColor: access.yours ? Accent : theme.backgroundSelected }])}>
                 <View style={styles.head}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-                      {lounge.name}
-                    </ThemedText>
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {lounge.terminal} · {loungeDetails(lounge).kindLabel}
-                    </ThemedText>
-                  </View>
+                  <ThemedText type="smallBold" style={{ fontSize: 15, flex: 1 }} numberOfLines={1}>
+                    {lounge.name}
+                  </ThemedText>
                   {access.yours ? (
-                    <View style={styles.badge}>
-                      <ThemedText type="small" style={styles.badgeText}>
-                        You&apos;re in
-                      </ThemedText>
-                    </View>
+                    <ThemedText type="small" style={styles.yours}>
+                      You&apos;re in
+                    </ThemedText>
                   ) : null}
                 </View>
-                {rating ? (
-                  <View style={styles.rating}>
-                    <Stars value={rating.average} size={14} />
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {rating.average.toFixed(1)} · {rating.count} {rating.count === 1 ? 'rating' : 'ratings'}
-                    </ThemedText>
-                  </View>
-                ) : null}
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                  {[lounge.terminal, loungeDetails(lounge).kindLabel, rating ? `★ ${rating.average.toFixed(1)}` : null].filter(Boolean).join(' · ')}
+                </ThemedText>
                 {access.yours ? (
-                  <ThemedText type="small">
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
                     With {access.yours}
-                    {access.condition ? `, ${access.condition}` : ''}
                   </ThemedText>
                 ) : null}
-                <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-                  Who gets in: {access.rules}
-                </ThemedText>
-                <ThemedText type="small" style={{ color: Accent }}>
-                  See the lounge →
-                </ThemedText>
               </Pressable>
             </Link>
           );
@@ -216,13 +176,8 @@ export default function LoungesScreen() {
 }
 
 const styles = StyleSheet.create({
-  overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
-  kicker: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.9 },
-  title: { color: '#ffffff', fontSize: 26, lineHeight: 32, fontWeight: '800' },
-  rating: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
-  card: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.one, height: '100%' },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  badge: { backgroundColor: AccentTint, borderRadius: 6, paddingHorizontal: Spacing.two, paddingVertical: 2 },
-  badgeText: { color: Accent, fontSize: 12, fontWeight: '700' },
+  card: { borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, gap: 2, height: '100%' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  yours: { color: Accent, fontSize: 12, fontWeight: '700' },
 });
