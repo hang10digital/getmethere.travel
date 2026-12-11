@@ -9,8 +9,8 @@ import { selectCurrentUser, selectFollows, useStore } from '@/lib/store';
 
 import { ThemedText } from './themed-text';
 
-/** Follow / Following, as a small outlined pill. Hidden on your own profile. */
-export function FollowButton({ userId, onError }: { userId: string; onError?: (message: string) => void }) {
+/** Follow / Following, as a small outlined pill (or plain text, for busy headers). Hidden on your own profile. */
+export function FollowButton({ userId, onError, variant = 'pill' }: { userId: string; onError?: (message: string) => void; variant?: 'pill' | 'text' }) {
   const me = useStore(selectCurrentUser);
   const following = useStore(selectFollows(userId), userId);
   const theme = useTheme();
@@ -34,8 +34,9 @@ export function FollowButton({ userId, onError }: { userId: string; onError?: (m
       onPress={toggle}
       disabled={busy}
       accessibilityRole="button"
-      style={[styles.pill, { borderColor: following ? theme.backgroundSelected : Accent }]}>
-      <ThemedText type="small" style={{ color: following ? theme.textSecondary : Accent }}>
+      hitSlop={8}
+      style={variant === 'pill' ? [styles.pill, { borderColor: following ? theme.backgroundSelected : Accent }] : undefined}>
+      <ThemedText type="small" style={{ color: following ? theme.textSecondary : Accent, fontWeight: variant === 'text' ? '600' : undefined }}>
         {following ? 'Following' : 'Follow'}
       </ThemedText>
     </Pressable>
