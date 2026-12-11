@@ -13,6 +13,7 @@ import { selectUser, useStore } from '@/lib/store';
 import type { Attachment } from '@/lib/attachments';
 import type { ItineraryItem } from '@/lib/types';
 
+import { ExploreLinks } from './explore-links';
 import { ItemAttachments } from './item-attachments';
 
 import { ThemedText } from './themed-text';
@@ -147,6 +148,7 @@ export function ItemRow({
             </View>
           ) : null}
           {attachments ? <ItemAttachments item={item} attachments={attachments} /> : null}
+          <ExploreLinks item={item} />
           <View style={styles.actions}>
             {mapPlace ? (
               <Pressable
