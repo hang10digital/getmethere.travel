@@ -56,7 +56,7 @@ export function PlaceField({
                 onChange(h);
                 setFocused(false);
               }}
-              style={({ hovered }) => [styles.option, hovered ? { backgroundColor: theme.backgroundElement } : null]}>
+              style={({ pressed }) => [styles.option, pressed ? { backgroundColor: theme.backgroundElement } : null]}>
               <ThemedText type="small">{h}</ThemedText>
             </Pressable>
           ))}
