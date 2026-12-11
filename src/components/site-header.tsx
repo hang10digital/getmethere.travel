@@ -10,9 +10,10 @@ import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 const LINKS = [
-  { href: '/', label: 'Discover' },
-  { href: '/trips', label: 'My trips' },
-  { href: '/pricing', label: 'Pricing' },
+  { href: '/home', label: 'Home', signedIn: true },
+  { href: '/', label: 'Discover', signedIn: false },
+  { href: '/trips', label: 'My trips', signedIn: false },
+  { href: '/pricing', label: 'Pricing', signedIn: false },
 ] as const;
 
 export function SiteHeader() {
@@ -23,7 +24,7 @@ export function SiteHeader() {
   return (
     <ThemedView type="backgroundElement" style={styles.bar}>
       <View style={styles.inner}>
-        <Link href="/" asChild>
+        <Link href={user ? '/home' : '/'} asChild>
           <Pressable>
             <ThemedText type="smallBold" style={styles.brand}>
               getmethere<ThemedText type="smallBold" style={{ color: Accent }}>.travel</ThemedText>
@@ -31,7 +32,7 @@ export function SiteHeader() {
           </Pressable>
         </Link>
         <View style={styles.links}>
-          {LINKS.map((l) => {
+          {LINKS.filter((l) => user || !l.signedIn).map((l) => {
             const active = l.href === '/' ? pathname === '/' || pathname.startsWith('/places') || pathname.startsWith('/cities') : pathname.startsWith(l.href);
             return (
               <Link key={l.href} href={l.href} asChild>

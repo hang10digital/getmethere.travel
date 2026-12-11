@@ -10,7 +10,7 @@ import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 export default function SignInScreen() {
   // Where to go after signing in, e.g. back to an invite link. Only paths on this site.
   const params = useLocalSearchParams<{ next?: string; create?: string }>();
-  const next = params.next?.startsWith('/') && !params.next.startsWith('//') ? params.next : '/trips';
+  const next = params.next?.startsWith('/') && !params.next.startsWith('//') ? params.next : '/home';
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const [creating, setCreating] = useState(params.create === '1');
