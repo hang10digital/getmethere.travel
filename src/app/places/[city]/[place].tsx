@@ -27,8 +27,8 @@ export default function PlaceScreen() {
         {!loading && (
           <ThemedText themeColor="textSecondary">
             We couldn&apos;t find that place.{' '}
-            <Link href="/?view=places">
-              <ThemedText style={{ color: Accent }}>Explore places</ThemedText>
+            <Link href="/cities">
+              <ThemedText style={{ color: Accent }}>Explore cities</ThemedText>
             </Link>
           </ThemedText>
         )}

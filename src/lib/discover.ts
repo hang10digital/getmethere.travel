@@ -43,7 +43,29 @@ export type City = {
   dayTrips: Place[]; // places elsewhere that people visit on a day out from the city
   nights: number[]; // nights each trip spent here
   sampleDays: SampleDay[];
+  styles: CityStyle[]; // what people do there
+  months: string[]; // months trips go, in calendar order
 };
+
+export const CITY_STYLES = ['Outdoors', 'Beach', 'Food', 'Culture', 'Nightlife'] as const;
+export type CityStyle = (typeof CITY_STYLES)[number];
+const STYLE_OF: Record<string, CityStyle> = { hike: 'Outdoors', beach: 'Beach', food: 'Food', museum: 'Culture', tour: 'Culture', nightlife: 'Nightlife' };
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+export type StayLength = 'short' | 'mid' | 'long';
+export const STAY_LENGTHS: { value: StayLength; label: string }[] = [
+  { value: 'short', label: 'A few nights (1–3)' },
+  { value: 'mid', label: '4 to 6 nights' },
+  { value: 'long', label: 'A week or more' },
+];
+
+/** How long people usually stay, from the median of their nights. */
+export function stayLength(c: City): StayLength | undefined {
+  if (!c.nights.length) return undefined;
+  const median = c.nights[Math.floor((c.nights.length - 1) / 2)];
+  return median <= 3 ? 'short' : median <= 6 ? 'mid' : 'long';
+}
 
 const AIRPORT = /^[A-Z]{3}$/;
 
@@ -204,6 +226,8 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
       dayTrips: places.filter((p) => p.dayTrip),
       nights: [...c.nights.values()].filter((n) => n > 0).sort((a, b) => a - b),
       sampleDays: days,
+      styles: CITY_STYLES.filter((st) => places.some((p) => STYLE_OF[p.subtype] === st)),
+      months: MONTHS.filter((_, m) => cityTrips.some((t) => t.startDate && Number(t.startDate.slice(5, 7)) - 1 === m)),
     });
   }
   // Only cities people actually do things in are worth a page.
@@ -245,19 +269,49 @@ export function timeLabel(t?: TimeOfDay): string | undefined {
   return t === 'full day' ? 'Full day' : `Usually ${t === 'afternoon' ? 'an afternoon' : t === 'evening' ? 'an evening' : 'a morning'}`;
 }
 
-/** Cities and places whose name matches a search. */
+export type CityFilters = {
+  query: string;
+  continent?: string;
+  country?: string;
+  style?: CityStyle;
+  stay?: StayLength;
+  month?: string;
+};
+
+/**
+ * Cities matching a search and filters. The search looks at the city, its country and its things to do,
+ * so "ferry" finds Sydney. `hits` are the things to do that matched, to show why a city came up.
+ */
+export function filterCities(cities: City[], f: CityFilters): { city: City; hits: Place[] }[] {
+  const words = f.query.toLowerCase().split(/\s+/).filter(Boolean);
+  const out: { city: City; hits: Place[] }[] = [];
+  for (const c of cities) {
+    if (f.continent && c.continent !== f.continent) continue;
+    if (f.country && c.country !== f.country) continue;
+    if (f.style && !c.styles.includes(f.style)) continue;
+    if (f.stay && stayLength(c) !== f.stay) continue;
+    if (f.month && !c.months.includes(f.month)) continue;
+    if (!words.length) {
+      out.push({ city: c, hits: [] });
+      continue;
+    }
+    const name = `${c.name} ${c.country ?? ''} ${c.continent ?? ''}`.toLowerCase();
+    if (words.every((w) => name.includes(w))) {
+      out.push({ city: c, hits: [] });
+      continue;
+    }
+    const hits = [...c.places, ...c.dayTrips].filter((p) => {
+      const text = `${p.title} ${p.location} ${c.name}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
+    if (hits.length) out.push({ city: c, hits });
+  }
+  return out;
+}
+
+/** Cities whose name matches a search, for a quiet "see the city" link on the trips page. */
 export function searchCities(cities: City[], query: string): City[] {
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
-  return cities.filter((c) => c.name.toLowerCase().startsWith(q) || c.key.startsWith(q) || c.country?.toLowerCase() === q);
-}
-
-export function searchPlaces(cities: City[], query: string): Place[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  return cities
-    .flatMap((c) => [...c.places, ...c.dayTrips].map((p) => ({ p, text: `${p.title} ${p.location} ${c.name} ${c.country ?? ''}`.toLowerCase() })))
-    .filter(({ text }) => words.every((w) => text.includes(w)))
-    .map(({ p }) => p)
-    .sort((a, b) => b.trips.length - a.trips.length);
+  return cities.filter((c) => c.name.toLowerCase().startsWith(q) || c.key.startsWith(q));
 }
