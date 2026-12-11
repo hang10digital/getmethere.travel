@@ -102,7 +102,7 @@ export default function TripsExploreScreen() {
   const home = user?.homeCity?.trim();
 
   return (
-    <Screen>
+    <Screen wide>
       <ExploreTabs active="trips" intro="See where other travellers are going and how they plan it. Copy any trip and make it yours." />
 
       <View style={{ gap: Spacing.two, zIndex: 10 }}>
@@ -184,7 +184,7 @@ export default function TripsExploreScreen() {
       {trips.length > 0 && shown.length === 0 && (
         <ThemedText themeColor="textSecondary">No trips match yet. Try a wider place, like a country or continent.</ThemedText>
       )}
-      <TripGrid>
+      <TripGrid wide>
         {shown.map((trip) => (
           <PublicTrip key={trip.id} trip={trip} facts={facts.get(trip.id)!} />
         ))}

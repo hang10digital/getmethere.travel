@@ -59,16 +59,25 @@ export function CardAction({ label, onPress, active }: { label: string; onPress:
   );
 }
 
-/** Lays trip cards out in a responsive grid: one column on phones, two on wider screens. */
-export function TripGrid({ children }: { children: React.ReactNode }) {
+/**
+ * Lays trip cards out in a responsive grid: one column on phones, two on wider screens,
+ * and three on desktop when `wide` (pages that use a wide Screen).
+ */
+export function TripGrid({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   const { width } = useWindowDimensions();
-  const columns = width >= 720 ? 2 : 1;
+  const columns = wide && width >= 1080 ? 3 : width >= 720 ? 2 : 1;
+  const w = columns === 3 ? '32.2%' : columns === 2 ? '48.9%' : '100%';
+  const count = Children.count(children);
   return (
     <View style={styles.grid}>
       {Children.toArray(children).map((child, i) => (
-        <View key={i} style={{ width: columns === 2 ? '48.9%' : '100%' }}>
+        <View key={i} style={{ width: w }}>
           {child}
         </View>
+      ))}
+      {/* Keeps a short last row left-aligned. */}
+      {Array.from({ length: (columns - (count % columns)) % columns }, (_, i) => (
+        <View key={`pad-${i}`} style={{ width: w }} />
       ))}
     </View>
   );

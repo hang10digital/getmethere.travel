@@ -1,7 +1,7 @@
 import { Link, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Accent, WideContentWidth, Spacing } from '@/constants/theme';
 import { setScheme, useScheme } from '@/lib/color-scheme';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   bar: { width: '100%', alignItems: 'center' },
   inner: {
     width: '100%',
-    maxWidth: MaxContentWidth,
+    maxWidth: WideContentWidth,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
     flexDirection: 'row',
