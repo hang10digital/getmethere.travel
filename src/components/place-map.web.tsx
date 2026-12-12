@@ -10,26 +10,29 @@ import { embedMapUrl } from '@/lib/google-places';
 import type { LatLng } from '@/lib/geocode';
 
 /**
- * One place on a map. With a Google place id and key: Google's free embedded map. Otherwise a pin on
- * OpenStreetMap from free coordinates (Wikipedia or OpenStreetMap search). Nothing if neither is known.
+ * One place on a map. A pin on OpenStreetMap from free coordinates (Wikipedia or OpenStreetMap search) when
+ * we have them: it always loads and follows dark mode. Otherwise, with a Google place id and key, Google's
+ * free embedded map. Nothing if neither is known.
+ *
+ * Why the free map first: a Google embed that its key doesn't allow shows Google's raw error page inside the
+ * frame, and a page can't see into the frame to notice. The free pin can't fail that way.
  */
 export function PlaceMap({ googleId, at, name }: { googleId: string | null; at: LatLng | null; name: string }) {
+  if (at) return <OsmPin at={at} name={name} />;
   const embed = googleId ? embedMapUrl(googleId) : null;
-  if (embed) {
-    return (
-      <View style={styles.frame}>
-        {createElement('iframe', {
-          src: embed,
-          title: `Map of ${name}`,
-          loading: 'lazy',
-          referrerPolicy: 'no-referrer-when-downgrade',
-          style: { border: 0, width: '100%', height: '100%' },
-          allowFullScreen: true,
-        })}
-      </View>
-    );
-  }
-  return at ? <OsmPin at={at} name={name} /> : null;
+  if (!embed) return null;
+  return (
+    <View style={styles.frame}>
+      {createElement('iframe', {
+        src: embed,
+        title: `Map of ${name}`,
+        loading: 'lazy',
+        referrerPolicy: 'no-referrer-when-downgrade',
+        style: { border: 0, width: '100%', height: '100%' },
+        allowFullScreen: true,
+      })}
+    </View>
+  );
 }
 
 function OsmPin({ at, name }: { at: LatLng; name: string }) {

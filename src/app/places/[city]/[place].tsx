@@ -10,6 +10,7 @@ import { cityHref, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
 import { HeartButton, useThingStats } from '@/components/heart-button';
 import { RateBox, ReviewRow } from '@/components/reviews';
+import { Stars } from '@/components/stars';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
@@ -27,6 +28,7 @@ import { deletePlaceRating, loadPlace, ratePlace, rememberPlace, type PlaceToRem
 import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place, type Tip } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { ratingSummary } from '@/lib/lounges';
+import { cleanWebsite, hasGoogle, type GoogleReview } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo } from '@/lib/place-info';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
@@ -120,6 +122,12 @@ export default function PlaceScreen() {
   // Every trip it's in (private ones counted, not shown), or at least the public ones we can see.
   const n = Math.max(place?.trips.length ?? 0, stats?.trips ?? 0);
   const hearts = stats?.hearts ?? 0;
+  // With Google's rating and reviews we show theirs (millions of reviews beat a handful of ours) and keep
+  // our own numbers to hearts and trips. Our rating form stays for places Google doesn't know.
+  const googleRated = !!g?.rating;
+  const waitingForGoogle = hasGoogle && info.loading && !g;
+  const rawSite = g?.website ?? info.osm?.website;
+  const website = rawSite ? cleanWebsite(rawSite).url : undefined;
 
   // Photos: one an admin chose first, then travellers' own, then Wikipedia's, then Google's.
   const photos: { url: string; credit?: string; link?: string }[] = [];
@@ -166,10 +174,14 @@ export default function PlaceScreen() {
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>{[typeLabel, town].filter(Boolean).join(' · ')}</ThemedText>
           <ThemedText style={styles.heroTitle}>{name}</ThemedText>
-          {summary || n > 0 || hearts > 0 ? (
+          {googleRated || summary || n > 0 || hearts > 0 ? (
             <ThemedText style={styles.kicker}>
               {[
-                summary ? `★ ${summary.average.toFixed(1)} from ${summary.count} ${summary.count === 1 ? 'rating' : 'ratings'}` : '',
+                googleRated
+                  ? `★ ${g!.rating!.toFixed(1)} on Google`
+                  : summary
+                    ? `★ ${summary.average.toFixed(1)} from ${summary.count} ${summary.count === 1 ? 'rating' : 'ratings'}`
+                    : '',
                 hearts > 0 ? `♥ ${hearts} ${hearts === 1 ? 'heart' : 'hearts'}` : '',
                 n > 0 ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
               ]
@@ -208,7 +220,7 @@ export default function PlaceScreen() {
             category={category}
             subtype={subtype}
             placeKey={placeKey}
-            website={g?.website ?? info.osm?.website}
+            website={website}
             compare={category === 'stay' && city ? { href: staysHref(city), label: `Compare hotels in ${city.name}` } : undefined}
             add={
               category ? (
@@ -248,30 +260,34 @@ export default function PlaceScreen() {
         </View>
       </View>
 
-      <Section title="Traveller ratings">
-        {user && toRemember ? (
-          <RateBox
-            mine={mine}
-            onSave={(rating, note) => ratePlace(toRemember, rating, note)}
-            onRemove={() => deletePlaceRating(placeKey)}
-            placeholder={category === 'stay' ? 'Rooms, location, staff, the best time to go… (optional)' : 'When to go, what to order, how long it takes… (optional)'}
-          />
-        ) : !user ? (
-          <Link href="/sign-in">
-            <ThemedText type="small" style={{ color: Accent }}>
-              Sign in to rate it →
+      {googleRated ? (
+        <GoogleReviews g={g!} mapsLink={mapsLink} ours={reviews} />
+      ) : waitingForGoogle ? null : (
+        <Section title="Traveller ratings">
+          {user && toRemember ? (
+            <RateBox
+              mine={mine}
+              onSave={(rating, note) => ratePlace(toRemember, rating, note)}
+              onRemove={() => deletePlaceRating(placeKey)}
+              placeholder={category === 'stay' ? 'Rooms, location, staff, the best time to go… (optional)' : 'When to go, what to order, how long it takes… (optional)'}
+            />
+          ) : !user ? (
+            <Link href="/sign-in">
+              <ThemedText type="small" style={{ color: Accent }}>
+                Sign in to rate it →
+              </ThemedText>
+            </Link>
+          ) : null}
+          {reviews.length === 0 ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              No ratings yet. Been here? Tell other travellers what it&apos;s like.
             </ThemedText>
-          </Link>
-        ) : null}
-        {reviews.length === 0 ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            No ratings yet. Been here? Tell other travellers what it&apos;s like.
-          </ThemedText>
-        ) : null}
-        {reviews.map((r) => (
-          <ReviewRow key={r.userId} review={r} />
-        ))}
-      </Section>
+          ) : null}
+          {reviews.map((r) => (
+            <ReviewRow key={r.userId} review={r} />
+          ))}
+        </Section>
+      )}
 
       {place && place.tips.length > 0 && (
         <Section title="Tips from travellers">
@@ -362,8 +378,10 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
   const phone = g?.phone ?? osm?.phone;
   if (phone) rows.push(['Phone', phone, `tel:${phone.replace(/\s/g, '')}`]);
   const site = g?.website ?? osm?.website;
-  if (site) rows.push(['Website', site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), site]);
-  if (g?.rating) rows.push(['On Google', `★ ${g.rating.toFixed(1)}${g.ratingCount ? ` (${g.ratingCount.toLocaleString()})` : ''}`, g.mapsLink]);
+  if (site) {
+    const clean = cleanWebsite(site);
+    rows.push(['Website', clean.label, clean.url]);
+  }
   if (!g?.hours?.length && osm?.hours && category !== 'stay') rows.push(['Hours', osm.hours.replace(/;\s*/g, ' · ')]);
   if (!rows.length && !g?.hours?.length) return null;
   return (
@@ -524,6 +542,104 @@ function BookingCard({
   );
 }
 
+/**
+ * Google's rating and the reviews it picks (up to five), shown live as Google's terms ask: each with its
+ * author's name linking to their Google profile, and a link to read the rest on Google Maps. Any ratings
+ * travellers left here before are still shown underneath, read-only.
+ */
+function GoogleReviews({ g, mapsLink, ours }: { g: NonNullable<Google>; mapsLink: string; ours: React.ComponentProps<typeof ReviewRow>['review'][] }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const list = g.reviews.filter((r) => r.text);
+  const shown = open ? list : list.slice(0, 3);
+  return (
+    <Section title="Reviews">
+      <View style={styles.googleHead}>
+        <ThemedText style={styles.bigRating}>{g.rating!.toFixed(1)}</ThemedText>
+        <View style={{ gap: 2 }}>
+          <Stars value={Math.floor(g.rating! + 0.25)} size={16} />
+          <ThemedText type="small" themeColor="textSecondary">
+            {g.ratingCount ? `${g.ratingCount.toLocaleString()} reviews on Google` : 'On Google'}
+          </ThemedText>
+        </View>
+      </View>
+      {shown.length ? (
+        <View style={styles.reviewGrid}>
+          {shown.map((r, i) => (
+            <GoogleReviewCard key={`${r.author}-${i}`} review={r} border={theme.backgroundSelected} />
+          ))}
+        </View>
+      ) : null}
+      <View style={styles.reviewLinks}>
+        {list.length > 3 && !open ? (
+          <Pressable onPress={() => setOpen(true)} hitSlop={6}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              Show {list.length - 3} more
+            </ThemedText>
+          </Pressable>
+        ) : null}
+        <Pressable onPress={() => Linking.openURL(mapsLink)} hitSlop={6}>
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            Read all reviews on Google ↗
+          </ThemedText>
+        </Pressable>
+      </View>
+      {ours.length ? (
+        <View style={{ gap: Spacing.two, marginTop: Spacing.two }}>
+          <ThemedText type="smallBold">From getmethere travellers</ThemedText>
+          {ours.map((r) => (
+            <ReviewRow key={r.userId} review={r} />
+          ))}
+        </View>
+      ) : null}
+    </Section>
+  );
+}
+
+function GoogleReviewCard({ review, border }: { review: GoogleReview; border: string }) {
+  const [more, setMore] = useState(false);
+  const long = review.text.length > 280;
+  const author = (
+    <ThemedText type="smallBold" style={review.authorLink ? { color: Accent } : undefined}>
+      {review.author}
+    </ThemedText>
+  );
+  return (
+    <View style={[styles.reviewCard, { borderColor: border }]}>
+      <View style={styles.reviewTop}>
+        {review.authorPhoto ? <Image source={{ uri: review.authorPhoto }} style={styles.reviewPhoto} /> : null}
+        <View style={{ flex: 1, gap: 1 }}>
+          {review.authorLink ? (
+            <Pressable onPress={() => Linking.openURL(review.authorLink!)} accessibilityRole="link">
+              {author}
+            </Pressable>
+          ) : (
+            author
+          )}
+          <View style={styles.reviewMeta}>
+            <Stars value={review.rating} size={12} />
+            {review.when ? (
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                {review.when}
+              </ThemedText>
+            ) : null}
+          </View>
+        </View>
+      </View>
+      <ThemedText type="small" numberOfLines={more ? undefined : 6}>
+        {review.text}
+      </ThemedText>
+      {long && !more ? (
+        <Pressable onPress={() => setMore(true)} hitSlop={6}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Read more
+          </ThemedText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 function Credit({ photo }: { photo: { credit?: string; link?: string } }) {
   const text = (
     <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }} numberOfLines={1}>
@@ -583,6 +699,14 @@ const styles = StyleSheet.create({
   facts: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
   factRow: { flexDirection: 'row', gap: Spacing.three },
   factLabel: { width: 90 },
+  googleHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginTop: -Spacing.one },
+  bigRating: { fontSize: 40, lineHeight: 44, fontWeight: '700' },
+  reviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  reviewCard: { flexGrow: 1, flexBasis: 300, borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
+  reviewTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  reviewPhoto: { width: 32, height: 32, borderRadius: 16 },
+  reviewMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  reviewLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four },
   tip: { borderLeftWidth: 3, paddingLeft: Spacing.three, gap: 2 },
 });
 
