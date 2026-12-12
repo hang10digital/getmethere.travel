@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { AvatarLibrary } from '@/components/avatar-library';
 import { ThemedText } from '@/components/themed-text';
 import { CardAction } from '@/components/trip-card';
 import { Button, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
@@ -13,6 +14,7 @@ import { loadItemsFor, loadMyTrips, savePreferences, updateProfile } from '@/lib
 import { COMMON_CURRENCIES } from '@/lib/budget';
 import { getPrefs, localeDefaults, type Prefs } from '@/lib/prefs';
 import { countryByCode, flag, searchCountries } from '@/lib/countries';
+import { isLibraryAvatar } from '@/lib/avatars';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { BIO_MAX, countriesFromTrips, MAX_DREAMS, MAX_STYLES, normalizeAirport, TRAVEL_STYLES } from '@/lib/profile';
 import { getState, selectAuthReady, selectCurrentUser, selectMyTrips, useStore, type State } from '@/lib/store';
@@ -53,6 +55,7 @@ function Editor({ user }: { user: User }) {
   const [prefs, setPrefsDraft] = useState<Prefs>(getPrefs());
   const [otherCurrency, setOtherCurrency] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,7 +79,10 @@ function Editor({ user }: { user: User }) {
     setUploading(true);
     try {
       const url = await pickAndUploadPhoto('avatars');
-      if (url) setAvatarUrl(url);
+      if (url) {
+        setAvatarUrl(url);
+        setShowLibrary(false);
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -124,12 +130,18 @@ function Editor({ user }: { user: User }) {
         <View style={{ gap: Spacing.two }}>
           <Pressable onPress={changePhoto} disabled={uploading} hitSlop={8}>
             <ThemedText type="smallBold" style={{ color: Accent }}>
-              {uploading ? 'Uploading…' : avatarUrl ? 'Change photo' : 'Add a photo'}
+              {uploading ? 'Uploading…' : avatarUrl && !isLibraryAvatar(avatarUrl) ? 'Upload a different photo' : 'Upload your own photo'}
             </ThemedText>
           </Pressable>
-          {avatarUrl ? <CardAction label="Remove photo" onPress={() => setAvatarUrl('')} /> : null}
+          <Pressable onPress={() => setShowLibrary((v) => !v)} hitSlop={8}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              {showLibrary ? 'Hide picture library' : 'Choose from our library'}
+            </ThemedText>
+          </Pressable>
+          {avatarUrl ? <CardAction label="Use the default picture" onPress={() => setAvatarUrl('')} /> : null}
         </View>
       </View>
+      {showLibrary ? <AvatarLibrary value={avatarUrl} onPick={setAvatarUrl} /> : null}
 
       <Row>
         <Field label="Name" value={name} onChangeText={setName} autoComplete="name" />
