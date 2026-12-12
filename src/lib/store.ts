@@ -323,9 +323,14 @@ export const selectThingStats = (kind: HeartKind, key: string) => (s: State): Th
       ? (i: ItineraryItem) => i.details.loungeId === key
       : (i: ItineraryItem) => (i.category === 'stay' || i.category === 'activity') && itemPlaceKey(i) === key;
   const trips = new Set(s.items.filter(inTrip).map((i) => i.tripId)).size;
-  const reviews: { rating: number }[] = (kind === 'lounge' ? s.loungeReviews?.[key] : s.placeReviews?.[key]) ?? [];
-  const rating = reviews.length ? Math.round((reviews.reduce((a, r) => a + r.rating, 0) / reviews.length) * 10) / 10 : undefined;
-  return { hearts, trips, rating, ratings: reviews.length };
+  const reviews: { rating: number; vote?: 1 | -1 }[] = (kind === 'lounge' ? s.loungeReviews?.[key] : s.placeReviews?.[key]) ?? [];
+  const rated = reviews.filter((r) => r.rating > 0);
+  const rating = rated.length ? Math.round((rated.reduce((a, r) => a + r.rating, 0) / rated.length) * 10) / 10 : undefined;
+  // Demo reviews may only have stars: 4-5 count as up, 1-2 as down (as votes.sql did).
+  const vote = (r: { rating: number; vote?: 1 | -1 }) => r.vote ?? (r.rating >= 4 ? 1 : r.rating && r.rating <= 2 ? -1 : 0);
+  const ups = reviews.filter((r) => vote(r) === 1).length;
+  const downs = reviews.filter((r) => vote(r) === -1).length;
+  return { hearts, trips, rating, ratings: rated.length, ups, downs };
 };
 
 const NO_ONE: string[] = [];

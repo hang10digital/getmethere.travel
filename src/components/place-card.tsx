@@ -17,6 +17,7 @@ import { STAND_IN, useStockPhotos } from '@/lib/stock-photos';
 import type { CitySummary } from '@/lib/explore-index';
 
 import { HeartButton, useThingStats } from './heart-button';
+import { voteBadge } from '@/lib/hearts';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 
@@ -149,6 +150,7 @@ export function usePlaceMeta(place: Place) {
   const stats = useThingStats('place', placeHeart(place).key);
   const n = Math.max(place.trips.length, stats?.trips ?? 0);
   return [
+    voteBadge(stats),
     stats?.hearts ? `♥ ${stats.hearts}` : '',
     n ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
   ].filter(Boolean);

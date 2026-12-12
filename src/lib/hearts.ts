@@ -31,7 +31,24 @@ export type ThingStats = {
   /** Average traveller rating, 1 to 5, when anyone has rated it. */
   rating?: number;
   ratings: number;
+  /** Up and down votes (votes.sql). Score = ups - downs. */
+  ups: number;
+  downs: number;
 };
+
+/** A card's vote badge: "▲ 12 · 92%", or '' with no votes. */
+export function voteBadge(s: Pick<ThingStats, 'ups' | 'downs'> | undefined): string {
+  const total = (s?.ups ?? 0) + (s?.downs ?? 0);
+  if (!s || !total) return '';
+  return `▲ ${s.ups - s.downs} · ${Math.round((s.ups / total) * 100)}%`;
+}
+
+/** Top rated order: highest score first, then the higher share, then more votes. */
+export function byVotes(a: Pick<ThingStats, 'ups' | 'downs'> | undefined, b: Pick<ThingStats, 'ups' | 'downs'> | undefined): number {
+  const score = (s?: Pick<ThingStats, 'ups' | 'downs'>) => (s ? s.ups - s.downs : 0);
+  const share = (s?: Pick<ThingStats, 'ups' | 'downs'>) => (s && s.ups + s.downs ? s.ups / (s.ups + s.downs) : 0);
+  return score(b) - score(a) || share(b) - share(a) || (b?.ups ?? 0) - (a?.ups ?? 0);
+}
 
 export const thingId = (kind: HeartKind, key: string) => `${kind}:${key}`;
 
@@ -39,7 +56,7 @@ export const thingId = (kind: HeartKind, key: string) => `${kind}:${key}`;
 export function statsLine(s: ThingStats | undefined, opts: { hearts?: boolean; trips?: boolean } = {}) {
   if (!s) return '';
   const { hearts = true, trips = true } = opts;
-  return [hearts && s.hearts ? `♥ ${s.hearts}` : '', trips && s.trips ? `In ${s.trips} ${s.trips === 1 ? 'trip' : 'trips'}` : '']
+  return [voteBadge(s), hearts && s.hearts ? `♥ ${s.hearts}` : '', trips && s.trips ? `In ${s.trips} ${s.trips === 1 ? 'trip' : 'trips'}` : '']
     .filter(Boolean)
     .join(' · ');
 }

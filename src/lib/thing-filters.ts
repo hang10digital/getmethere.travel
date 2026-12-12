@@ -120,13 +120,16 @@ export type Facts = {
   localTrips: number;
   hearts: number;
   trips: number;
+  /** Up and down votes (thing_stats). */
+  ups: number;
+  downs: number;
   ticketed: boolean;
   area?: string;
 };
 
 export function placeFacts(
   p: Place,
-  opts: { cityKey: string; cityName: string; owner: (id: string) => User | null; known?: { band: number }; hearts?: number; trips?: number; ticketed: boolean },
+  opts: { cityKey: string; cityName: string; owner: (id: string) => User | null; known?: { band: number }; hearts?: number; trips?: number; ups?: number; downs?: number; ticketed: boolean },
 ): Facts {
   const parties = new Set<Party>();
   const seasons = new Set<Season>();
@@ -147,6 +150,8 @@ export function placeFacts(
     localTrips,
     hearts: opts.hearts ?? 0,
     trips: Math.max(opts.trips ?? 0, p.trips.length),
+    ups: opts.ups ?? 0,
+    downs: opts.downs ?? 0,
     ticketed: opts.ticketed,
     area: p.area ?? (where && where.toLowerCase() !== opts.cityName.toLowerCase() && where.toLowerCase() !== opts.cityKey ? where : undefined),
   };

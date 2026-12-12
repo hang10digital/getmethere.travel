@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
 import { DateField } from '@/components/date-field';
 import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, PlaceVisibility, useAdmin } from '@/components/admin-edit';
@@ -12,10 +12,11 @@ import { AddPlacePhoto } from '@/components/add-place-photo';
 import { cityHref, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
 import { HeartButton, useThingStats } from '@/components/heart-button';
-import { CommentRow, commentsOf, VoteBox, voteLine, VoteSummary } from '@/components/reviews';
+import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
+import { PersonRow } from '@/components/person-row';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
-import { TripCard, TripGrid } from '@/components/trip-card';
+import { TripCard } from '@/components/trip-card';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
@@ -30,22 +31,24 @@ import { isListedPlace } from '@/lib/travel-place';
 import { deletePlaceRating, loadPlace, rememberPlace, savePlaceInfo, votePlace, type PlaceToRemember } from '@/lib/api';
 import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
+import { sightLabel } from '@/lib/thing-kinds';
 import { useCityAreas } from '@/lib/areas';
 import { metresBetween } from '@/lib/geocode';
 import { cleanWebsite, googleFirst, useGooglePhotos } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
 import { isFreePhoto, stayFits, usePlacePhotoFor } from '@/lib/stored-place-photos';
-import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, useStore, type State } from '@/lib/store';
-import type { Category } from '@/lib/types';
+import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
+import type { Category, Trip } from '@/lib/types';
 
 const selectAllItems = (s: State) => s.items;
 const CATS: Category[] = ['stay', 'activity'];
 
 /**
  * A place's own page: a hotel, sight or restaurant. Built from three layers:
- * - Travellers (ours): trips that include it, their tips and photos, and star ratings.
- * - Free facts: Wikipedia's description and photo, and a map pin.
- * - Google, when a key is set: hours, phone, website, address and more photos, fetched live.
+ * - Travellers (ours): trips that include it, who's been, their photos, and up/down votes with comments.
+ * - Free facts, stored once found: Wikipedia's description and photo, OpenStreetMap's address, phone,
+ *   website and hours, and a map pin.
+ * - Google (free id and photo list only): a photo when there's no free one, and more on tap.
  *
  * Works for any stay or activity, even one only in a private trip: the item's link passes its name.
  */
@@ -105,6 +108,7 @@ export default function PlaceScreen() {
   const info = usePlaceInfo(row === undefined && rowLoad.loading ? '' : name, town, known, saveId, (row?.info as StoredPlaceInfo | undefined) ?? null, saveInfo);
   const [editingPhoto, setEditingPhoto] = useState(false);
   const wide = useWindowDimensions().width >= 900;
+  const theme = useTheme();
   const admin = useAdmin();
   // The neighbourhood it's in, when the city has one that names it.
   const areaList = useCityAreas(cities.find((c) => c.key === (place?.cityKey ?? cityParam)));
@@ -115,16 +119,14 @@ export default function PlaceScreen() {
   const mine = user ? reviews.find((r) => r.userId === user.id) : undefined;
   // Wikipedia found by name can be the wrong article (the city's own, for "San Diego Zoo"). When Google
   // knows the place, an article pinned more than 2 km away from it is dropped, with its photo and pin.
-  // Votes: one 👍 or 👎 per traveller, with an optional comment (our own data, no per-view cost).
+  // Votes: one up or down per traveller, with an optional comment (our own data, no per-view cost).
   const comments = commentsOf(reviews);
-  const votes = voteLine(reviews);
   const near = (at: { lat: number; lng: number } | undefined, metres: number) => !at || !g?.location || metresBetween(at, g.location) <= metres;
   const wiki = info.wiki && near(info.wiki.at, 2000) ? info.wiki : null;
   const pin = [wiki?.at, info.osm?.at].find((at) => at && near(at, 600)) ?? null;
   // Every trip it's in (private ones counted, not shown), or at least the public ones we can see.
   const n = Math.max(place?.trips.length ?? 0, stats?.trips ?? 0);
   const hearts = stats?.hearts ?? 0;
-  // Ratings are our own: the share of travellers who recommend it (👍), plus hearts and trips.
   const rawSite = g?.website ?? info.osm?.website;
   const website = rawSite ? cleanWebsite(rawSite).url : undefined;
 
@@ -179,7 +181,9 @@ export default function PlaceScreen() {
 
   const city = cities.find((c) => c.key === (place?.cityKey ?? cityParam));
   const type = subtypeOf(category ?? 'activity', subtype);
-  const typeLabel = subtype === 'other' && category ? categoryOf(category).label : type.label;
+  const typeLabel = (category === 'activity' ? sightLabel(name, subtype) : null) ?? (subtype === 'other' && category ? categoryOf(category).label : type.label);
+  const save = toRemember ? (vote: 1 | -1 | null, note: string) => votePlace(toRemember, vote, note) : undefined;
+  const remove = () => deletePlaceRating(placeKey);
 
   // The hero already says the type and town.
   // A plain Google Maps link (free): with the place's id it opens the exact place.
@@ -201,9 +205,13 @@ export default function PlaceScreen() {
             </ThemedText>
           </Link>
         )}
-        {toRemember ? <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} /> : null}
+        {admin ? (
+          <View style={styles.adminRow}>
+            <PlaceVisibility placeKey={placeKey} name={name} />
+            {toRemember ? <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} /> : null}
+          </View>
+        ) : null}
       </View>
-      <PlaceVisibility placeKey={placeKey} name={name} />
       {editingPhoto && toRemember ? (
         <PlacePhotoEditor
           place={toRemember}
@@ -218,10 +226,14 @@ export default function PlaceScreen() {
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>{[typeLabel, town].filter(Boolean).join(' · ')}</ThemedText>
           <ThemedText style={styles.heroTitle}>{name}</ThemedText>
-          {votes || n > 0 || hearts > 0 ? (
+          {save ? (
+            <View style={{ marginVertical: 4 }}>
+              <VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} onPhoto />
+            </View>
+          ) : null}
+          {n > 0 || hearts > 0 ? (
             <ThemedText style={styles.kicker}>
               {[
-                votes ?? '',
                 hearts > 0 ? `♥ ${hearts} ${hearts === 1 ? 'heart' : 'hearts'}` : '',
                 n > 0 ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
               ]
@@ -257,15 +269,8 @@ export default function PlaceScreen() {
         </View>
       ) : null}
 
-      {moreGoogle ? (
-        <Pressable onPress={() => setMorePhotos(true)} hitSlop={6} accessibilityRole="button" style={{ marginTop: -Spacing.two }}>
-          <ThemedText type="smallBold" style={{ color: Accent }}>
-            More photos from Google
-          </ThemedText>
-        </Pressable>
-      ) : null}
       {more.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }} style={{ marginTop: -Spacing.two }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
           {more.map((p) => (
             <View key={p.url} style={{ gap: 4, width: 220 }}>
               <Image source={{ uri: p.url }} style={styles.thumb} contentFit="cover" transition={150} />
@@ -273,6 +278,13 @@ export default function PlaceScreen() {
             </View>
           ))}
         </ScrollView>
+      ) : null}
+      {moreGoogle ? (
+        <Pressable onPress={() => setMorePhotos(true)} hitSlop={6} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            {more.length ? 'Load more photos from Google' : 'More photos from Google'}
+          </ThemedText>
+        </Pressable>
       ) : null}
 
       {toRemember ? <AddPlacePhoto place={toRemember} hasPhoto={!!hero} /> : null}
@@ -332,39 +344,125 @@ export default function PlaceScreen() {
         </View>
       </View>
 
-      <Section title="Would travellers recommend it?">
-        <VoteSummary votes={reviews} />
-        {user && toRemember ? (
-          <VoteBox
-            key={`${mine?.vote ?? ''}${mine?.note ?? ''}`}
-            mine={mine}
-            onSave={(vote, note) => votePlace(toRemember, vote, note)}
-            onRemove={() => deletePlaceRating(placeKey)}
-          />
-        ) : !user ? (
-          <Link href="/sign-in">
-            <ThemedText type="small" style={{ color: Accent }}>
-              Sign in to vote and comment →
-            </ThemedText>
-          </Link>
-        ) : null}
-        {comments.map((c) => (
-          <CommentRow key={c.userId} item={c} />
-        ))}
-      </Section>
+      {place && place.trips.length > 0 ? <TripsRow trips={place.trips} /> : null}
 
-      {place && place.trips.length > 0 ? (
-        <Section title="Trips that include it">
-          <TripGrid>
-            {place.trips.map((t) => (
-              <TripCard key={t.id} trip={t} />
-            ))}
-          </TripGrid>
-        </Section>
-      ) : null}
+      {place ? <PeopleHere trips={place.trips} /> : null}
+
+      <View nativeID="comments" style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
+        <View style={styles.panelHead}>
+          <ThemedText type="subtitle" style={styles.sectionTitle}>
+            {comments.length ? `Comments (${comments.length})` : 'Comments'}
+          </ThemedText>
+          {save ? <VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} /> : null}
+        </View>
+        <Comments votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} />
+      </View>
     </Screen>
   );
 }
+
+/** Trips that include it, in a sideways row (three show at a time on a wide screen), newest first. */
+function TripsRow({ trips }: { trips: Trip[] }) {
+  const theme = useTheme();
+  const ref = useRef<ScrollViewInstance>(null);
+  const x = useRef(0);
+  // Whole cards fit the row: three across on a wide screen, two on a tablet, one and a bit on a phone.
+  const [rowWidth, setRowWidth] = useState(0);
+  const across = rowWidth >= 840 ? 3 : rowWidth >= 560 ? 2 : 1.15;
+  const cardWidth = rowWidth ? (rowWidth - Spacing.three * (Math.ceil(across) - 1)) / across : 300;
+  const list = [...trips].sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? '')).slice(0, 12);
+  const step = (dir: 1 | -1) => {
+    x.current = Math.max(0, x.current + dir * Math.floor(across) * (cardWidth + Spacing.three));
+    ref.current?.scrollTo({ x: x.current, animated: true });
+  };
+  const arrow = (dir: 1 | -1) => (
+    <Pressable
+      onPress={() => step(dir)}
+      accessibilityLabel={dir === 1 ? 'More trips' : 'Earlier trips'}
+      hitSlop={6}
+      style={({ pressed }) => [styles.scrollButton, { borderColor: theme.backgroundSelected }, pressed && { opacity: 0.7 }]}>
+      <ThemedText type="smallBold">{dir === 1 ? '→' : '←'}</ThemedText>
+    </Pressable>
+  );
+  return (
+    <View style={{ gap: Spacing.three }} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
+      <View style={styles.panelHead}>
+        <ThemedText type="subtitle" style={styles.sectionTitle}>
+          Trips that include it{trips.length > 1 ? ` (${trips.length})` : ''}
+        </ThemedText>
+        {list.length > Math.floor(across) ? (
+          <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+            {arrow(-1)}
+            {arrow(1)}
+          </View>
+        ) : null}
+      </View>
+      <ScrollView
+        ref={ref}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        onScroll={(e) => {
+          x.current = e.nativeEvent.contentOffset.x;
+        }}
+        scrollEventThrottle={64}
+        contentContainerStyle={{ gap: Spacing.three }}>
+        {list.map((t) => (
+          <View key={t.id} style={{ width: cardWidth }}>
+            <TripCard trip={t} />
+          </View>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/**
+ * Travellers who shared a trip with it in (trip owners only: people added to someone's trip didn't choose
+ * to be shown), most trips first. Like the city page's "People who've been".
+ */
+function PeopleHere({ trips }: { trips: Trip[] }) {
+  const byOwner = new Map<string, { trips: number; last?: string }>();
+  for (const t of trips) {
+    const o = byOwner.get(t.ownerId) ?? { trips: 0 };
+    o.trips++;
+    if (t.startDate && (!o.last || t.startDate > o.last)) o.last = t.startDate;
+    byOwner.set(t.ownerId, o);
+  }
+  const ids = [...byOwner.keys()];
+  const users = useStore((s) => ids.map((id) => selectUser(id)(s)).filter((u): u is NonNullable<typeof u> => !!u), ids.join('|'));
+  if (!users.length) return null;
+  const ranked = [...users].sort((a, b) => byOwner.get(b.id)!.trips - byOwner.get(a.id)!.trips || (byOwner.get(b.id)!.last ?? '').localeCompare(byOwner.get(a.id)!.last ?? ''));
+  const shown = ranked.slice(0, PEOPLE);
+  const note = (u: (typeof users)[number]) => {
+    const o = byOwner.get(u.id)!;
+    const when = o.last ? new Date(`${o.last}T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : undefined;
+    return [u.homeCity ? `From ${u.homeCity}` : undefined, o.trips > 1 ? `${o.trips} trips` : when ? `Went ${when}` : undefined].filter(Boolean).join(' · ');
+  };
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="subtitle" style={styles.sectionTitle}>
+        People who&apos;ve been here
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Travellers who shared a trip with it in. Follow them to see where they go next.
+      </ThemedText>
+      <View style={styles.people}>
+        {shown.map((u) => (
+          <View key={u.id} style={styles.person}>
+            <PersonRow person={u} note={note(u)} />
+          </View>
+        ))}
+      </View>
+      {ranked.length > PEOPLE ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          And {ranked.length - PEOPLE} more {ranked.length - PEOPLE === 1 ? 'traveller' : 'travellers'}.
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+const PEOPLE = 6;
 
 type Osm = PlaceInfo['osm'];
 const ACTIVITY_NOUN: Record<string, string> = {
@@ -478,7 +576,7 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
         </View>
       ) : null}
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
-        {g ? 'Details from Google Maps' : 'Details from OpenStreetMap contributors'}
+        {g?.address || g?.phone || g?.hours?.length ? 'Details from Google Maps' : 'Details from OpenStreetMap contributors'}
       </ThemedText>
     </View>
   );
@@ -630,7 +728,13 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
+  adminRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
+  panel: { borderWidth: 1, borderRadius: 20, padding: Spacing.four, gap: Spacing.four },
+  panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.three },
+  scrollButton: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  people: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  person: { flexBasis: 280, flexGrow: 1, maxWidth: 420 },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
   heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800' },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },

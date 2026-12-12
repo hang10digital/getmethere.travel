@@ -321,8 +321,8 @@ function voteOf(r: { vote?: number | null; rating: number | null }): 1 | -1 | un
 const NEEDS_VOTES = 'Votes need a quick database update first: run votes.sql in Supabase.';
 const cleanComment = (note: string) => note.trim().slice(0, 1000) || null;
 
-/** Thumbs up or down on a lounge, with an optional comment. Replaces your earlier vote. */
-export async function voteLounge(loungeId: string, vote: 1 | -1, note: string) {
+/** An up or down vote on a lounge (or none), with an optional comment. Replaces your earlier row. */
+export async function voteLounge(loungeId: string, vote: 1 | -1 | null, note: string) {
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) throw new Error('Sign in first.');
   const now = new Date().toISOString();
@@ -339,11 +339,12 @@ export async function voteLounge(loungeId: string, vote: 1 | -1, note: string) {
     fail(error);
     if (data) createdAt = data.created_at;
   }
-  store.putLoungeReview({ loungeId, userId: user.id, rating: 0, vote, note: comment ?? undefined, createdAt });
+  store.putLoungeReview({ loungeId, userId: user.id, rating: 0, vote: vote ?? undefined, note: comment ?? undefined, createdAt });
+  requestThingStats('lounge', loungeId, true);
 }
 
-/** Thumbs up or down on a place, with an optional comment. Replaces your earlier vote. */
-export async function votePlace(place: PlaceToRemember, vote: 1 | -1, note: string) {
+/** An up or down vote on a place (or none), with an optional comment. Replaces your earlier row. */
+export async function votePlace(place: PlaceToRemember, vote: 1 | -1 | null, note: string) {
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) throw new Error('Sign in first.');
   const now = new Date().toISOString();
@@ -361,7 +362,8 @@ export async function votePlace(place: PlaceToRemember, vote: 1 | -1, note: stri
     fail(error);
     if (data) createdAt = data.created_at;
   }
-  store.putPlaceReview({ placeKey: place.placeKey, userId: user.id, rating: 0, vote, note: comment ?? undefined, createdAt });
+  store.putPlaceReview({ placeKey: place.placeKey, userId: user.id, rating: 0, vote: vote ?? undefined, note: comment ?? undefined, createdAt });
+  requestThingStats('place', place.placeKey, true);
 }
 
 
@@ -452,6 +454,7 @@ export async function deleteLoungeRating(loungeId: string) {
   if (!user) return;
   if (supabase) fail((await db().from('lounge_reviews').delete().eq('lounge_id', loungeId).eq('user_id', user.id)).error);
   store.removeLoungeReview(loungeId, user.id);
+  requestThingStats('lounge', loungeId, true);
 }
 
 // ---------- Places (shared places table and ratings; places.sql) ----------
@@ -772,6 +775,7 @@ export async function deletePlaceRating(placeKey: string) {
     fail((await db().from('place_reviews').delete().eq('city_key', k.city_key).eq('slug', k.slug).eq('user_id', user.id)).error);
   }
   store.removePlaceReview(placeKey, user.id);
+  requestThingStats('place', placeKey, true);
 }
 
 /** Loads someone's profile and their public trips (all their trips, if it's you). Returns false if not found. */
@@ -1598,8 +1602,8 @@ async function flushThingStats() {
       const { data, error } = await db().rpc('thing_stats', { p_kind: kind, p_keys: batch });
       if (error) continue; // hearts.sql not run yet: no numbers.
       const out: Record<string, ThingStats> = {};
-      for (const r of (data ?? []) as { key: string; hearts: number; trips: number; rating: number | null; ratings: number }[]) {
-        out[thingId(kind, r.key)] = { hearts: r.hearts, trips: r.trips, rating: r.rating ?? undefined, ratings: r.ratings };
+      for (const r of (data ?? []) as { key: string; hearts: number; trips: number; rating: number | null; ratings: number; ups?: number; downs?: number }[]) {
+        out[thingId(kind, r.key)] = { hearts: r.hearts, trips: r.trips, rating: r.rating ?? undefined, ratings: r.ratings, ups: r.ups ?? 0, downs: r.downs ?? 0 };
       }
       store.cacheThingStats(out);
     }

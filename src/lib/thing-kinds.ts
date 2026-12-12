@@ -124,3 +124,31 @@ export const KINDS_OF_INTEREST: Record<string, string[]> = {
   'Tours & sights': ['tours', 'landmarks', 'views', 'water', 'neighbourhoods'],
   Nightlife: ['bars', 'music', 'shows'],
 };
+
+/** One of a See & do kind, for a place page's kicker ("Zoo · San Diego"). */
+const ONE: Record<string, string | ((name: string) => string)> = {
+  theme: 'Theme park',
+  animals: (n) => (/aquarium/i.test(n) ? 'Aquarium' : /safari|wildlife/i.test(n) ? 'Wildlife park' : /zoo/i.test(n) ? 'Zoo' : 'Wildlife'),
+  water: 'On the water',
+  museums: (n) => (/galler/i.test(n) ? 'Gallery' : 'Museum'),
+  beaches: (n) => (/pier/i.test(n) ? 'Pier' : /cove/i.test(n) ? 'Cove' : 'Beach'),
+  hikes: (n) => (/hike|trail/i.test(n) ? 'Hike' : 'Walk'),
+  views: 'Viewpoint',
+  parks: (n) => (/garden|botanic/i.test(n) ? 'Garden' : 'Park'),
+  shopping: 'Shopping',
+  landmarks: 'Landmark',
+  shows: 'Venue',
+  neighbourhoods: 'Neighbourhood',
+};
+
+/**
+ * What a sight is, in one word, from its name: "Zoo" for San Diego Zoo, not the "Tour" plan type it was
+ * added under. Real tours keep "Tour"; anything unclear is a "Sight". Eating places keep their own label.
+ */
+export function sightLabel(name: string, subtype: string): string | null {
+  if (subtype === 'food' || subtype === 'nightlife') return null;
+  const k = kindOf({ title: name, tips: [], subtype });
+  const one = ONE[k.value];
+  if (one) return typeof one === 'string' ? one : one(name);
+  return /\btours?\b/i.test(name) ? 'Tour' : 'Sight';
+}

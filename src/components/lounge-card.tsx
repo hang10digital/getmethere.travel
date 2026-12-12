@@ -8,7 +8,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { airportByCode, type Lounge } from '@/lib/lounges';
 import { usePlacePhoto } from '@/lib/place-photos';
 
-import { HeartButton } from './heart-button';
+import { HeartButton, useThingStats } from './heart-button';
+import { voteBadge } from '@/lib/hearts';
 import { ThemedText } from './themed-text';
 
 /** Wikipedia often has a plane, a logo or a terminal map under a lounge's name. Those aren't the lounge. */
@@ -47,6 +48,7 @@ export function LoungePhoto({ lounge, url, height }: { lounge: Lounge; url?: str
  */
 export function LoungeCard({ lounge, note }: { lounge: Lounge; note?: string }) {
   const photo = useLoungePhoto(lounge);
+  const stats = useThingStats('lounge', lounge.id);
   return (
     <Link href={`/lounges/${lounge.id}`} asChild>
       <Pressable style={styles.card}>
@@ -59,7 +61,7 @@ export function LoungeCard({ lounge, note }: { lounge: Lounge; note?: string }) 
             {lounge.name}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {[`${lounge.airport} · ${lounge.terminal}`, note].filter(Boolean).join(' · ')}
+            {[`${lounge.airport} · ${lounge.terminal}`, voteBadge(stats), note].filter(Boolean).join(' · ')}
           </ThemedText>
         </View>
       </Pressable>

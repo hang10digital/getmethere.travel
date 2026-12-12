@@ -11,7 +11,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { requestThingStats } from '@/lib/api';
 import { placeKeyOf, placeMatches, type Place } from '@/lib/discover';
-import type { ThingStats } from '@/lib/hearts';
+import { byVotes, voteBadge, type ThingStats } from '@/lib/hearts';
 import { usePlaceCoords } from '@/lib/place-coords';
 import { BRANDS, brandOf, cityStays, PRICE_LEVELS, priceLabel, priceLevel, STAY_STYLES, stayStyle } from '@/lib/stays';
 import { cityStaysUrl, openPartner } from '@/lib/affiliate';
@@ -21,9 +21,10 @@ import { selectThingStats, useStore, type State } from '@/lib/store';
 
 const tripsLine = (n: number) => (n ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : null);
 
-type Sort = 'stayed' | 'loved' | 'cheap' | 'fancy' | 'az';
+type Sort = 'stayed' | 'top' | 'loved' | 'cheap' | 'fancy' | 'az';
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'stayed', label: 'Most stayed' },
+  { value: 'top', label: 'Top rated' },
   { value: 'loved', label: 'Most hearted' },
   { value: 'cheap', label: 'Price: low to high' },
   { value: 'fancy', label: 'Price: high to low' },
@@ -90,6 +91,7 @@ export default function StaysScreen() {
     .sort((a, b) => {
       const fa = facts.get(a.key)!;
       const fb = facts.get(b.key)!;
+      if (sort === 'top') return byVotes(stats[a.key], stats[b.key]);
       if (sort === 'loved') return fb.hearts - fa.hearts;
       if (sort === 'cheap') return (fa.price ?? 9) - (fb.price ?? 9);
       if (sort === 'fancy') return (fb.price ?? 0) - (fa.price ?? 0);
@@ -137,6 +139,7 @@ export default function StaysScreen() {
           const f = facts.get(p.key)!;
           const kicker = [p.pick ? 'Our pick' : null, f.style !== 'Other' ? f.style : null, f.price ? priceLabel(f.price) : null].filter(Boolean).join(' · ');
           const meta = [
+            voteBadge(stats[p.key]) || null,
             f.area,
             f.brand !== 'independent' ? BRANDS.find((b) => b.value === f.brand)?.label : null,
             f.hearts ? `♥ ${f.hearts}` : null,
