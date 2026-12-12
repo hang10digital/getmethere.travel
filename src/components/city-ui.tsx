@@ -62,6 +62,7 @@ export const thingsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/
 export const dayTripsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/day-trips` as const;
 export const daysHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/days` as const;
 export const staysHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/stays` as const;
+export const listsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/lists` as const;
 export const tripsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/trips` as const;
 export const dayHref = (d: SampleDay) => `/places/${citySlug(d.cityKey)}/days/${encodeURIComponent(d.id)}` as const;
 
