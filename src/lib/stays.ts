@@ -5,7 +5,8 @@
  * The price level is an estimate from the brand and kind of stay ("Park Hyatt" is $$$$, a hostel is $),
  * not a quoted rate. Independent hotels we can't place are left without one rather than guessed.
  */
-import type { Place } from './discover';
+import { SAMPLE_HOTEL_DEALS } from './deals';
+import { cityKeyOf, placeId, type City, type Place } from './discover';
 import { hotelProgramOf } from './wallet';
 
 export const BRANDS: { value: string; label: string }[] = [
@@ -61,3 +62,23 @@ export const PRICE_LEVELS = [
   { value: 3, label: '$$$', hint: 'Upscale chains and resorts' },
   { value: 4, label: '$$$$', hint: 'Luxury hotels and ryokan' },
 ];
+
+/**
+ * Every hotel for a city's stays page, each once: where travellers stayed (from their trips), then our
+ * picks from Discover → Hotels that no traveller has stayed at yet. A hotel is the same place whichever
+ * list it came from (same key, same place page), so nothing gets a second page.
+ */
+export function cityStays(city: Pick<City, 'key' | 'stays'>): (Place & { pick?: string })[] {
+  const out: (Place & { pick?: string })[] = city.stays.map((p) => ({ ...p }));
+  for (const d of SAMPLE_HOTEL_DEALS) {
+    if (cityKeyOf(d.city) !== city.key) continue;
+    const key = placeId(d.name);
+    const known = out.find((p) => p.key === key);
+    if (known) {
+      known.pick = d.note ?? 'Our pick';
+      continue;
+    }
+    out.push({ key, title: d.name, cityKey: city.key, location: d.city, category: 'stay', subtype: 'hotel', trips: [], tips: [], dayTrip: false, pick: d.note ?? 'Our pick' });
+  }
+  return out;
+}

@@ -1,9 +1,9 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { Link, router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { addItem, createTrip, PlanLimitError } from '@/lib/api';
 import { usePlacePhoto } from '@/lib/place-photos';
 import { selectCurrentUser, useStore, type NewItem } from '@/lib/store';
@@ -37,6 +37,8 @@ export function DealCard({
   tripTitle,
   items,
   heart,
+  href,
+  more,
 }: {
   id: string;
   /** What to find a photo of, e.g. "Lisbon" or "Park Hyatt Tokyo". */
@@ -61,6 +63,10 @@ export function DealCard({
   items: NewItem[];
   /** What the heart keeps, e.g. the hotel. No heart when left out. */
   heart?: Heartable;
+  /** The thing's own page (e.g. the hotel's place page): the photo and name open it. */
+  href?: Href;
+  /** A quiet link after the actions, e.g. "More hotels in Lisbon". */
+  more?: { href: Href; label: string };
 }) {
   const user = useStore(selectCurrentUser);
   const first = usePlacePhoto(photoOf);
@@ -87,14 +93,18 @@ export function DealCard({
 
   return (
     <View style={styles.card}>
-      <View>
-        <Photo id={id} url={photo?.url} icon={icon} height={190} />
-        {heart ? <HeartButton thing={heart} /> : null}
-      </View>
+      <Linked href={href}>
+        <View>
+          <Photo id={id} url={photo?.url} icon={icon} height={190} />
+          {heart ? <HeartButton thing={heart} /> : null}
+        </View>
+      </Linked>
       <View style={{ gap: 2 }}>
-        <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16 }}>
-          {title}
-        </ThemedText>
+        <Linked href={href}>
+          <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16 }}>
+            {title}
+          </ThemedText>
+        </Linked>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {[kicker, badge].filter(Boolean).join(' · ')}
         </ThemedText>
@@ -133,12 +143,29 @@ export function DealCard({
           <SaveToTrip items={items} newTripTitle={tripTitle} label="Add to a trip" quiet />
         </View>
       </View>
+      {more ? (
+        <Link href={more.href}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+            {more.label} →
+          </ThemedText>
+        </Link>
+      ) : null}
       {error ? (
         <ThemedText type="small" style={{ color: '#D93F3F' }}>
           {error}
         </ThemedText>
       ) : null}
     </View>
+  );
+}
+
+/** Wraps its child in a link when there's somewhere to go. */
+function Linked({ href, children }: { href?: Href; children: React.ReactNode }) {
+  if (!href) return <>{children}</>;
+  return (
+    <Link href={href} asChild>
+      <Pressable>{children}</Pressable>
+    </Link>
   );
 }
 

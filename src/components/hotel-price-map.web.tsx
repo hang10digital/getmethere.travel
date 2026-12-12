@@ -9,12 +9,12 @@ import { stay22MapUrl } from '@/lib/affiliate';
  * Vrbo and others. Bookings through it earn a commission under our Stay22 ID. Quiet: our accent
  * colour, no settings, language or currency pickers, and the map style follows light or dark mode.
  */
-export function HotelPriceMap({ place, checkIn, checkOut }: { place: string; checkIn?: string; checkOut?: string }) {
+export function HotelPriceMap({ place, checkIn, checkOut, height = 460 }: { place: string; checkIn?: string; checkOut?: string; height?: number }) {
   const scheme = useScheme();
   const src = stay22MapUrl(place, { checkIn, checkOut, dark: scheme === 'dark' });
   if (!src) return null;
   return (
-    <View style={styles.frame}>
+    <View style={[styles.frame, { height }]}>
       {createElement('iframe', {
         src,
         title: `Hotel prices in ${place}`,

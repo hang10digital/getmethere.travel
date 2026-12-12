@@ -5,6 +5,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BookLinks } from '@/components/book-links';
 import { AdminEditButton, isChosenPhoto, PlacePhotoEditor } from '@/components/admin-edit';
+import { staysHref, useCanonicalCity } from '@/components/city-ui';
 import { cityHref, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
 import { HeartButton, useThingStats } from '@/components/heart-button';
@@ -19,7 +20,7 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { hasTickets, hotelSearchUrl, ticketsUrl } from '@/lib/affiliate';
 import { deletePlaceRating, loadPlace, ratePlace, rememberPlace, type PlaceToRemember } from '@/lib/api';
-import { cityKeyOf, placeFromTrips, placeKeyOf, timeLabel, type Place, type Tip } from '@/lib/discover';
+import { cityKeyFromParam, cityKeyOf, placeFromTrips, placeKeyOf, timeLabel, type Place, type Tip } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { ratingSummary } from '@/lib/lounges';
 import { usePlaceInfo } from '@/lib/place-info';
@@ -40,9 +41,10 @@ const CATS: Category[] = ['stay', 'activity'];
  */
 export default function PlaceScreen() {
   const params = useLocalSearchParams<{ city: string; place: string; name?: string; cat?: string; sub?: string; where?: string; gid?: string }>();
-  const cityParam = decodeURIComponent(params.city ?? '').toLowerCase();
   const slug = params.place ?? '';
   const { cities, loading, error } = useCities();
+  const cityParam = cityKeyFromParam(params.city, cities, params.where);
+  useCanonicalCity(params.city, cities.length || params.where ? cityParam : undefined);
   const trips = useStore(selectPublicTrips);
   const items = useStore(selectAllItems);
   const user = useStore(selectCurrentUser);
@@ -208,6 +210,13 @@ export default function PlaceScreen() {
               : []
         }
       />
+      {category === 'stay' && city ? (
+        <Link href={staysHref(city)} style={{ marginTop: -Spacing.two }}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+            Compare hotels in {city.name} →
+          </ThemedText>
+        </Link>
+      ) : null}
 
       {info.wiki?.summary ? (
         <Section title="About">

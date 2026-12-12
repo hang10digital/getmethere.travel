@@ -13,6 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { loadLikedTrips, loadLoungeReviews } from '@/lib/api';
 import { statsLine, type Heart } from '@/lib/hearts';
 import { subtypeOf } from '@/lib/item-types';
+import { citySlug } from '@/lib/discover';
 import { loungeById } from '@/lib/lounges';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectAllLoungeReviews, selectCurrentUser, selectLikedTrips, selectMyHearts, useStore } from '@/lib/store';
@@ -151,7 +152,7 @@ function SavedPlaceCard({ heart: h }: { heart: Heart }) {
   const [city, place] = [h.key.slice(0, h.key.lastIndexOf('/')), h.key.slice(h.key.lastIndexOf('/') + 1)];
   const href = {
     pathname: '/places/[city]/[place]' as const,
-    params: { city, place, name: h.name, cat: category, sub: subtype, ...(h.location ? { where: h.location } : {}) },
+    params: { city: citySlug(city), place, name: h.name, cat: category, sub: subtype, ...(h.location ? { where: h.location } : {}) },
   };
   const meta = [h.location, subtypeOf(category, subtype).label, statsLine(stats)].filter(Boolean).join(' · ');
   return (

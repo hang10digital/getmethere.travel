@@ -1,14 +1,15 @@
 import { Image } from 'expo-image';
-import { Link, useLocalSearchParams, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Link, router, useLocalSearchParams, usePathname, type Href } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useCities } from '@/hooks/use-cities';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
+import type { LinkSource } from '@/lib/affiliate';
 import { hasAlternatives, planDay, type PlannedSlot } from '@/lib/day-planner';
-import { gettingThere, timeLabel, type City, type Place, type SampleDay } from '@/lib/discover';
+import { cityKeyFromParam, citySlug, gettingThere, timeLabel, type City, type Place, type SampleDay } from '@/lib/discover';
 import type { LatLng } from '@/lib/geocode';
 import { usePlaceCoords } from '@/lib/place-coords';
 import { formatShortDistance, formatTime, usePrefsVersion } from '@/lib/prefs';
@@ -17,7 +18,8 @@ import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
 
-import { cityHref, PlacePhoto, placeHeart, placeHref, usePlaceMeta } from './place-card';
+import { BookLinks } from './book-links';
+import { cityHref, PlacePhoto, placeHeart, placeHref, placeLink, usePlaceMeta } from './place-card';
 import { HeartButton } from './heart-button';
 import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
@@ -26,17 +28,42 @@ import { ErrorText } from './ui';
 /** The city in the url, from public trips. */
 export function useCity() {
   const { city: raw } = useLocalSearchParams<{ city: string }>();
-  const key = decodeURIComponent(raw ?? '').toLowerCase();
   const { cities, loading, error } = useCities();
-  return { city: cities.find((c) => c.key === key), loading, error };
+  const key = cityKeyFromParam(raw, cities);
+  const city = cities.find((c) => c.key === key);
+  useCanonicalCity(raw, city?.key);
+  return { city, loading, error };
 }
 
-export const thingsHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}/things-to-do` as const;
-export const dayTripsHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}/day-trips` as const;
-export const daysHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}/days` as const;
-export const staysHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}/stays` as const;
-export const tripsHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}/trips` as const;
-export const dayHref = (d: SampleDay) => `/places/${encodeURIComponent(d.cityKey)}/days/${encodeURIComponent(d.id)}` as const;
+/** Swaps an old city link ("san%20diego") for the clean one ("san-diego") once we know the city. */
+export function useCanonicalCity(raw: string | undefined, key: string | undefined) {
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!key || !raw) return;
+    const clean = citySlug(key);
+    if (raw === clean || safeDecode(raw) === safeDecode(clean)) return;
+    const parts = pathname.split('/');
+    if (parts[1] !== 'places' || !parts[2]) return;
+    parts[2] = clean;
+    const search = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.search : '';
+    router.replace(`${parts.join('/')}${search}` as Href);
+  }, [raw, key, pathname]);
+}
+
+function safeDecode(s: string) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+export const thingsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/things-to-do` as const;
+export const dayTripsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/day-trips` as const;
+export const daysHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/days` as const;
+export const staysHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/stays` as const;
+export const tripsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/trips` as const;
+export const dayHref = (d: SampleDay) => `/places/${citySlug(d.cityKey)}/days/${encodeURIComponent(d.id)}` as const;
 
 export function CityMissing({ loading, error }: { loading: boolean; error: string | null }) {
   return (
@@ -291,7 +318,24 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
  * A compact card for the "View all" grids: photo with the name over it and a heart, one line of numbers,
  * the best tip, and Add to trip. `kicker` sits above the name (e.g. "Museum"), `extra` under the numbers.
  */
-export function ThingCard({ place, kicker, meta, extra, highlight, onHover }: { place: Place; kicker?: string; meta?: string; extra?: React.ReactNode; highlight?: boolean; onHover?: (on: boolean) => void }) {
+export function ThingCard({
+  place,
+  kicker,
+  meta,
+  extra,
+  highlight,
+  onHover,
+  book,
+}: {
+  place: Place;
+  kicker?: string;
+  meta?: string;
+  extra?: React.ReactNode;
+  highlight?: boolean;
+  onHover?: (on: boolean) => void;
+  /** A quiet booking link beside Add to trip, e.g. "See prices". */
+  book?: { label: string; url: string; source: LinkSource };
+}) {
   const numbers = usePlaceMeta(place);
   const tip = place.tips[0];
   const line = meta ?? [...numbers, timeLabel(place.timeOfDay)].filter(Boolean).join(' · ');
@@ -299,7 +343,7 @@ export function ThingCard({ place, kicker, meta, extra, highlight, onHover }: { 
     <View
       style={[styles.thing, highlight && { transform: [{ translateY: -2 }] }]}
       {...({ onMouseEnter: () => onHover?.(true), onMouseLeave: () => onHover?.(false) } as object)}>
-      <Link href={placeHref(place)} asChild>
+      <Link href={placeLink(place)} asChild>
         <Pressable>
           <View style={highlight ? { borderRadius: 18, boxShadow: `0 0 0 3px ${Accent}` } as object : undefined}>
             <PlacePhoto place={place} id={place.key} height={150} />
@@ -324,7 +368,10 @@ export function ThingCard({ place, kicker, meta, extra, highlight, onHover }: { 
           “{tip.text}”
         </ThemedText>
       ) : null}
-      <SaveToTrip place={place} tip={tip?.text} />
+      <View style={styles.thingActions}>
+        <SaveToTrip place={place} tip={tip?.text} />
+        {book ? <BookLinks links={[book]} source={book.source} /> : null}
+      </View>
     </View>
   );
 }
@@ -389,6 +436,7 @@ const styles = StyleSheet.create({
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   slot: { flexGrow: 1, flexBasis: 150, maxWidth: '100%', gap: Spacing.one },
   thing: { gap: 4 },
+  thingActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: Spacing.four, rowGap: Spacing.one },
   thingText: { position: 'absolute', left: 0, right: 0, top: 0, height: 150, justifyContent: 'flex-end', padding: Spacing.two + 4 },
   thingTitle: { color: '#ffffff', fontSize: 16, lineHeight: 20, fontWeight: '700' },
   dayHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.three },
