@@ -13,7 +13,8 @@ import { subtypeOf } from '@/lib/item-types';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
 import { useCityCover } from '@/lib/city-photos';
-import { STAND_IN, useStockPhotos } from '@/lib/stock-photos';
+import { STAND_IN, useStandInPool } from '@/lib/stock-photos';
+import { kindOf } from '@/lib/thing-kinds';
 import type { CitySummary } from '@/lib/explore-index';
 
 import { HeartButton, useThingStats } from './heart-button';
@@ -35,8 +36,7 @@ export function Photo({ id, url, icon, height, standIn }: { id: string; url?: st
     const t = setTimeout(() => setWaited(true), 2500);
     return () => clearTimeout(t);
   }, [standIn, url]);
-  const query = standIn ? STAND_IN[standIn] : undefined;
-  const pool = useStockPhotos(query ?? null, !query || !!url || !waited);
+  const pool = useStandInPool(standIn, !standIn || !!url || !waited);
   // Different cards of one kind get different photos.
   const stock = !url && pool.length ? pool[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % pool.length] : null;
   const shown = url ?? stock?.url;
@@ -63,11 +63,16 @@ export function Photo({ id, url, icon, height, standIn }: { id: string; url?: st
   );
 }
 
-/** The stand-in kind for a place: its subtype when there's a stock photo for it, else its category's. */
-export function standInFor(category: string | undefined, subtype: string | undefined): string | undefined {
-  if (subtype && STAND_IN[subtype]) return subtype;
-  if (category === 'stay') return 'hotel';
-  return undefined;
+/**
+ * Which part of the stand-in library a place draws from: stays by type, a lounge as a lounge, and sights
+ * and places to eat by their kind from the name ("San Diego Zoo" → zoos, "Hodad's" → casual eats).
+ */
+export function standInFor(category: string | undefined, subtype: string | undefined, title?: string): string | undefined {
+  if (category === 'stay') return subtype && STAND_IN[subtype] ? subtype : 'hotel';
+  if (subtype === 'lounge') return 'lounge';
+  if (category !== 'activity') return undefined;
+  const kind = kindOf({ title: title ?? '', tips: [], subtype: subtype ?? 'other' }).value;
+  return STAND_IN[kind] ? kind : subtype === 'food' ? 'restaurants' : subtype === 'nightlife' ? 'bars' : 'tours';
 }
 
 /**
@@ -113,7 +118,7 @@ export function PlacePhoto({ place, id, height }: { place: PhotoSubject; id?: st
       url={photo?.url}
       icon={subtypeOf(place.category, place.subtype).icon}
       height={height}
-      standIn={standInFor(place.category, place.subtype)}
+      standIn={standInFor(place.category, place.subtype, place.title)}
     />
   );
 }
@@ -190,7 +195,7 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
         </Pressable>
       </Link>
       <View style={styles.metaRow}>
-        <CardStats stats={numbers}>
+        <CardStats stats={numbers} time={place.timeOfDay}>
           {showCity ? (
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
               {showCity}

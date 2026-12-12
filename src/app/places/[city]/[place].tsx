@@ -9,7 +9,7 @@ import { staysHref, useCanonicalCity } from '@/components/city-ui';
 import { areaHref } from '@/components/area-ui';
 import { AddToList, InLists } from '@/components/list-ui';
 import { AddPlacePhoto } from '@/components/add-place-photo';
-import { cityHref, Photo } from '@/components/place-card';
+import { cityHref, Photo, standInFor } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
 import { HeartButton, useThingStats } from '@/components/heart-button';
 import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
@@ -34,9 +34,9 @@ import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { sightLabel } from '@/lib/thing-kinds';
 import { useCityAreas } from '@/lib/areas';
 import { metresBetween } from '@/lib/geocode';
-import { cleanWebsite, googleFirst, useGooglePhotos } from '@/lib/google-places';
+import { cleanWebsite } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
-import { isFreePhoto, stayFits, usePlacePhotoFor } from '@/lib/stored-place-photos';
+import { stayFits, usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
 import type { Category, Trip } from '@/lib/types';
 
@@ -114,7 +114,6 @@ export default function PlaceScreen() {
   const areaList = useCityAreas(cities.find((c) => c.key === (place?.cityKey ?? cityParam)));
   const inArea = areaList.find((a) => [...a.places, ...a.stays].some((p) => p.key === slug));
 
-  const [morePhotos, setMorePhotos] = useState(false);
   const g = info.google;
   const mine = user ? reviews.find((r) => r.userId === user.id) : undefined;
   // Wikipedia found by name can be the wrong article (the city's own, for "San Diego Zoo"). When Google
@@ -130,35 +129,19 @@ export default function PlaceScreen() {
   const rawSite = g?.website ?? info.osm?.website;
   const website = rawSite ? cleanWebsite(rawSite).url : undefined;
 
-  // Photos: one an admin chose first, then travellers' own, then Wikipedia's. Google's photos are billed
-  // one by one, so the page loads a single one only when it has no free photo (or, with HOTELS_GOOGLE_FIRST,
-  // for hotels), and more only when someone taps "More photos".
+  // Photos: one an admin chose first, then travellers' own, then Wikipedia's. No Google photos (paid per
+  // view): with none of these, the hero shows a stock stand-in for its kind, tagged "Stock photo".
   const photos: { url: string; credit?: string; link?: string }[] = [];
   const chosen = storedPhoto && isChosenPhoto(storedPhoto.url) ? storedPhoto : null;
-  const stay = googleFirst(category);
-  const free = (p: { url: string } | null | undefined) => isFreePhoto(p?.url);
   // Hotels: only a Wikipedia photo of the hotel itself, never one of a namesake or the town.
   const wikiPhoto =
     wiki?.photo && wiki.photo !== storedPhoto?.url && (category !== 'stay' || stayFits(name, town?.split(',')[0], wiki.title))
       ? { url: wiki.photo, credit: `Wikipedia: ${wiki.title}`, link: wiki.link }
       : null;
-  const freeHero = !!(chosen || place?.photoUrl || storedPhoto || wikiPhoto);
-  const googleCount = !g ? 0 : morePhotos ? 5 : stay || (!freeHero && !info.loading) ? 1 : 0;
-  const googlePhotos = useGooglePhotos(g, googleCount).map((p) => ({ url: p.url, credit: p.author ? `${p.author} on Google Maps` : 'Google Maps', link: p.authorLink }));
-  const moreGoogle = !!g && !morePhotos && g.photoRefs.length > googleCount;
   if (chosen) photos.push(chosen);
-  if (stay) {
-    if (googlePhotos.length) photos.push(...googlePhotos);
-    else if (storedPhoto && !chosen) photos.push(storedPhoto);
-    if (place?.photoUrl) photos.push({ url: place.photoUrl });
-    if (free(storedPhoto) && googlePhotos.length) photos.push(storedPhoto!);
-    if (wikiPhoto) photos.push(wikiPhoto);
-  } else {
-    if (place?.photoUrl) photos.push({ url: place.photoUrl });
-    else if (storedPhoto && !chosen) photos.push(storedPhoto);
-    if (wikiPhoto) photos.push(wikiPhoto);
-    photos.push(...googlePhotos);
-  }
+  if (place?.photoUrl) photos.push({ url: place.photoUrl });
+  else if (storedPhoto && !chosen) photos.push(storedPhoto);
+  if (wikiPhoto) photos.push(wikiPhoto);
   const [hero, ...more] = photos;
 
   // Everyday stops (a barber, a friend's house) and places an admin hid have no public page; admins still
@@ -222,7 +205,7 @@ export default function PlaceScreen() {
       ) : null}
 
       <View>
-        <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} />
+        <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} standIn={category ? standInFor(category, subtype, name) : undefined} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>{[typeLabel, town].filter(Boolean).join(' · ')}</ThemedText>
           <ThemedText style={styles.heroTitle}>{name}</ThemedText>
@@ -278,13 +261,6 @@ export default function PlaceScreen() {
             </View>
           ))}
         </ScrollView>
-      ) : null}
-      {moreGoogle ? (
-        <Pressable onPress={() => setMorePhotos(true)} hitSlop={6} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
-          <ThemedText type="smallBold" style={{ color: Accent }}>
-            {more.length ? 'Load more photos from Google' : 'More photos from Google'}
-          </ThemedText>
-        </Pressable>
       ) : null}
 
       {toRemember ? <AddPlacePhoto place={toRemember} hasPhoto={!!hero} /> : null}

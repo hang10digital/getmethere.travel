@@ -155,7 +155,7 @@ function SavedPlaceCard({ heart: h }: { heart: Heart }) {
     <Link href={href} asChild>
       <Pressable style={styles.card}>
         <View>
-          <Photo id={h.key} url={found?.url ?? h.photoUrl} icon={subtypeOf(category, subtype).icon} height={180} standIn={standInFor(category, subtype)} />
+          <Photo id={h.key} url={found?.url ?? h.photoUrl} icon={subtypeOf(category, subtype).icon} height={180} standIn={standInFor(category, subtype, h.name)} />
           <View style={styles.overlay}>
             <ThemedText style={styles.title} numberOfLines={2}>
               {h.name}
