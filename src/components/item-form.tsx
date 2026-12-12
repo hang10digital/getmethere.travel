@@ -87,9 +87,11 @@ export function ItemForm({
   const [to, setTo] = useState((firstLeg ? firstLeg.to : d.to) ?? '');
   const [location, setLocation] = useState(d.location ?? '');
   // A venue picked for a plan that reads like an idea ("Dinner in Old Town" at Café Coyote) carries the Google id.
-  const [venue, setVenue] = useState<Venue | null>(d.placeName ? { name: d.placeName, googlePlaceId: d.googlePlaceId } : null);
+  const [venue, setVenue] = useState<Venue | null>(d.placeName ? { name: d.placeName, googlePlaceId: d.googlePlaceId, everyday: d.everyday } : null);
   const [keepIdea, setKeepIdea] = useState(!!d.idea);
   const [googlePlaceId, setGooglePlaceId] = useState(d.placeName ? '' : (d.googlePlaceId ?? ''));
+  // Whether Google's types said the picked place is an everyday stop (a barber, a gym): kept off Explore.
+  const [everyday, setEveryday] = useState<boolean | undefined>(d.placeName ? undefined : d.everyday);
   const [day, setDay] = useState(initial?.day ?? defaultDay ?? '');
   const [time, setTime] = useState(initial?.time ?? defaultTime ?? '');
   const [endDay, setEndDay] = useState((firstLeg ? (firstLeg.endDay !== firstLeg.day ? firstLeg.endDay : '') : d.endDay) ?? '');
@@ -283,6 +285,12 @@ export function ItemForm({
               : (category === 'stay' || category === 'activity') && googlePlaceId
                 ? googlePlaceId
                 : undefined,
+          everyday:
+            category === 'activity' && venue
+              ? venue.everyday
+              : (category === 'stay' || category === 'activity') && googlePlaceId
+                ? everyday
+                : undefined,
           placeName: category === 'activity' && venue?.name.trim() ? venue.name.trim() : undefined,
           idea: category === 'activity' && keepIdea && !venue ? true : undefined,
           who: who.length && group.length > 1 && who.length < group.length ? who : undefined,
@@ -296,6 +304,7 @@ export function ItemForm({
         setTo('');
         setLocation('');
         setGooglePlaceId('');
+        setEveryday(undefined);
         setVenue(null);
         setKeepIdea(false);
         setTime('');
@@ -459,10 +468,12 @@ export function ItemForm({
                   onChange={(v) => {
                     setTitle(v);
                     setGooglePlaceId('');
+                    setEveryday(undefined);
                   }}
                   onPick={(p) => {
                     setTitle(p.name);
                     setGooglePlaceId(p.googlePlaceId);
+                    setEveryday(p.everyday);
                     if (p.town) setLocation(p.town);
                   }}
                   placeholder={category === 'stay' ? 'Casa do Alfama' : 'Sunset hike to the lighthouse'}

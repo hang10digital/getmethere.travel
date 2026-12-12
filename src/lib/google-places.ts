@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
 
+import { everydayFromTypes } from './travel-rules';
+
 /**
  * Google Places (New), called straight from the browser with a key restricted to our website.
  *
@@ -41,19 +43,25 @@ export function newSessionToken(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export type Suggestion = { placeId: string; name: string; detail: string };
+/** `everyday`: our reading of Google's types (travel-rules.ts), true for a barber or gym. Types aren't kept. */
+export type Suggestion = { placeId: string; name: string; detail: string; everyday?: boolean };
 
 /** Places matching what's typed so far ("hotel del co" → Hotel del Coronado, Orange Avenue, Coronado…). */
 export async function suggestPlaces(input: string, sessionToken: string): Promise<Suggestion[]> {
   if (input.trim().length < 3) return [];
   type Res = {
-    suggestions?: { placePrediction?: { placeId: string; structuredFormat?: { mainText?: { text: string }; secondaryText?: { text: string } } } }[];
+    suggestions?: { placePrediction?: { placeId: string; types?: string[]; structuredFormat?: { mainText?: { text: string }; secondaryText?: { text: string } } } }[];
   };
   const data = await call<Res>('places:autocomplete', '*', { input: input.trim(), sessionToken });
   return (data?.suggestions ?? [])
     .map((s) => s.placePrediction)
     .filter((p): p is NonNullable<typeof p> => !!p?.placeId)
-    .map((p) => ({ placeId: p.placeId, name: p.structuredFormat?.mainText?.text ?? '', detail: p.structuredFormat?.secondaryText?.text ?? '' }))
+    .map((p) => ({
+      placeId: p.placeId,
+      name: p.structuredFormat?.mainText?.text ?? '',
+      detail: p.structuredFormat?.secondaryText?.text ?? '',
+      everyday: everydayFromTypes(p.types),
+    }))
     .filter((p) => p.name)
     .slice(0, 5);
 }

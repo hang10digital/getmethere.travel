@@ -5,7 +5,7 @@
  */
 import * as store from './store';
 import { removeAttachmentFiles } from './attachments';
-import { buildCities, CITY_STYLES, filterCities, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
+import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
 import { itemPlaceName } from './plan-kind';
 import { compile, EMPTY_FILTERS, matches, norm, tripFacts, type Filters, type TripFacts } from './explore';
 import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
@@ -1288,11 +1288,13 @@ export async function addItem(tripId: string, input: NewItem): Promise<string> {
 
 /**
  * An item picked from Google's suggestions is a real public place, so it joins the shared places table
- * (just its name, town, type and Google id). Typed-in items stay private to their trip.
+ * (just its name, town, type and Google id). Typed-in items and everyday stops stay private to their trip.
  */
 function sharePickedPlace(input: NewItem) {
   const gid = input.details.googlePlaceId;
   if (!gid || (input.category !== 'stay' && input.category !== 'activity')) return;
+  // Everyday stops (a barber, the gym) stay on the trip but out of the shared table.
+  if (!itemIsListed(input)) return;
   const placeKey = itemPlaceKey(input);
   const name = itemPlaceName(input);
   if (!placeKey || !name) return;

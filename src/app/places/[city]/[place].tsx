@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
-import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor } from '@/components/admin-edit';
+import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, PlaceVisibility, useAdmin } from '@/components/admin-edit';
 import { staysHref, useCanonicalCity } from '@/components/city-ui';
 import { areaHref } from '@/components/area-ui';
 import { AddToList, InLists } from '@/components/list-ui';
@@ -25,6 +25,7 @@ import { placeTickets, stayBooking } from '@/lib/place-booking';
 import { hotelStatus } from '@/lib/deals';
 import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
+import { isListedPlace } from '@/lib/travel-place';
 import { deletePlaceTip, loadPlace, rememberPlace, savePlaceTip, type PlaceToRemember } from '@/lib/api';
 import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
@@ -92,17 +93,21 @@ export default function PlaceScreen() {
     remembering.current = toRemember;
   });
   const saveId = useCallback((googlePlaceId: string) => {
-    if (remembering.current) void rememberPlace({ ...remembering.current, googlePlaceId }).catch(() => undefined);
+    const r = remembering.current;
+    if (r && isListedPlace(r.placeKey, r.name)) void rememberPlace({ ...r, googlePlaceId }).catch(() => undefined);
   }, []);
   const storedPhoto = usePlacePhotoFor(name && category ? { title: name, location: town, category, subtype } : null);
   const info = usePlaceInfo(row === undefined && rowLoad.loading ? '' : name, town, known, saveId);
   const [editingPhoto, setEditingPhoto] = useState(false);
   const wide = useWindowDimensions().width >= 900;
+  const admin = useAdmin();
   // The neighbourhood it's in, when the city has one that names it.
   const areaList = useCityAreas(cities.find((c) => c.key === (place?.cityKey ?? cityParam)));
   const inArea = areaList.find((a) => [...a.places, ...a.stays].some((p) => p.key === slug));
 
-  if (!name) {
+  // Everyday stops (a barber, a friend's house) and places an admin hid have no public page; admins still
+  // see it, to show it again.
+  if (!name || (!admin && !isListedPlace(placeKey, name))) {
     return (
       <Screen>
         <ErrorText message={error} />
@@ -190,6 +195,7 @@ export default function PlaceScreen() {
         )}
         {toRemember ? <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} /> : null}
       </View>
+      <PlaceVisibility placeKey={placeKey} name={name} />
       {editingPhoto && toRemember ? (
         <PlacePhotoEditor
           place={toRemember}

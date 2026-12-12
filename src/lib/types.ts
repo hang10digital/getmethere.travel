@@ -66,6 +66,13 @@ export type ItemDetails = {
    */
   googlePlaceId?: string;
   /**
+   * Our own reading of Google's types for that place when it was picked: true for an everyday stop (barber,
+   * gym, dentist), false for a travel one (museum, restaurant), missing when Google's types didn't say.
+   * Keeps everyday stops out of the public index (src/lib/travel-rules.ts). Google's types themselves
+   * aren't stored, only this yes/no.
+   */
+  everyday?: boolean;
+  /**
    * Group trips: who's doing this (user ids), when only part of the group is. Missing or empty = everyone.
    * Lets a big group plan different things on the same day.
    */

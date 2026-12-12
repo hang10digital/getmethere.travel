@@ -11,6 +11,7 @@ import { contentEdits, pickSitePhoto, resetContent, saveContent } from '@/lib/si
 import { ticketsUrl } from '@/lib/affiliate';
 import { isTiqetsUrl, stayBooking, stayBookingEdit } from '@/lib/place-booking';
 import { selectCurrentUser, useStore } from '@/lib/store';
+import { adminHidden, checkTravelPlace } from '@/lib/travel-place';
 import { NETWORK_NAMES, type Network } from '@/lib/wallet';
 
 import { ThemedText } from './themed-text';
@@ -432,6 +433,54 @@ export function PlaceBookingEditor({
         ) : null}
       </Row>
     </EditSheet>
+  );
+}
+
+/**
+ * Admins: whether a place shows up for other travellers (city pages, Things to do, Explore, list ideas),
+ * and a button to hide it or show it anyway. Everyday stops (a barber, the gym) are hidden by the rules in
+ * travel-rules.ts; an admin's choice beats them (site_content kind 'place', data.hidden true or false).
+ * Renders nothing for anyone who isn't an admin.
+ */
+export function PlaceVisibility({ placeKey, name }: { placeKey: string; name: string }) {
+  const admin = useAdmin();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!admin) return null;
+  const choice = adminHidden(placeKey);
+  const rules = checkTravelPlace(name);
+  const hidden = choice ?? !rules.travel;
+  const why = choice !== undefined ? 'an admin chose this' : rules.reason;
+  const label = `Explore listing for ${name}`;
+  const run = (work: () => Promise<void>) => async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  };
+  // When the new state is what the rules say anyway, clear the admin's row; otherwise save the choice.
+  const flip = run(async () => {
+    const next = !hidden;
+    if (next === !rules.travel) {
+      if (choice !== undefined) await resetContent('place', placeKey, label);
+    } else await saveContent('place', placeKey, { hidden: next }, label);
+  });
+  return (
+    <View style={{ gap: 4 }}>
+      <Row>
+        {hidden ? (
+          <ThemedText type="small" style={{ color: '#D93F3F', fontWeight: '600' }}>
+            Hidden from Explore{why ? ` (${why})` : ''}. Travellers keep it on their own trips.
+          </ThemedText>
+        ) : null}
+        <AdminEditButton label={busy ? 'Saving…' : hidden ? 'Show on Explore' : 'Hide from Explore'} onPress={() => (busy ? undefined : void flip())} />
+      </Row>
+      <ErrorText message={error} />
+    </View>
   );
 }
 
