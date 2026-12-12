@@ -3,10 +3,9 @@ import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
-import { useCities } from '@/hooks/use-cities';
+import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { savePlacePhoto } from '@/lib/api';
-import { placeKeyOf, type Place } from '@/lib/discover';
+import { loadAllPlaces, savePlacePhoto, type PlaceListing } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import { ensurePlacePhotos, findPlacePhoto } from '@/lib/stored-place-photos';
 
@@ -14,7 +13,7 @@ import { Photo, placeHref } from './place-card';
 import { ThemedText } from './themed-text';
 import { Button, Card, ErrorText } from './ui';
 
-type Row = { key: string; place: Place };
+type Row = { key: string; place: PlaceListing };
 type Run = { done: number; total: number; found: number; failed: string[]; error: string | null; running: boolean };
 
 /**
@@ -24,23 +23,15 @@ type Run = { done: number; total: number; found: number; failed: string[]; error
  */
 export function PlacePhotosTool() {
   const theme = useTheme();
-  const { cities, loading } = useCities();
+  const [places, setPlaces] = useState<PlaceListing[]>([]);
+  const { loading } = useLoad(async () => setPlaces(await loadAllPlaces()), 'places');
   const stored = useStore((s) => s.placePhotos);
   const ready = useStore((s) => s.placePhotosLoaded ?? false);
   const [run, setRun] = useState<Run | null>(null);
   const stop = useRef(false);
 
   // Every place once, keyed as the shared places table keys it.
-  const rows = useMemo(() => {
-    const out = new Map<string, Row>();
-    for (const c of cities) {
-      for (const p of [...c.places, ...c.dayTrips, ...c.stays]) {
-        const key = placeKeyOf(p.title, p.location);
-        if (!out.has(key)) out.set(key, { key, place: p });
-      }
-    }
-    return [...out.values()];
-  }, [cities]);
+  const rows = useMemo<Row[]>(() => places.map((p) => ({ key: p.key, place: p })), [places]);
   const missing = rows.filter((r) => !r.place.photoUrl && !stored?.[r.key]);
   const withPhoto = rows.length - missing.length;
 
@@ -116,7 +107,7 @@ export function PlacePhotosTool() {
           </ThemedText>
           <View style={styles.grid}>
             {stillMissing.map(({ key, place }) => (
-              <Link key={key} href={placeHref(place)} style={styles.item}>
+              <Link key={key} href={placeHref({ cityKey: key.split('/')[0], key: key.split('/').slice(1).join('/') })} style={styles.item}>
                 <View style={styles.itemInner}>
                   <View style={styles.thumb}>
                     <Photo id={key} url={undefined} icon="📷" height={40} />

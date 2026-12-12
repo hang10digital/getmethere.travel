@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { LoungeEditor } from '@/components/admin-edit';
+import { ExploreIndexTool } from '@/components/admin-explore-index';
 import { PlacePhotosTool } from '@/components/admin-place-photos';
 import { AdminNav } from '@/components/admin-ui';
 import { Photo } from '@/components/place-card';
@@ -40,6 +41,7 @@ export default function AdminContent() {
     <Screen>
       <AdminNav title="Content" intro="Change what the site shows. Edits go live for everyone as soon as you save." />
 
+      <ExploreIndexTool />
       <PlacePhotosTool />
 
       <View style={styles.head}>

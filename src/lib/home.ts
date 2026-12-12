@@ -2,7 +2,8 @@
  * The signed-in home screen: picks trips and cities for one person from their own trips and
  * their profile (home city or airport, dream destinations, travel styles).
  */
-import type { City, CityStyle } from './discover';
+import type { CityStyle } from './discover';
+import type { CitySummary } from './explore-index';
 import type { Style, TripFacts } from './explore';
 import { placeInfo } from './places';
 import type { ItineraryItem, Trip, User } from './types';
@@ -62,7 +63,7 @@ export function tripsFromHome(home: Home, trips: Trip[], facts: Map<string, Trip
 const FILLER = new Set(['with', 'kids', 'the', 'and', 'in', 'of', 'on', 'a', 'to', 'trip', 'road', 'ring', 'winter', 'summer', 'spring', 'autumn', 'fall', 'island', 'islands', 'coast', 'country', 'north', 'south', 'east', 'west', 'tour']);
 
 /** The words to look for in a trip for one dream destination. */
-function dreamWords(dream: string): string[] {
+export function dreamWords(dream: string): string[] {
   const words = norm(dream.replace(/\(.*?\)/g, ' '))
     .split(/[^\p{L}]+/u)
     .filter((w) => w.length > 2 && !FILLER.has(w));
@@ -102,12 +103,12 @@ export function exploreStyles(travelStyles: string[] = []): string[] {
 }
 
 /** Cities where people do what you like doing, best match first. Leaves out places you're already going. */
-export function citiesForStyles(styles: string[], cities: City[], skip: Set<string>) {
+export function citiesForStyles<C extends Pick<CitySummary, 'key' | 'styles' | 'tripCount'>>(styles: string[], cities: C[], skip: Set<string>) {
   if (!styles.length) return [];
   return cities
     .map((c) => ({ city: c, score: c.styles.filter((s) => styles.includes(s)).length }))
     .filter((x) => x.score > 0 && !skip.has(x.city.key))
-    .sort((a, b) => b.score - a.score || b.city.trips.length - a.city.trips.length)
+    .sort((a, b) => b.score - a.score || b.city.tripCount - a.city.tripCount)
     .map((x) => x.city);
 }
 

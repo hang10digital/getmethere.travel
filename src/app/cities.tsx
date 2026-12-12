@@ -1,11 +1,14 @@
 import { useState } from 'react';
 
-import { ExploreTabs, FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
+import { ExploreTabs, FilterBar, MultiSelect, SearchBox, ShowMore } from '@/components/explore-ui';
 import { CardGrid, CityCard } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
-import { useCities } from '@/hooks/use-cities';
-import { CITY_STYLES, filterCities, STAY_LENGTHS, stayLength, type CityFilters } from '@/lib/discover';
+import { useCityList } from '@/hooks/use-cities';
+import { useDebounced } from '@/hooks/use-debounced';
+import { useLoad } from '@/hooks/use-load';
+import { cityOptions } from '@/lib/api';
+import { CITY_STYLES, STAY_LENGTHS, type CityFilters } from '@/lib/discover';
 import { MONTH_ORDER, optionsFrom } from '@/lib/explore';
 
 type Sort = 'popular' | 'things' | 'az';
@@ -18,37 +21,25 @@ const EMPTY: CityFilters = { query: '', continent: [], country: [], style: [], s
 
 /** Explore → Cities: places travellers go, with what they do there, how long they stay and when. */
 export default function CitiesScreen() {
-  const { cities, loading, error } = useCities();
   const [filters, setFilters] = useState<CityFilters>(EMPTY);
   const [sort, setSort] = useState<Sort>('popular');
+  const [places, setPlaces] = useState<{ continent: string; country: string }[]>([]);
+  useLoad(async () => setPlaces(await cityOptions()), 'options');
 
-  const options = {
-    continent: optionsFrom(cities.map((c) => c.continent)),
-    // Countries in the chosen continent.
-    country: optionsFrom(cities.filter((c) => !filters.continent.length || filters.continent.includes(c.continent ?? '')).map((c) => c.country)),
-    style: CITY_STYLES.filter((s) => cities.some((c) => c.styles.includes(s))),
-    stay: STAY_LENGTHS.filter((l) => cities.some((c) => stayLength(c) === l.value)),
-    month: MONTH_ORDER.filter((m) => cities.some((c) => c.months.includes(m))),
-  };
-
-  const things = (c: (typeof cities)[number]) => c.places.length + c.dayTrips.length;
   const activeCount = (['continent', 'country', 'style', 'stay', 'month'] as const).filter((k) => filters[k].length).length;
   const filtered = !!filters.query.trim() || activeCount > 0;
-  const results = filterCities(cities, filters)
-    // Browsing hides cities with only one thing to do; searching or filtering finds any city.
-    .filter(({ city }) => filtered || things(city) > 1)
-    .sort((a, b) =>
-      sort === 'az'
-        ? a.city.name.localeCompare(b.city.name)
-        : sort === 'things'
-          ? things(b.city) - things(a.city)
-          : b.city.trips.length - a.city.trips.length || things(b.city) - things(a.city),
-    );
+  // Browsing hides cities with only one thing to do; searching or filtering finds any city.
+  const searched = useDebounced(filters);
+  const list = useCityList({ ...searched, query: searched.query.trim(), sort, minThings: filtered ? 0 : 2 });
+
+  const options = {
+    continent: optionsFrom(places.map((p) => p.continent)),
+    // Countries in the chosen continent.
+    country: optionsFrom(places.filter((p) => !filters.continent.length || filters.continent.includes(p.continent)).map((p) => p.country)),
+  };
 
   const set = <K extends keyof CityFilters>(key: K, value: CityFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
   const opts = <T extends string>(values: readonly T[]) => values.map((v) => ({ value: v, label: v }));
-
-  const paged = usePaging(results, JSON.stringify([filters, sort]));
 
   return (
     <Screen>
@@ -60,7 +51,7 @@ export default function CitiesScreen() {
         placeholder="Search a city, country or something to do"
       />
       <FilterBar
-        count={results.length}
+        count={list.total}
         noun={['city', 'cities']}
         onClear={filtered ? () => setFilters(EMPTY) : undefined}
         sorts={SORTS}
@@ -68,24 +59,24 @@ export default function CitiesScreen() {
         onSort={setSort}>
         <MultiSelect label="Continent" values={filters.continent} options={opts(options.continent)} onChange={(v) => set('continent', v)} />
         <MultiSelect label="Country" values={filters.country} options={opts(options.country)} onChange={(v) => set('country', v)} />
-        <MultiSelect label="Good for" values={filters.style} options={opts(options.style)} onChange={(v) => set('style', v)} />
-        <MultiSelect label="Stay" values={filters.stay} options={options.stay} onChange={(v) => set('stay', v)} />
-        <MultiSelect label="Month" values={filters.month} options={opts(options.month)} onChange={(v) => set('month', v)} />
+        <MultiSelect label="Good for" values={filters.style} options={opts(CITY_STYLES)} onChange={(v) => set('style', v)} />
+        <MultiSelect label="Stay" values={filters.stay} options={STAY_LENGTHS} onChange={(v) => set('stay', v)} />
+        <MultiSelect label="Month" values={filters.month} options={opts(MONTH_ORDER)} onChange={(v) => set('month', v)} />
       </FilterBar>
 
-      <ErrorText message={error} />
-      {!loading && cities.length === 0 && (
+      <ErrorText message={list.error} />
+      {!list.loading && !filtered && list.total === 0 && (
         <ThemedText themeColor="textSecondary">No cities yet. They appear as travellers share trips.</ThemedText>
       )}
-      {cities.length > 0 && results.length === 0 && (
+      {!list.loading && filtered && list.total === 0 && (
         <ThemedText themeColor="textSecondary">No cities match yet. Try fewer filters.</ThemedText>
       )}
       <CardGrid>
-        {paged.page.map(({ city, hits }) => (
-          <CityCard key={city.key} city={city} note={hits.length ? `Has ${hits.slice(0, 2).map((h) => h.title).join(', ')}` : undefined} />
+        {list.cities.map((city) => (
+          <CityCard key={city.key} city={city} note={city.hits.length ? `Has ${city.hits.slice(0, 2).join(', ')}` : undefined} />
         ))}
       </CardGrid>
-      <ShowMore shown={paged.shown} total={paged.total} noun="cities" onPress={paged.more} />
+      <ShowMore shown={list.cities.length} total={list.total} noun="cities" onPress={list.more} />
     </Screen>
   );
 }

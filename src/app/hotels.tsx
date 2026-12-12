@@ -9,7 +9,7 @@ import { Accent } from '@/constants/theme';
 import { hotelSearchUrl, openPartner } from '@/lib/affiliate';
 import { hotelDealItems, hotelStatus, isDream, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
 import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
-import { useCitiesOnce } from '@/hooks/use-cities';
+import { useKnownCities } from '@/hooks/use-cities';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { hotelProgramOf, programById, type Wallet } from '@/lib/wallet';
 
@@ -40,8 +40,7 @@ export default function HotelsScreen() {
   const [sort, setSort] = useState<Sort>('picked');
 
   const dreams = user?.dreamDestinations ?? [];
-  const cities = useCitiesOnce();
-  const cityKeys = new Set(cities.map((c) => c.key));
+  const cityKeys = useKnownCities(SAMPLE_HOTEL_DEALS.map((d) => cityKeyOf(d.city) ?? ''));
   const q = query.trim().toLowerCase();
   const hasPrograms = !!wallet?.programs.some((p) => programById(p.id)?.kind === 'hotel');
 

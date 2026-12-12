@@ -12,7 +12,8 @@ import { ErrorText, Screen } from '@/components/ui';
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { loadAllFollows, loadAllPeople, loadPublicTrips } from '@/lib/api';
+import { loadAllFollows, loadAllPeople, searchPublicTrips } from '@/lib/api';
+import { EMPTY_FILTERS } from '@/lib/explore';
 import { homeOf } from '@/lib/home';
 import { personMatches, sharedDreams, sharedStyles, travelStats } from '@/lib/profile';
 import { friendLists, selectCurrentUser, selectFriendships, selectFollowEdges, selectFollowingIds, selectPublicTrips, useStore, type State } from '@/lib/store';
@@ -35,7 +36,11 @@ export default function PeopleScreen() {
   const publicTrips = useStore(selectPublicTrips);
   const followingIds = useStore(selectFollowingIds);
   const edges = useStore(selectFollowEdges);
-  const { error } = useLoad(() => Promise.all([loadAllPeople(), loadPublicTrips(), loadAllFollows()]), me?.id ?? 'guest');
+  // The most popular public trips (not all of them), for travellers' cards and who's popular.
+  const { error } = useLoad(
+    () => Promise.all([loadAllPeople(), searchPublicTrips({ filters: EMPTY_FILTERS }, 0, 200), loadAllFollows()]),
+    me?.id ?? 'guest',
+  );
   const [query, setQuery] = useState('');
   const [followError, setFollowError] = useState<string | null>(null);
 

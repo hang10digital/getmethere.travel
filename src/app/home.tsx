@@ -11,15 +11,15 @@ import { TripCover } from '@/components/trip-cover';
 import { localToday } from '@/components/today-view';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { useCities } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { loadItemsFor, loadMyTrips, loadPeople } from '@/lib/api';
+import { findCities, loadHomePool, loadItemsFor, loadMyTrips, loadPeople, type CityHit } from '@/lib/api';
 import { cityKeyOf } from '@/lib/discover';
 import { daysBetween, daysUntil, formatRange } from '@/lib/dates';
-import { tripFacts, type TripFacts } from '@/lib/explore';
+import type { TripFacts } from '@/lib/explore';
 import {
   citiesForStyles,
+  dreamWords,
   exploreStyles,
   greeting,
   homeOf,
@@ -36,7 +36,6 @@ import {
   selectCurrentUser,
   selectFollowingIds,
   selectMyTrips,
-  selectPublicTrips,
   useStore,
   type State,
 } from '@/lib/store';
@@ -44,6 +43,7 @@ import type { ItineraryItem, Trip, User } from '@/lib/types';
 
 const selectAllItems = (s: State) => s.items;
 const selectAllUsers = (s: State) => s.users;
+const selectAllTrips = (s: State) => s.trips;
 const SHELF_MAX = 8;
 
 /**
@@ -55,11 +55,29 @@ export default function HomeScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const myTrips = useStore(selectMyTrips);
-  const publicTrips = useStore(selectPublicTrips);
   const items = useStore(selectAllItems);
   const users = useStore(selectAllUsers);
+  const allTrips = useStore(selectAllTrips);
   const followingIds = useStore(selectFollowingIds);
-  const { cities } = useCities();
+
+  // The public trips and cities Home picks from, found by Explore's search (not every public trip).
+  const [pool, setPool] = useState<{ ids: string[]; facts: Map<string, TripFacts> }>({ ids: [], facts: new Map() });
+  const [cities, setCities] = useState<CityHit[]>([]);
+  const poolKey = user ? JSON.stringify([user.id, followingIds, user.homeCity, user.homeAirport, user.dreamDestinations, user.travelStyles]) : '';
+  useLoad(async () => {
+    if (!user) return;
+    const styles = exploreStyles(user.travelStyles);
+    const [p, c] = await Promise.all([
+      loadHomePool(user, followingIds, homeOf(user), (user.dreamDestinations ?? []).flatMap(dreamWords), styles),
+      styles.length ? findCities({ style: styles }, 0, 40) : Promise.resolve({ cities: [] as CityHit[], total: 0 }),
+    ]);
+    setPool({ ids: p.trips.map((t) => t.id), facts: p.facts });
+    setCities(c.cities);
+  }, poolKey);
+  const publicTrips = useMemo(() => {
+    const byId = new Map(allTrips.map((t) => [t.id, t]));
+    return pool.ids.map((id) => byId.get(id)).filter((t): t is Trip => !!t && t.visibility === 'public');
+  }, [allTrips, pool]);
   useLoad(loadMyTrips, user?.id ?? '');
   const myIds = myTrips.map((t) => t.id).join(',');
   useLoad(() => loadItemsFor(myTrips.map((t) => t.id)), user ? myIds : '');
@@ -69,10 +87,7 @@ export default function HomeScreen() {
   const [followError, setFollowError] = useState<string | null>(null);
 
   const today = localToday();
-  const facts = useMemo(
-    () => new Map<string, TripFacts>(publicTrips.map((t) => [t.id, tripFacts(t, items.filter((i) => i.tripId === t.id))])),
-    [publicTrips, items],
-  );
+  const facts = pool.facts;
 
   if (!authReady) return null;
   if (!user) return <Redirect href="/" />;

@@ -5,7 +5,10 @@
  */
 import * as store from './store';
 import { removeAttachmentFiles } from './attachments';
-import { placeKeyOf } from './discover';
+import { buildCities, CITY_STYLES, filterCities, placeKeyOf, type City, type CityFilters } from './discover';
+import { compile, EMPTY_FILTERS, matches, norm, tripFacts, type Filters, type TripFacts } from './explore';
+import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
+import { searchParams } from './explore-search-params';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
 import { thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
@@ -740,6 +743,7 @@ export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' |
     .single<TripRow>();
   fail(error);
   cacheTripRows([data!]);
+  queueExploreFacts(id);
 }
 
 export async function deleteTrip(id: string) {
@@ -756,6 +760,7 @@ export async function copyTrip(sourceId: string): Promise<string> {
   fail(error);
   const newId = data as string;
   await Promise.all([loadTrip(newId), loadTrip(sourceId)]);
+  queueExploreFacts(newId);
   return newId;
 }
 
@@ -1189,6 +1194,7 @@ export async function addItem(tripId: string, input: NewItem): Promise<string> {
     .single();
   fail(error);
   void sharePickedPlace(input);
+  queueExploreFacts(tripId);
   // The place's or lounge's "in N trips" just went up.
   if (input.details.loungeId) requestThingStats('lounge', input.details.loungeId, true);
   else if (input.category === 'stay' || input.category === 'activity') requestThingStats('place', placeKeyOf(input.title, input.details.location), true);
@@ -1219,6 +1225,7 @@ export async function updateItem(tripId: string, id: string, input: NewItem) {
   fail(error);
   void sharePickedPlace(input);
   await loadTrip(tripId);
+  queueExploreFacts(tripId);
 }
 
 export async function deleteItem(tripId: string, id: string) {
@@ -1227,6 +1234,7 @@ export async function deleteItem(tripId: string, id: string) {
   const { error } = await db().from('itinerary_items').delete().eq('id', id);
   fail(error);
   await loadTrip(tripId); // refreshes the trip's dates too
+  queueExploreFacts(tripId);
 }
 
 // ---------- Hearts on places, hotels and lounges (hearts.sql) ----------
@@ -1339,4 +1347,424 @@ async function flushThingStats() {
 
 function storeSnapshot() {
   return store.getState();
+}
+
+// ---------- Explore search index (explore_index.sql) ----------
+//
+// Explore searches the database a page at a time. Until explore_index.sql has been run and the index
+// built (Admin → Explore index), and in demo mode, the same functions fall back to loading every
+// public trip and working things out in the browser, as Explore always did.
+
+type ExploreOptionsRow = { months: string[]; styles: string[]; lengths: string[]; budgets: number[]; stops: string[]; from_keys: string[]; place_keys: string[] };
+export type ExploreOptions = { months: string[]; styles: string[]; lengths: string[]; budgets: number[]; stops: string[]; fromKeys: Set<string>; placeKeys: Set<string> };
+
+let optionsLoad: Promise<ExploreOptions | null> | null = null;
+
+/** What Explore's filters can offer, from the index. Null when the index isn't there or is empty. */
+export function exploreOptions(): Promise<ExploreOptions | null> {
+  if (!supabase) return Promise.resolve(null);
+  optionsLoad ??= (async () => {
+    const { data, error } = await db().rpc('explore_options');
+    const row = (data as ExploreOptionsRow[] | null)?.[0];
+    if (error || !row || !row.place_keys?.length) return null;
+    return {
+      months: row.months ?? [],
+      styles: row.styles ?? [],
+      lengths: row.lengths ?? [],
+      budgets: row.budgets ?? [],
+      stops: row.stops ?? [],
+      fromKeys: new Set(row.from_keys ?? []),
+      placeKeys: new Set(row.place_keys ?? []),
+    };
+  })().catch(() => null);
+  return optionsLoad;
+}
+
+/** True when Explore can search the database; false means work from every public trip in the browser. */
+export const exploreIndexReady = async () => !!(await exploreOptions());
+
+export type TripSearch = {
+  filters: Filters;
+  sort?: 'popular' | 'newest' | 'copied';
+  /** Instead of the filters' "from": trips leaving from any of these places (lower case), for Home. */
+  fromNames?: string[];
+  /** Only these people's trips. */
+  owners?: string[];
+  /** Leave out this person's trips. */
+  excludeOwner?: string;
+};
+export type TripResults = { trips: Trip[]; facts: Map<string, TripFacts>; total: number };
+
+/** Public trips matching Explore's filters, one page at a time, with each trip's facts. */
+export async function searchPublicTrips(search: TripSearch, offset = 0, limit = 30): Promise<TripResults> {
+  if (await exploreIndexReady()) {
+    const p = searchParams(search.filters);
+    const { data, error } = await db().rpc('search_trips', {
+      ...p,
+      p_from_names: search.fromNames?.length ? search.fromNames : null,
+      p_owners: search.owners ?? null,
+      p_exclude_owner: search.excludeOwner ?? null,
+      p_sort: search.sort ?? 'popular',
+      p_limit: limit,
+      p_offset: offset,
+    });
+    fail(error);
+    const rows = (data ?? []) as { trip_id: string; facts: TripFacts; total: number }[];
+    const facts = new Map(rows.map((r) => [r.trip_id, r.facts]));
+    const trips = await loadTripsById(rows.map((r) => r.trip_id));
+    return { trips, facts, total: Number(rows[0]?.total ?? (offset ? offset : 0)) };
+  }
+  // In the browser, from every public trip.
+  await loadPublicTrips();
+  const state = store.getState();
+  const all = store.selectPublicTrips(state);
+  const facts = new Map(all.map((t) => [t.id, tripFacts(t, state.items.filter((i) => i.tripId === t.id))]));
+  const q = compile(search.filters);
+  const fromNames = search.fromNames?.length ? new Set(search.fromNames) : null;
+  let list = all.filter((t) => {
+    const f = facts.get(t.id)!;
+    if (search.owners && !search.owners.includes(t.ownerId)) return false;
+    if (search.excludeOwner && t.ownerId === search.excludeOwner) return false;
+    if (fromNames && ![f.from, f.fromCountry, f.fromContinent].some((v) => v && fromNames.has(norm(v)))) return false;
+    return matches(f, q);
+  });
+  const sort = search.sort ?? 'popular';
+  list = list.sort((a, b) =>
+    sort === 'newest' ? b.createdAt.localeCompare(a.createdAt) : sort === 'copied' ? b.copies - a.copies : Number(!!b.featured) - Number(!!a.featured),
+  );
+  return { trips: list.slice(offset, offset + limit), facts, total: list.length };
+}
+
+/** Trips by id, in that order, from the cache or the database. */
+async function loadTripsById(ids: string[]): Promise<Trip[]> {
+  const have = new Map(store.getState().trips.map((t) => [t.id, t]));
+  const missing = ids.filter((id) => !have.has(id));
+  if (missing.length) {
+    const { data, error } = await db().from('trips').select(TRIP_SELECT).in('id', missing);
+    fail(error);
+    cacheTripRows((data ?? []) as TripRow[]);
+  }
+  const now = new Map(store.getState().trips.map((t) => [t.id, t]));
+  return ids.map((id) => now.get(id)).filter((t): t is Trip => !!t);
+}
+
+export type CitySearch = {
+  query?: string;
+  continent?: string[];
+  country?: string[];
+  style?: string[];
+  stay?: string[];
+  month?: string[];
+  keys?: string[];
+  minThings?: number;
+  sort?: 'popular' | 'things' | 'az';
+};
+export type CityHit = CitySummary & { hits: string[] };
+export type CityResults = { cities: CityHit[]; total: number };
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+type CityRow = {
+  city_key: string; name: string; country: string | null; continent: string | null; photo_url: string | null; trips: number; things: number;
+  styles: string[]; month_counts: number[]; nights: number[]; hits: string[]; total: number;
+};
+
+/** Explore → Cities: cities matching a search and filters, one page at a time. */
+export async function findCities(search: CitySearch, offset = 0, limit = 30): Promise<CityResults> {
+  if (await exploreIndexReady()) {
+    const list = <T,>(v?: T[]) => (v?.length ? v : null);
+    const words = search.query?.trim() ? norm(search.query).split(/\s+/).filter(Boolean) : null;
+    const { data, error } = await db().rpc('list_cities', {
+      p_words: words,
+      p_continents: list(search.continent),
+      p_countries: list(search.country),
+      p_styles: list(search.style),
+      p_stays: list(search.stay),
+      p_months: list(search.month?.map((m) => MONTH_NAMES.indexOf(m))),
+      p_keys: list(search.keys),
+      p_min_things: search.minThings ?? 0,
+      p_sort: search.sort ?? 'popular',
+      p_limit: limit,
+      p_offset: offset,
+    });
+    fail(error);
+    const rows = (data ?? []) as CityRow[];
+    const order = CITY_STYLES as readonly string[];
+    return {
+      cities: rows.map((r) => ({
+        key: r.city_key,
+        name: r.name,
+        country: r.country ?? undefined,
+        continent: r.continent ?? undefined,
+        photoUrl: r.photo_url ?? undefined,
+        tripCount: Number(r.trips),
+        thingCount: Number(r.things),
+        styles: [...r.styles].sort((a, b) => order.indexOf(a) - order.indexOf(b)),
+        monthCounts: r.month_counts,
+        nights: r.nights,
+        hits: r.hits,
+      })),
+      total: Number(rows[0]?.total ?? 0),
+    };
+  }
+  await loadPublicTrips();
+  const all = localCities();
+  const found = filterCities(all, {
+    query: search.query ?? '',
+    continent: search.continent ?? [],
+    country: search.country ?? [],
+    style: (search.style ?? []) as CityFilters['style'],
+    stay: (search.stay ?? []) as CityFilters['stay'],
+    month: search.month ?? [],
+  })
+    .filter(({ city }) => (!search.keys || search.keys.includes(city.key)) && city.places.length + city.dayTrips.length >= (search.minThings ?? 0))
+    .map(({ city, hits }) => ({ ...summarize(city), hits: hits.slice(0, 3).map((h) => h.title) }));
+  const sort = search.sort ?? 'popular';
+  found.sort((a, b) =>
+    sort === 'az' ? a.name.localeCompare(b.name) : sort === 'things' ? b.thingCount - a.thingCount : b.tripCount - a.tripCount || b.thingCount - a.thingCount,
+  );
+  return { cities: found.slice(offset, offset + limit), total: found.length };
+}
+
+/** Every city, from the public trips in the browser (the fallback, and demo mode). */
+export function localCities(): City[] {
+  const state = store.getState();
+  const trips = store.selectPublicTrips(state);
+  const ids = new Set(trips.map((t) => t.id));
+  return buildCities(trips, state.items.filter((i) => ids.has(i.tripId)));
+}
+
+/**
+ * Loads the public trips (and their plans) that stay or do things in one city, by its key or link
+ * slug, so the city's pages can be worked out from them. Returns their ids.
+ */
+export async function loadCityTrips(city: string): Promise<string[]> {
+  if (!(await exploreIndexReady())) {
+    await loadPublicTrips();
+    return store.selectPublicTrips(store.getState()).map((t) => t.id);
+  }
+  const { data, error } = await db().rpc('city_trip_ids', { p_city: city, p_limit: 300 });
+  fail(error);
+  const ids = [...new Set(((data ?? []) as { trip_id: string }[]).map((r) => r.trip_id))];
+  await loadTripsById(ids);
+  const state = store.getState();
+  const haveItems = new Set(state.items.map((i) => i.tripId));
+  await loadItemsFor(ids.filter((id) => !haveItems.has(id)));
+  return ids;
+}
+
+// Which cities have a page, asked for in batches so many trip cards cost one request.
+const knownCities = new Map<string, boolean>();
+type AskQueue = { keys: Set<string>; waiters: (() => void)[] };
+let askQueue: AskQueue | null = null;
+
+/** Whether Explore has a page for each of these city keys. */
+export async function citiesWithPages(keys: string[]): Promise<Set<string>> {
+  const want = [...new Set(keys.filter(Boolean))];
+  const unknown = want.filter((k) => !knownCities.has(k));
+  if (unknown.length) {
+    if (!(await exploreIndexReady())) {
+      await loadPublicTrips();
+      const all = new Set(localCities().map((c) => c.key));
+      for (const k of unknown) knownCities.set(k, all.has(k));
+    } else {
+      await new Promise<void>((resolve) => {
+        if (!askQueue) {
+          const queue: AskQueue = { keys: new Set<string>(), waiters: [] };
+          askQueue = queue;
+          setTimeout(async () => {
+            askQueue = null;
+            const ask = [...queue.keys];
+            try {
+              const { cities } = await findCities({ keys: ask }, 0, ask.length);
+              const found = new Set(cities.map((c) => c.key));
+              for (const k of ask) knownCities.set(k, found.has(k));
+            } catch {
+              // Leave them unknown: no city links this time.
+            }
+            for (const w of queue.waiters) w();
+          }, 50);
+        }
+        const queue = askQueue as AskQueue;
+        unknown.forEach((k) => queue.keys.add(k));
+        queue.waiters.push(resolve);
+      });
+    }
+  }
+  return new Set(want.filter((k) => knownCities.get(k)));
+}
+
+// Keeping a trip's index rows up to date. Planners' browsers do it a moment after each change.
+const factsTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+export function queueExploreFacts(tripId: string) {
+  if (!supabase) return;
+  clearTimeout(factsTimers.get(tripId));
+  factsTimers.set(
+    tripId,
+    setTimeout(() => {
+      factsTimers.delete(tripId);
+      void saveExploreFacts(tripId).catch(() => undefined);
+    }, 1500),
+  );
+}
+
+async function saveExploreFacts(tripId: string) {
+  const state = store.getState();
+  const trip = state.trips.find((t) => t.id === tripId);
+  if (!trip) return;
+  const rows = exploreRows(trip, state.items.filter((i) => i.tripId === tripId));
+  const { error } = await db().rpc('save_explore_facts', { p_trip: tripId, p_version: FACTS_VERSION, p_facts: rows.facts, p_cities: rows.cities });
+  // Before explore_index.sql has been run there's nothing to save to.
+  if (error && !/function|schema cache|does not exist/i.test(error.message)) throw new Error(error.message);
+}
+
+export type ExploreIndexStatus = { trips: number; indexed: number; stale: number; outdated: number };
+
+/** Admins: how much of the index is missing or out of date. Null before explore_index.sql has been run. */
+export async function exploreIndexStatus(): Promise<ExploreIndexStatus | null> {
+  const { data, error } = await db().rpc('explore_index_status', { p_version: FACTS_VERSION });
+  if (error) {
+    if (/function|schema cache|does not exist/i.test(error.message)) return null;
+    throw new Error(error.message);
+  }
+  const r = (data as Record<string, number>[])[0];
+  return { trips: Number(r.trips), indexed: Number(r.indexed), stale: Number(r.stale), outdated: Number(r.outdated) };
+}
+
+/**
+ * Admins: (re)builds the index for every trip that's missing, changed or built by older code, in this
+ * browser, a batch at a time. Calls onProgress after each trip; stops early when shouldStop() says so.
+ */
+export async function rebuildExploreIndex(onProgress: (done: number) => void, shouldStop: () => boolean) {
+  let done = 0;
+  for (;;) {
+    if (shouldStop()) return done;
+    const { data, error } = await db().rpc('explore_index_todo', { p_version: FACTS_VERSION, p_limit: 60 });
+    fail(error);
+    const ids = (data ?? []) as string[];
+    if (!ids.length) break;
+    const { data: tripRows, error: tripError } = await db().from('trips').select(TRIP_SELECT).in('id', ids);
+    fail(tripError);
+    const trips = ((tripRows ?? []) as TripRow[]).map(toTrip);
+    if (!trips.length) break; // nothing this browser can read: don't ask for the same ones again
+    // A few trips per request, so no answer hits Supabase's 1,000-row cap.
+    const items: ItineraryItem[] = [];
+    for (let i = 0; i < ids.length; i += 10) {
+      const { data: itemRows, error: itemError } = await db().from('itinerary_items').select(ITEM_SELECT).in('trip_id', ids.slice(i, i + 10));
+      fail(itemError);
+      items.push(...((itemRows ?? []) as ItemRow[]).map(toItem));
+    }
+    for (const trip of trips) {
+      if (shouldStop()) return done;
+      const rows = exploreRows(trip, items.filter((i) => i.tripId === trip.id));
+      const { error: saveError } = await db().rpc('save_explore_facts', { p_trip: trip.id, p_version: FACTS_VERSION, p_facts: rows.facts, p_cities: rows.cities });
+      fail(saveError);
+      onProgress(++done);
+    }
+  }
+  optionsLoad = null; // the filters may offer more now
+  return done;
+}
+
+/** Continents and countries that have city pages, for Explore → Cities' filters. */
+export async function cityOptions(): Promise<{ continent: string; country: string }[]> {
+  if (await exploreIndexReady()) {
+    const { data, error } = await db().rpc('city_options');
+    fail(error);
+    return (data ?? []) as { continent: string; country: string }[];
+  }
+  await loadPublicTrips();
+  return localCities()
+    .filter((c) => c.country)
+    .map((c) => ({ continent: c.continent ?? '', country: c.country! }));
+}
+
+/** Explore → Trips' filter choices and the places trips leave from and go to (to rank search suggestions). */
+export async function exploreFilterOptions(): Promise<ExploreOptions> {
+  const ready = await exploreOptions();
+  if (ready) return ready;
+  await loadPublicTrips();
+  const state = store.getState();
+  const all = store.selectPublicTrips(state).map((t) => tripFacts(t, state.items.filter((i) => i.tripId === t.id)));
+  const uniq = <T,>(v: (T | undefined)[]) => [...new Set(v.filter((x): x is T => x !== undefined))];
+  return {
+    months: uniq(all.map((f) => f.month)),
+    styles: uniq(all.flatMap((f) => f.styles)),
+    lengths: uniq(all.map((f) => f.length)),
+    budgets: uniq(all.map((f) => f.budget)),
+    stops: uniq(all.map((f) => f.stops)),
+    fromKeys: new Set(all.flatMap((f) => f.fromKeys)),
+    placeKeys: new Set(all.flatMap((f) => f.placeKeys)),
+  };
+}
+
+/**
+ * The public trips Home picks its rows from: popular ones, ones by people you follow, ones leaving from
+ * near you, ones to your dream places and ones in your travel styles. Home ranks them itself.
+ */
+export async function loadHomePool(
+  user: User,
+  followingIds: string[],
+  home: { places: Set<string>; country?: string } | null,
+  dreamWords: string[],
+  styles: string[],
+): Promise<{ trips: Trip[]; facts: Map<string, TripFacts> }> {
+  if (!(await exploreIndexReady())) {
+    await loadPublicTrips();
+    const state = store.getState();
+    const trips = store.selectPublicTrips(state);
+    return { trips, facts: new Map(trips.map((t) => [t.id, tripFacts(t, state.items.filter((i) => i.tripId === t.id))])) };
+  }
+  const E = EMPTY_FILTERS;
+  const asks: [TripSearch, number][] = [[{ filters: E, excludeOwner: user.id }, 100]];
+  if (followingIds.length) asks.push([{ filters: E, owners: followingIds, sort: 'newest' }, 60]);
+  if (home) {
+    asks.push([{ filters: E, fromNames: [...home.places].map(norm), excludeOwner: user.id }, 40]);
+    if (home.country) asks.push([{ filters: E, fromNames: [norm(home.country)], excludeOwner: user.id }, 40]);
+  }
+  for (const w of [...new Set(dreamWords)].slice(0, 12)) asks.push([{ filters: { ...E, to: w }, excludeOwner: user.id }, 20]);
+  if (styles.length) asks.push([{ filters: { ...E, style: styles as Filters['style'] }, excludeOwner: user.id }, 60]);
+  const results = await Promise.all(asks.map(([s, n]) => searchPublicTrips(s, 0, n).catch(() => null)));
+  const facts = new Map<string, TripFacts>();
+  const trips = new Map<string, Trip>();
+  for (const r of results) {
+    if (!r) continue;
+    r.facts.forEach((f, id) => facts.set(id, f));
+    r.trips.forEach((t) => trips.set(t.id, t));
+  }
+  return { trips: [...trips.values()], facts };
+}
+
+export type PlaceListing = { key: string; title: string; location: string; category: Category; subtype: string; photoUrl?: string };
+
+/** Admins: every hotel, sight and restaurant Explore knows, for filling in photos. */
+export async function loadAllPlaces(): Promise<PlaceListing[]> {
+  if (await exploreIndexReady()) {
+    type Row = { city_key: string; slug: string; name: string; category: Category | null; subtype: string | null; location: string | null };
+    const out: PlaceListing[] = [];
+    for (let from = 0; from < 100000; from += 1000) {
+      const { data, error } = await db()
+        .from('places')
+        .select('city_key, slug, name, category, subtype, location')
+        .order('city_key')
+        .order('slug')
+        .range(from, from + 999);
+      fail(error);
+      for (const r of (data ?? []) as Row[]) {
+        out.push({ key: `${r.city_key}/${r.slug}`, title: r.name, location: r.location ?? r.city_key, category: r.category ?? 'activity', subtype: r.subtype ?? 'other' });
+      }
+      if ((data ?? []).length < 1000) break;
+    }
+    return out;
+  }
+  await loadPublicTrips();
+  const out = new Map<string, PlaceListing>();
+  for (const c of localCities()) {
+    for (const p of [...c.places, ...c.dayTrips, ...c.stays]) {
+      const key = placeKeyOf(p.title, p.location);
+      if (!out.has(key)) out.set(key, { key, title: p.title, location: p.location, category: p.category, subtype: p.subtype, photoUrl: p.photoUrl });
+    }
+  }
+  return [...out.values()];
 }

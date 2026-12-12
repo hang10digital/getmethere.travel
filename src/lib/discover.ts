@@ -170,7 +170,7 @@ type Draft = { place: Omit<Place, 'trips' | 'timeOfDay'>; trips: Set<Trip>; time
 const middleTime = (times: string[] | undefined) => (times?.length ? [...times].sort()[Math.floor((times.length - 1) / 2)] : undefined);
 
 /** Works out every city and place from public trips and their items. Cities with the most trips come first. */
-export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
+export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepEmpty?: boolean } = {}): City[] {
   const byTrip = new Map<string, ItineraryItem[]>();
   for (const i of items) byTrip.set(i.tripId, [...(byTrip.get(i.tripId) ?? []), i]);
 
@@ -308,7 +308,7 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
     const days: SampleDay[] = [];
     for (const d of allDays) if (days.length < SAMPLE_DAYS && !days.some((x) => x.trip.id === d.trip.id)) days.push(d);
     for (const d of allDays) if (days.length < SAMPLE_DAYS && !days.includes(d)) days.push(d);
-    if (!inCity.length && !c.nights.size) continue;
+    if (!inCity.length && !c.nights.size && !opts.keepEmpty) continue;
     out.push({
       key,
       name,
@@ -338,7 +338,7 @@ export function buildCities(trips: Trip[], items: ItineraryItem[]): City[] {
   }
   // Only cities people actually do things in are worth a page.
   return out
-    .filter((c) => c.places.length + c.dayTrips.length > 0)
+    .filter((c) => opts.keepEmpty || c.places.length + c.dayTrips.length > 0)
     .sort((a, b) => b.trips.length - a.trips.length || b.places.length - a.places.length || a.name.localeCompare(b.name));
 }
 

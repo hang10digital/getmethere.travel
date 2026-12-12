@@ -8,6 +8,7 @@ import { cityKeyOf, citySlug, placeId, timeLabel, type City, type Place } from '
 import { subtypeOf } from '@/lib/item-types';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
+import type { CitySummary } from '@/lib/explore-index';
 
 import { HeartButton, useThingStats } from './heart-button';
 import { ThemedText } from './themed-text';
@@ -64,7 +65,7 @@ export function PlacePhoto({ place, id, height }: { place: PhotoSubject; id?: st
   return <Photo id={id ?? placeId(place.title)} url={photo?.url} icon={subtypeOf(place.category, place.subtype).icon} height={height} />;
 }
 
-export const placeHref = (p: Place) => `/places/${citySlug(p.cityKey)}/${p.key}` as const;
+export const placeHref = (p: Pick<Place, 'cityKey' | 'key'>) => `/places/${citySlug(p.cityKey)}/${p.key}` as const;
 /**
  * A place's page link. Places from trips are found by their key; others (our hotel picks) carry their
  * name and kind so the page can show them before any trip includes them.
@@ -127,8 +128,9 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
 }
 
 /** A city: big photo with its name, and how much travellers have planned there. */
-export function CityCard({ city, note }: { city: City; note?: string }) {
-  const things = city.places.length + city.dayTrips.length;
+export function CityCard({ city, note }: { city: CitySummary; note?: string }) {
+  const things = city.thingCount;
+  const tripCount = city.tripCount;
   return (
     <Link href={cityHref(city)} asChild>
       <Pressable style={styles.card}>
@@ -140,7 +142,7 @@ export function CityCard({ city, note }: { city: City; note?: string }) {
           </View>
         </View>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {note ?? `${city.trips.length} ${city.trips.length === 1 ? 'trip' : 'trips'} · ${things} ${things === 1 ? 'thing' : 'things'} to do`}
+          {note ?? `${tripCount} ${tripCount === 1 ? 'trip' : 'trips'} · ${things} ${things === 1 ? 'thing' : 'things'} to do`}
         </ThemedText>
       </Pressable>
     </Link>
