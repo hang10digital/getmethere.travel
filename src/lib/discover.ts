@@ -10,6 +10,7 @@ import { daysBetween } from './dates';
 import { itemTime } from './item-types';
 import { experienceOf, planKind } from './plan-kind';
 import { placeInfo } from './places';
+import { isListedPlace } from './travel-place';
 import type { Category, ItineraryItem, Trip } from './types';
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'full day';
@@ -215,6 +216,19 @@ export function itemPlaceId(item: Pick<ItineraryItem, 'category' | 'subtype' | '
   return k.kind === 'place' ? placeId(k.name) : null;
 }
 
+/**
+ * Whether other travellers may see this stay or activity: not an everyday stop like a barber, the gym or
+ * a friend's house, and not hidden by an admin (travel-place.ts). Everything else is always listed.
+ */
+export function itemIsListed(item: Pick<ItineraryItem, 'category' | 'subtype' | 'title' | 'details'>): boolean {
+  if (item.category !== 'stay' && item.category !== 'activity') return true;
+  const city = cityKeyOf(item.details.location) ?? 'anywhere';
+  if (item.category === 'stay') return isListedPlace(`${city}/${placeId(item.title)}`, item.title, item.details.everyday);
+  const k = planKind(item, item.details.location?.split(',')[0]);
+  if (k.kind === 'idea') return isListedPlace(null, k.what);
+  return isListedPlace(`${city}/${placeId(k.name)}`, k.name, item.details.everyday);
+}
+
 /** The middle value of some "HH:MM" times. */
 const middleTime = (times: string[] | undefined) => (times?.length ? [...times].sort()[Math.floor((times.length - 1) / 2)] : undefined);
 
@@ -254,7 +268,8 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
       if (!key) continue;
       const c = city(key);
       // Hotels, hostels and campsites are places with their own page. Rentals ("Airbnb in Alfama") aren't.
-      if (s.subtype !== 'rental') {
+      // Everyday stops ("Mom's house") still count towards the city's nights, but get no listing.
+      if (s.subtype !== 'rental' && itemIsListed(s)) {
         const id = placeId(s.title);
         let d = c.stays.get(id);
         if (!d) {
@@ -282,7 +297,7 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
     const ideaDays = new Map<string, { home: string; areaKey: string }[]>();
     const placeDays = new Map<string, { home: string; id: string }[]>();
     for (const item of tripItems) {
-      if (item.category !== 'activity') continue;
+      if (item.category !== 'activity' || !itemIsListed(item)) continue;
       const where = cityKeyOf(item.details.location);
       if (!where) continue;
       const base = item.day ? stayCityOn(stays, item.day) : null;

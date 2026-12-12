@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
 });
 
 /** A thing to do's tickets link, with any admin fix applied (for ordering the preview). */
-const ticketsOfPlace = (p: Place) => placeTickets({ name: p.title, where: p.location, placeKey: placeKeyOf(p.title, p.location), subtype: p.subtype });
+const ticketsOfPlace = (p: Place) => placeTickets({ placeKey: placeKeyOf(p.title, p.location) });
 
 /** "Also 12 experiences, like Whale watching, and 23 loose ideas, like Dinner in Old Town." */
 function MoreKinds({ city }: { city: City }) {

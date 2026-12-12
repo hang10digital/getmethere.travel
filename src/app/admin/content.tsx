@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { LoungeEditor } from '@/components/admin-edit';
 import { ExploreIndexTool } from '@/components/admin-explore-index';
+import { HiddenPlacesTool } from '@/components/admin-hidden-places';
 import { PlacePhotosTool } from '@/components/admin-place-photos';
 import { AdminNav } from '@/components/admin-ui';
 import { Photo } from '@/components/place-card';
@@ -43,6 +44,7 @@ export default function AdminContent() {
 
       <ExploreIndexTool />
       <PlacePhotosTool />
+      <HiddenPlacesTool />
 
       <View style={styles.head}>
         <ThemedText type="subtitle" style={{ fontSize: 22 }}>

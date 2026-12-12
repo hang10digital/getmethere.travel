@@ -23,7 +23,7 @@ export function PlaceNameField({
   value: string;
   /** Typed by hand: the item is no longer tied to a Google place. */
   onChange: (v: string) => void;
-  onPick: (p: { name: string; googlePlaceId: string; town?: string }) => void;
+  onPick: (p: { name: string; googlePlaceId: string; town?: string; everyday?: boolean }) => void;
   placeholder: string;
 }) {
   const theme = useTheme();
@@ -51,9 +51,9 @@ export function PlaceNameField({
     setFocused(false);
     const token = session.current ?? newSessionToken();
     session.current = null; // The pick ends this billing session.
-    onPick({ name: s.name, googlePlaceId: s.placeId });
+    onPick({ name: s.name, googlePlaceId: s.placeId, everyday: s.everyday });
     const { town } = await pickedPlace(s.placeId, token);
-    if (town) onPick({ name: s.name, googlePlaceId: s.placeId, town });
+    if (town) onPick({ name: s.name, googlePlaceId: s.placeId, town, everyday: s.everyday });
   };
 
   return (
