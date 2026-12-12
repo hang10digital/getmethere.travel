@@ -39,9 +39,13 @@ export function SaveToTrip({
   quiet,
 }: {
   place?: Saveable;
+  /**
+   * A note of your own to start the plan with, like a festival's dates. Never another traveller's tip:
+   * copied into your plan it would show again under your name on the place page.
+   */
   tip?: string;
   /** Add several at once, like every stop of a sample day. */
-  places?: (Saveable & { tip?: string })[];
+  places?: Saveable[];
   /** Ready-made items instead of places, like a lounge or a deal's flights and nights. */
   items?: NewItem[];
   /** Name for a new trip started from here, e.g. "Lisbon trip". */
