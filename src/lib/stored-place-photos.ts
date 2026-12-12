@@ -198,12 +198,39 @@ async function commonsHits(query: string): Promise<Hit[]> {
  * The best hit for a name: pinned near the town (any of its own words will do for things to do), or
  * with no pin, a closer word match. Hits pinned far away (another Valencia) are never used.
  */
+/** Words that say a page or file is about somewhere to stay, not a person, a silo or the town. */
+const LODGING = /\b(hotel|hotels|resort|inn|lodge|suites|hostel|palace|villas?|riad|ryokan|guesthouse|motel|chateau|château|parador|pousada|hacienda|posada|edition|hyatt|hilton|marriott|sheraton|westin|intercontinental|fairmont|kimpton|ritz|conrad|andaz|sofitel|pullman|novotel|mandarin|peninsula|four seasons|rosewood|aman|belmond|hoxton|ace)\b/i;
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/**
+ * Hotels are matched strictly, because a loose match gives portraits ("Casa Antonieta" → a woman called
+ * Antonieta), maps, grain silos ("The Silo Hotel") or the town. The title must carry every word of the
+ * hotel's own name, and either be the hotel's name exactly or say it's a hotel.
+ */
+export function stayFits(fullName: string, town: string | undefined, title: string): boolean {
+  // "Hotel del Coronado, Curio Collection by Hilton" → Hotel del Coronado.
+  const name = fullName.split(',')[0];
+  if (!wordsFit(name, town, title, 'all')) return false;
+  if (!words(name).filter((w) => !words(town ?? '').includes(w)).every((w) => words(title).includes(w))) return false;
+  return plain(title) === plain(name) || plain(title).startsWith(plain(name)) || LODGING.test(title);
+}
+
 function pick(hits: Hit[], name: string, town: string | undefined, near: LatLng | null, stay: boolean): Hit | null {
   for (const h of hits) {
     const dist = h.at && near ? km(h.at, near) : null;
     if (dist !== null && dist > NEAR_KM) continue;
+    if (stay) {
+      if (stayFits(name, town, h.title)) return h;
+      continue;
+    }
     // Pinned near the town: one word is enough for a short name ("North Park"), half for longer ones.
-    const how: Strictness = dist !== null ? (stay || ownWords(name, town) > 2 ? 'half' : 'loose') : stay ? 'all' : 'half';
+    const how: Strictness = dist !== null ? (ownWords(name, town) > 2 ? 'half' : 'loose') : 'half';
     if (wordsFit(name, town, h.title, how)) return h;
   }
   return null;
@@ -252,8 +279,18 @@ function loadOnce() {
   return loaded;
 }
 
+/** A photo an admin picked by hand (anything not from Wikimedia). It always wins. */
+export const isHandPicked = (url: string | undefined) => !!url && !storable(url);
+
 /**
- * The photo to show for a place: its own, its stored one, or one found on Wikipedia (and then stored).
+ * Hotels show Google's photo first when the site has a key: it's the hotel's own listing photo, so it
+ * matches the hotel, and the hotel's page shows the same one. Only a photo an admin picked by hand beats it.
+ */
+export const googleFirst = (category: Category | undefined) => category === 'stay' && hasGoogle;
+
+/**
+ * The photo to show for a place: its own, one an admin picked, then (for hotels) Google's, then its stored
+ * one or one found on Wikipedia (and then stored), then Google's for anything else.
  * Null while looking, or when there's none.
  */
 export function usePlacePhotoFor(p: PhotoSubject | null | undefined): FoundPhoto | null {
@@ -263,34 +300,43 @@ export function usePlacePhotoFor(p: PhotoSubject | null | undefined): FoundPhoto
   const [result, setResult] = useState<{ key: string; photo: FoundPhoto | null } | null>(null);
   const own = p?.photoUrl;
   const town = p?.location?.split(',')[0].trim();
+  const picked = stored && isHandPicked(stored.url) ? stored : null;
+  const google = googleFirst(p?.category);
 
   useEffect(() => {
     void loadOnce();
   }, []);
 
   useEffect(() => {
-    if (!p || own || stored || !ready || !cityKeyOf(p.location)) return;
+    if (!p || own || picked || !ready) return;
     let live = true;
-    void findPlacePhoto(p.title, town, p.category).then(async (photo) => {
+    void (async () => {
+      const g = google ? await googlePhotoFor(p.title, town).catch(() => null) : null;
+      if (g) return live && setResult({ key, photo: g });
+      if (stored) return live && setResult({ key, photo: stored });
+      if (!cityKeyOf(p.location)) return live && setResult({ key, photo: null });
+      const photo = await findPlacePhoto(p.title, town, p.category);
       if (!live) return;
       if (photo && (p.category === 'stay' || p.category === 'activity')) {
         void savePlacePhoto({ placeKey: key, name: p.title.trim(), category: p.category, subtype: p.subtype, location: town }, photo).catch(() => undefined);
       }
       // Nothing free: a live Google photo when the site has a key (Google's terms don't allow storing it).
-      const shown = photo ?? (hasGoogle ? await googlePhotoFor(p.title, town) : null);
+      const shown = photo ?? (hasGoogle && !google ? await googlePhotoFor(p.title, town).catch(() => null) : null);
       if (live) setResult({ key, photo: shown });
-    });
+    })();
     return () => {
       live = false;
     };
-    // Everything the lookup depends on is in the key, plus whether a stored photo already exists.
+    // Everything the lookup depends on is in the key, plus what's already stored.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, own, stored, ready]);
+  }, [key, own, stored?.url, ready]);
 
   if (!p) return null;
   if (own) return { url: own };
-  if (stored) return stored;
-  return result?.key === key ? result.photo : null;
+  if (picked) return picked;
+  if (result?.key === key) return result.photo;
+  // While Google is asked, a hotel shows nothing rather than a stored photo that may then change.
+  return google ? null : (stored ?? null);
 }
 
 /** A place's stored photo, if the photos have been loaded (for helpers outside React). */
