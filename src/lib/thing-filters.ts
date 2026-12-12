@@ -14,10 +14,10 @@ export type CostBand = 0 | 1 | 2 | 3;
 export type Cost = { band: CostBand; guess: boolean };
 
 export const COST_OPTIONS: { value: CostBand; label: string; hint: string }[] = [
-  { value: 0, label: 'Free', hint: 'Nothing to pay to get in' },
-  { value: 1, label: '$', hint: 'Under $25 a person' },
-  { value: 2, label: '$$', hint: '$25 to $75 a person' },
-  { value: 3, label: '$$$', hint: 'Over $75 a person' },
+  { value: 0, label: 'Free', hint: 'Nothing to pay' },
+  { value: 1, label: '$', hint: 'Under $25' },
+  { value: 2, label: '$$', hint: '$25–75' },
+  { value: 3, label: '$$$', hint: 'Over $75' },
 ];
 
 const BIG_TICKET = /\b(zoo|safari|legoland|disney\w*|theme park|water ?park|sea ?world|universal|helicopter|hot air balloon|skydiv\w*)\b/i;

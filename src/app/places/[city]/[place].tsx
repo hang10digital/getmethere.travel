@@ -292,7 +292,6 @@ export default function PlaceScreen() {
                 <View style={{ gap: Spacing.two }}>
                   <SaveToTrip
                     place={{ title: name, category, subtype, location: town ?? '', photoUrl: place?.photoUrl }}
-                    tip={place?.tips[0]?.text}
                     newTripTitle={town ? `${town} trip` : undefined}
                   />
                   {CATS.includes(category) ? (

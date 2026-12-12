@@ -108,7 +108,6 @@ export default function SampleDayScreen() {
             subtype: i.subtype,
             location: i.details.location ?? city.name,
             photoUrl: i.details.photoUrl,
-            tip: i.details.notes,
           }))}
         />
       </View>

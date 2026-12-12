@@ -276,6 +276,17 @@ export function stayFits(fullName: string, town: string | undefined, title: stri
   return plain(title) === plain(name) || plain(title).startsWith(plain(name)) || LODGING.test(title);
 }
 
+/** Words that say what kind of place a name is: "Whaley House" is a house, so "Thomas Whaley" (a portrait) isn't it. */
+const KIND_WORDS = /\b(house|home|museum|park|garden|gardens|beach|church|cathedral|mission|castle|palace|fort|bridge|tower|market|library|theat(?:re|er)|zoo|aquarium|cove|pier|lighthouse|monument|trail|canyon|falls|lake|island)\b/gi;
+
+/** A name that says what kind of place it is needs a page that says so too. */
+function sameKind(name: string, title: string): boolean {
+  const kinds = name.toLowerCase().match(KIND_WORDS);
+  if (!kinds) return true;
+  const t = title.toLowerCase();
+  return kinds.some((k) => new RegExp(`\\b${k}\\b`).test(t));
+}
+
 function pick(hits: Hit[], name: string, town: string | undefined, near: LatLng | null, stay: boolean): Hit | null {
   for (const h of hits) {
     const dist = h.at && near ? km(h.at, near) : null;
@@ -286,7 +297,7 @@ function pick(hits: Hit[], name: string, town: string | undefined, near: LatLng 
     }
     // Pinned near the town: one word is enough for a short name ("North Park"), half for longer ones.
     const how: Strictness = dist !== null ? (ownWords(name, town) > 2 ? 'half' : 'loose') : 'half';
-    if (wordsFit(name, town, h.title, how)) return h;
+    if (wordsFit(name, town, h.title, how) && sameKind(name, h.title)) return h;
   }
   return null;
 }

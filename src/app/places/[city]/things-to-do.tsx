@@ -266,7 +266,7 @@ export default function ThingsToDoScreen() {
             <MultiSelect
               label="Cost"
               values={cost}
-              options={costs.map((o) => ({ value: o.value, label: o.label, hint: `${o.hint} · ${hint(o.n)}` }))}
+              options={costs.map((o) => ({ value: o.value, label: o.label, hint: `${o.hint} · ${o.n}` }))}
               onChange={setCost}
             />
           ) : null}
