@@ -8,7 +8,7 @@ import { BookLinks } from '@/components/book-links';
 import { CityCoverCredit, CityCoverEditor } from '@/components/city-cover';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { HotelPriceMap } from '@/components/hotel-price-map';
-import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, listsHref, type PlanStat, staysHref, thingsHref, tripsHref, useCity } from '@/components/city-ui';
+import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, listsHref, MONTH_LETTERS, type PlanStat, staysHref, thingsHref, tripsHref, useCity } from '@/components/city-ui';
 import { FilterRow, Pill } from '@/components/explore-ui';
 import { CardGrid, Photo, PlaceCard } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
@@ -52,10 +52,16 @@ export default function CityScreen() {
   const things = city.places.length;
   const hotels = cityStays(city);
   const stats = ([
-    { value: nightsRange(city.nights) ?? '', label: 'Typical stay' },
-    { value: topMonths(city) ?? '', label: 'Busiest months', chart: city.trips.length >= 4 ? city.monthCounts : undefined },
-    { value: String(things), label: 'Things to do', href: thingsHref(city) },
-    city.dayTrips.length ? { value: String(city.dayTrips.length), label: city.dayTrips.length === 1 ? 'Day trip out' : 'Day trips out', href: dayTripsHref(city) } : null,
+    { value: nightsRange(city.nights) ?? '', label: 'Typical stay', bars: city.nights.length >= 4 ? nightBars(city.nights) : undefined },
+    {
+      value: topMonths(city) ?? '',
+      label: 'Busiest months',
+      bars: city.trips.length >= 4 ? { counts: city.monthCounts, labels: MONTH_LETTERS, on: topThree(city.monthCounts), name: 'Trips by month' } : undefined,
+    },
+    { value: String(things), label: 'Things to do', href: thingsHref(city), split: thingSplit(city) },
+    city.dayTrips.length
+      ? { value: String(city.dayTrips.length), label: city.dayTrips.length === 1 ? 'Day trip out' : 'Day trips out', href: dayTripsHref(city), note: dayTripNote(city) }
+      : null,
   ] as (PlanStat | null)[]).filter((s): s is PlanStat => !!s?.value);
 
   return (
@@ -462,3 +468,30 @@ function PeopleSection({ city }: { city: City }) {
 }
 
 const PEOPLE = 6;
+
+/** How many nights travellers stay, 1 to 7+, with the typical range coloured. */
+function nightBars(nights: number[]): NonNullable<PlanStat['bars']> {
+  const counts = [0, 0, 0, 0, 0, 0, 0];
+  for (const n of nights) if (n > 0) counts[Math.min(n, 7) - 1]++;
+  const lo = nights[Math.floor((nights.length - 1) * 0.34)];
+  const hi = nights[Math.ceil((nights.length - 1) * 0.66)];
+  return { counts, labels: ['1', '2', '3', '4', '5', '6', '7+'], on: (i) => i + 1 >= Math.min(lo, 7) && i + 1 <= Math.min(hi, 7), name: 'Nights people stay' };
+}
+
+/** The three busiest months. */
+const topThree = (counts: number[]) => {
+  const third = [...counts].sort((a, b) => b - a)[Math.min(2, counts.length - 1)] || 1;
+  return (i: number) => counts[i] >= third;
+};
+
+/** Things to do split into eating and drinking, and everything else. */
+function thingSplit(city: City): PlanStat['split'] {
+  const eat = city.places.filter((p) => isEating(kindOf(p))).length;
+  return eat && eat < city.places.length ? [{ label: 'to eat & drink', n: eat }, { label: 'to see & do', n: city.places.length - eat }] : undefined;
+}
+
+/** "Carlsbad Flower Fields, Temecula Valley wineries and 3 more" */
+function dayTripNote(city: City): string {
+  const names = city.dayTrips.map((p) => p.title);
+  return names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+}
