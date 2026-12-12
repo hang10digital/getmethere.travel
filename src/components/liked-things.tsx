@@ -11,7 +11,8 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadLikedTrips } from '@/lib/api';
-import { statsLine, type Heart } from '@/lib/hearts';
+import type { Heart } from '@/lib/hearts';
+import { CardStats } from './card-stats';
 import { subtypeOf } from '@/lib/item-types';
 import { citySlug } from '@/lib/discover';
 import { loungeById } from '@/lib/lounges';
@@ -149,7 +150,7 @@ function SavedPlaceCard({ heart: h }: { heart: Heart }) {
     pathname: '/places/[city]/[place]' as const,
     params: { city: citySlug(city), place, name: h.name, cat: category, sub: subtype, ...(h.location ? { where: h.location } : {}) },
   };
-  const meta = [h.location, subtypeOf(category, subtype).label, statsLine(stats)].filter(Boolean).join(' · ');
+  const meta = [h.location, subtypeOf(category, subtype).label].filter(Boolean).join(' · ');
   return (
     <Link href={href} asChild>
       <Pressable style={styles.card}>
@@ -165,6 +166,7 @@ function SavedPlaceCard({ heart: h }: { heart: Heart }) {
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {meta}
         </ThemedText>
+        <CardStats stats={stats} />
       </Pressable>
     </Link>
   );

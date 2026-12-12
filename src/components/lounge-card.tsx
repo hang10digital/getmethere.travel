@@ -9,7 +9,7 @@ import { airportByCode, type Lounge } from '@/lib/lounges';
 import { usePlacePhoto } from '@/lib/place-photos';
 
 import { HeartButton, useThingStats } from './heart-button';
-import { voteBadge } from '@/lib/hearts';
+import { CardStats } from './card-stats';
 import { ThemedText } from './themed-text';
 
 /** Wikipedia often has a plane, a logo or a terminal map under a lounge's name. Those aren't the lounge. */
@@ -61,8 +61,9 @@ export function LoungeCard({ lounge, note }: { lounge: Lounge; note?: string }) 
             {lounge.name}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {[`${lounge.airport} · ${lounge.terminal}`, voteBadge(stats), note].filter(Boolean).join(' · ')}
+            {[`${lounge.airport} · ${lounge.terminal}`, note].filter(Boolean).join(' · ')}
           </ThemedText>
+          <CardStats stats={stats} />
         </View>
       </Pressable>
     </Link>
