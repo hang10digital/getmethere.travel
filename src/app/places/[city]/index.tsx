@@ -6,7 +6,7 @@ import { areasHref, NeighbourhoodCard } from '@/components/area-ui';
 import { BookLinks } from '@/components/book-links';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { HotelPriceMap } from '@/components/hotel-price-map';
-import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, staysHref, thingsHref, tripsHref, useCity } from '@/components/city-ui';
+import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, listsHref, staysHref, thingsHref, tripsHref, useCity } from '@/components/city-ui';
 import { FilterRow, Pill } from '@/components/explore-ui';
 import { CardGrid, Photo, PlaceCard } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
@@ -118,13 +118,20 @@ export default function CityScreen() {
       <CitySection
         title="Lists by travellers"
         note={lists.length ? 'Favourite spots, ranked and explained by people who went.' : undefined}
-        more={{ href: newListHref(city.key) as never, label: 'Make a list' }}>
+        more={lists.length ? { href: listsHref(city), label: `View all ${lists.length}` } : { href: newListHref(city.key) as never, label: 'Make a list' }}>
         {lists.length ? (
-          <CardGrid>
-            {lists.slice(0, 3).map((l) => (
-              <ListCard key={l.id} list={l} />
-            ))}
-          </CardGrid>
+          <>
+            <CardGrid>
+              {lists.slice(0, PREVIEW).map((l) => (
+                <ListCard key={l.id} list={l} />
+              ))}
+            </CardGrid>
+            <Link href={newListHref(city.key)}>
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                ＋ Make your own list
+              </ThemedText>
+            </Link>
+          </>
         ) : (
           <ThemedText themeColor="textSecondary">
             No lists for {city.name} yet. Make the first one: your top 10 breakfast spots, the best sunset views, or a full guide.
