@@ -310,11 +310,66 @@ export async function saveWallet(next: Wallet) {
 
 // ---------- Lounge ratings (public; one per person per lounge) ----------
 
-type LoungeReviewRow = { lounge_id: string; user_id: string; rating: number | null; note: string | null; created_at: string };
+/** A row's thumbs up or down: its vote, or (before votes.sql) its old star rating, 4-5 up and 1-2 down. */
+function voteOf(r: { vote?: number | null; rating: number | null }): 1 | -1 | undefined {
+  if (r.vote === 1 || r.vote === -1) return r.vote;
+  if (r.vote === undefined && r.rating) return r.rating >= 4 ? 1 : r.rating <= 2 ? -1 : undefined;
+  return undefined;
+}
+
+const NEEDS_VOTES = 'Votes need a quick database update first: run votes.sql in Supabase.';
+const cleanComment = (note: string) => note.trim().slice(0, 1000) || null;
+
+/** Thumbs up or down on a lounge, with an optional comment. Replaces your earlier vote. */
+export async function voteLounge(loungeId: string, vote: 1 | -1, note: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const now = new Date().toISOString();
+  const old = store.selectLoungeReviews(loungeId)(storeSnapshot()).find((r) => r.userId === user.id);
+  let createdAt = old?.createdAt ?? now;
+  const comment = cleanComment(note);
+  if (supabase) {
+    const { data, error } = await db()
+      .from('lounge_reviews')
+      .upsert({ lounge_id: loungeId, user_id: user.id, vote, note: comment, rating: null, updated_at: now })
+      .select('*')
+      .single<LoungeReviewRow>();
+    if (error && /vote|rating/i.test(error.message)) throw new Error(NEEDS_VOTES);
+    fail(error);
+    if (data) createdAt = data.created_at;
+  }
+  store.putLoungeReview({ loungeId, userId: user.id, rating: 0, vote, note: comment ?? undefined, createdAt });
+}
+
+/** Thumbs up or down on a place, with an optional comment. Replaces your earlier vote. */
+export async function votePlace(place: PlaceToRemember, vote: 1 | -1, note: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const now = new Date().toISOString();
+  const old = store.selectPlaceReviews(place.placeKey)(storeSnapshot()).find((r) => r.userId === user.id);
+  let createdAt = old?.createdAt ?? now;
+  const comment = cleanComment(note);
+  if (supabase) {
+    await rememberPlace(place);
+    const { data, error } = await db()
+      .from('place_reviews')
+      .upsert({ ...splitKey(place.placeKey), user_id: user.id, vote, note: comment, rating: null, updated_at: now })
+      .select('*')
+      .single<PlaceReviewRow>();
+    if (error && /vote|rating/i.test(error.message)) throw new Error(NEEDS_VOTES);
+    fail(error);
+    if (data) createdAt = data.created_at;
+  }
+  store.putPlaceReview({ placeKey: place.placeKey, userId: user.id, rating: 0, vote, note: comment ?? undefined, createdAt });
+}
+
+
+type LoungeReviewRow = { lounge_id: string; user_id: string; rating: number | null; vote?: number | null; note: string | null; created_at: string };
 const toReview = (r: LoungeReviewRow): LoungeReview => ({
   loungeId: r.lounge_id,
   userId: r.user_id,
   rating: r.rating ?? 0,
+  vote: voteOf(r),
   note: r.note ?? undefined,
   createdAt: r.created_at,
 });
@@ -324,7 +379,7 @@ export async function loadLoungeReviews(loungeIds: string[]) {
   if (!supabase || !loungeIds.length) return;
   const { data, error } = await db()
     .from('lounge_reviews')
-    .select('lounge_id, user_id, rating, note, created_at')
+    .select('*')
     .in('lounge_id', loungeIds)
     .order('updated_at', { ascending: false })
     .limit(500);
@@ -345,7 +400,7 @@ export async function rateLounge(loungeId: string, rating: number, note: string)
     const { data, error } = await db()
       .from('lounge_reviews')
       .upsert({ lounge_id: loungeId, user_id: user.id, ...clean, updated_at: createdAt })
-      .select('lounge_id, user_id, rating, note, created_at')
+      .select('*')
       .single<LoungeReviewRow>();
     if (error && /relation|schema cache|does not exist/i.test(error.message)) {
       throw new Error('Lounge ratings need a database update first: run lounge-reviews.sql in the Supabase SQL Editor.');
@@ -369,7 +424,7 @@ export async function saveLoungeTip(loungeId: string, text: string) {
     const { data, error } = await db()
       .from('lounge_reviews')
       .upsert({ lounge_id: loungeId, user_id: user.id, note, updated_at: now })
-      .select('lounge_id, user_id, rating, note, created_at')
+      .select('*')
       .single<LoungeReviewRow>();
     if (error && /rating/i.test(error.message)) throw new Error('Tips need a quick database update first: run place-tips.sql in Supabase.');
     fail(error);
@@ -406,12 +461,13 @@ const splitKey = (placeKey: string) => {
 };
 const NEEDS_PLACES_SQL = 'Place ratings need a database update first: run places.sql in the Supabase SQL Editor.';
 
-type PlaceRow = { name: string; category: string | null; subtype: string | null; location: string | null; google_place_id: string | null };
-type PlaceReviewRow = { city_key: string; slug: string; user_id: string; rating: number | null; note: string | null; created_at: string };
+type PlaceRow = { name: string; category: string | null; subtype: string | null; location: string | null; google_place_id: string | null; info?: unknown };
+type PlaceReviewRow = { city_key: string; slug: string; user_id: string; rating: number | null; vote?: number | null; note: string | null; created_at: string };
 const toPlaceReview = (r: PlaceReviewRow): PlaceReview => ({
   placeKey: `${r.city_key}/${r.slug}`,
   userId: r.user_id,
   rating: r.rating ?? 0,
+  vote: voteOf(r),
   note: r.note ?? undefined,
   createdAt: r.created_at,
 });
@@ -421,10 +477,10 @@ export async function loadPlace(placeKey: string) {
   if (!supabase) return;
   const k = splitKey(placeKey);
   const [row, reviews] = await Promise.all([
-    db().from('places').select('name, category, subtype, location, google_place_id').eq('city_key', k.city_key).eq('slug', k.slug).maybeSingle<PlaceRow>(),
+    db().from('places').select('*').eq('city_key', k.city_key).eq('slug', k.slug).maybeSingle<PlaceRow>(),
     db()
       .from('place_reviews')
-      .select('city_key, slug, user_id, rating, note, created_at')
+      .select('*')
       .eq('city_key', k.city_key)
       .eq('slug', k.slug)
       .order('updated_at', { ascending: false })
@@ -435,7 +491,14 @@ export async function loadPlace(placeKey: string) {
     store.cachePlaceRow(
       placeKey,
       r
-        ? { name: r.name, category: r.category ?? undefined, subtype: r.subtype ?? undefined, location: r.location ?? undefined, googlePlaceId: r.google_place_id ?? undefined }
+        ? {
+            name: r.name,
+            category: r.category ?? undefined,
+            subtype: r.subtype ?? undefined,
+            location: r.location ?? undefined,
+            googlePlaceId: r.google_place_id ?? undefined,
+            info: r.info ?? undefined,
+          }
         : null,
     );
   }
@@ -444,6 +507,24 @@ export async function loadPlace(placeKey: string) {
   const authors = [...new Set(list.map((r) => r.userId))];
   if (authors.length) store.cacheUsers((await fetchProfiles(authors)).map((p) => toUser(p)));
   store.cachePlaceReviews(placeKey, list);
+}
+
+/**
+ * Saves a place's details from free sources (OpenStreetMap, Wikipedia) so later visitors read them from
+ * the database (place-info.sql). Fills or refreshes only (180 days); best effort, signed-in only.
+ */
+export async function savePlaceInfo(p: Omit<PlaceToRemember, 'googlePlaceId'>, info: object): Promise<void> {
+  if (!supabase || !store.selectCurrentUser(storeSnapshot())) return;
+  const k = splitKey(p.placeKey);
+  await db().rpc('set_place_info', {
+    p_city_key: k.city_key,
+    p_slug: k.slug,
+    p_name: p.name,
+    p_category: p.category,
+    p_subtype: p.subtype,
+    p_location: p.location ?? null,
+    p_info: info,
+  });
 }
 
 export type PlaceToRemember = { placeKey: string; name: string; category: Category; subtype: string; location?: string; googlePlaceId?: string };
@@ -631,7 +712,7 @@ export async function ratePlace(place: PlaceToRemember, rating: number, note: st
     const { data, error } = await db()
       .from('place_reviews')
       .upsert({ ...splitKey(place.placeKey), user_id: user.id, ...clean, updated_at: createdAt })
-      .select('city_key, slug, user_id, rating, note, created_at')
+      .select('*')
       .single<PlaceReviewRow>();
     if (error && /relation|schema cache|does not exist/i.test(error.message)) throw new Error(NEEDS_PLACES_SQL);
     fail(error);
@@ -657,7 +738,7 @@ export async function savePlaceTip(place: PlaceToRemember, text: string) {
     const { data, error } = await db()
       .from('place_reviews')
       .upsert({ ...splitKey(place.placeKey), user_id: user.id, note, updated_at: now })
-      .select('city_key, slug, user_id, rating, note, created_at')
+      .select('*')
       .single<PlaceReviewRow>();
     if (error && /relation|schema cache|does not exist/i.test(error.message)) throw new Error(NEEDS_PLACES_SQL);
     if (error && /rating/i.test(error.message)) throw new Error('Tips need a quick database update first: run place-tips.sql in Supabase.');

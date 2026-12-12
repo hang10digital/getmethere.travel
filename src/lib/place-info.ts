@@ -169,6 +169,9 @@ async function wikiByTitle(tag: string): Promise<WikiInfo | null> {
   }
 }
 
+/** What's saved on the place (places.info): free-source details only, never Google's. */
+export type StoredPlaceInfo = { wiki?: WikiInfo; osm?: OsmInfo };
+
 export type PlaceInfo = {
   wiki: WikiInfo | null;
   google: GoogleDetails | null;
@@ -185,8 +188,15 @@ export type PlaceInfo = {
  * Everything we can find about a place by name and town. `googleId` is used when we have it; otherwise,
  * with a key, it's looked up by name once and passed to `onGoogleId` so it can be saved.
  */
-export function usePlaceInfo(name: string, town: string | undefined, knownGoogleId: string | null, onGoogleId?: (id: string) => void): PlaceInfo {
-  const key = `${name}|${town ?? ''}|${knownGoogleId ?? ''}`;
+export function usePlaceInfo(
+  name: string,
+  town: string | undefined,
+  knownGoogleId: string | null,
+  onGoogleId?: (id: string) => void,
+  stored?: StoredPlaceInfo | null,
+  onFound?: (info: StoredPlaceInfo) => void,
+): PlaceInfo {
+  const key = `${name}|${town ?? ''}|${knownGoogleId ?? ''}|${stored ? 'stored' : ''}`;
   const blank: PlaceInfo = { wiki: null, google: null, googleId: knownGoogleId, at: null, osm: null, loading: true };
   const [state, setState] = useState<{ key: string; info: PlaceInfo }>({ key, info: blank });
   useEffect(() => {
@@ -195,6 +205,17 @@ export function usePlaceInfo(name: string, town: string | undefined, knownGoogle
     const set = (patch: Partial<PlaceInfo>) =>
       live && setState((x) => ({ key, info: { ...(x.key === key ? x.info : { ...blank }), ...patch } }));
     (async () => {
+      if (stored) {
+        // Saved earlier: no Wikipedia or OpenStreetMap calls on this visit.
+        set({ wiki: stored.wiki ?? null, osm: stored.osm ?? null, at: stored.wiki?.at ?? stored.osm?.at ?? null });
+        const id = knownGoogleId ?? (await findPlaceId([name, town].filter(Boolean).join(', ')));
+        if (id) {
+          if (!knownGoogleId) onGoogleId?.(id);
+          set({ googleId: id, google: await placeDetails(id) });
+        }
+        set({ loading: false });
+        return;
+      }
       const wikiJob = wikiInfo(name, town).then((wiki) => {
         set({ wiki });
         return wiki;
@@ -218,6 +239,8 @@ export function usePlaceInfo(name: string, town: string | undefined, knownGoogle
         if (exact) set({ wiki: (wiki = { ...exact, photo: exact.photo ?? wiki?.photo, at: wiki?.at }) });
       }
       set({ at: wiki?.at ?? osm?.at ?? null });
+      // Keep what the free sources said, so the next visitor reads it from the database.
+      if (wiki || osm) onFound?.({ wiki: wiki ?? undefined, osm: osm ?? undefined });
       await googleJob;
       set({ loading: false });
     })();
