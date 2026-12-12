@@ -169,9 +169,18 @@ export function cityAreas(city: City, opts: { includeHidden?: boolean } = {}): C
   const placeArea = (p: Place) => areaNamed(areas, p.area) ?? areaInTitle(areas, p.title);
   for (const p of inCity) placeArea(p)?.places.push(p);
   for (const p of city.stays) placeArea(p)?.stays.push(p);
-  // Real places travellers picked on the same day as an idea in the area.
+  // Real places travellers picked on the same day as an idea in the area, but only places that say
+  // nothing about where they are: a day can cover two areas (SeaWorld, then the ferry to Coronado), so a
+  // place's own area or name always wins, and a place joins one area this way at most.
+  const placed = new Set(areas.flatMap((a) => [...a.places, ...a.stays]).map((p) => p.key));
   for (const a of areas) {
-    for (const p of a.ideas?.places ?? []) if (!a.places.includes(p)) a.places.push(p);
+    for (const p of a.ideas?.places ?? []) {
+      if (placed.has(p.key) || p.area) continue;
+      a.places.push(p);
+      placed.add(p.key);
+    }
+  }
+  for (const a of areas) {
     a.trips = [...new Set([...(a.ideas?.trips ?? []), ...a.places.flatMap((p) => p.trips), ...a.stays.flatMap((p) => p.trips)])];
     if (!a.tags.length) a.tags = tagsFromPlaces(a.places, a.ideas?.ideas);
   }

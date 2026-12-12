@@ -569,7 +569,9 @@ function groupIdeas(
     const score = (p: Place) =>
       (p.area && slug(p.area) === a.key ? 10 : 0) +
       (slug(p.title.replace(cityWords, '')) === a.key || slug(p.title).startsWith(`${a.key}-`) ? 8 : 0) +
-      (kinds.has(p.subtype) ? (sameDay.get(p.key) ?? 0) * 2 : 0);
+      // Same day only counts when it happened on two days or more, and never for a place that says it's
+      // elsewhere (SeaWorld: Mission Bay): one day can cover two areas, like SeaWorld and then Coronado.
+      (kinds.has(p.subtype) && !(p.area && slug(p.area) !== a.key) && (sameDay.get(p.key) ?? 0) >= 2 ? (sameDay.get(p.key) ?? 0) * 2 : 0);
     a.places = inCity
       .map((p) => ({ p, s: score(p) }))
       .filter((x) => x.s > 0)
