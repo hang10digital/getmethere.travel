@@ -458,12 +458,12 @@ export async function loadPlacePhotos() {
  * Stores a photo found for a place, so it's looked up only once. Fills in places that have no photo yet;
  * the database accepts Wikimedia images only. Best effort: signed-out visitors just keep it for the visit.
  */
-export async function savePlacePhoto(p: Omit<PlaceToRemember, 'googlePlaceId'>, photo: store.PlacePhoto) {
+export async function savePlacePhoto(p: Omit<PlaceToRemember, 'googlePlaceId'>, photo: store.PlacePhoto): Promise<void> {
   if (store.getState().placePhotos?.[p.placeKey]) return;
   store.cachePlacePhotos({ [p.placeKey]: photo });
   if (!supabase || !store.selectCurrentUser(storeSnapshot())) return;
   const k = splitKey(p.placeKey);
-  await db().rpc('set_place_photo', {
+  const { error } = await db().rpc('set_place_photo', {
     p_city_key: k.city_key,
     p_slug: k.slug,
     p_name: p.name,
@@ -474,6 +474,7 @@ export async function savePlacePhoto(p: Omit<PlaceToRemember, 'googlePlaceId'>, 
     p_photo_credit: photo.credit ?? null,
     p_photo_link: photo.link ?? null,
   });
+  if (error) throw new Error(/set_place_photo|photo_url|places/.test(error.message) ? 'Run places.sql and place-photos.sql in Supabase first.' : error.message);
 }
 
 /**

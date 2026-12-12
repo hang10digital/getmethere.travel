@@ -256,7 +256,7 @@ export function FilterBar<S extends string>({
             </ThemedText>
           </Pressable>
         ) : null}
-        <SingleSelect label="Sort" value={sort} options={sorts} onChange={onSort} align="right" />
+        {sorts.length > 1 ? <SingleSelect label="Sort" value={sort} options={sorts} onChange={onSort} align="right" /> : null}
       </View>
     </View>
   );

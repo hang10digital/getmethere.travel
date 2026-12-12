@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { BookLinks } from '@/components/book-links';
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
 import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { placeHeart, placeHref } from '@/components/place-card';
@@ -9,6 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { cityStaysUrl } from '@/lib/affiliate';
 import { requestThingStats } from '@/lib/api';
 import { placeMatches, type Place } from '@/lib/discover';
 import type { ThingStats } from '@/lib/hearts';
@@ -156,6 +158,11 @@ export default function StaysScreen() {
         city={city}
         title={`Where to stay in ${city.name}`}
         note={`${stays.length} ${stays.length === 1 ? 'place' : 'places'} travellers stayed, with what they thought. Prices are a rough guide from the brand and kind of stay.`}
+      />
+      <BookLinks
+        source="city"
+        style={{ marginTop: -Spacing.two }}
+        links={[{ label: `Live prices for stays in ${city.name}`, url: cityStaysUrl(city.country ? `${city.name}, ${city.country}` : city.name) }]}
       />
 
       <View style={{ gap: Spacing.three, zIndex: 5 }}>

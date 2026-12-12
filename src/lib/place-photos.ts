@@ -267,10 +267,8 @@ const ownPhoto = (item: ItineraryItem) => {
     await ensurePlacePhotos();
     const stored = storedPhotoFor(item.title, item.details.location, getState());
     if (stored) return { url: stored.url, credit: stored.credit ?? '', link: stored.link ?? '' };
-    const names = nameCandidates(item.title);
-    let photo = null;
-    for (const name of names) if (!photo) photo = await findPlacePhoto(name, town);
-    for (const name of names) if (!photo && name.length >= 6) photo = await findPlacePhoto(name);
+    // Tries the likely names on Wikipedia, then Wikimedia Commons, checking the photo is near the town.
+    const photo = await findPlacePhoto(item.title, town, item.category);
     if (!photo) return null;
     if (item.category === 'stay' || item.category === 'activity') {
       void savePlacePhoto(

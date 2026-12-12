@@ -1,12 +1,10 @@
 /**
  * Flight and hotel deals for Explore.
  *
- * SAMPLE DATA: there is no fare or rate feed yet, so these are made-up but realistic deals, clearly
- * labelled in the UI. To go live, replace SAMPLE_FLIGHT_DEALS with a fare API and keep the FlightDeal
- * shape. Options: Duffel (offers + booking, pay per order), Amadeus Self-Service "Flight Inspiration
- * Search" (cheapest destinations from an origin; note the self-service tier is being retired, so check
- * status), Kiwi Tequila (flexible "anywhere" search). Hotel deals could come from Duffel Stays, Amadeus
- * Hotel Search, or an affiliate feed (Expedia Rapid, Booking.com Affiliate Partner).
+ * Flights are real when Travelpayouts is set up (see lib/fares.ts and api/fares.ts); SAMPLE_FLIGHT_DEALS
+ * only shows until the server has a token. There is no hotel price feed (Travelpayouts closed Hotellook
+ * in 2025), so the hotels are a curated list with no made-up prices: each links to Booking.com through
+ * our partner link for real rates.
  */
 import { norm, regionNameOf, resolvePlace, type Place } from './geo';
 import { homeOf } from './home';
@@ -25,9 +23,14 @@ export type FlightDeal = {
   stops: number;
   cabin: 'Economy' | 'Premium economy' | 'Business';
   price: number; // USD round trip
-  usual: number; // typical price, for "% off"
+  /** Typical price, for "% off". Real fares don't have one. */
+  usual?: number;
   depart: string; // YYYY-MM-DD, an example date that has this fare
+  /** Empty for a one-way fare. */
   return: string;
+  /** A real fare from Travelpayouts, with a booking link. */
+  live?: boolean;
+  link?: string;
 };
 
 export type HotelDeal = {
@@ -63,7 +66,6 @@ export const SAMPLE_FLIGHT_DEALS: FlightDeal[] = [
   F('san-lis', 'SAN', 'San Diego', 'LIS', 'Lisbon', 'Portugal', 'TAP Air Portugal', 1, 548, 980, '2027-03-04', '2027-03-14'),
   F('san-nrt', 'SAN', 'San Diego', 'NRT', 'Tokyo', 'Japan', 'Japan Airlines', 0, 689, 1250, '2027-04-08', '2027-04-19'),
   F('san-kef', 'SAN', 'San Diego', 'KEF', 'Reykjavík', 'Iceland', 'Icelandair', 1, 512, 890, '2027-02-11', '2027-02-18'),
-  F('san-cun', 'SAN', 'San Diego', 'CUN', 'Cancún', 'Mexico', 'Alaska Airlines', 0, 219, 420, '2027-01-21', '2027-01-26'),
   F('san-hnl', 'SAN', 'San Diego', 'HNL', 'Honolulu', 'United States', 'Hawaiian Airlines', 0, 238, 460, '2027-02-03', '2027-02-10'),
   F('san-oax', 'SAN', 'San Diego', 'OAX', 'Oaxaca', 'Mexico', 'Aeroméxico', 1, 296, 540, '2027-03-18', '2027-03-24'),
   F('san-lhr', 'SAN', 'San Diego', 'LHR', 'London', 'United Kingdom', 'British Airways', 0, 1890, 4200, '2027-05-06', '2027-05-16', 'Business'),
@@ -99,7 +101,7 @@ const H = (id: string, name: string, city: string, country: string, nightly: num
 
 export const SAMPLE_HOTEL_DEALS: HotelDeal[] = [
   H('h-lis-1', 'Memmo Alfama', 'Lisbon', 'Portugal', 189, 310, '2027-03-05', '2027-03-09', 'Rooftop pool, river views'),
-  H('h-lis-2', 'Sheraton Lisboa Hotel & Spa', 'Lisbon', 'Portugal', 142, 240, '2027-03-05', '2027-03-09', '4th night free'),
+  H('h-lis-2', 'Sheraton Lisboa Hotel & Spa', 'Lisbon', 'Portugal', 142, 240, '2027-03-05', '2027-03-09'),
   H('h-tyo-1', 'Park Hyatt Tokyo', 'Tokyo', 'Japan', 640, 980, '2027-04-09', '2027-04-12', 'Newly renovated'),
   H('h-tyo-2', 'Hotel Indigo Tokyo Shibuya', 'Tokyo', 'Japan', 198, 330, '2027-04-09', '2027-04-13'),
   H('h-kyo-1', 'The Thousand Kyoto', 'Kyoto', 'Japan', 260, 420, '2027-04-13', '2027-04-16'),
@@ -132,7 +134,7 @@ export const SAMPLE_HOTEL_DEALS: HotelDeal[] = [
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthOf = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1];
-export const percentOff = (price: number, usual: number) => Math.round((1 - price / usual) * 100);
+export const percentOff = (price: number, usual?: number) => (usual ? Math.round((1 - price / usual) * 100) : 0);
 export const money = (n: number) => `$${n.toLocaleString('en-US')}`;
 
 const words = (s: string) =>
@@ -171,7 +173,7 @@ export function flightDealItems(d: FlightDeal): NewItem[] {
   const base = { category: 'travel' as const, subtype: 'flight', time: null };
   return [
     { ...base, title: `Fly ${d.fromCity} to ${city}`, day: d.depart, details: { from: d.fromCity, to: city, airline: d.airline } },
-    { ...base, title: `Fly home from ${city}`, day: d.return, details: { from: city, to: d.fromCity, airline: d.airline } },
+    ...(d.return ? [{ ...base, title: `Fly home from ${city}`, day: d.return, details: { from: city, to: d.fromCity, airline: d.airline } }] : []),
   ];
 }
 

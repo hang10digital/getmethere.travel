@@ -27,10 +27,11 @@ export function DealCard({
   title,
   price,
   priceNote,
-  off,
+  off = 0,
   badge,
   facts,
   extra,
+  book,
   tripTitle,
   items,
   heart,
@@ -43,12 +44,15 @@ export function DealCard({
   icon?: string;
   kicker: string;
   title: string;
-  price: string;
-  priceNote: string;
-  off: number;
+  /** Left out when there's no real price to show. */
+  price?: string;
+  priceNote?: string;
+  off?: number;
   badge?: string;
-  facts: string;
+  facts?: string;
   extra?: React.ReactNode;
+  /** The booking link, shown first among the quiet actions: "See flights", "See prices". */
+  book?: { label: string; onPress: () => void };
   tripTitle: string;
   items: NewItem[];
   /** What the heart keeps, e.g. the hotel. No heart when left out. */
@@ -90,18 +94,29 @@ export function DealCard({
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {[kicker, badge].filter(Boolean).join(' · ')}
         </ThemedText>
-        <ThemedText type="small" numberOfLines={1}>
-          <ThemedText type="smallBold">{price}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {` ${priceNote}${off > 0 ? ` · ${off}% below usual` : ''}`}
+        {price ? (
+          <ThemedText type="small" numberOfLines={1}>
+            <ThemedText type="smallBold">{price}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {` ${priceNote ?? ''}${off > 0 ? ` · ${off}% below usual` : ''}`}
+            </ThemedText>
           </ThemedText>
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {facts}
-        </ThemedText>
+        ) : null}
+        {facts ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {facts}
+          </ThemedText>
+        ) : null}
         {extra}
       </View>
       <View style={styles.actions}>
+        {book ? (
+          <Pressable onPress={book.onPress} hitSlop={8} accessibilityRole="link">
+            <ThemedText type="small" themeColor="textSecondary">
+              {book.label} ↗
+            </ThemedText>
+          </Pressable>
+        ) : null}
         <Pressable onPress={plan} disabled={busy} hitSlop={8} accessibilityRole="button">
           <ThemedText type="small" themeColor="textSecondary" style={{ opacity: busy ? 0.5 : 1 }}>
             {busy ? 'Making your trip…' : 'Plan this trip'}
@@ -120,11 +135,11 @@ export function DealCard({
   );
 }
 
-/** "Sample deals" note: there's no live fare feed yet. */
-export function SampleNote({ what }: { what: string }) {
+/** A quiet grey note under the filters: where the deals come from. */
+export function SampleNote({ what, children }: { what?: string; children?: React.ReactNode }) {
   return (
     <ThemedText type="small" themeColor="textSecondary">
-      Sample {what} for now, to show how this will work. Live prices are coming.
+      {children ?? `Sample ${what} for now, to show how this will work. Live prices are coming.`}
     </ThemedText>
   );
 }
