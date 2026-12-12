@@ -462,7 +462,7 @@ export function ThingCard({
           {meta}
         </ThemedText>
       ) : null}
-      <CardStats stats={numbers}>
+      <CardStats stats={numbers} time={place.timeOfDay}>
         {cost ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13, fontWeight: '600' }} accessibilityLabel={`Cost ${cost}`}>
             {cost}

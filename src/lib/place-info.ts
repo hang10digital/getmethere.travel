@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 
-import { findPlaceId, placeDetails, type GoogleDetails } from './google-places';
+import type { GoogleDetails } from './google-places';
 import type { LatLng } from './geocode';
 
 /**
  * What a place page shows beyond travellers' trips, from free sources first:
  * - Wikipedia: a short description, a photo and map coordinates (no key).
  * - OpenStreetMap (Nominatim): map coordinates when Wikipedia has none (no key, light use only).
- * - Google Places, when a key is set: hours, phone, website, address and more photos, fetched live.
+ * - No Google calls at all (Mark, 2026-12-12): a Google id we already saved is only used for the free map embed.
  */
 
 export type WikiInfo = { title: string; summary?: string; photo?: string; link: string; at?: LatLng };
@@ -186,13 +186,13 @@ export type PlaceInfo = {
 
 /**
  * Everything we can find about a place by name and town. `googleId` is used when we have it; otherwise,
- * with a key, it's looked up by name once and passed to `onGoogleId` so it can be saved.
+ * nothing is looked up at Google any more (`_onGoogleId` is kept for callers).
  */
 export function usePlaceInfo(
   name: string,
   town: string | undefined,
   knownGoogleId: string | null,
-  onGoogleId?: (id: string) => void,
+  _onGoogleId?: (id: string) => void,
   stored?: StoredPlaceInfo | null,
   onFound?: (info: StoredPlaceInfo) => void,
 ): PlaceInfo {
@@ -208,11 +208,6 @@ export function usePlaceInfo(
       if (stored) {
         // Saved earlier: no Wikipedia or OpenStreetMap calls on this visit.
         set({ wiki: stored.wiki ?? null, osm: stored.osm ?? null, at: stored.wiki?.at ?? stored.osm?.at ?? null });
-        const id = knownGoogleId ?? (await findPlaceId([name, town].filter(Boolean).join(', ')));
-        if (id) {
-          if (!knownGoogleId) onGoogleId?.(id);
-          set({ googleId: id, google: await placeDetails(id) });
-        }
         set({ loading: false });
         return;
       }
@@ -220,13 +215,6 @@ export function usePlaceInfo(
         set({ wiki });
         return wiki;
       });
-      const googleJob = (async () => {
-        const id = knownGoogleId ?? (await findPlaceId([name, town].filter(Boolean).join(', ')));
-        if (!id) return;
-        if (!knownGoogleId) onGoogleId?.(id);
-        set({ googleId: id });
-        set({ google: await placeDetails(id) });
-      })();
       const osmJob = osmDetails(town && !name.toLowerCase().includes(town.toLowerCase()) ? `${name}, ${town}` : name).then((osm) => {
         set({ osm });
         return osm;
@@ -241,7 +229,6 @@ export function usePlaceInfo(
       set({ at: wiki?.at ?? osm?.at ?? null });
       // Keep what the free sources said, so the next visitor reads it from the database.
       if (wiki || osm) onFound?.({ wiki: wiki ?? undefined, osm: osm ?? undefined });
-      await googleJob;
       set({ loading: false });
     })();
     return () => {

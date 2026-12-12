@@ -22,17 +22,18 @@ const saved: Record<string, StockPhoto[]> = (() => {
 const jobs = new Map<string, Promise<StockPhoto[]>>();
 
 /** Up to six landscape photos for a search, best first. Empty without keys or on any trouble. */
-export function stockPhotos(query: string): Promise<StockPhoto[]> {
+export function stockPhotos(query: string, n = 6): Promise<StockPhoto[]> {
   const q = query.trim().toLowerCase();
   if (q.length < 2 || Platform.OS !== 'web') return Promise.resolve([]);
-  if (saved[q]) return Promise.resolve(saved[q]);
-  let job = jobs.get(q);
+  const id = n === 6 ? q : `${q}#${n}`;
+  if (saved[id]) return Promise.resolve(saved[id]);
+  let job = jobs.get(id);
   if (!job) {
-    job = fetch(`/api/stock-photos?q=${encodeURIComponent(q)}`)
+    job = fetch(`/api/stock-photos?q=${encodeURIComponent(q)}${n === 6 ? '' : `&n=${n}`}`)
       .then((res) => (res.ok ? (res.json() as Promise<{ photos?: StockPhoto[] }>) : { photos: [] }))
       .then(({ photos = [] }) => {
         if (photos.length) {
-          saved[q] = photos;
+          saved[id] = photos;
           try {
             localStorage.setItem(CACHE, JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-300))));
           } catch {
@@ -42,7 +43,7 @@ export function stockPhotos(query: string): Promise<StockPhoto[]> {
         return photos;
       })
       .catch(() => []);
-    jobs.set(q, job);
+    jobs.set(id, job);
   }
   return job;
 }
@@ -63,22 +64,64 @@ export function useStockPhotos(query: string | null, skip = false): StockPhoto[]
 }
 
 /**
- * Stand-in photos for a kind of place, for cards with no photo of the place itself: a generic beach,
- * museum or hotel room, never passed off as the place (the card says it's a stock photo).
+ * The stand-in photo library: for each kind of place, a few searches we chose, up to 30 photos each, so a
+ * page of cards of one kind rarely repeats a photo. Shown only when a place has no photo of its own (stored,
+ * travellers', Wikipedia's or an admin's pick), always tagged "Stock photo", never passed off as the place.
+ * Free: Unsplash answers are cached for a month. To change what a kind shows, edit its searches here.
  */
-export const STAND_IN: Record<string, string> = {
-  hotel: 'hotel room interior',
-  hostel: 'hostel bunk room',
-  rental: 'apartment living room travel',
-  camping: 'campsite tent',
-  hike: 'hiking trail',
-  tour: 'walking tour old town',
-  food: 'restaurant table food',
-  beach: 'beach',
-  museum: 'museum gallery',
-  nightlife: 'cocktail bar',
-  lounge: 'airport lounge',
+export const STAND_IN: Record<string, string[]> = {
+  // Stays
+  hotel: ['hotel room', 'hotel lobby', 'boutique hotel bedroom'],
+  hostel: ['hostel dorm room', 'backpacker hostel'],
+  rental: ['bright apartment interior', 'vacation rental living room'],
+  camping: ['campsite tent', 'camping under stars'],
+  lounge: ['airport lounge', 'airport lounge seating'],
+  // See & do (src/lib/thing-kinds.ts)
+  beaches: ['beach coastline', 'sandy beach waves', 'ocean pier'],
+  museums: ['museum gallery interior', 'art museum visitors', 'science museum exhibit'],
+  animals: ['zoo animals', 'aquarium fish tank', 'wildlife safari'],
+  theme: ['theme park rides', 'roller coaster amusement park'],
+  water: ['kayaking ocean', 'sailing boat harbor', 'surfing waves'],
+  hikes: ['hiking trail', 'mountain hiking path', 'coastal walking trail'],
+  views: ['city viewpoint sunset', 'scenic overlook'],
+  parks: ['city park', 'botanical garden'],
+  shopping: ['shopping street boutiques', 'outdoor market stalls'],
+  landmarks: ['historic building architecture', 'old church architecture', 'historic landmark'],
+  shows: ['theater stage audience', 'stadium crowd'],
+  neighbourhoods: ['colorful street neighborhood', 'old town street'],
+  tours: ['walking tour city', 'sightseeing city travelers', 'city sightseeing'],
+  // Eat & drink
+  restaurants: ['restaurant dinner table', 'restaurant interior', 'plates of food restaurant'],
+  casual: ['tacos', 'burger and fries', 'pizza slice', 'street food'],
+  fine: ['fine dining plate', 'chef plating food'],
+  coffee: ['coffee shop', 'latte art cafe', 'bakery pastries'],
+  brunch: ['brunch table', 'pancakes breakfast'],
+  sweets: ['ice cream cone', 'desserts bakery'],
+  bars: ['cocktail bar', 'bar counter drinks'],
+  beer: ['craft brewery taproom', 'wine tasting'],
+  markets: ['food market hall', 'farmers market'],
+  music: ['live music concert', 'nightclub lights'],
 };
+
+/** The library photos for a kind (all its searches together), or none while loading or when `skip`. */
+export function useStandInPool(kind: string | undefined, skip = false): StockPhoto[] {
+  const searches = kind && !skip ? (STAND_IN[kind] ?? []) : [];
+  const sig = searches.join('|');
+  const [state, setState] = useState<{ sig: string; list: StockPhoto[] }>({ sig: '', list: [] });
+  useEffect(() => {
+    if (!sig) return;
+    let live = true;
+    void Promise.all(sig.split('|').map((q) => stockPhotos(q, 30))).then((lists) => {
+      const seen = new Set<string>();
+      const list = lists.flat().filter((p) => !seen.has(p.url) && !!seen.add(p.url));
+      if (live) setState({ sig, list });
+    });
+    return () => {
+      live = false;
+    };
+  }, [sig]);
+  return state.sig === sig && sig ? state.list : [];
+}
 
 /** The first stock photo for a search, or null (while looking too). `skip` avoids the call when not needed. */
 export function useStockPhoto(query: string | null, skip = false): StockPhoto | null {

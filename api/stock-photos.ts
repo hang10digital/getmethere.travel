@@ -17,9 +17,9 @@ const UTM = 'utm_source=getmethere&utm_medium=referral';
 
 export type StockPhoto = { url: string; credit: string; link: string; source: 'unsplash' | 'pexels' };
 
-async function unsplash(q: string): Promise<StockPhoto[]> {
+async function unsplash(q: string, n: number): Promise<StockPhoto[]> {
   if (!UNSPLASH) return [];
-  const url = `https://api.unsplash.com/search/photos?per_page=6&orientation=landscape&content_filter=high&query=${encodeURIComponent(q)}`;
+  const url = `https://api.unsplash.com/search/photos?per_page=${n}&orientation=landscape&content_filter=high&query=${encodeURIComponent(q)}`;
   const res = await fetch(url, { headers: { Authorization: `Client-ID ${UNSPLASH}`, 'Accept-Version': 'v1' } });
   if (!res.ok) return [];
   type Photo = { urls: { raw: string }; links: { html: string; download_location: string }; user: { name: string; links: { html: string } } };
@@ -36,9 +36,9 @@ async function unsplash(q: string): Promise<StockPhoto[]> {
   }));
 }
 
-async function pexels(q: string): Promise<StockPhoto[]> {
+async function pexels(q: string, n: number): Promise<StockPhoto[]> {
   if (!PEXELS) return [];
-  const url = `https://api.pexels.com/v1/search?per_page=6&orientation=landscape&query=${encodeURIComponent(q)}`;
+  const url = `https://api.pexels.com/v1/search?per_page=${n}&orientation=landscape&query=${encodeURIComponent(q)}`;
   const res = await fetch(url, { headers: { Authorization: PEXELS } });
   if (!res.ok) return [];
   type Photo = { url: string; photographer: string; src: { landscape: string; large2x: string } };
@@ -47,12 +47,15 @@ async function pexels(q: string): Promise<StockPhoto[]> {
 }
 
 export async function GET(request: Request): Promise<Response> {
-  const q = (new URL(request.url).searchParams.get('q') ?? '').trim().slice(0, 100);
+  const params = new URL(request.url).searchParams;
+  const q = (params.get('q') ?? '').trim().slice(0, 100);
+  // How many: 6 by default; up to 30 (Unsplash's page size) for the stand-in photo library.
+  const n = Math.min(30, Math.max(1, Number(params.get('n')) || 6));
   if (q.length < 2) return json({ error: 'Add ?q=' }, 0, 400);
   if (!UNSPLASH && !PEXELS) return json({ photos: [], note: 'No stock photo keys set' }, 3600);
   try {
-    const first = await unsplash(q).catch(() => []);
-    const photos = first.length >= 3 ? first : [...first, ...(await pexels(q).catch(() => []))];
+    const first = await unsplash(q, n).catch(() => []);
+    const photos = first.length >= 3 ? first : [...first, ...(await pexels(q, n).catch(() => []))];
     // Nothing found (or a limit hit): cache briefly, so it's tried again soon.
     return json({ photos }, photos.length ? MONTH : 3600);
   } catch {

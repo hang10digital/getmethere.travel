@@ -301,8 +301,14 @@ const firstPhotoJobs = new Map<string, Promise<{ url: string; credit?: string; l
  * A live Google photo of a place we know by name, for when no free photo fits. Finding the id and listing
  * its photos are both free (IDs Only); only the one photo loaded is billed. Shown, never stored.
  */
+/**
+ * Google photos are paid per view ($7 per 1,000). Off (Mark, 2026-12-12): places with no free photo show a
+ * stock stand-in by kind instead. Set to true to bring the photo fallback back on trip and place pages.
+ */
+export const GOOGLE_PHOTOS = false;
+
 export function googlePhotoFor(name: string, town?: string, knownId?: string): Promise<{ url: string; credit?: string; link?: string } | null> {
-  if (!GOOGLE_KEY) return Promise.resolve(null);
+  if (!GOOGLE_KEY || !GOOGLE_PHOTOS) return Promise.resolve(null);
   const query = [name, town].filter(Boolean).join(', ');
   const jobKey = knownId ?? query;
   let job = firstPhotoJobs.get(jobKey);
