@@ -319,6 +319,9 @@ function voteOf(r: { vote?: number | null; rating: number | null }): 1 | -1 | un
 }
 
 const NEEDS_VOTES = 'Votes need a quick database update first: run votes.sql in Supabase.';
+/** The database is missing what votes.sql adds: the vote column, or a rating that may be left empty. */
+const needsVotesSql = (message: string) =>
+  /column "?vote"? .*does not exist|'vote' column|schema cache/i.test(message) || /null value in column "?rating"?/i.test(message);
 const cleanComment = (note: string) => note.trim().slice(0, 1000) || null;
 
 /** An up or down vote on a lounge (or none), with an optional comment. Replaces your earlier row. */
@@ -335,7 +338,7 @@ export async function voteLounge(loungeId: string, vote: 1 | -1 | null, note: st
       .upsert({ lounge_id: loungeId, user_id: user.id, vote, note: comment, rating: null, updated_at: now })
       .select('*')
       .single<LoungeReviewRow>();
-    if (error && /vote|rating/i.test(error.message)) throw new Error(NEEDS_VOTES);
+    if (error && needsVotesSql(error.message)) throw new Error(NEEDS_VOTES);
     fail(error);
     if (data) createdAt = data.created_at;
   }
@@ -358,7 +361,7 @@ export async function votePlace(place: PlaceToRemember, vote: 1 | -1 | null, not
       .upsert({ ...splitKey(place.placeKey), user_id: user.id, vote, note: comment, rating: null, updated_at: now })
       .select('*')
       .single<PlaceReviewRow>();
-    if (error && /vote|rating/i.test(error.message)) throw new Error(NEEDS_VOTES);
+    if (error && needsVotesSql(error.message)) throw new Error(NEEDS_VOTES);
     fail(error);
     if (data) createdAt = data.created_at;
   }
