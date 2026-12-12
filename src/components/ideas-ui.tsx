@@ -5,9 +5,8 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { experienceOffers, openPartner } from '@/lib/affiliate';
 import { timeLabel, type City, type Experience, type Idea, type IdeaArea } from '@/lib/discover';
-import { subtypeOf } from '@/lib/item-types';
 
-import { placeHref } from './place-card';
+import { PlacePhoto, placeHref } from './place-card';
 import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
 
@@ -58,18 +57,22 @@ export function ExperienceCard({ exp, city }: { exp: Experience; city: City }) {
   const ways = exp.ideas.filter((i) => i.title.toLowerCase() !== exp.name.toLowerCase()).slice(0, 3);
   const tip = [...exp.ideas.flatMap((i) => i.tips), ...exp.places.flatMap((p) => p.tips)][0];
   const first = exp.ideas[0] ?? exp.places[0];
-  const icon = first ? subtypeOf(first.category, first.subtype).icon : '🎟️';
+  const subtype = first?.subtype ?? 'tour';
+  // A traveller's own photo, else the place they did it at, else one found for "Whale watching" in the city.
+  const own = exp.ideas.find((i) => i.photoUrl)?.photoUrl;
+  const at = exp.places[0];
+  const photo = at && !own
+    ? { title: at.title, location: at.location, category: at.category, subtype: at.subtype, photoUrl: at.photoUrl }
+    : { title: exp.name, location: city.name, category: 'activity' as const, subtype, photoUrl: own };
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-      <View style={styles.head}>
-        <ThemedText style={styles.icon}>{icon}</ThemedText>
-        <View style={{ flex: 1 }}>
-          <ThemedText type="smallBold" style={styles.title}>
+      <View style={styles.photo}>
+        <PlacePhoto place={photo} id={exp.key} height={160} />
+        <View style={styles.overlay}>
+          <ThemedText style={styles.photoTitle} numberOfLines={2}>
             {exp.name}
           </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            In {trips(exp.trips.length)}
-          </ThemedText>
+          <ThemedText style={styles.photoNote}>In {trips(exp.trips.length)}</ThemedText>
         </View>
       </View>
       {ways.length > 0 && (
@@ -105,7 +108,7 @@ export function ExperienceCard({ exp, city }: { exp: Experience; city: City }) {
             </ThemedText>
           </Pressable>
         ))}
-        <SaveToTrip quiet place={{ title: exp.name, category: 'activity', subtype: first?.subtype ?? 'tour', location: city.name }} tip={tip?.text} />
+        <SaveToTrip quiet place={{ title: exp.name, category: 'activity', subtype, location: city.name }} tip={tip?.text} />
       </View>
     </View>
   );
@@ -176,8 +179,10 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: 1 },
   tab: { paddingBottom: Spacing.two, marginBottom: -1, borderBottomWidth: 2 },
   card: { flexGrow: 1, borderRadius: 18, padding: Spacing.three + 2, gap: Spacing.two + 2 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  icon: { fontSize: 26, lineHeight: 32 },
+  photo: { margin: -(Spacing.three + 2), marginBottom: Spacing.one, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' },
+  overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
+  photoTitle: { color: '#ffffff', fontSize: 18, lineHeight: 23, fontWeight: '700' },
+  photoNote: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.9 },
   title: { fontSize: 17, lineHeight: 22 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two + 2, paddingVertical: 4, maxWidth: 240 },
