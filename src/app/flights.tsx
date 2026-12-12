@@ -28,7 +28,7 @@ import { airlineLogoUrl } from '@/lib/airlines';
 import { formatDay } from '@/lib/dates';
 import { MONTH_ORDER } from '@/lib/explore';
 import { originCode, useLiveFares } from '@/lib/fares';
-import { resolvePlace } from '@/lib/geo';
+import { regionNameOf, resolvePlace } from '@/lib/geo';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
 type Sort = 'cheapest' | 'drop' | 'soonest';
@@ -199,13 +199,14 @@ function FlightDealCard({ deal: d, dream }: { deal: FlightDeal; dream: boolean }
     <DealCard
       id={d.id}
       photoOf={cityOf(d)}
+      photoFallback={wherePhoto(d)}
       kicker={[`${d.from} → ${d.to}`, d.country].filter(Boolean).join(' · ')}
       title={d.toCity}
       price={money(d.price)}
       priceNote={`${d.return ? 'round trip' : 'one way'}${d.cabin === 'Economy' ? '' : `, ${d.cabin.toLowerCase()}`}`}
       off={percentOff(d.price, d.usual)}
       badge={dream ? '★ Dream list' : undefined}
-      facts={`${d.airline} · ${stops} · ${d.live ? '' : 'e.g. '}${when}`}
+      facts={[`${d.airline} · ${stops}`, `${d.live ? '' : 'e.g. '}${when}`]}
       logo={d.airlineCode ? airlineLogoUrl(d.airlineCode) : undefined}
       book={
         d.live
@@ -218,3 +219,9 @@ function FlightDealCard({ deal: d, dream }: { deal: FlightDeal; dream: boolean }
   );
 }
 
+/** A second name to find a photo by, for cities whose bare name is ambiguous: "Austin, Texas". */
+function wherePhoto(d: FlightDeal): string {
+  const region = resolvePlace(d.to)?.keys.find((k) => k.startsWith('r:'));
+  const regionName = region ? regionNameOf(region.slice(2)) : undefined;
+  return `${cityOf(d)}, ${regionName ?? d.country}`;
+}

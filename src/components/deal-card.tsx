@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { addItem, createTrip, PlanLimitError } from '@/lib/api';
 import { usePlacePhoto } from '@/lib/place-photos';
 import { selectCurrentUser, useStore, type NewItem } from '@/lib/store';
@@ -51,8 +51,9 @@ export function DealCard({
   priceNote?: string;
   off?: number;
   badge?: string;
-  facts?: string;
-  /** A small logo at the start of the facts line, e.g. the airline's. */
+  /** One line each; nothing is cut short, so keep them brief. */
+  facts?: string | (string | undefined)[];
+  /** A small logo at the start of the first facts line, e.g. the airline's. */
   logo?: string;
   extra?: React.ReactNode;
   /** The booking link, shown first among the quiet actions: "See flights", "See prices". */
@@ -90,30 +91,38 @@ export function DealCard({
       <View>
         <Photo id={id} url={photo?.url} icon={icon} height={190} />
         {heart ? <HeartButton thing={heart} /> : null}
+        {off >= 10 ? <OffBadge off={off} /> : null}
       </View>
       <View style={{ gap: 2 }}>
-        <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16 }}>
-          {title}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {[kicker, badge].filter(Boolean).join(' · ')}
-        </ThemedText>
-        {price ? (
-          <ThemedText type="small" numberOfLines={1}>
-            <ThemedText type="smallBold">{price}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {` ${priceNote ?? ''}${off > 0 ? ` · ${off}% below usual` : ''}`}
-            </ThemedText>
+        {/* Name and price share the top line; where and "round trip" the next. */}
+        <View style={styles.row}>
+          <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16, flexShrink: 1 }}>
+            {title}
           </ThemedText>
-        ) : null}
-        {facts ? (
-          <View style={styles.facts}>
-            {logo ? <Image source={{ uri: logo }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors /> : null}
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {facts}
+          {price ? (
+            <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+              {price}
+            </ThemedText>
+          ) : null}
+        </View>
+        <View style={styles.row}>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {[kicker, badge].filter(Boolean).join(' · ')}
+          </ThemedText>
+          {price && priceNote ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {priceNote}
+            </ThemedText>
+          ) : null}
+        </View>
+        {(Array.isArray(facts) ? facts : [facts]).filter(Boolean).map((line, i) => (
+          <View key={i} style={styles.facts}>
+            {logo && i === 0 ? <Image source={{ uri: logo }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors /> : null}
+            <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
+              {line}
             </ThemedText>
           </View>
-        ) : null}
+        ))}
         {extra}
       </View>
       <View style={styles.actions}>
@@ -151,7 +160,23 @@ export function SampleNote({ what, children }: { what?: string; children?: React
   );
 }
 
+/**
+ * "-74%" in the photo's top right corner, greener the better the deal: deep green from half off,
+ * our accent from 30%, a quiet dark glass below that.
+ */
+function OffBadge({ off }: { off: number }) {
+  const bg = off >= 50 ? '#0A7D6D' : off >= 30 ? Accent : 'rgba(0,0,0,0.55)';
+  return (
+    <View style={[styles.off, { backgroundColor: bg }]} accessibilityLabel={`${off}% below the usual fare`}>
+      <ThemedText style={styles.offText}>-{off}%</ThemedText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
+  off: { position: 'absolute', top: 12, right: 12, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  offText: { color: '#fff', fontSize: 13, lineHeight: 16, fontWeight: '700' },
   card: { gap: Spacing.two },
   facts: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   logo: { width: 16, height: 16, borderRadius: 3 },
