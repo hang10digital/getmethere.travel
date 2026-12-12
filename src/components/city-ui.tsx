@@ -448,7 +448,7 @@ export function ThingCard({
           <View style={highlight ? { borderRadius: 18, boxShadow: `0 0 0 3px ${Accent}` } as object : undefined}>
             <PlacePhoto place={place} id={place.key} height={photoHeight} />
           </View>
-          <View style={styles.thingText}>
+          <View style={[styles.thingText, { height: photoHeight }]}>
             {kicker ? <ThemedText style={styles.slotWhen}>{kicker}</ThemedText> : null}
             <ThemedText style={styles.thingTitle} numberOfLines={2}>
               {place.title}

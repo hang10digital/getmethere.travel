@@ -151,14 +151,15 @@ export function MultiSelect<V extends string | number>({
               <View style={[styles.box, { borderColor: on ? Accent : theme.textSecondary, backgroundColor: on ? Accent : 'transparent' }]}>
                 {on ? <ThemedText style={styles.tick}>✓</ThemedText> : null}
               </View>
-              <View style={{ flexShrink: 1 }}>
-                <ThemedText type="small">{o.label}</ThemedText>
-                {o.hint ? (
-                  <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-                    {o.hint}
-                  </ThemedText>
-                ) : null}
-              </View>
+              {/* One line per option: the name, then its hint quietly on the right. */}
+              <ThemedText type="small" numberOfLines={1} style={{ flexShrink: 0 }}>
+                {o.label}
+              </ThemedText>
+              {o.hint ? (
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.hint}>
+                  {o.hint}
+                </ThemedText>
+              ) : null}
             </Pressable>
           );
         })}
@@ -299,10 +300,11 @@ const styles = StyleSheet.create({
   barEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginLeft: 'auto', zIndex: 2 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 3, maxWidth: 240 },
   backdrop: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40, cursor: 'default' } as object,
-  menu: { position: 'absolute', top: '100%', marginTop: 6, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 60, minWidth: 220, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' } as object,
+  menu: { position: 'absolute', top: '100%', marginTop: 6, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 60, minWidth: 240, maxWidth: 380, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' } as object,
   check: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
-  box: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  tick: { color: '#ffffff', fontSize: 12, lineHeight: 14, fontWeight: '800' },
+  box: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  tick: { color: '#ffffff', fontSize: 11, lineHeight: 13, fontWeight: '800' },
+  hint: { flex: 1, minWidth: 0, textAlign: 'right', fontSize: 13, marginLeft: Spacing.three },
   menuFoot: { borderTopWidth: 1, marginTop: Spacing.one, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.one },
   more: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   moreButton: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
