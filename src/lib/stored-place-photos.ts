@@ -134,6 +134,9 @@ export function searchNames(title: string, town?: string): string[] {
   return out.slice(0, 5);
 }
 
+/** The database only stores photos served from Wikimedia's own image host; skip anything else. */
+const storable = (url: string) => /^https:\/\/upload\.wikimedia\.org\//.test(url);
+
 type Hit = { title: string; src: string; at?: LatLng; link: string; credit: string };
 
 const BAD_IMAGE = /map|flag|logo|locator|coat_of_arms|seal|icon|diagram|plan\b|signature/i;
@@ -147,7 +150,7 @@ async function wikiHits(query: string): Promise<Hit[]> {
   const data = await getJson<{ query?: { pages?: Record<string, Page> } }>(url);
   return Object.values(data?.query?.pages ?? {})
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-    .filter((p) => p.thumbnail?.source && !/\.svg/i.test(p.thumbnail.source) && !BAD_IMAGE.test(p.thumbnail.source))
+    .filter((p) => p.thumbnail?.source && storable(p.thumbnail.source) && !/\.svg/i.test(p.thumbnail.source) && !BAD_IMAGE.test(p.thumbnail.source))
     .map((p) => ({
       title: p.title,
       src: p.thumbnail!.source,
@@ -176,7 +179,7 @@ async function commonsHits(query: string): Promise<Hit[]> {
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
     .filter((p) => {
       const i = p.imageinfo?.[0];
-      return !!i?.thumburl && i.mime === 'image/jpeg' && (i.width ?? 0) >= 800 && (i.height ?? 0) <= (i.width ?? 0) * 1.4 && !BAD_IMAGE.test(p.title);
+      return !!i?.thumburl && storable(i.thumburl) && i.mime === 'image/jpeg' && (i.width ?? 0) >= 800 && (i.height ?? 0) <= (i.width ?? 0) * 1.4 && !BAD_IMAGE.test(p.title);
     })
     .map((p) => {
       const file = p.title.replace(/^File:/, '');
