@@ -7,7 +7,7 @@ import { DateField } from '@/components/date-field';
 import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, PlaceVisibility, useAdmin } from '@/components/admin-edit';
 import { staysHref, useCanonicalCity } from '@/components/city-ui';
 import { areaHref } from '@/components/area-ui';
-import { AddToList, InLists } from '@/components/list-ui';
+import { AddToList, InLists, ListsWithPlace } from '@/components/list-ui';
 import { AddPlacePhoto } from '@/components/add-place-photo';
 import { cityHref, Photo, standInFor } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
@@ -334,10 +334,6 @@ export default function PlaceScreen() {
         </View>
       </View>
 
-      {place && place.trips.length > 0 ? <TripsRow trips={place.trips} /> : null}
-
-      {place ? <PeopleHere trips={place.trips} /> : null}
-
       <View nativeID="comments" style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
         <View style={styles.panelHead}>
           <ThemedText type="subtitle" style={styles.sectionTitle}>
@@ -347,6 +343,12 @@ export default function PlaceScreen() {
         </View>
         <Comments votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} />
       </View>
+
+      {place && place.trips.length > 0 ? <TripsRow trips={place.trips} /> : null}
+
+      {place ? <PeopleHere trips={place.trips} /> : null}
+
+      <ListsWithPlace placeKey={placeKey} titleStyle={styles.sectionTitle} />
     </Screen>
   );
 }

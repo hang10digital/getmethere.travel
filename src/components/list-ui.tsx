@@ -20,6 +20,7 @@ import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 
 import { PlacePhoto, placeHeart } from './place-card';
 import { ThemedText } from './themed-text';
+import { Grid } from './ui';
 
 /** A list's place as something PlacePhoto can find a photo for. */
 const photoSubject = (i: ListItem) => ({
@@ -226,6 +227,36 @@ export function InLists({ placeKey }: { placeKey: string }) {
       ))}
       {lists.length > 3 ? ` and ${lists.length - 3} more` : ''}
     </ThemedText>
+  );
+}
+
+/**
+ * "Lists with this place", for the bottom of a place page beside "Trips that include it": public lists
+ * (and your own) that have it, as cards. Nothing when there are none.
+ */
+export function ListsWithPlace({ placeKey, titleStyle }: { placeKey: string; titleStyle?: object }) {
+  const { lists } = useListsWithPlace(placeKey);
+  if (!lists.length) return null;
+  const shown = lists.slice(0, 6);
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <ThemedText type="subtitle" style={titleStyle}>
+        Lists with this place{lists.length > 1 ? ` (${lists.length})` : ''}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Travellers&apos; own picks that include it, with why they chose it.
+      </ThemedText>
+      <Grid minWidth={260} max={3}>
+        {shown.map((l) => (
+          <ListCard key={l.id} list={l} />
+        ))}
+      </Grid>
+      {lists.length > shown.length ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          And {lists.length - shown.length} more {lists.length - shown.length === 1 ? 'list' : 'lists'}.
+        </ThemedText>
+      ) : null}
+    </View>
   );
 }
 
