@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { LIMITS } from '@/lib/limits';
 import { hasGoogle, newSessionToken, pickedPlace, suggestPlaces, type Suggestion } from '@/lib/google-places';
 
 import { ThemedText } from './themed-text';
@@ -63,6 +64,7 @@ export function PlaceNameField({
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
+        maxLength={LIMITS.itemTitle}
         onFocus={() => setFocused(true)}
         // Let a tap on a suggestion land before the list goes away.
         onBlur={() => setTimeout(() => setFocused(false), 200)}

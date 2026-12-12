@@ -11,6 +11,7 @@ import { TripCover } from '@/components/trip-cover';
 import { Button, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { LIMITS } from '@/lib/limits';
 import { addTripPeople, createTrip, inviteByEmail, PlanLimitError, requestFriend } from '@/lib/api';
 import { useCoverIdeas } from '@/lib/cover-ideas';
 import { setPendingEmailInvite } from '@/lib/invite-email';
@@ -115,7 +116,7 @@ export default function NewTripScreen() {
 
   const form = (
     <View style={{ gap: Spacing.five }}>
-      <Field label="Trip name" value={title} onChangeText={setTitle} placeholder="Summer in Portugal" autoFocus onSubmitEditing={submit} maxLength={120} />
+      <Field label="Trip name" value={title} onChangeText={setTitle} placeholder="Summer in Portugal" autoFocus onSubmitEditing={submit} maxLength={LIMITS.tripTitle} />
 
       <Section label="Where to?" hint="The main place you're going. It picks your cover photo; dates and stops fill in as you add plans.">
         <View style={{ zIndex: 30 }}>

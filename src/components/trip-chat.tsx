@@ -14,7 +14,8 @@ import type { ItineraryItem, Trip, TripComment, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
 import { ThemedText } from './themed-text';
-import { Button, ErrorText } from './ui';
+import { Button, CharCount, ErrorText } from './ui';
+import { LIMITS } from '@/lib/limits';
 
 const selectUsers = (s: State) => s.users;
 
@@ -205,10 +206,13 @@ export function TripChat({
               placeholderTextColor={theme.textSecondary}
               style={[styles.input, { color: theme.text }]}
               accessibilityLabel="Message"
-              maxLength={2000}
+              maxLength={LIMITS.chat}
               autoFocus={!!about}
             />
             <Button label="Send" onPress={send} disabled={!draft.trim()} />
+          </View>
+          <View style={{ alignSelf: 'flex-end' }}>
+            <CharCount value={draft} max={LIMITS.chat} />
           </View>
         </View>
       ) : null}

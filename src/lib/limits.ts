@@ -1,0 +1,43 @@
+/**
+ * How long anything people type can be. The database enforces the same numbers
+ * (supabase/migrations/20261212170000_text_limits.sql), so keep the two in step:
+ * raising a number here alone makes saves fail; lowering it here alone is harmless.
+ */
+export const LIMITS = {
+  // Profile
+  name: 60,
+  homeCity: 80,
+  bio: 200,
+  dream: 60,
+  // Trips and their plans
+  tripTitle: 120,
+  itemTitle: 160,
+  itemPlace: 160, // where, from, to, airline
+  itemNotes: 500,
+  confirmation: 60,
+  flightNumber: 12,
+  fileName: 200,
+  chat: 2000,
+  // Tips and lists
+  tip: 280,
+  listTitle: 120,
+  listIntro: 2000,
+  listNote: 500,
+  // Friends and admin
+  email: 254,
+  adminReason: 500,
+} as const;
+
+/** Cut a typed value to its limit, e.g. text that came in from somewhere other than an input. */
+export const clip = (value: string, max: number) => (value.length > max ? value.slice(0, max) : value);
+
+/** A file name cut to the limit with its extension kept ("Boarding pa….pdf"). */
+export function clipFileName(name: string, max: number = LIMITS.fileName) {
+  if (name.length <= max) return name;
+  const dot = name.lastIndexOf('.');
+  const ext = dot > 0 && name.length - dot <= 8 ? name.slice(dot) : '';
+  return name.slice(0, max - ext.length - 1) + '…' + ext;
+}
+
+/** Counters stay hidden until someone is close to the limit, so forms stay quiet. */
+export const nearLimit = (length: number, max: number) => length >= Math.floor(max * 0.8);

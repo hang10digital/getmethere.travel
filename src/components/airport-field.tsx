@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { LIMITS } from '@/lib/limits';
 import { airportByCode, airportLabel, findAirport, searchAirports } from '@/lib/flight-times';
 
 import { ThemedText } from './themed-text';
@@ -37,6 +38,7 @@ export function AirportField({
         onChangeText={onChange}
         placeholder={placeholder}
         placeholderTextColor={theme.textSecondary}
+        maxLength={LIMITS.itemPlace}
         autoCorrect={false}
         onFocus={() => {
           if (blurTimer.current) clearTimeout(blurTimer.current);

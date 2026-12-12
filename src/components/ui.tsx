@@ -13,6 +13,7 @@ import {
 
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { nearLimit } from '@/lib/limits';
 
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
@@ -109,11 +110,25 @@ export function Button({
   );
 }
 
+/** "180/200", shown only once the text is near its limit. Red at the limit. */
+export function CharCount({ value, max }: { value: string | undefined; max: number | undefined }) {
+  const n = value?.length ?? 0;
+  if (!max || !nearLimit(n, max)) return null;
+  return (
+    <ThemedText type="small" themeColor="textSecondary" style={n >= max ? { color: '#D93F3F' } : undefined} accessibilityLiveRegion="polite">
+      {n}/{max}
+    </ThemedText>
+  );
+}
+
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
   const theme = useTheme();
   return (
     <View style={styles.field}>
-      <ThemedText type="smallBold">{label}</ThemedText>
+      <View style={styles.fieldHead}>
+        <ThemedText type="smallBold">{label}</ThemedText>
+        <CharCount value={props.value} max={props.maxLength} />
+      </View>
       <TextInput
         placeholderTextColor={theme.textSecondary}
         {...props}
@@ -162,6 +177,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   field: { gap: Spacing.one, flexGrow: 1, minWidth: 160 },
+  fieldHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: Spacing.two },
   input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16 },
   chip: { paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: 999 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'flex-end' },

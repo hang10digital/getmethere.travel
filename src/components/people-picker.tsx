@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLoad } from '@/hooks/use-load';
+import { LIMITS } from '@/lib/limits';
 import { loadAllPeople, loadFriends } from '@/lib/api';
 import { looksLikeEmail } from '@/lib/invite-email';
 import { friendLists, selectCurrentUser, selectFriendships, useStore, type State } from '@/lib/store';
@@ -101,6 +102,7 @@ export function PeoplePicker({
             onChangeText={setQuery}
             onSubmitEditing={addEmail}
             placeholder="Search travellers, or type an email"
+            maxLength={LIMITS.email}
             placeholderTextColor={theme.textSecondary}
             autoCapitalize="none"
             autoCorrect={false}

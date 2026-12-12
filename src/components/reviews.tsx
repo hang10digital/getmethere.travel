@@ -10,6 +10,7 @@ import { selectUser, useStore } from '@/lib/store';
 import { Stars } from './stars';
 import { ThemedText } from './themed-text';
 import { ErrorText } from './ui';
+import { LIMITS } from '@/lib/limits';
 
 /**
  * Reviews and tips, shared by place and lounge pages. Ratings are Google's (shown live, never stored);
@@ -162,7 +163,7 @@ export function TipBox({
       <TextInput
         value={text}
         onChangeText={setText}
-        maxLength={280}
+        maxLength={LIMITS.tip}
         multiline
         placeholder={placeholder}
         placeholderTextColor={theme.textSecondary}
@@ -192,7 +193,7 @@ export function TipBox({
           </Pressable>
         ) : null}
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-          {text.length > 200 ? `${280 - text.length} left` : ''}
+          {text.length > LIMITS.tip - 80 ? `${LIMITS.tip - text.length} left` : ''}
         </ThemedText>
       </View>
       <ErrorText message={error} />
