@@ -48,7 +48,7 @@ async function usualPrices(origin: string, currency: string): Promise<Map<string
   for (const r of pages.flat()) if (r.value > 0) by.set(r.destination, [...(by.get(r.destination) ?? []), r.value]);
   const usual = new Map<string, number>();
   for (const [dest, values] of by) {
-    if (values.length < 5) continue;
+    if (values.length < 8) continue;
     values.sort((a, b) => a - b);
     usual.set(dest, values[Math.floor(values.length / 2)]);
   }
@@ -67,7 +67,7 @@ export type Fare = {
   airlineCode: string;
   stops: number;
   price: number;
-  /** The route's usual round-trip fare, when we know it and this one is at least 10% below. */
+  /** The route's usual round-trip fare, when we know it and this fare (with at most one stop) is at least 10% below. */
   usual?: number;
   depart: string;
   /** Empty for a one-way fare. */
@@ -147,7 +147,7 @@ export async function GET(request: Request): Promise<Response> {
         airlineCode: r.airline,
         stops: Math.max(r.transfers ?? 0, r.return_transfers ?? 0),
         price: Math.round(r.price),
-        usual: r.return_at && (usual.get(r.destination) ?? 0) >= r.price / 0.9 ? Math.round(usual.get(r.destination)!) : undefined,
+        usual: r.return_at && Math.max(r.transfers ?? 0, r.return_transfers ?? 0) <= 1 && (usual.get(r.destination) ?? 0) >= r.price / 0.9 ? Math.round(usual.get(r.destination)!) : undefined,
         depart: r.departure_at.slice(0, 10),
         return: (r.return_at ?? '').slice(0, 10),
         link: link.toString(),
