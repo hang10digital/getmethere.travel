@@ -542,6 +542,84 @@ export async function adminSetPlacePhoto(p: Omit<PlaceToRemember, 'googlePlaceId
   for (const key of new Set([p.placeKey, alsoKey ?? p.placeKey])) store.setPlacePhoto(key, photo);
 }
 
+/** A photo someone added to a place page, waiting for an admin (place-photo-submissions.sql). */
+export type PlacePhotoSubmission = {
+  id: string;
+  placeKey: string;
+  placeName: string;
+  location?: string;
+  photoUrl: string;
+  role: 'traveller' | 'owner';
+  credit?: string;
+  submittedBy: string;
+  createdAt: string;
+};
+
+/**
+ * Sends a photo for a place page: one the person took, or (role owner) one of their own business. It
+ * shows once an admin approves it. The photo must already be uploaded to their own photo folder.
+ */
+export async function submitPlacePhoto(
+  p: Omit<PlaceToRemember, 'googlePlaceId'>,
+  photoUrl: string,
+  role: 'traveller' | 'owner',
+  credit: string,
+): Promise<void> {
+  if (!supabase) throw new Error('Adding photos needs the online version.');
+  const k = splitKey(p.placeKey);
+  const { error } = await db().from('place_photo_submissions').insert({
+    city_key: k.city_key,
+    slug: k.slug,
+    place_name: p.name.trim().slice(0, 200),
+    category: p.category,
+    subtype: p.subtype,
+    location: p.location ?? null,
+    photo_url: photoUrl,
+    role,
+    credit: credit.trim().slice(0, 120) || null,
+  });
+  if (error) {
+    if (/does not exist|could not find the table/i.test(error.message)) throw new Error('Run place-photo-submissions.sql in Supabase first.');
+    if (/row-level security/i.test(error.message)) throw new Error('You have 20 photos waiting already. Try again once they have been checked.');
+    throw new Error(error.message);
+  }
+}
+
+/** Admin: photos waiting for a decision, oldest first. */
+export async function loadPlacePhotoSubmissions(): Promise<PlacePhotoSubmission[]> {
+  if (!supabase) return [];
+  const { data, error } = await db()
+    .from('place_photo_submissions')
+    .select('id, city_key, slug, place_name, location, photo_url, role, credit, submitted_by, created_at')
+    .eq('status', 'pending')
+    .order('created_at')
+    .limit(100);
+  if (error) {
+    if (/does not exist|could not find the table/i.test(error.message)) return [];
+    throw new Error(error.message);
+  }
+  type Row = { id: string; city_key: string; slug: string; place_name: string; location: string | null; photo_url: string; role: 'traveller' | 'owner'; credit: string | null; submitted_by: string; created_at: string };
+  return ((data ?? []) as Row[]).map((r) => ({
+    id: r.id,
+    placeKey: `${r.city_key}/${r.slug}`,
+    placeName: r.place_name,
+    location: r.location ?? undefined,
+    photoUrl: r.photo_url,
+    role: r.role,
+    credit: r.credit ?? undefined,
+    submittedBy: r.submitted_by,
+    createdAt: r.created_at,
+  }));
+}
+
+/** Admin: approve (it becomes the place's photo, credited) or reject a submitted photo. */
+export async function reviewPlacePhoto(s: PlacePhotoSubmission, approve: boolean): Promise<void> {
+  if (!supabase) return;
+  const { error } = await db().rpc('admin_review_place_photo', { submission: s.id, approve });
+  if (error) throw new Error(error.message);
+  if (approve) store.setPlacePhoto(s.placeKey, { url: s.photoUrl, credit: s.credit });
+}
+
 /** Rates a place (1 to 5) with an optional short note, replacing your earlier rating. */
 export async function ratePlace(place: PlaceToRemember, rating: number, note: string) {
   const user = store.selectCurrentUser(storeSnapshot());

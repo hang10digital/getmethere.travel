@@ -12,7 +12,7 @@ import { selectCurrentUser, useStore, type NewItem } from '@/lib/store';
 import type { Heartable } from '@/lib/hearts';
 
 import { HeartButton } from './heart-button';
-import { Photo } from './place-card';
+import { Photo, standInFor } from './place-card';
 import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
 
@@ -104,7 +104,7 @@ export function DealCard({
     <View style={styles.card}>
       <Linked href={href}>
         <View>
-          <Photo id={id} url={photo?.url} icon={icon} height={190} />
+          <Photo id={id} url={photo?.url} icon={icon} height={190} standIn={place ? standInFor(place.category, place.subtype) : undefined} />
           {heart ? <HeartButton thing={heart} /> : null}
           {off >= 10 ? <OffBadge off={off} /> : null}
         </View>

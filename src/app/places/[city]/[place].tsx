@@ -8,6 +8,7 @@ import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, P
 import { staysHref, useCanonicalCity } from '@/components/city-ui';
 import { areaHref } from '@/components/area-ui';
 import { AddToList, InLists } from '@/components/list-ui';
+import { AddPlacePhoto } from '@/components/add-place-photo';
 import { cityHref, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
 import { HeartButton, useThingStats } from '@/components/heart-button';
@@ -272,6 +273,8 @@ export default function PlaceScreen() {
           ))}
         </ScrollView>
       ) : null}
+
+      {toRemember ? <AddPlacePhoto place={toRemember} hasPhoto={!!hero} /> : null}
 
       <View style={wide ? styles.cols : styles.stack}>
         <View style={wide ? styles.side : undefined}>
