@@ -334,7 +334,7 @@ export function PlacePhotoEditor({
  * Fix a place's booking link, for everyone and everywhere it shows (site_content, kind 'place-booking').
  * - Hotels: Stay22 matches by name, so a renamed hotel can land on a different one. Give the name
  *   booking sites use now, or mark it as not on booking sites (hides See prices, suggests booking direct).
- * - Things to do: paste the exact Tiqets ticket page instead of a loose search, or mark it as having no
+ * - Things to do: paste the exact Tiqets ticket page (adds or replaces a catalog match), or mark it as having no
  *   tickets (hides the link).
  */
 export function PlaceBookingEditor({
@@ -392,7 +392,7 @@ export function PlaceBookingEditor({
       note={
         stay
           ? 'See prices asks Stay22 to find this hotel by name on Booking.com, Expedia, Hotels.com and Agoda. If the hotel was renamed, or booking sites list it under another name, it can open the wrong hotel. Fix it here; it applies everywhere this hotel has a See prices link.'
-          : 'Find tickets searches Tiqets for this name, which can show loose results. Paste the exact Tiqets ticket page and the button becomes Get tickets and goes straight there (we still earn the commission). It applies everywhere this place has a tickets link.'
+          : 'A tickets button only shows when this place has a real ticket page: one we matched from Tiqets, or one you paste here. Paste the exact Tiqets ticket page to add or replace it (we still earn the commission). It applies everywhere this place shows.'
       }
       onClose={onClose}>
       {stay ? (
@@ -417,7 +417,7 @@ export function PlaceBookingEditor({
       <Pressable onPress={() => setOff(!off)} style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked: off }}>
         <ThemedText>{off ? '☑' : '☐'}</ThemedText>
         <ThemedText type="small">
-          {stay ? 'Not on booking sites: hide See prices and suggest booking direct' : 'No tickets for this place: hide the tickets link'}
+          {stay ? 'Not on booking sites: hide See prices and suggest booking direct' : 'No tickets for this place: hide the tickets button'}
         </ThemedText>
       </Pressable>
       <ErrorText message={error} />
@@ -426,7 +426,7 @@ export function PlaceBookingEditor({
         {Object.keys(saved).length ? (
           <Pressable onPress={() => run(() => resetContent('place-booking', placeKey, label))} disabled={busy} hitSlop={6}>
             <ThemedText type="small" themeColor="textSecondary">
-              {stay ? 'Match by its name again' : 'Back to a Tiqets search'}
+              {stay ? 'Match by its name again' : 'Undo my changes'}
             </ThemedText>
           </Pressable>
         ) : null}

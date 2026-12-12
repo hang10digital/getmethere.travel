@@ -6,7 +6,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { experienceOffers, openPartner } from '@/lib/affiliate';
 import { timeLabel, type City, type Experience, type Idea, type IdeaArea } from '@/lib/discover';
 
-import { PlacePhoto, placeHref } from './place-card';
+import { KIND_LABEL, type TicketKind, type TicketProduct } from '@/lib/ticket-catalog';
+
+import { Photo, PlacePhoto, placeHref } from './place-card';
 import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
 
@@ -98,7 +100,7 @@ export function ExperienceCard({ exp, city }: { exp: Experience; city: City }) {
         </View>
       )}
       <View style={styles.actions}>
-        {experienceOffers(exp.name, city.name).map((o) => (
+        {experienceOffers(exp.name, city.name, city.key).map((o) => (
           <Pressable key={o.url} onPress={() => openPartner(o.url, 'city')} accessibilityRole="link">
             <ThemedText type="smallBold" style={{ color: Accent }}>
               {o.label} ↗
@@ -180,6 +182,42 @@ function IdeaLine({ idea, area }: { idea: Idea; area?: string }) {
         place={{ title: area ? `${idea.title} in ${area}` : idea.title, category: idea.category, subtype: idea.subtype, location: idea.location }}
         tip={tip?.text}
       />
+    </View>
+  );
+}
+
+const KIND_ICON: Record<TicketKind, string> = { entry: '🎟️', cruise: '⛴️', tour: '🗺️', thrill: '🚤', pass: '🎫' };
+
+/**
+ * Something you can book on Tiqets that no traveller's trip has yet (a harbor cruise, a city pass). The
+ * button opens that exact product, so it always has tickets, and it earns us a commission.
+ */
+export function TicketCard({ product, city }: { product: TicketProduct; city: City }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+      <View style={styles.photo}>
+        <Photo id={product.id} icon={KIND_ICON[product.kind]} height={120} />
+        <View style={styles.overlay}>
+          <ThemedText style={styles.photoTitle} numberOfLines={2}>
+            {product.title}
+          </ThemedText>
+        </View>
+      </View>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+        {KIND_LABEL[product.kind]} · {product.provider}
+      </ThemedText>
+      <View style={styles.actions}>
+        <Pressable onPress={() => openPartner(product.url, 'city')} accessibilityRole="link">
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            Get tickets ↗
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11, lineHeight: 14 }}>
+            Tiqets
+          </ThemedText>
+        </Pressable>
+        <SaveToTrip quiet place={{ title: product.title, category: 'activity', subtype: product.kind === 'entry' ? 'museum' : 'tour', location: city.name }} />
+      </View>
     </View>
   );
 }
