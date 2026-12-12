@@ -7,7 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent } from '@/constants/theme';
 import { openPartner } from '@/lib/affiliate';
-import { stayBooking } from '@/lib/stay-booking';
+import { stayBooking } from '@/lib/place-booking';
 import { hotelDealItems, hotelStatus, isDream, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
 import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
 import { useKnownCities } from '@/hooks/use-cities';

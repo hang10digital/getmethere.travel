@@ -8,9 +8,10 @@ import { FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/compon
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { type City, INTERESTS, placeMatches, type Experience, type IdeaArea, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
+import { type City, INTERESTS, placeKeyOf, placeMatches, type Experience, type IdeaArea, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
 import { subtypeOf } from '@/lib/item-types';
-import { audioToursUrl, hasTickets, openPartner, ticketsUrl } from '@/lib/affiliate';
+import { audioToursUrl, openPartner, ticketsUrl } from '@/lib/affiliate';
+import { placeTickets, ticketRank } from '@/lib/place-booking';
 import { useTheme } from '@/hooks/use-theme';
 
 const TIMES: { value: TimeOfDay; label: string }[] = [
@@ -55,7 +56,7 @@ export default function ThingsToDoScreen() {
         (!time.length || (p.timeOfDay && time.includes(p.timeOfDay))) &&
         (!extras.includes('tips') || p.tips.length > 0) &&
         (!extras.includes('popular') || p.trips.length > 1) &&
-        (!extras.includes('tickets') || hasTickets(p.subtype)),
+        (!extras.includes('tickets') || !!ticketsOf(p)),
     )
     .sort(sorter(sort));
   const { page, more, shown, total } = usePaging(places, `${query}|${interest}|${time}|${extras}|${sort}`, 24);
@@ -155,14 +156,17 @@ export default function ThingsToDoScreen() {
       ) : (
         <>
           <Grid minWidth={220} max={4} rowGap={Spacing.four}>
-            {page.map((p) => (
-              <ThingCard
-                key={p.key}
-                place={p}
-                kicker={subtypeOf(p.category, p.subtype).label}
-                book={hasTickets(p.subtype) ? { label: 'Tickets', url: ticketsUrl(`${p.title} ${p.location}`), source: 'city' } : undefined}
-              />
-            ))}
+            {page.map((p) => {
+              const t = ticketsOf(p);
+              return (
+                <ThingCard
+                  key={p.key}
+                  place={p}
+                  kicker={subtypeOf(p.category, p.subtype).label}
+                  book={t ? { label: t.label, url: t.url, source: 'city' } : undefined}
+                />
+              );
+            })}
           </Grid>
           <ShowMore shown={shown} total={total} noun="places" onPress={more} />
         </>
@@ -172,6 +176,9 @@ export default function ThingsToDoScreen() {
     </Screen>
   );
 }
+
+/** A thing to do's tickets link, with any admin fix applied. */
+const ticketsOf = (p: Place) => placeTickets({ name: p.title, where: p.location, placeKey: placeKeyOf(p.title, p.location), subtype: p.subtype });
 
 function ExperienceList({ list, city, onClear }: { list: Experience[]; city: City; onClear: () => void }) {
   if (!list.length) return <Nothing city={city.name} onClear={onClear} />;
@@ -212,8 +219,8 @@ function Nothing({ city, onClear }: { city: string; onClear: () => void }) {
 const listWords = (w: string[]) => (w.length < 2 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
 
 function sorter(sort: Sort) {
-  // Recommended: things you can book tickets for first, then the most added (the order buildCities gives).
-  if (sort === 'picked') return (a: Place, b: Place) => Number(hasTickets(b.subtype)) - Number(hasTickets(a.subtype));
+  // Recommended: an exact ticket page first, then a ticket search, then the most added (buildCities' order).
+  if (sort === 'picked') return (a: Place, b: Place) => ticketRank(ticketsOf(b)) - ticketRank(ticketsOf(a));
   if (sort === 'az') return (a: Place, b: Place) => a.title.localeCompare(b.title);
   if (sort === 'time') return (a: Place, b: Place) => (TIME_ORDER[a.timeOfDay ?? ''] ?? 4) - (TIME_ORDER[b.timeOfDay ?? ''] ?? 4) || (a.usualTime ?? '').localeCompare(b.usualTime ?? '');
   return () => 0; // buildCities already ranks by how many trips include them

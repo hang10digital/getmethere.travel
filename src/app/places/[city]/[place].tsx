@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
-import { AdminEditButton, isChosenPhoto, PlacePhotoEditor, StayBookingEditor } from '@/components/admin-edit';
+import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor } from '@/components/admin-edit';
 import { staysHref, useCanonicalCity } from '@/components/city-ui';
 import { cityHref, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
@@ -18,8 +18,8 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { hasTickets, openPartner, ticketsUrl } from '@/lib/affiliate';
-import { stayBooking } from '@/lib/stay-booking';
+import { openPartner } from '@/lib/affiliate';
+import { placeTickets, stayBooking } from '@/lib/place-booking';
 import { hotelStatus } from '@/lib/deals';
 import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
@@ -414,7 +414,7 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
 
 /**
  * The booking box: for a hotel, optional dates and a clear See prices button (Stay22 finds the hotel on
- * the big booking sites); for a sight with tickets, Get tickets. Always Add to trip. Honest about the
+ * the big booking sites); for a sight with tickets, Find tickets (or Get tickets for an exact page). Always Add to trip. Honest about the
  * commission, and about what happens when a booking site doesn't list the hotel.
  */
 function BookingCard({
@@ -441,7 +441,8 @@ function BookingCard({
   const [checkOut, setCheckOut] = useState('');
   const [editing, setEditing] = useState(false);
   const stay = category === 'stay';
-  const tickets = category === 'activity' && hasTickets(subtype);
+  const activity = category === 'activity';
+  const tickets = activity ? placeTickets({ name, where: town, placeKey, subtype }) : null;
   const stayLink = stay ? stayBooking({ name, where: town, placeKey, subtype, checkIn: checkIn || undefined, checkOut: checkOut || undefined }) : null;
   const book = stayLink
     ? {
@@ -454,7 +455,12 @@ function BookingCard({
             : `Hotels and rentals around ${town || name} on Booking.com, Expedia and more.`,
       }
     : tickets
-      ? { title: 'Tickets', button: 'Get tickets', url: ticketsUrl([name, town].filter(Boolean).join(' ')), note: 'Skip-the-line and timed entry where available.' }
+      ? {
+          title: 'Tickets',
+          button: tickets.label,
+          url: tickets.url,
+          note: tickets.exact ? 'Opens the ticket page on Tiqets.' : 'Searches Tiqets for tickets and tours here. What they offer varies.',
+        }
       : null;
   // An admin said booking sites don't list it: point to the place itself instead of a search.
   const direct = stay && !stayLink;
@@ -466,7 +472,7 @@ function BookingCard({
             <ThemedText type="smallBold" style={{ fontSize: 17 }}>
               {book.title}
             </ThemedText>
-            {stay ? <AdminEditButton label="Booking" onPress={() => setEditing(true)} /> : null}
+            <AdminEditButton label={stay ? 'Booking' : 'Tickets'} onPress={() => setEditing(true)} />
           </View>
           {stay ? (
             <View style={styles.dates}>
@@ -511,6 +517,7 @@ function BookingCard({
       ) : null}
       <View style={styles.bookRow}>
         {add}
+        {activity && !book ? <AdminEditButton label="Tickets" onPress={() => setEditing(true)} /> : null}
         {compare ? (
           <Link href={compare.href}>
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
@@ -519,7 +526,7 @@ function BookingCard({
           </Link>
         ) : null}
       </View>
-      {editing ? <StayBookingEditor placeKey={placeKey} name={name} town={town} onClose={() => setEditing(false)} /> : null}
+      {editing ? <PlaceBookingEditor kind={stay ? 'stay' : 'tickets'} placeKey={placeKey} name={name} town={town} onClose={() => setEditing(false)} /> : null}
     </View>
   );
 }
