@@ -381,6 +381,7 @@ export function ThingCard({
   onHover,
   book,
   cost,
+  photoHeight = 150,
 }: {
   place: Place;
   kicker?: string;
@@ -390,8 +391,10 @@ export function ThingCard({
   onHover?: (on: boolean) => void;
   /** A quiet booking link beside Add to trip, e.g. "See prices". */
   book?: { label: string; url: string; source: LinkSource };
-  /** What it costs, e.g. "Usually free" or "$$" (src/lib/thing-filters.ts). */
+  /** What it costs, e.g. "Free" or "$$" (src/lib/thing-filters.ts). */
   cost?: string;
+  /** Taller photos for wider cards (Things to do's three columns). */
+  photoHeight?: number;
 }) {
   const numbers = usePlaceMeta(place);
   const tip = place.tips[0];
@@ -403,7 +406,7 @@ export function ThingCard({
       <Link href={placeLink(place)} asChild>
         <Pressable>
           <View style={highlight ? { borderRadius: 18, boxShadow: `0 0 0 3px ${Accent}` } as object : undefined}>
-            <PlacePhoto place={place} id={place.key} height={150} />
+            <PlacePhoto place={place} id={place.key} height={photoHeight} />
           </View>
           <View style={styles.thingText}>
             {kicker ? <ThemedText style={styles.slotWhen}>{kicker}</ThemedText> : null}
