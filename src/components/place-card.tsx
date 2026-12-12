@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
@@ -12,28 +13,59 @@ import { subtypeOf } from '@/lib/item-types';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
 import { useCityCover } from '@/lib/city-photos';
+import { STAND_IN, useStockPhotos } from '@/lib/stock-photos';
 import type { CitySummary } from '@/lib/explore-index';
 
 import { HeartButton, useThingStats } from './heart-button';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 
-/** A photo, or a colour gradient with an icon when there's no photo yet, with a dark fade for text. */
-export function Photo({ id, url, icon, height }: { id: string; url?: string; icon: string; height: number }) {
+/**
+ * A photo, or a colour gradient with an icon when there's no photo yet, with a dark fade for text.
+ * `standIn` (a kind of place, see STAND_IN) shows a free stock photo of that kind when there's no photo
+ * of the place itself, marked as such, so a card isn't a bare icon.
+ */
+export function Photo({ id, url, icon, height, standIn }: { id: string; url?: string; icon: string; height: number; standIn?: string }) {
+  const [waited, setWaited] = useState(false);
+  // Give the place's own photo a moment to be found before showing a stand-in.
+  useEffect(() => {
+    if (!standIn || url) return;
+    const t = setTimeout(() => setWaited(true), 2500);
+    return () => clearTimeout(t);
+  }, [standIn, url]);
+  const query = standIn ? STAND_IN[standIn] : undefined;
+  const pool = useStockPhotos(query ?? null, !query || !!url || !waited);
+  // Different cards of one kind get different photos.
+  const stock = !url && pool.length ? pool[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % pool.length] : null;
+  const shown = url ?? stock?.url;
   return (
     <View style={[styles.photo, { height }]}>
       <LinearGradient colors={coverGradient(id)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fallback}>
-        {!url && <ThemedText style={{ fontSize: height * 0.28, lineHeight: height * 0.36 }}>{icon}</ThemedText>}
+        {!shown && <ThemedText style={{ fontSize: height * 0.28, lineHeight: height * 0.36 }}>{icon}</ThemedText>}
       </LinearGradient>
-      {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
+      {shown ? <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
       <LinearGradient
         colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0.6)']}
         locations={[0, 0.5, 1]}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
+      {stock ? (
+        <View style={styles.stockTag} pointerEvents="none">
+          <ThemedText style={styles.stockText} numberOfLines={1}>
+            Stock photo · {stock.credit}
+          </ThemedText>
+        </View>
+      ) : null}
     </View>
   );
+}
+
+/** The stand-in kind for a place: its subtype when there's a stock photo for it, else its category's. */
+export function standInFor(category: string | undefined, subtype: string | undefined): string | undefined {
+  if (subtype && STAND_IN[subtype]) return subtype;
+  if (category === 'stay') return 'hotel';
+  return undefined;
 }
 
 /**
@@ -73,7 +105,15 @@ export function itemPlaceHref(item: ItineraryItem) {
  */
 export function PlacePhoto({ place, id, height }: { place: PhotoSubject; id?: string; height: number }) {
   const photo = usePlacePhotoFor(place);
-  return <Photo id={id ?? placeId(place.title)} url={photo?.url} icon={subtypeOf(place.category, place.subtype).icon} height={height} />;
+  return (
+    <Photo
+      id={id ?? placeId(place.title)}
+      url={photo?.url}
+      icon={subtypeOf(place.category, place.subtype).icon}
+      height={height}
+      standIn={standInFor(place.category, place.subtype)}
+    />
+  );
 }
 
 export const placeHref = (p: Pick<Place, 'cityKey' | 'key'>) => `/places/${citySlug(p.cityKey)}/${p.key}` as const;
@@ -191,6 +231,8 @@ export function CardGrid({ children, wide = 3 }: { children: React.ReactNode; wi
 const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.three },
   photo: { overflow: 'hidden', borderRadius: 18, backgroundColor: '#1d2a30' },
+  stockTag: { position: 'absolute', top: 8, left: 8, maxWidth: '80%', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  stockText: { color: '#fff', fontSize: 10, lineHeight: 14 },
   fallback: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', paddingBottom: 30 },
   card: { gap: Spacing.two },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },

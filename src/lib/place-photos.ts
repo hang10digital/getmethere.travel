@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { savePlacePhoto } from './api';
-import { googlePhotoFor, hasGoogle } from './google-places';
+import { googleFirst, googlePhotoFor, hasGoogle } from './google-places';
 import { itemPlaceKey } from './discover';
 import { itemPlaceName } from './plan-kind';
 import { getState } from './store';
@@ -339,7 +339,7 @@ export function useTripPhotos(items: ItineraryItem[], coverUrl?: string): TripPh
     for (const i of eligible) {
       // Google only when the free search found nothing, so a page costs one Google lookup per bare plan.
       // Hotels ask Google first (their own listing photo, as on their cards and page).
-      if (i.category === 'stay' && hasGoogle && !i.details.photoUrl) jobs.push(ownPhoto(i), googleOwnPhoto(i));
+      if (googleFirst(i.category) && !i.details.photoUrl) jobs.push(ownPhoto(i), googleOwnPhoto(i));
       else jobs.push(ownPhoto(i).then((p) => (p || i.details.photoUrl ? null : googleOwnPhoto(i))));
       const place = placeOf(i);
       if (place) jobs.push(townPhoto(place));
@@ -358,7 +358,7 @@ export function useTripPhotos(items: ItineraryItem[], coverUrl?: string): TripPh
   for (const i of eligible) {
     const place = placeOf(i);
     const own = known(ownKey(i));
-    const stayFirst = i.category === 'stay' && hasGoogle && !i.details.photoUrl;
+    const stayFirst = googleFirst(i.category) && !i.details.photoUrl;
     const google =
       (own && !stayFirst) || i.details.photoUrl ? null : googleMemory.has(googleKey(i)) ? (googleMemory.get(googleKey(i)) ?? null) : undefined;
     const town = place ? known(`place:${place}`) : null;

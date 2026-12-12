@@ -73,7 +73,15 @@ export type State = {
 /** A place in the shared places table (places.sql). */
 export type PlacePhoto = { url: string; credit?: string; link?: string };
 
-export type PlaceRecord = { name: string; category?: string; subtype?: string; location?: string; googlePlaceId?: string };
+export type PlaceRecord = {
+  name: string;
+  category?: string;
+  subtype?: string;
+  location?: string;
+  googlePlaceId?: string;
+  /** Stored details from free sources (OpenStreetMap, Wikipedia): see StoredPlaceInfo in place-info.ts. */
+  info?: unknown;
+};
 
 const STORAGE_KEY = 'getmethere-demo-v6';
 

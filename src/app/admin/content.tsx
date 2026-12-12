@@ -6,6 +6,7 @@ import { LoungeEditor } from '@/components/admin-edit';
 import { ExploreIndexTool } from '@/components/admin-explore-index';
 import { HiddenPlacesTool } from '@/components/admin-hidden-places';
 import { PlacePhotosTool } from '@/components/admin-place-photos';
+import { PhotoSubmissionsTool } from '@/components/admin-photo-submissions';
 import { AdminNav } from '@/components/admin-ui';
 import { Photo } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
@@ -43,6 +44,7 @@ export default function AdminContent() {
       <AdminNav title="Content" intro="Change what the site shows. Edits go live for everyone as soon as you save." />
 
       <ExploreIndexTool />
+      <PhotoSubmissionsTool />
       <PlacePhotosTool />
       <HiddenPlacesTool />
 

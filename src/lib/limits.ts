@@ -1,6 +1,6 @@
 /**
  * How long anything people type can be. The database enforces the same numbers
- * (supabase/migrations/20261212170000_text_limits.sql), so keep the two in step:
+ * (supabase/migrations/20261212210000_text_limits.sql), so keep the two in step:
  * raising a number here alone makes saves fail; lowering it here alone is harmless.
  */
 export const LIMITS = {
@@ -19,7 +19,7 @@ export const LIMITS = {
   fileName: 200,
   chat: 2000,
   // Tips and lists
-  tip: 280,
+  tip: 1000,
   listTitle: 120,
   listIntro: 2000,
   listNote: 500,

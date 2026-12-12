@@ -16,6 +16,7 @@ import { NETWORK_NAMES, type Network } from '@/lib/wallet';
 
 import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Field, Row } from './ui';
+import { isFreePhoto } from '@/lib/stored-place-photos';
 
 /** Whether the signed-in person is a site admin (false while checking). */
 export function useAdmin() {
@@ -42,7 +43,7 @@ export function AdminEditButton({ label = 'Edit', onPress }: { label?: string; o
 }
 
 /** A panel that slides over the page: on the right on desktop, full width on phones. */
-export function EditSheet({ title, note, onClose, children }: { title: string; note?: string; onClose: () => void; children: ReactNode }) {
+export function EditSheet({ title, note, onClose, children, kicker = 'ADMIN' }: { title: string; note?: string; onClose: () => void; children: ReactNode; kicker?: string }) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const wide = width >= 760;
@@ -54,7 +55,7 @@ export function EditSheet({ title, note, onClose, children }: { title: string; n
           <View style={styles.sheetHead}>
             <View style={{ flex: 1 }}>
               <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>
-                ADMIN
+                {kicker}
               </ThemedText>
               <ThemedText type="smallBold" style={{ fontSize: 18 }}>
                 {title}
@@ -284,7 +285,7 @@ export function LoungeEditor({ lounge, autoPhoto, onClose }: { lounge: Lounge | 
 }
 
 /** Whether a stored place photo was chosen by an admin rather than found on Wikipedia. */
-export const isChosenPhoto = (url: string | undefined) => !!url && !/^https:\/\/upload\.wikimedia\.org\//.test(url);
+export const isChosenPhoto = (url: string | undefined) => !!url && !isFreePhoto(url);
 
 /**
  * Change a place's photo (hotels, sights, restaurants). It's stored on the shared place, so it shows on

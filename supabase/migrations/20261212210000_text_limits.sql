@@ -2,7 +2,7 @@
 -- a field. The app cuts input at the same numbers (src/lib/limits.ts) and shows a quiet
 -- counter near the limit; these checks stop anything sent around the app.
 --
--- Limits already in place and kept: trip title 120, bio 200, place and lounge tips 280,
+-- Limits already in place and kept: trip title 120, bio 200, place and lounge tips 1000,
 -- trip chat 2000, list title 120, list place names 160.
 --
 -- Before adding each check, any older text over the new limit is cut to fit, so the checks

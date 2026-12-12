@@ -17,8 +17,9 @@ import { Platform } from 'react-native';
 
 import { CITY_COVERS } from './city-covers-data';
 import { contentEdits, useContentVersion } from './site-content';
+import { stockPhotos, type StockPhoto } from './stock-photos';
 
-export type CityCover = { url: string; credit?: string; link?: string; source: 'admin' | 'curated' | 'wikipedia' | 'trip' };
+export type CityCover = { url: string; credit?: string; link?: string; source: 'admin' | 'curated' | 'wikipedia' | 'stock' | 'trip' };
 
 /** What an admin saved for a city (site_content kind 'city'). */
 export type CityCoverEdit = { photoUrl?: string; credit?: string; link?: string };
@@ -144,14 +145,25 @@ async function lookUp(city: City): Promise<Found> {
   };
 }
 
-function wikiCover(city: City): Promise<Found> {
-  if (found.has(city.key)) return Promise.resolve(found.get(city.key) ?? null);
+// Stock photos (Unsplash, Pexels) for cities whose Wikipedia article has no usable photo.
+const stockFound = new Map<string, StockPhoto[]>();
+
+function stockCover(city: City): Promise<void> {
+  const q = `${city.name}${city.country && plain(city.country) !== plain(city.name) ? ` ${city.country}` : ''} city`;
+  return stockPhotos(q).then((list) => {
+    stockFound.set(city.key, list);
+  });
+}
+
+function wikiCover(city: City): Promise<unknown> {
+  if (found.has(city.key)) return found.get(city.key) || stockFound.has(city.key) ? Promise.resolve() : stockCover(city);
   const running = pending.get(city.key);
   if (running) return running;
   const job = lookUp(city)
-    .then((photo) => {
+    .then(async (photo) => {
       found.set(city.key, photo);
       persist();
+      if (!photo) await stockCover(city);
       return photo;
     })
     .catch(() => null) // Offline or blocked: not cached, so it's tried again next visit.
@@ -167,6 +179,8 @@ function coverNow(city: City): CityCover | null | undefined {
   if (!found.has(city.key)) return undefined;
   const wiki = found.get(city.key);
   if (wiki && claim(wiki.url, city.key)) return { ...wiki, source: 'wikipedia' };
+  if (!wiki && !stockFound.has(city.key)) return undefined;
+  for (const s of stockFound.get(city.key) ?? []) if (claim(s.url, city.key)) return { url: s.url, credit: s.credit, link: s.link, source: 'stock' };
   if (city.photoUrl && claim(city.photoUrl, city.key)) return { url: city.photoUrl, source: 'trip' };
   return null;
 }
