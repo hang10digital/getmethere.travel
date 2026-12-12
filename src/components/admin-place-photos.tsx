@@ -24,7 +24,11 @@ type Run = { done: number; total: number; found: number; failed: string[]; error
 export function PlacePhotosTool() {
   const theme = useTheme();
   const [places, setPlaces] = useState<PlaceListing[]>([]);
-  const { loading } = useLoad(async () => setPlaces(await loadAllPlaces()), 'places');
+  const { loading } = useLoad(async () => {
+    // Load the saved photos too: nothing else on this page does, and the button waits for them.
+    const [list] = await Promise.all([loadAllPlaces(), ensurePlacePhotos()]);
+    setPlaces(list);
+  }, 'places');
   const stored = useStore((s) => s.placePhotos);
   const ready = useStore((s) => s.placePhotosLoaded ?? false);
   const [run, setRun] = useState<Run | null>(null);
