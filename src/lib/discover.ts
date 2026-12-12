@@ -6,6 +6,7 @@
  * people do it, and how long they stay in the city. The shared places table (places.sql) adds what
  * trips can't: a Google place id and travellers' star ratings. See src/lib/place-info.ts.
  */
+import { dayTitle } from './day-title';
 import { daysBetween } from './dates';
 import { itemTime } from './item-types';
 import { experienceOf, planKind } from './plan-kind';
@@ -378,7 +379,6 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
     }
 
     const dayList = [...sampleDays.entries()].sort(([a], [b]) => a.localeCompare(b));
-    const seen = new Set<string>();
     for (const [day, sd] of dayList) {
       if (sd.items.length < 2) continue;
       const c = city(sd.cityKey);
@@ -388,10 +388,8 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
         for (const b of keys) if (a !== b) (c.together[a] ??= {})[b] = (c.together[a][b] ?? 0) + 1;
       const sorted = [...sd.items].sort((a, b) => itemTime(a).localeCompare(itemTime(b)));
       const away = sorted.find((i) => cityKeyOf(i.details.location) !== sd.cityKey);
-      const first = !seen.has(sd.cityKey);
-      seen.add(sd.cityKey);
       const name = mostCommon(c.names) ?? sd.cityKey;
-      const title = away ? `A day out to ${away.details.location}` : first ? `A first day in ${name}` : `A day in ${name}`;
+      const title = dayTitle(sorted, name, away?.details.location?.split(',')[0].trim());
       const photoUrl = sorted.find((i) => i.details.photoUrl)?.details.photoUrl;
       c.days.push({ id: dayId(day, trip.id), cityKey: sd.cityKey, title, trip, day, items: sorted, photoUrl });
     }

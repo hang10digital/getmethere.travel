@@ -60,10 +60,10 @@ export function NeighbourhoodCard({ area, cityName, full }: { area: CityArea; ci
         <View>
           <AreaPhoto area={area} cityName={cityName} height={full ? 200 : 170} />
           <View style={styles.overlay}>
+            {trips ? <ThemedText style={styles.note}>In {trips} {trips === 1 ? 'trip' : 'trips'}</ThemedText> : null}
             <ThemedText style={styles.name} numberOfLines={2}>
               {area.name}
             </ThemedText>
-            {trips ? <ThemedText style={styles.note}>In {trips} {trips === 1 ? 'trip' : 'trips'}</ThemedText> : null}
           </View>
         </View>
         <ThemedText type="small" numberOfLines={full ? undefined : 3}>
