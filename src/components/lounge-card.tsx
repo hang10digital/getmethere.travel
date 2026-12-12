@@ -5,7 +5,6 @@ import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useGoogleLoungePhoto } from '@/lib/google-lounges';
 import { airportByCode, type Lounge } from '@/lib/lounges';
 import { usePlacePhoto } from '@/lib/place-photos';
 
@@ -16,16 +15,16 @@ import { ThemedText } from './themed-text';
 const NOT_A_LOUNGE = /map|plan|diagram|terminal|concourse|logo|\.svg|airbus|boeing|a3[0-9]{2}|7[0-9]7|aircraft|airplane|livery|tail|apron|runway|airlines?_/i;
 
 /**
- * The lounge's photo: one an admin set, else Wikipedia's when it really shows a lounge, else Google's
- * photo of that same lounge (live, when there's a key and a sure match). No airport fallback, so the page
- * never shows the same airfield photo on several cards; LoungePhoto draws a calm placeholder instead.
+ * The lounge's free photo: one an admin set, else Wikipedia's when it really shows a lounge. Cards make
+ * no Google calls (each would be billed); the lounge's own page adds Google's photo when there's none.
+ * No airport fallback, so the page never shows the same airfield photo on several cards; LoungePhoto
+ * draws a calm placeholder instead.
  */
 export function useLoungePhoto(lounge: Lounge): { url: string; credit?: string; link?: string } | null {
   const airport = airportByCode(lounge.airport);
   const own = usePlacePhoto(`${lounge.name} ${airport?.city ?? ''}`);
   const free = lounge.photo ?? (own && !NOT_A_LOUNGE.test(decodeURIComponent(own.url)) ? own : null);
-  const google = useGoogleLoungePhoto(lounge.id ? lounge : null, !!free);
-  return free ?? google;
+  return free;
 }
 
 /** The photo, or a quiet tinted panel with a small lounge chair when there's none. */

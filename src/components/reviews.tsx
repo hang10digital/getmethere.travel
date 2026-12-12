@@ -4,7 +4,7 @@ import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { GoogleDetails, GoogleReview } from '@/lib/google-places';
+import { placeReviews, type GoogleDetails, type GoogleReview } from '@/lib/google-places';
 import { selectUser, useStore } from '@/lib/store';
 
 import { Stars } from './stars';
@@ -17,13 +17,23 @@ import { ErrorText } from './ui';
  */
 
 /**
- * Google's rating and the reviews it picks (up to five), shown live as Google's terms ask: each with its
- * author's name linking to their Google profile, and a link to read the rest on Google Maps.
+ * Google's rating, and on tap the reviews it picks (up to five), shown live as Google's terms ask: each
+ * with its author's name linking to their Google profile, and a link to read the rest on Google Maps.
+ * Reviews are Google's priciest tier, so they load only when someone asks for them.
  */
 export function GoogleReviews({ g, mapsLink, title = 'Reviews' }: { g: GoogleDetails; mapsLink: string; title?: string }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
-  const list = g.reviews.filter((r) => r.text);
+  const [state, setState] = useState<'idle' | 'loading' | 'done'>('idle');
+  const [reviews, setReviews] = useState<GoogleReview[]>([]);
+  const load = () => {
+    setState('loading');
+    void placeReviews(g.id).then((list) => {
+      setReviews(list);
+      setState('done');
+    });
+  };
+  const list = reviews.filter((r) => r.text);
   const shown = open ? list : list.slice(0, 3);
   return (
     <View style={{ gap: Spacing.three }}>
@@ -47,6 +57,18 @@ export function GoogleReviews({ g, mapsLink, title = 'Reviews' }: { g: GoogleDet
         </View>
       ) : null}
       <View style={styles.reviewLinks}>
+        {state !== 'done' ? (
+          <Pressable onPress={load} disabled={state === 'loading'} hitSlop={6} accessibilityRole="button">
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              {state === 'loading' ? 'Loading reviews…' : 'Show Google reviews'}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+        {state === 'done' && !list.length ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            No written reviews to show here.
+          </ThemedText>
+        ) : null}
         {list.length > 3 && !open ? (
           <Pressable onPress={() => setOpen(true)} hitSlop={6}>
             <ThemedText type="smallBold" style={{ color: Accent }}>

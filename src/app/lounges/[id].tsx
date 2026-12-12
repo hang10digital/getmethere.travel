@@ -15,7 +15,7 @@ import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteLoungeTip, loadLoungeReviews, saveLoungeTip } from '@/lib/api';
-import { useGoogleLoungeDetails } from '@/lib/google-lounges';
+import { useGoogleLoungeDetails, useGoogleLoungePhoto } from '@/lib/google-lounges';
 import {
   accessTo,
   airlineName,
@@ -40,11 +40,14 @@ export default function LoungeScreen() {
   const reviews = useStore(selectLoungeReviews(id ?? ''), id ?? '');
   useLoad(() => loadLoungeReviews(lounge ? [lounge.id] : []), id ?? '');
   const airport = lounge ? airportByCode(lounge.airport) : undefined;
-  const photo = useLoungePhoto(lounge ?? { id: '', airport: '', name: '', terminal: '' });
+  const freePhoto = useLoungePhoto(lounge ?? { id: '', airport: '', name: '', terminal: '' });
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
   const stats = useThingStats('lounge', lounge?.id ?? '');
   const google = useGoogleLoungeDetails(lounge ?? null);
+  // Google's photo only when there's no free one (each Google photo shown is billed).
+  const googlePhoto = useGoogleLoungePhoto(google, !!freePhoto);
+  const photo = freePhoto ?? googlePhoto;
 
   if (!lounge || !airport) {
     return (
@@ -74,11 +77,11 @@ export default function LoungeScreen() {
         </Link>
         <AdminEditButton onPress={() => setEditing(true)} />
       </View>
-      {editing ? <LoungeEditor lounge={lounge} autoPhoto={photo?.url} onClose={() => setEditing(false)} /> : null}
+      {editing ? <LoungeEditor lounge={lounge} autoPhoto={freePhoto?.url} onClose={() => setEditing(false)} /> : null}
 
       <View>
         <LoungePhoto lounge={lounge} url={photo?.url} height={320} />
-        <HeartButton thing={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${airport.code} · ${lounge.terminal}`, photoUrl: photo?.url }} />
+        <HeartButton thing={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${airport.code} · ${lounge.terminal}`, photoUrl: freePhoto?.url }} />
       </View>
       {photo?.credit ? (
         <Pressable onPress={() => photo.link && Linking.openURL(photo.link)} disabled={!photo.link} style={{ marginTop: -Spacing.three }}>

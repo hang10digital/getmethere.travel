@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { loadPlacePhotos, savePlacePhoto } from './api';
 import { cityKeyOf, placeKeyOf } from './discover';
 import { geocode, type LatLng } from './geocode';
-import { googlePhotoFor, hasGoogle } from './google-places';
+import { googleFirst, googlePhotoFor } from './google-places';
 import { selectPlacePhoto, useStore } from './store';
 import type { Category } from './types';
 
@@ -285,15 +285,12 @@ function loadOnce() {
 /** A photo an admin picked by hand (anything not from Wikimedia). It always wins. */
 export const isHandPicked = (url: string | undefined) => !!url && !storable(url);
 
-/**
- * Hotels show Google's photo first when the site has a key: it's the hotel's own listing photo, so it
- * matches the hotel, and the hotel's page shows the same one. Only a photo an admin picked by hand beats it.
- */
-export const googleFirst = (category: Category | undefined) => category === 'stay' && hasGoogle;
+export { googleFirst };
 
 /**
- * The photo to show for a place: its own, one an admin picked, then (for hotels) Google's, then its stored
- * one or one found on Wikipedia (and then stored), then Google's for anything else.
+ * The photo to show for a place on a card: its own, one an admin picked, then its stored one or one
+ * found on Wikipedia (and then stored). Cards make no Google calls (each photo would be billed, on every
+ * card of every list); only with HOTELS_GOOGLE_FIRST do hotels ask Google first.
  * Null while looking, or when there's none.
  */
 export function usePlacePhotoFor(p: PhotoSubject | null | undefined): FoundPhoto | null {
@@ -323,9 +320,7 @@ export function usePlacePhotoFor(p: PhotoSubject | null | undefined): FoundPhoto
       if (photo && (p.category === 'stay' || p.category === 'activity')) {
         void savePlacePhoto({ placeKey: key, name: p.title.trim(), category: p.category, subtype: p.subtype, location: town }, photo).catch(() => undefined);
       }
-      // Nothing free: a live Google photo when the site has a key (Google's terms don't allow storing it).
-      const shown = photo ?? (hasGoogle && !google ? await googlePhotoFor(p.title, town).catch(() => null) : null);
-      if (live) setResult({ key, photo: shown });
+      if (live) setResult({ key, photo });
     })();
     return () => {
       live = false;
