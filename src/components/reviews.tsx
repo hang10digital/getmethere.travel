@@ -1,128 +1,85 @@
-import { Image } from 'expo-image';
+import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { GoogleDetails, GoogleReview } from '@/lib/google-places';
+import { formatDay } from '@/lib/dates';
 import { selectUser, useStore } from '@/lib/store';
 
-import { Stars } from './stars';
+import { Avatar } from './avatar';
 import { ThemedText } from './themed-text';
 import { ErrorText } from './ui';
 
 /**
- * Reviews and tips, shared by place and lounge pages. Ratings are Google's (shown live, never stored);
- * travellers here leave short tips instead of stars.
+ * Votes on places and lounges, shared by both pages: each person gives one thumbs up or down, with an
+ * optional comment. A place's rating is the share of thumbs up. Everything here is our own data, stored
+ * in our database, so showing it costs nothing per view (Google's reviews were a paid call every time).
  */
 
-/**
- * Google's rating and the reviews it picks (up to five), shown live as Google's terms ask: each with its
- * author's name linking to their Google profile, and a link to read the rest on Google Maps.
- */
-export function GoogleReviews({ g, mapsLink, title = 'Reviews' }: { g: GoogleDetails; mapsLink: string; title?: string }) {
+export type Vote = { userId: string; vote?: 1 | -1; note?: string; createdAt: string };
+
+/** Fewer votes than this and the share isn't shown yet: 1 of 1 isn't "100%". */
+export const MIN_VOTES = 5;
+
+/** Ups, downs and the share of ups (null below MIN_VOTES). */
+export function tally(votes: Vote[]): { up: number; down: number; total: number; percent: number | null } {
+  const up = votes.filter((v) => v.vote === 1).length;
+  const down = votes.filter((v) => v.vote === -1).length;
+  const total = up + down;
+  return { up, down, total, percent: total >= MIN_VOTES ? Math.round((up / total) * 100) : null };
+}
+
+/** "92% 👍 · 38 votes", "New · 3 votes", or null with no votes. */
+export function voteLine(votes: Vote[]): string | null {
+  const t = tally(votes);
+  if (!t.total) return null;
+  const count = `${t.total} ${t.total === 1 ? 'vote' : 'votes'}`;
+  return t.percent === null ? `New · ${count}` : `${t.percent}% 👍 · ${count}`;
+}
+
+/** The big summary at the top of the comments: the share of thumbs up, or an invitation to vote. */
+export function VoteSummary({ votes, what = 'place' }: { votes: Vote[]; what?: string }) {
   const theme = useTheme();
-  const [open, setOpen] = useState(false);
-  const list = g.reviews.filter((r) => r.text);
-  const shown = open ? list : list.slice(0, 3);
+  const t = tally(votes);
+  if (!t.total) {
+    return (
+      <ThemedText themeColor="textSecondary">No votes yet. Been here? Be the first to say if you&apos;d recommend this {what}.</ThemedText>
+    );
+  }
   return (
-    <View style={{ gap: Spacing.three }}>
-      <ThemedText type="subtitle" style={styles.sectionTitle}>
-        {title}
-      </ThemedText>
-      <View style={styles.googleHead}>
-        <ThemedText style={styles.bigRating}>{g.rating!.toFixed(1)}</ThemedText>
-        <View style={{ gap: 2 }}>
-          <Stars value={Math.floor(g.rating! + 0.25)} size={16} />
-          <ThemedText type="small" themeColor="textSecondary">
-            {g.ratingCount ? `${g.ratingCount.toLocaleString()} reviews on Google` : 'On Google'}
-          </ThemedText>
+    <View style={styles.summary}>
+      <ThemedText style={styles.big}>{t.percent === null ? 'New' : `${t.percent}%`}</ThemedText>
+      <View style={{ gap: 4, flex: 1 }}>
+        <View style={[styles.bar, { backgroundColor: theme.backgroundSelected }]}>
+          <View style={[styles.barUp, { width: `${Math.round((t.up / t.total) * 100)}%` }]} />
         </View>
-      </View>
-      {shown.length ? (
-        <View style={styles.reviewGrid}>
-          {shown.map((r, i) => (
-            <GoogleReviewCard key={`${r.author}-${i}`} review={r} border={theme.backgroundSelected} />
-          ))}
-        </View>
-      ) : null}
-      <View style={styles.reviewLinks}>
-        {list.length > 3 && !open ? (
-          <Pressable onPress={() => setOpen(true)} hitSlop={6}>
-            <ThemedText type="smallBold" style={{ color: Accent }}>
-              Show {list.length - 3} more
-            </ThemedText>
-          </Pressable>
-        ) : null}
-        <Pressable onPress={() => Linking.openURL(mapsLink)} hitSlop={6}>
-          <ThemedText type="smallBold" style={{ color: Accent }}>
-            Read all reviews on Google ↗
-          </ThemedText>
-        </Pressable>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t.percent === null
+            ? `${t.up} 👍 · ${t.down} 👎 so far. A percentage shows from ${MIN_VOTES} votes.`
+            : `of ${t.total} travellers recommend it · ${t.up} 👍 · ${t.down} 👎`}
+        </ThemedText>
       </View>
     </View>
   );
 }
 
-function GoogleReviewCard({ review, border }: { review: GoogleReview; border: string }) {
-  const [more, setMore] = useState(false);
-  const long = review.text.length > 280;
-  const author = (
-    <ThemedText type="smallBold" style={review.authorLink ? { color: Accent } : undefined}>
-      {review.author}
-    </ThemedText>
-  );
-  return (
-    <View style={[styles.reviewCard, { borderColor: border }]}>
-      <View style={styles.reviewTop}>
-        {review.authorPhoto ? <Image source={{ uri: review.authorPhoto }} style={styles.reviewPhoto} /> : null}
-        <View style={{ flex: 1, gap: 1 }}>
-          {review.authorLink ? (
-            <Pressable onPress={() => Linking.openURL(review.authorLink!)} accessibilityRole="link">
-              {author}
-            </Pressable>
-          ) : (
-            author
-          )}
-          <View style={styles.reviewMeta}>
-            <Stars value={review.rating} size={12} />
-            {review.when ? (
-              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-                {review.when}
-              </ThemedText>
-            ) : null}
-          </View>
-        </View>
-      </View>
-      <ThemedText type="small" numberOfLines={more ? undefined : 6}>
-        {review.text}
-      </ThemedText>
-      {long && !more ? (
-        <Pressable onPress={() => setMore(true)} hitSlop={6}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Read more
-          </ThemedText>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-/** Your tip on a place or lounge: write one short note, or see yours with Edit and Remove. */
-export function TipBox({
+/** Your vote: 👍 or 👎 and an optional comment. Shows your saved vote with Change and Remove. */
+export function VoteBox({
   mine,
-  placeholder,
+  what = 'place',
   onSave,
   onRemove,
 }: {
-  mine?: string;
-  placeholder: string;
-  onSave: (text: string) => Promise<void>;
+  mine?: Vote;
+  what?: string;
+  onSave: (vote: 1 | -1, note: string) => Promise<void>;
   onRemove: () => Promise<void>;
 }) {
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(mine ?? '');
+  const [vote, setVote] = useState<1 | -1 | undefined>(mine?.vote);
+  const [note, setNote] = useState(mine?.note ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (job: () => Promise<void>) => {
@@ -137,15 +94,22 @@ export function TipBox({
       setBusy(false);
     }
   };
+
   if (mine && !editing) {
     return (
-      <View style={styles.tipBar}>
+      <View style={styles.row}>
         <ThemedText type="small" themeColor="textSecondary">
-          Your tip is below.
+          {mine.vote === 1 ? 'You recommend it 👍' : mine.vote === -1 ? "You don't recommend it 👎" : 'Your comment is below.'}
         </ThemedText>
-        <Pressable onPress={() => setEditing(true)} hitSlop={8}>
+        <Pressable
+          onPress={() => {
+            setVote(mine.vote);
+            setNote(mine.note ?? '');
+            setEditing(true);
+          }}
+          hitSlop={8}>
           <ThemedText type="small" style={{ color: Accent }}>
-            Edit
+            Change
           </ThemedText>
         </Pressable>
         <Pressable onPress={() => run(onRemove)} hitSlop={8} disabled={busy}>
@@ -157,31 +121,42 @@ export function TipBox({
       </View>
     );
   }
+
+  const thumb = (v: 1 | -1) => (
+    <Pressable
+      onPress={() => setVote(v)}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: vote === v }}
+      accessibilityLabel={v === 1 ? 'Thumbs up' : 'Thumbs down'}
+      style={[styles.thumb, { borderColor: vote === v ? Accent : theme.backgroundSelected, backgroundColor: vote === v ? `${Accent}1A` : theme.background }]}>
+      <ThemedText style={{ fontSize: 22 }}>{v === 1 ? '👍' : '👎'}</ThemedText>
+      <ThemedText type="smallBold">{v === 1 ? 'Recommend' : "Don't recommend"}</ThemedText>
+    </Pressable>
+  );
+
   return (
     <View style={{ gap: Spacing.two }}>
+      <ThemedText type="smallBold">Been here? Would you recommend this {what}?</ThemedText>
+      <View style={styles.row}>
+        {thumb(1)}
+        {thumb(-1)}
+      </View>
       <TextInput
-        value={text}
-        onChangeText={setText}
-        maxLength={280}
+        value={note}
+        onChangeText={setNote}
+        maxLength={1000}
         multiline
-        placeholder={placeholder}
+        placeholder="Add a comment (optional): what was good, what to know before you go"
         placeholderTextColor={theme.textSecondary}
-        style={[
-          styles.tipInput,
-          {
-            color: theme.text,
-            borderColor: theme.backgroundSelected,
-            backgroundColor: theme.background,
-          },
-        ]}
+        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
       />
-      <View style={styles.tipBar}>
+      <View style={styles.row}>
         <Pressable
-          onPress={() => run(() => onSave(text))}
-          disabled={busy || !text.trim()}
-          style={({ pressed }) => [styles.tipButton, (busy || !text.trim()) && { opacity: 0.5 }, pressed && { opacity: 0.85 }]}>
+          onPress={() => (vote ? run(() => onSave(vote, note)) : setError('Choose 👍 or 👎 first.'))}
+          disabled={busy}
+          style={({ pressed }) => [styles.button, (busy || !vote) && { opacity: 0.5 }, pressed && { opacity: 0.85 }]}>
           <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
-            {busy ? 'Saving…' : mine ? 'Save tip' : 'Add tip'}
+            {busy ? 'Saving…' : mine ? 'Save' : 'Post'}
           </ThemedText>
         </Pressable>
         {mine ? (
@@ -192,7 +167,7 @@ export function TipBox({
           </Pressable>
         ) : null}
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-          {text.length > 200 ? `${280 - text.length} left` : ''}
+          {note.length > 800 ? `${1000 - note.length} left` : ''}
         </ThemedText>
       </View>
       <ErrorText message={error} />
@@ -200,60 +175,55 @@ export function TipBox({
   );
 }
 
-export function TipRow({ tip }: { tip: { text: string; userId: string } }) {
-  const theme = useTheme();
-  const user = useStore(selectUser(tip.userId), tip.userId);
+/** One comment: who, their 👍 or 👎, when, and what they said. */
+export function CommentRow({ item }: { item: Vote }) {
+  const author = useStore(selectUser(item.userId), item.userId);
+  const [more, setMore] = useState(false);
+  const name = author?.name ?? 'A traveller';
+  const long = (item.note?.length ?? 0) > 360;
   return (
-    <View style={[styles.tip, { borderLeftColor: theme.backgroundSelected }]}>
-      <ThemedText>“{tip.text}”</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {user ? user.name.split(' ')[0] : 'A traveller'}
-      </ThemedText>
+    <View style={styles.comment}>
+      <Link href={`/people/${item.userId}`} asChild>
+        <Pressable>
+          <Avatar user={{ id: item.userId, name, avatarUrl: author?.avatarUrl }} size={36} />
+        </Pressable>
+      </Link>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={styles.row}>
+          <ThemedText type="smallBold">{name}</ThemedText>
+          {item.vote ? <ThemedText type="small">{item.vote === 1 ? '👍 Recommends' : "👎 Doesn't recommend"}</ThemedText> : null}
+          <ThemedText type="small" themeColor="textSecondary">
+            {formatDay(item.createdAt.slice(0, 10))}
+          </ThemedText>
+        </View>
+        {item.note ? (
+          <ThemedText type="small" numberOfLines={more ? undefined : 6}>
+            {item.note}
+          </ThemedText>
+        ) : null}
+        {long && !more ? (
+          <Pressable onPress={() => setMore(true)} hitSlop={6}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Read more
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
 
+/** Votes with a comment first (newest first), then nothing else: a bare vote only counts in the summary. */
+export const commentsOf = (votes: Vote[]) => votes.filter((v) => v.note?.trim()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 24, lineHeight: 30 },
-  googleHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    marginTop: -Spacing.one,
-  },
-  bigRating: { fontSize: 40, lineHeight: 44, fontWeight: '700' },
-  reviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  reviewCard: {
-    flexGrow: 1,
-    flexBasis: 300,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
-  reviewTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  reviewPhoto: { width: 32, height: 32, borderRadius: 16 },
-  reviewMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  reviewLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four },
-  tipInput: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: Spacing.two + 2,
-    minHeight: 64,
-    fontSize: 15,
-    textAlignVertical: 'top',
-  },
-  tipBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.three,
-  },
-  tipButton: {
-    backgroundColor: Accent,
-    borderRadius: 999,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.four,
-  },
-  tip: { borderLeftWidth: 3, paddingLeft: Spacing.three, gap: 2 },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  big: { fontSize: 40, lineHeight: 44, fontWeight: '700' },
+  bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  barUp: { height: 8, borderRadius: 4, backgroundColor: Accent },
+  row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
+  thumb: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1.5, borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
+  input: { borderWidth: 1, borderRadius: 12, padding: Spacing.two + 2, minHeight: 72, fontSize: 15, textAlignVertical: 'top' },
+  button: { backgroundColor: Accent, borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.four },
+  comment: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start', paddingVertical: Spacing.one },
 });

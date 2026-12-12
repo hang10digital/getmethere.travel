@@ -4,15 +4,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
 import { AreaCard, ExperienceCard, KindTabs, TicketCard } from '@/components/ideas-ui';
-import { FilterBar, FilterRow, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { placeHeart } from '@/components/place-card';
 import { areaHref } from '@/components/area-ui';
 import { areaNamed, useCityAreas, type CityArea } from '@/lib/areas';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { type City, placeKeyOf, placeMatches, type Experience, type IdeaArea, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
-import { CUISINES, cuisinesOf, GROUPS, kindLine, KINDS, KINDS_OF_INTEREST, kindNamed, kindOf, type KindGroup } from '@/lib/thing-kinds';
+import { CUISINES, cuisinesOf, kindLine, KINDS, KINDS_OF_INTEREST, kindNamed, kindOf, type KindGroup } from '@/lib/thing-kinds';
 import { audioToursUrl, openPartner, ticketsUrl } from '@/lib/affiliate';
 import { placeTickets, ticketRank } from '@/lib/place-booking';
 import { KIND_LABEL, moreTickets } from '@/lib/ticket-catalog';
@@ -50,22 +50,25 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: 'time', label: 'Time of day' },
   { value: 'az', label: 'A to Z' },
 ];
-type View_ = 'places' | 'experiences' | 'ideas';
-const VIEWS: View_[] = ['places', 'experiences', 'ideas'];
+type View_ = KindGroup | 'experiences' | 'ideas';
+const VIEWS: View_[] = ['do', 'eat', 'experiences', 'ideas'];
 
 const TIME_ORDER: Record<string, number> = { morning: 0, afternoon: 1, evening: 2, 'full day': 3 };
 
 /**
- * Every thing to do in a city, in three kinds (src/lib/plan-kind.ts): real places (one listing each, in a
- * photo grid with filters), bookable experiences (however travellers wrote them, with partners' offers),
- * and loose ideas by part of town, pointing at the places travellers picked there.
+ * Every thing to do in a city, in four tabs (src/lib/plan-kind.ts):
+ * - See & do and Eat & drink: real places, somewhere you can show up at yourself (museums, the zoo,
+ *   beaches, restaurants), one listing each, in a photo grid with filters. Tickets are a button on a place.
+ * - Experiences: what you book with an operator at a set time (tours, cruises, lessons), however
+ *   travellers wrote them, with the operators and partners' offers.
+ * - Ideas: loose plans by part of town, pointing at the places travellers picked there.
  */
 export default function ThingsToDoScreen() {
   const params = useLocalSearchParams<Record<string, string | undefined>>();
-  const [view, setView] = useState<View_>(VIEWS.includes(params.view as View_) ? (params.view as View_) : 'places');
+  // Old links: ?view=places (with ?group=eat for food) is now the See & do or Eat & drink tab.
+  const [view, setView] = useState<View_>(VIEWS.includes(params.view as View_) ? (params.view as View_) : params.group === 'eat' ? 'eat' : 'do');
   const { city, loading, error } = useCity();
   const [query, setQuery] = useState(params.q ?? '');
-  const [group, setGroup] = useState<KindGroup | undefined>(params.group === 'eat' || params.group === 'do' ? params.group : undefined);
   // Old links said ?interest=Food%20%26%20drink: read those as kinds.
   const [kind, setKind] = useState<string[]>([...list(params.kind), ...list(params.interest).flatMap((i) => KINDS_OF_INTEREST[i] ?? [])]);
   const [cuisine, setCuisine] = useState<string[]>(list(params.cuisine));
@@ -77,15 +80,17 @@ export default function ThingsToDoScreen() {
   const [quick, setQuick] = useState<Quick[]>(list(params.pick) as Quick[]);
   const [extras, setExtras] = useState<string[]>(list(params.more));
   const [sort, setSort] = useState<Sort>(SORTS.some((x) => x.value === params.sort) ? (params.sort as Sort) : 'picked');
+  const [panel, setPanel] = useState(false);
+  const group: KindGroup = view === 'eat' ? 'eat' : 'do';
 
   // Keep the filters in the link, so a filtered list can be shared or come back to.
   useEffect(() => {
     const t = setTimeout(() => {
       router.setParams({
-        view: view === 'places' ? undefined : view,
+        view: view === 'do' ? undefined : view,
         q: query || undefined,
         interest: undefined,
-        group,
+        group: undefined,
         kind: join(kind),
         cuisine: join(cuisine),
         time: join(time),
@@ -99,20 +104,23 @@ export default function ThingsToDoScreen() {
       });
     }, 300);
     return () => clearTimeout(t);
-  }, [view, query, group, kind, cuisine, time, cost, area, who, when, quick, extras, sort]);
+  }, [view, query, kind, cuisine, time, cost, area, who, when, quick, extras, sort]);
 
-  const all = useMemo(() => city?.places ?? [], [city]);
+  // Operators (Flagship Cruises, a surf school) are listed under Experiences instead.
+  const everywhere = useMemo(() => (city?.places ?? []).filter((p) => !p.operator), [city]);
   const cityAreas = useCityAreas(city);
-  const facts = usePlaceFacts(all, city?.key ?? '', city?.name ?? '', cityAreas);
+  const facts = usePlaceFacts(everywhere, city?.key ?? '', city?.name ?? '', cityAreas);
 
-  const kinds = useMemo(() => new Map(all.map((p) => [p.key, kindOf(p)])), [all]);
-  const cuisines = useMemo(() => new Map(all.map((p) => [p.key, cuisinesOf(p)])), [all]);
+  const kinds = useMemo(() => new Map(everywhere.map((p) => [p.key, kindOf(p)])), [everywhere]);
+  const cuisines = useMemo(() => new Map(everywhere.map((p) => [p.key, cuisinesOf(p)])), [everywhere]);
+  const eatCount = everywhere.filter((p) => kinds.get(p.key)!.group === 'eat').length;
+  const doCount = everywhere.length - eatCount;
+  const all = useMemo(() => everywhere.filter((p) => kinds.get(p.key)!.group === group), [everywhere, kinds, group]);
   const places = all
     .filter((p) => {
       const f = facts.get(p.key)!;
       return (
         placeMatches(p, query) &&
-        (!group || kinds.get(p.key)!.group === group) &&
         (!kind.length || kind.includes(kinds.get(p.key)!.value)) &&
         (!cuisine.length || cuisine.some((c) => cuisines.get(p.key)!.includes(c))) &&
         (!time.length || (p.timeOfDay && time.includes(p.timeOfDay))) &&
@@ -127,7 +135,7 @@ export default function ThingsToDoScreen() {
       );
     })
     .sort(sorter(sort, facts));
-  const filterKey = `${query}|${group}|${kind}|${cuisine}|${time}|${cost}|${area}|${who}|${when}|${quick}|${extras}|${sort}`;
+  const filterKey = `${query}|${view}|${kind}|${cuisine}|${time}|${cost}|${area}|${who}|${when}|${quick}|${extras}|${sort}`;
   const { page, more, shown, total } = usePaging(places, filterKey, 24);
 
   if (!city) {
@@ -148,16 +156,21 @@ export default function ThingsToDoScreen() {
     .filter((a) => a.ideas.length);
   const ideaCount = city.ideas.reduce((n, a) => n + a.ideas.length, 0);
   // Real Tiqets products no trip has yet: booked as experiences of their own.
+  // Entry tickets are for somewhere you go, so they sit under See & do; tours, cruises and passes are experiences.
   const bookable = moreTickets(city.key);
-  const tickets = bookable.filter((p) => !words.length || hit(`${p.title} ${p.provider} ${KIND_LABEL[p.kind]}`));
-  const expCount = city.experiences.length + bookable.length;
+  const found = (p: (typeof bookable)[number]) => !words.length || hit(`${p.title} ${p.provider} ${KIND_LABEL[p.kind]}`);
+  const tickets = bookable.filter((p) => p.kind !== 'entry' && found(p));
+  const entries = bookable.filter((p) => p.kind === 'entry' && found(p));
+  const expCount = city.experiences.length + bookable.filter((p) => p.kind !== 'entry').length;
+  const placeCount = everywhere.length;
   const note = [
-    `${all.length} ${all.length === 1 ? 'place' : 'places'}`,
+    `${placeCount} ${placeCount === 1 ? 'place' : 'places'}`,
     expCount ? `${expCount} ${expCount === 1 ? 'experience' : 'experiences'}` : '',
     ideaCount ? `${ideaCount} loose ${ideaCount === 1 ? 'idea' : 'ideas'}` : '',
   ].filter(Boolean);
   const tabs = [
-    { value: 'places' as const, label: 'Places', count: all.length },
+    { value: 'do' as const, label: 'See & do', count: doCount },
+    ...(eatCount ? [{ value: 'eat' as const, label: 'Eat & drink', count: eatCount }] : []),
     ...(expCount ? [{ value: 'experiences' as const, label: 'Experiences', count: expCount }] : []),
     ...(ideaCount ? [{ value: 'ideas' as const, label: 'Ideas', count: ideaCount }] : []),
   ];
@@ -165,16 +178,17 @@ export default function ThingsToDoScreen() {
   // Only offer what would find something here, with how many each would find.
   const count = (test: (p: Place, f: Facts) => boolean) => all.filter((p) => test(p, facts.get(p.key)!)).length;
   const hint = (n: number) => `${n} ${n === 1 ? 'place' : 'places'}`;
-  const inGroup = (p: Place) => !group || kinds.get(p.key)!.group === group;
   const kindCounts = new Map<string, number>();
-  for (const p of all) if (inGroup(p)) kindCounts.set(kinds.get(p.key)!.value, (kindCounts.get(kinds.get(p.key)!.value) ?? 0) + 1);
+  for (const p of all) kindCounts.set(kinds.get(p.key)!.value, (kindCounts.get(kinds.get(p.key)!.value) ?? 0) + 1);
   const kindOptions = KINDS.filter((k) => kindCounts.has(k.value)).sort((a, b) => kindCounts.get(b.value)! - kindCounts.get(a.value)!);
-  const groupCounts = GROUPS.map((g) => ({ ...g, n: all.filter((p) => kinds.get(p.key)!.group === g.value).length })).filter((g) => g.n);
   const cuisineOptions = group === 'do' ? [] : CUISINES.map((c) => ({ ...c, n: all.filter((p) => cuisines.get(p.key)!.includes(c.value)).length })).filter((c) => c.n);
-  const pickGroup = (g: KindGroup | undefined) => {
-    setGroup(g);
-    setKind((ks) => (g ? ks.filter((k) => kindNamed(k)?.group === g) : ks));
-    if (g === 'do') setCuisine([]);
+  // Switching between See & do and Eat & drink keeps the filters that still make sense.
+  const pickView = (v: View_) => {
+    setView(v);
+    if (v === 'do' || v === 'eat') {
+      setKind((ks) => ks.filter((k) => kindNamed(k)?.group === v));
+      if (v === 'do') setCuisine([]);
+    }
   };
   const times = TIMES.filter((t) => all.some((p) => p.timeOfDay === t.value));
   const costs = COST_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.cost?.band === o.value) })).filter((o) => o.n);
@@ -184,10 +198,9 @@ export default function ThingsToDoScreen() {
   const parties = PARTY_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.parties.has(o.value)) })).filter((o) => o.n);
   const seasons = SEASON_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.seasons.has(o.value)) })).filter((o) => o.n);
   const quicks = QUICK_OPTIONS.filter((o) => quick.includes(o.value) || count((p, f) => quickMatch(o.value, p, f)) > 0);
-  const filtered = !!(query || group || kind.length || cuisine.length || time.length || cost.length || area.length || who.length || when.length || quick.length || extras.length);
+  const filtered = !!(query || kind.length || cuisine.length || time.length || cost.length || area.length || who.length || when.length || quick.length || extras.length);
   const clear = () => {
     setQuery('');
-    setGroup(undefined);
     setKind([]);
     setCuisine([]);
     setTime([]);
@@ -198,7 +211,9 @@ export default function ThingsToDoScreen() {
     setQuick([]);
     setExtras([]);
   };
-  const toggleQuick = (q: Quick) => setQuick((qs) => (qs.includes(q) ? qs.filter((x) => x !== q) : [...qs, q]));
+  const inPanel = quick.length + who.length + when.length + time.length + extras.length;
+  const toggle = <V,>(set: (f: (vs: V[]) => V[]) => void, v: V) => set((vs) => (vs.includes(v) ? vs.filter((x) => x !== v) : [...vs, v]));
+  const noun: [string, string] = group === 'eat' ? ['place to eat or drink', 'places to eat or drink'] : ['place', 'places'];
 
   return (
     <Screen>
@@ -206,12 +221,12 @@ export default function ThingsToDoScreen() {
 
       <PartnerStrip city={city.name} country={city.country} />
 
-      {tabs.length > 1 && <KindTabs tabs={tabs} active={view} onChange={setView} />}
+      {tabs.length > 1 && <KindTabs tabs={tabs} active={view} onChange={pickView} />}
 
       {view === 'experiences' ? (
         <>
           <SearchBox value={query} onChange={setQuery} placeholder="Search experiences" />
-          <ThemedText themeColor="textSecondary">Things you can book, grouped however travellers wrote them, with where they did them.</ThemedText>
+          <ThemedText themeColor="textSecondary">Tours, cruises, lessons and classes you book with someone who runs them, with who travellers booked and where they went.</ThemedText>
           {city.experiences.length > 0 && (!tickets.length || experiences.length > 0) ? (
             <ExperienceList list={experiences} city={city} onClear={() => setQuery('')} />
           ) : null}
@@ -220,8 +235,8 @@ export default function ThingsToDoScreen() {
               <ThemedText type="subtitle" style={{ fontSize: 22 }}>
                 More to book in {city.name}
               </ThemedText>
-              <ThemedText themeColor="textSecondary">Tours, cruises and tickets on Tiqets that aren&apos;t in travellers&apos; trips yet.</ThemedText>
-              <Grid minWidth={220} max={4} rowGap={Spacing.three}>
+              <ThemedText themeColor="textSecondary">Tours, cruises and passes on Tiqets that aren&apos;t in travellers&apos; trips yet.</ThemedText>
+              <Grid minWidth={260} max={3} rowGap={Spacing.three}>
                 {tickets.map((p) => (
                   <TicketCard key={p.id} product={p} city={city} />
                 ))}
@@ -239,44 +254,10 @@ export default function ThingsToDoScreen() {
       ) : (
       <>
       <View style={{ gap: Spacing.three, zIndex: 5 }}>
-        <SearchBox value={query} onChange={setQuery} placeholder="Search names and tips" />
-        {groupCounts.length > 1 ? (
-          <View style={{ gap: Spacing.two }}>
-            <FilterRow>
-              <Pill label="Everything" selected={!group} onPress={() => pickGroup(undefined)} />
-              {groupCounts.map((g) => (
-                <Pill key={g.value} label={`${g.label} · ${g.n}`} selected={group === g.value} onPress={() => pickGroup(group === g.value ? undefined : g.value)} />
-              ))}
-            </FilterRow>
-            {group && kindOptions.length > 1 ? (
-              <View style={kindStyles.wrap}>
-                {kindOptions.map((k) => (
-                  <Pill
-                    key={k.value}
-                    label={`${k.label} ${kindCounts.get(k.value)}`}
-                    selected={kind.includes(k.value)}
-                    onPress={() => setKind((ks) => (ks.includes(k.value) ? ks.filter((x) => x !== k.value) : [...ks, k.value]))}
-                  />
-                ))}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-        {quicks.length ? (
-          <FilterRow>
-            {quicks.map((o) => (
-              <Pill key={o.value} label={o.label} selected={quick.includes(o.value)} onPress={() => toggleQuick(o.value)} />
-            ))}
-          </FilterRow>
-        ) : null}
-        <FilterBar count={places.length} noun={['place', 'places']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
-          {!group ? (
-            <MultiSelect
-              label="Type"
-              values={kind}
-              options={kindOptions.map((k) => ({ value: k.value, label: k.label, hint: `${GROUPS.find((g) => g.value === k.group)!.label} · ${hint(kindCounts.get(k.value)!)}` }))}
-              onChange={setKind}
-            />
+        <SearchBox value={query} onChange={setQuery} placeholder={group === 'eat' ? 'Search restaurants, bars and tips' : 'Search names and tips'} />
+        <FilterBar count={places.length} noun={noun} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+          {kindOptions.length > 1 ? (
+            <MultiSelect label="Kind" values={kind} options={kindOptions.map((k) => ({ value: k.value, label: k.label, hint: hint(kindCounts.get(k.value)!) }))} onChange={setKind} />
           ) : null}
           {cuisineOptions.length ? (
             <MultiSelect label="Cuisine" values={cuisine} options={cuisineOptions.map((c) => ({ value: c.value, label: c.label, hint: hint(c.n) }))} onChange={setCuisine} />
@@ -292,24 +273,30 @@ export default function ThingsToDoScreen() {
           {areaOptions.length > 1 ? (
             <MultiSelect label="Area" values={area} options={areaOptions.map(([a, n]) => ({ value: a, label: a, hint: hint(n) }))} onChange={setArea} />
           ) : null}
-          {parties.length ? (
-            <MultiSelect label="Who goes" values={who} options={parties.map((o) => ({ value: o.value, label: o.label, hint: hint(o.n) }))} onChange={setWho} />
-          ) : null}
-          {seasons.length > 1 ? (
-            <MultiSelect label="When" values={when} options={seasons.map((o) => ({ value: o.value, label: o.label, hint: `Travellers went · ${hint(o.n)}` }))} onChange={setWhen} />
-          ) : null}
-          <MultiSelect label="Time of day" values={time} options={times} onChange={setTime} />
-          <MultiSelect
-            label="More"
-            values={extras}
-            options={[
-              { value: 'popular', label: 'In more than one trip' },
-              { value: 'tips', label: 'Has travellers’ tips' },
-              { value: 'tickets', label: 'Tickets you can book' },
-            ]}
-            onChange={setExtras}
-          />
+          <MoreButton count={inPanel} open={panel} onPress={() => setPanel((o) => !o)} />
         </FilterBar>
+        {panel ? (
+          <FilterPanel
+            onDone={() => setPanel(false)}
+            sections={[
+              { title: 'Quick picks', options: quicks.map((o) => ({ label: o.label, on: quick.includes(o.value), toggle: () => toggle(setQuick, o.value) })) },
+              { title: 'Who goes', options: parties.map((o) => ({ label: o.label, on: who.includes(o.value), toggle: () => toggle(setWho, o.value) })) },
+              {
+                title: 'When travellers went',
+                options: seasons.length > 1 ? seasons.map((o) => ({ label: o.label, on: when.includes(o.value), toggle: () => toggle(setWhen, o.value) })) : [],
+              },
+              { title: 'Time of day', options: times.map((o) => ({ label: o.label, on: time.includes(o.value), toggle: () => toggle(setTime, o.value) })) },
+              {
+                title: 'Also',
+                options: [
+                  { value: 'popular', label: 'In more than one trip' },
+                  { value: 'tips', label: 'Has travellers’ tips' },
+                  { value: 'tickets', label: 'Tickets you can book' },
+                ].map((o) => ({ label: o.label, on: extras.includes(o.value), toggle: () => toggle(setExtras, o.value) })),
+              },
+            ]}
+          />
+        ) : null}
         {cost.length || sort === 'cheap' ? (
           <ThemedText type="small" themeColor="textSecondary">
             Costs are per person: what travellers paid, or a guess from the kind of place where nobody has said yet.
@@ -328,7 +315,7 @@ export default function ThingsToDoScreen() {
         </View>
       ) : (
         <>
-          <Grid minWidth={220} max={4} rowGap={Spacing.four}>
+          <Grid minWidth={260} max={3} rowGap={Spacing.four}>
             {page.map((p) => {
               const t = ticketsOf(p);
               return (
@@ -338,6 +325,7 @@ export default function ThingsToDoScreen() {
                   kicker={kindLine(p)}
                   book={t ? { label: t.label, url: t.url, source: 'city' } : undefined}
                   cost={costLabel(facts.get(p.key)?.cost) || undefined}
+                  photoHeight={220}
                 />
               );
             })}
@@ -345,11 +333,80 @@ export default function ThingsToDoScreen() {
           <ShowMore shown={shown} total={total} noun="places" onPress={more} />
         </>
       )}
+      {group === 'do' && entries.length > 0 && (
+        <View style={{ gap: Spacing.three, marginTop: Spacing.three }}>
+          <ThemedText type="subtitle" style={{ fontSize: 22 }}>
+            More to see in {city.name}
+          </ThemedText>
+          <ThemedText themeColor="textSecondary">Sights with tickets on Tiqets that aren&apos;t in travellers&apos; trips yet.</ThemedText>
+          <Grid minWidth={260} max={3} rowGap={Spacing.three}>
+            {entries.map((p) => (
+              <TicketCard key={p.id} product={p} city={city} />
+            ))}
+          </Grid>
+        </View>
+      )}
       </>
       )}
     </Screen>
   );
 }
+
+/** "Filters · 3": opens the panel with the rest of the filters, so the bar stays one row. */
+function MoreButton({ count, open, onPress }: { count: number; open: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  const active = count > 0;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      style={[
+        panelStyles.button,
+        { borderColor: active ? Accent : open ? theme.textSecondary : theme.backgroundSelected, backgroundColor: active ? AccentTint : theme.background },
+      ]}>
+      <ThemedText type="small" style={active ? { color: Accent, fontWeight: '600' } : undefined}>
+        {active ? `More filters · ${count}` : 'More filters'}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 10 }}>
+        {open ? '▲' : '▼'}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+type PanelSection = { title: string; options: { label: string; on: boolean; toggle: () => void }[] };
+
+/** The rest of the filters, as chips in a few labelled rows. Sections with nothing to pick are left out. */
+function FilterPanel({ sections, onDone }: { sections: PanelSection[]; onDone: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[panelStyles.panel, { borderColor: theme.backgroundSelected }]}>
+      {sections
+        .filter((s) => s.options.length)
+        .map((s) => (
+          <View key={s.title} style={{ gap: Spacing.two }}>
+            <ThemedText type="smallBold">{s.title}</ThemedText>
+            <View style={kindStyles.wrap}>
+              {s.options.map((o) => (
+                <Pill key={o.label} label={o.label} selected={o.on} onPress={o.toggle} />
+              ))}
+            </View>
+          </View>
+        ))}
+      <Pressable onPress={onDone} hitSlop={8} style={{ alignSelf: 'flex-start' }}>
+        <ThemedText type="smallBold" style={{ color: Accent }}>
+          Done
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
+const panelStyles = StyleSheet.create({
+  button: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 7 },
+  panel: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.three },
+});
 
 /** A thing to do's tickets link, with any admin fix applied. */
 const ticketsOf = (p: Place) => placeTickets({ placeKey: placeKeyOf(p.title, p.location) });

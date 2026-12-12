@@ -9,7 +9,8 @@
 import { dayTitle } from './day-title';
 import { daysBetween } from './dates';
 import { itemTime } from './item-types';
-import { experienceOf, planKind } from './plan-kind';
+import { experienceOf, operatorOf, planKind } from './plan-kind';
+import { ticketForPlace } from './ticket-catalog';
 import { placeInfo } from './places';
 import { isListedPlace } from './travel-place';
 import type { Category, ItineraryItem, Trip } from './types';
@@ -50,6 +51,11 @@ export type Place = {
   doing?: string[];
   /** The part of town, when a plan said ("Modern Times in North Park" → "North Park"). */
   area?: string;
+  /**
+   * Set when it's an operator rather than somewhere you go (Flagship Cruises, a surf school): the
+   * experience it's listed under. Things to do shows these under Experiences (plan-kind.ts operatorOf).
+   */
+  operator?: string;
 };
 
 /**
@@ -421,6 +427,10 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
         ...(d.areas ? { area: mostCommon(d.areas) } : {}),
       }),
     );
+    for (const p of places) {
+      const op = operatorOf(p.title, p.doing, ticketForPlace(`${cityKeyOf(p.location) ?? key}/${p.key}`)?.kind);
+      if (op) p.operator = op;
+    }
     places.sort((a, b) => b.trips.length - a.trips.length || byLikes(a.trips[0], b.trips[0]) || a.title.localeCompare(b.title));
     const name = mostCommon(c.names) ?? key;
     const info = placeInfo(name);
@@ -574,9 +584,11 @@ function groupIdeas(
     return exps.get(k) ?? exps.set(k, { key: k, name, ideas: [], places: [], trips: [] }).get(k)!;
   };
   for (const i of ideas) if (i.experience) exp(i.experience).ideas.push(i);
-  // Places people did an experience at ("Surf lesson at La Jolla Shores") are where to do it.
+  // Places people did an experience at ("Surf lesson at La Jolla Shores") are where to do it, and an
+  // operator (Flagship Cruises) is who to book it with.
   for (const p of places) {
     const kinds = new Set((p.doing ?? []).map((d) => experienceOf(d)).filter((x): x is string => !!x));
+    if (p.operator) kinds.add(p.operator);
     for (const k of kinds) exp(k).places.push(p);
   }
   for (const e of exps.values()) {

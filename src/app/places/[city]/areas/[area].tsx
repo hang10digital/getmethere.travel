@@ -78,7 +78,7 @@ export default function AreaScreen() {
       </ThemedText>
 
       <View>
-        <AreaPhoto area={area} cityName={city.name} height={300} />
+        <AreaPhoto area={area} cityName={city.name} height={300} credit />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>Neighbourhood in {city.name}</ThemedText>
           <ThemedText style={styles.heroTitle}>{area.name}</ThemedText>

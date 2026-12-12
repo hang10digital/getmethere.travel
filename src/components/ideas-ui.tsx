@@ -1,5 +1,5 @@
 import { Link, type Href } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -18,7 +18,9 @@ const trips = (n: number) => `${n} ${n === 1 ? 'trip' : 'trips'}`;
 export function KindTabs<K extends string>({ tabs, active, onChange }: { tabs: { value: K; label: string; count: number }[]; active: K; onChange: (k: K) => void }) {
   const theme = useTheme();
   return (
-    <View style={[styles.tabs, { borderColor: theme.backgroundSelected }]} accessibilityRole="tablist">
+    // Scrolls sideways on a phone when the tabs don't fit.
+    <View style={[styles.tabsLine, { borderColor: theme.backgroundSelected }]}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
       {tabs.map((t) => {
         const on = t.value === active;
         return (
@@ -34,6 +36,7 @@ export function KindTabs<K extends string>({ tabs, active, onChange }: { tabs: {
           </Pressable>
         );
       })}
+      </ScrollView>
     </View>
   );
 }
@@ -222,7 +225,8 @@ export function TicketCard({ product, city }: { product: TicketProduct; city: Ci
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: 1 },
+  tabsLine: { borderBottomWidth: 1 },
+  tabs: { flexDirection: 'row', gap: Spacing.four },
   tab: { paddingBottom: Spacing.two, marginBottom: -1, borderBottomWidth: 2 },
   card: { flexGrow: 1, borderRadius: 18, padding: Spacing.three + 2, gap: Spacing.two + 2 },
   photo: { margin: -(Spacing.three + 2), marginBottom: Spacing.one, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' },

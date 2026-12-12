@@ -14,12 +14,14 @@ import { ThemedText } from './themed-text';
 import { Button, Card, ErrorText } from './ui';
 
 type Row = { key: string; place: PlaceListing };
-type Run = { done: number; total: number; found: number; failed: string[]; error: string | null; running: boolean; rejected?: number; lastRejected?: string };
+type Saved = { key: string; title: string; location: string; url: string; credit?: string };
+type Run = { done: number; total: number; found: number; saved: Saved[]; failed: string[]; error: string | null; running: boolean; rejected?: number; lastRejected?: string };
 
 /**
  * Fills in photos for every hotel, sight and restaurant in public trips at once, so visitors don't wait
- * for each card to look its photo up. Runs in this browser (Wikipedia and Wikimedia Commons), stores
- * what it finds, and lists the places still without a photo so an admin can add one by hand.
+ * for each card to look its photo up. Runs in this browser (Wikipedia, Wikimedia Commons, then Creative
+ * Commons photos on Flickr through Openverse), stores what it finds so no page pays Google for a photo,
+ * shows what it saved to check by eye, and lists the places still without one to add by hand.
  */
 export function PlacePhotosTool() {
   const theme = useTheme();
@@ -43,7 +45,7 @@ export function PlacePhotosTool() {
     await ensurePlacePhotos();
     stop.current = false;
     const todo = [...missing];
-    const state: Run = { done: 0, total: todo.length, found: 0, failed: [], error: null, running: true };
+    const state: Run = { done: 0, total: todo.length, found: 0, saved: [], failed: [], error: null, running: true };
     setRun({ ...state });
     // Three at a time, so Stop takes effect quickly and Wikipedia isn't flooded.
     const worker = async () => {
@@ -55,6 +57,7 @@ export function PlacePhotosTool() {
           try {
             await savePlacePhoto({ placeKey: key, name: place.title, category: place.category, subtype: place.subtype, location: town }, photo);
             state.found++;
+            state.saved.push({ key, title: place.title, location: place.location, url: photo.url, credit: photo.credit });
           } catch (e) {
             const message = (e as Error).message;
             if (/^Run .*\.sql/.test(message)) {
@@ -71,11 +74,11 @@ export function PlacePhotosTool() {
           state.failed.push(key);
         }
         state.done++;
-        setRun({ ...state, failed: [...state.failed] });
+        setRun({ ...state, failed: [...state.failed], saved: [...state.saved] });
       }
     };
     await Promise.all([worker(), worker(), worker()]);
-    setRun({ ...state, failed: [...state.failed], running: false });
+    setRun({ ...state, failed: [...state.failed], saved: [...state.saved], running: false });
   };
 
   const stillMissing = missing.slice(0, 60);
@@ -89,8 +92,10 @@ export function PlacePhotosTool() {
           : `${rows.length} hotels, sights and restaurants in public trips · ${withPhoto} have a photo · ${missing.length} don't yet.`}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Find photos looks each one up on Wikipedia and Wikimedia Commons (checking the photo is in the right town) and saves it for everyone.
-        It can take a few minutes; keep this page open. Anything it can&apos;t find, open and use ✎ Edit photo.
+        Find photos looks each one up on Wikipedia, Wikimedia Commons, then free-licence Flickr photos (Openverse), checks the name and town,
+        and saves it with its photographer credit for everyone. Saved photos cost nothing per view, unlike Google&apos;s. It can take a while;
+        keep this page open. Openverse allows about 1,000 searches a day per browser, so a big run may need finishing the next day.
+        Check the photos it saved below; for a wrong one, or anything it can&apos;t find, open the place and use ✎ Edit photo.
       </ThemedText>
       {run ? (
         <View style={{ gap: 4 }}>
@@ -113,6 +118,28 @@ export function PlacePhotosTool() {
           <Button label={missing.length ? `Find photos for ${missing.length} places` : 'All places have photos'} onPress={start} disabled={!missing.length || !ready} />
         )}
       </View>
+      {run?.saved.length ? (
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Saved this run{run.saved.length > 60 ? ' (last 60)' : ''}. Tap one that looks wrong to change it:
+          </ThemedText>
+          <View style={styles.grid}>
+            {run.saved.slice(-60).map((p) => (
+              <Link key={p.key} href={placeHref({ cityKey: p.key.split('/')[0], key: p.key.split('/').slice(1).join('/') })} style={styles.found}>
+                <View style={{ gap: 4 }}>
+                  <Photo id={p.key} url={p.url} icon="📷" height={110} />
+                  <ThemedText type="small" numberOfLines={1}>
+                    {p.title}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12 }}>
+                    {[p.location, p.credit].filter(Boolean).join(' · ')}
+                  </ThemedText>
+                </View>
+              </Link>
+            ))}
+          </View>
+        </View>
+      ) : null}
       {stillMissing.length > 0 && !run?.running ? (
         <View style={{ gap: Spacing.two }}>
           <ThemedText type="small" themeColor="textSecondary">
@@ -151,4 +178,5 @@ const styles = StyleSheet.create({
   item: { flexBasis: 240, flexGrow: 1 },
   itemInner: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
   thumb: { width: 40 },
+  found: { flexBasis: 180, flexGrow: 0, width: 180 },
 });

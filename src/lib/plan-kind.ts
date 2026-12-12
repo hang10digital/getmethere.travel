@@ -151,13 +151,34 @@ const EXPERIENCES: [RegExp, string][] = [
   [/\b(brewery|breweries) (tour|hopping|crawl)|\bbeer crawl|\bbrewery hopping/i, 'Brewery tour'],
   [/\bbike tour|\bcycling tour|\be-?bike tour/i, 'Bike tour'],
   [/\bwalking tour|\bghost tour|\bhistory tour/i, 'Walking tour'],
-  [/\b(sunset|harbou?r|dinner|boat) cruise|\bsailing\b|\bsail\b|\bboat (trip|tour|ride)|\bcatamaran/i, 'Boat trip'],
+  [/\b(sunset|harbou?r|bay|dinner|brunch|boat) cruise|\bsailing\b|\bsail\b|\bboat (trip|tour|ride)|\bcatamaran/i, 'Boat trip'],
   [/\bstargazing/i, 'Stargazing'],
   [/\b(flamenco|fado|tango) show/i, 'Live show'],
   [/\bgame drive|\bsafari\b/i, 'Safari'],
   [/\bsegway/i, 'Segway tour'],
   [/\bjet ?ski/i, 'Jet ski'],
 ];
+
+/**
+ * Whether a place is really someone who runs experiences rather than somewhere you go: a cruise line, a
+ * tour company, a surf school, a kayak outfitter. Travellers book a time with them, so Things to do lists
+ * them under Experiences, not Places. Returns the experience to list them under, or undefined for a place.
+ *
+ * The rule (Mark, 2026-12-12): a place is somewhere you can show up at yourself, with an address and opening
+ * hours (museums, the zoo, SeaWorld, beaches, parks, restaurants, venues); tickets are a button on a place.
+ * An experience is something you book with an operator, usually at a set time and often moving.
+ * `ticketKind` is the kind of its Tiqets product, when it has one ("cruise", "tour").
+ */
+export function operatorOf(name: string, doing: string[] = [], ticketKind?: string): string | undefined {
+  const named = OPERATOR.test(name);
+  const booked = (ticketKind === 'cruise' || ticketKind === 'tour' || ticketKind === 'thrill') && !SOMEWHERE.test(name);
+  if (!named && !booked) return undefined;
+  return experienceOf(name) ?? doing.map((d) => experienceOf(d)).find(Boolean) ?? (/\b(cruise|charter|sail|boat|yacht|ferry)/i.test(name) || ticketKind === 'cruise' ? 'Boat trip' : 'Tours');
+}
+/** Names that say it's a company that takes you somewhere, or teaches you something. */
+const OPERATOR = /\b(cruises|charters?|tours|touring|excursions|expeditions|adventures|outfitters?|sportfishing|surf (school|lessons|camp)|kayaks?|kayaking|paddle ?boarding|sailing|whale watching|rentals|trolley tours?|segway|e-?bike tours?)\b/i;
+/** Names that say it's somewhere you go, even if Tiqets sells a tour there. */
+const SOMEWHERE = /\b(park|zoo|museum|garden|gardens|aquarium|beach|cove|pier|market|hotel|resort|monument|mission|plaza|village|island)\b/i;
 
 /** The bookable experience an idea is, if any: "Whale and dolphin watching cruise" → "Whale watching". */
 export function experienceOf(text: string): string | undefined {
