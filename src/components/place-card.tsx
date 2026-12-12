@@ -11,6 +11,7 @@ import { itemPlaceName } from '@/lib/plan-kind';
 import { subtypeOf } from '@/lib/item-types';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
+import { useCityCover } from '@/lib/city-photos';
 import type { CitySummary } from '@/lib/explore-index';
 
 import { HeartButton, useThingStats } from './heart-button';
@@ -157,11 +158,12 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
 export function CityCard({ city, note }: { city: CitySummary; note?: string }) {
   const things = city.thingCount;
   const tripCount = city.tripCount;
+  const cover = useCityCover(city);
   return (
     <Link href={cityHref(city)} asChild>
       <Pressable style={styles.card}>
         <View>
-          <Photo id={city.key} url={city.photoUrl} icon="📍" height={220} />
+          <Photo id={city.key} url={cover?.url} icon="📍" height={220} />
           <View style={styles.overlay}>
             {city.country ? <ThemedText style={styles.kicker}>{city.country}</ThemedText> : null}
             <ThemedText style={styles.cityTitle}>{city.name}</ThemedText>
