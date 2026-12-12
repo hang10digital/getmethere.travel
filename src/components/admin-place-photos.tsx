@@ -14,7 +14,7 @@ import { ThemedText } from './themed-text';
 import { Button, Card, ErrorText } from './ui';
 
 type Row = { key: string; place: PlaceListing };
-type Run = { done: number; total: number; found: number; failed: string[]; error: string | null; running: boolean };
+type Run = { done: number; total: number; found: number; failed: string[]; error: string | null; running: boolean; rejected?: number; lastRejected?: string };
 
 /**
  * Fills in photos for every hotel, sight and restaurant in public trips at once, so visitors don't wait
@@ -56,8 +56,16 @@ export function PlacePhotosTool() {
             await savePlacePhoto({ placeKey: key, name: place.title, category: place.category, subtype: place.subtype, location: town }, photo);
             state.found++;
           } catch (e) {
-            state.error = (e as Error).message;
-            stop.current = true; // Saving is broken (SQL not run): no point carrying on.
+            const message = (e as Error).message;
+            if (/^Run .*\.sql/.test(message)) {
+              state.error = message;
+              stop.current = true; // Saving is broken (SQL not run): no point carrying on.
+            } else {
+              // One photo the database won't take: skip it and keep going.
+              state.failed.push(key);
+              state.rejected = (state.rejected ?? 0) + 1;
+              state.lastRejected = `${message} (${photo.url.slice(0, 80)})`;
+            }
           }
         } else if (!photo) {
           state.failed.push(key);
@@ -92,7 +100,9 @@ export function PlacePhotosTool() {
           <ThemedText type="small">
             {run.running ? 'Looking… ' : 'Done. '}
             {run.done} of {run.total} checked · {run.found} {run.found === 1 ? "photo" : "photos"} saved · {run.failed.length} not found
+            {run.rejected ? ` (${run.rejected} turned down by the database)` : ''}
           </ThemedText>
+          {run.lastRejected && !run.running ? <ThemedText type="small">Last one turned down: {run.lastRejected}</ThemedText> : null}
         </View>
       ) : null}
       <ErrorText message={run?.error ?? null} />

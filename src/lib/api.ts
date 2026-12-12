@@ -477,7 +477,10 @@ export async function savePlacePhoto(p: Omit<PlaceToRemember, 'googlePlaceId'>, 
     p_photo_credit: photo.credit ?? null,
     p_photo_link: photo.link ?? null,
   });
-  if (error) throw new Error(/set_place_photo|photo_url|places/.test(error.message) ? 'Run places.sql and place-photos.sql in Supabase first.' : error.message);
+  if (error) {
+    store.setPlacePhoto(p.placeKey, null); // Not saved: don't show it as stored.
+    throw new Error(/set_place_photo|photo_url|places/.test(error.message) ? 'Run places.sql and place-photos.sql in Supabase first.' : error.message);
+  }
 }
 
 /**
