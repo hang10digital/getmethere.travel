@@ -188,7 +188,7 @@ function IdeaLine({ idea, area }: { idea: Idea; area?: string }) {
   );
 }
 
-const KIND_ICON: Record<TicketKind, string> = { entry: '🎟️', cruise: '⛴️', tour: '🗺️', thrill: '🚤', pass: '🎫' };
+const KIND_ICON: Record<TicketKind, string> = { entry: '🎟️', cruise: '⛴️', tour: '🗺️', thrill: '🚤', show: '🎭', pass: '🎫' };
 
 /**
  * Something you can book on Tiqets that no traveller's trip has yet (a harbor cruise, a city pass). The

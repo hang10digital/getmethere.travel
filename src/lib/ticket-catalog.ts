@@ -7,9 +7,10 @@
  *
  * San Diego checked 2026-12-12: every product here was on sale that day. Products Tiqets had but couldn't
  * sell (USS Midway, San Diego City Card, LEGOLAND Resort Hopper) are left out. The monthly hotel check also
- * re-checks these and suggests new ones.
+ * re-checks these and suggests new ones. A daily check adds 5 more cities at a time (busiest first), each
+ * dated where it starts below.
  */
-export type TicketKind = 'entry' | 'cruise' | 'tour' | 'thrill' | 'pass';
+export type TicketKind = 'entry' | 'cruise' | 'tour' | 'thrill' | 'show' | 'pass';
 
 export type TicketProduct = {
   /** Tiqets product id, e.g. "p975083". */
@@ -27,7 +28,8 @@ export type TicketProduct = {
 
 type CityCatalog = { cityKeys: string[]; products: TicketProduct[] };
 
-const T = 'https://www.tiqets.com/en/san-diego-attractions-c81920/';
+const TQ = 'https://www.tiqets.com/en/';
+const T = `${TQ}san-diego-attractions-c81920/`;
 
 const CATALOG: Record<string, CityCatalog> = {
   'san diego': {
@@ -74,6 +76,117 @@ const CATALOG: Record<string, CityCatalog> = {
       { id: 'p1007013', title: 'Go City San Diego Explorer Pass', url: `${T}tickets-for-go-city-san-diego-explorer-pass-choose-attractions-including-san-diego-zoo-p1007013/`, kind: 'pass', provider: 'Go City' },
     ],
   },
+  // Paris: checked on Tiqets 2026-12-12, every product on sale that day.
+  'paris': {
+    cityKeys: ['paris', 'versailles', 'disneyland paris'],
+    products: [
+      // Matched to places travellers went to.
+      { id: 'p977283', title: 'Eiffel Tower: 2nd Floor by Elevator + Audio Guide', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-eiffel-tower-reserved-entry-elevator-access-to-the-second-floor-audio-guide-p977283/`, kind: 'entry', provider: 'Tiqets', places: ['eiffel-tower-second-floor'] },
+      { id: 'p975507', title: 'Eiffel Tower: Summit Access + Small Group Tour', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-eiffel-tower-summit-guided-visit-p975507/`, kind: 'entry', provider: 'Tiqets', places: ['eiffel-tower-summit-at-sunset'] },
+      { id: 'p1065031', title: 'Louvre Museum: Reserved Entry + Tour of Masterpieces', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-louvre-museum-reserved-entry-masterpieces-guided-tour-p1065031/`, kind: 'entry', provider: 'Tiqets', places: ['louvre', 'louvre-highlights', 'louvre-family-trail'] },
+      { id: 'p973980', title: 'Musée d\'Orsay: Dedicated Entrance', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-musee-d-orsay-dedicated-entrance-p973980/`, kind: 'entry', provider: 'Musée d\'Orsay', places: ['musee-d-orsay'] },
+      { id: 'p974438', title: 'Musée de l\'Orangerie: Entry Ticket', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-musee-de-l-orangerie-p974438/`, kind: 'entry', provider: 'Musée de l\'Orangerie', places: ['musee-de-l-orangerie'] },
+      { id: 'p978005', title: 'Musée Rodin: Skip The Line', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-musee-rodin-skip-the-line-p978005/`, kind: 'entry', provider: 'Musée Rodin', places: ['musee-rodin'] },
+      { id: 'p974519', title: 'Musée de l\'Armée & Napoleon\'s Tomb: Entry Ticket', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-musee-de-l-armee-les-invalides-entry-ticket-p974519/`, kind: 'entry', provider: 'Musée de l\'Armée', places: ['musee-de-l-armee-and-napoleon-s-tomb'] },
+      { id: 'p974486', title: 'Sainte-Chapelle & Conciergerie: Entry Ticket', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-sainte-chapelle-conciergerie-priority-entrance-p974486/`, kind: 'entry', provider: 'Tiqets', places: ['ile-de-la-cite-and-sainte-chapelle', 'sainte-chapelle-and-notre-dame'] },
+      { id: 'p1130024', title: 'Palace of Versailles: Entry + Gardens + Trianon', url: `${TQ}versailles-attractions-c66594/tickets-for-palace-of-versailles-entry-ticket-gardens-estate-of-trianon-p1130024/`, kind: 'entry', provider: 'Tiqets', places: ['day-trip-to-versailles'] },
+      { id: 'p974746', title: 'Cité des sciences et de l\'industrie: Entry Ticket', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-cite-des-sciences-et-de-l-industrie-p974746/`, kind: 'entry', provider: 'Cité des sciences', places: ['cite-des-sciences'] },
+      { id: 'p982823', title: 'Seine River: Cruise by Bateaux-Mouches', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-seine-river-cruise-by-bateaux-mouches-p982823/`, kind: 'cruise', provider: 'Bateaux-Mouches', places: ['bateaux-mouches-cruise'] },
+      { id: 'p1003911', title: 'Seine River: Evening Cruise with Music', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-aperitif-cruise-on-the-seine-p1003911/`, kind: 'cruise', provider: 'Vedettes de Paris', places: ['evening-cruise-on-the-seine'] },
+      { id: 'p982924', title: 'Seine River: Dinner Cruise with Live Music', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-dinner-cruise-by-bateaux-mouches-p982924/`, kind: 'cruise', provider: 'Bateaux-Mouches', places: ['seine-dinner-cruise'] },
+      { id: 'p1111509', title: 'Disneyland Paris: Admission Ticket', url: `${TQ}marne-la-vallee-attractions-c702/tickets-for-disneyland-paris-admission-p1111509/`, kind: 'entry', provider: 'Disneyland Paris', places: ['disneyland-paris'] },
+      // More to book in Paris.
+      { id: 'p975456', title: 'Catacombs of Paris: Entry + Audio Guide', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-catacombs-of-paris-and-audio-guide-p975456/`, kind: 'entry', provider: 'Tiqets' },
+      { id: 'p974598', title: 'Palais Garnier: Entry Ticket', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-palais-garnier-self-guided-tour-p974598/`, kind: 'entry', provider: 'Opéra de Paris' },
+      { id: 'p974146', title: 'Arc de Triomphe: Entry + Rooftop', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-arc-de-triomphe-rooftop-access-p974146/`, kind: 'entry', provider: 'Tiqets' },
+      { id: 'p974682', title: 'Panthéon: Entry Ticket', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-pantheon-priority-entrance-p974682/`, kind: 'entry', provider: 'Tiqets' },
+      { id: 'p974460', title: 'Musée Picasso Paris: Entry Ticket', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-musee-national-picasso-paris-priority-entrance-p974460/`, kind: 'entry', provider: 'Musée Picasso' },
+      { id: 'p1010182', title: 'Musée Marmottan Monet: Entry Ticket', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-musee-marmottan-monet-p1010182/`, kind: 'entry', provider: 'Musée Marmottan Monet' },
+      { id: 'p974974', title: 'Fondation Louis Vuitton: Entry', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-fondation-louis-vuitton-premium-access-p974974/`, kind: 'entry', provider: 'Fondation Louis Vuitton' },
+      { id: 'p974024', title: 'Grévin Wax Museum: Entry Ticket', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-grevin-wax-museum-p974024/`, kind: 'entry', provider: 'Grévin' },
+      { id: 'p1123121', title: 'Moulin Rouge: Cabaret Show', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-moulin-rouge-cabaret-show-p1123121/`, kind: 'show', provider: 'Moulin Rouge' },
+      { id: 'p973977', title: 'Seine River: Cruise by Bateaux Parisiens', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-sightseeing-cruise-on-the-seine-p973977/`, kind: 'cruise', provider: 'Bateaux Parisiens' },
+      { id: 'p1129140', title: 'Tootbus Paris: Hop-on Hop-off Bus', url: `${TQ}things-to-do-in-paris-c66746/tickets-for-tootbus-paris-hop-on-hop-off-bus-p1129140/`, kind: 'tour', provider: 'Tootbus' },
+      { id: 'p1036036', title: 'Paris: Top 3 Museums Pass', url: `${TQ}things-to-do-in-paris-c66746/paris-top-three-museums-p1036036/`, kind: 'pass', provider: 'Tiqets' },
+      { id: 'p1015238', title: 'Paris City Card', url: `${TQ}things-to-do-in-paris-c66746/paris-city-card-p1015238/`, kind: 'pass', provider: 'Tiqets' },
+    ],
+  },
+  // London: checked on Tiqets 2026-12-12, every product on sale that day.
+  'london': {
+    cityKeys: ['london'],
+    products: [
+      // Matched to places travellers went to.
+      { id: 'p1086991', title: 'Warner Bros. Studio London: Entry + Train Transfer', url: `${TQ}london-attractions-c67458/tickets-for-harry-potter-warner-bros-studio-london-entry-train-transfer-p1086991/`, kind: 'entry', provider: 'Tiqets', places: ['harry-potter-studio-tour'] },
+      { id: 'p981472', title: 'London Eye: Entry Ticket', url: `${TQ}london-attractions-c67458/tickets-for-london-eye-standard-entrance-p981472/`, kind: 'entry', provider: 'London Eye', places: ['london-eye'] },
+      { id: 'p974054', title: 'Tower of London & Crown Jewels: Entry Ticket', url: `${TQ}london-attractions-c67458/tickets-for-tower-of-london-p974054/`, kind: 'entry', provider: 'Historic Royal Palaces', places: ['tower-of-london'] },
+      // More to book in London.
+      { id: 'p976342', title: 'Westminster Abbey: Entry Ticket', url: `${TQ}london-attractions-c67458/tickets-for-westminster-abbey-p976342/`, kind: 'entry', provider: 'Westminster Abbey' },
+      { id: 'p975047', title: 'St Paul\'s Cathedral: Entry Ticket', url: `${TQ}london-attractions-c67458/tickets-for-st-pauls-cathedral-p975047/`, kind: 'entry', provider: 'St Paul\'s Cathedral' },
+      { id: 'p979895', title: 'Tower Bridge: Entry Ticket', url: `${TQ}london-attractions-c67458/tickets-for-tower-bridge-exhibition-p979895/`, kind: 'entry', provider: 'Tower Bridge' },
+      { id: 'p974059', title: 'Kensington Palace: Entry Ticket', url: `${TQ}london-attractions-c67458/tickets-for-kensington-palace-p974059/`, kind: 'entry', provider: 'Historic Royal Palaces' },
+      { id: 'p1118150', title: 'Churchill War Rooms: Entry + Audio Guide', url: `${TQ}london-attractions-c67458/tickets-for-churchill-war-rooms-entry-audio-guide-p1118150/`, kind: 'entry', provider: 'IWM' },
+      { id: 'p975988', title: 'Madame Tussauds London: Entry Ticket', url: `${TQ}london-attractions-c67458/tickets-for-madame-tussauds-london-p975988/`, kind: 'entry', provider: 'Madame Tussauds' },
+      { id: 'p974596', title: 'London: Thames Evening Cruise', url: `${TQ}london-attractions-c67458/tickets-for-thames-evening-cruise-p974596/`, kind: 'cruise', provider: 'Tiqets' },
+      { id: 'p974403', title: 'Kew Gardens: Entry Ticket', url: `${TQ}london-attractions-c67458/tickets-for-kew-gardens-entry-p974403/`, kind: 'entry', provider: 'Kew Gardens' },
+      { id: 'p1102884', title: 'London: Hop-on Hop-off Bus Tour', url: `${TQ}london-attractions-c67458/tickets-for-london-hop-on-hop-off-bus-tour-audio-guide-p1102884/`, kind: 'tour', provider: 'Tiqets' },
+      { id: 'p975513', title: 'Go City London Explorer Pass', url: `${TQ}london-attractions-c67458/tickets-for-go-city-london-explorer-pass-p975513/`, kind: 'pass', provider: 'Go City' },
+    ],
+  },
+  // New York: checked on Tiqets 2026-12-12, every product on sale that day.
+  'new york': {
+    cityKeys: ['new york'],
+    products: [
+      // Matched to places travellers went to.
+      { id: 'p974440', title: '9/11 Memorial & Museum: Entry Ticket', url: `${TQ}new-york-attractions-c260932/tickets-for-9-11-memorial-museum-p974440/`, kind: 'entry', provider: '9/11 Memorial & Museum', places: ['9-11-memorial'] },
+      { id: 'p1111440', title: 'American Museum of Natural History: Entry Ticket', url: `${TQ}new-york-attractions-c260932/tickets-for-american-museum-of-natural-history-amnh-entry-ticket-p1111440/`, kind: 'entry', provider: 'AMNH', places: ['american-museum-of-natural-history'] },
+      { id: 'p1086778', title: 'The Met: Skip The Line + Guided Tour', url: `${TQ}new-york-attractions-c260932/tickets-for-the-metropolitan-museum-of-art-skip-the-line-entry-guided-tour-p1086778/`, kind: 'entry', provider: 'Tiqets', places: ['met'] },
+      { id: 'p1135654', title: 'Statue of Liberty & Ellis Island: Entry + Ferry', url: `${TQ}new-york-attractions-c260932/tickets-for-statue-of-liberty-ellis-island-entry-ticket-roundtrip-ferry-from-manhattan-p1135654/`, kind: 'entry', provider: 'Tiqets', places: ['statue-of-liberty', 'statue-of-liberty-and-ellis-island'] },
+      { id: 'p1134029', title: 'Top of the Rock: Entry Ticket', url: `${TQ}new-york-attractions-c260932/tickets-for-top-of-the-rock-general-admission-p1134029/`, kind: 'entry', provider: 'Top of the Rock', places: ['top-of-the-rock', 'top-of-the-rock-at-sunset'] },
+      { id: 'p986321', title: 'Christmas Spectacular Starring the Radio City Rockettes', url: `${TQ}new-york-attractions-c260932/tickets-for-new-york-city-christmas-spectacular-starring-the-radio-city-rockettes-p986321/`, kind: 'show', provider: 'Radio City', places: ['radio-city-christmas-spectacular'] },
+      { id: 'p974402', title: 'Central Park Bike Rentals', url: `${TQ}new-york-attractions-c260932/tickets-for-new-york-city-bike-rentals-p974402/`, kind: 'tour', provider: 'Tiqets', places: ['central-park-bike-ride'] },
+      { id: 'p1086695', title: 'Dyker Heights Christmas Lights Tour from Manhattan', url: `${TQ}new-york-attractions-c260932/tickets-for-new-york-dyker-heights-christmas-lights-tour-from-manhattan-p1086695/`, kind: 'tour', provider: 'Tiqets', places: ['dyker-heights-lights', 'dyker-heights-christmas-lights'] },
+      // More to book in New York.
+      { id: 'p1132665', title: 'Empire State Building: Entry Ticket', url: `${TQ}new-york-attractions-c260932/tickets-for-empire-state-building-entry-ticket-p1132665/`, kind: 'entry', provider: 'Empire State Building' },
+      { id: 'p993845', title: 'Edge NYC: Flex Pass', url: `${TQ}new-york-attractions-c260932/tickets-for-edge-nyc-flex-pass-p993845/`, kind: 'entry', provider: 'Edge' },
+      { id: 'p1142597', title: 'SUMMIT One Vanderbilt: Entry Ticket', url: `${TQ}new-york-attractions-c260932/tickets-for-summit-one-vanderbilt-entry-ticket-p1142597/`, kind: 'entry', provider: 'SUMMIT One Vanderbilt' },
+      { id: 'p974081', title: 'MoMA: Entry Ticket', url: `${TQ}new-york-attractions-c260932/tickets-for-the-museum-of-modern-art-skip-the-line-p974081/`, kind: 'entry', provider: 'MoMA' },
+      { id: 'p974093', title: 'Intrepid Museum: Entry Ticket', url: `${TQ}new-york-attractions-c260932/tickets-for-intrepid-sea-air-space-museum-priority-entrance-p974093/`, kind: 'entry', provider: 'Intrepid Museum' },
+      { id: 'p974213', title: 'Circle Line Landmarks Cruise', url: `${TQ}new-york-attractions-c260932/tickets-for-new-york-circle-line-landmarks-sightseeing-cruise-p974213/`, kind: 'cruise', provider: 'Circle Line' },
+      { id: 'p974212', title: 'Circle Line Harbor Lights Cruise', url: `${TQ}new-york-attractions-c260932/tickets-for-new-york-harbor-lights-cruise-p974212/`, kind: 'cruise', provider: 'Circle Line' },
+    ],
+  },
+  // Rome: checked on Tiqets 2026-12-12, every product on sale that day.
+  'rome': {
+    cityKeys: ['rome'],
+    products: [
+      // Matched to places travellers went to.
+      { id: 'p1126787', title: 'Colosseum, Arena, Forum & Palatine: Entry + Audio Guide', url: `${TQ}rome-attractions-c71631/colosseum-with-arena-roman-forum-palatine-hill-ticket-audio-guide-p1126787/`, kind: 'entry', provider: 'Tiqets', places: ['colosseum-and-roman-forum', 'colosseum-forum-and-palatine', 'colosseum-kids-tour'] },
+      { id: 'p1111450', title: 'Vatican Museums & Sistine Chapel: Fast Track', url: `${TQ}rome-attractions-c71631/tickets-for-vatican-museums-sistine-chapel-fast-track-ticket-p1111450/`, kind: 'entry', provider: 'Tiqets', places: ['vatican-museums', 'vatican-museums-and-sistine-chapel'] },
+      // More to book in Rome.
+      { id: 'p1111462', title: 'Borghese Gallery: Reserved Entry', url: `${TQ}rome-attractions-c71631/tickets-for-borghese-gallery-reserved-entry-p1111462/`, kind: 'entry', provider: 'Tiqets' },
+      { id: 'p974329', title: 'Castel Sant\'Angelo: Entry + Audio Guide', url: `${TQ}rome-attractions-c71631/tickets-for-castel-sant-angelo-entry-audio-guide-app-p974329/`, kind: 'entry', provider: 'Tiqets' },
+      { id: 'p1141200', title: 'Pantheon: Fast Track Ticket', url: `${TQ}rome-attractions-c71631/tickets-for-rome-pantheon-fast-track-ticket-digital-audio-guide-p1141200/`, kind: 'entry', provider: 'Tiqets' },
+      { id: 'p1131909', title: 'St. Peter\'s Basilica: Dome + Audio Guide', url: `${TQ}rome-attractions-c71631/tickets-for-st-peter-s-basilica-audio-guide-dome-access-via-stairs-p1131909/`, kind: 'entry', provider: 'Tiqets' },
+      { id: 'p1053152', title: 'Big Bus Rome: Hop-on Hop-off', url: `${TQ}rome-attractions-c71631/tickets-for-big-bus-rome-hop-on-hop-off-tour-p1053152/`, kind: 'tour', provider: 'Big Bus' },
+      { id: 'p978171', title: 'Catacombs: Guided Tour + Transfer', url: `${TQ}rome-attractions-c71631/tickets-for-rome-catacombs-guided-tour-transfer-p978171/`, kind: 'tour', provider: 'Tiqets' },
+    ],
+  },
+  // Tokyo: checked on Tiqets 2026-12-12, every product on sale that day.
+  'tokyo': {
+    cityKeys: ['tokyo'],
+    products: [
+      // Matched to places travellers went to.
+      { id: 'p994769', title: 'teamLab Planets Tokyo: Entry Ticket', url: `${TQ}tokyo-attractions-c72181/tickets-for-teamlab-planets-tokyo-p994769/`, kind: 'entry', provider: 'teamLab', places: ['teamlab-planets'] },
+      // More to book in Tokyo.
+      { id: 'p1012565', title: 'Tokyo Skytree: Entry Ticket', url: `${TQ}tokyo-attractions-c72181/tickets-for-tokyo-skytree-p1012565/`, kind: 'entry', provider: 'Tokyo Skytree' },
+      { id: 'p1016650', title: 'Tokyo Tower: Observatory Ticket', url: `${TQ}tokyo-attractions-c72181/tickets-for-tokyo-tower-observatory-admission-ticket-p1016650/`, kind: 'entry', provider: 'Tokyo Tower' },
+      { id: 'p1122478', title: 'Tokyo Disneyland: 1-Day Passport', url: `${TQ}tokyo-attractions-c72181/tickets-for-tokyo-disneyland-resort-tokyo-disneyland-1-day-passport-p1122478/`, kind: 'entry', provider: 'Tokyo Disney Resort' },
+      { id: 'p1122437', title: 'Tokyo DisneySea: 1-Day Passport', url: `${TQ}tokyo-attractions-c72181/tickets-for-tokyo-disney-resort-tokyo-disneysea-1-day-passport-p1122437/`, kind: 'entry', provider: 'Tokyo Disney Resort' },
+      { id: 'p1129130', title: 'Mount Fuji: Full-Day Tour from Tokyo', url: `${TQ}tokyo-attractions-c72181/tickets-for-mount-fuji-full-day-guided-tour-from-tokyo-p1129130/`, kind: 'tour', provider: 'Tiqets' },
+      { id: 'p1142165', title: 'Sumo Show + Dinner', url: `${TQ}tokyo-attractions-c72181/tickets-for-tokyo-sumo-show-dinner-p1142165/`, kind: 'show', provider: 'Tiqets' },
+      { id: 'p1121316', title: 'Tokyo Bay: Yakatabune Dinner Cruise', url: `${TQ}tokyo-attractions-c72181/tickets-for-tokyo-bay-yakatabune-cruise-live-show-meal-p1121316/`, kind: 'cruise', provider: 'Tiqets' },
+    ],
+  },
 };
 
 /** The catalog a city key falls under ("la jolla" → San Diego's), if any. */
@@ -98,4 +211,4 @@ export const ticketForExperience = (cityKey: string, name: string) => catalogFor
 /** Products in a city that aren't a place or experience travellers already have: listed on their own. */
 export const moreTickets = (cityKey: string) => catalogFor(cityKey).filter((p) => !p.places && !p.experience);
 
-export const KIND_LABEL: Record<TicketKind, string> = { entry: 'Entry ticket', cruise: 'Cruise', tour: 'Tour', thrill: 'Thrill ride', pass: 'City pass' };
+export const KIND_LABEL: Record<TicketKind, string> = { entry: 'Entry ticket', cruise: 'Cruise', tour: 'Tour', thrill: 'Thrill ride', show: 'Show', pass: 'City pass' };
