@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { savePlacePhoto } from './api';
+import { googlePhotoFor, hasGoogle } from './google-places';
 import { itemPlaceKey } from './discover';
 import { itemPlaceName } from './plan-kind';
 import { getState } from './store';
@@ -264,7 +265,7 @@ export function nameCandidates(title: string): string[] {
 const ownPhoto = (item: ItineraryItem) => {
   const place = placeOf(item);
   const town = place?.split(',')[0].trim();
-  return cached(`own2:${item.title}|${place ?? ''}`, async () => {
+  return cached(ownKey(item), async () => {
     await ensurePlacePhotos();
     // "Sunset at Sunset Cliffs": look for Sunset Cliffs.
     const title = itemPlaceName(item) ?? item.title;
@@ -283,6 +284,34 @@ const ownPhoto = (item: ItineraryItem) => {
     return { url: photo.url, credit: photo.credit ?? '', link: photo.link ?? '' };
   });
 };
+const ownKey = (item: ItineraryItem) => `own2:${item.title}|${placeOf(item) ?? ''}`;
+
+/**
+ * A live Google photo of the plan's real place, for when no free photo of it was found. Only for real
+ * places (never loose ideas like "Dinner in Old Town", where Google would guess a random restaurant).
+ * Held in memory for this visit only: Google's terms don't allow keeping its photos.
+ */
+const googleMemory = new Map<string, AutoPhoto | null>();
+const googleKey = (item: ItineraryItem) => `${item.details.googlePlaceId ?? ''}|${item.title}|${placeOf(item) ?? ''}`;
+const googleOwnPhoto = (item: ItineraryItem): Promise<AutoPhoto | null> => {
+  const key = googleKey(item);
+  if (googleMemory.has(key)) return Promise.resolve(googleMemory.get(key) ?? null);
+  const name = itemPlaceName(item);
+  if (!hasGoogle || !name) {
+    googleMemory.set(key, null);
+    return Promise.resolve(null);
+  }
+  // "Neuschwanstein Castle day trip" → Neuschwanstein Castle: the plan words would send Google to a tour company.
+  const names = nameCandidates(name);
+  const town = placeOf(item)?.split(',')[0].trim();
+  return googlePhotoFor(names[1] ?? names[0], town, item.details.googlePlaceId)
+    .catch(() => null)
+    .then((p) => {
+      const photo = p ? { url: p.url, credit: p.credit ?? 'Google Maps', link: p.link ?? '' } : null;
+      googleMemory.set(key, photo);
+      return photo;
+    });
+};
 const townPhoto = (place: string) => cached(`place:${place}`, () => wikiImage(place));
 
 const known = (key: string): AutoPhoto | null | undefined => (memory.has(key) ? (memory.get(key) ?? null) : undefined);
@@ -295,8 +324,8 @@ export const TripPhotosProvider = TripPhotosContext.Provider;
 
 /**
  * Picks one photo per stay and activity so no picture shows twice on a trip (the cover counts too).
- * In trip order, each item takes its own photo, else a Wikipedia photo of the place itself, else its
- * town's photo, skipping any picture already used. An item left with nothing shows as a compact card.
+ * In trip order, each item takes its own photo, else a stored or Wikipedia photo of the place itself,
+ * else a live Google photo of it (when there's a key), else its town's photo, skipping any picture already used. An item left with nothing shows as a compact card.
  */
 export function useTripPhotos(items: ItineraryItem[], coverUrl?: string): TripPhotos {
   const [, bump] = useState(0);
@@ -308,7 +337,8 @@ export function useTripPhotos(items: ItineraryItem[], coverUrl?: string): TripPh
     let live = true;
     const jobs: Promise<unknown>[] = [];
     for (const i of eligible) {
-      jobs.push(ownPhoto(i));
+      // Google only when the free search found nothing, so a page costs one Google lookup per bare plan.
+      jobs.push(ownPhoto(i).then((p) => (p || i.details.photoUrl ? null : googleOwnPhoto(i))));
       const place = placeOf(i);
       if (place) jobs.push(townPhoto(place));
     }
@@ -325,14 +355,15 @@ export function useTripPhotos(items: ItineraryItem[], coverUrl?: string): TripPh
   let waiting = false;
   for (const i of eligible) {
     const place = placeOf(i);
-    const own = known(`own:${i.title}|${place ?? ''}`);
+    const own = known(ownKey(i));
+    const google = own || i.details.photoUrl ? null : googleMemory.has(googleKey(i)) ? (googleMemory.get(googleKey(i)) ?? null) : undefined;
     const town = place ? known(`place:${place}`) : null;
     // Wait for earlier items first, so a town photo always goes to the first item there.
-    if (waiting || own === undefined || town === undefined) {
+    if (waiting || own === undefined || google === undefined || town === undefined) {
       waiting = true;
       continue;
     }
-    const pick = [i.details.photoUrl, own?.url, town?.url].find((u): u is string => !!u && !used.has(photoKey(u))) ?? null;
+    const pick = [i.details.photoUrl, own?.url, google?.url, town?.url].find((u): u is string => !!u && !used.has(photoKey(u))) ?? null;
     if (pick) used.add(photoKey(pick));
     out.set(i.id, pick);
   }

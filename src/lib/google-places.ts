@@ -11,7 +11,8 @@ import { Platform } from 'react-native';
  * Cost notes (Google bills per request):
  * - Suggestions as you type are cheapest when the pick ends in an Essentials-only Place Details call,
  *   so `pickedPlace` asks only for addressComponents.
- * - A place page asks for one Enterprise Place Details call (hours, phone, website, rating) plus a few photos.
+ * - A place page asks for one Enterprise Place Details call (hours, phone, website, rating, reviews:
+ *   the Enterprise + Atmosphere tier) plus a few photos.
  * - The map is the Maps Embed API, which Google doesn't charge for.
  */
 export const GOOGLE_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ?? '';
@@ -83,10 +84,22 @@ export type GoogleDetails = {
   hours?: string[];
   openNow?: boolean;
   photos: GooglePhoto[];
+  /** Up to five reviews Google picks as most relevant. Shown live with each author's name and link, never stored. */
+  reviews: GoogleReview[];
+};
+
+export type GoogleReview = {
+  rating: number;
+  text: string;
+  /** "2 months ago", as Google words it. */
+  when?: string;
+  author: string;
+  authorLink?: string;
+  authorPhoto?: string;
 };
 
 const DETAIL_FIELDS =
-  'id,formattedAddress,internationalPhoneNumber,websiteUri,googleMapsUri,rating,userRatingCount,priceLevel,regularOpeningHours,currentOpeningHours.openNow,photos';
+  'id,formattedAddress,internationalPhoneNumber,websiteUri,googleMapsUri,rating,userRatingCount,priceLevel,regularOpeningHours,currentOpeningHours.openNow,photos,reviews';
 
 const details = new Map<string, Promise<GoogleDetails | null>>();
 
@@ -106,6 +119,13 @@ export function placeDetails(placeId: string, photoCount = 4): Promise<GoogleDet
       regularOpeningHours?: { weekdayDescriptions?: string[] };
       currentOpeningHours?: { openNow?: boolean };
       photos?: { name: string; authorAttributions?: { displayName?: string; uri?: string }[] }[];
+      reviews?: {
+        rating?: number;
+        text?: { text?: string };
+        originalText?: { text?: string };
+        relativePublishTimeDescription?: string;
+        authorAttribution?: { displayName?: string; uri?: string; photoUri?: string };
+      }[];
     };
     job = call<Res>(`places/${encodeURIComponent(placeId)}`, DETAIL_FIELDS).then((d) =>
       d
@@ -124,6 +144,16 @@ export function placeDetails(placeId: string, photoCount = 4): Promise<GoogleDet
               author: p.authorAttributions?.[0]?.displayName,
               authorLink: p.authorAttributions?.[0]?.uri,
             })),
+            reviews: (d.reviews ?? [])
+              .map((r) => ({
+                rating: r.rating ?? 0,
+                text: (r.text?.text ?? r.originalText?.text ?? '').trim(),
+                when: r.relativePublishTimeDescription,
+                author: r.authorAttribution?.displayName ?? 'A Google user',
+                authorLink: r.authorAttribution?.uri,
+                authorPhoto: r.authorAttribution?.photoUri,
+              }))
+              .filter((r) => r.rating > 0),
           }
         : null,
     );
@@ -171,6 +201,22 @@ export async function findPlaceId(query: string): Promise<string | null> {
   return id;
 }
 
+// Query parameters that only tell a site where the visit came from. Everything else is kept, since some
+// hotel sites need theirs (a property code, say).
+const TRACKING = /^(utm_|y_source$|seo_?id$|gclid$|gbraid$|wbraid$|fbclid$|msclkid$|mc_|icid$|cid$|scid$|src$|source$|ref$|wt\.|cmpid$|campaign|partner_?id$|iata$)/i;
+
+/** A website without tracking, and its short form to show: "https://www.hoteldel.com/?SEO_id=…" → hoteldel.com. */
+export function cleanWebsite(raw: string): { url: string; label: string } {
+  try {
+    const u = new URL(raw);
+    for (const k of [...u.searchParams.keys()]) if (TRACKING.test(k)) u.searchParams.delete(k);
+    u.hash = '';
+    return { url: u.toString().replace(/\?$/, ''), label: u.hostname.replace(/^www\./, '') };
+  } catch {
+    return { url: raw, label: raw.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '') };
+  }
+}
+
 /** A Google map of the place, for an iframe. The Maps Embed API is free. */
 export function embedMapUrl(placeId: string): string | null {
   return GOOGLE_KEY ? `https://www.google.com/maps/embed/v1/place?key=${GOOGLE_KEY}&q=place_id:${encodeURIComponent(placeId)}` : null;
@@ -182,13 +228,14 @@ const photoJobs = new Map<string, Promise<{ url: string; credit?: string; link?:
  * A live Google photo of a place we know by name, for when no free photo fits. Asks only for the id
  * and the photo list (the cheapest fields), then loads one photo. Shown, never stored.
  */
-export function googlePhotoFor(name: string, town?: string): Promise<{ url: string; credit?: string; link?: string } | null> {
+export function googlePhotoFor(name: string, town?: string, knownId?: string): Promise<{ url: string; credit?: string; link?: string } | null> {
   if (!GOOGLE_KEY) return Promise.resolve(null);
   const query = [name, town].filter(Boolean).join(', ');
-  let job = photoJobs.get(query);
+  const jobKey = knownId ?? query;
+  let job = photoJobs.get(jobKey);
   if (!job) {
     job = (async () => {
-      const id = await findPlaceId(query);
+      const id = knownId ?? (await findPlaceId(query));
       if (!id) return null;
       type Res = { photos?: { name: string; authorAttributions?: { displayName?: string; uri?: string }[] }[] };
       const d = await call<Res>(`places/${encodeURIComponent(id)}`, 'id,photos');
@@ -197,7 +244,7 @@ export function googlePhotoFor(name: string, town?: string): Promise<{ url: stri
       const who = p.authorAttributions?.[0];
       return { url: `${BASE}/${p.name}/media?maxWidthPx=1200&key=${GOOGLE_KEY}`, credit: who?.displayName ? `${who.displayName} on Google Maps` : 'Google Maps', link: who?.uri };
     })();
-    photoJobs.set(query, job);
+    photoJobs.set(jobKey, job);
   }
   return job;
 }
