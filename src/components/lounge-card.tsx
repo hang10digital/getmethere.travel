@@ -5,9 +5,9 @@ import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { airportByCode, ratingSummary, type Lounge } from '@/lib/lounges';
+import { useGoogleLoungePhoto } from '@/lib/google-lounges';
+import { airportByCode, type Lounge } from '@/lib/lounges';
 import { usePlacePhoto } from '@/lib/place-photos';
-import type { LoungeReview } from '@/lib/types';
 
 import { HeartButton } from './heart-button';
 import { ThemedText } from './themed-text';
@@ -16,14 +16,16 @@ import { ThemedText } from './themed-text';
 const NOT_A_LOUNGE = /map|plan|diagram|terminal|concourse|logo|\.svg|airbus|boeing|a3[0-9]{2}|7[0-9]7|aircraft|airplane|livery|tail|apron|runway|airlines?_/i;
 
 /**
- * The lounge's photo: one an admin set, else Wikipedia's when it really shows a lounge. No airport
- * fallback, so the page never shows the same airfield photo on several cards; LoungePhoto draws a calm
- * placeholder instead.
+ * The lounge's photo: one an admin set, else Wikipedia's when it really shows a lounge, else Google's
+ * photo of that same lounge (live, when there's a key and a sure match). No airport fallback, so the page
+ * never shows the same airfield photo on several cards; LoungePhoto draws a calm placeholder instead.
  */
-export function useLoungePhoto(lounge: Lounge) {
+export function useLoungePhoto(lounge: Lounge): { url: string; credit?: string; link?: string } | null {
   const airport = airportByCode(lounge.airport);
   const own = usePlacePhoto(`${lounge.name} ${airport?.city ?? ''}`);
-  return lounge.photo ?? (own && !NOT_A_LOUNGE.test(decodeURIComponent(own.url)) ? own : null);
+  const free = lounge.photo ?? (own && !NOT_A_LOUNGE.test(decodeURIComponent(own.url)) ? own : null);
+  const google = useGoogleLoungePhoto(lounge.id ? lounge : null, !!free);
+  return free ?? google;
 }
 
 /** The photo, or a quiet tinted panel with a small lounge chair when there's none. */
@@ -42,11 +44,10 @@ export function LoungePhoto({ lounge, url, height }: { lounge: Lounge; url?: str
 
 /**
  * A lounge card, kept quiet: the photo with only a heart on it, then the name and one short line
- * (airport and terminal, rating). `note` adds a small grey word to that line, such as "Home".
+ * (airport and terminal). `note` adds a small grey word to that line, such as "Home".
  */
-export function LoungeCard({ lounge, reviews, note }: { lounge: Lounge; reviews: LoungeReview[]; note?: string }) {
+export function LoungeCard({ lounge, note }: { lounge: Lounge; note?: string }) {
   const photo = useLoungePhoto(lounge);
-  const rating = ratingSummary(reviews);
   return (
     <Link href={`/lounges/${lounge.id}`} asChild>
       <Pressable style={styles.card}>
@@ -59,7 +60,7 @@ export function LoungeCard({ lounge, reviews, note }: { lounge: Lounge; reviews:
             {lounge.name}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {[`${lounge.airport} · ${lounge.terminal}`, rating ? `★ ${rating.average.toFixed(1)}` : null, note].filter(Boolean).join(' · ')}
+            {[`${lounge.airport} · ${lounge.terminal}`, note].filter(Boolean).join(' · ')}
           </ThemedText>
         </View>
       </Pressable>

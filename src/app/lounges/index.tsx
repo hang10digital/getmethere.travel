@@ -9,27 +9,16 @@ import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useLoad } from '@/hooks/use-load';
-import { loadLoungeReviews } from '@/lib/api';
-import { accessTo, AIRPORTS, airportByCode, LOUNGES, loungeDetails, loungesFor, ratingSummary } from '@/lib/lounges';
-import { selectAllLoungeReviews, selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
+import { accessTo, AIRPORTS, airportByCode, LOUNGES, loungeDetails, loungesFor } from '@/lib/lounges';
+import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { walletSize } from '@/lib/wallet';
 
-type LoungeSort = 'rated' | 'az' | 'terminal';
+type LoungeSort = 'yours' | 'az' | 'terminal';
 const LOUNGE_SORTS: { value: LoungeSort; label: string }[] = [
-  { value: 'rated', label: 'Yours, then top rated' },
+  { value: 'yours', label: 'Yours first' },
   { value: 'terminal', label: 'By terminal' },
   { value: 'az', label: 'A to Z' },
 ];
-type RatingBand = 'top' | 'good' | 'mixed' | 'none';
-const RATINGS: { value: RatingBand; label: string }[] = [
-  { value: 'top', label: '4.5 stars and up' },
-  { value: 'good', label: '4 to 4.5 stars' },
-  { value: 'mixed', label: 'Under 4 stars' },
-  { value: 'none', label: 'Not rated yet' },
-];
-const bandOf = (avg: number): RatingBand => (!avg ? 'none' : avg >= 4.5 ? 'top' : avg >= 4 ? 'good' : 'mixed');
-
 /** Explore → Lounges: the lounges at an airport, and which ones your cards and status get you into. */
 export default function LoungesScreen() {
   const params = useLocalSearchParams<{ airport?: string }>();
@@ -40,43 +29,31 @@ export default function LoungesScreen() {
   const code = (params.airport && airportByCode(params.airport) ? params.airport : (home ?? 'LAX')).toUpperCase();
   const [onlyMine, setOnlyMine] = useState(false);
   const [kind, setKind] = useState<string[]>([]);
-  const [rating, setRating] = useState<RatingBand[]>([]);
-  const [sort, setSort] = useState<LoungeSort>('rated');
+  const [sort, setSort] = useState<LoungeSort>('yours');
   const theme = useTheme();
-  const reviews = useStore(selectAllLoungeReviews);
-  // Every lounge's ratings: the shelves span all airports.
-  useLoad(() => loadLoungeReviews(LOUNGES.map((l) => l.id)), 'all');
 
   const found = loungesFor(code, wallet)!;
-  const rated = (id: string) => ratingSummary(reviews?.[id] ?? [])?.average ?? 0;
   const kinds = [...new Set(found.lounges.map((l) => loungeDetails(l.lounge).kindLabel))].sort();
   const shown = found.lounges
     .filter(
       (l) =>
         (!onlyMine || l.access.yours) &&
-        (!kind.length || kind.includes(loungeDetails(l.lounge).kindLabel)) &&
-        (!rating.length || rating.includes(bandOf(rated(l.lounge.id)))),
+        (!kind.length || kind.includes(loungeDetails(l.lounge).kindLabel)),
     )
     .sort((a, b) =>
       sort === 'az'
         ? a.lounge.name.localeCompare(b.lounge.name)
         : sort === 'terminal'
           ? a.lounge.terminal.localeCompare(b.lounge.terminal)
-          : Number(!!b.access.yours) - Number(!!a.access.yours) || rated(b.lounge.id) - rated(a.lounge.id),
+          : Number(!!b.access.yours) - Number(!!a.access.yours) || a.lounge.name.localeCompare(b.lounge.name),
     );
-  const activeCount = [onlyMine, kind.length, rating.length].filter(Boolean).length;
+  const activeCount = [onlyMine, kind.length].filter(Boolean).length;
   const mine = found.lounges.filter((l) => l.access.yours).length;
 
-  // Shelves across every airport: yours (home airport first), top rated, and the most luxurious.
-  const all = (id: string) => reviews?.[id] ?? [];
+  // Shelves across every airport: yours (home airport first) and the most luxurious.
   const yours = wallet
     ? LOUNGES.filter((l) => accessTo(l, wallet).yours).sort((a, b) => Number(b.airport === home) - Number(a.airport === home))
     : [];
-  const topRated = LOUNGES.map((l) => ({ l, r: ratingSummary(all(l.id)) }))
-    .filter((x) => x.r)
-    .sort((a, b) => b.r!.average - a.r!.average || b.r!.count - a.r!.count)
-    .slice(0, 10)
-    .map((x) => x.l);
 
   return (
     <Screen>
@@ -84,12 +61,7 @@ export default function LoungesScreen() {
 
       <LoungeShelf title="Lounges you can use">
         {yours.map((l) => (
-          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} note={l.airport === home ? 'Home' : undefined} />
-        ))}
-      </LoungeShelf>
-      <LoungeShelf title="Top rated by travellers">
-        {topRated.map((l) => (
-          <LoungeCard key={l.id} lounge={l} reviews={all(l.id)} />
+          <LoungeCard key={l.id} lounge={l} note={l.airport === home ? 'Home' : undefined} />
         ))}
       </LoungeShelf>
 
@@ -104,7 +76,6 @@ export default function LoungesScreen() {
             ? () => {
                 setOnlyMine(false);
                 setKind([]);
-                setRating([]);
               }
             : undefined
         }
@@ -118,7 +89,6 @@ export default function LoungesScreen() {
           onChange={(v) => router.setParams({ airport: v })}
         />
         <MultiSelect label="Type" values={kind} options={kinds.map((k) => ({ value: k, label: k }))} onChange={setKind} />
-        <MultiSelect label="Rating" values={rating} options={RATINGS} onChange={setRating} />
         {wallet ? (
           <MultiSelect label="Access" values={onlyMine ? ['mine'] : []} options={[{ value: 'mine', label: 'Ones I can use' }]} onChange={(v) => setOnlyMine(v.length > 0)} />
         ) : null}
@@ -140,7 +110,6 @@ export default function LoungesScreen() {
 
       <CardGrid wide={3}>
         {shown.map(({ lounge, access }) => {
-          const rating = ratingSummary(reviews?.[lounge.id] ?? []);
           return (
             <Link key={lounge.id} href={`/lounges/${lounge.id}`} asChild>
               <Pressable style={StyleSheet.flatten([styles.card, { borderColor: access.yours ? Accent : theme.backgroundSelected }])}>
@@ -155,7 +124,7 @@ export default function LoungesScreen() {
                   ) : null}
                 </View>
                 <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                  {[lounge.terminal, loungeDetails(lounge).kindLabel, rating ? `★ ${rating.average.toFixed(1)}` : null].filter(Boolean).join(' · ')}
+                  {[lounge.terminal, loungeDetails(lounge).kindLabel].join(' · ')}
                 </ThemedText>
                 {access.yours ? (
                   <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>

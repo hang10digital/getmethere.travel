@@ -32,9 +32,11 @@ export function wikiInfo(name: string, town?: string): Promise<WikiInfo | null> 
   if (!job) {
     job = (async () => {
       try {
+        // "San Diego Zoo" in San Diego: search for the name alone, or the town's own article wins.
+        const inName = town && name.toLowerCase().includes(town.toLowerCase());
         const url =
           'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1' +
-          `&gsrsearch=${encodeURIComponent([name, town].filter(Boolean).join(' '))}` +
+          `&gsrsearch=${encodeURIComponent(inName ? name : [name, town].filter(Boolean).join(' '))}` +
           '&prop=extracts|pageimages|coordinates&exintro=1&explaintext=1&exsentences=4&piprop=thumbnail&pithumbsize=1600';
         const res = await fetch(url);
         if (!res.ok) return null;
@@ -42,9 +44,14 @@ export function wikiInfo(name: string, town?: string): Promise<WikiInfo | null> 
         const data = (await res.json()) as { query?: { pages?: Record<string, Page> } };
         const page = data.query?.pages ? Object.values(data.query.pages)[0] : undefined;
         if (!page) return null;
-        const want = words(name);
+        // The article must share a word of the place's own name, not just the town's ("San Diego" for
+        // San Diego Zoo), and must not be the town's own article.
+        const townWords = new Set(words(town ?? ''));
+        const own = words(name).filter((w) => !townWords.has(w));
+        const want = own.length ? own : words(name);
         const got = new Set(words(page.title));
         if (!want.length || !want.some((w) => got.has(w))) return null;
+        if (town && page.title.toLowerCase().split(',')[0].trim() === town.toLowerCase()) return null;
         const c = page.coordinates?.[0];
         return {
           title: page.title,
