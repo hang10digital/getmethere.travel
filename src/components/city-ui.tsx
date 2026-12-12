@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
-import { useCities } from '@/hooks/use-cities';
+import { useCityTrips } from '@/hooks/use-cities';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import type { LinkSource } from '@/lib/affiliate';
@@ -25,10 +25,10 @@ import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { ErrorText } from './ui';
 
-/** The city in the url, from public trips. */
+/** The city in the url, from the public trips that go there. */
 export function useCity() {
   const { city: raw } = useLocalSearchParams<{ city: string }>();
-  const { cities, loading, error } = useCities();
+  const { cities, loading, error } = useCityTrips(raw);
   const key = cityKeyFromParam(raw, cities);
   const city = cities.find((c) => c.key === key);
   useCanonicalCity(raw, city?.key);

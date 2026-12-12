@@ -17,7 +17,7 @@ your browser; sign in with any email or pick a demo account, and "Reset demo dat
 
 ## Supabase setup (once per project)
 
-1. In the Supabase dashboard, open **SQL Editor** and run each file in `supabase/migrations/`, oldest first.
+1. In the Supabase dashboard, open **SQL Editor** and run `supabase/migrations/20261212010000_baseline.sql` once (see `supabase/README.md`).
 2. In **Authentication → URL Configuration**, set Site URL to `http://localhost:8081` and add
    `http://localhost:8081/**` to Redirect URLs. Add the live site's address here too once it's deployed.
 3. For local testing, turn off **Authentication → Sign In / Providers → Email → Confirm email** so new accounts can

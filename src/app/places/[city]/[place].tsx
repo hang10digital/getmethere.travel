@@ -15,7 +15,7 @@ import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { useCities } from '@/hooks/use-cities';
+import { useCityTrips } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { hasTickets, hotelSearchUrl, openPartner, ticketsUrl } from '@/lib/affiliate';
@@ -28,7 +28,7 @@ import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { ratingSummary } from '@/lib/lounges';
 import { usePlaceInfo, type PlaceInfo } from '@/lib/place-info';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
-import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectPublicTrips, selectUser, useStore, type State } from '@/lib/store';
+import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
 import type { Category } from '@/lib/types';
 
 const selectAllItems = (s: State) => s.items;
@@ -45,10 +45,9 @@ const CATS: Category[] = ['stay', 'activity'];
 export default function PlaceScreen() {
   const params = useLocalSearchParams<{ city: string; place: string; name?: string; cat?: string; sub?: string; where?: string; gid?: string }>();
   const slug = params.place ?? '';
-  const { cities, loading, error } = useCities();
+  const { trips, cities, loading, error } = useCityTrips(params.city);
   const cityParam = cityKeyFromParam(params.city, cities, params.where);
   useCanonicalCity(params.city, cities.length || params.where ? cityParam : undefined);
-  const trips = useStore(selectPublicTrips);
   const items = useStore(selectAllItems);
   const user = useStore(selectCurrentUser);
 

@@ -1,6 +1,6 @@
 /**
  * Admin dashboard API. Every call goes through a database function that checks the caller is an admin
- * (see supabase/migrations/20261211100000_admin.sql), so hiding the UI is never the only protection.
+ * (see supabase/migrations/20261212010000_baseline.sql), so hiding the UI is never the only protection.
  */
 import { useEffect, useState } from 'react';
 

@@ -178,7 +178,7 @@ export type Filters = {
 
 export const EMPTY_FILTERS: Filters = { to: '', from: '', length: [], month: [], style: [], budget: [], stops: [] };
 
-const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+export const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /** Filters worked out once per search, so each trip is a cheap check. */
 export type Query = { filters: Filters; from?: Place; fromText: string; to?: Place; toText: string; toWords: string[] };

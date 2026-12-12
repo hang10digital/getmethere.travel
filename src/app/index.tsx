@@ -2,32 +2,21 @@ import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ExploreTabs, FilterBar, MultiSelect, ShowMore, usePaging } from '@/components/explore-ui';
+import { ExploreTabs, FilterBar, MultiSelect, ShowMore } from '@/components/explore-ui';
 import { cityHref } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
 import { CardAction, TripCard, TripGrid } from '@/components/trip-card';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { useCities } from '@/hooks/use-cities';
-import { copyTrip, PlanLimitError, toggleLike } from '@/lib/api';
-import { searchCities } from '@/lib/discover';
-import {
-  BUDGETS,
-  LENGTHS,
-  STOPS,
-  compile,
-  EMPTY_FILTERS,
-  matches,
-  MONTH_ORDER,
-  optionsFrom,
-  STYLES,
-  tripFacts,
-  type Filters,
-  type TripFacts,
-} from '@/lib/explore';
+import { useKnownCities, useTripSearch } from '@/hooks/use-cities';
+import { useDebounced } from '@/hooks/use-debounced';
+import { useLoad } from '@/hooks/use-load';
+import { copyTrip, exploreFilterOptions, findCities, PlanLimitError, toggleLike, type ExploreOptions } from '@/lib/api';
+import { cityKeyOf } from '@/lib/discover';
+import { BUDGETS, LENGTHS, STOPS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLES, type Filters, type TripFacts } from '@/lib/explore';
 import { resolvePlace } from '@/lib/geo';
-import { selectCurrentUser, selectLiked, selectPublicTrips, selectUser, useStore, type State } from '@/lib/store';
+import { selectCurrentUser, selectLiked, selectUser, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 
 type Sort = 'popular' | 'newest' | 'copied';
@@ -37,8 +26,8 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: 'copied', label: 'Most copied' },
 ];
 
-const selectAllItems = (s: State) => s.items;
 const EMPTY = EMPTY_FILTERS;
+const NO_KEYS = new Set<string>();
 
 /**
  * Explore → Trips. Two boxes do most of the work: From (a city, country or continent) and To (a place, or
@@ -46,69 +35,46 @@ const EMPTY = EMPTY_FILTERS;
  */
 export default function TripsExploreScreen() {
   const params = useLocalSearchParams<{ view?: string }>();
-  const trips = useStore(selectPublicTrips);
-  const items = useStore(selectAllItems);
   const user = useStore(selectCurrentUser);
-  const { cities, loading, error } = useCities();
   const [filters, setFilters] = useState<Filters>(EMPTY);
   const [sort, setSort] = useState<Sort>('popular');
-
-  const facts = useMemo(
-    () => new Map(trips.map((t) => [t.id, tripFacts(t, items.filter((i) => i.tripId === t.id))])),
-    [trips, items],
-  );
+  const [options, setOptions] = useState<ExploreOptions | null>(null);
+  const [cityNames, setCityNames] = useState<string[]>([]);
+  useLoad(async () => {
+    const [o, c] = await Promise.all([exploreFilterOptions(), findCities({}, 0, 300)]);
+    setOptions(o);
+    setCityNames(c.cities.map((x) => x.name));
+  }, 'options');
+  const searched = useDebounced(filters);
+  const found = useTripSearch({ filters: searched, sort });
+  const { trips: shown, facts, total, widened, loading, error } = found;
 
   // Places that have trips rank first in suggestions.
-  const fromKnown = useMemo(() => new Set([...facts.values()].flatMap((f) => f.fromKeys)), [facts]);
-  const toKnown = useMemo(() => new Set([...facts.values()].flatMap((f) => f.placeKeys)), [facts]);
-  const toExtra = useMemo(() => [...cities.map((c) => c.name), ...optionsFrom([...facts.values()].flatMap((f) => f.places))], [cities, facts]);
+  const fromKnown = options?.fromKeys ?? NO_KEYS;
+  const toKnown = options?.placeKeys ?? NO_KEYS;
+  const toExtra = cityNames;
   const home = user?.homeCity?.trim() || user?.homeAirport?.trim();
   const homeHint = useMemo(() => {
     const p = home ? resolvePlace(home) : undefined;
     return home ? [{ label: p?.label ?? home, detail: 'Home' }] : [];
   }, [home]);
 
-  const all = [...facts.values()];
   const more = {
-    month: MONTH_ORDER.filter((m) => all.some((f) => f.month === m)),
-    style: STYLES.filter((st) => all.some((f) => f.styles.includes(st))),
-    length: LENGTHS.filter((l) => all.some((f) => f.length === l.value)),
-    budget: BUDGETS.filter((b) => all.some((f) => f.budget === b.value)),
-    stops: STOPS.filter((st) => all.some((f) => f.stops === st.value)),
+    month: MONTH_ORDER.filter((m) => options?.months.includes(m)),
+    style: STYLES.filter((st) => options?.styles.includes(st)),
+    length: LENGTHS.filter((l) => options?.lengths.includes(l.value)),
+    budget: BUDGETS.filter((b) => options?.budgets.includes(b.value)),
+    stops: STOPS.filter((st) => options?.stops.includes(st.value)),
   };
-
-  const sorted = (list: Trip[]) =>
-    list.sort((a, b) =>
-      sort === 'newest'
-        ? b.createdAt.localeCompare(a.createdAt)
-        : sort === 'copied'
-          ? b.copies - a.copies
-          : // Popular: trips an admin featured come first.
-            Number(!!b.featured) - Number(!!a.featured),
-    );
-  const query = compile(filters);
-  let shown = sorted(trips.filter((t) => matches(facts.get(t.id)!, query)));
-
-  // Nothing leaves from that exact place yet: widen to its country (San Diego → United States).
-  let widened: string | undefined;
-  if (!shown.length && query.from && query.from.kind !== 'country' && query.from.kind !== 'continent' && query.from.country) {
-    const country = query.from.country;
-    const countryKey = query.from.keys.find((k) => k.startsWith('n:'));
-    if (countryKey) {
-      const rest = compile({ ...filters, from: '' });
-      const wider = trips.filter((t) => matches(facts.get(t.id)!, rest) && facts.get(t.id)!.fromKeys.includes(countryKey));
-      if (wider.length) {
-        shown = sorted(wider);
-        widened = country;
-      }
-    }
-  }
+  const query = compile(searched);
 
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
   const moreCount = (['length', 'month', 'style', 'budget', 'stops'] as const).filter((k) => filters[k].length).length;
   const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim();
-  const city = searchCities(cities, filters.to)[0];
-  const paged = usePaging(shown, JSON.stringify([filters, sort]));
+  const cityKey = cityKeyOf(query.to?.kind === 'city' ? query.to.name : searched.to.trim() || undefined);
+  const known = useKnownCities(cityKey ? [cityKey] : []);
+  const city = cityKey && known.has(cityKey) ? { key: cityKey, name: query.to?.kind === 'city' ? query.to.name : searched.to.trim().split(',')[0] } : undefined;
+  const nothingYet = !loading && !anyFilter && total === 0;
 
   // Links from before Cities had its own page.
   if (params.view === 'places') return <Redirect href="/cities" />;
@@ -140,7 +106,7 @@ export default function TripsExploreScreen() {
       </View>
 
       <FilterBar
-        count={shown.length}
+        count={total}
         noun={['trip', 'trips']}
         onClear={anyFilter ? () => setFilters(EMPTY) : undefined}
         sorts={SORTS}
@@ -154,14 +120,14 @@ export default function TripsExploreScreen() {
       </FilterBar>
 
       <ErrorText message={error} />
-      {!loading && trips.length === 0 && (
+      {nothingYet && (
         <ThemedText themeColor="textSecondary">No public trips yet. Make one of yours public to be the first.</ThemedText>
       )}
-      {trips.length > 0 && (
+      {!nothingYet && (
         <View style={{ gap: Spacing.one }}>
           {widened && (
             <ThemedText type="small" themeColor="textSecondary">
-              No trips leave from {query.from?.label ?? filters.from.trim()} yet, so these start elsewhere in {widened}.
+              No trips leave from {query.from?.label ?? searched.from.trim()} yet, so these start elsewhere in {widened}.
             </ThemedText>
           )}
           {city && (
@@ -173,15 +139,15 @@ export default function TripsExploreScreen() {
           )}
         </View>
       )}
-      {trips.length > 0 && shown.length === 0 && (
+      {!loading && anyFilter && total === 0 && (
         <ThemedText themeColor="textSecondary">No trips match yet. Try a wider place, like a country or continent.</ThemedText>
       )}
       <TripGrid>
-        {paged.page.map((trip) => (
-          <PublicTrip key={trip.id} trip={trip} facts={facts.get(trip.id)!} />
+        {shown.map((trip) => (
+          <PublicTrip key={trip.id} trip={trip} facts={facts.get(trip.id)} />
         ))}
       </TripGrid>
-      <ShowMore shown={paged.shown} total={paged.total} noun="trips" onPress={paged.more} />
+      <ShowMore shown={shown.length} total={total} noun="trips" onPress={found.more} />
     </Screen>
   );
 }
@@ -192,7 +158,7 @@ const styles = StyleSheet.create({
   sorts: { flexDirection: 'row', gap: Spacing.three },
 });
 
-function PublicTrip({ trip, facts }: { trip: Trip; facts: TripFacts }) {
+function PublicTrip({ trip, facts }: { trip: Trip; facts?: TripFacts }) {
   const owner = useStore(selectUser(trip.ownerId), trip.ownerId);
   const user = useStore(selectCurrentUser);
   const liked = useStore(selectLiked(trip.id), trip.id);
@@ -219,8 +185,8 @@ function PublicTrip({ trip, facts }: { trip: Trip; facts: TripFacts }) {
         trip={trip}
         note={[
           owner ? `by ${owner.name.split(' ')[0]}` : '',
-          facts.from ? `from ${facts.from}` : '',
-          facts.days ? `${facts.days} days` : '',
+          facts?.from ? `from ${facts.from}` : '',
+          facts?.days ? `${facts.days} days` : '',
         ]
           .filter(Boolean)
           .join(' · ')}

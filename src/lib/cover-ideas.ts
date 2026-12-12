@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { usePublicTripsOnce } from '@/hooks/use-cities';
-
-import { tripFacts } from './explore';
+import { searchPublicTrips } from './api';
+import { EMPTY_FILTERS, tripFacts, type TripFacts } from './explore';
 import { resolvePlace } from './geo';
 import { photoKey, placeImages } from './place-photos';
-import { selectPublicTrips, useStore, type State } from './store';
+import type { Trip } from './types';
 
 export type CoverIdea = { url: string; credit: string };
 
-const selectAllItems = (s: State) => s.items;
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /**
@@ -17,25 +15,39 @@ const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
  * photos, so they look good), mixed with photos of the place from Wikipedia. Best first.
  */
 export function useCoverIdeas(destination: string): { ideas: CoverIdea[]; looking: boolean } {
-  usePublicTripsOnce();
-  const trips = useStore(selectPublicTrips);
-  const items = useStore(selectAllItems);
   const name = destination.trim();
   const place = useMemo(() => (name ? resolvePlace(name) : undefined), [name]);
+
+  // Public trips that go there (Explore's own search), most liked first.
+  const [found, setFound] = useState<{ name: string; trips: Trip[]; facts: Map<string, TripFacts> } | null>(null);
+  useEffect(() => {
+    if (!name) return;
+    let live = true;
+    const t = setTimeout(() => {
+      void searchPublicTrips({ filters: { ...EMPTY_FILTERS, to: place?.name ?? name.split(',')[0] } }, 0, 60)
+        .then((r) => live && setFound({ name, trips: r.trips, facts: r.facts }))
+        .catch(() => undefined);
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [name, place]);
 
   const fromTrips = useMemo<CoverIdea[]>(() => {
     if (!name) return [];
     const word = norm(place?.name ?? name.split(',')[0]);
     const out: CoverIdea[] = [];
-    const ranked = trips.filter((t) => t.coverUrl).sort((a, b) => b.likes - a.likes);
+    if (found?.name !== name) return out;
+    const ranked = found.trips.filter((t) => t.coverUrl).sort((a, b) => b.likes - a.likes);
     for (const t of ranked) {
       if (out.length >= 8) break;
       let hit = norm(t.title).includes(word);
-      if (!hit && place) hit = tripFacts(t, items.filter((i) => i.tripId === t.id)).placeKeys.includes(place.key);
+      if (!hit && place) hit = (found.facts.get(t.id) ?? tripFacts(t, [])).placeKeys.includes(place.key);
       if (hit) out.push({ url: t.coverUrl!, credit: `From "${t.title}"` });
     }
     return out;
-  }, [name, place, trips, items]);
+  }, [name, place, found]);
 
   const [wiki, setWiki] = useState<{ name: string; photos: CoverIdea[] } | null>(null);
   useEffect(() => {
