@@ -3,9 +3,8 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Accent, AccentTint, Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useScheme } from '@/lib/color-scheme';
 import { formatDay } from '@/lib/dates';
 import { costLabel, type ItemCost } from '@/lib/budget';
 import { itemFacts, itemWhen } from '@/lib/essentials';
@@ -87,7 +86,6 @@ export function ItemRow({
   badge?: string;
 }) {
   const theme = useTheme();
-  const scheme = useScheme();
   const [open, setOpen] = useState(defaultOpen);
   const addedBy = useStore(selectUser(item.createdBy), item.createdBy);
   const sub = subtypeOf(item.category, item.subtype);
@@ -115,23 +113,30 @@ export function ItemRow({
   const { width } = useWindowDimensions();
   // Flights give their width to the route; the destination photo shows once the card is open.
   const showThumb = !!photo && !open && (!j || width >= 640);
+  // One grey line of essentials instead of icons and coloured pills: when, where, price, booked, comments.
+  const meta = [
+    j ? '' : time,
+    j ? '' : place,
+    !item.day ? 'Idea' : '',
+    cost ? costLabel(cost) : '',
+    !open && d.confirmation ? 'Booked' : '',
+    !open && attachments?.length ? (attachments.length === 1 ? 'Ticket attached' : `${attachments.length} files`) : '',
+    !open && comments ? `${comments} ${comments === 1 ? 'comment' : 'comments'}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.background, borderColor: open ? Accent : theme.backgroundSelected }]}>
+    <View style={[styles.card, { backgroundColor: theme.background, borderColor: open ? theme.textSecondary : theme.backgroundSelected }]}>
       <Pressable
         onPress={() => setOpen(!open)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${item.title}, ${open ? 'hide' : 'show'} details`}
         style={styles.main}>
-        {j ? null : (
-          <View style={[styles.iconCircle, { backgroundColor: scheme === 'dark' ? '#12352F' : AccentTint }]}>
-            <ItemIcon item={item} size={22} />
-          </View>
-        )}
         <View style={styles.text}>
           {badge ? (
-            <ThemedText type="small" style={{ color: Accent, fontWeight: '700', textTransform: 'uppercase', fontSize: 11, letterSpacing: 0.6 }}>
+            <ThemedText type="small" style={[styles.typeLabel, { color: Accent }]}>
               {badge}
             </ThemedText>
           ) : null}
@@ -143,11 +148,12 @@ export function ItemRow({
                 {flightLabel(j)}
               </ThemedText>
             </View>
-          ) : item.category === 'travel' ? (
+          ) : (
+            // Type-led: a quiet label says what kind of plan it is, instead of an icon.
             <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel} numberOfLines={1}>
-              {sub.label}
+              {lounge ? 'Lounge' : sub.label}
             </ThemedText>
-          ) : null}
+          )}
           {!j || customTitle(item.title, j) ? (
             <ThemedText type="smallBold" style={styles.title}>
               {item.title}
@@ -159,26 +165,12 @@ export function ItemRow({
               <FlightNote j={j} />
             </View>
           ) : null}
-          {j ? null : place ? (
+          {meta ? (
             <ThemedText type="small" themeColor="textSecondary">
-              {place}
-            </ThemedText>
-          ) : null}
-          {time && !j ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              🕘 {time}
+              {meta}
             </ThemedText>
           ) : null}
           <WhoFaces item={item} />
-          <View style={styles.tags}>
-            {!item.day && <Tag label="Idea" />}
-            {cost ? <Tag label={costLabel(cost)} quiet /> : null}
-            {!open && (d.notes || d.confirmation) ? <Tag label={d.confirmation ? 'Booked' : 'Notes'} /> : null}
-            {!open && comments ? <Tag label={`💬 ${comments}`} quiet /> : null}
-            {!open && attachments?.length ? (
-              <Tag label={`🎫 ${attachments.length === 1 ? 'Ticket' : `${attachments.length} files`}`} />
-            ) : null}
-          </View>
         </View>
         {showThumb ? <Image source={{ uri: photo }} style={styles.photo} contentFit="cover" transition={150} /> : null}
         <ThemedText type="small" themeColor="textSecondary" style={styles.chevron}>
@@ -325,39 +317,16 @@ function IconButton({ icon, label, onPress }: { icon: 'pin' | 'clip' | 'info'; l
   );
 }
 
-function Tag({ label, quiet }: { label: string; quiet?: boolean }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.tag, quiet && { backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="small" style={[styles.tagText, quiet && { color: theme.text }]}>
-        {label}
-      </ThemedText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, gap: Spacing.two },
   main: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: AccentTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  icon: { fontSize: 22, lineHeight: 28 },
   text: { flex: 1, gap: 2 },
   title: { fontSize: 16, lineHeight: 22 },
   flightHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   flight: { gap: 6, marginTop: 4, marginBottom: 2 },
   timeline: { borderRadius: 12, padding: Spacing.three },
-  typeLabel: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
+  typeLabel: { fontSize: 11, lineHeight: 15, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.7 },
   photo: { width: 64, height: 64, borderRadius: 10 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
-  tag: { backgroundColor: AccentTint, borderRadius: 6, paddingHorizontal: Spacing.two, paddingVertical: 1, marginTop: 2 },
-  tagText: { color: Accent, fontSize: 12, lineHeight: 18, fontWeight: '600' },
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.two, marginTop: Spacing.one },
   iconButton: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: -Spacing.one },
   comment: { flexDirection: 'row', alignItems: 'center', gap: 4 },

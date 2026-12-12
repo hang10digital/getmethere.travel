@@ -193,6 +193,7 @@ export default function TripScreen() {
         cost={costFor(item.id)}
         defaultCurrency={newPriceCurrency}
         group={people}
+        attachments={filesFor(item.id)}
         onCancel={() => setEditingId(null)}
         onSave={async (input, cost) => {
           await updateItem(trip.id, item.id, input);
@@ -687,12 +688,14 @@ export default function TripScreen() {
               defaultTime={addDefaults.time}
               defaultCurrency={newPriceCurrency}
               group={people}
+              tripId={isPlanner ? trip.id : undefined}
               onCancel={() => setAdding(false)}
               onSave={async (input, cost) => {
                 const newId = await addItem(trip.id, input);
                 if (cost) await saveCost(newId, cost);
                 setAdding(false);
                 if (tab !== 'budget') setTab(input.day ? 'itinerary' : 'ideas');
+                return newId;
               }}
             />
           </View>

@@ -1,3 +1,5 @@
+import { View } from 'react-native';
+
 import { Field } from './ui';
 
 /** Date (YYYY-MM-DD) or time (HH:MM) input. The web version uses the browser's own pickers. */
@@ -13,6 +15,8 @@ export function DateField({
   mode?: 'date' | 'time';
 }) {
   return (
+    // Equal shares of the row, so a date and a time line up with the row below.
+    <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 160 }}>
     <Field
       label={label}
       value={value}
@@ -20,5 +24,6 @@ export function DateField({
       placeholder={mode === 'date' ? 'YYYY-MM-DD' : 'HH:MM'}
       keyboardType="numbers-and-punctuation"
     />
+    </View>
   );
 }

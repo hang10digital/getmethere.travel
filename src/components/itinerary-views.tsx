@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Accent, AccentTint, coverGradient, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Accent, coverGradient, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { itemFacts, itemWhen, type SpanMarker } from '@/lib/essentials';
 import { journey, routeLabel } from '@/lib/flight-times';
@@ -148,7 +148,7 @@ export function TypeFilter({ items, value, onChange }: { items: ItineraryItem[];
   );
 }
 
-/** One tight row per item: time, icon, title, and the essentials underneath. */
+/** One tight row per item: time, title, and the essentials underneath. */
 export function CompactRow({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
   const theme = useTheme();
   const sub = subtypeOf(item.category, item.subtype);
@@ -165,9 +165,6 @@ export function CompactRow({ item, onPress }: { item: ItineraryItem; onPress: ()
             {`→ ${formatTime(item.details.endTime)}`}
           </ThemedText>
         ) : null}
-      </View>
-      <View style={styles.compactIconWrap}>
-        <ItemIcon item={item} size={16} />
       </View>
       <View style={{ flex: 1 }}>
         <ThemedText type="smallBold" numberOfLines={1}>
@@ -205,9 +202,6 @@ export function PlainTile({ item, onPress }: { item: ItineraryItem; onPress: () 
       style={[styles.plain, { backgroundColor: theme.backgroundElement }]}
       accessibilityRole="button"
       accessibilityLabel={item.title}>
-      <View style={[styles.plainIcon, { backgroundColor: theme.background }]}>
-        <ItemIcon item={item} size={22} />
-      </View>
       <View style={{ flex: 1, gap: 1 }}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel} numberOfLines={1}>
           {[time, sub.label].filter(Boolean).join(' · ')}
@@ -223,7 +217,7 @@ export function PlainTile({ item, onPress }: { item: ItineraryItem; onPress: () 
         <WhoFaces item={item} />
       </View>
       {!item.day ? (
-        <ThemedText type="small" style={{ color: Accent, fontWeight: '700', fontSize: 12 }}>
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
           Idea
         </ThemedText>
       ) : item.details.confirmation ? (
@@ -258,8 +252,8 @@ function PhotoTileView({ item, photo, loading, onPress }: { item: ItineraryItem;
       {/* The kind of plan sits with the time below; only Idea and Booked get a tag up top. */}
       <View style={styles.tileTop}>
         {!item.day ? (
-          <View style={[styles.tag, { backgroundColor: AccentTint }]}>
-            <ThemedText type="small" style={[styles.tagText, { color: Accent }]}>
+          <View style={styles.tag}>
+            <ThemedText type="small" style={styles.tagText}>
               Idea
             </ThemedText>
           </View>
@@ -274,7 +268,7 @@ function PhotoTileView({ item, photo, loading, onPress }: { item: ItineraryItem;
         ) : null}
       </View>
       <View style={styles.tileText}>
-        <ThemedText style={styles.tileTime}>{[time, `${sub.icon} ${sub.label}`].filter(Boolean).join('  ·  ')}</ThemedText>
+        <ThemedText style={styles.tileTime}>{[time, sub.label].filter(Boolean).join('  ·  ')}</ThemedText>
         <ThemedText style={styles.tileTitle} numberOfLines={2}>
           {item.title}
         </ThemedText>
@@ -321,9 +315,6 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
   }
   return (
     <Pressable onPress={onPress} style={[styles.strip, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
-      <View style={styles.stripIcon}>
-        <ItemIcon item={item} size={18} />
-      </View>
       <View style={{ flex: 1 }}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel}>
           {sub.label}
@@ -365,7 +356,7 @@ export function PhotoDay({ items, onOpen }: { items: ItineraryItem[]; onOpen: (i
   );
 }
 
-/** The text for an item on a later day of its span, e.g. "🌙 Night 2 of 4" or "🛬 Arrives 10:00". */
+/** The text for an item on a later day of its span, e.g. "Night 2 of 4" or "Arrives 10:00". */
 function markerText(marker: SpanMarker): [string, string] {
   const { item } = marker;
   const d = item.details;
@@ -374,18 +365,18 @@ function markerText(marker: SpanMarker): [string, string] {
   const route = j ? routeLabel(j) : [d.from, d.to].filter(Boolean).join(' → ');
   switch (marker.kind) {
     case 'night':
-      return [`🌙 Night ${marker.night} of ${marker.total}`, [item.title, d.location].filter(Boolean).join(' · ')];
+      return [`Night ${marker.night} of ${marker.total}`, [item.title, d.location].filter(Boolean).join(' · ')];
     case 'checkout':
-      return [`🧳 Check out${at}`, [item.title, d.location].filter(Boolean).join(' · ')];
+      return [`Check out${at}`, [item.title, d.location].filter(Boolean).join(' · ')];
     case 'arrive': {
       const lastLeg = j ? j.segments[j.segments.length - 1] : null;
       const flight = lastLeg ? [lastLeg.airline, lastLeg.flightNumber] : [d.airline, d.flightNumber];
-      return [`${item.subtype === 'flight' ? '🛬' : '📍'} Arrives${at}`, [route || item.title, flight.filter(Boolean).join(' ')].filter(Boolean).join(' · ')];
+      return [`Arrives${at}`, [route || item.title, flight.filter(Boolean).join(' ')].filter(Boolean).join(' · ')];
     }
     case 'continues':
-      return [`↻ Day ${marker.dayNo} of ${marker.total}`, [item.title, d.location].filter(Boolean).join(' · ')];
+      return [`Day ${marker.dayNo} of ${marker.total}`, [item.title, d.location].filter(Boolean).join(' · ')];
     case 'ends':
-      return [d.endTime ? `⏱ Ends${at}` : '⏱ Last day', [item.title, d.location].filter(Boolean).join(' · ')];
+      return [d.endTime ? `Ends${at}` : 'Last day', [item.title, d.location].filter(Boolean).join(' · ')];
   }
 }
 
@@ -434,7 +425,7 @@ export function DayHeader({
   const date = new Date(`${day}T12:00:00Z`);
   const month = date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase();
   const weekday = date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
-  const sleep = night && night.kind === 'night' ? `🌙 ${night.item.title} · night ${night.night} of ${night.total}` : '';
+  const sleep = night && night.kind === 'night' ? `${night.item.title}, night ${night.night} of ${night.total}` : '';
   return (
     <View style={styles.dayHead}>
       <View style={[styles.dateTile, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
@@ -457,7 +448,7 @@ export function DayHeader({
         {places.length || sleep ? (
           <Pressable onPress={sleep ? onOpenNight : undefined} disabled={!sleep} accessibilityRole={sleep ? 'button' : undefined}>
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              {[places.length ? `📍 ${places.join(', ')}` : '', sleep].filter(Boolean).join('   ')}
+              {[places.join(', '), sleep].filter(Boolean).join('  ·  ')}
             </ThemedText>
           </Pressable>
         ) : null}
@@ -489,18 +480,16 @@ const styles = StyleSheet.create({
   menu: { position: 'absolute', top: 30, right: 0, minWidth: 180, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 2, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   plain: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 18, padding: Spacing.three },
-  plainIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   compact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
   compactTimes: { width: 76 },
   compactTime: { fontVariant: ['tabular-nums'] },
   marker: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderLeftWidth: 3, paddingLeft: Spacing.three, paddingVertical: Spacing.one + 2 },
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.two },
   dateTile: { width: 48, borderRadius: 12, overflow: 'hidden', alignItems: 'center', borderWidth: 1 },
-  dateMonth: { width: '100%', textAlign: 'center', color: '#ffffff', fontSize: 10, lineHeight: 16, fontWeight: '800', letterSpacing: 0.8, backgroundColor: Accent },
+  dateMonth: { width: '100%', textAlign: 'center', color: '#8A8F98', fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8, paddingTop: 3 },
   dateNum: { fontSize: 20, lineHeight: 26, fontWeight: '800', paddingBottom: 2 },
   dayTitle: { fontSize: 17, lineHeight: 22, fontWeight: '800' },
   typeLabel: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
-  compactIconWrap: { width: 24, alignItems: 'center' },
   compactIcon: { fontSize: 16, lineHeight: 20, width: 22, textAlign: 'center' },
   grid: { gap: Spacing.three },
   tile: { width: '100%', height: 240, borderRadius: 18, overflow: 'hidden', backgroundColor: '#1d2a30' },
@@ -516,7 +505,6 @@ const styles = StyleSheet.create({
   strip: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.three },
   flightStrip: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two, borderStyle: 'solid' },
   flightHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  stripIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: AccentTint, alignItems: 'center', justifyContent: 'center' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheetWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
   sheet: { width: '100%', maxWidth: MaxContentWidth - 160, maxHeight: '90%', flexGrow: 0 },

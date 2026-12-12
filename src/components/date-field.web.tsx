@@ -29,7 +29,11 @@ export function DateField({
         style={{
           border: `1px solid ${theme.backgroundSelected}`,
           borderRadius: Spacing.two,
-          padding: `${Spacing.two}px ${Spacing.three}px`,
+          padding: `0 ${Spacing.three}px`,
+          // Date and time inputs have different natural sizes; pin both so a row lines up.
+          height: 42,
+          width: '100%',
+          boxSizing: 'border-box',
           fontSize: 16,
           fontFamily: 'inherit',
           color: theme.text,
@@ -42,5 +46,5 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
-  field: { gap: Spacing.one, flexGrow: 1, minWidth: 150 },
+  field: { gap: Spacing.one, flexGrow: 1, flexBasis: 0, minWidth: 160 },
 });

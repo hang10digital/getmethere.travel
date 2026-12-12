@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -6,14 +5,16 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isIsoDate } from '@/lib/dates';
 import type { ItemCost } from '@/lib/budget';
-import { findAirport, airportLabel } from '@/lib/flight-times';
+import { findAirport } from '@/lib/flight-times';
 import { lookupFlight } from '@/lib/flights';
-import { pickAndUploadPhoto } from '@/lib/photos';
+import { attachFiles, pickFiles, type Attachment, type PickedFile } from '@/lib/attachments';
 import { CATEGORIES, categoryOf, subtypeOf } from '@/lib/item-types';
 import type { NewItem } from '@/lib/store';
 import type { Category, FlightLeg, ItineraryItem, User } from '@/lib/types';
 
+import { AirportField } from './airport-field';
 import { DateField } from './date-field';
+import { ItemAttachments } from './item-attachments';
 import { getPrefs } from '@/lib/prefs';
 import { PlaceNameField } from './place-name-field';
 import { ThemedText } from './themed-text';
@@ -51,12 +52,19 @@ export function ItemForm({
   defaultCurrency = getPrefs().currency,
   group = [],
   sheet,
+  attachments,
+  tripId,
 }: {
   initial?: ItineraryItem;
   defaultDay?: string | null;
   /** For a new item: a starting time, e.g. after the day's last plan. */
   defaultTime?: string;
-  onSave: (item: NewItem, cost: CostDraft) => Promise<void>;
+  /** Saves the item; a new item's id comes back so picked tickets can be attached to it. */
+  onSave: (item: NewItem, cost: CostDraft) => Promise<string | void>;
+  /** The item's tickets and files (planners only). With it, the form offers to attach more. */
+  attachments?: Attachment[];
+  /** The trip a new item goes in, so picked tickets can be uploaded to it. */
+  tripId?: string;
   onCancel?: () => void;
   /** The item's current price, if it has one. */
   cost?: ItemCost;
@@ -92,7 +100,8 @@ export function ItemForm({
   const [confirmation, setConfirmation] = useState(d.confirmation ?? '');
   const [notes, setNotes] = useState(d.notes ?? '');
   const [who, setWho] = useState<string[]>(d.who ?? []);
-  const [photoUrl, setPhotoUrl] = useState(d.photoUrl ?? '');
+  // Tickets picked here upload on Save, once the item exists.
+  const [files, setFiles] = useState<PickedFile[]>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -107,7 +116,7 @@ export function ItemForm({
         d.notes ||
         d.who?.length ||
         cost ||
-        d.photoUrl ||
+        attachments?.length ||
         (initial.category === 'travel' && initial.title) ||
         (initial.category !== 'travel' && (initial.category === 'stay' ? initial.time || d.endTime : d.endDay || d.endTime))
       ),
@@ -133,16 +142,25 @@ export function ItemForm({
     setEndTime(f.endTime);
   };
 
-  const addPhoto = async () => {
-    setError(null);
+  const upload = async (itemId: string) => {
+    const trip = initial?.tripId ?? tripId;
+    if (!trip) return;
     setUploading(true);
     try {
-      const url = await pickAndUploadPhoto('items');
-      if (url) setPhotoUrl(url);
-    } catch (e) {
-      setError((e as Error).message);
+      await attachFiles(trip, itemId, files);
+      setFiles([]);
     } finally {
       setUploading(false);
+    }
+  };
+
+  const addFiles = async () => {
+    setError(null);
+    try {
+      const picked = await pickFiles();
+      if (picked.length) setFiles([...files, ...picked]);
+    } catch (e) {
+      setError((e as Error).message);
     }
   };
 
@@ -195,7 +213,9 @@ export function ItemForm({
     if (category === 'travel') {
       const finalTo = (subtype === 'flight' && connections.length ? connections[connections.length - 1].to : to).trim();
       if (!finalTo && !name) return setError('Where are you going?');
-      if (!name) name = `${sub.value === 'other' ? 'Travel' : sub.label} to ${finalTo}`;
+      // A picked airport code names the flight by its city: "Flight to New York", not "Flight to EWR".
+      const toName = subtype === 'flight' ? (findAirport(finalTo)?.city ?? finalTo) : finalTo;
+      if (!name) name = `${sub.value === 'other' ? 'Travel' : sub.label} to ${toName}`;
     } else if (!name) {
       if (category === 'other' && sub.value !== 'other') name = sub.label;
       else return setError('Give it a name.');
@@ -228,7 +248,9 @@ export function ItemForm({
     const itemEndDay = multi ? (last.endDay !== day ? last.endDay : undefined) : endDay || undefined;
     setBusy(true);
     try {
-      await onSave({
+      // Editing: attach picked tickets first, so a failed upload shows here before the form closes.
+      if (initial && files.length) await upload(initial.id);
+      const savedId = await onSave({
         category,
         subtype,
         title: name,
@@ -249,11 +271,13 @@ export function ItemForm({
           sortAt: time ? undefined : d.sortAt,
           confirmation: clean(confirmation),
           notes: clean(notes),
-          photoUrl: photoUrl || undefined,
+          // Item photos come from the place now; one added before is kept.
+          photoUrl: d.photoUrl,
           googlePlaceId: (category === 'stay' || category === 'activity') && googlePlaceId ? googlePlaceId : undefined,
           who: who.length && group.length > 1 && who.length < group.length ? who : undefined,
         },
       }, amount === null ? null : { amount, currency: cur, perPerson });
+      if (!initial && files.length && typeof savedId === 'string') await upload(savedId);
       if (!initial) {
         // Ready for the next item in the same category.
         setTitle('');
@@ -271,7 +295,6 @@ export function ItemForm({
         setPerPerson(false);
         setConfirmation('');
         setNotes('');
-        setPhotoUrl('');
       }
     } catch (e) {
       setError((e as Error).message);
@@ -327,20 +350,28 @@ export function ItemForm({
               {subtype === 'flight' && (
                 <Row>
                   <Field label="Flight number" value={flightNumber} onChangeText={setFlightNumber} placeholder="NH105" autoCapitalize="characters" />
-                  <Button label="Look up" variant="secondary" onPress={lookUp} />
+                  <View style={{ alignSelf: 'flex-end' }}>
+                    <Button label="Look up" variant="secondary" onPress={lookUp} />
+                  </View>
                 </Row>
               )}
-              <Row>
-                <Field label="From" value={from} onChangeText={setFrom} placeholder={subtype === 'flight' ? 'San Diego or SAN' : 'Los Angeles'} />
-                <Field label="To" value={to} onChangeText={setTo} placeholder={subtype === 'flight' ? 'Tokyo or HND' : 'Tokyo'} />
-              </Row>
-              {subtype === 'flight' ? <AirportHint from={from} to={to} /> : null}
+              {subtype === 'flight' ? (
+                <Row style={{ alignItems: 'flex-start' }}>
+                  <AirportField label="From" value={from} onChange={setFrom} placeholder="City, airport or code" />
+                  <AirportField label="To" value={to} onChange={setTo} placeholder="City, airport or code" />
+                </Row>
+              ) : (
+                <Row>
+                  <Field label="From" value={from} onChangeText={setFrom} placeholder="Los Angeles" />
+                  <Field label="To" value={to} onChangeText={setTo} placeholder="Tokyo" />
+                </Row>
+              )}
               <Row>
                 <DateField label="Departure date" value={day} onChange={setDay} />
                 <DateField label="Departs" value={time} onChange={setTime} mode="time" />
               </Row>
               <Row>
-                <DateField label="Arrival date (if not the same day)" value={endDay} onChange={setEndDay} />
+                <DateField label="Arrival date (if different)" value={endDay} onChange={setEndDay} />
                 <DateField label="Arrives" value={endTime} onChange={setEndTime} mode="time" />
               </Row>
               {landsEarlier ? (
@@ -373,17 +404,16 @@ export function ItemForm({
                         <Field label="Flight number" value={c.flightNumber} onChangeText={(v) => set({ flightNumber: v })} placeholder="LH2034" autoCapitalize="characters" />
                         <Field label="Airline (optional)" value={c.airline} onChangeText={(v) => set({ airline: v })} placeholder="Lufthansa" />
                       </Row>
-                      <Row>
-                        <Field label="From" value={c.from} onChangeText={(v) => set({ from: v })} placeholder="Frankfurt or FRA" />
-                        <Field label="To" value={c.to} onChangeText={(v) => set({ to: v })} placeholder="Lisbon or LIS" />
+                      <Row style={{ alignItems: 'flex-start' }}>
+                        <AirportField label="From" value={c.from} onChange={(v) => set({ from: v })} placeholder="City, airport or code" />
+                        <AirportField label="To" value={c.to} onChange={(v) => set({ to: v })} placeholder="City, airport or code" />
                       </Row>
-                      <AirportHint from={c.from} to={c.to} />
                       <Row>
                         <DateField label="Departure date" value={c.day} onChange={(v) => set({ day: v })} />
                         <DateField label="Departs" value={c.time} onChange={(v) => set({ time: v })} mode="time" />
                       </Row>
                       <Row>
-                        <DateField label="Arrival date (if not the same day)" value={c.endDay} onChange={(v) => set({ endDay: v })} />
+                        <DateField label="Arrival date (if different)" value={c.endDay} onChange={(v) => set({ endDay: v })} />
                         <DateField label="Arrives" value={c.endTime} onChange={(v) => set({ endTime: v })} mode="time" />
                       </Row>
                     </View>
@@ -478,7 +508,7 @@ export function ItemForm({
                   'notes',
                   group.length > 1 ? "who's going" : '',
                   'price',
-                  'photo',
+                  attachments || tripId ? 'tickets' : '',
                 ]
                   .filter(Boolean)
                   .join(', ')}
@@ -523,19 +553,39 @@ export function ItemForm({
               keyboardType="decimal-pad"
               style={{ minWidth: 120 }}
             />
-            <Chip label={perPerson ? '✓ Per person' : 'Per person'} selected={perPerson} onPress={() => setPerPerson(!perPerson)} />
+            <View style={[styles.segment, { borderColor: theme.backgroundSelected }]} accessibilityRole="radiogroup">
+              {[
+                { label: 'Total', value: false },
+                { label: 'Per person', value: true },
+              ].map((o) => (
+                <Pressable
+                  key={o.label}
+                  onPress={() => setPerPerson(o.value)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: perPerson === o.value }}
+                  style={[styles.segmentOption, perPerson === o.value && { backgroundColor: theme.backgroundSelected }]}>
+                  <ThemedText type="small" style={{ fontWeight: perPerson === o.value ? '700' : '400' }}>
+                    {o.label}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
           </Row>
 
-          <View style={styles.photoRow}>
-            {photoUrl ? <Image source={{ uri: photoUrl }} style={styles.photo} contentFit="cover" /> : null}
-            <Button
-              label={uploading ? 'Uploading...' : photoUrl ? 'Change photo' : '📷 Add a photo'}
-              variant="secondary"
-              disabled={uploading}
-              onPress={addPhoto}
-            />
-            {photoUrl ? <Button label="Remove photo" variant="secondary" onPress={() => setPhotoUrl('')} /> : null}
-          </View>
+          {attachments || tripId ? (
+            <View style={{ gap: Spacing.two }}>
+              {attachments ? <ItemAttachments attachments={attachments} /> : null}
+              {files.length ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  To attach on save: {files.map((f) => f.name).join(', ')}{' '}
+                  <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }} onPress={() => setFiles([])}>
+                    clear
+                  </ThemedText>
+                </ThemedText>
+              ) : null}
+              <Button label="📎 Attach a ticket or booking (PDF or photo)" variant="secondary" onPress={addFiles} />
+            </View>
+          ) : null}
 
             </>
           ) : null}
@@ -588,18 +638,6 @@ export function ItemForm({
 }
 
 /** Which airports the From and To fields were read as, e.g. "SAN San Diego International → MUC Munich Airport". */
-function AirportHint({ from, to }: { from: string; to: string }) {
-  const a = findAirport(from);
-  const b = findAirport(to);
-  if (!a && !b) return null;
-  const label = (x: ReturnType<typeof findAirport>, typed: string) => (x ? `${x.code} · ${airportLabel(x)}` : typed.trim() ? `${typed.trim()} (airport not found)` : '…');
-  return (
-    <ThemedText type="small" themeColor="textSecondary">
-      ✈ {label(a, from)} → {label(b, to)}
-    </ThemedText>
-  );
-}
-
 const styles = StyleSheet.create({
   moreToggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.three },
   sheet: { borderRadius: 18, overflow: 'hidden', maxHeight: '100%', flexShrink: 1, width: '100%' },
@@ -620,8 +658,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   categoryIcon: { fontSize: 22, lineHeight: 28 },
-  photoRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
-  photo: { width: 72, height: 72, borderRadius: 12 },
+  segment: { flexDirection: 'row', borderWidth: 1, borderRadius: Spacing.two, padding: 2, alignSelf: 'flex-end' },
+  segmentOption: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two - 1, borderRadius: Spacing.two - 2 },
 });
 
 /** Largest difference between two local clocks on Earth (UTC+14 vs UTC-12), in minutes. */
