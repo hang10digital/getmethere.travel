@@ -139,8 +139,18 @@ export function CitySection({
 }
 
 /** "How people plan it": a few numbers, then a typical day the reader can reshuffle. */
-/** One fact in "How people plan it": a value, what it means, and an optional small chart under it. */
-export type PlanStat = { value: string; label: string; chart?: number[]; href?: Href };
+/**
+ * One fact in "How people plan it": a value, what it means, and a small detail under it so every tile
+ * says something more: bars (with their labels and which to colour), a two-part split, or a short line.
+ */
+export type PlanStat = {
+  value: string;
+  label: string;
+  bars?: { counts: number[]; labels: string[]; on: (i: number) => boolean; name: string };
+  split?: { label: string; n: number }[];
+  note?: string;
+  href?: Href;
+};
 
 /**
  * The city's key facts as a quiet strip (hairline dividers, no tiles or emoji), with when people go as
@@ -169,7 +179,13 @@ export function HowPeoplePlan({ city, stats }: { city: City; stats: PlanStat[] }
                 <ThemedText style={[styles.statValue, narrow && { fontSize: 19, lineHeight: 24 }]} numberOfLines={narrow ? 2 : 1}>
                   {s.value}
                 </ThemedText>
-                {s.chart ? <MonthBars counts={s.chart} /> : null}
+                {s.bars ? <Bars {...s.bars} /> : null}
+                {s.split ? <Split parts={s.split} /> : null}
+                {s.note ? (
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={2} style={styles.statNote}>
+                    {s.note}
+                  </ThemedText>
+                ) : null}
               </View>
             );
             return s.href ? (
@@ -189,26 +205,50 @@ export function HowPeoplePlan({ city, stats }: { city: City; stats: PlanStat[] }
   );
 }
 
-const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+export const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
-/** Trips by month, January first, as 12 thin bars; the busiest months in the accent colour. */
-function MonthBars({ counts }: { counts: number[] }) {
+/** Small bars with a letter or number under each; the ones that matter in the accent colour. */
+function Bars({ counts, labels, on, name }: { counts: number[]; labels: string[]; on: (i: number) => boolean; name: string }) {
   const theme = useTheme();
   const max = Math.max(1, ...counts);
-  const top = [...counts].sort((a, b) => b - a)[Math.min(2, counts.length - 1)] || max;
   return (
-    <View style={{ gap: 2, marginTop: 4 }} accessibilityLabel="Trips by month">
+    <View style={{ gap: 2, marginTop: 4 }} accessibilityLabel={name}>
       <View style={styles.bars}>
-        {counts.map((n, m) => (
-          <View key={m} style={styles.barSlot}>
-            <View style={{ height: Math.max(2, Math.round((n / max) * 22)), borderRadius: 2, backgroundColor: n && n >= top ? Accent : theme.backgroundSelected }} />
+        {counts.map((n, i) => (
+          <View key={i} style={styles.barSlot}>
+            <View style={{ height: Math.max(2, Math.round((n / max) * 22)), borderRadius: 2, backgroundColor: n && on(i) ? Accent : theme.backgroundSelected }} />
           </View>
         ))}
       </View>
       <View style={styles.bars}>
-        {MONTH_LETTERS.map((l, m) => (
-          <ThemedText key={m} style={styles.barLetter} themeColor="textSecondary">
+        {labels.map((l, i) => (
+          <ThemedText key={i} style={styles.barLetter} themeColor="textSecondary">
             {l}
+          </ThemedText>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** A thin bar split into two parts ("34 eat & drink, 56 see & do"), with the parts named under it. */
+function Split({ parts }: { parts: { label: string; n: number }[] }) {
+  const theme = useTheme();
+  const total = Math.max(1, parts.reduce((a, p) => a + p.n, 0));
+  return (
+    <View style={{ gap: 6, marginTop: 6 }}>
+      <View style={[styles.split, { backgroundColor: theme.backgroundSelected }]}>
+        {parts.map((p, i) => (
+          <View key={p.label} style={{ flex: p.n / total, backgroundColor: i === 0 ? Accent : 'transparent' }} />
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three }}>
+        {parts.map((p, i) => (
+          <ThemedText key={p.label} type="small" themeColor="textSecondary" style={styles.statNote}>
+            <ThemedText type="small" style={[styles.statNote, { fontWeight: '700', color: i === 0 ? Accent : theme.text }]}>
+              {p.n}
+            </ThemedText>{' '}
+            {p.label}
           </ThemedText>
         ))}
       </View>
@@ -504,7 +544,9 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   statCell: { flex: 1, minWidth: 0 },
   statCellNarrow: { width: '50%' },
-  stat: { flex: 1, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three, gap: 2 },
+  stat: { flex: 1, paddingVertical: Spacing.two + 4, paddingHorizontal: Spacing.three, gap: 2 },
+  statNote: { fontSize: 12, lineHeight: 16 },
+  split: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', maxWidth: 180 },
   statNarrow: { paddingHorizontal: Spacing.two },
   statLabel: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase' },
   statValue: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.3 },
