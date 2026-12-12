@@ -142,26 +142,50 @@ export function searchNames(title: string, town?: string): string[] {
  * Free-licence photo hosts the database stores for anyone: Wikimedia's own image host, and Flickr's for
  * Creative Commons photos found through Openverse. Anything else is a photo an admin picked by hand.
  */
-export const isFreePhoto = (url: string | undefined) => !!url && /^https:\/\/(upload\.wikimedia\.org|live\.staticflickr\.com)\//.test(url);
+export const isFreePhoto = (url: string | undefined) => !!url && /^https:\/\/(upload\.wikimedia\.org|live\.staticflickr\.com)\//.test(wikimediaUrl(url));
 const storable = (url: string) => isFreePhoto(url);
+
+/**
+ * Wikimedia's APIs now hand out thumbnails on thumb.wikimedia.org with tracking parameters. The same
+ * file is served from upload.wikimedia.org, which is what the database stores (and accepts), so every
+ * Wikimedia link is written that way. Without this, every Wikipedia photo was turned down and places fell
+ * back to Flickr photos (Balboa Park, December 2026).
+ */
+export function wikimediaUrl(url: string): string;
+export function wikimediaUrl(url: string | undefined): string | undefined;
+export function wikimediaUrl(url: string | undefined) {
+  if (!url || !/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(url)) return url;
+  return url.replace(/^https:\/\/thumb\.wikimedia\.org\//, 'https://upload.wikimedia.org/').replace(/[?#].*$/, '');
+}
 
 type Hit = { title: string; src: string; at?: LatLng; link: string; credit: string };
 
 const BAD_IMAGE = /map|flag|logo|locator|coat_of_arms|seal|icon|diagram|plan\b|signature/i;
 
+/**
+ * Whether an article's lead image works as a place's main photo: a photograph (no SVG maps, flags or
+ * logos), and not much taller than wide, since tall shots are usually portraits, towers or posters.
+ */
+export function goodLeadPhoto(t: { source: string; width?: number; height?: number }): boolean {
+  if (/\.svg/i.test(t.source) || BAD_IMAGE.test(t.source.split('/').pop() ?? t.source)) return false;
+  if (/\.(png|gif|tiff?)(\/|$|\.)/i.test(t.source.split('/').pop() ?? '')) return false;
+  if (t.width && t.height && (t.height > t.width * 1.4 || t.width < 500)) return false;
+  return true;
+}
+
 /** Wikipedia articles for a search, best first, with their lead photo and map pin. */
 async function wikiHits(query: string): Promise<Hit[]> {
   const url =
     'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=4' +
-    `&gsrsearch=${encodeURIComponent(query)}&prop=pageimages|coordinates&piprop=thumbnail&pithumbsize=1200&colimit=max`;
-  type Page = { title: string; index?: number; thumbnail?: { source: string }; coordinates?: { lat: number; lon: number }[] };
+    `&gsrsearch=${encodeURIComponent(query)}&prop=pageimages|coordinates&piprop=thumbnail&pithumbsize=1280&pilicense=free&colimit=max`;
+  type Page = { title: string; index?: number; thumbnail?: { source: string; width?: number; height?: number }; coordinates?: { lat: number; lon: number }[] };
   const data = await getJson<{ query?: { pages?: Record<string, Page> } }>(url);
   return Object.values(data?.query?.pages ?? {})
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-    .filter((p) => p.thumbnail?.source && storable(p.thumbnail.source) && !/\.svg/i.test(p.thumbnail.source) && !BAD_IMAGE.test(p.thumbnail.source))
+    .filter((p) => p.thumbnail?.source && storable(p.thumbnail.source) && goodLeadPhoto(p.thumbnail))
     .map((p) => ({
       title: p.title,
-      src: p.thumbnail!.source,
+      src: wikimediaUrl(p.thumbnail!.source),
       at: p.coordinates?.[0] ? { lat: p.coordinates[0].lat, lng: p.coordinates[0].lon } : undefined,
       link: `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}`,
       credit: `Wikipedia: ${p.title}`,
@@ -193,7 +217,7 @@ async function commonsHits(query: string): Promise<Hit[]> {
       const file = p.title.replace(/^File:/, '');
       return {
         title: file.replace(/\.[a-z]+$/i, '').replace(/[_-]+/g, ' '),
-        src: p.imageinfo![0].thumburl!,
+        src: wikimediaUrl(p.imageinfo![0].thumburl!),
         at: p.coordinates?.[0] ? { lat: p.coordinates[0].lat, lng: p.coordinates[0].lon } : undefined,
         // English Wikipedia shows Commons files too, with their author and licence.
         link: `https://en.wikipedia.org/wiki/File:${encodeURIComponent(file.replace(/ /g, '_'))}`,
@@ -302,7 +326,109 @@ function pick(hits: Hit[], name: string, town: string | undefined, near: LatLng 
   return null;
 }
 
+/**
+ * Whether a Wikipedia article is the place's OWN article, not one that merely shares a word with it:
+ * "Balboa Park (San Diego)" and "La Jolla, San Diego" are, "Jonas Salk" (for Salk Institute) and
+ * "Thomas Whaley" (for Whaley House) aren't. The bracketed part and anything after a comma are set aside;
+ * what's left must carry every word of the name's own and add at most two more, in the same order start.
+ */
+export function ownArticleFits(name: string, town: string | undefined, articleTitle: string): boolean {
+  const core = articleTitle.replace(/\s*\([^)]*\)\s*/g, ' ').split(',')[0].trim();
+  const n = plain(name.split(',')[0]);
+  const t = plain(core);
+  if (!n || !t) return false;
+  if (t === n) return true;
+  // The town's own article is never a place's own ("San Diego" for "San Diego Zoo" is caught above anyway).
+  if (town && t === plain(town)) return false;
+  const townWords = new Set(words(town ?? ''));
+  const own = words(name.split(',')[0]).filter((w) => !townWords.has(w));
+  const got = words(core);
+  if (!own.length || !own.every((w) => got.includes(w))) return false;
+  const extra = got.filter((w) => !own.includes(w) && !townWords.has(w)).length;
+  return extra <= 2 && (t.startsWith(n) || n.startsWith(t) || extra === 0) && sameKind(name, core);
+}
+
+/**
+ * Names that could be a place's own article, the place it's named for first: the title as typed, then
+ * the names in it in the order they appear, so "Birch Aquarium in La Jolla" is Birch Aquarium and
+ * "Belmont Park in Mission Beach" is Belmont Park, never the neighbourhood.
+ */
+export function ownNames(title: string, town?: string): string[] {
+  const all = searchNames(title, town);
+  const at = (n: string) => {
+    const i = title.indexOf(n);
+    return i < 0 ? title.length : i;
+  };
+  return all
+    .map((n, i) => ({ n, i }))
+    .sort((a, b) => at(a.n) - at(b.n) || b.n.length - a.n.length || a.i - b.i)
+    .map((x) => x.n)
+    .slice(0, 3);
+}
+
+/** Lead photos of a place's own article, looked up once per visit. */
+const ownFound = new Map<string, Promise<FoundPhoto | null>>();
+
+/**
+ * The lead photo of the place's own Wikipedia article: the article must be the place's own
+ * (ownArticleFits), pinned on the map within reach of the town, and its lead image a good photo. This
+ * is the best automatic photo a place can have, so it's tried first and replaces Commons or Flickr ones.
+ */
+export function ownWikiPhoto(title: string, town?: string, category?: Category, whole = false): Promise<FoundPhoto | null> {
+  return limited(() => ownWikiPhotoNow(title, town, category, whole));
+}
+
+/** An article title without its bracketed part or what follows a comma, in plain lower case. */
+const coreOf = (t: string) => plain(t.replace(/\s*\([^)]*\)\s*/g, ' ').split(',')[0]);
+
+/**
+ * ownWikiPhoto without waiting for a turn (for lookups that already have one). With `whole`, only an
+ * article for the whole title counts (when replacing a photo: "Point Loma tide pools" keeps its own photo
+ * rather than taking Point Loma's).
+ */
+function ownWikiPhotoNow(title: string, town?: string, category?: Category, whole = false): Promise<FoundPhoto | null> {
+  const key = `${title}|${town ?? ''}|${category ?? ''}|${whole ? 'whole' : ''}`;
+  let job = ownFound.get(key);
+  if (!job) {
+    job = (async () => {
+      const near = town ? await geocode(town).catch(() => null) : null;
+      const stay = category === 'stay';
+      const names = stay || whole ? [title.trim()] : ownNames(title, town);
+      for (const n of names) {
+        const inName = town && words(n).some((w) => words(town).includes(w));
+        const hits = (await wikiHits(inName || !town ? n : `${n} ${town}`)).filter(
+          (h) => !(h.at && near && km(h.at, near) > NEAR_KM) && ownArticleFits(n, town, h.title) && (!stay || stayFits(n, town, h.title)),
+        );
+        // The article named exactly so wins ("San Diego Zoo" over "San Diego Zoo Safari Park"), even when
+        // Wikipedia has no pin for it; a near match must be pinned near the town.
+        const hit = hits.find((h) => coreOf(h.title) === plain(n.split(',')[0])) ?? hits.find((h) => h.at);
+        if (hit) return { url: hit.src, credit: hit.credit, link: hit.link };
+      }
+      return null;
+    })().catch(() => null);
+    ownFound.set(key, job);
+  }
+  return job;
+}
+
+/** Credits the site writes itself when it finds a free photo (so an admin's own credit is never one). */
+const AUTO_CREDIT = /^(Wikipedia: |Wikimedia Commons)| on (Flickr|Wikimedia Commons) \(/;
+
+/**
+ * Whether a stored photo is one the site found itself that its own Wikipedia lead photo should replace:
+ * a Commons or Flickr photo, or a Wikipedia photo from another article ("Wikipedia: Jonas Salk").
+ * Admin picks and photos travellers sent never are.
+ */
+export function canUpgrade(stored: FoundPhoto | null | undefined, name: string, town: string | undefined): boolean {
+  if (!stored?.url || !isFreePhoto(stored.url) || !stored.credit || !AUTO_CREDIT.test(stored.credit)) return false;
+  const article = stored.credit.match(/^Wikipedia: (.+)$/)?.[1];
+  return !article || !searchNames(name, town).some((n) => ownArticleFits(n, town, article));
+}
+
 async function lookUp(title: string, town: string | undefined, category: Category | undefined): Promise<FoundPhoto | null> {
+  // Best of all: the lead photo of the place's own Wikipedia article.
+  const own = await ownWikiPhotoNow(title, town, category);
+  if (own) return own;
   const near = town ? await geocode(town).catch(() => null) : null;
   const stay = category === 'stay';
   // Hotels go by their own name only; a thing to do can be found by the place it happens at.

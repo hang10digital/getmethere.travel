@@ -7,14 +7,14 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadAllPlaces, savePlacePhoto, type PlaceListing } from '@/lib/api';
 import { useStore } from '@/lib/store';
-import { ensurePlacePhotos, findPlacePhoto } from '@/lib/stored-place-photos';
+import { canUpgrade, ensurePlacePhotos, findPlacePhoto, ownWikiPhoto } from '@/lib/stored-place-photos';
 
 import { Photo, placeHref } from './place-card';
 import { ThemedText } from './themed-text';
 import { Button, Card, ErrorText } from './ui';
 
 type Row = { key: string; place: PlaceListing };
-type Saved = { key: string; title: string; location: string; url: string; credit?: string };
+type Saved = { key: string; title: string; location: string; url: string; credit?: string; was?: string };
 type Run = { done: number; total: number; found: number; saved: Saved[]; failed: string[]; error: string | null; running: boolean; rejected?: number; lastRejected?: string };
 
 /**
@@ -40,11 +40,15 @@ export function PlacePhotosTool() {
   const rows = useMemo<Row[]>(() => places.map((p) => ({ key: p.key, place: p })), [places]);
   const missing = rows.filter((r) => !r.place.photoUrl && !stored?.[r.key]);
   const withPhoto = rows.length - missing.length;
+  // Places with a Commons or Flickr photo the site found itself (or another article's Wikipedia photo),
+  // which their own Wikipedia article's lead photo should replace. Admin picks are never touched.
+  const upgradable = rows.filter((r) => !r.place.photoUrl && canUpgrade(stored?.[r.key], r.place.title, r.place.location.split(',')[0].trim()));
 
-  const start = async () => {
+  const start = async (mode: 'missing' | 'upgrade' = 'missing') => {
     await ensurePlacePhotos();
     stop.current = false;
-    const todo = [...missing];
+    const upgrade = mode === 'upgrade';
+    const todo = [...(upgrade ? upgradable : missing)];
     const state: Run = { done: 0, total: todo.length, found: 0, saved: [], failed: [], error: null, running: true };
     setRun({ ...state });
     // Three at a time, so Stop takes effect quickly and Wikipedia isn't flooded.
@@ -52,12 +56,13 @@ export function PlacePhotosTool() {
       for (let next = todo.shift(); next && !stop.current; next = todo.shift()) {
         const { key, place } = next;
         const town = place.location.split(',')[0].trim();
-        const photo = await findPlacePhoto(place.title, town, place.category);
-        if (photo && !stop.current) {
+        const was = stored?.[key]?.url;
+        const photo = upgrade ? await ownWikiPhoto(place.title, town, place.category, true) : await findPlacePhoto(place.title, town, place.category);
+        if (photo && !stop.current && (!upgrade || photo.url !== was)) {
           try {
-            await savePlacePhoto({ placeKey: key, name: place.title, category: place.category, subtype: place.subtype, location: town }, photo);
+            await savePlacePhoto({ placeKey: key, name: place.title, category: place.category, subtype: place.subtype, location: town }, photo, { upgrade });
             state.found++;
-            state.saved.push({ key, title: place.title, location: place.location, url: photo.url, credit: photo.credit });
+            state.saved.push({ key, title: place.title, location: place.location, url: photo.url, credit: photo.credit, was: upgrade ? was : undefined });
           } catch (e) {
             const message = (e as Error).message;
             if (/^Run .*\.sql/.test(message)) {
@@ -97,6 +102,10 @@ export function PlacePhotosTool() {
         keep this page open. Openverse allows about 1,000 searches a day per browser, so a big run may need finishing the next day.
         Check the photos it saved below; for a wrong one, or anything it can&apos;t find, open the place and use ✎ Edit photo.
       </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Use Wikipedia photos swaps in the lead photo of each place&apos;s own Wikipedia article (Balboa Park&apos;s, say) wherever the
+        stored photo came from Commons or Flickr, or from a different article. Photos you picked or approved are never replaced.
+      </ThemedText>
       {run ? (
         <View style={{ gap: 4 }}>
           <View style={[styles.bar, { backgroundColor: theme.backgroundSelected }]}>
@@ -115,7 +124,12 @@ export function PlacePhotosTool() {
         {run?.running ? (
           <Button label="Stop" variant="secondary" onPress={() => (stop.current = true)} />
         ) : (
-          <Button label={missing.length ? `Find photos for ${missing.length} places` : 'All places have photos'} onPress={start} disabled={!missing.length || !ready} />
+          <>
+            <Button label={missing.length ? `Find photos for ${missing.length} places` : 'All places have photos'} onPress={() => start('missing')} disabled={!missing.length || !ready} />
+            {upgradable.length ? (
+              <Button label={`Use Wikipedia photos for ${upgradable.length} places`} variant="secondary" onPress={() => start('upgrade')} disabled={!ready} />
+            ) : null}
+          </>
         )}
       </View>
       {run?.saved.length ? (
@@ -128,6 +142,16 @@ export function PlacePhotosTool() {
               <Link key={p.key} href={placeHref({ cityKey: p.key.split('/')[0], key: p.key.split('/').slice(1).join('/') })} style={styles.found}>
                 <View style={{ gap: 4 }}>
                   <Photo id={p.key} url={p.url} icon="📷" height={110} />
+                  {p.was ? (
+                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                      <View style={{ width: 48, opacity: 0.7 }}>
+                        <Photo id={`${p.key}#was`} url={p.was} icon="📷" height={32} />
+                      </View>
+                      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                        was this
+                      </ThemedText>
+                    </View>
+                  ) : null}
                   <ThemedText type="small" numberOfLines={1}>
                     {p.title}
                   </ThemedText>

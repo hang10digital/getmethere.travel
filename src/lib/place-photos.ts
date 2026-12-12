@@ -210,7 +210,7 @@ export function usePlacePhoto(place: string): AutoPhoto | null {
 export function photoKey(url: string): string {
   const path = url.split(/[?#]/)[0];
   const file = path.split('/').pop() ?? path;
-  return /upload\.wikimedia\.org/.test(path) ? file.replace(/^\d+px-/, '') : path;
+  return /(upload|thumb)\.wikimedia\.org/.test(path) ? file.replace(/^\d+px-/, '') : path;
 }
 
 function cached(key: string, find: () => Promise<AutoPhoto | null>): Promise<AutoPhoto | null> {

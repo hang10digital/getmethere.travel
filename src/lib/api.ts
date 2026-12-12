@@ -583,11 +583,18 @@ export async function loadPlacePhotos() {
 
 /**
  * Stores a photo found for a place, so it's looked up only once. Fills in places that have no photo yet;
- * the database accepts Wikimedia images only. Best effort: signed-out visitors just keep it for the visit.
+ * with `upgrade`, a place's own Wikipedia lead photo also replaces a Commons or Flickr photo the site found
+ * itself (wikipedia-lead-photos.sql; admin picks are never replaced). The database accepts free hosts only. Best effort: signed-out visitors just keep it for the visit.
  */
-export async function savePlacePhoto(p: Omit<PlaceToRemember, 'googlePlaceId'>, photo: store.PlacePhoto): Promise<void> {
-  if (store.getState().placePhotos?.[p.placeKey]) return;
-  store.cachePlacePhotos({ [p.placeKey]: photo });
+export async function savePlacePhoto(
+  p: Omit<PlaceToRemember, 'googlePlaceId'>,
+  photo: store.PlacePhoto,
+  opts?: { upgrade?: boolean },
+): Promise<void> {
+  const before = store.getState().placePhotos?.[p.placeKey];
+  if (before && !opts?.upgrade) return;
+  if (opts?.upgrade) store.setPlacePhoto(p.placeKey, photo);
+  else store.cachePlacePhotos({ [p.placeKey]: photo });
   if (!supabase || !store.selectCurrentUser(storeSnapshot())) return;
   const k = splitKey(p.placeKey);
   const { error } = await db().rpc('set_place_photo', {
@@ -602,7 +609,7 @@ export async function savePlacePhoto(p: Omit<PlaceToRemember, 'googlePlaceId'>, 
     p_photo_link: photo.link ?? null,
   });
   if (error) {
-    store.setPlacePhoto(p.placeKey, null); // Not saved: don't show it as stored.
+    store.setPlacePhoto(p.placeKey, before ?? null); // Not saved: don't show it as stored.
     throw new Error(/set_place_photo|photo_url|places/.test(error.message) ? 'Run places.sql and place-photos.sql in Supabase first.' : error.message);
   }
 }
