@@ -160,7 +160,7 @@ export default function ThingsToDoScreen() {
                 key={p.key}
                 place={p}
                 kicker={subtypeOf(p.category, p.subtype).label}
-                book={hasTickets(p.subtype) ? { label: 'Tickets', url: ticketsUrl(`${p.title} ${p.location}`), source: 'city' } : undefined}
+                book={hasTickets(p.subtype) ? { label: 'Get tickets', url: ticketsUrl(`${p.title} ${p.location}`), source: 'city' } : undefined}
               />
             ))}
           </Grid>

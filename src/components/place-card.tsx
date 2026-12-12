@@ -3,7 +3,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { coverGradient, Spacing } from '@/constants/theme';
+import { Accent, coverGradient, Spacing } from '@/constants/theme';
+import { hasTickets, openPartner, ticketsUrl } from '@/lib/affiliate';
 import { cityKeyOf, citySlug, placeId, timeLabel, type City, type Place } from '@/lib/discover';
 import { itemPlaceName } from '@/lib/plan-kind';
 import { subtypeOf } from '@/lib/item-types';
@@ -110,13 +111,21 @@ export function usePlaceMeta(place: Place) {
   ].filter(Boolean);
 }
 
-/** A thing to do: photo with its name over it, and its rating, hearts and trips underneath. */
+/** Whether a place sells tickets (tours, museums, the zoo): its partner link, or null. */
+export const placeTickets = (place: Pick<Place, 'category' | 'subtype' | 'title' | 'location'>) =>
+  place.category === 'activity' && hasTickets(place.subtype) ? ticketsUrl(`${place.title} ${place.location}`) : null;
+
+/**
+ * A thing to do: photo with its name over it, and its rating, hearts and trips underneath. Places that
+ * sell tickets get a quiet "Get tickets" link beside the numbers (a partner link, so it earns a commission).
+ */
 export function PlaceCard({ place, showCity }: { place: Place; showCity?: string }) {
   const meta = [showCity, ...usePlaceMeta(place), timeLabel(place.timeOfDay)].filter(Boolean).join(' · ');
+  const tickets = placeTickets(place);
   return (
-    <Link href={placeLink(place)} asChild>
-      <Pressable style={styles.card}>
-        <View>
+    <View style={styles.card}>
+      <Link href={placeLink(place)} asChild>
+        <Pressable>
           <PlacePhoto place={place} id={place.key} height={180} />
           <View style={styles.overlay}>
             <ThemedText style={styles.placeTitle} numberOfLines={2}>
@@ -124,12 +133,21 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
             </ThemedText>
           </View>
           <HeartButton thing={placeHeart(place)} />
-        </View>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+        </Pressable>
+      </Link>
+      <View style={styles.metaRow}>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
           {meta}
         </ThemedText>
-      </Pressable>
-    </Link>
+        {tickets ? (
+          <Pressable onPress={() => openPartner(tickets, 'city')} hitSlop={6} accessibilityRole="link" accessibilityLabel={`Get tickets for ${place.title}`}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              Get tickets ↗
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -165,6 +183,7 @@ export function CardGrid({ children, wide = 3 }: { children: React.ReactNode; wi
 }
 
 const styles = StyleSheet.create({
+  metaRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.three },
   photo: { overflow: 'hidden', borderRadius: 18, backgroundColor: '#1d2a30' },
   fallback: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', paddingBottom: 30 },
   card: { gap: Spacing.two },
