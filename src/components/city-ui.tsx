@@ -12,11 +12,11 @@ import { hasAlternatives, planDay, type PlannedSlot } from '@/lib/day-planner';
 import { cityKeyFromParam, citySlug, gettingThere, timeLabel, type City, type Place, type SampleDay } from '@/lib/discover';
 import type { LatLng } from '@/lib/geocode';
 import { usePlaceCoords } from '@/lib/place-coords';
+import { dayStop, type DayStop } from '@/lib/day-stops';
 import { formatShortDistance, formatTime, usePrefsVersion } from '@/lib/prefs';
 import { subtypeOf } from '@/lib/item-types';
 import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
-import type { ItineraryItem } from '@/lib/types';
 
 import { BookLinks } from './book-links';
 import { cityHref, PlacePhoto, placeHeart, placeHref, placeLink, usePlaceMeta } from './place-card';
@@ -139,26 +139,79 @@ export function CitySection({
 }
 
 /** "How people plan it": a few numbers, then a typical day the reader can reshuffle. */
-export function HowPeoplePlan({ city, stats }: { city: City; stats: { icon: string; value: string; label: string }[] }) {
+/** One fact in "How people plan it": a value, what it means, and an optional small chart under it. */
+export type PlanStat = { value: string; label: string; chart?: number[]; href?: Href };
+
+/**
+ * The city's key facts as a quiet strip (hairline dividers, no tiles or emoji), with when people go as
+ * a 12-month bar chart from real trips, then a typical day.
+ */
+export function HowPeoplePlan({ city, stats }: { city: City; stats: PlanStat[] }) {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const narrow = width < 640;
   return (
     <View style={{ gap: Spacing.four }}>
       {stats.length > 0 && (
-        <View style={styles.stats}>
-          {stats.map((s) => (
-            <View key={s.label} style={[styles.stat, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText style={styles.statIcon}>{s.icon}</ThemedText>
-              <ThemedText style={styles.statValue} numberOfLines={1}>
-                {s.value}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {s.label}
-              </ThemedText>
-            </View>
-          ))}
+        <View style={[styles.stats, { borderColor: theme.backgroundSelected }]}>
+          {stats.map((s, i) => {
+            const body = (
+              <View
+                style={[
+                  styles.stat,
+                  narrow ? styles.statNarrow : null,
+                  i > 0 && !narrow ? { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: theme.backgroundSelected } : null,
+                  narrow && i > 1 ? { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.backgroundSelected } : null,
+                ]}>
+                <ThemedText style={styles.statLabel} themeColor="textSecondary">
+                  {s.label}
+                </ThemedText>
+                <ThemedText style={[styles.statValue, narrow && { fontSize: 19, lineHeight: 24 }]} numberOfLines={narrow ? 2 : 1}>
+                  {s.value}
+                </ThemedText>
+                {s.chart ? <MonthBars counts={s.chart} /> : null}
+              </View>
+            );
+            return s.href ? (
+              <Link key={s.label} href={s.href} asChild>
+                <Pressable style={narrow ? styles.statCellNarrow : styles.statCell}>{body}</Pressable>
+              </Link>
+            ) : (
+              <View key={s.label} style={narrow ? styles.statCellNarrow : styles.statCell}>
+                {body}
+              </View>
+            );
+          })}
         </View>
       )}
       <TypicalDay city={city} />
+    </View>
+  );
+}
+
+const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+
+/** Trips by month, January first, as 12 thin bars; the busiest months in the accent colour. */
+function MonthBars({ counts }: { counts: number[] }) {
+  const theme = useTheme();
+  const max = Math.max(1, ...counts);
+  const top = [...counts].sort((a, b) => b - a)[Math.min(2, counts.length - 1)] || max;
+  return (
+    <View style={{ gap: 2, marginTop: 4 }} accessibilityLabel="Trips by month">
+      <View style={styles.bars}>
+        {counts.map((n, m) => (
+          <View key={m} style={styles.barSlot}>
+            <View style={{ height: Math.max(2, Math.round((n / max) * 22)), borderRadius: 2, backgroundColor: n && n >= top ? Accent : theme.backgroundSelected }} />
+          </View>
+        ))}
+      </View>
+      <View style={styles.bars}>
+        {MONTH_LETTERS.map((l, m) => (
+          <ThemedText key={m} style={styles.barLetter} themeColor="textSecondary">
+            {l}
+          </ThemedText>
+        ))}
+      </View>
     </View>
   );
 }
@@ -380,14 +433,25 @@ export function ThingCard({
   );
 }
 
-function StripPhoto({ item }: { item: ItineraryItem }) {
+/**
+ * A stop's photo, found by the place's own name (Petco Park, not "Padres game in Downtown"). An idea
+ * with no place picked gets a quiet tile instead of somebody else's photo.
+ */
+export function StopThumb({ stop, width, height, radius = 10 }: { stop: DayStop; width?: number | `${number}%`; height: number; radius?: number }) {
   const theme = useTheme();
-  const photo = usePlacePhotoFor({ ...item, location: item.details.location, photoUrl: item.details.photoUrl });
-  return photo ? (
-    <Image source={{ uri: photo.url }} style={styles.stripPhoto} contentFit="cover" transition={200} />
-  ) : (
-    <View style={[styles.stripPhoto, { backgroundColor: theme.backgroundElement, alignItems: 'center', justifyContent: 'center' }]}>
-      <ThemedText style={{ fontSize: 24, lineHeight: 30 }}>{subtypeOf(item.category, item.subtype).icon}</ThemedText>
+  const photo = usePlacePhotoFor(stop.place);
+  const box = { width, height, borderRadius: radius, flex: width === undefined ? 1 : undefined } as const;
+  if (photo) return <Image source={{ uri: photo.url }} style={[box, { backgroundColor: theme.backgroundElement }]} contentFit="cover" transition={200} />;
+  return (
+    <View
+      style={[
+        box,
+        { backgroundColor: theme.backgroundElement, alignItems: 'center', justifyContent: 'center' },
+        stop.idea ? { borderWidth: 1, borderStyle: 'dashed', borderColor: theme.backgroundSelected, backgroundColor: 'transparent' } : null,
+      ]}>
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11, textAlign: 'center', paddingHorizontal: 4 }} numberOfLines={2}>
+        {stop.idea ? 'Your pick' : ''}
+      </ThemedText>
     </View>
   );
 }
@@ -396,34 +460,38 @@ function StripPhoto({ item }: { item: ItineraryItem }) {
 export function DayPreview({ day }: { day: SampleDay }) {
   const theme = useTheme();
   const owner = useStore(selectUser(day.trip.ownerId), day.trip.ownerId);
-  // The first few stops that are places (hotels and things to do), each with its own or a found photo.
-  const photos = day.items.filter((i) => i.category === 'activity' || i.category === 'stay').slice(0, 3);
+  const city = cityNameOf(day);
+  const stops = day.items.map((i) => dayStop(i, city));
+  // Up to three different places with photos to look up (not ideas, not the same place twice).
+  const photos = stops.filter((s, n) => s.place && stops.findIndex((x) => x.placeKey === s.placeKey) === n).slice(0, 3);
   return (
     <Link href={dayHref(day)} asChild>
       <Pressable style={StyleSheet.flatten([styles.dayCard, { borderColor: theme.backgroundSelected }])}>
         <View style={styles.strip}>
           {photos.length ? (
-            photos.map((i) => <StripPhoto key={i.id} item={i} />)
+            photos.map((s) => <StopThumb key={s.item.id} stop={s} height={120} radius={0} />)
           ) : (
-            <View style={[styles.stripPhoto, { backgroundColor: theme.backgroundElement, alignItems: 'center', justifyContent: 'center' }]}>
-              <ThemedText style={{ fontSize: 28, lineHeight: 34 }}>🗓️</ThemedText>
-            </View>
+            <View style={[styles.stripPhoto, { backgroundColor: theme.backgroundElement }]} />
           )}
         </View>
         <View style={{ gap: 2, padding: Spacing.three }}>
-          <ThemedText type="smallBold">{day.title}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {day.items.length} stops · {formatDay(day.day)}
-            {owner ? ` · ${owner.name.split(' ')[0]}` : ''}
+          <ThemedText type="smallBold" numberOfLines={1}>
+            {day.title}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {day.items.map((i) => i.title).join(' → ')}
+            {[`${day.items.length} stops`, formatDay(day.day), owner?.name.split(' ')[0]].filter(Boolean).join(' · ')}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {stops.map((s) => s.name).join(' → ')}
           </ThemedText>
         </View>
       </Pressable>
     </Link>
   );
 }
+
+/** The city a sample day is in, by name, for reading its items' titles ("Tacos in Mission Hills"). */
+const cityNameOf = (day: SampleDay) => day.trip.destination?.split(',')[0].trim() || day.cityKey;
 
 export const cityStyles = StyleSheet.create({
   sorts: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
@@ -433,10 +501,16 @@ const styles = StyleSheet.create({
   pageTitle: { fontSize: 34, lineHeight: 40 },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: Spacing.three },
   sectionTitle: { fontSize: 24, lineHeight: 30 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  stat: { flexGrow: 1, flexBasis: 150, borderRadius: 16, padding: Spacing.three, gap: 2 },
-  statIcon: { fontSize: 22, lineHeight: 28 },
-  statValue: { fontSize: 20, lineHeight: 26, fontWeight: '700' },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  statCell: { flex: 1, minWidth: 0 },
+  statCellNarrow: { width: '50%' },
+  stat: { flex: 1, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three, gap: 2 },
+  statNarrow: { paddingHorizontal: Spacing.two },
+  statLabel: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase' },
+  statValue: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.3 },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, maxWidth: 160 },
+  barSlot: { flex: 1, justifyContent: 'flex-end', height: 22 },
+  barLetter: { flex: 1, fontSize: 9, lineHeight: 11, textAlign: 'center' },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   slot: { flexGrow: 1, flexBasis: 150, maxWidth: '100%', gap: Spacing.one },
   thing: { gap: 4 },

@@ -11,8 +11,8 @@ import { areaNamed, useCityAreas, type CityArea } from '@/lib/areas';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { type City, INTERESTS, placeKeyOf, placeMatches, type Experience, type IdeaArea, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
-import { subtypeOf } from '@/lib/item-types';
+import { type City, placeKeyOf, placeMatches, type Experience, type IdeaArea, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
+import { CUISINES, cuisinesOf, GROUPS, kindLine, KINDS, KINDS_OF_INTEREST, kindNamed, kindOf, type KindGroup } from '@/lib/thing-kinds';
 import { audioToursUrl, openPartner, ticketsUrl } from '@/lib/affiliate';
 import { placeTickets, ticketRank } from '@/lib/place-booking';
 import { useTheme } from '@/hooks/use-theme';
@@ -64,7 +64,10 @@ export default function ThingsToDoScreen() {
   const [view, setView] = useState<View_>(VIEWS.includes(params.view as View_) ? (params.view as View_) : 'places');
   const { city, loading, error } = useCity();
   const [query, setQuery] = useState(params.q ?? '');
-  const [interest, setInterest] = useState<string[]>(list(params.interest));
+  const [group, setGroup] = useState<KindGroup | undefined>(params.group === 'eat' || params.group === 'do' ? params.group : undefined);
+  // Old links said ?interest=Food%20%26%20drink: read those as kinds.
+  const [kind, setKind] = useState<string[]>([...list(params.kind), ...list(params.interest).flatMap((i) => KINDS_OF_INTEREST[i] ?? [])]);
+  const [cuisine, setCuisine] = useState<string[]>(list(params.cuisine));
   const [time, setTime] = useState<TimeOfDay[]>(list(params.time) as TimeOfDay[]);
   const [cost, setCost] = useState<CostBand[]>(list(params.cost).map(Number).filter((n) => n >= 0 && n <= 3) as CostBand[]);
   const [area, setArea] = useState<string[]>(list(params.area));
@@ -80,7 +83,10 @@ export default function ThingsToDoScreen() {
       router.setParams({
         view: view === 'places' ? undefined : view,
         q: query || undefined,
-        interest: join(interest),
+        interest: undefined,
+        group,
+        kind: join(kind),
+        cuisine: join(cuisine),
         time: join(time),
         cost: join(cost),
         area: join(area),
@@ -92,19 +98,22 @@ export default function ThingsToDoScreen() {
       });
     }, 300);
     return () => clearTimeout(t);
-  }, [view, query, interest, time, cost, area, who, when, quick, extras, sort]);
+  }, [view, query, group, kind, cuisine, time, cost, area, who, when, quick, extras, sort]);
 
   const all = useMemo(() => city?.places ?? [], [city]);
   const cityAreas = useCityAreas(city);
   const facts = usePlaceFacts(all, city?.key ?? '', city?.name ?? '', cityAreas);
 
-  const subtypes = INTERESTS.filter((i) => interest.includes(i.label)).flatMap((i) => i.subtypes);
+  const kinds = useMemo(() => new Map(all.map((p) => [p.key, kindOf(p)])), [all]);
+  const cuisines = useMemo(() => new Map(all.map((p) => [p.key, cuisinesOf(p)])), [all]);
   const places = all
     .filter((p) => {
       const f = facts.get(p.key)!;
       return (
         placeMatches(p, query) &&
-        (!subtypes.length || subtypes.includes(p.subtype)) &&
+        (!group || kinds.get(p.key)!.group === group) &&
+        (!kind.length || kind.includes(kinds.get(p.key)!.value)) &&
+        (!cuisine.length || cuisine.some((c) => cuisines.get(p.key)!.includes(c))) &&
         (!time.length || (p.timeOfDay && time.includes(p.timeOfDay))) &&
         (!cost.length || (f.cost && cost.includes(f.cost.band))) &&
         (!area.length || (f.area && area.includes(f.area))) &&
@@ -117,7 +126,7 @@ export default function ThingsToDoScreen() {
       );
     })
     .sort(sorter(sort, facts));
-  const filterKey = `${query}|${interest}|${time}|${cost}|${area}|${who}|${when}|${quick}|${extras}|${sort}`;
+  const filterKey = `${query}|${group}|${kind}|${cuisine}|${time}|${cost}|${area}|${who}|${when}|${quick}|${extras}|${sort}`;
   const { page, more, shown, total } = usePaging(places, filterKey, 24);
 
   if (!city) {
@@ -151,7 +160,17 @@ export default function ThingsToDoScreen() {
   // Only offer what would find something here, with how many each would find.
   const count = (test: (p: Place, f: Facts) => boolean) => all.filter((p) => test(p, facts.get(p.key)!)).length;
   const hint = (n: number) => `${n} ${n === 1 ? 'place' : 'places'}`;
-  const interests = INTERESTS.filter((i) => all.some((p) => i.subtypes.includes(p.subtype)));
+  const inGroup = (p: Place) => !group || kinds.get(p.key)!.group === group;
+  const kindCounts = new Map<string, number>();
+  for (const p of all) if (inGroup(p)) kindCounts.set(kinds.get(p.key)!.value, (kindCounts.get(kinds.get(p.key)!.value) ?? 0) + 1);
+  const kindOptions = KINDS.filter((k) => kindCounts.has(k.value)).sort((a, b) => kindCounts.get(b.value)! - kindCounts.get(a.value)!);
+  const groupCounts = GROUPS.map((g) => ({ ...g, n: all.filter((p) => kinds.get(p.key)!.group === g.value).length })).filter((g) => g.n);
+  const cuisineOptions = group === 'do' ? [] : CUISINES.map((c) => ({ ...c, n: all.filter((p) => cuisines.get(p.key)!.includes(c.value)).length })).filter((c) => c.n);
+  const pickGroup = (g: KindGroup | undefined) => {
+    setGroup(g);
+    setKind((ks) => (g ? ks.filter((k) => kindNamed(k)?.group === g) : ks));
+    if (g === 'do') setCuisine([]);
+  };
   const times = TIMES.filter((t) => all.some((p) => p.timeOfDay === t.value));
   const costs = COST_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.cost?.band === o.value) })).filter((o) => o.n);
   const areaCounts = new Map<string, number>();
@@ -160,10 +179,12 @@ export default function ThingsToDoScreen() {
   const parties = PARTY_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.parties.has(o.value)) })).filter((o) => o.n);
   const seasons = SEASON_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.seasons.has(o.value)) })).filter((o) => o.n);
   const quicks = QUICK_OPTIONS.filter((o) => quick.includes(o.value) || count((p, f) => quickMatch(o.value, p, f)) > 0);
-  const filtered = !!(query || interest.length || time.length || cost.length || area.length || who.length || when.length || quick.length || extras.length);
+  const filtered = !!(query || group || kind.length || cuisine.length || time.length || cost.length || area.length || who.length || when.length || quick.length || extras.length);
   const clear = () => {
     setQuery('');
-    setInterest([]);
+    setGroup(undefined);
+    setKind([]);
+    setCuisine([]);
     setTime([]);
     setCost([]);
     setArea([]);
@@ -198,6 +219,28 @@ export default function ThingsToDoScreen() {
       <>
       <View style={{ gap: Spacing.three, zIndex: 5 }}>
         <SearchBox value={query} onChange={setQuery} placeholder="Search names and tips" />
+        {groupCounts.length > 1 ? (
+          <View style={{ gap: Spacing.two }}>
+            <FilterRow>
+              <Pill label="Everything" selected={!group} onPress={() => pickGroup(undefined)} />
+              {groupCounts.map((g) => (
+                <Pill key={g.value} label={`${g.label} · ${g.n}`} selected={group === g.value} onPress={() => pickGroup(group === g.value ? undefined : g.value)} />
+              ))}
+            </FilterRow>
+            {group && kindOptions.length > 1 ? (
+              <View style={kindStyles.wrap}>
+                {kindOptions.map((k) => (
+                  <Pill
+                    key={k.value}
+                    label={`${k.label} ${kindCounts.get(k.value)}`}
+                    selected={kind.includes(k.value)}
+                    onPress={() => setKind((ks) => (ks.includes(k.value) ? ks.filter((x) => x !== k.value) : [...ks, k.value]))}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         {quicks.length ? (
           <FilterRow>
             {quicks.map((o) => (
@@ -206,12 +249,17 @@ export default function ThingsToDoScreen() {
           </FilterRow>
         ) : null}
         <FilterBar count={places.length} noun={['place', 'places']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
-          <MultiSelect
-            label="Type"
-            values={interest}
-            options={interests.map((i) => ({ value: i.label, label: i.label, hint: hint(all.filter((p) => i.subtypes.includes(p.subtype)).length) }))}
-            onChange={setInterest}
-          />
+          {!group ? (
+            <MultiSelect
+              label="Type"
+              values={kind}
+              options={kindOptions.map((k) => ({ value: k.value, label: k.label, hint: `${GROUPS.find((g) => g.value === k.group)!.label} · ${hint(kindCounts.get(k.value)!)}` }))}
+              onChange={setKind}
+            />
+          ) : null}
+          {cuisineOptions.length ? (
+            <MultiSelect label="Cuisine" values={cuisine} options={cuisineOptions.map((c) => ({ value: c.value, label: c.label, hint: hint(c.n) }))} onChange={setCuisine} />
+          ) : null}
           {costs.length ? (
             <MultiSelect
               label="Cost"
@@ -266,7 +314,7 @@ export default function ThingsToDoScreen() {
                 <ThingCard
                   key={p.key}
                   place={p}
-                  kicker={subtypeOf(p.category, p.subtype).label}
+                  kicker={kindLine(p)}
                   book={t ? { label: t.label, url: t.url, source: 'city' } : undefined}
                   cost={costLabel(facts.get(p.key)?.cost) || undefined}
                 />
@@ -428,4 +476,8 @@ function PartnerStrip({ city, country }: { city: string; country?: string }) {
 const partner = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   card: { flexGrow: 1, flexBasis: 260, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
+});
+
+const kindStyles = StyleSheet.create({
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
 });
