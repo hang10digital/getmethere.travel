@@ -8,7 +8,8 @@ import { useIsAdmin } from '@/lib/admin';
 import { adminSetPlacePhoto, type PlaceToRemember } from '@/lib/api';
 import { AIRPORTS, BUILT_IN_LOUNGES, loungeDetails, newLoungeId, type Lounge, type LoungeEdit } from '@/lib/lounges';
 import { contentEdits, pickSitePhoto, resetContent, saveContent } from '@/lib/site-content';
-import { stayBooking, stayBookingEdit } from '@/lib/stay-booking';
+import { ticketsUrl } from '@/lib/affiliate';
+import { isTiqetsUrl, stayBooking, stayBookingEdit } from '@/lib/place-booking';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import { NETWORK_NAMES, type Network } from '@/lib/wallet';
 
@@ -330,17 +331,33 @@ export function PlacePhotoEditor({
 }
 
 /**
- * Fix where a hotel's See prices link goes. Stay22 matches hotels by name, so a renamed hotel can land
- * on a different one: give the name booking sites use now, or mark it as not on booking sites (which
- * hides See prices everywhere and suggests booking direct). Stored in site_content, kind 'place-booking'.
+ * Fix a place's booking link, for everyone and everywhere it shows (site_content, kind 'place-booking').
+ * - Hotels: Stay22 matches by name, so a renamed hotel can land on a different one. Give the name
+ *   booking sites use now, or mark it as not on booking sites (hides See prices, suggests booking direct).
+ * - Things to do: paste the exact Tiqets ticket page instead of a loose search, or mark it as having no
+ *   tickets (hides the link).
  */
-export function StayBookingEditor({ placeKey, name, town, onClose }: { placeKey: string; name: string; town?: string; onClose: () => void }) {
+export function PlaceBookingEditor({
+  kind,
+  placeKey,
+  name,
+  town,
+  onClose,
+}: {
+  kind: 'stay' | 'tickets';
+  placeKey: string;
+  name: string;
+  town?: string;
+  onClose: () => void;
+}) {
+  const stay = kind === 'stay';
   const saved = stayBookingEdit(placeKey);
   const [bookAs, setBookAs] = useState(saved.bookAs ?? '');
+  const [page, setPage] = useState(saved.ticketsUrl ?? '');
   const [off, setOff] = useState(!!saved.off);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const label = `Booking for ${name}`;
+  const label = `${stay ? 'Booking' : 'Tickets'} for ${name}`;
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -352,38 +369,56 @@ export function StayBookingEditor({ placeKey, name, town, onClose }: { placeKey:
       setBusy(false);
     }
   };
-  const save = () =>
-    run(async () => {
+  const save = () => {
+    if (!stay && !off && page.trim() && !isTiqetsUrl(page)) return setError('Paste a Tiqets page link, starting https://www.tiqets.com/');
+    return run(async () => {
       const data: Record<string, unknown> = {};
       if (off) data.off = true;
-      else if (bookAs.trim() && bookAs.trim() !== name) data.bookAs = bookAs.trim();
+      else if (stay && bookAs.trim() && bookAs.trim() !== name) data.bookAs = bookAs.trim();
+      else if (!stay && page.trim()) data.ticketsUrl = page.trim();
       if (Object.keys(data).length) await saveContent('place-booking', placeKey, data, label);
       else if (Object.keys(saved).length) await resetContent('place-booking', placeKey, label);
     });
-  // What See prices would open with the name typed here, to check before saving.
-  const test = stayBooking({ name: bookAs.trim() || name, where: town, placeKey: '' });
+  };
+  // What the button would open with what's typed here, to check before saving.
+  const test = stay
+    ? stayBooking({ name: bookAs.trim() || name, where: town, placeKey: '' })?.url
+    : isTiqetsUrl(page)
+      ? page.trim()
+      : ticketsUrl([name, town].filter(Boolean).join(' '));
   return (
     <EditSheet
       title={label}
-      note="See prices asks Stay22 to find this hotel by name on Booking.com, Expedia, Hotels.com and Agoda. If the hotel was renamed, or booking sites list it under another name, it can open the wrong hotel. Fix it here; it applies everywhere this hotel has a See prices link."
+      note={
+        stay
+          ? 'See prices asks Stay22 to find this hotel by name on Booking.com, Expedia, Hotels.com and Agoda. If the hotel was renamed, or booking sites list it under another name, it can open the wrong hotel. Fix it here; it applies everywhere this hotel has a See prices link.'
+          : 'Find tickets searches Tiqets for this name, which can show loose results. Paste the exact Tiqets ticket page and the button becomes Get tickets and goes straight there (we still earn the commission). It applies everywhere this place has a tickets link.'
+      }
       onClose={onClose}>
-      <Field
-        label="Name on booking sites (optional)"
-        value={bookAs}
-        onChangeText={setBookAs}
-        placeholder={name}
-        editable={!off}
-      />
+      {stay ? (
+        <Field label="Name on booking sites (optional)" value={bookAs} onChangeText={setBookAs} placeholder={name} editable={!off} />
+      ) : (
+        <Field
+          label="Tiqets ticket page (optional)"
+          value={page}
+          onChangeText={setPage}
+          placeholder="https://www.tiqets.com/en/…"
+          autoCapitalize="none"
+          editable={!off}
+        />
+      )}
       {!off && test ? (
-        <Pressable onPress={() => Linking.openURL(test.url)} hitSlop={6} accessibilityRole="link">
+        <Pressable onPress={() => Linking.openURL(test)} hitSlop={6} accessibilityRole="link">
           <ThemedText type="small" style={{ fontWeight: '600' }}>
-            Test the link ↗
+            {stay || isTiqetsUrl(page) ? 'Test the link ↗' : 'Search Tiqets for it ↗'}
           </ThemedText>
         </Pressable>
       ) : null}
       <Pressable onPress={() => setOff(!off)} style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked: off }}>
         <ThemedText>{off ? '☑' : '☐'}</ThemedText>
-        <ThemedText type="small">Not on booking sites: hide See prices and suggest booking direct</ThemedText>
+        <ThemedText type="small">
+          {stay ? 'Not on booking sites: hide See prices and suggest booking direct' : 'No tickets for this place: hide the tickets link'}
+        </ThemedText>
       </Pressable>
       <ErrorText message={error} />
       <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
@@ -391,7 +426,7 @@ export function StayBookingEditor({ placeKey, name, town, onClose }: { placeKey:
         {Object.keys(saved).length ? (
           <Pressable onPress={() => run(() => resetContent('place-booking', placeKey, label))} disabled={busy} hitSlop={6}>
             <ThemedText type="small" themeColor="textSecondary">
-              Match by its name again
+              {stay ? 'Match by its name again' : 'Back to a Tiqets search'}
             </ThemedText>
           </Pressable>
         ) : null}

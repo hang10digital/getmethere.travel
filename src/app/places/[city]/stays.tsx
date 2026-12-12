@@ -15,7 +15,7 @@ import type { ThingStats } from '@/lib/hearts';
 import { usePlaceCoords } from '@/lib/place-coords';
 import { BRANDS, brandOf, cityStays, PRICE_LEVELS, priceLabel, priceLevel, STAY_STYLES, stayStyle } from '@/lib/stays';
 import { cityStaysUrl, openPartner } from '@/lib/affiliate';
-import { stayBooking } from '@/lib/stay-booking';
+import { stayBooking } from '@/lib/place-booking';
 import { HotelPriceMap } from '@/components/hotel-price-map';
 import { selectThingStats, useStore, type State } from '@/lib/store';
 

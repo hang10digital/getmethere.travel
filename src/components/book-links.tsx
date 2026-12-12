@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
-import { flightSearchUrl, hasTickets, openPartner, ticketsUrl, type LinkSource } from '@/lib/affiliate';
+import { flightSearchUrl, openPartner, type LinkSource } from '@/lib/affiliate';
 import { placeKeyOf } from '@/lib/discover';
-import { stayBooking } from '@/lib/stay-booking';
+import { placeTickets, stayBooking } from '@/lib/place-booking';
 import { originCode } from '@/lib/fares';
 import type { ItineraryItem } from '@/lib/types';
 
@@ -47,7 +47,10 @@ export function itemBookLinks(item: ItineraryItem, today = new Date().toISOStrin
     const b = stayBooking({ name: item.title, where: d.location, placeKey: placeKeyOf(item.title, d.location), subtype: item.subtype, checkIn: item.day, checkOut: d.endDay });
     return b ? [{ label: b.label, url: b.url }] : [];
   }
-  if (item.category === 'activity' && hasTickets(item.subtype) && item.title.trim()) return [{ label: 'Tickets', url: ticketsUrl([item.title, where].filter(Boolean).join(' ')) }];
+  if (item.category === 'activity') {
+    const t = placeTickets({ name: item.title, where, placeKey: placeKeyOf(item.title, d.location), subtype: item.subtype });
+    return t ? [{ label: t.label, url: t.url }] : [];
+  }
   return [];
 }
 

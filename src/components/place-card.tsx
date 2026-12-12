@@ -4,8 +4,9 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
-import { hasTickets, openPartner, ticketsUrl } from '@/lib/affiliate';
-import { cityKeyOf, citySlug, placeId, timeLabel, type City, type Place } from '@/lib/discover';
+import { openPartner } from '@/lib/affiliate';
+import { placeTickets } from '@/lib/place-booking';
+import { cityKeyOf, citySlug, placeId, placeKeyOf, timeLabel, type City, type Place } from '@/lib/discover';
 import { itemPlaceName } from '@/lib/plan-kind';
 import { subtypeOf } from '@/lib/item-types';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
@@ -111,17 +112,19 @@ export function usePlaceMeta(place: Place) {
   ].filter(Boolean);
 }
 
-/** Whether a place sells tickets (tours, museums, the zoo): its partner link, or null. */
-export const placeTickets = (place: Pick<Place, 'category' | 'subtype' | 'title' | 'location'>) =>
-  place.category === 'activity' && hasTickets(place.subtype) ? ticketsUrl(`${place.title} ${place.location}`) : null;
+/** A thing to do's tickets link ("Find tickets" search or an admin-set "Get tickets" page), or null. */
+export const cardTickets = (place: Pick<Place, 'category' | 'subtype' | 'title' | 'location'>) =>
+  place.category === 'activity'
+    ? placeTickets({ name: place.title, where: place.location, placeKey: placeKeyOf(place.title, place.location), subtype: place.subtype })
+    : null;
 
 /**
  * A thing to do: photo with its name over it, and its rating, hearts and trips underneath. Places that
- * sell tickets get a quiet "Get tickets" link beside the numbers (a partner link, so it earns a commission).
+ * sell tickets get a quiet tickets link beside the numbers (a partner link, so it earns a commission).
  */
 export function PlaceCard({ place, showCity }: { place: Place; showCity?: string }) {
   const meta = [showCity, ...usePlaceMeta(place), timeLabel(place.timeOfDay)].filter(Boolean).join(' · ');
-  const tickets = placeTickets(place);
+  const tickets = cardTickets(place);
   return (
     <View style={styles.card}>
       <Link href={placeLink(place)} asChild>
@@ -140,9 +143,9 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
           {meta}
         </ThemedText>
         {tickets ? (
-          <Pressable onPress={() => openPartner(tickets, 'city')} hitSlop={6} accessibilityRole="link" accessibilityLabel={`Get tickets for ${place.title}`}>
+          <Pressable onPress={() => openPartner(tickets.url, 'city')} hitSlop={6} accessibilityRole="link" accessibilityLabel={`${tickets.label} for ${place.title}`}>
             <ThemedText type="smallBold" style={{ color: Accent }}>
-              Get tickets ↗
+              {tickets.label} ↗
             </ThemedText>
           </Pressable>
         ) : null}
