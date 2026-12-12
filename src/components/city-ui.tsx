@@ -326,6 +326,7 @@ export function ThingCard({
   highlight,
   onHover,
   book,
+  cost,
 }: {
   place: Place;
   kicker?: string;
@@ -335,10 +336,12 @@ export function ThingCard({
   onHover?: (on: boolean) => void;
   /** A quiet booking link beside Add to trip, e.g. "See prices". */
   book?: { label: string; url: string; source: LinkSource };
+  /** What it costs, e.g. "Usually free" or "$$" (src/lib/thing-filters.ts). */
+  cost?: string;
 }) {
   const numbers = usePlaceMeta(place);
   const tip = place.tips[0];
-  const line = meta ?? [...numbers, timeLabel(place.timeOfDay)].filter(Boolean).join(' · ');
+  const line = meta ?? [...numbers, cost, timeLabel(place.timeOfDay)].filter(Boolean).join(' · ');
   return (
     <View
       style={[styles.thing, highlight && { transform: [{ translateY: -2 }] }]}
