@@ -6,7 +6,7 @@ import { AdminEditButton, LoungeEditor } from '@/components/admin-edit';
 
 import { HeartButton, useThingStats } from '@/components/heart-button';
 import { LoungePhoto, useLoungePhoto } from '@/components/lounge-card';
-import { RateBox, ReviewRow } from '@/components/reviews';
+import { GoogleReviews, TipBox, TipRow } from '@/components/reviews';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Chip, Row, Screen } from '@/components/ui';
@@ -14,7 +14,8 @@ import { CardTile, MarkLogo, StatusBadge } from '@/components/wallet-ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { deleteLoungeRating, loadLoungeReviews, rateLounge } from '@/lib/api';
+import { deleteLoungeTip, loadLoungeReviews, saveLoungeTip } from '@/lib/api';
+import { useGoogleLoungeDetails } from '@/lib/google-lounges';
 import {
   accessTo,
   airlineName,
@@ -24,14 +25,13 @@ import {
   loungeDetails,
   loungesAt,
   loungeWays,
-  ratingSummary,
   type LoungeWay,
 } from '@/lib/lounges';
 import { selectCurrentUser, selectLoungeReviews, selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, allianceStatus, levelRank, NETWORK_NAMES, walletSize, type Network, type Wallet } from '@/lib/wallet';
 import { allianceMetal, membershipMark, type Mark } from '@/lib/wallet-art';
 
-/** A lounge's own page: photo, whether you're in, hours, what's there, who gets in, and travellers' ratings. */
+/** A lounge's own page: photo, whether you're in, hours, what's there, who gets in, Google's reviews and travellers' tips. */
 export default function LoungeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const lounge = loungeById(id ?? '');
@@ -44,6 +44,7 @@ export default function LoungeScreen() {
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
   const stats = useThingStats('lounge', lounge?.id ?? '');
+  const google = useGoogleLoungeDetails(lounge ?? null);
 
   if (!lounge || !airport) {
     return (
@@ -59,8 +60,8 @@ export default function LoungeScreen() {
   const wallet = stored && walletSize(stored) > 0 ? stored : null;
   const access = accessTo(lounge, wallet);
   const details = loungeDetails(lounge);
-  const summary = ratingSummary(reviews);
-  const mine = user ? reviews.find((r) => r.userId === user.id) : undefined;
+  const mine = user ? reviews.find((r) => r.userId === user.id && r.note) : undefined;
+  const tips = reviews.filter((r) => r.note).map((r) => ({ text: r.note!, userId: r.userId }));
   const others = loungesAt(lounge.airport).filter((l) => l.id !== lounge.id);
 
   return (
@@ -79,10 +80,12 @@ export default function LoungeScreen() {
         <LoungePhoto lounge={lounge} url={photo?.url} height={320} />
         <HeartButton thing={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${airport.code} · ${lounge.terminal}`, photoUrl: photo?.url }} />
       </View>
-      {lounge.photo?.credit ? (
-        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11, marginTop: -Spacing.three }}>
-          {lounge.photo.credit}
-        </ThemedText>
+      {photo?.credit ? (
+        <Pressable onPress={() => photo.link && Linking.openURL(photo.link)} disabled={!photo.link} style={{ marginTop: -Spacing.three }}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
+            {photo.credit}
+          </ThemedText>
+        </Pressable>
       ) : null}
       <View style={{ gap: 4 }}>
         <ThemedText type="small" themeColor="textSecondary">
@@ -94,7 +97,7 @@ export default function LoungeScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           {[
             lounge.terminal,
-            summary ? `★ ${summary.average.toFixed(1)} (${summary.count})` : '',
+            google?.rating ? `★ ${google.rating.toFixed(1)} on Google` : '',
             stats?.hearts ? `♥ ${stats.hearts}` : '',
             stats?.trips ? `In ${stats.trips} ${stats.trips === 1 ? 'trip' : 'trips'}` : '',
           ]
@@ -185,29 +188,31 @@ export default function LoungeScreen() {
         </InfoRow>
       </Section>
 
-      <Section title="Traveller ratings">
+      {google?.rating ? <GoogleReviews g={google} mapsLink={google.mapsLink ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lounge.name}, ${airport.name}`)}`} /> : null}
+
+      <Section title="Tips from travellers">
         {user ? (
-          <RateBox
-            mine={mine}
-            onSave={(rating, note) => rateLounge(lounge.id, rating, note)}
-            onRemove={() => deleteLoungeRating(lounge.id)}
-            placeholder="What should people know? Food, crowds, the best seat… (optional)"
+          <TipBox
+            key={mine?.note ?? ''}
+            mine={mine?.note}
+            placeholder="Food, crowds, the best seat, when it gets busy… one thing worth knowing"
+            onSave={(text) => saveLoungeTip(lounge.id, text)}
+            onRemove={() => deleteLoungeTip(lounge.id)}
           />
         ) : (
           <Link href="/sign-in">
             <ThemedText type="small" style={{ color: Accent }}>
-              Sign in to rate this lounge →
+              Sign in to leave a tip →
             </ThemedText>
           </Link>
         )}
-        {reviews.filter((r) => r.userId !== user?.id).length === 0 && !mine ? (
+        {tips.length === 0 ? (
           <ThemedText type="small" themeColor="textSecondary">
-            No ratings yet. Been here? Tell other travellers what it&apos;s like.
+            No tips yet. Been here? Share one thing other travellers should know.
           </ThemedText>
-        ) : null}
-        {reviews.map((r) => (
-          <ReviewRow key={r.userId} review={r} />
-        ))}
+        ) : (
+          tips.map((t) => <TipRow key={t.userId} tip={t} />)
+        )}
       </Section>
 
       {others.length > 0 && (
