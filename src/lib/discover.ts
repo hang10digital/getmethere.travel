@@ -8,6 +8,7 @@
  */
 import { daysBetween } from './dates';
 import { itemTime } from './item-types';
+import { experienceOf, planKind } from './plan-kind';
 import { placeInfo } from './places';
 import type { Category, ItineraryItem, Trip } from './types';
 
@@ -30,7 +31,38 @@ export type Place = {
   usualTime?: string;
   /** Done as a day out from this city (it's somewhere else, but they slept in the city). */
   dayTrip: boolean;
+  /** What travellers did there, when their plan said ("Sunset", "Surf lesson"), most common first. */
+  doing?: string[];
+  /** The part of town, when a plan said ("Modern Times in North Park" → "North Park"). */
+  area?: string;
 };
+
+/**
+ * A loose plan travellers had that isn't one place ("Dinner in Old Town"). Ideas never get their own
+ * listing: Things to do shows them by area (or, for bookable ones, by experience). See plan-kind.ts.
+ */
+export type Idea = {
+  key: string; // "<area key>|<slug>", unique within the city
+  title: string; // "Dinner"
+  area?: string;
+  category: Category;
+  subtype: string;
+  location: string;
+  trips: Trip[];
+  tips: Tip[];
+  timeOfDay?: TimeOfDay;
+  experience?: string;
+  photoUrl?: string;
+};
+
+/** Ideas in one part of town, and the real places travellers picked there. No `name`: around the city. */
+export type IdeaArea = { key: string; name?: string; ideas: Idea[]; trips: Trip[]; places: Place[] };
+
+/**
+ * A bookable kind of thing to do ("Whale watching"), from every traveller who did it in the city however
+ * they wrote it, with the places they did it at. Partners' offers hang off its name (src/lib/affiliate.ts).
+ */
+export type Experience = { key: string; name: string; ideas: Idea[]; places: Place[]; trips: Trip[] };
 
 /** How many sample days a city page shows before "View all". */
 export const SAMPLE_DAYS = 3;
@@ -47,7 +79,11 @@ export type City = {
   continent?: string;
   photoUrl?: string;
   trips: Trip[];
-  places: Place[]; // in the city, most added first
+  places: Place[]; // real places in the city, most added first
+  /** Loose ideas by part of town, busiest first (bookable ones are in `experiences` instead). */
+  ideas: IdeaArea[];
+  /** Bookable experiences, most done first. */
+  experiences: Experience[];
   dayTrips: Place[]; // places elsewhere that people visit on a day out from the city
   stays: Place[]; // hotels, hostels and campsites people stay at, most stayed first
   nights: number[]; // nights each trip spent here
@@ -164,7 +200,20 @@ function stayCityOn(stays: ItineraryItem[], day: string): string | null {
   return stay ? cityKeyOf(stay.details.location) : null;
 }
 
-type Draft = { place: Omit<Place, 'trips' | 'timeOfDay'>; trips: Set<Trip>; times: (TimeOfDay | undefined)[]; names: string[]; clock?: string[] };
+type Draft = { place: Omit<Place, 'trips' | 'timeOfDay'>; trips: Set<Trip>; times: (TimeOfDay | undefined)[]; names: string[]; clock?: string[]; doing?: string[]; areas?: string[] };
+type IdeaDraft = { idea: Omit<Idea, 'trips' | 'timeOfDay'>; trips: Set<Trip>; times: (TimeOfDay | undefined)[]; areaKey: string };
+
+/** A trip item's key in the shared places table ("san diego/sunset-cliffs"), or null for an idea. */
+export function itemPlaceKey(item: Pick<ItineraryItem, 'category' | 'subtype' | 'title' | 'details'>): string | null {
+  const id = itemPlaceId(item);
+  return id ? `${cityKeyOf(item.details.location) ?? 'anywhere'}/${id}` : null;
+}
+
+/** The page key a trip item's place has, or null when the item is an idea. "Sunset at Sunset Cliffs" → "sunset-cliffs". */
+export function itemPlaceId(item: Pick<ItineraryItem, 'category' | 'subtype' | 'title' | 'details'>): string | null {
+  const k = planKind(item, item.details.location?.split(',')[0]);
+  return k.kind === 'place' ? placeId(k.name) : null;
+}
 
 /** The middle value of some "HH:MM" times. */
 const middleTime = (times: string[] | undefined) => (times?.length ? [...times].sort()[Math.floor((times.length - 1) / 2)] : undefined);
@@ -182,6 +231,9 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
       nights: Map<string, number>;
       months: Map<string, number>;
       places: Map<string, Draft>;
+      ideas: Map<string, IdeaDraft>;
+      /** Places done on the same day as an idea in an area: area key → place id → days. */
+      near: Map<string, Map<string, number>>;
       stays: Map<string, Draft>;
       days: SampleDay[];
       together: Record<string, Record<string, number>>;
@@ -189,7 +241,7 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
   >();
   const city = (key: string) => {
     let c = cities.get(key);
-    if (!c) cities.set(key, (c = { names: [], trips: new Set(), nights: new Map(), months: new Map(), places: new Map(), stays: new Map(), days: [], together: {} }));
+    if (!c) cities.set(key, (c = { names: [], trips: new Set(), nights: new Map(), months: new Map(), places: new Map(), ideas: new Map(), near: new Map(), stays: new Map(), days: [], together: {} }));
     return c;
   };
 
@@ -227,6 +279,8 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
     }
 
     const sampleDays = new Map<string, { cityKey: string; items: ItineraryItem[] }>();
+    const ideaDays = new Map<string, { home: string; areaKey: string }[]>();
+    const placeDays = new Map<string, { home: string; id: string }[]>();
     for (const item of tripItems) {
       if (item.category !== 'activity') continue;
       const where = cityKeyOf(item.details.location);
@@ -238,13 +292,37 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
       c.trips.add(trip);
       if (!dayTrip) c.names.push(item.details.location!.split(',')[0].trim());
 
-      const id = placeId(item.title);
+      const town = item.details.location!.split(',')[0].trim();
+      const kind = planKind(item, town);
+      if (kind.kind === 'idea') {
+        const area = kind.area ?? (dayTrip ? town : undefined);
+        const areaKey = area ? slug(area) : '';
+        const ik = `${areaKey}|${placeId(kind.what)}`;
+        let d = c.ideas.get(ik);
+        if (!d) {
+          d = {
+            idea: { key: ik, title: kind.what.charAt(0).toUpperCase() + kind.what.slice(1), area, category: item.category, subtype: item.subtype, location: town, tips: [], experience: kind.experience },
+            trips: new Set(),
+            times: [],
+            areaKey,
+          };
+          c.ideas.set(ik, d);
+        }
+        d.trips.add(trip);
+        d.times.push(timeOfDay(item, dayTrip));
+        d.idea.photoUrl ??= item.details.photoUrl;
+        if (item.details.notes) d.idea.tips.push({ text: item.details.notes, userId: item.createdBy || trip.ownerId, tripId: trip.id });
+        if (item.day) (ideaDays.get(item.day) ?? ideaDays.set(item.day, []).get(item.day)!).push({ home, areaKey });
+        continue;
+      }
+      const id = placeId(kind.name);
+      if (item.day) (placeDays.get(item.day) ?? placeDays.set(item.day, []).get(item.day)!).push({ home, id });
       let d = c.places.get(id);
       if (!d) {
         d = {
           place: {
             key: id,
-            title: item.title.trim(),
+            title: kind.name.trim(),
             cityKey: home,
             location: item.details.location!.split(',')[0].trim(),
             category: item.category,
@@ -260,6 +338,8 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
       }
       d.trips.add(trip);
       d.times.push(timeOfDay(item, dayTrip));
+      if (kind.doing) (d.doing ??= []).push(kind.doing.charAt(0).toUpperCase() + kind.doing.slice(1));
+      if (kind.area) (d.areas ??= []).push(kind.area);
       if (item.time && !dayTrip) (d.clock ??= []).push(item.time.slice(0, 5));
       d.place.photoUrl ??= item.details.photoUrl;
       if (item.details.notes) d.place.tips.push({ text: item.details.notes, userId: item.createdBy || trip.ownerId, tripId: trip.id });
@@ -272,13 +352,23 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
       }
     }
 
+    // Places done the same day as an idea in an area are likely near it.
+    for (const [day, ideasThatDay] of ideaDays) {
+      for (const { home, areaKey } of ideasThatDay) {
+        if (!areaKey) continue;
+        const near = city(home).near;
+        const m = near.get(areaKey) ?? near.set(areaKey, new Map()).get(areaKey)!;
+        for (const p of placeDays.get(day) ?? []) if (p.home === home) m.set(p.id, (m.get(p.id) ?? 0) + 1);
+      }
+    }
+
     const dayList = [...sampleDays.entries()].sort(([a], [b]) => a.localeCompare(b));
     const seen = new Set<string>();
     for (const [day, sd] of dayList) {
       if (sd.items.length < 2) continue;
       const c = city(sd.cityKey);
       // Every pair of places done that day fits in one day.
-      const keys = [...new Set(sd.items.map((i) => placeId(i.title)))];
+      const keys = [...new Set(sd.items.map(itemPlaceId).filter((k): k is string => !!k))];
       for (const a of keys)
         for (const b of keys) if (a !== b) (c.together[a] ??= {})[b] = (c.together[a][b] ?? 0) + 1;
       const sorted = [...sd.items].sort((a, b) => itemTime(a).localeCompare(itemTime(b)));
@@ -296,19 +386,27 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
   const out: City[] = [];
   for (const [key, c] of cities) {
     const places = [...c.places.values()].map(
-      (d): Place => ({ ...d.place, trips: [...d.trips].sort(byLikes), timeOfDay: mostCommon(d.times, true), usualTime: middleTime(d.clock) }),
+      (d): Place => ({
+        ...d.place,
+        trips: [...d.trips].sort(byLikes),
+        timeOfDay: mostCommon(d.times, true),
+        usualTime: middleTime(d.clock),
+        ...(d.doing ? { doing: byCount(d.doing) } : {}),
+        ...(d.areas ? { area: mostCommon(d.areas) } : {}),
+      }),
     );
     places.sort((a, b) => b.trips.length - a.trips.length || byLikes(a.trips[0], b.trips[0]) || a.title.localeCompare(b.title));
     const name = mostCommon(c.names) ?? key;
     const info = placeInfo(name);
     const cityTrips = [...c.trips].sort(byLikes);
     const inCity = places.filter((p) => !p.dayTrip);
+    const { ideas, experiences } = groupIdeas(c.ideas, c.near, places, key, byLikes);
     // A variety of days: the best few, one per trip where there are enough trips, then the next fullest.
     const allDays = [...c.days].sort((a, b) => b.items.length - a.items.length || byLikes(a.trip, b.trip));
     const days: SampleDay[] = [];
     for (const d of allDays) if (days.length < SAMPLE_DAYS && !days.some((x) => x.trip.id === d.trip.id)) days.push(d);
     for (const d of allDays) if (days.length < SAMPLE_DAYS && !days.includes(d)) days.push(d);
-    if (!inCity.length && !c.nights.size && !opts.keepEmpty) continue;
+    if (!inCity.length && !ideas.length && !experiences.length && !c.nights.size && !opts.keepEmpty) continue;
     out.push({
       key,
       name,
@@ -317,6 +415,8 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
       photoUrl: cityTrips.find((t) => t.coverUrl)?.coverUrl ?? inCity.find((p) => p.photoUrl)?.photoUrl,
       trips: cityTrips,
       places: inCity,
+      ideas,
+      experiences,
       dayTrips: places.filter((p) => p.dayTrip),
       stays: [...c.stays.values()]
         .map((d): Place => ({ ...d.place, trips: [...d.trips].sort(byLikes) }))
@@ -338,7 +438,7 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
   }
   // Only cities people actually do things in are worth a page.
   return out
-    .filter((c) => opts.keepEmpty || c.places.length + c.dayTrips.length > 0)
+    .filter((c) => opts.keepEmpty || c.places.length + c.dayTrips.length + c.ideas.length + c.experiences.length > 0)
     .sort((a, b) => b.trips.length - a.trips.length || b.places.length - a.places.length || a.name.localeCompare(b.name));
 }
 
@@ -349,15 +449,19 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
 export function placeFromTrips(trips: Trip[], items: ItineraryItem[], cityKey: string, key: string): Place | null {
   const byId = new Map(trips.map((t) => [t.id, t]));
   const hits = items.filter(
-    (i) => (i.category === 'stay' || i.category === 'activity') && byId.has(i.tripId) && placeId(i.title) === key && (cityKeyOf(i.details.location) ?? 'anywhere') === cityKey,
+    (i) => (i.category === 'stay' || i.category === 'activity') && byId.has(i.tripId) && itemPlaceId(i) === key && (cityKeyOf(i.details.location) ?? 'anywhere') === cityKey,
   );
   if (!hits.length) return null;
   const first = hits.find((i) => i.details.photoUrl) ?? hits[0];
+  const kinds = hits.map((i) => planKind(i, i.details.location?.split(',')[0]));
+  const names = kinds.map((k) => (k.kind === 'place' ? k.name : ''));
+  const doing = kinds.flatMap((k) => (k.kind === 'place' && k.doing ? [k.doing.charAt(0).toUpperCase() + k.doing.slice(1)] : []));
+  const areas = kinds.flatMap((k) => (k.kind === 'place' && k.area ? [k.area] : []));
   const tripSet = new Set(hits.map((i) => byId.get(i.tripId)!));
   const byLikes = (a: Trip, b: Trip) => b.likes + b.copies * 3 - (a.likes + a.copies * 3);
   return {
     key,
-    title: mostCommon(hits.map((i) => i.title.trim())) ?? first.title,
+    title: mostCommon(names) ?? first.title,
     cityKey,
     location: first.details.location?.split(',')[0].trim() ?? '',
     category: first.category,
@@ -367,6 +471,96 @@ export function placeFromTrips(trips: Trip[], items: ItineraryItem[], cityKey: s
     tips: hits.filter((i) => i.details.notes).map((i) => ({ text: i.details.notes!, userId: i.createdBy || byId.get(i.tripId)!.ownerId, tripId: i.tripId })),
     timeOfDay: first.category === 'activity' ? mostCommon(hits.map((i) => timeOfDay(i, false)), true) : undefined,
     dayTrip: false,
+    ...(doing.length ? { doing: byCount(doing) } : {}),
+    ...(areas.length ? { area: mostCommon(areas) } : {}),
+  };
+}
+
+/**
+ * Where an old link to a plan's own page should go now: "sunset-at-sunset-cliffs" → "sunset-cliffs".
+ * Null when no public plan had that title, or it's an idea (which has no page).
+ */
+export function movedPlaceKey(items: ItineraryItem[], cityKey: string, key: string): string | null {
+  for (const i of items) {
+    if (i.category !== 'activity' || placeId(i.title) !== key || (cityKeyOf(i.details.location) ?? 'anywhere') !== cityKey) continue;
+    const now = itemPlaceId(i);
+    if (now && now !== key) return now;
+  }
+  return null;
+}
+
+/** Distinct values, the most common first. */
+function byCount(values: string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([v]) => v);
+}
+
+/**
+ * Ideas into areas and experiences. An area's places are the real ones travellers picked there: in that
+ * area by their own plan ("Modern Times in North Park"), named after it ("Old Town San Diego"), or done
+ * the same day as an idea there.
+ */
+function groupIdeas(
+  drafts: Map<string, IdeaDraft>,
+  near: Map<string, Map<string, number>>,
+  places: Place[],
+  cityKey: string,
+  byLikes: (a: Trip, b: Trip) => number,
+): { ideas: IdeaArea[]; experiences: Experience[] } {
+  const ideas = [...drafts.values()].map(
+    (d): Idea & { areaKey: string } => ({ ...d.idea, trips: [...d.trips].sort(byLikes), timeOfDay: mostCommon(d.times, true), areaKey: d.areaKey }),
+  );
+  const tripsOf = (list: { trips: Trip[] }[]) => [...new Set(list.flatMap((x) => x.trips))].sort(byLikes);
+  const busiest = (a: { trips: Trip[] }, b: { trips: Trip[] }) => b.trips.length - a.trips.length;
+  const inCity = places.filter((p) => !p.dayTrip);
+  const cityWords = new RegExp(`\\s+${cityKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+
+  const areas = new Map<string, IdeaArea>();
+  for (const i of ideas) {
+    if (i.experience) continue;
+    let a = areas.get(i.areaKey);
+    if (!a) areas.set(i.areaKey, (a = { key: i.areaKey || 'around', name: i.area, ideas: [], trips: [], places: [] }));
+    a.ideas.push(i);
+  }
+  for (const a of areas.values()) {
+    a.ideas.sort(busiest);
+    a.trips = tripsOf(a.ideas);
+    if (!a.name) continue;
+    const sameDay = near.get(a.key) ?? new Map<string, number>();
+    // Same day only counts for the same kind of thing: dinner in Old Town and a restaurant, not the zoo.
+    const kinds = new Set(a.ideas.map((i) => i.subtype));
+    const score = (p: Place) =>
+      (p.area && slug(p.area) === a.key ? 10 : 0) +
+      (slug(p.title.replace(cityWords, '')) === a.key || slug(p.title).startsWith(`${a.key}-`) ? 8 : 0) +
+      (kinds.has(p.subtype) ? (sameDay.get(p.key) ?? 0) * 2 : 0);
+    a.places = inCity
+      .map((p) => ({ p, s: score(p) }))
+      .filter((x) => x.s > 0)
+      .sort((x, y) => y.s - x.s || y.p.trips.length - x.p.trips.length)
+      .slice(0, 6)
+      .map((x) => x.p);
+  }
+
+  const exps = new Map<string, Experience>();
+  const exp = (name: string) => {
+    const k = slug(name);
+    return exps.get(k) ?? exps.set(k, { key: k, name, ideas: [], places: [], trips: [] }).get(k)!;
+  };
+  for (const i of ideas) if (i.experience) exp(i.experience).ideas.push(i);
+  // Places people did an experience at ("Surf lesson at La Jolla Shores") are where to do it.
+  for (const p of places) {
+    const kinds = new Set((p.doing ?? []).map((d) => experienceOf(d)).filter((x): x is string => !!x));
+    for (const k of kinds) exp(k).places.push(p);
+  }
+  for (const e of exps.values()) {
+    e.ideas.sort(busiest);
+    e.trips = tripsOf([...e.ideas, ...e.places]);
+  }
+  return {
+    // Ideas with no area last: they're the loosest.
+    ideas: [...areas.values()].sort((a, b) => Number(!a.name) - Number(!b.name) || b.trips.length - a.trips.length),
+    experiences: [...exps.values()].sort((a, b) => b.trips.length - a.trips.length || a.name.localeCompare(b.name)),
   };
 }
 

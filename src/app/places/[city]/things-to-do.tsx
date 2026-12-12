@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
+import { AreaCard, ExperienceCard, KindTabs } from '@/components/ideas-ui';
 import { FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { INTERESTS, placeMatches, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
+import { type City, INTERESTS, placeMatches, type Experience, type IdeaArea, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
 import { subtypeOf } from '@/lib/item-types';
 import { audioToursUrl, hasTickets, openPartner, ticketsUrl } from '@/lib/affiliate';
 import { useTheme } from '@/hooks/use-theme';
@@ -24,11 +25,19 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: 'time', label: 'Time of day' },
   { value: 'az', label: 'A to Z' },
 ];
+type View_ = 'places' | 'experiences' | 'ideas';
+const VIEWS: View_[] = ['places', 'experiences', 'ideas'];
+
 const TIME_ORDER: Record<string, number> = { morning: 0, afternoon: 1, evening: 2, 'full day': 3 };
 
-/** Every thing to do in a city: search, one filter bar, and a dense photo grid. */
+/**
+ * Every thing to do in a city, in three kinds (src/lib/plan-kind.ts): real places (one listing each, in a
+ * photo grid with filters), bookable experiences (however travellers wrote them, with partners' offers),
+ * and loose ideas by part of town, pointing at the places travellers picked there.
+ */
 export default function ThingsToDoScreen() {
-  const params = useLocalSearchParams<{ interest?: string }>();
+  const params = useLocalSearchParams<{ interest?: string; view?: string }>();
+  const [view, setView] = useState<View_>(VIEWS.includes(params.view as View_) ? (params.view as View_) : 'places');
   const { city, loading, error } = useCity();
   const [query, setQuery] = useState('');
   const [interest, setInterest] = useState<string[]>(params.interest ? [params.interest] : []);
@@ -59,6 +68,26 @@ export default function ThingsToDoScreen() {
     );
   }
 
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = (text: string) => words.every((w) => text.toLowerCase().includes(w));
+  const experiences = city.experiences.filter(
+    (e) => !words.length || hit([e.name, ...e.ideas.map((i) => `${i.title} ${i.tips.map((t) => t.text).join(' ')}`), ...e.places.map((p) => p.title)].join(' ')),
+  );
+  const areas = city.ideas
+    .map((a): IdeaArea => (!words.length || hit(a.name ?? '') ? a : { ...a, ideas: a.ideas.filter((i) => hit(`${i.title} ${i.tips.map((t) => t.text).join(' ')}`)) }))
+    .filter((a) => a.ideas.length);
+  const ideaCount = city.ideas.reduce((n, a) => n + a.ideas.length, 0);
+  const note = [
+    `${all.length} ${all.length === 1 ? 'place' : 'places'}`,
+    city.experiences.length ? `${city.experiences.length} ${city.experiences.length === 1 ? 'experience' : 'experiences'}` : '',
+    ideaCount ? `${ideaCount} loose ${ideaCount === 1 ? 'idea' : 'ideas'}` : '',
+  ].filter(Boolean);
+  const tabs = [
+    { value: 'places' as const, label: 'Places', count: all.length },
+    ...(city.experiences.length ? [{ value: 'experiences' as const, label: 'Experiences', count: city.experiences.length }] : []),
+    ...(ideaCount ? [{ value: 'ideas' as const, label: 'Ideas', count: ideaCount }] : []),
+  ];
+
   const interests = INTERESTS.filter((i) => all.some((p) => i.subtypes.includes(p.subtype)));
   const times = TIMES.filter((t) => all.some((p) => p.timeOfDay === t.value));
   const filtered = !!(query || interest.length || time.length || extras.length);
@@ -71,10 +100,26 @@ export default function ThingsToDoScreen() {
 
   return (
     <Screen>
-      <SubpageHead city={city} title={`Things to do in ${city.name}`} note={`${all.length} places travellers put in their trips, with tickets where you can book ahead.`} />
+      <SubpageHead city={city} title={`Things to do in ${city.name}`} note={`${listWords(note)} from travellers' trips, with tickets where you can book ahead.`} />
 
       <PartnerStrip city={city.name} country={city.country} />
 
+      {tabs.length > 1 && <KindTabs tabs={tabs} active={view} onChange={setView} />}
+
+      {view === 'experiences' ? (
+        <>
+          <SearchBox value={query} onChange={setQuery} placeholder="Search experiences" />
+          <ThemedText themeColor="textSecondary">Things you can book, grouped however travellers wrote them, with where they did them.</ThemedText>
+          <ExperienceList list={experiences} city={city} onClear={() => setQuery('')} />
+        </>
+      ) : view === 'ideas' ? (
+        <>
+          <SearchBox value={query} onChange={setQuery} placeholder="Search ideas and areas" />
+          <ThemedText themeColor="textSecondary">Loose plans by part of town, with the real places travellers picked there.</ThemedText>
+          <IdeaList list={areas} city={city} onClear={() => setQuery('')} />
+        </>
+      ) : (
+      <>
       <View style={{ gap: Spacing.three, zIndex: 5 }}>
         <SearchBox value={query} onChange={setQuery} placeholder="Search names and tips" />
         <FilterBar count={places.length} noun={['place', 'places']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
@@ -122,9 +167,49 @@ export default function ThingsToDoScreen() {
           <ShowMore shown={shown} total={total} noun="places" onPress={more} />
         </>
       )}
+      </>
+      )}
     </Screen>
   );
 }
+
+function ExperienceList({ list, city, onClear }: { list: Experience[]; city: City; onClear: () => void }) {
+  if (!list.length) return <Nothing city={city.name} onClear={onClear} />;
+  return (
+    <Grid minWidth={260} max={3} rowGap={Spacing.three}>
+      {list.map((e) => (
+        <ExperienceCard key={e.key} exp={e} city={city} />
+      ))}
+    </Grid>
+  );
+}
+
+function IdeaList({ list, city, onClear }: { list: IdeaArea[]; city: City; onClear: () => void }) {
+  if (!list.length) return <Nothing city={city.name} onClear={onClear} />;
+  return (
+    <Grid minWidth={300} max={2} rowGap={Spacing.three}>
+      {list.map((a) => (
+        <AreaCard key={a.key} area={a} city={city} />
+      ))}
+    </Grid>
+  );
+}
+
+function Nothing({ city, onClear }: { city: string; onClear: () => void }) {
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText themeColor="textSecondary">Nothing like that in {city} trips yet.</ThemedText>
+      <Pressable onPress={onClear}>
+        <ThemedText type="smallBold" style={{ color: Accent }}>
+          Clear search
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
+/** "a, b and c" */
+const listWords = (w: string[]) => (w.length < 2 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
 
 function sorter(sort: Sort) {
   // Recommended: things you can book tickets for first, then the most added (the order buildCities gives).

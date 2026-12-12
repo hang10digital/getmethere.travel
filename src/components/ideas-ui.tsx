@@ -1,0 +1,186 @@
+import { Link } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { experienceOffers, openPartner } from '@/lib/affiliate';
+import { timeLabel, type City, type Experience, type Idea, type IdeaArea } from '@/lib/discover';
+import { subtypeOf } from '@/lib/item-types';
+
+import { placeHref } from './place-card';
+import { SaveToTrip } from './save-to-trip';
+import { ThemedText } from './themed-text';
+
+const trips = (n: number) => `${n} ${n === 1 ? 'trip' : 'trips'}`;
+
+/** The Places / Experiences / Ideas switch on Things to do: quiet text tabs with counts. */
+export function KindTabs<K extends string>({ tabs, active, onChange }: { tabs: { value: K; label: string; count: number }[]; active: K; onChange: (k: K) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.tabs, { borderColor: theme.backgroundSelected }]} accessibilityRole="tablist">
+      {tabs.map((t) => {
+        const on = t.value === active;
+        return (
+          <Pressable
+            key={t.value}
+            onPress={() => onChange(t.value)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            style={[styles.tab, { borderColor: on ? theme.text : 'transparent' }]}>
+            <ThemedText type="smallBold" themeColor={on ? 'text' : 'textSecondary'}>
+              {t.label} <ThemedText type="small" themeColor="textSecondary">{t.count}</ThemedText>
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A real place as a small link: "Café Coyote · 3 trips". */
+function PlaceChip({ place }: { place: { cityKey: string; key: string; title: string; trips: unknown[] } }) {
+  const theme = useTheme();
+  return (
+    <Link href={placeHref(place)} style={StyleSheet.flatten([styles.chip, { borderColor: theme.backgroundSelected }])}>
+      <ThemedText type="small" numberOfLines={1}>
+        {place.title}
+      </ThemedText>
+    </Link>
+  );
+}
+
+/**
+ * A bookable experience, however travellers wrote it: how many did it, a few of their own words for it,
+ * the places they did it at, and partners' offers.
+ */
+export function ExperienceCard({ exp, city }: { exp: Experience; city: City }) {
+  const theme = useTheme();
+  const ways = exp.ideas.filter((i) => i.title.toLowerCase() !== exp.name.toLowerCase()).slice(0, 3);
+  const tip = [...exp.ideas.flatMap((i) => i.tips), ...exp.places.flatMap((p) => p.tips)][0];
+  const first = exp.ideas[0] ?? exp.places[0];
+  const icon = first ? subtypeOf(first.category, first.subtype).icon : '🎟️';
+  return (
+    <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+      <View style={styles.head}>
+        <ThemedText style={styles.icon}>{icon}</ThemedText>
+        <View style={{ flex: 1 }}>
+          <ThemedText type="smallBold" style={styles.title}>
+            {exp.name}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            In {trips(exp.trips.length)}
+          </ThemedText>
+        </View>
+      </View>
+      {ways.length > 0 && (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+          {ways.map((w) => w.title).join(' · ')}
+        </ThemedText>
+      )}
+      {tip ? (
+        <ThemedText type="small" numberOfLines={2} style={{ fontStyle: 'italic' }}>
+          “{tip.text}”
+        </ThemedText>
+      ) : null}
+      {exp.places.length > 0 && (
+        <View style={{ gap: 6 }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Where travellers did it
+          </ThemedText>
+          <View style={styles.chips}>
+            {exp.places.slice(0, 4).map((p) => (
+              <PlaceChip key={p.key} place={p} />
+            ))}
+          </View>
+        </View>
+      )}
+      <View style={styles.actions}>
+        {experienceOffers(exp.name, city.name).map((o) => (
+          <Pressable key={o.url} onPress={() => openPartner(o.url, 'city')} accessibilityRole="link">
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              {o.label} ↗
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11, lineHeight: 14 }}>
+              {o.partner}
+            </ThemedText>
+          </Pressable>
+        ))}
+        <SaveToTrip quiet place={{ title: exp.name, category: 'activity', subtype: first?.subtype ?? 'tour', location: city.name }} tip={tip?.text} />
+      </View>
+    </View>
+  );
+}
+
+/** One part of town: what travellers did there, loosely, and the real places they picked there. */
+export function AreaCard({ area, city }: { area: IdeaArea; city: City }) {
+  const theme = useTheme();
+  const name = area.name ?? `Around ${city.name}`;
+  return (
+    <View style={[styles.card, { borderColor: theme.backgroundSelected, borderWidth: 1 }]}>
+      <View>
+        <ThemedText type="smallBold" style={styles.title}>
+          {name}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Ideas from {trips(area.trips.length)}
+        </ThemedText>
+      </View>
+      <View style={{ gap: Spacing.two }}>
+        {area.ideas.slice(0, 6).map((i) => (
+          <IdeaLine key={i.key} idea={i} area={area.name} />
+        ))}
+      </View>
+      {area.places.length > 0 && (
+        <View style={{ gap: 6 }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Places travellers picked {area.name ? `in ${area.name}` : 'nearby'}
+          </ThemedText>
+          <View style={styles.chips}>
+            {area.places.slice(0, 5).map((p) => (
+              <PlaceChip key={p.key} place={p} />
+            ))}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function IdeaLine({ idea, area }: { idea: Idea; area?: string }) {
+  const tip = idea.tips[0];
+  const meta = [idea.trips.length > 1 ? trips(idea.trips.length) : '', timeLabel(idea.timeOfDay)].filter(Boolean).join(' · ');
+  return (
+    <View style={styles.idea}>
+      <View style={{ flex: 1, gap: 1 }}>
+        <ThemedText type="small">
+          {idea.title}
+          {meta ? <ThemedText type="small" themeColor="textSecondary">{`  ${meta}`}</ThemedText> : null}
+        </ThemedText>
+        {tip ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={2} style={{ fontStyle: 'italic' }}>
+            “{tip.text}”
+          </ThemedText>
+        ) : null}
+      </View>
+      <SaveToTrip
+        quiet
+        label="+ Add"
+        place={{ title: area ? `${idea.title} in ${area}` : idea.title, category: idea.category, subtype: idea.subtype, location: idea.location }}
+        tip={tip?.text}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: 1 },
+  tab: { paddingBottom: Spacing.two, marginBottom: -1, borderBottomWidth: 2 },
+  card: { flexGrow: 1, borderRadius: 18, padding: Spacing.three + 2, gap: Spacing.two + 2 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  icon: { fontSize: 26, lineHeight: 32 },
+  title: { fontSize: 17, lineHeight: 22 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two + 2, paddingVertical: 4, maxWidth: 240 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: Spacing.four, rowGap: Spacing.one, marginTop: 'auto' },
+  idea: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
+});
