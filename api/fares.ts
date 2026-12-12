@@ -24,6 +24,37 @@ type Row = {
   link: string;
 };
 
+type Latest = { destination: string; value: number };
+
+/**
+ * What a round trip to each destination usually costs: the median of the fares travellers found
+ * over this year and next (Aviasales get_latest_prices). Only routes with enough fares to be fair.
+ */
+async function usualPrices(origin: string, currency: string): Promise<Map<string, number>> {
+  const year = new Date().getUTCFullYear();
+  const pages = await Promise.all(
+    [year, year + 1].map(async (y) => {
+      const q = new URLSearchParams({ origin, currency, period_type: 'year', beginning_of_period: String(y), one_way: 'false', sorting: 'route', limit: '1000', page: '1', token: TOKEN });
+      try {
+        const res = await fetch(`${API}/aviasales/v3/get_latest_prices?${q}`);
+        const body = (await res.json()) as { data?: Latest[] };
+        return res.ok ? (body.data ?? []) : [];
+      } catch {
+        return [];
+      }
+    }),
+  );
+  const by = new Map<string, number[]>();
+  for (const r of pages.flat()) if (r.value > 0) by.set(r.destination, [...(by.get(r.destination) ?? []), r.value]);
+  const usual = new Map<string, number>();
+  for (const [dest, values] of by) {
+    if (values.length < 8) continue;
+    values.sort((a, b) => a - b);
+    usual.set(dest, values[Math.floor(values.length / 2)]);
+  }
+  return usual;
+}
+
 export type Fare = {
   id: string;
   from: string;
@@ -36,6 +67,8 @@ export type Fare = {
   airlineCode: string;
   stops: number;
   price: number;
+  /** The route's usual round-trip fare, when we know it and this fare (with at most one stop) is at least 10% below. */
+  usual?: number;
   depart: string;
   /** Empty for a one-way fare. */
   return: string;
@@ -89,7 +122,12 @@ export async function GET(request: Request): Promise<Response> {
     return json({ fares: [], origin, error: (e as Error).message }, 0, 502);
   }
 
-  const [cities, airlines, countries] = await Promise.all([referenceList('cities'), referenceList('airlines'), referenceList('countries')]);
+  const [cities, airlines, countries, usual] = await Promise.all([
+    referenceList('cities'),
+    referenceList('airlines'),
+    referenceList('countries'),
+    destination ? Promise.resolve(new Map<string, number>()) : usualPrices(origin, currency),
+  ]);
   const fares: Fare[] = rows
     .filter((r) => r.price > 0 && r.departure_at)
     .map((r) => {
@@ -109,6 +147,7 @@ export async function GET(request: Request): Promise<Response> {
         airlineCode: r.airline,
         stops: Math.max(r.transfers ?? 0, r.return_transfers ?? 0),
         price: Math.round(r.price),
+        usual: r.return_at && Math.max(r.transfers ?? 0, r.return_transfers ?? 0) <= 1 && (usual.get(r.destination) ?? 0) >= r.price / 0.9 ? Math.round(usual.get(r.destination)!) : undefined,
         depart: r.departure_at.slice(0, 10),
         return: (r.return_at ?? '').slice(0, 10),
         link: link.toString(),
