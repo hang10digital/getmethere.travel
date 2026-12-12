@@ -91,11 +91,13 @@ export default function MyTravelScreen() {
         <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>
           My travel
         </ThemedText>
-        <Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : '/pricing')} />
+        <Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
+          disabled={!canCreate && plan.id !== 'free'} />
       </Row>
-      {plan.tripLimit !== null && (
+      {plan.tripLimit !== null && owned >= plan.tripLimit - 5 && (
         <ThemedText type="small" themeColor="textSecondary">
-          {owned} of {plan.tripLimit} free trips used. {!canCreate && 'Upgrade to plan more trips.'}
+          {owned} of {plan.tripLimit} trips used.{' '}
+          {!canCreate && (plan.id === 'free' ? 'Upgrade for more room.' : 'Delete an old trip to add another, or get in touch if you need more.')}
         </ThemedText>
       )}
       <ErrorText message={error} />

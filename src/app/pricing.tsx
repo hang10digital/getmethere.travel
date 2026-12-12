@@ -14,7 +14,7 @@ export default function PricingScreen() {
     <Screen>
       <ThemedText type="subtitle">Plans</ThemedText>
       <ThemedText themeColor="textSecondary">
-        Start free with 2 trips. Paid plans are billed yearly.{' '}
+        Start free with up to 50 trips. Paid plans are billed yearly.{' '}
         {canSwitchPlanInApp
           ? 'Payments are not connected yet, so choosing a plan here just switches it in the demo.'
           : 'Paid plans open soon.'}
