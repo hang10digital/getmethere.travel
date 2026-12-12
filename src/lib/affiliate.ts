@@ -56,6 +56,27 @@ export function hotelSearchUrl(name: string, where?: string, checkIn?: string, c
   return `https://www.booking.com/searchresults.html?${q}`;
 }
 
+/** Stay22's embedded hotel price map around a place, or undefined without a Stay22 ID. */
+export function stay22MapUrl(place: string, o: { checkIn?: string; checkOut?: string; dark?: boolean } = {}) {
+  if (!STAY22_AID) return;
+  const q = new URLSearchParams({
+    aid: STAY22_AID,
+    address: place,
+    campaign: 'getmethere-map',
+    maincolor: '0E9F8B',
+    zoom: '12',
+    mapstyle: o.dark ? 'dark' : 'light',
+    hidesettings: 'true',
+    hidelanguage: 'true',
+    hidecurrency: 'true',
+    hidebrandlogo: 'true',
+    scroll: 'disabled',
+  });
+  if (o.checkIn) q.set('checkin', o.checkIn);
+  if (o.checkOut && o.checkOut > (o.checkIn ?? '')) q.set('checkout', o.checkOut);
+  return `https://www.stay22.com/embed/gm?${q}`;
+}
+
 /** Booking.com stays in a city. */
 export const cityStaysUrl = (city: string, checkIn?: string, checkOut?: string) => hotelSearchUrl(city, undefined, checkIn, checkOut);
 

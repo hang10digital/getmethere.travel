@@ -1,8 +1,9 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { BookLinks } from '@/components/book-links';
+import { HotelPriceMap } from '@/components/hotel-price-map';
 import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, staysHref, thingsHref, tripsHref, useCity } from '@/components/city-ui';
 import { FilterRow, Pill } from '@/components/explore-ui';
 import { CardGrid, Photo, PlaceCard } from '@/components/place-card';
@@ -114,6 +115,12 @@ export default function CityScreen() {
               <PlaceCard key={p.key} place={p} />
             ))}
           </CardGrid>
+        </CitySection>
+      )}
+
+      {Platform.OS === 'web' && (
+        <CitySection title={`Hotel prices in ${city.name}`} note="Live prices from the big booking sites. Pick your dates on the map.">
+          <HotelPriceMap place={city.country ? `${city.name}, ${city.country}` : city.name} />
         </CitySection>
       )}
 
