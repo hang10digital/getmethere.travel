@@ -27,7 +27,7 @@ import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
 import { isListedPlace } from '@/lib/travel-place';
 import { deletePlaceTip, loadPlace, rememberPlace, savePlaceTip, type PlaceToRemember } from '@/lib/api';
-import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place } from '@/lib/discover';
+import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, tipKey, type Place } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { useCityAreas } from '@/lib/areas';
 import { metresBetween } from '@/lib/geocode';
@@ -133,8 +133,8 @@ export default function PlaceScreen() {
   // Tips: what travellers wrote on the place itself (newest first), then notes from their trips.
   const tips = [
     ...reviews.filter((r) => r.note).map((r) => ({ text: r.note!, userId: r.userId })),
-    ...(place?.tips ?? []).filter((t) => !reviews.some((r) => r.userId === t.userId && r.note === t.text)),
-  ];
+    ...(place?.tips ?? []),
+  ].filter((t, i, all) => all.findIndex((x) => tipKey(x.text) === tipKey(t.text)) === i);
   const near = (at: { lat: number; lng: number } | undefined, metres: number) => !at || !g?.location || metresBetween(at, g.location) <= metres;
   const wiki = info.wiki && near(info.wiki.at, 2000) ? info.wiki : null;
   const pin = [wiki?.at, info.osm?.at].find((at) => at && near(at, 600)) ?? null;
@@ -275,7 +275,6 @@ export default function PlaceScreen() {
                 <View style={{ gap: Spacing.two }}>
                   <SaveToTrip
                     place={{ title: name, category, subtype, location: town ?? '', photoUrl: place?.photoUrl }}
-                    tip={place?.tips[0]?.text}
                     newTripTitle={town ? `${town} trip` : undefined}
                   />
                   {CATS.includes(category) ? (

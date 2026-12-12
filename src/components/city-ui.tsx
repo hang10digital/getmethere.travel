@@ -362,7 +362,7 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
             “{tip.text}”
           </ThemedText>
         ) : null}
-        <SaveToTrip place={place} tip={tip?.text} />
+        <SaveToTrip place={place} />
       </View>
     </View>
   );
@@ -426,7 +426,7 @@ export function ThingCard({
         </ThemedText>
       ) : null}
       <View style={styles.thingActions}>
-        <SaveToTrip place={place} tip={tip?.text} />
+        <SaveToTrip place={place} />
         {book ? <BookLinks links={[book]} source={book.source} /> : null}
       </View>
     </View>

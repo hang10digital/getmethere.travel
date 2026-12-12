@@ -18,6 +18,16 @@ export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'full day';
 
 export type Tip = { text: string; userId: string; tripId: string };
 
+/** Same words, ignoring case, spacing and punctuation: one tip shown once, however many plans carry it. */
+export const tipKey = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Adds a plan's note to a place's tips, unless it's empty or the place already has the same tip. */
+export function addTip(tips: Tip[], text: string | undefined, userId: string, tripId: string): Tip[] {
+  const t = text?.trim();
+  if (t && !tips.some((x) => tipKey(x.text) === tipKey(t))) tips.push({ text: t, userId, tripId });
+  return tips;
+}
+
 export type Place = {
   key: string; // url slug, unique within the city
   title: string;
@@ -284,7 +294,7 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
         }
         d.trips.add(trip);
         d.place.photoUrl ??= s.details.photoUrl;
-        if (s.details.notes) d.place.tips.push({ text: s.details.notes, userId: s.createdBy || trip.ownerId, tripId: trip.id });
+        addTip(d.place.tips, s.details.notes, s.createdBy || trip.ownerId, trip.id);
       }
       if (!s.day) continue;
       c.names.push(s.details.location!.split(',')[0].trim());
@@ -327,7 +337,7 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
         d.trips.add(trip);
         d.times.push(timeOfDay(item, dayTrip));
         d.idea.photoUrl ??= item.details.photoUrl;
-        if (item.details.notes) d.idea.tips.push({ text: item.details.notes, userId: item.createdBy || trip.ownerId, tripId: trip.id });
+        addTip(d.idea.tips, item.details.notes, item.createdBy || trip.ownerId, trip.id);
         if (item.day) (ideaDays.get(item.day) ?? ideaDays.set(item.day, []).get(item.day)!).push({ home, areaKey });
         continue;
       }
@@ -358,7 +368,7 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
       if (kind.area) (d.areas ??= []).push(kind.area);
       if (item.time && !dayTrip) (d.clock ??= []).push(item.time.slice(0, 5));
       d.place.photoUrl ??= item.details.photoUrl;
-      if (item.details.notes) d.place.tips.push({ text: item.details.notes, userId: item.createdBy || trip.ownerId, tripId: trip.id });
+      addTip(d.place.tips, item.details.notes, item.createdBy || trip.ownerId, trip.id);
 
       if (item.day && (base === home || !base)) {
         const k = item.day;
@@ -481,7 +491,7 @@ export function placeFromTrips(trips: Trip[], items: ItineraryItem[], cityKey: s
     subtype: mostCommon(hits.map((i) => i.subtype)) ?? first.subtype,
     photoUrl: first.details.photoUrl,
     trips: [...tripSet].sort(byLikes),
-    tips: hits.filter((i) => i.details.notes).map((i) => ({ text: i.details.notes!, userId: i.createdBy || byId.get(i.tripId)!.ownerId, tripId: i.tripId })),
+    tips: hits.reduce<Tip[]>((tips, i) => addTip(tips, i.details.notes, i.createdBy || byId.get(i.tripId)!.ownerId, i.tripId), []),
     timeOfDay: first.category === 'activity' ? mostCommon(hits.map((i) => timeOfDay(i, false)), true) : undefined,
     dayTrip: false,
     ...(doing.length ? { doing: byCount(doing) } : {}),

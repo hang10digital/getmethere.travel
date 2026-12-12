@@ -369,7 +369,7 @@ function ListActions({ list, mine, signedIn, myId }: { list: TravelList; mine: b
   return (
     <View style={[styles.actions, { backgroundColor: theme.backgroundElement }]}>
       {list.items.length > 0 && (
-        <SaveToTrip places={list.items.map((i) => ({ ...asSaveable(i), tip: i.note }))} label={`+ Add all ${list.items.length} to a trip`} />
+        <SaveToTrip places={list.items.map(asSaveable)} label={`+ Add all ${list.items.length} to a trip`} />
       )}
       <Row style={{ flexWrap: 'wrap', gap: Spacing.three }}>
         {!mine && (
@@ -461,7 +461,7 @@ function ListEntry({
           </View>
         ) : null}
         <Row style={{ marginTop: Spacing.one, gap: Spacing.four, flexWrap: 'wrap', alignItems: 'center' }}>
-          <SaveToTrip place={asSaveable(item)} tip={item.note} quiet />
+          <SaveToTrip place={asSaveable(item)} quiet />
           <Link href={itemHref(item)}>
             <ThemedText type="small" themeColor="textSecondary">
               Hours, reviews and photos →

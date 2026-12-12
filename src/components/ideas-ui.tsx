@@ -110,7 +110,7 @@ export function ExperienceCard({ exp, city }: { exp: Experience; city: City }) {
             </ThemedText>
           </Pressable>
         ))}
-        <SaveToTrip quiet place={{ title: exp.name, category: 'activity', subtype, location: city.name }} tip={tip?.text} />
+        <SaveToTrip quiet place={{ title: exp.name, category: 'activity', subtype, location: city.name }} />
       </View>
     </View>
   );
@@ -180,7 +180,6 @@ function IdeaLine({ idea, area }: { idea: Idea; area?: string }) {
         quiet
         label="+ Add"
         place={{ title: area ? `${idea.title} in ${area}` : idea.title, category: idea.category, subtype: idea.subtype, location: idea.location }}
-        tip={tip?.text}
       />
     </View>
   );
