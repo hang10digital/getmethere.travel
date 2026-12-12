@@ -21,10 +21,13 @@ export type Tip = { text: string; userId: string; tripId: string };
 /** Same words, ignoring case, spacing and punctuation: one tip shown once, however many plans carry it. */
 export const tipKey = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
-/** Adds a plan's note to a place's tips, unless it's empty or the place already has the same tip. */
+/**
+ * Adds a plan's note to a place's tips, unless it's empty, the place already has the same tip, or this
+ * person already has a tip there (one tip per person per place, however many trips they took).
+ */
 export function addTip(tips: Tip[], text: string | undefined, userId: string, tripId: string): Tip[] {
   const t = text?.trim();
-  if (t && !tips.some((x) => tipKey(x.text) === tipKey(t))) tips.push({ text: t, userId, tripId });
+  if (t && !tips.some((x) => x.userId === userId || tipKey(x.text) === tipKey(t))) tips.push({ text: t, userId, tripId });
   return tips;
 }
 

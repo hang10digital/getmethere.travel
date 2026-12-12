@@ -130,11 +130,12 @@ export default function PlaceScreen() {
   const mine = user ? reviews.find((r) => r.userId === user.id && r.note) : undefined;
   // Wikipedia found by name can be the wrong article (the city's own, for "San Diego Zoo"). When Google
   // knows the place, an article pinned more than 2 km away from it is dropped, with its photo and pin.
-  // Tips: what travellers wrote on the place itself (newest first), then notes from their trips.
+  // Tips: what travellers wrote on the place itself (newest first), then notes from their trips. One per
+  // person (the tip they left on the place wins over their trip notes), and the same words only once.
   const tips = [
     ...reviews.filter((r) => r.note).map((r) => ({ text: r.note!, userId: r.userId })),
     ...(place?.tips ?? []),
-  ].filter((t, i, all) => all.findIndex((x) => tipKey(x.text) === tipKey(t.text)) === i);
+  ].filter((t, i, all) => all.findIndex((x) => x.userId === t.userId || tipKey(x.text) === tipKey(t.text)) === i);
   const near = (at: { lat: number; lng: number } | undefined, metres: number) => !at || !g?.location || metresBetween(at, g.location) <= metres;
   const wiki = info.wiki && near(info.wiki.at, 2000) ? info.wiki : null;
   const pin = [wiki?.at, info.osm?.at].find((at) => at && near(at, 600)) ?? null;
