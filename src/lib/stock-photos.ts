@@ -101,6 +101,28 @@ export const STAND_IN: Record<string, string[]> = {
   beer: ['craft brewery taproom', 'wine tasting'],
   markets: ['food market hall', 'farmers market'],
   music: ['live music concert', 'nightclub lights'],
+  // Experiences (src/lib/experience-types.ts): the activity itself, never a particular operator's boat.
+  whales: ['whale watching boat', 'humpback whale tail', 'dolphins ocean'],
+  'dinner cruise': ['dinner cruise yacht', 'harbor night lights boat'],
+  'brunch cruise': ['yacht brunch', 'champagne on boat'],
+  speedboat: ['speedboat ocean spray', 'jet boat'],
+  'harbor cruise': ['harbor cruise boat', 'sightseeing boat bay'],
+  kayaking: ['sea kayaking', 'kayak sea cave'],
+  'surf lesson': ['surf lesson beach', 'beginner surfer'],
+  paddleboard: ['stand up paddle board'],
+  snorkel: ['snorkeling', 'scuba diving reef'],
+  trolley: ['trolley tour', 'vintage trolley street'],
+  amphibious: ['amphibious bus', 'duck boat tour'],
+  'bike tour': ['e-bike tour', 'cycling coastal path'],
+  gocar: ['small yellow car city', 'convertible city street'],
+  stadium: ['baseball stadium', 'ballpark seats'],
+  helicopter: ['helicopter tour city'],
+  'cooking class': ['cooking class', 'chef teaching cooking'],
+  wine: ['wine tasting vineyard', 'vineyard rows', 'wine glasses tasting'],
+  brewery: ['craft brewery taproom', 'beer flight tasting'],
+  balloon: ['hot air balloon'],
+  zipline: ['zipline forest'],
+  'city pass': ['tourists sightseeing city', 'city attraction tickets'],
 };
 
 /** The library photos for a kind (all its searches together), or none while loading or when `skip`. */

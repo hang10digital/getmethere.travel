@@ -106,7 +106,8 @@ function readTitleOnly(title: string, city?: string): PlanKind {
   const word = m[1].toLowerCase();
   const tail = t.slice(m.index + m[0].length).trim();
   // One word before "in" is a thing to have there: "Pintxos in Saint-Jean-de-Luz", "Fado in Alfama".
-  const plan = isPlan(head, true) || (word === 'in' && !/\s/.test(head));
+  // A possessive is a name, though: "Hodad's in Ocean Beach" is the burger place.
+  const plan = isPlan(head, true) || (word === 'in' && !/\s/.test(head) && !/\p{Lu}.*['’]s$/u.test(head));
 
   if (!plan) {
     // "Modern Times in North Park": a place, in an area. "George's at the Cove": just a name.
