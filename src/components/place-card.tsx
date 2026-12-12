@@ -28,8 +28,9 @@ import { Grid } from './ui';
  * `standIn` (a kind of place, see STAND_IN) shows a free stock photo of that kind when there's no photo
  * of the place itself, marked as such, so a card isn't a bare icon.
  */
-export function Photo({ id, url, icon, height, standIn }: { id: string; url?: string; icon: string; height: number; standIn?: string }) {
-  const [waited, setWaited] = useState(false);
+export function Photo({ id, url, icon, height, standIn, now }: { id: string; url?: string; icon: string; height: number; standIn?: string; now?: boolean }) {
+  // `now`: nothing else is looking for a photo (an experience, not a place), so don't wait for one.
+  const [waited, setWaited] = useState(!!now);
   // Give the place's own photo a moment to be found before showing a stand-in.
   useEffect(() => {
     if (!standIn || url) return;
