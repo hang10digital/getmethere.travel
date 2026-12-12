@@ -47,6 +47,39 @@ export function stockPhotos(query: string): Promise<StockPhoto[]> {
   return job;
 }
 
+/** All stock photos for a search (up to six), or none while looking. */
+export function useStockPhotos(query: string | null, skip = false): StockPhoto[] {
+  const q = skip ? '' : (query ?? '');
+  const [state, setState] = useState<{ q: string; list: StockPhoto[] }>({ q: '', list: [] });
+  useEffect(() => {
+    if (!q) return;
+    let live = true;
+    void stockPhotos(q).then((list) => live && setState({ q, list }));
+    return () => {
+      live = false;
+    };
+  }, [q]);
+  return state.q === q && q ? state.list : [];
+}
+
+/**
+ * Stand-in photos for a kind of place, for cards with no photo of the place itself: a generic beach,
+ * museum or hotel room, never passed off as the place (the card says it's a stock photo).
+ */
+export const STAND_IN: Record<string, string> = {
+  hotel: 'hotel room interior',
+  hostel: 'hostel bunk room',
+  rental: 'apartment living room travel',
+  camping: 'campsite tent',
+  hike: 'hiking trail',
+  tour: 'walking tour old town',
+  food: 'restaurant table food',
+  beach: 'beach',
+  museum: 'museum gallery',
+  nightlife: 'cocktail bar',
+  lounge: 'airport lounge',
+};
+
 /** The first stock photo for a search, or null (while looking too). `skip` avoids the call when not needed. */
 export function useStockPhoto(query: string | null, skip = false): StockPhoto | null {
   const q = skip ? '' : (query ?? '');

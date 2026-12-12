@@ -6,7 +6,7 @@ import { AdminEditButton, LoungeEditor } from '@/components/admin-edit';
 
 import { HeartButton, useThingStats } from '@/components/heart-button';
 import { LoungePhoto, useLoungePhoto } from '@/components/lounge-card';
-import { GoogleReviews, TipBox, TipRow } from '@/components/reviews';
+import { CommentRow, commentsOf, VoteBox, voteLine, VoteSummary } from '@/components/reviews';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Chip, Row, Screen } from '@/components/ui';
@@ -14,8 +14,7 @@ import { CardTile, MarkLogo, StatusBadge } from '@/components/wallet-ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { deleteLoungeTip, loadLoungeReviews, saveLoungeTip } from '@/lib/api';
-import { useGoogleLoungeDetails, useGoogleLoungePhoto } from '@/lib/google-lounges';
+import { deleteLoungeRating, loadLoungeReviews, voteLounge } from '@/lib/api';
 import {
   accessTo,
   airlineName,
@@ -44,10 +43,8 @@ export default function LoungeScreen() {
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
   const stats = useThingStats('lounge', lounge?.id ?? '');
-  const google = useGoogleLoungeDetails(lounge ?? null);
-  // Google's photo only when there's no free one (each Google photo shown is billed).
-  const googlePhoto = useGoogleLoungePhoto(google, !!freePhoto);
-  const photo = freePhoto ?? googlePhoto;
+  // Free photos only (admin, Wikipedia): Google lookups for lounges were a paid call on every visit.
+  const photo = freePhoto;
 
   if (!lounge || !airport) {
     return (
@@ -63,8 +60,8 @@ export default function LoungeScreen() {
   const wallet = stored && walletSize(stored) > 0 ? stored : null;
   const access = accessTo(lounge, wallet);
   const details = loungeDetails(lounge);
-  const mine = user ? reviews.find((r) => r.userId === user.id && r.note) : undefined;
-  const tips = reviews.filter((r) => r.note).map((r) => ({ text: r.note!, userId: r.userId }));
+  const mine = user ? reviews.find((r) => r.userId === user.id) : undefined;
+  const comments = commentsOf(reviews);
   const others = loungesAt(lounge.airport).filter((l) => l.id !== lounge.id);
 
   return (
@@ -100,7 +97,7 @@ export default function LoungeScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           {[
             lounge.terminal,
-            google?.rating ? `★ ${google.rating.toFixed(1)} on Google` : '',
+            voteLine(reviews) ?? '',
             stats?.hearts ? `♥ ${stats.hearts}` : '',
             stats?.trips ? `In ${stats.trips} ${stats.trips === 1 ? 'trip' : 'trips'}` : '',
           ]
@@ -191,31 +188,26 @@ export default function LoungeScreen() {
         </InfoRow>
       </Section>
 
-      {google?.rating ? <GoogleReviews g={google} mapsLink={google.mapsLink ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lounge.name}, ${airport.name}`)}`} /> : null}
-
-      <Section title="Tips from travellers">
+      <Section title="Would travellers recommend it?">
+        <VoteSummary votes={reviews} what="lounge" />
         {user ? (
-          <TipBox
-            key={mine?.note ?? ''}
-            mine={mine?.note}
-            placeholder="Food, crowds, the best seat, when it gets busy… one thing worth knowing"
-            onSave={(text) => saveLoungeTip(lounge.id, text)}
-            onRemove={() => deleteLoungeTip(lounge.id)}
+          <VoteBox
+            key={`${mine?.vote ?? ''}${mine?.note ?? ''}`}
+            mine={mine}
+            what="lounge"
+            onSave={(vote, note) => voteLounge(lounge.id, vote, note)}
+            onRemove={() => deleteLoungeRating(lounge.id)}
           />
         ) : (
           <Link href="/sign-in">
             <ThemedText type="small" style={{ color: Accent }}>
-              Sign in to leave a tip →
+              Sign in to vote and comment →
             </ThemedText>
           </Link>
         )}
-        {tips.length === 0 ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            No tips yet. Been here? Share one thing other travellers should know.
-          </ThemedText>
-        ) : (
-          tips.map((t) => <TipRow key={t.userId} tip={t} />)
-        )}
+        {comments.map((c) => (
+          <CommentRow key={c.userId} item={c} />
+        ))}
       </Section>
 
       {others.length > 0 && (

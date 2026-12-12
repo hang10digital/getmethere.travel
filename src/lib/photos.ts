@@ -6,14 +6,14 @@ import { supabase } from './supabase';
 
 const BUCKET = 'trip-photos';
 const MAX_BYTES = 10 * 1024 * 1024;
-const SIZES = { covers: 1600, items: 1000, avatars: 600 } as const;
+const SIZES = { covers: 1600, items: 1000, avatars: 600, places: 1600 } as const;
 
 /**
  * Lets the person pick a photo and uploads it. Returns the photo's public URL, or null if they cancelled.
  * Supabase mode stores it in the `trip-photos` bucket under the user's id; demo mode keeps a small copy in
  * the browser as a data URL.
  */
-export async function pickAndUploadPhoto(folder: 'covers' | 'items' | 'avatars'): Promise<string | null> {
+export async function pickAndUploadPhoto(folder: 'covers' | 'items' | 'avatars' | 'places'): Promise<string | null> {
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', quality: 0.8 });
   if (result.canceled || !result.assets?.length) return null;
   const asset = result.assets[0];

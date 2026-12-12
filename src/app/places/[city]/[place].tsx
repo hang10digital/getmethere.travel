@@ -8,10 +8,11 @@ import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, P
 import { staysHref, useCanonicalCity } from '@/components/city-ui';
 import { areaHref } from '@/components/area-ui';
 import { AddToList, InLists } from '@/components/list-ui';
+import { AddPlacePhoto } from '@/components/add-place-photo';
 import { cityHref, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
 import { HeartButton, useThingStats } from '@/components/heart-button';
-import { GoogleReviews, TipBox, TipRow } from '@/components/reviews';
+import { CommentRow, commentsOf, VoteBox, voteLine, VoteSummary } from '@/components/reviews';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
@@ -26,13 +27,13 @@ import { hotelStatus } from '@/lib/deals';
 import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
 import { isListedPlace } from '@/lib/travel-place';
-import { deletePlaceTip, loadPlace, rememberPlace, savePlaceTip, type PlaceToRemember } from '@/lib/api';
+import { deletePlaceRating, loadPlace, rememberPlace, savePlaceInfo, votePlace, type PlaceToRemember } from '@/lib/api';
 import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { useCityAreas } from '@/lib/areas';
 import { metresBetween } from '@/lib/geocode';
 import { cleanWebsite, googleFirst, useGooglePhotos } from '@/lib/google-places';
-import { usePlaceInfo, type PlaceInfo } from '@/lib/place-info';
+import { usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
 import { isFreePhoto, stayFits, usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, useStore, type State } from '@/lib/store';
 import type { Category } from '@/lib/types';
@@ -97,7 +98,11 @@ export default function PlaceScreen() {
     if (r && isListedPlace(r.placeKey, r.name)) void rememberPlace({ ...r, googlePlaceId }).catch(() => undefined);
   }, []);
   const storedPhoto = usePlacePhotoFor(name && category ? { title: name, location: town, category, subtype } : null);
-  const info = usePlaceInfo(row === undefined && rowLoad.loading ? '' : name, town, known, saveId);
+  const saveInfo = useCallback((found: StoredPlaceInfo) => {
+    const r = remembering.current;
+    if (r && isListedPlace(r.placeKey, r.name)) void savePlaceInfo(r, found).catch(() => undefined);
+  }, []);
+  const info = usePlaceInfo(row === undefined && rowLoad.loading ? '' : name, town, known, saveId, (row?.info as StoredPlaceInfo | undefined) ?? null, saveInfo);
   const [editingPhoto, setEditingPhoto] = useState(false);
   const wide = useWindowDimensions().width >= 900;
   const admin = useAdmin();
@@ -107,23 +112,19 @@ export default function PlaceScreen() {
 
   const [morePhotos, setMorePhotos] = useState(false);
   const g = info.google;
-  const mine = user ? reviews.find((r) => r.userId === user.id && r.note) : undefined;
+  const mine = user ? reviews.find((r) => r.userId === user.id) : undefined;
   // Wikipedia found by name can be the wrong article (the city's own, for "San Diego Zoo"). When Google
   // knows the place, an article pinned more than 2 km away from it is dropped, with its photo and pin.
-  // Tips: what travellers wrote on the place itself (newest first), then notes from their trips.
-  const tips = [
-    ...reviews.filter((r) => r.note).map((r) => ({ text: r.note!, userId: r.userId })),
-    ...(place?.tips ?? []).filter((t) => !reviews.some((r) => r.userId === t.userId && r.note === t.text)),
-  ];
+  // Votes: one 👍 or 👎 per traveller, with an optional comment (our own data, no per-view cost).
+  const comments = commentsOf(reviews);
+  const votes = voteLine(reviews);
   const near = (at: { lat: number; lng: number } | undefined, metres: number) => !at || !g?.location || metresBetween(at, g.location) <= metres;
   const wiki = info.wiki && near(info.wiki.at, 2000) ? info.wiki : null;
   const pin = [wiki?.at, info.osm?.at].find((at) => at && near(at, 600)) ?? null;
   // Every trip it's in (private ones counted, not shown), or at least the public ones we can see.
   const n = Math.max(place?.trips.length ?? 0, stats?.trips ?? 0);
   const hearts = stats?.hearts ?? 0;
-  // Ratings are Google's (millions of reviews beat a handful of ours). Our own numbers are hearts (lists
-  // count as hearts) and trips; travellers add tips rather than stars.
-  const googleRated = !!g?.rating;
+  // Ratings are our own: the share of travellers who recommend it (👍), plus hearts and trips.
   const rawSite = g?.website ?? info.osm?.website;
   const website = rawSite ? cleanWebsite(rawSite).url : undefined;
 
@@ -181,7 +182,8 @@ export default function PlaceScreen() {
   const typeLabel = subtype === 'other' && category ? categoryOf(category).label : type.label;
 
   // The hero already says the type and town.
-  const mapsLink = g?.mapsLink ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, town].filter(Boolean).join(', '))}`;
+  // A plain Google Maps link (free): with the place's id it opens the exact place.
+  const mapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, town].filter(Boolean).join(', '))}${info.googleId ? `&query_place_id=${encodeURIComponent(info.googleId)}` : ''}`;
 
   return (
     <Screen>
@@ -216,10 +218,10 @@ export default function PlaceScreen() {
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>{[typeLabel, town].filter(Boolean).join(' · ')}</ThemedText>
           <ThemedText style={styles.heroTitle}>{name}</ThemedText>
-          {googleRated || n > 0 || hearts > 0 ? (
+          {votes || n > 0 || hearts > 0 ? (
             <ThemedText style={styles.kicker}>
               {[
-                googleRated ? `★ ${g!.rating!.toFixed(1)} on Google` : '',
+                votes ?? '',
                 hearts > 0 ? `♥ ${hearts} ${hearts === 1 ? 'heart' : 'hearts'}` : '',
                 n > 0 ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
               ]
@@ -272,6 +274,8 @@ export default function PlaceScreen() {
           ))}
         </ScrollView>
       ) : null}
+
+      {toRemember ? <AddPlacePhoto place={toRemember} hasPhoto={!!hero} /> : null}
 
       <View style={wide ? styles.cols : styles.stack}>
         <View style={wide ? styles.side : undefined}>
@@ -329,31 +333,25 @@ export default function PlaceScreen() {
         </View>
       </View>
 
-      {googleRated ? <GoogleReviews g={g!} mapsLink={mapsLink} /> : null}
-
-      <Section title="Tips from travellers">
+      <Section title="Would travellers recommend it?">
+        <VoteSummary votes={reviews} />
         {user && toRemember ? (
-          <TipBox
-            key={mine?.note ?? ''}
-            mine={mine?.note}
-            placeholder={category === 'stay' ? 'Best rooms, where to park, the quiet pool… one thing worth knowing' : 'When to go, what to order, how to skip the line… one thing worth knowing'}
-            onSave={(text) => savePlaceTip(toRemember, text)}
-            onRemove={() => deletePlaceTip(placeKey)}
+          <VoteBox
+            key={`${mine?.vote ?? ''}${mine?.note ?? ''}`}
+            mine={mine}
+            onSave={(vote, note) => votePlace(toRemember, vote, note)}
+            onRemove={() => deletePlaceRating(placeKey)}
           />
         ) : !user ? (
           <Link href="/sign-in">
             <ThemedText type="small" style={{ color: Accent }}>
-              Sign in to leave a tip →
+              Sign in to vote and comment →
             </ThemedText>
           </Link>
         ) : null}
-        {tips.length === 0 ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            No tips yet. Been here? Share one thing other travellers should know.
-          </ThemedText>
-        ) : (
-          tips.map((t, i) => <TipRow key={`${t.userId}-${i}`} tip={t} />)
-        )}
+        {comments.map((c) => (
+          <CommentRow key={c.userId} item={c} />
+        ))}
       </Section>
 
       {place && place.trips.length > 0 ? (

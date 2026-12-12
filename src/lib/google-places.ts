@@ -14,8 +14,9 @@ import { everydayFromTypes } from './travel-rules';
  * Cost notes (Google bills per request; a call is billed at the priciest field in its field mask):
  * - Finding an id by name (Text Search, `places.id` only) and asking for `id,photos` are IDs Only: free.
  * - Suggestions as you type end in an Essentials-only Place Details call (`pickedPlace`).
- * - A place or lounge page makes ONE Enterprise Place Details call (hours, phone, website, rating). Reviews
- *   are Enterprise + Atmosphere, so they load only when someone taps "Show Google reviews".
+ * - Place pages ask only for a place's photo list (IDs Only: free). No Enterprise or Atmosphere fields
+ *   (hours, phone, rating, reviews) are asked for anywhere: those details come from stored OpenStreetMap
+ *   data, and ratings from our own 👍/👎 votes. Lounge pages make no Google calls.
  * - Every Google photo shown is one Place Photo request. Photos are resolved once per visit (by place id
  *   and position) and only where a page has no free photo, or when someone taps "More photos".
  * - Cards on list and grid pages make no Google calls (`googleFirst` is off: free photos first).
@@ -126,16 +127,17 @@ export type GoogleReview = {
   authorPhoto?: string;
 };
 
-// Enterprise tier, the most a page load asks for. No reviews (Enterprise + Atmosphere): see placeReviews.
-const DETAIL_FIELDS =
-  'id,displayName,formattedAddress,location,googleMapsUri,internationalPhoneNumber,websiteUri,rating,userRatingCount,priceLevel,regularOpeningHours,currentOpeningHours.openNow,photos';
+// IDs Only (free): just the place's photo list. Address, phone, website and hours come from stored
+// OpenStreetMap details instead, and ratings from our own votes, so pages make no paid details call.
+// (Enterprise fields like rating or hours would cost 2¢ a view and can't be stored.)
+const DETAIL_FIELDS = 'id,photos';
 
 type PhotoRes = { name: string; authorAttributions?: { displayName?: string; uri?: string }[] };
 const refOf = (p: PhotoRes): GooglePhotoRef => ({ name: p.name, author: p.authorAttributions?.[0]?.displayName, authorLink: p.authorAttributions?.[0]?.uri });
 
 const details = new Map<string, Promise<GoogleDetails | null>>();
 
-/** Live details for a place or lounge page: one Enterprise call per place per visit, held in memory only. */
+/** A place's Google photo list for its page: a free (IDs Only) call, once per visit, held in memory only. */
 export function placeDetails(placeId: string): Promise<GoogleDetails | null> {
   if (!GOOGLE_KEY) return Promise.resolve(null);
   let job = details.get(placeId);
@@ -175,46 +177,6 @@ export function placeDetails(placeId: string): Promise<GoogleDetails | null> {
         : null,
     );
     details.set(placeId, job);
-  }
-  return job;
-}
-
-const reviewJobs = new Map<string, Promise<GoogleReview[]>>();
-
-/**
- * Up to five reviews Google picks as most relevant. Reviews are the Enterprise + Atmosphere tier, the
- * priciest, so they're asked for alone and only when someone taps to see them. Memory only, never stored.
- */
-export function placeReviews(placeId: string): Promise<GoogleReview[]> {
-  if (!GOOGLE_KEY) return Promise.resolve([]);
-  let job = reviewJobs.get(placeId);
-  if (!job) {
-    type Res = {
-      reviews?: {
-        rating?: number;
-        text?: { text?: string };
-        originalText?: { text?: string };
-        relativePublishTimeDescription?: string;
-        authorAttribution?: { displayName?: string; uri?: string; photoUri?: string };
-      }[];
-    };
-    job = call<Res>(`places/${encodeURIComponent(placeId)}`, 'reviews').then((d) =>
-      (d?.reviews ?? [])
-        .map((r) => ({
-          rating: r.rating ?? 0,
-          text: (r.text?.text ?? r.originalText?.text ?? '').trim(),
-          when: r.relativePublishTimeDescription,
-          author: r.authorAttribution?.displayName ?? 'A Google user',
-          authorLink: r.authorAttribution?.uri,
-          authorPhoto: r.authorAttribution?.photoUri,
-        }))
-        .filter((r) => r.rating > 0),
-    );
-    // A failed call can be tried again on the next tap.
-    void job.then((list) => {
-      if (!list.length) reviewJobs.delete(placeId);
-    });
-    reviewJobs.set(placeId, job);
   }
   return job;
 }

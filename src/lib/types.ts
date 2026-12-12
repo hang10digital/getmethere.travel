@@ -140,6 +140,8 @@ export type LoungeReview = {
   loungeId: string;
   userId: string;
   rating: number;
+  /** Thumbs up (1) or down (-1); none for a comment without a vote. */
+  vote?: 1 | -1;
   note?: string;
   createdAt: string;
 };
@@ -150,6 +152,8 @@ export type PlaceReview = {
   placeKey: string;
   userId: string;
   rating: number;
+  /** Thumbs up (1) or down (-1); none for a comment without a vote. */
+  vote?: 1 | -1;
   note?: string;
   createdAt: string;
 };
