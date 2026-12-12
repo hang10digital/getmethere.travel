@@ -41,16 +41,27 @@ export function flightSearchUrl(from: string, to: string, depart: string, ret?: 
  */
 const STAY22_AID = process.env.EXPO_PUBLIC_STAY22_AID ?? '';
 
-/** Where to book a hotel (or any stay) by name and place, with dates when known. */
-export function hotelSearchUrl(name: string, where?: string, checkIn?: string, checkOut?: string) {
-  const address = [name, where].filter(Boolean).join(', ');
+/**
+ * Where to book a hotel by name, with dates when known.
+ *
+ * Stay22 looks the name up on Booking.com, Expedia, Hotels.com and Agoda (fuzzy match) and opens that
+ * hotel's page, or a search with it pinned first. So the name goes in `hotelname` and the town in
+ * `address`: putting the name in the address only geocodes it, which lands on a plain city search.
+ * If nothing matches well enough, Stay22 shows hotels around the address instead. A hotel that was
+ * renamed can match the wrong one, which is why admins can set the name booking sites use (stay-booking.ts).
+ * Without a hotel name (e.g. a rental), it's a search for stays around `where`.
+ */
+export function hotelSearchUrl(name: string | undefined, where?: string, checkIn?: string, checkOut?: string) {
   if (STAY22_AID) {
-    const q = new URLSearchParams({ aid: STAY22_AID, address, campaign: 'getmethere' });
+    const q = new URLSearchParams({ aid: STAY22_AID });
+    if (name) q.set('hotelname', name);
+    q.set('address', where || name || '');
+    q.set('campaign', 'getmethere');
     if (checkIn) q.set('checkin', checkIn);
     if (checkOut && checkOut > (checkIn ?? '')) q.set('checkout', checkOut);
     return `https://www.stay22.com/allez/roam?${q}`;
   }
-  const q = new URLSearchParams({ ss: address });
+  const q = new URLSearchParams({ ss: [name, where].filter(Boolean).join(', ') });
   if (checkIn) q.set('checkin', checkIn);
   if (checkOut && checkOut > (checkIn ?? '')) q.set('checkout', checkOut);
   return `https://www.booking.com/searchresults.html?${q}`;
@@ -77,8 +88,8 @@ export function stay22MapUrl(place: string, o: { checkIn?: string; checkOut?: st
   return `https://www.stay22.com/embed/gm?${q}`;
 }
 
-/** Booking.com stays in a city. */
-export const cityStaysUrl = (city: string, checkIn?: string, checkOut?: string) => hotelSearchUrl(city, undefined, checkIn, checkOut);
+/** Stays in a city (no hotel name, so Stay22 searches around the city). */
+export const cityStaysUrl = (city: string, checkIn?: string, checkOut?: string) => hotelSearchUrl(undefined, city, checkIn, checkOut);
 
 /** Commas break Tiqets' search, so "Sagrada Familia, Barcelona" becomes "Sagrada Familia Barcelona". */
 const plain = (q: string) => q.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();

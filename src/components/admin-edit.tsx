@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -8,6 +8,7 @@ import { useIsAdmin } from '@/lib/admin';
 import { adminSetPlacePhoto, type PlaceToRemember } from '@/lib/api';
 import { AIRPORTS, BUILT_IN_LOUNGES, loungeDetails, newLoungeId, type Lounge, type LoungeEdit } from '@/lib/lounges';
 import { contentEdits, pickSitePhoto, resetContent, saveContent } from '@/lib/site-content';
+import { stayBooking, stayBookingEdit } from '@/lib/stay-booking';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import { NETWORK_NAMES, type Network } from '@/lib/wallet';
 
@@ -324,6 +325,77 @@ export function PlacePhotoEditor({
       {photo ? <Field label="Photo credit (optional)" value={credit} onChangeText={setCredit} placeholder="e.g. Photo: Hotel del Coronado" /> : null}
       <ErrorText message={error} />
       <Button label={busy ? 'Saving…' : 'Save'} onPress={save} disabled={busy} />
+    </EditSheet>
+  );
+}
+
+/**
+ * Fix where a hotel's See prices link goes. Stay22 matches hotels by name, so a renamed hotel can land
+ * on a different one: give the name booking sites use now, or mark it as not on booking sites (which
+ * hides See prices everywhere and suggests booking direct). Stored in site_content, kind 'place-booking'.
+ */
+export function StayBookingEditor({ placeKey, name, town, onClose }: { placeKey: string; name: string; town?: string; onClose: () => void }) {
+  const saved = stayBookingEdit(placeKey);
+  const [bookAs, setBookAs] = useState(saved.bookAs ?? '');
+  const [off, setOff] = useState(!!saved.off);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const label = `Booking for ${name}`;
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  const save = () =>
+    run(async () => {
+      const data: Record<string, unknown> = {};
+      if (off) data.off = true;
+      else if (bookAs.trim() && bookAs.trim() !== name) data.bookAs = bookAs.trim();
+      if (Object.keys(data).length) await saveContent('place-booking', placeKey, data, label);
+      else if (Object.keys(saved).length) await resetContent('place-booking', placeKey, label);
+    });
+  // What See prices would open with the name typed here, to check before saving.
+  const test = stayBooking({ name: bookAs.trim() || name, where: town, placeKey: '' });
+  return (
+    <EditSheet
+      title={label}
+      note="See prices asks Stay22 to find this hotel by name on Booking.com, Expedia, Hotels.com and Agoda. If the hotel was renamed, or booking sites list it under another name, it can open the wrong hotel. Fix it here; it applies everywhere this hotel has a See prices link."
+      onClose={onClose}>
+      <Field
+        label="Name on booking sites (optional)"
+        value={bookAs}
+        onChangeText={setBookAs}
+        placeholder={name}
+        editable={!off}
+      />
+      {!off && test ? (
+        <Pressable onPress={() => Linking.openURL(test.url)} hitSlop={6} accessibilityRole="link">
+          <ThemedText type="small" style={{ fontWeight: '600' }}>
+            Test the link ↗
+          </ThemedText>
+        </Pressable>
+      ) : null}
+      <Pressable onPress={() => setOff(!off)} style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked: off }}>
+        <ThemedText>{off ? '☑' : '☐'}</ThemedText>
+        <ThemedText type="small">Not on booking sites: hide See prices and suggest booking direct</ThemedText>
+      </Pressable>
+      <ErrorText message={error} />
+      <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <Button label={busy ? 'Saving…' : 'Save'} onPress={save} disabled={busy} />
+        {Object.keys(saved).length ? (
+          <Pressable onPress={() => run(() => resetContent('place-booking', placeKey, label))} disabled={busy} hitSlop={6}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Match by its name again
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </Row>
     </EditSheet>
   );
 }

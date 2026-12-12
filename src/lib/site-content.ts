@@ -16,7 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { supabase } from './supabase';
 
-export type ContentKind = 'lounge';
+export type ContentKind = 'lounge' | 'place-booking';
 export type ContentEdits = Record<string, Record<string, unknown>>;
 
 const CACHE_KEY = 'gmt-site-content-v1';

@@ -10,11 +10,12 @@ import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { requestThingStats } from '@/lib/api';
-import { placeMatches, type Place } from '@/lib/discover';
+import { placeKeyOf, placeMatches, type Place } from '@/lib/discover';
 import type { ThingStats } from '@/lib/hearts';
 import { usePlaceCoords } from '@/lib/place-coords';
 import { BRANDS, brandOf, cityStays, PRICE_LEVELS, priceLabel, priceLevel, STAY_STYLES, stayStyle } from '@/lib/stays';
-import { hotelSearchUrl, openPartner } from '@/lib/affiliate';
+import { cityStaysUrl, openPartner } from '@/lib/affiliate';
+import { stayBooking } from '@/lib/stay-booking';
 import { HotelPriceMap } from '@/components/hotel-price-map';
 import { selectThingStats, useStore, type State } from '@/lib/store';
 
@@ -153,6 +154,7 @@ export default function StaysScreen() {
           ]
             .filter(Boolean)
             .join(' · ');
+          const booking = stayBooking({ name: p.title, where: city.name, placeKey: placeKeyOf(p.title, p.location), subtype: p.subtype });
           return (
             <ThingCard
               key={p.key}
@@ -161,7 +163,7 @@ export default function StaysScreen() {
               meta={meta}
               highlight={hover === p.key}
               onHover={(on) => setHover(on ? p.key : null)}
-              book={{ label: 'See prices', url: hotelSearchUrl(p.title, city.name), source: 'city' }}
+              book={booking ? { label: booking.label, url: booking.url, source: 'city' } : undefined}
             />
           );
         })}
@@ -204,7 +206,7 @@ export default function StaysScreen() {
           {onWeb ? (
             <HotelPriceMap place={city.country ? `${city.name}, ${city.country}` : city.name} height={Math.max(520, Math.round(width * 0.5))} />
           ) : (
-            <Pressable onPress={() => openPartner(hotelSearchUrl(city.name, city.country), 'city')}>
+            <Pressable onPress={() => openPartner(cityStaysUrl(city.country ? `${city.name}, ${city.country}` : city.name), 'city')}>
               <ThemedText type="smallBold" style={{ color: Accent }}>
                 See hotel prices in {city.name} ↗
               </ThemedText>
