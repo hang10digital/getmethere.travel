@@ -13,9 +13,10 @@ import { TripCard, TripGrid } from '@/components/trip-card';
 import { Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { audioToursUrl, cityStaysUrl, hasTickets, ticketsUrl } from '@/lib/affiliate';
+import { audioToursUrl, cityStaysUrl, ticketsUrl } from '@/lib/affiliate';
+import { placeTickets, ticketRank } from '@/lib/place-booking';
 import { eventsFor, MONTHS_SHORT, type CityEvent } from '@/lib/city-events';
-import { citySlug, INTERESTS, nightsRange, topMonths } from '@/lib/discover';
+import { citySlug, INTERESTS, nightsRange, placeKeyOf, topMonths, type Place } from '@/lib/discover';
 import { MONTH_ORDER } from '@/lib/explore';
 import { cityStays } from '@/lib/stays';
 
@@ -88,7 +89,7 @@ export default function CityScreen() {
             ))}
           </FilterRow>
           <CardGrid>
-            {[...city.places].sort((a, b) => Number(hasTickets(b.subtype)) - Number(hasTickets(a.subtype))).slice(0, PREVIEW).map((p) => (
+            {[...city.places].sort((a, b) => ticketRank(ticketsOfPlace(b)) - ticketRank(ticketsOfPlace(a))).slice(0, PREVIEW).map((p) => (
               <PlaceCard key={p.key} place={p} />
             ))}
           </CardGrid>
@@ -216,3 +217,6 @@ const styles = StyleSheet.create({
   eventHead: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
   eventIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });
+
+/** A thing to do's tickets link, with any admin fix applied (for ordering the preview). */
+const ticketsOfPlace = (p: Place) => placeTickets({ name: p.title, where: p.location, placeKey: placeKeyOf(p.title, p.location), subtype: p.subtype });
