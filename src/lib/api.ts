@@ -5,7 +5,8 @@
  */
 import * as store from './store';
 import { removeAttachmentFiles } from './attachments';
-import { buildCities, CITY_STYLES, filterCities, placeKeyOf, type City, type CityFilters } from './discover';
+import { buildCities, CITY_STYLES, filterCities, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
+import { itemPlaceName } from './plan-kind';
 import { compile, EMPTY_FILTERS, matches, norm, tripFacts, type Filters, type TripFacts } from './explore';
 import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
 import { searchParams } from './explore-search-params';
@@ -1200,7 +1201,10 @@ export async function addItem(tripId: string, input: NewItem): Promise<string> {
   queueExploreFacts(tripId);
   // The place's or lounge's "in N trips" just went up.
   if (input.details.loungeId) requestThingStats('lounge', input.details.loungeId, true);
-  else if (input.category === 'stay' || input.category === 'activity') requestThingStats('place', placeKeyOf(input.title, input.details.location), true);
+  else if (input.category === 'stay' || input.category === 'activity') {
+    const key = itemPlaceKey(input);
+    if (key) requestThingStats('place', key, true);
+  }
   await loadTrip(tripId);
   return (data as { id: string }).id;
 }
@@ -1212,9 +1216,12 @@ export async function addItem(tripId: string, input: NewItem): Promise<string> {
 function sharePickedPlace(input: NewItem) {
   const gid = input.details.googlePlaceId;
   if (!gid || (input.category !== 'stay' && input.category !== 'activity')) return;
+  const placeKey = itemPlaceKey(input);
+  const name = itemPlaceName(input);
+  if (!placeKey || !name) return;
   return rememberPlace({
-    placeKey: placeKeyOf(input.title, input.details.location),
-    name: input.title,
+    placeKey,
+    name,
     category: input.category,
     subtype: input.subtype,
     location: input.details.location,

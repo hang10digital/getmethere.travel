@@ -75,6 +75,13 @@ export type ItemDetails = {
    * someone moves it with the up/down arrows. Never shown; a real time always wins.
    */
   sortAt?: string;
+  /**
+   * The real place a plan happens at, when its title says what you do rather than where: "Dinner in Old
+   * Town" at "Café Coyote". Its googlePlaceId is then this place's. See src/lib/plan-kind.ts.
+   */
+  placeName?: string;
+  /** The traveller kept this as a loose idea ("Dinner in Old Town"), not one particular place. */
+  idea?: boolean;
   /** The airport lounge this item is (src/lib/lounges.ts id), when it was added from a lounge page. */
   loungeId?: string;
 };

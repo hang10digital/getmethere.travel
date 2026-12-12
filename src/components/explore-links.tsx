@@ -1,7 +1,7 @@
 import type { Href } from 'expo-router';
 
 import { useKnownCities } from '@/hooks/use-cities';
-import { cityKeyOf } from '@/lib/discover';
+import { cityKeyOf, citySlug } from '@/lib/discover';
 import type { ItineraryItem } from '@/lib/types';
 
 import { cityHref, hasPlacePage, itemPlaceHref } from './place-card';
@@ -16,5 +16,8 @@ export function useInfoHref(item: ItineraryItem): Href | null {
   const known = useKnownCities(key && !item.details.loungeId && !hasPlacePage(item) ? [key] : []);
   if (item.details.loungeId) return `/lounges/${item.details.loungeId}`;
   if (hasPlacePage(item)) return itemPlaceHref(item);
-  return key && known.has(key) ? cityHref({ key }) : null;
+  if (!key || !known.has(key)) return null;
+  // A loose idea ("Dinner in Old Town") goes to the city's ideas, next to the places people picked there.
+  if (item.category === 'activity') return { pathname: '/places/[city]/things-to-do', params: { city: citySlug(key), view: 'ideas' } };
+  return cityHref({ key });
 }

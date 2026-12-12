@@ -106,3 +106,17 @@ export const hasTickets = (subtype?: string) => subtype === 'tour' || subtype ==
 
 /** WeGoTrip self-guided audio tours for a city or sight. */
 export const audioToursUrl = (q: string) => `https://wegotrip.com/search/?q=${encodeURIComponent(plain(q))}`;
+
+/** One partner's offer for an experience: where it opens, and whose it is. */
+export type Offer = { label: string; partner: string; url: string };
+
+/**
+ * Partners' offers for a bookable experience in a city ("Whale watching", "San Diego"). One experience can
+ * have several offers; add a partner here and every experience card shows it. Tiqets has tours and
+ * activities; WeGoTrip only self-guided audio tours, so it's offered for walking tours.
+ */
+export function experienceOffers(name: string, city: string): Offer[] {
+  const offers: Offer[] = [{ label: 'Tours and tickets', partner: 'Tiqets', url: ticketsUrl(`${name} ${city}`) }];
+  if (/walking|audio|history|ghost/i.test(name)) offers.push({ label: 'Audio tours', partner: 'WeGoTrip', url: audioToursUrl(city) });
+  return offers;
+}

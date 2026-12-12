@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Link, useLocalSearchParams, type Href } from 'expo-router';
+import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -24,7 +24,7 @@ import { hotelStatus } from '@/lib/deals';
 import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
 import { deletePlaceRating, loadPlace, ratePlace, rememberPlace, type PlaceToRemember } from '@/lib/api';
-import { cityKeyFromParam, cityKeyOf, placeFromTrips, placeKeyOf, timeLabel, type Place, type Tip } from '@/lib/discover';
+import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place, type Tip } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { ratingSummary } from '@/lib/lounges';
 import { usePlaceInfo, type PlaceInfo } from '@/lib/place-info';
@@ -61,6 +61,12 @@ export default function PlaceScreen() {
     if (!dayTrip) return null;
     return placeFromTrips(trips, items, cityKeyOf(dayTrip.location) ?? cityParam, slug) ?? dayTrip;
   }, [trips, items, cities, cityParam, slug]);
+
+  // Old links to a plan's own page ("sunset-at-sunset-cliffs") go to its place's page ("sunset-cliffs").
+  const moved = useMemo(() => (place || !trips.length ? null : movedPlaceKey(items, cityParam, slug)), [place, trips, items, cityParam, slug]);
+  useEffect(() => {
+    if (moved) router.replace(`/places/${params.city}/${moved}` as Href);
+  }, [moved, params.city]);
 
   const placeKey = `${place ? (cityKeyOf(place.location) ?? cityParam) : cityParam}/${slug}`;
   const row = useStore(selectPlaceRow(placeKey), placeKey);
@@ -169,6 +175,11 @@ export default function PlaceScreen() {
               ]
                 .filter(Boolean)
                 .join('  ·  ')}
+            </ThemedText>
+          ) : null}
+          {place?.doing?.length ? (
+            <ThemedText style={styles.kicker} numberOfLines={1}>
+              Travellers come for {joinWords(place.doing.slice(0, 3).map((d) => d.toLowerCase()))}
             </ThemedText>
           ) : null}
         </View>
@@ -574,3 +585,8 @@ const styles = StyleSheet.create({
   factLabel: { width: 90 },
   tip: { borderLeftWidth: 3, paddingLeft: Spacing.three, gap: 2 },
 });
+
+/** "a, b and c" */
+function joinWords(words: string[]): string {
+  return words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}

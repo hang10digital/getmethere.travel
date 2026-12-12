@@ -17,7 +17,9 @@ export function PlaceNameField({
   onChange,
   onPick,
   placeholder,
+  label = 'Name',
 }: {
+  label?: string;
   value: string;
   /** Typed by hand: the item is no longer tied to a Google place. */
   onChange: (v: string) => void;
@@ -57,7 +59,7 @@ export function PlaceNameField({
   return (
     <View style={styles.wrap}>
       <Field
-        label="Name"
+        label={label}
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
