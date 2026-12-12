@@ -4,6 +4,7 @@
  * - Demo mode: delegates to the in-browser demo store.
  */
 import * as store from './store';
+import { clip, LIMITS } from './limits';
 import { removeAttachmentFiles } from './attachments';
 import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
 import { itemPlaceName } from './plan-kind';
@@ -247,13 +248,13 @@ export async function updateProfile(patch: ProfilePatch) {
   const { data, error } = await db()
     .from('profiles')
     .update({
-      name: patch.name?.trim(),
-      home_city: blank(patch.homeCity),
+      name: patch.name === undefined ? undefined : clip(patch.name.trim(), LIMITS.name),
+      home_city: blank(patch.homeCity === undefined ? undefined : clip(patch.homeCity, LIMITS.homeCity)),
       avatar_url: blank(patch.avatarUrl),
       bio: blank(patch.bio),
       home_airport: blank(patch.homeAirport),
       travel_styles: patch.travelStyles,
-      dream_destinations: patch.dreamDestinations,
+      dream_destinations: patch.dreamDestinations?.map((d) => clip(d, LIMITS.dream)),
       countries_visited: patch.countriesVisited,
     })
     .eq('id', user.id)
@@ -955,7 +956,7 @@ export async function createTrip(input: store.NewTrip): Promise<Trip> {
     .from('trips')
     .insert({
       owner_id: user.id,
-      title: input.title.trim(),
+      title: clip(input.title.trim(), LIMITS.tripTitle),
       visibility: input.visibility,
       cover_emoji: input.coverEmoji ?? '✈️',
       cover_url: input.coverUrl || null,
@@ -973,7 +974,7 @@ export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' |
   const { data, error } = await db()
     .from('trips')
     .update({
-      title: patch.title,
+      title: patch.title === undefined ? undefined : clip(patch.title.trim(), LIMITS.tripTitle),
       visibility: patch.visibility,
       cover_emoji: patch.coverEmoji,
       cover_url: patch.coverUrl === undefined ? undefined : patch.coverUrl || null,
@@ -1413,13 +1414,27 @@ export function watchComments(tripId: string): () => void {
 
 // ---------- Itinerary ----------
 
+/** Typed text in a plan, cut to the limits the database holds it to (auto-filled names can run long). */
+function clipDetails(d: ItemDetails): ItemDetails {
+  const out: ItemDetails = { ...d };
+  const cut = (k: 'from' | 'to' | 'location' | 'airline' | 'placeName' | 'confirmation' | 'notes' | 'flightNumber', max: number) => {
+    const v = out[k];
+    if (typeof v === 'string') out[k] = clip(v, max);
+  };
+  for (const k of ['from', 'to', 'location', 'airline', 'placeName'] as const) cut(k, LIMITS.itemPlace);
+  cut('confirmation', LIMITS.confirmation);
+  cut('flightNumber', LIMITS.flightNumber);
+  cut('notes', LIMITS.itemNotes);
+  return out;
+}
+
 const itemRow = (input: NewItem) => ({
   category: input.category,
   subtype: input.subtype,
-  title: input.title.trim(),
+  title: clip(input.title.trim(), LIMITS.itemTitle),
   day: input.day,
   sort_time: input.time,
-  details: input.details,
+  details: clipDetails(input.details),
 });
 
 /** Adds an item and returns its id. */

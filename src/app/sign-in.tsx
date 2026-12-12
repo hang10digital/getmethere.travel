@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { LIMITS } from '@/lib/limits';
 import { mode, signIn, signUp } from '@/lib/api';
 import { DEMO_USERS } from '@/lib/demo-data';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
@@ -62,7 +63,7 @@ export default function SignInScreen() {
             Demo mode: any email and password work.
           </ThemedText>
         )}
-        {creating && <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" />}
+        {creating && <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" maxLength={LIMITS.name} />}
         <Field
           label="Email"
           value={email}
@@ -71,6 +72,7 @@ export default function SignInScreen() {
           autoCapitalize="none"
           keyboardType="email-address"
           autoComplete="email"
+          maxLength={LIMITS.email}
         />
         <Field
           label="Password"

@@ -22,6 +22,7 @@ import {
   userDetail,
   type AdminUserDetail,
 } from '@/lib/admin';
+import { LIMITS } from '@/lib/limits';
 import { PLANS } from '@/lib/plans';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
@@ -149,6 +150,7 @@ export default function AdminUserScreen() {
               value={reason}
               onChangeText={setReason}
               placeholder="Reason (only admins see this)"
+              maxLength={LIMITS.adminReason}
               placeholderTextColor={theme.textSecondary}
               style={{
                 borderWidth: 1,

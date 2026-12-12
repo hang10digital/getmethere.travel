@@ -6,7 +6,7 @@ import { Avatar } from '@/components/avatar';
 import { AvatarLibrary } from '@/components/avatar-library';
 import { ThemedText } from '@/components/themed-text';
 import { CardAction } from '@/components/trip-card';
-import { Button, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { Button, CharCount, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
@@ -16,6 +16,7 @@ import { getPrefs, localeDefaults, type Prefs } from '@/lib/prefs';
 import { countryByCode, flag, searchCountries } from '@/lib/countries';
 import { isLibraryAvatar } from '@/lib/avatars';
 import { pickAndUploadPhoto } from '@/lib/photos';
+import { LIMITS } from '@/lib/limits';
 import { BIO_MAX, countriesFromTrips, MAX_DREAMS, MAX_STYLES, normalizeAirport, TRAVEL_STYLES } from '@/lib/profile';
 import { getState, selectAuthReady, selectCurrentUser, selectMyTrips, useStore, type State } from '@/lib/store';
 import type { User } from '@/lib/types';
@@ -144,10 +145,10 @@ function Editor({ user }: { user: User }) {
       {showLibrary ? <AvatarLibrary value={avatarUrl} onPick={setAvatarUrl} /> : null}
 
       <Row>
-        <Field label="Name" value={name} onChangeText={setName} autoComplete="name" />
+        <Field label="Name" value={name} onChangeText={setName} autoComplete="name" maxLength={LIMITS.name} />
       </Row>
       <Row>
-        <Field label="Home city" value={homeCity} onChangeText={setHomeCity} placeholder="e.g. Denver" />
+        <Field label="Home city" value={homeCity} onChangeText={setHomeCity} placeholder="e.g. Denver" maxLength={LIMITS.homeCity} />
         <Field
           label="Home airport"
           value={airport}
@@ -161,13 +162,12 @@ function Editor({ user }: { user: User }) {
       <View style={styles.block}>
         <Row style={{ justifyContent: 'space-between' }}>
           <ThemedText type="smallBold">About you</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {bio.length}/{BIO_MAX}
-          </ThemedText>
+          <CharCount value={bio} max={BIO_MAX} />
         </Row>
         <TextInput
           value={bio}
           onChangeText={(t) => setBio(t.slice(0, BIO_MAX))}
+          maxLength={BIO_MAX}
           placeholder="Chasing waves and street food. Always planning the next one."
           placeholderTextColor={theme.textSecondary}
           multiline
@@ -194,6 +194,7 @@ function Editor({ user }: { user: User }) {
             value={dreamDraft}
             onChangeText={setDreamDraft}
             onSubmitEditing={addDream}
+            maxLength={LIMITS.dream}
             placeholder="e.g. Patagonia, Kyoto in spring, Northern lights"
             placeholderTextColor={theme.textSecondary}
             returnKeyType="done"

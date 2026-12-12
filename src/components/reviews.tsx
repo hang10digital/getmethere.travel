@@ -10,6 +10,7 @@ import { selectUser, useStore } from '@/lib/store';
 import { Avatar } from './avatar';
 import { ThemedText } from './themed-text';
 import { ErrorText } from './ui';
+import { LIMITS } from '@/lib/limits';
 
 /**
  * Votes on places and lounges, shared by both pages: each person gives one thumbs up or down, with an
@@ -144,7 +145,7 @@ export function VoteBox({
       <TextInput
         value={note}
         onChangeText={setNote}
-        maxLength={1000}
+        maxLength={LIMITS.tip}
         multiline
         placeholder="Add a comment (optional): what was good, what to know before you go"
         placeholderTextColor={theme.textSecondary}
@@ -167,7 +168,7 @@ export function VoteBox({
           </Pressable>
         ) : null}
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-          {note.length > 800 ? `${1000 - note.length} left` : ''}
+          {note.length > LIMITS.tip - 200 ? `${LIMITS.tip - note.length} left` : ''}
         </ThemedText>
       </View>
       <ErrorText message={error} />

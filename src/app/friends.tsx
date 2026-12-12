@@ -8,6 +8,7 @@ import { Button, ErrorText, Grid, Row, Screen } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
+import { LIMITS } from '@/lib/limits';
 import { friendLink, inviteByEmail, loadFriends, loadMyTrips, removeFriend, respondFriend } from '@/lib/api';
 import { looksLikeEmail, openInviteEmail } from '@/lib/invite-email';
 import { copyText, siteUrl } from '@/lib/share';
@@ -160,6 +161,7 @@ export default function FriendsScreen() {
               onChangeText={setEmail}
               onSubmitEditing={invite}
               placeholder="friend@email.com"
+              maxLength={LIMITS.email}
               placeholderTextColor={theme.textSecondary}
               autoCapitalize="none"
               keyboardType="email-address"

@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
+import { clipFileName } from './limits';
 import { getState, selectCurrentUser } from './store';
 import { supabase } from './supabase';
 
@@ -161,7 +162,7 @@ export async function attachFiles(tripId: string, itemId: string, files: PickedF
     if (body.size > MAX_BYTES) throw new Error(`${asset.name} is over 10 MB. Try a smaller file.`);
     const ext = extension(asset.name, type);
     const path = `${tripId}/${itemId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const name = asset.name || `Ticket.${ext}`;
+    const name = clipFileName(asset.name || `Ticket.${ext}`);
 
     if (!supabase) {
       added.push({ id: path, tripId, itemId, path, name, mimeType: type, size: body.size, dataUrl: await blobToDataUrl(body) });

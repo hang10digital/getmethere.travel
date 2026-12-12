@@ -15,6 +15,7 @@ import type { Category, FlightLeg, ItineraryItem, User } from '@/lib/types';
 import { AirportField } from './airport-field';
 import { DateField } from './date-field';
 import { ItemAttachments } from './item-attachments';
+import { clip, LIMITS } from '@/lib/limits';
 import { getPrefs } from '@/lib/prefs';
 import { PlaceNameField } from './place-name-field';
 import { PlaceNudge, type Venue } from './place-nudge';
@@ -371,7 +372,7 @@ export function ItemForm({
               ) : null}
               {subtype === 'flight' && (
                 <Row>
-                  <Field label="Flight number" value={flightNumber} onChangeText={setFlightNumber} placeholder="NH105" autoCapitalize="characters" />
+                  <Field label="Flight number" value={flightNumber} onChangeText={setFlightNumber} placeholder="NH105" autoCapitalize="characters" maxLength={LIMITS.flightNumber} />
                   <View style={{ alignSelf: 'flex-end' }}>
                     <Button label="Look up" variant="secondary" onPress={lookUp} />
                   </View>
@@ -384,8 +385,8 @@ export function ItemForm({
                 </Row>
               ) : (
                 <Row>
-                  <Field label="From" value={from} onChangeText={setFrom} placeholder="Los Angeles" />
-                  <Field label="To" value={to} onChangeText={setTo} placeholder="Tokyo" />
+                  <Field label="From" value={from} onChangeText={setFrom} placeholder="Los Angeles" maxLength={LIMITS.itemPlace} />
+                  <Field label="To" value={to} onChangeText={setTo} placeholder="Tokyo" maxLength={LIMITS.itemPlace} />
                 </Row>
               )}
               <Row>
@@ -423,8 +424,8 @@ export function ItemForm({
                         </Pressable>
                       </Row>
                       <Row>
-                        <Field label="Flight number" value={c.flightNumber} onChangeText={(v) => set({ flightNumber: v })} placeholder="LH2034" autoCapitalize="characters" />
-                        <Field label="Airline (optional)" value={c.airline} onChangeText={(v) => set({ airline: v })} placeholder="Lufthansa" />
+                        <Field label="Flight number" value={c.flightNumber} onChangeText={(v) => set({ flightNumber: v })} placeholder="LH2034" autoCapitalize="characters" maxLength={LIMITS.flightNumber} />
+                        <Field label="Airline (optional)" value={c.airline} onChangeText={(v) => set({ airline: v })} placeholder="Lufthansa" maxLength={LIMITS.itemPlace} />
                       </Row>
                       <Row style={{ alignItems: 'flex-start' }}>
                         <AirportField label="From" value={c.from} onChange={(v) => set({ from: v })} placeholder="City, airport or code" />
@@ -471,17 +472,17 @@ export function ItemForm({
                     setEveryday(undefined);
                   }}
                   onPick={(p) => {
-                    setTitle(p.name);
+                    setTitle(clip(p.name, LIMITS.itemTitle));
                     setGooglePlaceId(p.googlePlaceId);
                     setEveryday(p.everyday);
-                    if (p.town) setLocation(p.town);
+                    if (p.town) setLocation(clip(p.town, LIMITS.itemPlace));
                   }}
                   placeholder={category === 'stay' ? 'Casa do Alfama' : 'Sunset hike to the lighthouse'}
                 />
               ) : (
-                <Field label="Name" value={title} onChangeText={setTitle} placeholder={subtypeOf(category, subtype).label} />
+                <Field label="Name" value={title} onChangeText={setTitle} placeholder={subtypeOf(category, subtype).label} maxLength={LIMITS.itemTitle} />
               )}
-              <Field label="Where" value={location} onChangeText={setLocation} placeholder="Lisbon" />
+              <Field label="Where" value={location} onChangeText={setLocation} placeholder="Lisbon" maxLength={LIMITS.itemPlace} />
             </Row>
           )}
           {category === 'activity' && !googlePlaceId && (
@@ -546,12 +547,12 @@ export function ItemForm({
             <>
           <Row>
             {category === 'travel' && (
-              <Field label="Name (optional)" value={title} onChangeText={setTitle} placeholder="Leave blank to auto-fill" />
+              <Field label="Name (optional)" value={title} onChangeText={setTitle} placeholder="Leave blank to auto-fill" maxLength={LIMITS.itemTitle} />
             )}
             {category !== 'activity' && (
-              <Field label="Confirmation # (optional)" value={confirmation} onChangeText={setConfirmation} placeholder="ABC123" />
+              <Field label="Confirmation # (optional)" value={confirmation} onChangeText={setConfirmation} placeholder="ABC123" maxLength={LIMITS.confirmation} />
             )}
-            <Field label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Anything to remember" />
+            <Field label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Anything to remember" maxLength={LIMITS.itemNotes} />
           </Row>
 
           {group.length > 1 ? (

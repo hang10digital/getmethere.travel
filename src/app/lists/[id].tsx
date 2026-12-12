@@ -11,7 +11,8 @@ import { PlacePhoto, placeHeart } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { StaysMap, type MapPin } from '@/components/stays-map';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Chip, ErrorText, Field, Grid, Row, Screen } from '@/components/ui';
+import { Button, CharCount, Chip, ErrorText, Field, Grid, Row, Screen } from '@/components/ui';
+import { LIMITS } from '@/lib/limits';
 import { Accent, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
 import { useTheme } from '@/hooks/use-theme';
@@ -563,14 +564,17 @@ function ListEditor({
         </ThemedText>
       </View>
       <View style={{ gap: Spacing.three, maxWidth: 720 }}>
-        <Field label="Title" value={title} onChangeText={setTitle} placeholder={`e.g. Top 10 breakfast spots in ${cityName}`} maxLength={120} />
+        <Field label="Title" value={title} onChangeText={setTitle} placeholder={`e.g. Top 10 breakfast spots in ${cityName}`} maxLength={LIMITS.listTitle} />
         <View style={{ gap: Spacing.one }}>
-          <ThemedText type="smallBold">Intro (optional)</ThemedText>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <ThemedText type="smallBold">Intro (optional)</ThemedText>
+            <CharCount value={intro} max={LIMITS.listIntro} />
+          </Row>
           <TextInput
             value={intro}
             onChangeText={setIntro}
             multiline
-            maxLength={4000}
+            maxLength={LIMITS.listIntro}
             placeholder="Who is this for? How did you pick? Tips that apply to all of them."
             placeholderTextColor={theme.textSecondary}
             style={[styles.textarea, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
@@ -604,11 +608,12 @@ function ListEditor({
                 value={i.note ?? ''}
                 onChangeText={(t) => note(i.placeKey, t)}
                 multiline
-                maxLength={1000}
+                maxLength={LIMITS.listNote}
                 placeholder="Why it's on the list (optional)"
                 placeholderTextColor={theme.textSecondary}
                 style={[styles.noteInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
               />
+              <CharCount value={i.note} max={LIMITS.listNote} />
             </View>
             <View style={styles.editActions}>
               <IconButton label="↑" hint="Move up" onPress={() => move(n, -1)} disabled={n === 0} />

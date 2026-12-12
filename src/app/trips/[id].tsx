@@ -18,6 +18,7 @@ import { TripMap } from '@/components/trip-map';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { LIMITS } from '@/lib/limits';
 import { daysBetween, daysUntil, formatRange } from '@/lib/dates';
 import { useLoad } from '@/hooks/use-load';
 import {
@@ -631,7 +632,7 @@ export default function TripScreen() {
                 setTitleSaved(false);
               }}
               onSubmitEditing={saveTitle}
-              maxLength={120}
+              maxLength={LIMITS.tripTitle}
               placeholder="Summer in Japan"
             />
             <Row style={{ alignItems: 'center' }}>
