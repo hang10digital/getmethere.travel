@@ -25,7 +25,10 @@ const GENERIC = new Set(
     'the a an and of in at on to for with from day trip tour tours walk walks hike hiking lunch dinner breakfast brunch drinks ' +
     'bar bars hotel hotels hostel resort spa inn suites stay night nights visit boat ride cruise class market sunset sunrise ' +
     'beach view apartment villa house room camping campsite campground morning afternoon evening first last old new great ' +
-    'best city centre center downtown local food tasting time seeing early late around through near'
+    'best city centre center downtown local food tasting time seeing early late around through near ' +
+    // Kinds of venue: "Societe Brewing" must match on "Societe", never on the "Women in brewing" article.
+    'brewing brewery breweries brewpub taproom company kitchen cafe coffee restaurant grill tavern pub cantina bistro eatery ' +
+    'bakery deli winery wines wine distillery'
   ).split(' '),
 );
 const words = (s: string) =>
