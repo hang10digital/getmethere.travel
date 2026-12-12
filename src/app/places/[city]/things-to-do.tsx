@@ -6,6 +6,8 @@ import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-
 import { AreaCard, ExperienceCard, KindTabs } from '@/components/ideas-ui';
 import { FilterBar, FilterRow, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { placeHeart } from '@/components/place-card';
+import { areaHref } from '@/components/area-ui';
+import { areaNamed, useCityAreas, type CityArea } from '@/lib/areas';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -93,7 +95,8 @@ export default function ThingsToDoScreen() {
   }, [view, query, interest, time, cost, area, who, when, quick, extras, sort]);
 
   const all = useMemo(() => city?.places ?? [], [city]);
-  const facts = usePlaceFacts(all, city?.key ?? '', city?.name ?? '');
+  const cityAreas = useCityAreas(city);
+  const facts = usePlaceFacts(all, city?.key ?? '', city?.name ?? '', cityAreas);
 
   const subtypes = INTERESTS.filter((i) => interest.includes(i.label)).flatMap((i) => i.subtypes);
   const places = all
@@ -294,14 +297,21 @@ function ExperienceList({ list, city, onClear }: { list: Experience[]; city: Cit
 }
 
 function IdeaList({ list, city, onClear }: { list: IdeaArea[]; city: City; onClear: () => void }) {
+  const areas = useCityAreas(city);
   if (!list.length) return <Nothing city={city.name} onClear={onClear} />;
   return (
     <Grid minWidth={300} max={2} rowGap={Spacing.three}>
       {list.map((a) => (
-        <AreaCard key={a.key} area={a} city={city} />
+        <AreaCard key={a.key} area={a} city={city} href={areaFor(areas, a.name)} />
       ))}
     </Grid>
   );
+}
+
+/** The neighbourhood page for an ideas group, when the city has one by that name. */
+function areaFor(areas: CityArea[], name: string | undefined) {
+  const a = areaNamed(areas, name);
+  return a ? areaHref(a) : undefined;
 }
 
 function Nothing({ city, onClear }: { city: string; onClear: () => void }) {
@@ -327,7 +337,7 @@ const NO_STATS: Record<string, ThingStats> = {};
  * What the filters know about each place: cost (travellers' prices from thing_costs.sql, else a guess),
  * who went and when, locals, hearts and trips (thing_stats), tickets and area. By place.key.
  */
-function usePlaceFacts(places: Place[], cityKey: string, cityName: string) {
+function usePlaceFacts(places: Place[], cityKey: string, cityName: string, areas: CityArea[]) {
   const keys = useMemo(() => places.map((p) => placeHeart(p).key), [places]);
   const [costs, setCosts] = useState<Record<string, { band: number }>>({});
   const keyList = keys.join('|');
@@ -344,14 +354,18 @@ function usePlaceFacts(places: Place[], cityKey: string, cityName: string) {
   const stats = useStore((s) => (isSupabaseConfigured ? (s.thingStats ?? NO_STATS) : demoStats(s, keys)), isSupabaseConfigured ? '' : keyList);
   return useMemo(() => {
     const byId = new Map(users.map((u) => [u.id, u]));
+    // The city's neighbourhoods (src/lib/areas.ts) decide a place's area where they know it.
+    const areaOf = new Map<string, string>();
+    for (const a of areas) for (const p of a.places) if (!areaOf.has(p.key)) areaOf.set(p.key, a.name);
     const out = new Map<string, Facts>();
     places.forEach((p, i) => {
       const k = keys[i];
       const st = stats[thingId('place', k)];
-      out.set(p.key, placeFacts(p, { cityKey, cityName, owner: (id) => byId.get(id) ?? null, known: costs[k], hearts: st?.hearts, trips: st?.trips, ticketed: !!ticketsOf(p) }));
+      const f = placeFacts(p, { cityKey, cityName, owner: (id) => byId.get(id) ?? null, known: costs[k], hearts: st?.hearts, trips: st?.trips, ticketed: !!ticketsOf(p) });
+      out.set(p.key, { ...f, area: areaOf.get(p.key) ?? f.area });
     });
     return out;
-  }, [places, keys, stats, users, costs, cityKey, cityName]);
+  }, [places, keys, stats, users, costs, cityKey, cityName, areas]);
 }
 
 /** Demo mode has no thing_stats(): work the totals out from the demo store. */

@@ -35,15 +35,11 @@ export type ThingStats = {
 
 export const thingId = (kind: HeartKind, key: string) => `${kind}:${key}`;
 
-/** "♥ 12 · In 8 trips · ★ 4.6 (5)", leaving out what's zero. */
-export function statsLine(s: ThingStats | undefined, opts: { hearts?: boolean; trips?: boolean; rating?: boolean } = {}) {
+/** "♥ 12 · In 8 trips", leaving out what's zero. (Star ratings are Google's now, shown on the page itself.) */
+export function statsLine(s: ThingStats | undefined, opts: { hearts?: boolean; trips?: boolean } = {}) {
   if (!s) return '';
-  const { hearts = true, trips = true, rating = true } = opts;
-  return [
-    rating && s.rating && s.ratings ? `★ ${s.rating.toFixed(1)} (${s.ratings})` : '',
-    hearts && s.hearts ? `♥ ${s.hearts}` : '',
-    trips && s.trips ? `In ${s.trips} ${s.trips === 1 ? 'trip' : 'trips'}` : '',
-  ]
+  const { hearts = true, trips = true } = opts;
+  return [hearts && s.hearts ? `♥ ${s.hearts}` : '', trips && s.trips ? `In ${s.trips} ${s.trips === 1 ? 'trip' : 'trips'}` : '']
     .filter(Boolean)
     .join(' · ');
 }

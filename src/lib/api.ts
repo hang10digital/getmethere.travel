@@ -310,11 +310,11 @@ export async function saveWallet(next: Wallet) {
 
 // ---------- Lounge ratings (public; one per person per lounge) ----------
 
-type LoungeReviewRow = { lounge_id: string; user_id: string; rating: number; note: string | null; created_at: string };
+type LoungeReviewRow = { lounge_id: string; user_id: string; rating: number | null; note: string | null; created_at: string };
 const toReview = (r: LoungeReviewRow): LoungeReview => ({
   loungeId: r.lounge_id,
   userId: r.user_id,
-  rating: r.rating,
+  rating: r.rating ?? 0,
   note: r.note ?? undefined,
   createdAt: r.created_at,
 });
@@ -356,6 +356,41 @@ export async function rateLounge(loungeId: string, rating: number, note: string)
   store.putLoungeReview({ loungeId, userId: user.id, rating: clean.rating, note: clean.note ?? undefined, createdAt });
 }
 
+/** Your tip on a lounge: one short note per person, like a place tip. An old star rating on the row is kept. */
+export async function saveLoungeTip(loungeId: string, text: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const note = text.trim().slice(0, 280);
+  if (!note) throw new Error('Write a tip first.');
+  const now = new Date().toISOString();
+  const old = store.selectLoungeReviews(loungeId)(storeSnapshot()).find((r) => r.userId === user.id);
+  let createdAt = old?.createdAt ?? now;
+  if (supabase) {
+    const { data, error } = await db()
+      .from('lounge_reviews')
+      .upsert({ lounge_id: loungeId, user_id: user.id, note, updated_at: now })
+      .select('lounge_id, user_id, rating, note, created_at')
+      .single<LoungeReviewRow>();
+    if (error && /rating/i.test(error.message)) throw new Error('Tips need a quick database update first: run place-tips.sql in Supabase.');
+    fail(error);
+    if (data) createdAt = data.created_at;
+  }
+  store.putLoungeReview({ loungeId, userId: user.id, rating: old?.rating ?? 0, note, createdAt });
+}
+
+export async function deleteLoungeTip(loungeId: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) return;
+  const old = store.selectLoungeReviews(loungeId)(storeSnapshot()).find((r) => r.userId === user.id);
+  if (supabase) {
+    const rows = db().from('lounge_reviews');
+    const match = { lounge_id: loungeId, user_id: user.id };
+    fail((old?.rating ? await rows.update({ note: null }).match(match) : await rows.delete().match(match)).error);
+  }
+  if (old?.rating) store.putLoungeReview({ ...old, note: undefined });
+  else store.removeLoungeReview(loungeId, user.id);
+}
+
 export async function deleteLoungeRating(loungeId: string) {
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) return;
@@ -372,11 +407,11 @@ const splitKey = (placeKey: string) => {
 const NEEDS_PLACES_SQL = 'Place ratings need a database update first: run places.sql in the Supabase SQL Editor.';
 
 type PlaceRow = { name: string; category: string | null; subtype: string | null; location: string | null; google_place_id: string | null };
-type PlaceReviewRow = { city_key: string; slug: string; user_id: string; rating: number; note: string | null; created_at: string };
+type PlaceReviewRow = { city_key: string; slug: string; user_id: string; rating: number | null; note: string | null; created_at: string };
 const toPlaceReview = (r: PlaceReviewRow): PlaceReview => ({
   placeKey: `${r.city_key}/${r.slug}`,
   userId: r.user_id,
-  rating: r.rating,
+  rating: r.rating ?? 0,
   note: r.note ?? undefined,
   createdAt: r.created_at,
 });
@@ -525,6 +560,48 @@ export async function ratePlace(place: PlaceToRemember, rating: number, note: st
     if (data) createdAt = data.created_at;
   }
   store.putPlaceReview({ placeKey: place.placeKey, userId: user.id, rating: clean.rating, note: clean.note ?? undefined, createdAt });
+}
+
+/**
+ * Your tip on a place: one short note per person per place, kept in place_reviews (its star rating is no
+ * longer asked for, so new tips have none; an old rating on the same row is left as it was).
+ */
+export async function savePlaceTip(place: PlaceToRemember, text: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const note = text.trim().slice(0, 280);
+  if (!note) throw new Error('Write a tip first.');
+  const now = new Date().toISOString();
+  const old = store.selectPlaceReviews(place.placeKey)(storeSnapshot()).find((r) => r.userId === user.id);
+  let createdAt = old?.createdAt ?? now;
+  if (supabase) {
+    await rememberPlace(place);
+    const { data, error } = await db()
+      .from('place_reviews')
+      .upsert({ ...splitKey(place.placeKey), user_id: user.id, note, updated_at: now })
+      .select('city_key, slug, user_id, rating, note, created_at')
+      .single<PlaceReviewRow>();
+    if (error && /relation|schema cache|does not exist/i.test(error.message)) throw new Error(NEEDS_PLACES_SQL);
+    if (error && /rating/i.test(error.message)) throw new Error('Tips need a quick database update first: run place-tips.sql in Supabase.');
+    fail(error);
+    if (data) createdAt = data.created_at;
+  }
+  store.putPlaceReview({ placeKey: place.placeKey, userId: user.id, rating: old?.rating ?? 0, note, createdAt });
+}
+
+/** Removes your tip. A row that still holds an old star rating keeps it, without the note. */
+export async function deletePlaceTip(placeKey: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) return;
+  const old = store.selectPlaceReviews(placeKey)(storeSnapshot()).find((r) => r.userId === user.id);
+  if (supabase) {
+    const k = splitKey(placeKey);
+    const rows = db().from('place_reviews');
+    const res = old?.rating ? await rows.update({ note: null }).match({ ...k, user_id: user.id }) : await rows.delete().match({ ...k, user_id: user.id });
+    fail(res.error);
+  }
+  if (old?.rating) store.putPlaceReview({ ...old, note: undefined });
+  else store.removePlaceReview(placeKey, user.id);
 }
 
 export async function deletePlaceRating(placeKey: string) {

@@ -10,17 +10,15 @@ import { TripCard, TripGrid } from './trip-card';
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { loadLikedTrips, loadLoungeReviews } from '@/lib/api';
+import { loadLikedTrips } from '@/lib/api';
 import { statsLine, type Heart } from '@/lib/hearts';
 import { subtypeOf } from '@/lib/item-types';
 import { citySlug } from '@/lib/discover';
 import { loungeById } from '@/lib/lounges';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
-import { selectAllLoungeReviews, selectCurrentUser, selectLikedTrips, selectMyHearts, useStore } from '@/lib/store';
-import type { LoungeReview } from '@/lib/types';
+import { selectCurrentUser, selectLikedTrips, selectMyHearts, useStore } from '@/lib/store';
 
 type Group = 'all' | 'trips' | 'hotels' | 'places' | 'lounges';
-const NO_REVIEWS: LoungeReview[] = [];
 
 /**
  * My Travel → Liked: everything you've hearted, by kind: trips, hotels, places (things to do) and
@@ -32,10 +30,7 @@ export function LikedThings() {
   const hearts = useStore(selectMyHearts);
   const trips = useStore(selectLikedTrips);
   const likedCount = useStore((s) => s.likedTripIds.length);
-  const allReviews = useStore(selectAllLoungeReviews);
   useLoad(loadLikedTrips, `${user?.id ?? ''}:${likedCount}`);
-  const loungeIds = hearts.filter((h) => h.kind === 'lounge').map((h) => h.key);
-  useLoad(() => loadLoungeReviews(loungeIds), loungeIds.join(','));
   const [group, setGroup] = useState<Group>('all');
 
 
@@ -118,7 +113,7 @@ export function LikedThings() {
           <CardGrid>
             {lounges.map((h) => {
               const lounge = loungeById(h.key);
-              return lounge ? <LoungeCard key={h.key} lounge={lounge} reviews={allReviews?.[h.key] ?? NO_REVIEWS} /> : null;
+              return lounge ? <LoungeCard key={h.key} lounge={lounge} /> : null;
             })}
           </CardGrid>
         </Section>

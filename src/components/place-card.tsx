@@ -99,14 +99,13 @@ export const placeHeart = (place: Place, photoUrl?: string) => ({
 });
 
 /**
- * A place's numbers for a card: its rating, hearts and how many trips include it (every trip, private
+ * A place's numbers for a card: its hearts (lists count too) and how many trips include it (every trip, private
  * ones counted, once the database has answered; until then the public ones we can see).
  */
 export function usePlaceMeta(place: Place) {
   const stats = useThingStats('place', placeHeart(place).key);
   const n = Math.max(place.trips.length, stats?.trips ?? 0);
   return [
-    stats?.rating && stats.ratings ? `★ ${stats.rating.toFixed(1)} (${stats.ratings})` : '',
     stats?.hearts ? `♥ ${stats.hearts}` : '',
     n ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
   ].filter(Boolean);
@@ -119,7 +118,7 @@ export const cardTickets = (place: Pick<Place, 'category' | 'subtype' | 'title' 
     : null;
 
 /**
- * A thing to do: photo with its name over it, and its rating, hearts and trips underneath. Places that
+ * A thing to do: photo with its name over it, and its hearts and trips underneath. Places that
  * sell tickets get a quiet tickets link beside the numbers (a partner link, so it earns a commission).
  */
 export function PlaceCard({ place, showCity }: { place: Place; showCity?: string }) {

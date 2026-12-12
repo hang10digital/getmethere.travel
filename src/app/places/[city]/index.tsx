@@ -2,7 +2,9 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { areasHref, NeighbourhoodCard } from '@/components/area-ui';
 import { BookLinks } from '@/components/book-links';
+import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { HotelPriceMap } from '@/components/hotel-price-map';
 import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, staysHref, thingsHref, tripsHref, useCity } from '@/components/city-ui';
 import { FilterRow, Pill } from '@/components/explore-ui';
@@ -19,11 +21,14 @@ import { eventsFor, MONTHS_SHORT, type CityEvent } from '@/lib/city-events';
 import { citySlug, INTERESTS, nightsRange, placeKeyOf, topMonths, type City, type Place } from '@/lib/discover';
 import { MONTH_ORDER } from '@/lib/explore';
 import { cityStays } from '@/lib/stays';
+import { useCityAreas } from '@/lib/areas';
 
 export default function CityScreen() {
   const { city, loading, error } = useCity();
   const theme = useTheme();
   const [month, setMonth] = useState<number>();
+  const areas = useCityAreas(city);
+  const { lists } = useCityLists(city?.key);
 
   if (!city) {
     return (
@@ -74,6 +79,19 @@ export default function CityScreen() {
         <HowPeoplePlan city={city} stats={stats} />
       </CitySection>
 
+      {areas.length > 0 && (
+        <CitySection
+          title={`Neighbourhoods of ${city.name}`}
+          note="What each part of town is like, so you can pick where to spend your days and where to stay."
+          more={{ href: areasHref(city.key), label: areas.length > PREVIEW ? `View all ${areas.length}` : 'Compare them' }}>
+          <CardGrid>
+            {areas.slice(0, PREVIEW).map((a) => (
+              <NeighbourhoodCard key={a.key} area={a} cityName={city.name} />
+            ))}
+          </CardGrid>
+        </CitySection>
+      )}
+
       {things + city.experiences.length + city.ideas.length > 0 && (
         <CitySection
           title={`Things to do in ${city.name}`}
@@ -96,6 +114,23 @@ export default function CityScreen() {
           <MoreKinds city={city} />
         </CitySection>
       )}
+
+      <CitySection
+        title="Lists by travellers"
+        note={lists.length ? 'Favourite spots, ranked and explained by people who went.' : undefined}
+        more={{ href: newListHref(city.key) as never, label: 'Make a list' }}>
+        {lists.length ? (
+          <CardGrid>
+            {lists.slice(0, 3).map((l) => (
+              <ListCard key={l.id} list={l} />
+            ))}
+          </CardGrid>
+        ) : (
+          <ThemedText themeColor="textSecondary">
+            No lists for {city.name} yet. Make the first one: your top 10 breakfast spots, the best sunset views, or a full guide.
+          </ThemedText>
+        )}
+      </CitySection>
 
       {city.dayTrips.length > 0 && (
         <CitySection
