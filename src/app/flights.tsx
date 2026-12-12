@@ -146,9 +146,10 @@ export default function FlightsScreen() {
         intro={live ? 'Cheap fares travellers found in the last few days. Book one, or turn it into a trip.' : "Good fares we've found. Tap one to turn it into a trip."}
       />
 
-      <View style={{ gap: Spacing.three }}>
+      {/* Above the filter bar, so the From and To suggestions open over it. */}
+      <View style={{ gap: Spacing.three, zIndex: 20 }}>
         <View style={styles.fields}>
-          <PlaceField label="From" value={from} onChange={setFrom} placeholder={live && fares.originCity ? fares.originCity : 'Anywhere'} known={fromKnown} idle={homeHint} />
+          <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" known={fromKnown} idle={homeHint} />
           <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or continent" continents known={toKnown} />
         </View>
       </View>
