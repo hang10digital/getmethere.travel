@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { BookLinks } from '@/components/book-links';
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
 import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { placeHeart, placeHref } from '@/components/place-card';
@@ -10,13 +9,16 @@ import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { cityStaysUrl } from '@/lib/affiliate';
 import { requestThingStats } from '@/lib/api';
 import { placeMatches, type Place } from '@/lib/discover';
 import type { ThingStats } from '@/lib/hearts';
 import { usePlaceCoords } from '@/lib/place-coords';
-import { BRANDS, brandOf, PRICE_LEVELS, priceLabel, priceLevel, STAY_STYLES, stayStyle } from '@/lib/stays';
+import { BRANDS, brandOf, cityStays, PRICE_LEVELS, priceLabel, priceLevel, STAY_STYLES, stayStyle } from '@/lib/stays';
+import { hotelSearchUrl, openPartner } from '@/lib/affiliate';
+import { HotelPriceMap } from '@/components/hotel-price-map';
 import { selectThingStats, useStore, type State } from '@/lib/store';
+
+const tripsLine = (n: number) => (n ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : null);
 
 type Sort = 'stayed' | 'rated' | 'cheap' | 'fancy' | 'az';
 const SORTS: { value: Sort; label: string }[] = [
@@ -63,7 +65,8 @@ export default function StaysScreen() {
   const [hover, setHover] = useState<string | null>(null);
   const [showMap, setShowMap] = useState(false);
 
-  const stays = useMemo(() => city?.stays ?? [], [city]);
+  const stays = useMemo(() => (city ? cityStays(city) : []), [city]);
+  const [tab, setTab] = useState<'ours' | 'live'>('ours');
   const stats = useStatsFor(stays);
   const where = usePlaceCoords(useMemo(() => stays.map((p) => ({ key: p.key, name: p.title, town: p.location })), [stays]));
 
@@ -121,6 +124,8 @@ export default function StaysScreen() {
     const f = facts.get(p.key)!;
     return [{ key: p.key, name: p.title, label: f.price ? priceLabel(f.price) : f.rating ? `★ ${f.rating.toFixed(1)}` : '🏨', at, href: placeHref(p) }];
   });
+  // With no traveller hotels yet, open on live prices.
+  const view = stays.length ? tab : 'live';
   const pending = results.filter((p) => where[p.key] === undefined).length;
   const onWeb = Platform.OS === 'web';
 
@@ -138,16 +143,27 @@ export default function StaysScreen() {
       <Grid minWidth={230} max={wide ? 2 : 3} rowGap={Spacing.four}>
         {results.map((p) => {
           const f = facts.get(p.key)!;
-          const kicker = [f.style !== 'Other' ? f.style : null, f.price ? priceLabel(f.price) : null].filter(Boolean).join(' · ');
+          const kicker = [p.pick ? 'Our pick' : null, f.style !== 'Other' ? f.style : null, f.price ? priceLabel(f.price) : null].filter(Boolean).join(' · ');
           const meta = [
             f.area,
             f.brand !== 'independent' ? BRANDS.find((b) => b.value === f.brand)?.label : null,
             f.rating ? `★ ${f.rating.toFixed(1)} (${stats[p.key]?.ratings})` : null,
-            `In ${Math.max(p.trips.length, stats[p.key]?.trips ?? 0)} ${p.trips.length === 1 ? 'trip' : 'trips'}`,
+            tripsLine(Math.max(p.trips.length, stats[p.key]?.trips ?? 0)),
+            p.pick && p.pick !== 'Our pick' && !p.trips.length ? p.pick : null,
           ]
             .filter(Boolean)
             .join(' · ');
-          return <ThingCard key={p.key} place={p} kicker={kicker || undefined} meta={meta} highlight={hover === p.key} onHover={(on) => setHover(on ? p.key : null)} />;
+          return (
+            <ThingCard
+              key={p.key}
+              place={p}
+              kicker={kicker || undefined}
+              meta={meta}
+              highlight={hover === p.key}
+              onHover={(on) => setHover(on ? p.key : null)}
+              book={{ label: 'See prices', url: hotelSearchUrl(p.title, city.name), source: 'city' }}
+            />
+          );
         })}
       </Grid>
     );
@@ -157,14 +173,46 @@ export default function StaysScreen() {
       <SubpageHead
         city={city}
         title={`Where to stay in ${city.name}`}
-        note={`${stays.length} ${stays.length === 1 ? 'place' : 'places'} travellers stayed, with what they thought. Prices are a rough guide from the brand and kind of stay.`}
-      />
-      <BookLinks
-        source="city"
-        style={{ marginTop: -Spacing.two }}
-        links={[{ label: `Live prices for stays in ${city.name}`, url: cityStaysUrl(city.country ? `${city.name}, ${city.country}` : city.name) }]}
+        note="Hotels travellers stayed at and our picks, with what they thought ($ levels are a rough guide from the brand). Or every hotel in town with live prices."
       />
 
+      <View style={[styles.tabs, { borderBottomColor: theme.backgroundSelected }]} accessibilityRole="tablist">
+        {(
+          [
+            ['ours', `Travellers' hotels · ${stays.length}`],
+            ['live', 'All hotels, live prices'],
+          ] as const
+        ).map(([value, label]) => (
+          <Pressable
+            key={value}
+            onPress={() => setTab(value)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: view === value }}
+            style={[styles.tab, view === value && { borderBottomColor: Accent }]}>
+            <ThemedText type="smallBold" themeColor={view === value ? 'text' : 'textSecondary'}>
+              {label}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+
+      {view === 'live' ? (
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Prices from Booking.com, Expedia, Vrbo and more. Pick your dates on the map.
+          </ThemedText>
+          {onWeb ? (
+            <HotelPriceMap place={city.country ? `${city.name}, ${city.country}` : city.name} height={Math.max(520, Math.round(width * 0.5))} />
+          ) : (
+            <Pressable onPress={() => openPartner(hotelSearchUrl(city.name, city.country), 'city')}>
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                See hotel prices in {city.name} ↗
+              </ThemedText>
+            </Pressable>
+          )}
+        </View>
+      ) : (
+        <>
       <View style={{ gap: Spacing.three, zIndex: 5 }}>
         <SearchBox value={query} onChange={setQuery} placeholder="Search hotels and tips" />
         <FilterBar count={results.length} noun={['stay', 'stays']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
@@ -205,6 +253,8 @@ export default function StaysScreen() {
       ) : (
         list
       )}
+        </>
+      )}
     </Screen>
   );
 }
@@ -212,6 +262,8 @@ export default function StaysScreen() {
 const styles = StyleSheet.create({
   split: { flexDirection: 'row', gap: Spacing.four, alignItems: 'flex-start' },
   mapSide: { width: '46%', position: 'sticky' as 'relative', top: Spacing.three } as object,
+  tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: 1 },
+  tab: { paddingVertical: Spacing.two, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
   toggle: { flexDirection: 'row', alignSelf: 'flex-start', borderRadius: 999, padding: 3 },
   toggleBtn: { borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: 6 },
 });

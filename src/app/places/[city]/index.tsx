@@ -15,8 +15,9 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { audioToursUrl, cityStaysUrl, ticketsUrl } from '@/lib/affiliate';
 import { eventsFor, MONTHS_SHORT, type CityEvent } from '@/lib/city-events';
-import { INTERESTS, nightsRange, topMonths } from '@/lib/discover';
+import { citySlug, INTERESTS, nightsRange, topMonths } from '@/lib/discover';
 import { MONTH_ORDER } from '@/lib/explore';
+import { cityStays } from '@/lib/stays';
 
 export default function CityScreen() {
   const { city, loading, error } = useCity();
@@ -32,6 +33,7 @@ export default function CityScreen() {
   }
 
   const things = city.places.length;
+  const hotels = cityStays(city);
   const stats = [
     { icon: '🛏️', value: nightsRange(city.nights), label: 'Typical stay' },
     { icon: '📅', value: topMonths(city), label: 'When people go' },
@@ -78,7 +80,7 @@ export default function CityScreen() {
           more={things > PREVIEW ? { href: thingsHref(city), label: `View all ${things}` } : { href: thingsHref(city), label: 'Filter' }}>
           <FilterRow>
             {INTERESTS.filter((i) => city.places.some((p) => i.subtypes.includes(p.subtype))).map((i) => (
-              <Link key={i.label} href={{ pathname: '/places/[city]/things-to-do', params: { city: city.key, interest: i.label } }} asChild>
+              <Link key={i.label} href={{ pathname: '/places/[city]/things-to-do', params: { city: citySlug(city.key), interest: i.label } }} asChild>
                 <Pressable style={StyleSheet.flatten([styles.chip, { borderColor: theme.backgroundSelected }])}>
                   <ThemedText type="small">{i.label}</ThemedText>
                 </Pressable>
@@ -105,24 +107,20 @@ export default function CityScreen() {
         </CitySection>
       )}
 
-      {city.stays.length > 0 && (
-        <CitySection
-          title={`Where travellers stay in ${city.name}`}
-          note="Hotels, hostels and campsites from their trips."
-          more={{ href: staysHref(city), label: city.stays.length > PREVIEW ? `View all ${city.stays.length} on a map` : 'See them on a map' }}>
+      <CitySection
+        title={`Where to stay in ${city.name}`}
+        note={hotels.length ? 'Hotels travellers stayed at and our picks. View all to compare them on a map, or see live prices for every hotel.' : 'Live prices from the big booking sites. Pick your dates on the map.'}
+        more={{ href: staysHref(city), label: hotels.length > PREVIEW ? `View all ${hotels.length} and live prices` : hotels.length ? 'Map and live prices' : 'Open full page' }}>
+        {hotels.length > 0 ? (
           <CardGrid>
-            {city.stays.slice(0, PREVIEW).map((p) => (
+            {hotels.slice(0, PREVIEW).map((p) => (
               <PlaceCard key={p.key} place={p} />
             ))}
           </CardGrid>
-        </CitySection>
-      )}
-
-      {Platform.OS === 'web' && (
-        <CitySection title={`Hotel prices in ${city.name}`} note="Live prices from the big booking sites. Pick your dates on the map.">
+        ) : Platform.OS === 'web' ? (
           <HotelPriceMap place={city.country ? `${city.name}, ${city.country}` : city.name} />
-        </CitySection>
-      )}
+        ) : null}
+      </CitySection>
 
       <WhenSection city={city.key} name={city.name} month={month} onMonth={setMonth} />
 

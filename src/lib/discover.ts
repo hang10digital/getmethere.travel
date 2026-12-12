@@ -102,6 +102,32 @@ export const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
+/**
+ * A city's address in links: "san diego" → "san-diego", "São Paulo" → "sao-paulo". Names in other
+ * scripts (東京) have no letters to keep, so they stay as they are and get encoded.
+ */
+export const citySlug = (key: string) => slug(key) || encodeURIComponent(key);
+
+/**
+ * The city key a link means. Takes clean links ("san-diego") and old ones ("san%20diego"): a city we
+ * know by key or by slug first, then the place's own town (`where`), then hyphens read as spaces.
+ */
+export function cityKeyFromParam(raw: string | undefined, known: { key: string }[], where?: string): string {
+  let decoded = raw ?? '';
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    // a stray % in a typed link: use it as it is
+  }
+  decoded = decoded.toLowerCase();
+  if (known.some((c) => c.key === decoded)) return decoded;
+  const bySlug = known.find((c) => citySlug(c.key) === decoded);
+  if (bySlug) return bySlug.key;
+  const town = cityKeyOf(where);
+  if (town && citySlug(town) === decoded) return town;
+  return decoded.replace(/-/g, ' ');
+}
+
 /** Groups the same activity typed slightly differently ("The Rocks Markets" / "the rocks markets"). */
 export const placeId = (title: string) => slug(title.replace(/^(the|a|an)\s+/i, ''));
 

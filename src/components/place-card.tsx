@@ -4,7 +4,7 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { coverGradient, Spacing } from '@/constants/theme';
-import { cityKeyOf, placeId, timeLabel, type City, type Place } from '@/lib/discover';
+import { cityKeyOf, citySlug, placeId, timeLabel, type City, type Place } from '@/lib/discover';
 import { subtypeOf } from '@/lib/item-types';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
@@ -44,7 +44,7 @@ export function itemPlaceHref(item: ItineraryItem) {
   return {
     pathname: '/places/[city]/[place]' as const,
     params: {
-      city: cityKeyOf(d.location) ?? 'anywhere',
+      city: citySlug(cityKeyOf(d.location) ?? 'anywhere'),
       place: placeId(item.title),
       name: item.title.trim(),
       cat: item.category,
@@ -64,8 +64,19 @@ export function PlacePhoto({ place, id, height }: { place: PhotoSubject; id?: st
   return <Photo id={id ?? placeId(place.title)} url={photo?.url} icon={subtypeOf(place.category, place.subtype).icon} height={height} />;
 }
 
-export const placeHref = (p: Place) => `/places/${encodeURIComponent(p.cityKey)}/${p.key}` as const;
-export const cityHref = (c: Pick<City, 'key'>) => `/places/${encodeURIComponent(c.key)}` as const;
+export const placeHref = (p: Place) => `/places/${citySlug(p.cityKey)}/${p.key}` as const;
+/**
+ * A place's page link. Places from trips are found by their key; others (our hotel picks) carry their
+ * name and kind so the page can show them before any trip includes them.
+ */
+export const placeLink = (p: Place) =>
+  p.trips.length
+    ? placeHref(p)
+    : {
+        pathname: '/places/[city]/[place]' as const,
+        params: { city: citySlug(p.cityKey), place: p.key, name: p.title, cat: p.category, sub: p.subtype, where: p.location },
+      };
+export const cityHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}` as const;
 
 /** The place's key in the places table, and what a heart on it keeps. */
 export const placeHeart = (place: Place, photoUrl?: string) => ({
@@ -96,7 +107,7 @@ export function usePlaceMeta(place: Place) {
 export function PlaceCard({ place, showCity }: { place: Place; showCity?: string }) {
   const meta = [showCity, ...usePlaceMeta(place), timeLabel(place.timeOfDay)].filter(Boolean).join(' · ');
   return (
-    <Link href={placeHref(place)} asChild>
+    <Link href={placeLink(place)} asChild>
       <Pressable style={styles.card}>
         <View>
           <PlacePhoto place={place} id={place.key} height={180} />

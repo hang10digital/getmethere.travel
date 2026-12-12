@@ -1,16 +1,16 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { BookLinks } from '@/components/book-links';
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
 import { FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { audioToursUrl, ticketsUrl } from '@/lib/affiliate';
 import { INTERESTS, placeMatches, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
 import { subtypeOf } from '@/lib/item-types';
+import { audioToursUrl, hasTickets, openPartner, ticketsUrl } from '@/lib/affiliate';
+import { useTheme } from '@/hooks/use-theme';
 
 const TIMES: { value: TimeOfDay; label: string }[] = [
   { value: 'morning', label: 'Morning' },
@@ -43,7 +43,8 @@ export default function ThingsToDoScreen() {
         (!subtypes.length || subtypes.includes(p.subtype)) &&
         (!time.length || (p.timeOfDay && time.includes(p.timeOfDay))) &&
         (!extras.includes('tips') || p.tips.length > 0) &&
-        (!extras.includes('popular') || p.trips.length > 1),
+        (!extras.includes('popular') || p.trips.length > 1) &&
+        (!extras.includes('tickets') || hasTickets(p.subtype)),
     )
     .sort(sorter(sort));
   const { page, more, shown, total } = usePaging(places, `${query}|${interest}|${time}|${extras}|${sort}`, 24);
@@ -68,15 +69,9 @@ export default function ThingsToDoScreen() {
 
   return (
     <Screen>
-      <SubpageHead city={city} title={`Things to do in ${city.name}`} note={`${all.length} places travellers put in their trips.`} />
-      <BookLinks
-        source="city"
-        style={{ marginTop: -Spacing.two }}
-        links={[
-          { label: `Tickets and attractions in ${city.name}`, url: ticketsUrl(city.name) },
-          { label: 'Audio tours', url: audioToursUrl(city.name) },
-        ]}
-      />
+      <SubpageHead city={city} title={`Things to do in ${city.name}`} note={`${all.length} places travellers put in their trips, with tickets where you can book ahead.`} />
+
+      <PartnerStrip city={city.name} country={city.country} />
 
       <View style={{ gap: Spacing.three, zIndex: 5 }}>
         <SearchBox value={query} onChange={setQuery} placeholder="Search names and tips" />
@@ -94,6 +89,7 @@ export default function ThingsToDoScreen() {
             options={[
               { value: 'popular', label: 'In more than one trip' },
               { value: 'tips', label: 'Has travellers’ tips' },
+              { value: 'tickets', label: 'Tickets you can book' },
             ]}
             onChange={setExtras}
           />
@@ -113,7 +109,12 @@ export default function ThingsToDoScreen() {
         <>
           <Grid minWidth={220} max={4} rowGap={Spacing.four}>
             {page.map((p) => (
-              <ThingCard key={p.key} place={p} kicker={subtypeOf(p.category, p.subtype).label} />
+              <ThingCard
+                key={p.key}
+                place={p}
+                kicker={subtypeOf(p.category, p.subtype).label}
+                book={hasTickets(p.subtype) ? { label: 'Tickets', url: ticketsUrl(`${p.title} ${p.location}`), source: 'city' } : undefined}
+              />
             ))}
           </Grid>
           <ShowMore shown={shown} total={total} noun="places" onPress={more} />
@@ -128,3 +129,40 @@ function sorter(sort: PlaceSort) {
   if (sort === 'time') return (a: Place, b: Place) => (TIME_ORDER[a.timeOfDay ?? ''] ?? 4) - (TIME_ORDER[b.timeOfDay ?? ''] ?? 4) || (a.usualTime ?? '').localeCompare(b.usualTime ?? '');
   return () => 0; // buildCities already ranks by how many trips include them
 }
+
+/**
+ * Bookable things beyond what travellers listed: tickets and attractions (Tiqets) and self-guided
+ * audio tours (WeGoTrip) for the whole city. Partner links, so they earn a commission.
+ */
+function PartnerStrip({ city, country }: { city: string; country?: string }) {
+  const theme = useTheme();
+  const where = country ? `${city} ${country}` : city;
+  const cards = [
+    { icon: '🎟️', title: 'Tickets and attractions', note: `Skip-the-line entry in ${city}`, url: ticketsUrl(city) },
+    { icon: '🎧', title: 'Audio tours', note: 'Self-guided, on your phone', url: audioToursUrl(where) },
+  ];
+  return (
+    <View style={partner.row}>
+      {cards.map((c) => (
+        <Pressable
+          key={c.title}
+          onPress={() => openPartner(c.url, 'city')}
+          accessibilityRole="link"
+          style={({ pressed }) => [partner.card, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.7 }]}>
+          <ThemedText style={{ fontSize: 22, lineHeight: 28 }}>{c.icon}</ThemedText>
+          <View style={{ flex: 1 }}>
+            <ThemedText type="smallBold">{c.title} ↗</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {c.note}
+            </ThemedText>
+          </View>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const partner = StyleSheet.create({
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  card: { flexGrow: 1, flexBasis: 260, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
+});

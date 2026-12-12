@@ -8,7 +8,8 @@ import { Screen } from '@/components/ui';
 import { Accent } from '@/constants/theme';
 import { hotelSearchUrl, openPartner } from '@/lib/affiliate';
 import { hotelDealItems, hotelStatus, isDream, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
-import { placeKeyOf } from '@/lib/discover';
+import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
+import { useCitiesOnce } from '@/hooks/use-cities';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { hotelProgramOf, programById, type Wallet } from '@/lib/wallet';
 
@@ -39,6 +40,8 @@ export default function HotelsScreen() {
   const [sort, setSort] = useState<Sort>('picked');
 
   const dreams = user?.dreamDestinations ?? [];
+  const cities = useCitiesOnce();
+  const cityKeys = new Set(cities.map((c) => c.key));
   const q = query.trim().toLowerCase();
   const hasPrograms = !!wallet?.programs.some((p) => programById(p.id)?.kind === 'hotel');
 
@@ -61,7 +64,7 @@ export default function HotelsScreen() {
 
   return (
     <Screen>
-      <ExploreTabs active="hotels" intro="Hotels worth a trip, with your status on the chains you belong to." />
+      <ExploreTabs active="hotels" intro="Hotels worth a trip, with your status on the chains you belong to. Each city's full list, with live prices, is on its page." />
 
       <SearchBox value={query} onChange={setQuery} placeholder="Search a city, country or hotel" />
       <FilterBar count={results.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
@@ -76,14 +79,14 @@ export default function HotelsScreen() {
       {results.length === 0 && <ThemedText themeColor="textSecondary">No hotels match. Try fewer filters.</ThemedText>}
       <CardGrid>
         {results.map((d) => (
-          <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} />
+          <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
         ))}
       </CardGrid>
     </Screen>
   );
 }
 
-function HotelDealCard({ deal: d, wallet, dream }: { deal: HotelDeal; wallet: Wallet | null; dream: boolean }) {
+function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: HotelDeal; wallet: Wallet | null; dream: boolean; hasCityPage: boolean }) {
   const chain = hotelStatus(wallet, d.name);
   return (
     <DealCard
@@ -106,6 +109,11 @@ function HotelDealCard({ deal: d, wallet, dream }: { deal: HotelDeal; wallet: Wa
       tripTitle={`${d.city} trip`}
       items={hotelDealItems(d)}
       heart={{ kind: 'place', key: placeKeyOf(d.name, d.city), name: d.name, category: 'stay', subtype: 'hotel', location: d.city }}
+      href={{
+        pathname: '/places/[city]/[place]',
+        params: { city: citySlug(cityKeyOf(d.city) ?? d.city), place: placeId(d.name), name: d.name, cat: 'stay', sub: 'hotel', where: d.city },
+      }}
+      more={hasCityPage ? { href: `/places/${citySlug(cityKeyOf(d.city) ?? d.city)}/stays`, label: `All hotels in ${d.city}` } : undefined}
     />
   );
 }

@@ -10,7 +10,7 @@ import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
-import { cityKeyOf, placeId } from '@/lib/discover';
+import { cityKeyOf, citySlug, placeId } from '@/lib/discover';
 import { subtypeOf } from '@/lib/item-types';
 import { selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem } from '@/lib/types';
@@ -118,7 +118,7 @@ function Stop({ item, cityKey, last }: { item: ItineraryItem; cityKey: string; l
   const type = subtypeOf(item.category, item.subtype);
   const where = cityKeyOf(item.details.location);
   const elsewhere = where && where !== cityKey;
-  const href = `/places/${encodeURIComponent(cityKey)}/${placeId(item.title)}` as const;
+  const href = `/places/${citySlug(cityKey)}/${placeId(item.title)}` as const;
   return (
     <View style={styles.stop}>
       <View style={styles.rail}>
