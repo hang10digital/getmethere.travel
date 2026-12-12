@@ -2,11 +2,13 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { BookLinks } from '@/components/book-links';
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
 import { FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
+import { audioToursUrl, ticketsUrl } from '@/lib/affiliate';
 import { INTERESTS, placeMatches, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
 import { subtypeOf } from '@/lib/item-types';
 
@@ -67,6 +69,14 @@ export default function ThingsToDoScreen() {
   return (
     <Screen>
       <SubpageHead city={city} title={`Things to do in ${city.name}`} note={`${all.length} places travellers put in their trips.`} />
+      <BookLinks
+        source="city"
+        style={{ marginTop: -Spacing.two }}
+        links={[
+          { label: `Tickets and attractions in ${city.name}`, url: ticketsUrl(city.name) },
+          { label: 'Audio tours', url: audioToursUrl(city.name) },
+        ]}
+      />
 
       <View style={{ gap: Spacing.three, zIndex: 5 }}>
         <SearchBox value={query} onChange={setQuery} placeholder="Search names and tips" />

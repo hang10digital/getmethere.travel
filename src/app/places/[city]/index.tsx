@@ -2,6 +2,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BookLinks } from '@/components/book-links';
 import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, staysHref, thingsHref, tripsHref, useCity } from '@/components/city-ui';
 import { FilterRow, Pill } from '@/components/explore-ui';
 import { CardGrid, Photo, PlaceCard } from '@/components/place-card';
@@ -11,6 +12,7 @@ import { TripCard, TripGrid } from '@/components/trip-card';
 import { Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { audioToursUrl, cityStaysUrl, ticketsUrl } from '@/lib/affiliate';
 import { eventsFor, MONTHS_SHORT, type CityEvent } from '@/lib/city-events';
 import { INTERESTS, nightsRange, topMonths } from '@/lib/discover';
 import { MONTH_ORDER } from '@/lib/explore';
@@ -54,6 +56,15 @@ export default function CityScreen() {
           </ThemedText>
         </View>
       </View>
+      <BookLinks
+        source="city"
+        style={{ marginTop: -Spacing.two }}
+        links={[
+          { label: `Hotels in ${city.name}`, url: cityStaysUrl(city.country ? `${city.name}, ${city.country}` : city.name) },
+          { label: 'Tickets and attractions', url: ticketsUrl(city.name) },
+          { label: 'Audio tours', url: audioToursUrl(city.name) },
+        ]}
+      />
 
       <CitySection title="How people plan it">
         <HowPeoplePlan city={city} stats={stats} />

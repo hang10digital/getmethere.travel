@@ -3,7 +3,7 @@
   "framework": null,
   "buildCommand": "npx expo export -p web",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/((?!_expo/|assets/).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!_expo/|assets/|api/).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/_expo/static/(.*)",

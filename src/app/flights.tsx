@@ -23,15 +23,22 @@ import {
   widerFrom,
   type FlightDeal,
 } from '@/lib/deals';
+import { flightSearchUrl, openPartner } from '@/lib/affiliate';
 import { formatDay } from '@/lib/dates';
 import { MONTH_ORDER } from '@/lib/explore';
+import { originCode, useLiveFares } from '@/lib/fares';
 import { resolvePlace } from '@/lib/geo';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
-type Sort = 'cheapest' | 'drop';
-const SORTS: { value: Sort; label: string }[] = [
+type Sort = 'cheapest' | 'drop' | 'soonest';
+const SAMPLE_SORTS: { value: Sort; label: string }[] = [
   { value: 'drop', label: 'Best deal' },
   { value: 'cheapest', label: 'Cheapest' },
+];
+/** Real fares have no "usual" price, so no best deal: cheapest or soonest. */
+const LIVE_SORTS: { value: Sort; label: string }[] = [
+  { value: 'cheapest', label: 'Cheapest' },
+  { value: 'soonest', label: 'Soonest' },
 ];
 type StopsPick = 'nonstop' | 'one' | 'more';
 const stopsOf = (d: FlightDeal): StopsPick => (d.stops === 0 ? 'nonstop' : d.stops === 1 ? 'one' : 'more');
@@ -50,8 +57,10 @@ const PRICE_BANDS = [
 ];
 
 /**
- * Explore → Flights: fare deals. From and To work like Explore Trips: airport codes, cities, states,
- * countries and continents. With From empty, deals from near home come first.
+ * Explore → Flights: cheap fares. Real ones come from Travelpayouts, from the airport or city in From,
+ * else the traveller's home airport, else the airport nearest them. To filters them: airport codes,
+ * cities, countries and continents. Until the server has a Travelpayouts token, sample deals show
+ * instead, with From working on them like Explore Trips.
  */
 export default function FlightsScreen() {
   const user = useStore(selectCurrentUser);
@@ -65,14 +74,19 @@ export default function FlightsScreen() {
   const [sort, setSort] = useState<Sort>('drop');
 
   const dreams = user?.dreamDestinations ?? [];
-  const airlines = [...new Set(SAMPLE_FLIGHT_DEALS.map((d) => d.airline))].sort();
-  const months = MONTH_ORDER.filter((m) => SAMPLE_FLIGHT_DEALS.some((d) => monthOf(d.depart) === m));
+  const home = user?.homeCity?.trim() || user?.homeAirport?.trim();
+  const fares = useLiveFares(originCode(from) ?? originCode(user?.homeAirport) ?? originCode(user?.homeCity) ?? '');
+  const live = fares.available;
+  const all = live ? fares.deals : SAMPLE_FLIGHT_DEALS;
+  const sorts = live ? LIVE_SORTS : SAMPLE_SORTS;
+  const by: Sort = sorts.some((s) => s.value === sort) ? sort : sorts[0].value;
+  const airlines = [...new Set(all.map((d) => d.airline))].sort();
+  const months = MONTH_ORDER.filter((m) => all.some((d) => monthOf(d.depart) === m));
   const query = useMemo(() => flightQuery(from, to), [from, to]);
 
   // Airports that have deals rank first in suggestions.
-  const fromKnown = useMemo(() => new Set(SAMPLE_FLIGHT_DEALS.flatMap((d) => resolvePlace(d.from)?.keys ?? [])), []);
-  const toKnown = useMemo(() => new Set(SAMPLE_FLIGHT_DEALS.flatMap((d) => resolvePlace(d.to)?.keys ?? [])), []);
-  const home = user?.homeCity?.trim() || user?.homeAirport?.trim();
+  const fromKnown = useMemo(() => new Set(all.flatMap((d) => resolvePlace(d.from)?.keys ?? [])), [all]);
+  const toKnown = useMemo(() => new Set(all.flatMap((d) => resolvePlace(d.to)?.keys ?? [])), [all]);
   const homeHint = useMemo(() => {
     const p = home ? resolvePlace(home) : undefined;
     return home ? [{ label: p?.label ?? home, detail: 'Home' }] : [];
@@ -85,7 +99,8 @@ export default function FlightsScreen() {
       if (near) return near;
       const dream = Number(isDream(dreams, b.toCity, b.country)) - Number(isDream(dreams, a.toCity, a.country));
       if (dream) return dream;
-      return sort === 'cheapest' ? a.price - b.price : percentOff(b.price, b.usual) - percentOff(a.price, a.usual);
+      if (by === 'soonest') return a.depart.localeCompare(b.depart) || a.price - b.price;
+      return by === 'cheapest' ? a.price - b.price : percentOff(b.price, b.usual) - percentOff(a.price, a.usual);
     });
   const rest = (d: FlightDeal) =>
     dealGoesTo(d, query) &&
@@ -94,13 +109,15 @@ export default function FlightsScreen() {
     (!cabin.length || cabin.includes(d.cabin)) &&
     (!price.length || price.some((i) => d.price >= PRICE_BANDS[i].min && d.price < PRICE_BANDS[i].max)) &&
     (!airline.length || airline.includes(d.airline));
-  let results = sorted(SAMPLE_FLIGHT_DEALS.filter((d) => dealLeavesFrom(d, query) && rest(d)));
+  // Real fares already leave from the right place, unless From is a state or country.
+  const leaves = (d: FlightDeal) => (live && originCode(from) ? true : dealLeavesFrom(d, query));
+  let results = sorted(all.filter((d) => leaves(d) && rest(d)));
 
   // Nothing leaves from that exact place: widen to its state, then its country (San Diego → California).
   let widened: string | undefined;
   if (!results.length) {
     for (const w of widerFrom(query)) {
-      const wider = SAMPLE_FLIGHT_DEALS.filter((d) => dealLeavesFrom(d, query, w.key) && rest(d));
+      const wider = all.filter((d) => dealLeavesFrom(d, query, w.key) && rest(d));
       if (wider.length) {
         results = sorted(wider);
         widened = w.name;
@@ -122,29 +139,44 @@ export default function FlightsScreen() {
 
   return (
     <Screen>
-      <ExploreTabs active="flights" intro="Good fares we've found. Tap one to turn it into a trip." />
+      <ExploreTabs
+        active="flights"
+        intro={live ? 'Cheap fares travellers found in the last few days. Book one, or turn it into a trip.' : "Good fares we've found. Tap one to turn it into a trip."}
+      />
 
       <View style={{ gap: Spacing.three }}>
         <View style={styles.fields}>
-          <PlaceField label="From" value={from} onChange={setFrom} placeholder="Anywhere" known={fromKnown} idle={homeHint} />
+          <PlaceField label="From" value={from} onChange={setFrom} placeholder={live && fares.originCity ? fares.originCity : 'Anywhere'} known={fromKnown} idle={homeHint} />
           <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or continent" continents known={toKnown} />
         </View>
       </View>
-      <FilterBar count={results.length} noun={['deal', 'deals']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+      <FilterBar count={results.length} noun={['deal', 'deals']} onClear={filtered ? clear : undefined} sorts={sorts} sort={by} onSort={setSort}>
         <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
         <MultiSelect label="Stops" values={stops} options={STOP_OPTIONS} onChange={setStops} />
-        <MultiSelect label="Cabin" values={cabin} options={CABINS.filter((c) => SAMPLE_FLIGHT_DEALS.some((d) => d.cabin === c)).map((c) => ({ value: c, label: c }))} onChange={setCabin} />
+        {live ? null : (
+          <MultiSelect label="Cabin" values={cabin} options={CABINS.filter((c) => all.some((d) => d.cabin === c)).map((c) => ({ value: c, label: c }))} onChange={setCabin} />
+        )}
         <MultiSelect label="Price" values={price} options={PRICE_BANDS.map((b, i) => ({ value: i, label: b.label }))} onChange={setPrice} />
         <MultiSelect label="Airline" values={airline} options={airlines.map((a) => ({ value: a, label: a }))} onChange={setAirline} />
       </FilterBar>
 
-      <SampleNote what="fares" />
+      {!live ? (
+        <SampleNote what="fares" />
+      ) : fares.loading ? (
+        <SampleNote>Finding fares{fares.originCity ? ` from ${fares.originCity}` : ''}…</SampleNote>
+      ) : fares.origin ? (
+        <SampleNote>
+          Round trips from {fares.originCity ?? fares.origin}, economy, one adult. Prices can change, so check them when you book.
+        </SampleNote>
+      ) : (
+        <SampleNote>{"Type where you're flying from to see fares."}</SampleNote>
+      )}
       {widened && (
         <ThemedText type="small" themeColor="textSecondary">
           No deals leave from {query.from?.label ?? from.trim()} yet, so these leave from elsewhere in {widened}.
         </ThemedText>
       )}
-      {results.length === 0 && <ThemedText themeColor="textSecondary">No deals match. Try another airport or fewer filters.</ThemedText>}
+      {results.length === 0 && !(live && (fares.loading || !fares.origin)) && <ThemedText themeColor="textSecondary">No deals match. Try another airport or fewer filters.</ThemedText>}
       <CardGrid>
         {results.map((d) => (
           <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} />
@@ -160,17 +192,23 @@ const styles = StyleSheet.create({
 
 function FlightDealCard({ deal: d, dream }: { deal: FlightDeal; dream: boolean }) {
   const stops = d.stops === 0 ? 'Nonstop' : d.stops === 1 ? '1 stop' : `${d.stops} stops`;
+  const when = d.return ? `${formatDay(d.depart)} to ${formatDay(d.return)}` : formatDay(d.depart);
   return (
     <DealCard
       id={d.id}
       photoOf={cityOf(d)}
-      kicker={`${d.from} → ${d.to} · ${d.country}`}
+      kicker={[`${d.from} → ${d.to}`, d.country].filter(Boolean).join(' · ')}
       title={d.toCity}
       price={money(d.price)}
-      priceNote={`round trip${d.cabin === 'Economy' ? '' : `, ${d.cabin.toLowerCase()}`}`}
+      priceNote={`${d.return ? 'round trip' : 'one way'}${d.cabin === 'Economy' ? '' : `, ${d.cabin.toLowerCase()}`}`}
       off={percentOff(d.price, d.usual)}
       badge={dream ? '★ Dream list' : undefined}
-      facts={`${d.airline} · ${stops} · e.g. ${formatDay(d.depart)} to ${formatDay(d.return)}`}
+      facts={`${d.airline} · ${stops} · ${d.live ? '' : 'e.g. '}${when}`}
+      book={
+        d.live
+          ? { label: 'See flights', onPress: () => openPartner(d.link ?? flightSearchUrl(d.from, d.to, d.depart, d.return || undefined), 'flights') }
+          : undefined
+      }
       tripTitle={`${cityOf(d)} trip`}
       items={flightDealItems(d)}
     />

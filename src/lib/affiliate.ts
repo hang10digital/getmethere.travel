@@ -1,0 +1,72 @@
+/**
+ * Booking links that earn a commission through Travelpayouts.
+ *
+ * Every link goes through our own /api/go, which turns the brand's URL into a partner link on the
+ * server (the Travelpayouts token never reaches the app) and then redirects. If the partner link can't
+ * be made, /api/go still sends the traveller straight to the brand, so a link never breaks.
+ */
+import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
+
+const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://getmetheretravel1.vercel.app';
+
+/** Our server functions: same origin on the web, the live site in the apps. */
+export const apiBase = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : SITE_URL);
+
+/** Where the link was tapped, for Travelpayouts stats: "flights", "city", "trip". */
+export type LinkSource = 'flights' | 'hotels' | 'city' | 'place' | 'trip';
+
+export const partnerUrl = (url: string, source?: LinkSource) =>
+  `${apiBase()}/api/go?u=${encodeURIComponent(url)}${source ? `&s=${source}` : ''}`;
+
+/** Opens a brand's page through our partner link, in a new tab on the web. */
+export function openPartner(url: string, source?: LinkSource) {
+  // Aviasales links from our fares already carry the marker.
+  const link = url.includes('/api/go?') || /aviasales\.com\/.*[?&]marker=/.test(url) ? url : partnerUrl(url, source);
+  if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(link, '_blank', 'noopener');
+  else WebBrowser.openBrowserAsync(link).catch(() => undefined);
+}
+
+/** "2027-03-04" → "0403" as Aviasales search paths want it. */
+const ddmm = (iso: string) => `${iso.slice(8, 10)}${iso.slice(5, 7)}`;
+
+/** Aviasales search for a flight, e.g. SAN → LIS on 4 March, back on 14 March. One adult. */
+export function flightSearchUrl(from: string, to: string, depart: string, ret?: string) {
+  return `https://www.aviasales.com/search/${from}${ddmm(depart)}${to}${ret ? ddmm(ret) : ''}1`;
+}
+
+/**
+ * Stay22 affiliate ID. Stay22 sends each traveller to whichever site (Booking.com, Expedia, Hotels.com,
+ * Vrbo…) pays best for that stay. Not secret. Until it's set, stays link to Booking.com.
+ */
+const STAY22_AID = process.env.EXPO_PUBLIC_STAY22_AID ?? '';
+
+/** Where to book a hotel (or any stay) by name and place, with dates when known. */
+export function hotelSearchUrl(name: string, where?: string, checkIn?: string, checkOut?: string) {
+  const address = [name, where].filter(Boolean).join(', ');
+  if (STAY22_AID) {
+    const q = new URLSearchParams({ aid: STAY22_AID, address, campaign: 'getmethere' });
+    if (checkIn) q.set('checkin', checkIn);
+    if (checkOut && checkOut > (checkIn ?? '')) q.set('checkout', checkOut);
+    return `https://www.stay22.com/allez/roam?${q}`;
+  }
+  const q = new URLSearchParams({ ss: address });
+  if (checkIn) q.set('checkin', checkIn);
+  if (checkOut && checkOut > (checkIn ?? '')) q.set('checkout', checkOut);
+  return `https://www.booking.com/searchresults.html?${q}`;
+}
+
+/** Booking.com stays in a city. */
+export const cityStaysUrl = (city: string, checkIn?: string, checkOut?: string) => hotelSearchUrl(city, undefined, checkIn, checkOut);
+
+/** Commas break Tiqets' search, so "Sagrada Familia, Barcelona" becomes "Sagrada Familia Barcelona". */
+const plain = (q: string) => q.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Tiqets tickets for attractions and museums ("Lisbon" opens the Lisbon page, or an attraction's name). */
+export const ticketsUrl = (q: string) => `https://www.tiqets.com/en/search?q=${encodeURIComponent(plain(q))}`;
+
+/** Kinds of activity people buy tickets for. Hikes, beaches, food and nights out don't get a link. */
+export const hasTickets = (subtype?: string) => subtype === 'tour' || subtype === 'museum';
+
+/** WeGoTrip self-guided audio tours for a city or sight. */
+export const audioToursUrl = (q: string) => `https://wegotrip.com/search/?q=${encodeURIComponent(plain(q))}`;
