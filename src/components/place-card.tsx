@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
 import { openPartner } from '@/lib/affiliate';
 import { placeTickets } from '@/lib/place-booking';
-import { cityKeyOf, citySlug, placeId, placeKeyOf, timeLabel, type City, type Place } from '@/lib/discover';
+import { cityKeyOf, citySlug, itemIsListed, placeId, placeKeyOf, timeLabel, type City, type Place } from '@/lib/discover';
 import { itemPlaceName } from '@/lib/plan-kind';
 import { subtypeOf } from '@/lib/item-types';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
@@ -36,11 +36,13 @@ export function Photo({ id, url, icon, height }: { id: string; url?: string; ico
 }
 
 /**
- * Whether an itinerary item is a real place with its own page: hotels and sights, not rentals, flights or
- * loose ideas like "Dinner in Old Town" (see src/lib/plan-kind.ts).
+ * Whether an itinerary item is a real place with its own page: hotels and sights, not rentals, flights,
+ * everyday stops or loose ideas like "Dinner in Old Town" (see src/lib/plan-kind.ts).
  */
 export const hasPlacePage = (item: ItineraryItem) =>
-  (item.category === 'stay' && item.subtype !== 'rental') || (item.category === 'activity' && itemPlaceName(item) !== null);
+  ((item.category === 'stay' && item.subtype !== 'rental') || (item.category === 'activity' && itemPlaceName(item) !== null)) &&
+  // Everyday stops (a barber, the gym, a friend's house) stay on the trip without a public page.
+  itemIsListed(item);
 
 /**
  * The page of an itinerary item's place. The name, type and Google id ride along so the page works even

@@ -6,7 +6,7 @@ import { looksLikeIdea, venueWord } from '@/lib/plan-kind';
 import { PlaceNameField } from './place-name-field';
 import { ThemedText } from './themed-text';
 
-export type Venue = { name: string; googlePlaceId?: string };
+export type Venue = { name: string; googlePlaceId?: string; everyday?: boolean };
 
 /**
  * Under an activity's name: when it reads like a loose idea ("Dinner in Old Town"), a gentle "Which
@@ -57,7 +57,7 @@ export function PlaceNudge({
           label="Place (optional)"
           value={venue?.name ?? ''}
           onChange={(v) => onVenue(v.trim() ? { name: v } : null)}
-          onPick={(p) => onVenue({ name: p.name, googlePlaceId: p.googlePlaceId })}
+          onPick={(p) => onVenue({ name: p.name, googlePlaceId: p.googlePlaceId, everyday: p.everyday })}
           placeholder="Café Coyote"
         />
       </View>

@@ -10,7 +10,8 @@ import { buildCities, citySlug, type City } from './discover';
 import { norm, tripFacts, type TripFacts } from './explore';
 import type { ItineraryItem, Trip } from './types';
 
-export const FACTS_VERSION = 1;
+// 2: everyday stops (barbers, gyms, friends' houses) left out of a trip's things (travel-place.ts).
+export const FACTS_VERSION = 2;
 
 /** One city a trip stays or does things in, as explore_trip_cities stores it. */
 export type TripCityRow = {
