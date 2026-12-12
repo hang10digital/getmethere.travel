@@ -81,6 +81,10 @@ export function stay22MapUrl(place: string, o: { checkIn?: string; checkOut?: st
     hidelanguage: 'true',
     hidecurrency: 'true',
     hidebrandlogo: 'true',
+    // Hotels only: stay in accommodation mode, hide the experiences switcher and rentals.
+    invmode: 'accommodation',
+    hidemodeswitcher: 'true',
+    showhotels: 'true',
     scroll: 'disabled',
   });
   if (o.checkIn) q.set('checkin', o.checkIn);
