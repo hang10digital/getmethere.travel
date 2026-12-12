@@ -14,6 +14,8 @@ import { followGraph, selectFollowEdges, useStore, type State } from '@/lib/stor
 import type { Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
+import { ListCard, useUserLists } from './list-ui';
+import { CardGrid } from './place-card';
 import { ThemedText } from './themed-text';
 import { TripCard, TripGrid } from './trip-card';
 
@@ -197,6 +199,8 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
           </Link>
         </Section>
       ) : null}
+
+      <UserLists userId={user.id} own={own} />
     </View>
   );
 }
@@ -237,6 +241,21 @@ function DreamTile({ place, width }: { place: string; width: `${number}%` }) {
         {place.charAt(0).toUpperCase() + place.slice(1)}
       </ThemedText>
     </View>
+  );
+}
+
+/** Their lists ("Top 10 breakfast spots in San Diego"). Yours include private ones. */
+function UserLists({ userId, own }: { userId: string; own?: boolean }) {
+  const { lists } = useUserLists(userId);
+  if (!lists.length) return null;
+  return (
+    <Section title={own ? 'Your lists' : 'Lists'}>
+      <CardGrid>
+        {lists.map((l) => (
+          <ListCard key={l.id} list={l} showOwner={false} />
+        ))}
+      </CardGrid>
+    </Section>
   );
 }
 

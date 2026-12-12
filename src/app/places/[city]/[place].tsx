@@ -6,6 +6,8 @@ import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View }
 import { DateField } from '@/components/date-field';
 import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor } from '@/components/admin-edit';
 import { staysHref, useCanonicalCity } from '@/components/city-ui';
+import { areaHref } from '@/components/area-ui';
+import { AddToList, InLists } from '@/components/list-ui';
 import { cityHref, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
 import { HeartButton, useThingStats } from '@/components/heart-button';
@@ -28,6 +30,7 @@ import { deletePlaceRating, loadPlace, ratePlace, rememberPlace, type PlaceToRem
 import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place, type Tip } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { ratingSummary } from '@/lib/lounges';
+import { useCityAreas } from '@/lib/areas';
 import { cleanWebsite, hasGoogle, type GoogleReview } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo } from '@/lib/place-info';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
@@ -96,6 +99,9 @@ export default function PlaceScreen() {
   const info = usePlaceInfo(row === undefined && rowLoad.loading ? '' : name, town, known, saveId);
   const [editingPhoto, setEditingPhoto] = useState(false);
   const wide = useWindowDimensions().width >= 900;
+  // The neighbourhood it's in, when the city has one that names it.
+  const areaList = useCityAreas(cities.find((c) => c.key === (place?.cityKey ?? cityParam)));
+  const inArea = areaList.find((a) => [...a.places, ...a.stays].some((p) => p.key === slug));
 
   if (!name) {
     return (
@@ -200,6 +206,22 @@ export default function PlaceScreen() {
         ) : null}
       </View>
       {hero?.credit ? <Credit photo={hero} /> : null}
+      {inArea || category ? (
+        <View style={{ gap: 4, marginTop: hero?.credit ? 0 : -Spacing.two }}>
+          {inArea ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              In{' '}
+              <Link href={areaHref(inArea)}>
+                <ThemedText type="small" style={{ color: Accent }}>
+                  {inArea.name}
+                </ThemedText>
+              </Link>
+              {inArea.blurb ? ` · ${(inArea.blurb.match(/^[^.]*\.?/)?.[0] ?? '')}` : ''}
+            </ThemedText>
+          ) : null}
+          <InLists placeKey={placeKey} />
+        </View>
+      ) : null}
 
       {more.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }} style={{ marginTop: -Spacing.two }}>
@@ -224,11 +246,19 @@ export default function PlaceScreen() {
             compare={category === 'stay' && city ? { href: staysHref(city), label: `Compare hotels in ${city.name}` } : undefined}
             add={
               category ? (
-                <SaveToTrip
-                  place={{ title: name, category, subtype, location: town ?? '', photoUrl: place?.photoUrl }}
-                  tip={place?.tips[0]?.text}
-                  newTripTitle={town ? `${town} trip` : undefined}
-                />
+                <View style={{ gap: Spacing.two }}>
+                  <SaveToTrip
+                    place={{ title: name, category, subtype, location: town ?? '', photoUrl: place?.photoUrl }}
+                    tip={place?.tips[0]?.text}
+                    newTripTitle={town ? `${town} trip` : undefined}
+                  />
+                  {CATS.includes(category) ? (
+                    <AddToList
+                      cityKey={placeKey.slice(0, placeKey.indexOf('/'))}
+                      item={{ placeKey, name, category, subtype, location: town, photoUrl: place?.photoUrl }}
+                    />
+                  ) : null}
+                </View>
               ) : null
             }
           />

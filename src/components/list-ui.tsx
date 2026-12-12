@@ -1,0 +1,237 @@
+import { Link, router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { citySlug, type Place } from '@/lib/discover';
+import {
+  addToList,
+  listHref,
+  loadCityLists,
+  loadListsWithPlace,
+  loadUserLists,
+  placesCount,
+  useLists,
+  type ListItem,
+  type TravelList,
+} from '@/lib/lists';
+import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
+
+import { PlacePhoto, placeHeart } from './place-card';
+import { ThemedText } from './themed-text';
+
+/** A list's place as something PlacePhoto can find a photo for. */
+const photoSubject = (i: ListItem) => ({
+  title: i.name,
+  location: i.location,
+  category: i.category ?? 'activity',
+  subtype: i.subtype ?? 'other',
+  photoUrl: i.photoUrl,
+});
+
+/** A place on a city page as a list item. */
+export const placeAsItem = (p: Place): ListItem => {
+  const h = placeHeart(p);
+  return { placeKey: h.key, name: p.title, category: p.category, subtype: p.subtype, location: h.location, photoUrl: p.photoUrl };
+};
+
+/** Where "Make a list" goes, optionally starting with one place on it. */
+export function newListHref(cityKey: string, first?: ListItem) {
+  return {
+    pathname: '/lists/[id]' as const,
+    params: {
+      id: 'new',
+      city: citySlug(cityKey),
+      ...(first ? { add: first.placeKey, name: first.name, cat: first.category ?? '', sub: first.subtype ?? '', where: first.location ?? '' } : {}),
+    },
+  };
+}
+
+/** A list as a card: a strip of its first photos, its title, whose it is and how many places. */
+export function ListCard({ list, showOwner = true }: { list: TravelList; showOwner?: boolean }) {
+  const theme = useTheme();
+  const owner = useStore(selectUser(list.ownerId), list.ownerId);
+  const first = list.items.slice(0, 3);
+  return (
+    <Link href={listHref(list.id)} asChild>
+      <Pressable style={StyleSheet.flatten([styles.card, { borderColor: theme.backgroundSelected }])}>
+        <View style={styles.strip}>
+          {first.length ? (
+            first.map((i) => (
+              <View key={i.placeKey} style={{ flex: 1 }}>
+                <PlacePhoto place={photoSubject(i)} id={i.placeKey} height={130} />
+              </View>
+            ))
+          ) : (
+            <View style={[styles.empty, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText style={{ fontSize: 28, lineHeight: 34 }}>📝</ThemedText>
+            </View>
+          )}
+        </View>
+        <View style={{ gap: 2, padding: Spacing.three }}>
+          <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }} numberOfLines={2}>
+            {list.title}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {[showOwner && owner ? `By ${owner.name.split(' ')[0]}` : '', placesCount(list), list.visibility === 'private' ? 'Only you' : '']
+              .filter(Boolean)
+              .join(' · ')}
+          </ThemedText>
+          {list.intro ? (
+            <ThemedText type="small" numberOfLines={2}>
+              {list.intro}
+            </ThemedText>
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {list.items.map((i) => i.name).join(' · ')}
+            </ThemedText>
+          )}
+        </View>
+      </Pressable>
+    </Link>
+  );
+}
+
+/** A city's lists, with yours first. */
+export function useCityLists(cityKey: string | undefined) {
+  const me = useStore(selectCurrentUser)?.id;
+  const res = useLists(
+    () => (cityKey ? loadCityLists(cityKey, me) : Promise.resolve()),
+    cityKey ? `${cityKey}|${me ?? ''}` : '',
+    (l) => l.cityKey === cityKey && (l.visibility === 'public' || l.ownerId === me),
+  );
+  return { ...res, lists: [...res.lists].sort((a, b) => Number(b.ownerId === me) - Number(a.ownerId === me)) };
+}
+
+export function useUserLists(userId: string | undefined) {
+  const me = useStore(selectCurrentUser)?.id;
+  return useLists(
+    () => (userId ? loadUserLists(userId, me) : Promise.resolve()),
+    userId ? `${userId}|${me ?? ''}` : '',
+    (l) => l.ownerId === userId && (l.visibility === 'public' || l.ownerId === me),
+  );
+}
+
+export function useListsWithPlace(placeKey: string | undefined) {
+  const me = useStore(selectCurrentUser)?.id;
+  return useLists(
+    () => (placeKey ? loadListsWithPlace(placeKey, me) : Promise.resolve()),
+    placeKey ? `${placeKey}|${me ?? ''}` : '',
+    (l) => (l.visibility === 'public' || l.ownerId === me) && l.items.some((i) => i.placeKey === placeKey),
+  );
+}
+
+/**
+ * "+ Add to a list": pick one of your lists in the place's city, or start a new one with the place on
+ * it. Quiet like Add to trip.
+ */
+export function AddToList({ item, cityKey, quiet }: { item: ListItem; cityKey: string; quiet?: boolean }) {
+  const user = useStore(selectCurrentUser);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [saved, setSaved] = useState<TravelList | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { lists } = useLists(
+    () => (open && user ? loadUserLists(user.id, user.id) : Promise.resolve()),
+    open && user ? user.id : '',
+    (l) => l.ownerId === user?.id && l.cityKey === cityKey,
+  );
+
+  if (saved) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        Added to{' '}
+        <Link href={listHref(saved.id)}>
+          <ThemedText type="small" style={{ color: Accent }}>
+            {saved.title}
+          </ThemedText>
+        </Link>
+      </ThemedText>
+    );
+  }
+
+  const add = async (l: TravelList) => {
+    setBusy(l.id);
+    setError(null);
+    try {
+      await addToList(l.id, item);
+      setSaved(l);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => (user ? setOpen(!open) : router.push('/sign-in'))} style={{ alignSelf: 'flex-start' }}>
+        <ThemedText type={quiet ? 'small' : 'smallBold'} themeColor={quiet ? 'textSecondary' : undefined} style={quiet ? undefined : { color: Accent }}>
+          {open ? 'Cancel' : '+ Add to a list'}
+        </ThemedText>
+      </Pressable>
+      {open && (
+        <View style={{ gap: Spacing.one }}>
+          {lists.map((l) => {
+            const already = l.items.some((i) => i.placeKey === item.placeKey);
+            return (
+              <Pressable key={l.id} disabled={already || !!busy} onPress={() => add(l)} style={styles.option} accessibilityRole="button">
+                <ThemedText type="small" numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {l.title}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {already ? 'Already on it' : busy === l.id ? 'Adding…' : 'Add'}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+          <Link href={newListHref(cityKey, item)} asChild>
+            <Pressable style={styles.option} accessibilityRole="button">
+              <ThemedText type="small" style={{ color: Accent }}>
+                ＋ New list
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {lists.length ? '' : 'Start one with this place'}
+              </ThemedText>
+            </Pressable>
+          </Link>
+        </View>
+      )}
+      {error ? (
+        <ThemedText type="small" style={{ color: '#D93F3F' }}>
+          {error}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+/** "In 3 lists: Best tacos in PB, …" for a place page. Nothing when no list has it. */
+export function InLists({ placeKey }: { placeKey: string }) {
+  const { lists } = useListsWithPlace(placeKey);
+  if (!lists.length) return null;
+  return (
+    <ThemedText type="small" themeColor="textSecondary">
+      In {lists.length} {lists.length === 1 ? 'list' : 'lists'}:{' '}
+      {lists.slice(0, 3).map((l, n) => (
+        <ThemedText key={l.id} type="small">
+          {n > 0 ? ', ' : ''}
+          <Link href={listHref(l.id)}>
+            <ThemedText type="small" style={{ color: Accent }}>
+              {l.title}
+            </ThemedText>
+          </Link>
+        </ThemedText>
+      ))}
+      {lists.length > 3 ? ` and ${lists.length - 3} more` : ''}
+    </ThemedText>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { flex: 1, borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
+  strip: { flexDirection: 'row', height: 130, gap: 2, overflow: 'hidden' },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  option: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.three, paddingVertical: Spacing.two },
+});

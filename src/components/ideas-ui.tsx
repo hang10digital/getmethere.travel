@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -115,17 +115,26 @@ export function ExperienceCard({ exp, city }: { exp: Experience; city: City }) {
 }
 
 /** One part of town: what travellers did there, loosely, and the real places they picked there. */
-export function AreaCard({ area, city }: { area: IdeaArea; city: City }) {
+export function AreaCard({ area, city, href }: { area: IdeaArea; city: City; href?: Href }) {
   const theme = useTheme();
   const name = area.name ?? `Around ${city.name}`;
   return (
     <View style={[styles.card, { borderColor: theme.backgroundSelected, borderWidth: 1 }]}>
       <View>
-        <ThemedText type="smallBold" style={styles.title}>
-          {name}
-        </ThemedText>
+        {href ? (
+          <Link href={href}>
+            <ThemedText type="smallBold" style={styles.title}>
+              {name} →
+            </ThemedText>
+          </Link>
+        ) : (
+          <ThemedText type="smallBold" style={styles.title}>
+            {name}
+          </ThemedText>
+        )}
         <ThemedText type="small" themeColor="textSecondary">
           Ideas from {trips(area.trips.length)}
+          {href ? ' · Open the neighbourhood guide' : ''}
         </ThemedText>
       </View>
       <View style={{ gap: Spacing.two }}>
