@@ -6,6 +6,10 @@
 alter table public.place_reviews add column if not exists vote smallint;
 alter table public.lounge_reviews add column if not exists vote smallint;
 
+-- A vote row has no star rating. (place-tips.sql did this too, but it may not have been run.)
+alter table public.place_reviews alter column rating drop not null;
+alter table public.lounge_reviews alter column rating drop not null;
+
 do $$ begin
   alter table public.place_reviews add constraint place_reviews_vote_check check (vote in (-1, 1));
 exception when duplicate_object then null; end $$;
@@ -29,3 +33,6 @@ alter table public.place_reviews drop constraint if exists place_reviews_note_ch
 alter table public.place_reviews add constraint place_reviews_note_check check (char_length(note) <= 1000);
 alter table public.lounge_reviews drop constraint if exists lounge_reviews_note_check;
 alter table public.lounge_reviews add constraint lounge_reviews_note_check check (char_length(note) <= 1000);
+
+-- Make the API see the new column straight away.
+notify pgrst, 'reload schema';
