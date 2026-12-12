@@ -254,6 +254,9 @@ export function CommentRow({ item }: { item: Vote }) {
 export const commentsOf = (votes: Vote[]) => votes.filter((v) => v.note?.trim()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
 /** The comments section's contents: your box (or a sign-in link), then everyone's comments. */
+/** Comments show a few at a time; "Show more" adds the next few. */
+const COMMENTS_PAGE = 3;
+
 export function Comments({
   votes,
   mine,
@@ -271,6 +274,8 @@ export function Comments({
 }) {
   const theme = useTheme();
   const list = commentsOf(votes);
+  const [shown, setShown] = useState(COMMENTS_PAGE);
+  const more = Math.min(COMMENTS_PAGE, list.length - shown);
   return (
     <View style={{ gap: Spacing.four }}>
       {signedIn && onSave ? (
@@ -284,11 +289,18 @@ export function Comments({
       ) : null}
       {list.length ? (
         <View style={{ gap: Spacing.four }}>
-          {list.map((c, i) => (
+          {list.slice(0, shown).map((c, i) => (
             <View key={c.userId} style={i ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.backgroundSelected, paddingTop: Spacing.four } : undefined}>
               <CommentRow item={c} />
             </View>
           ))}
+          {more > 0 ? (
+            <Pressable onPress={() => setShown((n) => n + COMMENTS_PAGE)} accessibilityRole="button" hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                Show more comments ({list.length - shown} more)
+              </ThemedText>
+            </Pressable>
+          ) : null}
         </View>
       ) : (
         <ThemedText type="small" themeColor="textSecondary">

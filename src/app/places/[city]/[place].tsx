@@ -320,12 +320,6 @@ export default function PlaceScreen() {
         </View>
       </View>
 
-      {place && place.trips.length > 0 ? <TripsRow trips={place.trips} /> : null}
-
-      {place ? <PeopleHere trips={place.trips} /> : null}
-
-      <ListsWithPlace placeKey={placeKey} titleStyle={styles.sectionTitle} />
-
       <View nativeID="comments" style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
         <View style={styles.panelHead}>
           <ThemedText type="subtitle" style={styles.sectionTitle}>
@@ -335,6 +329,12 @@ export default function PlaceScreen() {
         </View>
         <Comments votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} />
       </View>
+
+      {place && place.trips.length > 0 ? <TripsRow trips={place.trips} /> : null}
+
+      {place ? <PeopleHere trips={place.trips} /> : null}
+
+      <ListsWithPlace placeKey={placeKey} titleStyle={styles.sectionTitle} />
     </Screen>
   );
 }
