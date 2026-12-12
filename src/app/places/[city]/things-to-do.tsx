@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
 import { AreaCard, ExperienceCard, KindTabs } from '@/components/ideas-ui';
+import { areaHref } from '@/components/area-ui';
+import { areaNamed, useCityAreas, type CityArea } from '@/lib/areas';
 import { FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
@@ -192,14 +194,21 @@ function ExperienceList({ list, city, onClear }: { list: Experience[]; city: Cit
 }
 
 function IdeaList({ list, city, onClear }: { list: IdeaArea[]; city: City; onClear: () => void }) {
+  const areas = useCityAreas(city);
   if (!list.length) return <Nothing city={city.name} onClear={onClear} />;
   return (
     <Grid minWidth={300} max={2} rowGap={Spacing.three}>
       {list.map((a) => (
-        <AreaCard key={a.key} area={a} city={city} />
+        <AreaCard key={a.key} area={a} city={city} href={areaFor(areas, a.name)} />
       ))}
     </Grid>
   );
+}
+
+/** The neighbourhood page for an ideas group, when the city has one by that name. */
+function areaFor(areas: CityArea[], name: string | undefined) {
+  const a = areaNamed(areas, name);
+  return a ? areaHref(a) : undefined;
 }
 
 function Nothing({ city, onClear }: { city: string; onClear: () => void }) {

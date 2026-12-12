@@ -10,9 +10,10 @@ import type { LatLng } from './geocode';
  * Nominatim asks for at most one request a second, so lookups queue up and run one at a time. Answers
  * are kept in the browser, so each place is only looked up once per browser.
  */
-export type Located = { at: LatLng; area?: string };
+/** `areas`: every named area the place is in, smallest first (neighbourhood, suburb, district…). */
+export type Located = { at: LatLng; area?: string; areas?: string[] };
 
-const KEY = 'getmethere-place-coords-v1';
+const KEY = 'getmethere-place-coords-v2';
 const memory: Record<string, Located | null> = (() => {
   if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return {};
   try {
@@ -34,6 +35,8 @@ function save() {
 type Address = Record<string, string | undefined>;
 /** The neighbourhood people would name, most specific first that's still a real area. */
 const areaOf = (a: Address | undefined) => a?.suburb ?? a?.quarter ?? a?.neighbourhood ?? a?.city_district ?? a?.borough ?? a?.town;
+const areasOf = (a: Address | undefined) =>
+  [...new Set([a?.neighbourhood, a?.quarter, a?.suburb, a?.city_district, a?.borough, a?.town].filter((x): x is string => !!x))];
 
 const listeners = new Set<() => void>();
 const queue: string[] = [];
@@ -49,7 +52,7 @@ async function run() {
       const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&q=${encodeURIComponent(query)}`);
       if (res.ok) {
         const hit = ((await res.json()) as { lat: string; lon: string; address?: Address }[])[0];
-        memory[query] = hit ? { at: { lat: Number(hit.lat), lng: Number(hit.lon) }, area: areaOf(hit.address) } : null;
+        memory[query] = hit ? { at: { lat: Number(hit.lat), lng: Number(hit.lon) }, area: areaOf(hit.address), areas: areasOf(hit.address) } : null;
         save();
         listeners.forEach((l) => l());
       }
