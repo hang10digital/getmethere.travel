@@ -19,7 +19,8 @@ import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 
 import { BookLinks } from './book-links';
-import { cityHref, PlacePhoto, placeHeart, placeHref, placeLink, usePlaceMeta } from './place-card';
+import { cityHref, PlacePhoto, placeHeart, placeHref, placeLink, usePlaceNumbers } from './place-card';
+import { CardStats } from './card-stats';
 import { HeartButton } from './heart-button';
 import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
@@ -364,12 +365,11 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 560;
   const tip = place.tips[0];
-  const numbers = usePlaceMeta(place);
+  const numbers = usePlaceNumbers(place);
   const how = place.dayTrip ? gettingThere(place) : [];
   const meta = [
     subtypeOf(place.category, place.subtype).label,
     place.dayTrip ? place.location : undefined,
-    ...numbers,
     timeLabel(place.timeOfDay),
     extra,
   ]
@@ -392,6 +392,7 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
         <ThemedText type="small" themeColor="textSecondary">
           {meta}
         </ThemedText>
+        <CardStats stats={numbers} />
         {how.length > 0 && (
           <ThemedText type="small" themeColor="textSecondary">
             Getting there: {how.join(', ').toLowerCase()}
@@ -436,9 +437,8 @@ export function ThingCard({
   /** Taller photos for wider cards (Things to do's three columns). */
   photoHeight?: number;
 }) {
-  const numbers = usePlaceMeta(place);
+  const numbers = usePlaceNumbers(place);
   const tip = place.tips[0];
-  const line = meta ?? [...numbers, cost, timeLabel(place.timeOfDay)].filter(Boolean).join(' · ');
   return (
     <View
       style={[styles.thing, highlight && { transform: [{ translateY: -2 }] }]}
@@ -457,11 +457,18 @@ export function ThingCard({
           <HeartButton thing={placeHeart(place)} />
         </Pressable>
       </Link>
-      {line ? (
+      {meta ? (
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {line}
+          {meta}
         </ThemedText>
       ) : null}
+      <CardStats stats={numbers}>
+        {cost ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13, fontWeight: '600' }} accessibilityLabel={`Cost ${cost}`}>
+            {cost}
+          </ThemedText>
+        ) : null}
+      </CardStats>
       {extra}
       {tip ? (
         <ThemedText type="small" numberOfLines={2} style={{ fontStyle: 'italic' }}>

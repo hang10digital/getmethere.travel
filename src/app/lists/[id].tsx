@@ -6,7 +6,7 @@ import { areaHref } from '@/components/area-ui';
 import { Avatar } from '@/components/avatar';
 import { SearchBox } from '@/components/explore-ui';
 import { HeartButton, useThingStats } from '@/components/heart-button';
-import { voteBadge } from '@/lib/hearts';
+import { CardStats } from '@/components/card-stats';
 import { ListCard, placeAsItem, useCityLists } from '@/components/list-ui';
 import { PlacePhoto, placeHeart } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
@@ -427,7 +427,7 @@ function ListEntry({
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 600;
   const kind = subtypeOf(item.category ?? 'activity', item.subtype ?? 'other');
-  const votes = voteBadge(useThingStats('place', item.placeKey));
+  const stats = useThingStats('place', item.placeKey);
   const heart = { kind: 'place' as const, key: item.placeKey, name: item.name, category: item.category, subtype: item.subtype, location: item.location, photoUrl: item.photoUrl };
   const hover = Platform.OS === 'web' ? { onHoverIn: () => onHover(item.placeKey), onHoverOut: () => onHover(null) } : {};
   return (
@@ -457,8 +457,8 @@ function ListEntry({
             <Tag text={`📍 ${item.location}`} />
           ) : null}
           {facts?.cost ? <Tag text={facts.cost} /> : null}
-          {votes ? <Tag text={votes} /> : null}
         </View>
+        <CardStats stats={stats} />
         {item.note ? (
           <View style={[styles.note, { borderColor: Accent }]}>
             <ThemedText style={{ fontSize: 16, lineHeight: 24 }}>{item.note}</ThemedText>

@@ -11,7 +11,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { requestThingStats } from '@/lib/api';
 import { placeKeyOf, placeMatches, type Place } from '@/lib/discover';
-import { byVotes, voteBadge, type ThingStats } from '@/lib/hearts';
+import { byVotes, type ThingStats } from '@/lib/hearts';
 import { usePlaceCoords } from '@/lib/place-coords';
 import { BRANDS, brandOf, cityStays, PRICE_LEVELS, priceLabel, priceLevel, STAY_STYLES, stayStyle } from '@/lib/stays';
 import { cityStaysUrl, openPartner } from '@/lib/affiliate';
@@ -19,7 +19,6 @@ import { stayBooking } from '@/lib/place-booking';
 import { HotelPriceMap } from '@/components/hotel-price-map';
 import { selectThingStats, useStore, type State } from '@/lib/store';
 
-const tripsLine = (n: number) => (n ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : null);
 
 type Sort = 'stayed' | 'top' | 'loved' | 'cheap' | 'fancy' | 'az';
 const SORTS: { value: Sort; label: string }[] = [
@@ -139,11 +138,8 @@ export default function StaysScreen() {
           const f = facts.get(p.key)!;
           const kicker = [p.pick ? 'Our pick' : null, f.style !== 'Other' ? f.style : null, f.price ? priceLabel(f.price) : null].filter(Boolean).join(' · ');
           const meta = [
-            voteBadge(stats[p.key]) || null,
             f.area,
             f.brand !== 'independent' ? BRANDS.find((b) => b.value === f.brand)?.label : null,
-            f.hearts ? `♥ ${f.hearts}` : null,
-            tripsLine(Math.max(p.trips.length, stats[p.key]?.trips ?? 0)),
             p.pick && p.pick !== 'Our pick' && !p.trips.length ? p.pick : null,
           ]
             .filter(Boolean)

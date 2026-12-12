@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
 import { openPartner } from '@/lib/affiliate';
 import { placeTickets } from '@/lib/place-booking';
-import { cityKeyOf, citySlug, itemIsListed, placeId, placeKeyOf, timeLabel, type City, type Place } from '@/lib/discover';
+import { cityKeyOf, citySlug, itemIsListed, placeId, placeKeyOf, type City, type Place } from '@/lib/discover';
 import { itemPlaceName } from '@/lib/plan-kind';
 import { subtypeOf } from '@/lib/item-types';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
@@ -18,6 +18,7 @@ import type { CitySummary } from '@/lib/explore-index';
 
 import { HeartButton, useThingStats } from './heart-button';
 import { voteBadge } from '@/lib/hearts';
+import { CardStats, type CardNumbers } from './card-stats';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 
@@ -146,6 +147,12 @@ export const placeHeart = (place: Place, photoUrl?: string) => ({
  * A place's numbers for a card: its hearts (lists count too) and how many trips include it (every trip, private
  * ones counted, once the database has answered; until then the public ones we can see).
  */
+export function usePlaceNumbers(place: Place): CardNumbers {
+  const stats = useThingStats('place', placeHeart(place).key);
+  return { ups: stats?.ups ?? 0, downs: stats?.downs ?? 0, hearts: stats?.hearts ?? 0, trips: Math.max(place.trips.length, stats?.trips ?? 0) };
+}
+
+/** The same numbers as words, for places that show a sentence. */
 export function usePlaceMeta(place: Place) {
   const stats = useThingStats('place', placeHeart(place).key);
   const n = Math.max(place.trips.length, stats?.trips ?? 0);
@@ -167,7 +174,7 @@ export const cardTickets = (place: Pick<Place, 'category' | 'subtype' | 'title' 
  * sell tickets get a quiet tickets link beside the numbers (a partner link, so it earns a commission).
  */
 export function PlaceCard({ place, showCity }: { place: Place; showCity?: string }) {
-  const meta = [showCity, ...usePlaceMeta(place), timeLabel(place.timeOfDay)].filter(Boolean).join(' · ');
+  const numbers = usePlaceNumbers(place);
   const tickets = cardTickets(place);
   return (
     <View style={styles.card}>
@@ -183,9 +190,13 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
         </Pressable>
       </Link>
       <View style={styles.metaRow}>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {meta}
-        </ThemedText>
+        <CardStats stats={numbers}>
+          {showCity ? (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {showCity}
+            </ThemedText>
+          ) : null}
+        </CardStats>
         {tickets ? (
           <Pressable onPress={() => openPartner(tickets.url, 'city')} hitSlop={6} accessibilityRole="link" accessibilityLabel={`${tickets.label} for ${place.title}`}>
             <ThemedText type="smallBold" style={{ color: Accent }}>
