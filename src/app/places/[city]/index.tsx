@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { areasHref, NeighbourhoodCard } from '@/components/area-ui';
+import { AdminEditButton } from '@/components/admin-edit';
 import { BookLinks } from '@/components/book-links';
+import { CityCoverCredit, CityCoverEditor } from '@/components/city-cover';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { HotelPriceMap } from '@/components/hotel-price-map';
 import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, listsHref, type PlanStat, staysHref, thingsHref, tripsHref, useCity } from '@/components/city-ui';
@@ -29,12 +31,15 @@ import { selectUser, useStore } from '@/lib/store';
 import { PersonRow } from '@/components/person-row';
 import { ThingCard } from '@/components/city-ui';
 import type { Href } from 'expo-router';
+import { useCityCover } from '@/lib/city-photos';
 
 export default function CityScreen() {
   const { city, loading, error } = useCity();
   const [month, setMonth] = useState<number>();
   const areas = useCityAreas(city);
   const { lists } = useCityLists(city?.key);
+  const cover = useCityCover(city);
+  const [editingPhoto, setEditingPhoto] = useState(false);
 
   if (!city) {
     return (
@@ -55,14 +60,18 @@ export default function CityScreen() {
 
   return (
     <Screen>
-      <Link href="/cities">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← All cities
-        </ThemedText>
-      </Link>
+      <View style={styles.top}>
+        <Link href="/cities">
+          <ThemedText type="small" themeColor="textSecondary">
+            ← All cities
+          </ThemedText>
+        </Link>
+        <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} />
+      </View>
+      {editingPhoto ? <CityCoverEditor city={city} current={cover} onClose={() => setEditingPhoto(false)} /> : null}
 
       <View>
-        <Photo id={city.key} url={city.photoUrl} icon="📍" height={300} />
+        <Photo id={city.key} url={cover?.url} icon="📍" height={300} />
         <View style={styles.heroText}>
           {city.country ? <ThemedText style={styles.kicker}>{city.country}</ThemedText> : null}
           <ThemedText style={styles.heroTitle}>{city.name}</ThemedText>
@@ -71,6 +80,7 @@ export default function CityScreen() {
           </ThemedText>
         </View>
       </View>
+      <CityCoverCredit cover={cover} />
       <BookLinks
         source="city"
         style={{ marginTop: -Spacing.two }}
@@ -254,6 +264,7 @@ function EventCard({ event, location }: { event: CityEvent; location: string }) 
 }
 
 const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
@@ -267,7 +278,7 @@ const styles = StyleSheet.create({
 });
 
 /** A thing to do's tickets link, with any admin fix applied (for ordering the preview). */
-const ticketsOfPlace = (p: Place) => placeTickets({ name: p.title, where: p.location, placeKey: placeKeyOf(p.title, p.location), subtype: p.subtype });
+const ticketsOfPlace = (p: Place) => placeTickets({ placeKey: placeKeyOf(p.title, p.location) });
 
 /** "Also 12 experiences, like Whale watching, and 23 loose ideas, like Dinner in Old Town." */
 function MoreKinds({ city }: { city: City }) {

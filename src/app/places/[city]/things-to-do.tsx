@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
-import { AreaCard, ExperienceCard, KindTabs } from '@/components/ideas-ui';
+import { AreaCard, ExperienceCard, KindTabs, TicketCard } from '@/components/ideas-ui';
 import { FilterBar, FilterRow, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { placeHeart } from '@/components/place-card';
 import { areaHref } from '@/components/area-ui';
@@ -15,6 +15,7 @@ import { type City, placeKeyOf, placeMatches, type Experience, type IdeaArea, ty
 import { CUISINES, cuisinesOf, GROUPS, kindLine, KINDS, KINDS_OF_INTEREST, kindNamed, kindOf, type KindGroup } from '@/lib/thing-kinds';
 import { audioToursUrl, openPartner, ticketsUrl } from '@/lib/affiliate';
 import { placeTickets, ticketRank } from '@/lib/place-booking';
+import { KIND_LABEL, moreTickets } from '@/lib/ticket-catalog';
 import { useTheme } from '@/hooks/use-theme';
 import { loadThingCosts, requestThingStats } from '@/lib/api';
 import { thingId, type ThingStats } from '@/lib/hearts';
@@ -146,14 +147,18 @@ export default function ThingsToDoScreen() {
     .map((a): IdeaArea => (!words.length || hit(a.name ?? '') ? a : { ...a, ideas: a.ideas.filter((i) => hit(`${i.title} ${i.tips.map((t) => t.text).join(' ')}`)) }))
     .filter((a) => a.ideas.length);
   const ideaCount = city.ideas.reduce((n, a) => n + a.ideas.length, 0);
+  // Real Tiqets products no trip has yet: booked as experiences of their own.
+  const bookable = moreTickets(city.key);
+  const tickets = bookable.filter((p) => !words.length || hit(`${p.title} ${p.provider} ${KIND_LABEL[p.kind]}`));
+  const expCount = city.experiences.length + bookable.length;
   const note = [
     `${all.length} ${all.length === 1 ? 'place' : 'places'}`,
-    city.experiences.length ? `${city.experiences.length} ${city.experiences.length === 1 ? 'experience' : 'experiences'}` : '',
+    expCount ? `${expCount} ${expCount === 1 ? 'experience' : 'experiences'}` : '',
     ideaCount ? `${ideaCount} loose ${ideaCount === 1 ? 'idea' : 'ideas'}` : '',
   ].filter(Boolean);
   const tabs = [
     { value: 'places' as const, label: 'Places', count: all.length },
-    ...(city.experiences.length ? [{ value: 'experiences' as const, label: 'Experiences', count: city.experiences.length }] : []),
+    ...(expCount ? [{ value: 'experiences' as const, label: 'Experiences', count: expCount }] : []),
     ...(ideaCount ? [{ value: 'ideas' as const, label: 'Ideas', count: ideaCount }] : []),
   ];
 
@@ -207,7 +212,23 @@ export default function ThingsToDoScreen() {
         <>
           <SearchBox value={query} onChange={setQuery} placeholder="Search experiences" />
           <ThemedText themeColor="textSecondary">Things you can book, grouped however travellers wrote them, with where they did them.</ThemedText>
-          <ExperienceList list={experiences} city={city} onClear={() => setQuery('')} />
+          {city.experiences.length > 0 && (!tickets.length || experiences.length > 0) ? (
+            <ExperienceList list={experiences} city={city} onClear={() => setQuery('')} />
+          ) : null}
+          {tickets.length > 0 && (
+            <View style={{ gap: Spacing.three, marginTop: Spacing.three }}>
+              <ThemedText type="subtitle" style={{ fontSize: 22 }}>
+                More to book in {city.name}
+              </ThemedText>
+              <ThemedText themeColor="textSecondary">Tours, cruises and tickets on Tiqets that aren&apos;t in travellers&apos; trips yet.</ThemedText>
+              <Grid minWidth={220} max={4} rowGap={Spacing.three}>
+                {tickets.map((p) => (
+                  <TicketCard key={p.id} product={p} city={city} />
+                ))}
+              </Grid>
+            </View>
+          )}
+          {!experiences.length && !tickets.length ? <Nothing city={city.name} onClear={() => setQuery('')} /> : null}
         </>
       ) : view === 'ideas' ? (
         <>
@@ -331,7 +352,7 @@ export default function ThingsToDoScreen() {
 }
 
 /** A thing to do's tickets link, with any admin fix applied. */
-const ticketsOf = (p: Place) => placeTickets({ name: p.title, where: p.location, placeKey: placeKeyOf(p.title, p.location), subtype: p.subtype });
+const ticketsOf = (p: Place) => placeTickets({ placeKey: placeKeyOf(p.title, p.location) });
 
 function ExperienceList({ list, city, onClear }: { list: Experience[]; city: City; onClear: () => void }) {
   if (!list.length) return <Nothing city={city.name} onClear={onClear} />;
@@ -430,7 +451,7 @@ function demoStats(s: Parameters<ReturnType<typeof selectThingStats>>[0], keys: 
 const listWords = (w: string[]) => (w.length < 2 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
 
 function sorter(sort: Sort, facts: Map<string, Facts>) {
-  // Recommended: an exact ticket page first, then a ticket search, then the most added (buildCities' order).
+  // Recommended: things with real tickets first, then the most added (buildCities' order).
   if (sort === 'picked') return (a: Place, b: Place) => ticketRank(ticketsOf(b)) - ticketRank(ticketsOf(a));
   const f = (p: Place) => facts.get(p.key)!;
   if (sort === 'added') return (a: Place, b: Place) => f(b).trips - f(a).trips;

@@ -11,6 +11,7 @@ import { contentEdits, pickSitePhoto, resetContent, saveContent } from '@/lib/si
 import { ticketsUrl } from '@/lib/affiliate';
 import { isTiqetsUrl, stayBooking, stayBookingEdit } from '@/lib/place-booking';
 import { selectCurrentUser, useStore } from '@/lib/store';
+import { adminHidden, checkTravelPlace } from '@/lib/travel-place';
 import { NETWORK_NAMES, type Network } from '@/lib/wallet';
 
 import { ThemedText } from './themed-text';
@@ -334,7 +335,7 @@ export function PlacePhotoEditor({
  * Fix a place's booking link, for everyone and everywhere it shows (site_content, kind 'place-booking').
  * - Hotels: Stay22 matches by name, so a renamed hotel can land on a different one. Give the name
  *   booking sites use now, or mark it as not on booking sites (hides See prices, suggests booking direct).
- * - Things to do: paste the exact Tiqets ticket page instead of a loose search, or mark it as having no
+ * - Things to do: paste the exact Tiqets ticket page (adds or replaces a catalog match), or mark it as having no
  *   tickets (hides the link).
  */
 export function PlaceBookingEditor({
@@ -392,7 +393,7 @@ export function PlaceBookingEditor({
       note={
         stay
           ? 'See prices asks Stay22 to find this hotel by name on Booking.com, Expedia, Hotels.com and Agoda. If the hotel was renamed, or booking sites list it under another name, it can open the wrong hotel. Fix it here; it applies everywhere this hotel has a See prices link.'
-          : 'Find tickets searches Tiqets for this name, which can show loose results. Paste the exact Tiqets ticket page and the button becomes Get tickets and goes straight there (we still earn the commission). It applies everywhere this place has a tickets link.'
+          : 'A tickets button only shows when this place has a real ticket page: one we matched from Tiqets, or one you paste here. Paste the exact Tiqets ticket page to add or replace it (we still earn the commission). It applies everywhere this place shows.'
       }
       onClose={onClose}>
       {stay ? (
@@ -417,7 +418,7 @@ export function PlaceBookingEditor({
       <Pressable onPress={() => setOff(!off)} style={styles.check} accessibilityRole="checkbox" accessibilityState={{ checked: off }}>
         <ThemedText>{off ? '☑' : '☐'}</ThemedText>
         <ThemedText type="small">
-          {stay ? 'Not on booking sites: hide See prices and suggest booking direct' : 'No tickets for this place: hide the tickets link'}
+          {stay ? 'Not on booking sites: hide See prices and suggest booking direct' : 'No tickets for this place: hide the tickets button'}
         </ThemedText>
       </Pressable>
       <ErrorText message={error} />
@@ -426,12 +427,60 @@ export function PlaceBookingEditor({
         {Object.keys(saved).length ? (
           <Pressable onPress={() => run(() => resetContent('place-booking', placeKey, label))} disabled={busy} hitSlop={6}>
             <ThemedText type="small" themeColor="textSecondary">
-              {stay ? 'Match by its name again' : 'Back to a Tiqets search'}
+              {stay ? 'Match by its name again' : 'Undo my changes'}
             </ThemedText>
           </Pressable>
         ) : null}
       </Row>
     </EditSheet>
+  );
+}
+
+/**
+ * Admins: whether a place shows up for other travellers (city pages, Things to do, Explore, list ideas),
+ * and a button to hide it or show it anyway. Everyday stops (a barber, the gym) are hidden by the rules in
+ * travel-rules.ts; an admin's choice beats them (site_content kind 'place', data.hidden true or false).
+ * Renders nothing for anyone who isn't an admin.
+ */
+export function PlaceVisibility({ placeKey, name }: { placeKey: string; name: string }) {
+  const admin = useAdmin();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!admin) return null;
+  const choice = adminHidden(placeKey);
+  const rules = checkTravelPlace(name);
+  const hidden = choice ?? !rules.travel;
+  const why = choice !== undefined ? 'an admin chose this' : rules.reason;
+  const label = `Explore listing for ${name}`;
+  const run = (work: () => Promise<void>) => async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  };
+  // When the new state is what the rules say anyway, clear the admin's row; otherwise save the choice.
+  const flip = run(async () => {
+    const next = !hidden;
+    if (next === !rules.travel) {
+      if (choice !== undefined) await resetContent('place', placeKey, label);
+    } else await saveContent('place', placeKey, { hidden: next }, label);
+  });
+  return (
+    <View style={{ gap: 4 }}>
+      <Row>
+        {hidden ? (
+          <ThemedText type="small" style={{ color: '#D93F3F', fontWeight: '600' }}>
+            Hidden from Explore{why ? ` (${why})` : ''}. Travellers keep it on their own trips.
+          </ThemedText>
+        ) : null}
+        <AdminEditButton label={busy ? 'Saving…' : hidden ? 'Show on Explore' : 'Hide from Explore'} onPress={() => (busy ? undefined : void flip())} />
+      </Row>
+      <ErrorText message={error} />
+    </View>
   );
 }
 
