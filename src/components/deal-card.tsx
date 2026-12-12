@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Accent, Spacing } from '@/constants/theme';
 import { addItem, createTrip, PlanLimitError } from '@/lib/api';
 import { usePlacePhoto } from '@/lib/place-photos';
+import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import { selectCurrentUser, useStore, type NewItem } from '@/lib/store';
 
 import type { Heartable } from '@/lib/hearts';
@@ -23,6 +24,7 @@ export function DealCard({
   id,
   photoOf,
   photoFallback,
+  place,
   icon = '✈️',
   kicker,
   title,
@@ -45,6 +47,11 @@ export function DealCard({
   photoOf: string;
   /** A second place to try when the first has no photo, e.g. the hotel's city. */
   photoFallback?: string;
+  /**
+   * The place itself, when the card is about one (a hotel): its photo then comes the same way as on its
+   * place page (an admin's pick, else Google's, else a strictly matched free one), and photoOf is unused.
+   */
+  place?: PhotoSubject;
   icon?: string;
   kicker: string;
   title: string;
@@ -70,9 +77,10 @@ export function DealCard({
   more?: { href: Href; label: string };
 }) {
   const user = useStore(selectCurrentUser);
-  const first = usePlacePhoto(photoOf);
-  const second = usePlacePhoto(photoFallback ?? '');
-  const photo = first ?? (photoFallback ? second : null);
+  const first = usePlacePhoto(place ? '' : photoOf);
+  const second = usePlacePhoto(place ? '' : (photoFallback ?? ''));
+  const own = usePlacePhotoFor(place);
+  const photo = place ? own : (first ?? (photoFallback ? second : null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

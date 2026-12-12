@@ -93,7 +93,7 @@ function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: HotelDea
     <DealCard
       id={d.id}
       photoOf={d.name}
-      photoFallback={d.city}
+      place={{ title: d.name, location: d.city, category: 'stay', subtype: 'hotel' }}
       icon="🏨"
       kicker={`${d.city}, ${d.country}${chain && !chain.status ? ` · ${chain.program.name}` : ''}`}
       title={d.name}

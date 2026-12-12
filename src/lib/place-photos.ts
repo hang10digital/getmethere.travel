@@ -6,7 +6,7 @@ import { googlePhotoFor, hasGoogle } from './google-places';
 import { itemPlaceKey } from './discover';
 import { itemPlaceName } from './plan-kind';
 import { getState } from './store';
-import { ensurePlacePhotos, findPlacePhoto, storedPhotoFor } from './stored-place-photos';
+import { ensurePlacePhotos, findPlacePhoto, isHandPicked, storedPhotoFor } from './stored-place-photos';
 import type { ItineraryItem } from './types';
 
 /**
@@ -338,7 +338,9 @@ export function useTripPhotos(items: ItineraryItem[], coverUrl?: string): TripPh
     const jobs: Promise<unknown>[] = [];
     for (const i of eligible) {
       // Google only when the free search found nothing, so a page costs one Google lookup per bare plan.
-      jobs.push(ownPhoto(i).then((p) => (p || i.details.photoUrl ? null : googleOwnPhoto(i))));
+      // Hotels ask Google first (their own listing photo, as on their cards and page).
+      if (i.category === 'stay' && hasGoogle && !i.details.photoUrl) jobs.push(ownPhoto(i), googleOwnPhoto(i));
+      else jobs.push(ownPhoto(i).then((p) => (p || i.details.photoUrl ? null : googleOwnPhoto(i))));
       const place = placeOf(i);
       if (place) jobs.push(townPhoto(place));
     }
@@ -356,14 +358,20 @@ export function useTripPhotos(items: ItineraryItem[], coverUrl?: string): TripPh
   for (const i of eligible) {
     const place = placeOf(i);
     const own = known(ownKey(i));
-    const google = own || i.details.photoUrl ? null : googleMemory.has(googleKey(i)) ? (googleMemory.get(googleKey(i)) ?? null) : undefined;
+    const stayFirst = i.category === 'stay' && hasGoogle && !i.details.photoUrl;
+    const google =
+      (own && !stayFirst) || i.details.photoUrl ? null : googleMemory.has(googleKey(i)) ? (googleMemory.get(googleKey(i)) ?? null) : undefined;
     const town = place ? known(`place:${place}`) : null;
     // Wait for earlier items first, so a town photo always goes to the first item there.
     if (waiting || own === undefined || google === undefined || town === undefined) {
       waiting = true;
       continue;
     }
-    const pick = [i.details.photoUrl, own?.url, google?.url, town?.url].find((u): u is string => !!u && !used.has(photoKey(u))) ?? null;
+    // For hotels: a photo an admin picked, then Google's, then a free one.
+    const order = stayFirst
+      ? [own && isHandPicked(own.url) ? own.url : undefined, google?.url, own?.url, town?.url]
+      : [i.details.photoUrl, own?.url, google?.url, town?.url];
+    const pick = order.find((u): u is string => !!u && !used.has(photoKey(u))) ?? null;
     if (pick) used.add(photoKey(pick));
     out.set(i.id, pick);
   }

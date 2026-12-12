@@ -29,7 +29,7 @@ import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { metresBetween } from '@/lib/geocode';
 import { cleanWebsite } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo } from '@/lib/place-info';
-import { usePlacePhotoFor } from '@/lib/stored-place-photos';
+import { googleFirst, stayFits, usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, useStore, type State } from '@/lib/store';
 import type { Category } from '@/lib/types';
 
@@ -136,14 +136,31 @@ export default function PlaceScreen() {
   const rawSite = g?.website ?? info.osm?.website;
   const website = rawSite ? cleanWebsite(rawSite).url : undefined;
 
-  // Photos: one an admin chose first, then travellers' own, then Wikipedia's, then Google's.
+  // Photos: one an admin chose first. Hotels then lead with Google's (the same one their cards show);
+  // everything else with travellers' own, then Wikipedia's, then Google's.
   const photos: { url: string; credit?: string; link?: string }[] = [];
   const chosen = storedPhoto && isChosenPhoto(storedPhoto.url) ? storedPhoto : null;
+  const stay = googleFirst(category);
+  const googlePhotos = (g?.photos ?? []).map((p) => ({ url: p.url, credit: p.author ? `${p.author} on Google Maps` : 'Google Maps', link: p.authorLink }));
+  const free = (p: { url: string } | null | undefined) => !!p && /^https:\/\/upload\.wikimedia\.org\//.test(p.url);
+  // Hotels: only a Wikipedia photo of the hotel itself, never one of a namesake or the town.
+  const wikiPhoto =
+    wiki?.photo && wiki.photo !== storedPhoto?.url && (category !== 'stay' || stayFits(name, town?.split(',')[0], wiki.title))
+      ? { url: wiki.photo, credit: `Wikipedia: ${wiki.title}`, link: wiki.link }
+      : null;
   if (chosen) photos.push(chosen);
-  if (place?.photoUrl) photos.push({ url: place.photoUrl });
-  else if (storedPhoto && !chosen) photos.push(storedPhoto);
-  if (wiki?.photo && wiki.photo !== storedPhoto?.url) photos.push({ url: wiki.photo, credit: `Wikipedia: ${wiki.title}`, link: wiki.link });
-  for (const p of g?.photos ?? []) photos.push({ url: p.url, credit: p.author ? `${p.author} on Google Maps` : 'Google Maps', link: p.authorLink });
+  if (stay) {
+    if (googlePhotos.length) photos.push(...googlePhotos);
+    else if (storedPhoto && !chosen) photos.push(storedPhoto); // Google's card photo, until the details load
+    if (place?.photoUrl) photos.push({ url: place.photoUrl });
+    if (free(storedPhoto) && googlePhotos.length) photos.push(storedPhoto!);
+    if (wikiPhoto) photos.push(wikiPhoto);
+  } else {
+    if (place?.photoUrl) photos.push({ url: place.photoUrl });
+    else if (storedPhoto && !chosen) photos.push(storedPhoto);
+    if (wikiPhoto) photos.push(wikiPhoto);
+    photos.push(...googlePhotos);
+  }
   const [hero, ...more] = photos;
 
   // The hero already says the type and town.
