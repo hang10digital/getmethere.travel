@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { GoogleDetails } from './google-places';
 import type { LatLng } from './geocode';
+import { wikimediaUrl } from './stored-place-photos';
 
 /**
  * What a place page shows beyond travellers' trips, from free sources first:
@@ -56,7 +57,7 @@ export function wikiInfo(name: string, town?: string): Promise<WikiInfo | null> 
         return {
           title: page.title,
           summary: page.extract?.trim() || undefined,
-          photo: page.thumbnail?.source,
+          photo: wikimediaUrl(page.thumbnail?.source),
           link: `https://en.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`,
           at: c ? { lat: c.lat, lng: c.lon } : undefined,
         };
@@ -161,7 +162,7 @@ async function wikiByTitle(tag: string): Promise<WikiInfo | null> {
     return {
       title: page.title,
       summary: page.extract.trim(),
-      photo: page.thumbnail?.source,
+      photo: wikimediaUrl(page.thumbnail?.source),
       link: `https://en.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`,
     };
   } catch {

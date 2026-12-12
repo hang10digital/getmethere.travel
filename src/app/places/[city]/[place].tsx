@@ -28,7 +28,7 @@ import { hotelStatus } from '@/lib/deals';
 import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
 import { isListedPlace } from '@/lib/travel-place';
-import { deletePlaceRating, loadPlace, rememberPlace, savePlaceInfo, votePlace, type PlaceToRemember } from '@/lib/api';
+import { deletePlaceRating, loadPlace, rememberPlace, savePlaceInfo, savePlacePhoto, votePlace, type PlaceToRemember } from '@/lib/api';
 import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { sightLabel } from '@/lib/thing-kinds';
@@ -36,7 +36,7 @@ import { useCityAreas } from '@/lib/areas';
 import { metresBetween } from '@/lib/geocode';
 import { cleanWebsite } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
-import { stayFits, usePlacePhotoFor } from '@/lib/stored-place-photos';
+import { canUpgrade, goodLeadPhoto, ownArticleFits, stayFits, usePlacePhotoFor, wikimediaUrl } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
 import type { Category, Trip } from '@/lib/types';
 
@@ -129,20 +129,34 @@ export default function PlaceScreen() {
   const rawSite = g?.website ?? info.osm?.website;
   const website = rawSite ? cleanWebsite(rawSite).url : undefined;
 
-  // Photos: one an admin chose first, then travellers' own, then Wikipedia's. No Google photos (paid per
-  // view): with none of these, the hero shows a stock stand-in for its kind, tagged "Stock photo".
+  // Photos: one an admin chose first, then travellers' own, then the lead photo of the place's own
+  // Wikipedia article (it beats a Commons or Flickr photo found earlier, and replaces it in the database),
+  // then whatever else was stored. No Google photos (paid per view): with none of these, the hero shows a
+  // stock stand-in for its kind, tagged "Stock photo".
   const photos: { url: string; credit?: string; link?: string }[] = [];
   const chosen = storedPhoto && isChosenPhoto(storedPhoto.url) ? storedPhoto : null;
+  const townName = town?.split(',')[0].trim();
+  const wikiUrl = wikimediaUrl(wiki?.photo);
   // Hotels: only a Wikipedia photo of the hotel itself, never one of a namesake or the town.
   const wikiPhoto =
-    wiki?.photo && wiki.photo !== storedPhoto?.url && (category !== 'stay' || stayFits(name, town?.split(',')[0], wiki.title))
-      ? { url: wiki.photo, credit: `Wikipedia: ${wiki.title}`, link: wiki.link }
+    wiki && wikiUrl && wikiUrl !== wikimediaUrl(storedPhoto?.url) && goodLeadPhoto({ source: wikiUrl }) && (category !== 'stay' || stayFits(name, townName, wiki.title))
+      ? { url: wikiUrl, credit: `Wikipedia: ${wiki.title}`, link: wiki.link }
       : null;
+  // The place's own article ("Balboa Park (San Diego)"), not one that only shares a word with it.
+  const ownLead = wikiPhoto && ownArticleFits(name, townName, wiki!.title) && (!storedPhoto || canUpgrade(storedPhoto, name, townName)) ? wikiPhoto : null;
   if (chosen) photos.push(chosen);
   if (place?.photoUrl) photos.push({ url: place.photoUrl });
-  else if (storedPhoto && !chosen) photos.push(storedPhoto);
-  if (wikiPhoto) photos.push(wikiPhoto);
+  if (ownLead) photos.push(ownLead);
+  if (!place?.photoUrl && storedPhoto && !chosen) photos.push(storedPhoto);
+  if (wikiPhoto && !ownLead) photos.push(wikiPhoto);
   const [hero, ...more] = photos;
+  // Store the better photo, so cards and the next visitor get it too (signed-in visitors only).
+  const upgradeUrl = ownLead && storedPhoto && toRemember && isListedPlace(toRemember.placeKey, toRemember.name) ? ownLead.url : null;
+  useEffect(() => {
+    if (upgradeUrl && toRemember && ownLead) void savePlacePhoto(toRemember, ownLead, { upgrade: true }).catch(() => undefined);
+    // Once per photo found for the place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [upgradeUrl, toRemember?.placeKey]);
 
   // Everyday stops (a barber, a friend's house) and places an admin hid have no public page; admins still
   // see it, to show it again.
