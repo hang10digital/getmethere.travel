@@ -3,18 +3,19 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { LoungeEditor } from '@/components/admin-edit';
+import { PlacePhotosTool } from '@/components/admin-place-photos';
 import { AdminNav } from '@/components/admin-ui';
 import { Photo } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Chip, Field, Row, Screen } from '@/components/ui';
+import { Button, Chip, Field, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { AIRPORTS, allLoungesWithEdits, type Lounge } from '@/lib/lounges';
 import { contentEdits, useContentVersion } from '@/lib/site-content';
 
 /**
- * Site content admins can change without a code change. Lounges today; place photos are changed from
- * each place's own page. Cards, deals and city picks come next.
+ * Site content admins can change without a code change: place photos (fill in all at once here, or
+ * change one from its place page) and lounges. Cards, deals and city picks come next.
  */
 export default function AdminContent() {
   useContentVersion();
@@ -39,13 +40,7 @@ export default function AdminContent() {
     <Screen>
       <AdminNav title="Content" intro="Change what the site shows. Edits go live for everyone as soon as you save." />
 
-      <Card>
-        <ThemedText type="smallBold">Places</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          To change a hotel, sight or restaurant photo, open its page and use ✎ Edit photo at the top. Admins see an Edit button on
-          lounge and place pages.
-        </ThemedText>
-      </Card>
+      <PlacePhotosTool />
 
       <View style={styles.head}>
         <ThemedText type="subtitle" style={{ fontSize: 22 }}>
