@@ -21,21 +21,16 @@ import { selectThingStats, useStore, type State } from '@/lib/store';
 
 const tripsLine = (n: number) => (n ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : null);
 
-type Sort = 'stayed' | 'rated' | 'cheap' | 'fancy' | 'az';
+type Sort = 'stayed' | 'loved' | 'cheap' | 'fancy' | 'az';
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'stayed', label: 'Most stayed' },
-  { value: 'rated', label: 'Top rated' },
+  { value: 'loved', label: 'Most hearted' },
   { value: 'cheap', label: 'Price: low to high' },
   { value: 'fancy', label: 'Price: high to low' },
   { value: 'az', label: 'A to Z' },
 ];
-const RATINGS = [
-  { value: 4.5, label: '4.5 ★ and up' },
-  { value: 4, label: '4 ★ and up' },
-  { value: 3, label: '3 ★ and up' },
-];
 
-/** Ratings, hearts and trips for many places at once. */
+/** Hearts and trips for many places at once. */
 function useStatsFor(places: Place[]): Record<string, ThingStats | undefined> {
   const keys = places.map((p) => placeHeart(p).key);
   const sig = keys.join('|');
@@ -60,7 +55,6 @@ export default function StaysScreen() {
   const [price, setPrice] = useState<number[]>([]);
   const [brand, setBrand] = useState<string[]>([]);
   const [area, setArea] = useState<string[]>([]);
-  const [rating, setRating] = useState<number[]>([]);
   const [style, setStyle] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>('stayed');
   const [hover, setHover] = useState<string | null>(null);
@@ -80,9 +74,8 @@ export default function StaysScreen() {
   }
 
   const facts = new Map(
-    stays.map((p) => [p.key, { price: priceLevel(p), brand: brandOf(p.title), style: stayStyle(p), area: where[p.key]?.area, rating: stats[p.key]?.ratings ? stats[p.key]?.rating : undefined }]),
+    stays.map((p) => [p.key, { price: priceLevel(p), brand: brandOf(p.title), style: stayStyle(p), area: where[p.key]?.area, hearts: stats[p.key]?.hearts ?? 0 }]),
   );
-  const minRating = rating.length ? Math.min(...rating) : 0;
   const results = stays
     .filter((p) => {
       const f = facts.get(p.key)!;
@@ -91,14 +84,13 @@ export default function StaysScreen() {
         (!price.length || (f.price !== undefined && price.includes(f.price))) &&
         (!brand.length || brand.includes(f.brand)) &&
         (!area.length || (!!f.area && area.includes(f.area))) &&
-        (!minRating || (f.rating ?? 0) >= minRating) &&
         (!style.length || style.includes(f.style))
       );
     })
     .sort((a, b) => {
       const fa = facts.get(a.key)!;
       const fb = facts.get(b.key)!;
-      if (sort === 'rated') return (fb.rating ?? 0) - (fa.rating ?? 0);
+      if (sort === 'loved') return fb.hearts - fa.hearts;
       if (sort === 'cheap') return (fa.price ?? 9) - (fb.price ?? 9);
       if (sort === 'fancy') return (fb.price ?? 0) - (fa.price ?? 0);
       if (sort === 'az') return a.title.localeCompare(b.title);
@@ -109,13 +101,12 @@ export default function StaysScreen() {
   const brands = BRANDS.filter((b) => [...facts.values()].some((f) => f.brand === b.value));
   const styles_ = STAY_STYLES.filter((st) => [...facts.values()].some((f) => f.style === st));
   const prices = PRICE_LEVELS.filter((l) => [...facts.values()].some((f) => f.price === l.value));
-  const filtered = !!(query || price.length || brand.length || area.length || rating.length || style.length);
+  const filtered = !!(query || price.length || brand.length || area.length || style.length);
   const clear = () => {
     setQuery('');
     setPrice([]);
     setBrand([]);
     setArea([]);
-    setRating([]);
     setStyle([]);
   };
 
@@ -123,7 +114,7 @@ export default function StaysScreen() {
     const at = where[p.key]?.at;
     if (!at) return [];
     const f = facts.get(p.key)!;
-    return [{ key: p.key, name: p.title, label: f.price ? priceLabel(f.price) : f.rating ? `★ ${f.rating.toFixed(1)}` : '🏨', at, href: placeHref(p) }];
+    return [{ key: p.key, name: p.title, label: f.price ? priceLabel(f.price) : '🏨', at, href: placeHref(p) }];
   });
   // With no traveller hotels yet, open on live prices.
   const view = stays.length ? tab : 'live';
@@ -148,7 +139,7 @@ export default function StaysScreen() {
           const meta = [
             f.area,
             f.brand !== 'independent' ? BRANDS.find((b) => b.value === f.brand)?.label : null,
-            f.rating ? `★ ${f.rating.toFixed(1)} (${stats[p.key]?.ratings})` : null,
+            f.hearts ? `♥ ${f.hearts}` : null,
             tripsLine(Math.max(p.trips.length, stats[p.key]?.trips ?? 0)),
             p.pick && p.pick !== 'Our pick' && !p.trips.length ? p.pick : null,
           ]
@@ -222,7 +213,6 @@ export default function StaysScreen() {
           <MultiSelect label="Style" values={style} options={styles_.map((st) => ({ value: st, label: st }))} onChange={setStyle} />
           <MultiSelect label="Neighbourhood" values={area} options={areas.map((a) => ({ value: a, label: a }))} onChange={setArea} />
           <MultiSelect label="Brand" values={brand} options={brands} onChange={setBrand} />
-          <MultiSelect label="Rating" values={rating} options={RATINGS} onChange={setRating} />
         </FilterBar>
       </View>
 
