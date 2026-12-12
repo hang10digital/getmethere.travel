@@ -6,7 +6,7 @@ import { AdminEditButton, LoungeEditor } from '@/components/admin-edit';
 
 import { HeartButton, useThingStats } from '@/components/heart-button';
 import { LoungePhoto, useLoungePhoto } from '@/components/lounge-card';
-import { CommentRow, commentsOf, VoteBox, voteLine, VoteSummary } from '@/components/reviews';
+import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Chip, Row, Screen } from '@/components/ui';
@@ -62,6 +62,8 @@ export default function LoungeScreen() {
   const details = loungeDetails(lounge);
   const mine = user ? reviews.find((r) => r.userId === user.id) : undefined;
   const comments = commentsOf(reviews);
+  const save = (vote: 1 | -1 | null, note: string) => voteLounge(lounge.id, vote, note);
+  const remove = () => deleteLoungeRating(lounge.id);
   const others = loungesAt(lounge.airport).filter((l) => l.id !== lounge.id);
 
   return (
@@ -97,13 +99,15 @@ export default function LoungeScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           {[
             lounge.terminal,
-            voteLine(reviews) ?? '',
             stats?.hearts ? `♥ ${stats.hearts}` : '',
             stats?.trips ? `In ${stats.trips} ${stats.trips === 1 ? 'trip' : 'trips'}` : '',
           ]
             .filter(Boolean)
             .join('  ·  ')}
         </ThemedText>
+        <View style={{ marginTop: Spacing.two }}>
+          <VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} />
+        </View>
       </View>
 
       <SaveToTrip
@@ -188,26 +192,8 @@ export default function LoungeScreen() {
         </InfoRow>
       </Section>
 
-      <Section title="Would travellers recommend it?">
-        <VoteSummary votes={reviews} what="lounge" />
-        {user ? (
-          <VoteBox
-            key={`${mine?.vote ?? ''}${mine?.note ?? ''}`}
-            mine={mine}
-            what="lounge"
-            onSave={(vote, note) => voteLounge(lounge.id, vote, note)}
-            onRemove={() => deleteLoungeRating(lounge.id)}
-          />
-        ) : (
-          <Link href="/sign-in">
-            <ThemedText type="small" style={{ color: Accent }}>
-              Sign in to vote and comment →
-            </ThemedText>
-          </Link>
-        )}
-        {comments.map((c) => (
-          <CommentRow key={c.userId} item={c} />
-        ))}
+      <Section title={comments.length ? `Comments (${comments.length})` : 'Comments'}>
+        <Comments votes={reviews} mine={mine} signedIn={!!user} what="lounge" onSave={save} onRemove={remove} />
       </Section>
 
       {others.length > 0 && (

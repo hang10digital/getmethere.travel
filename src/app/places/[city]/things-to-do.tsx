@@ -18,7 +18,7 @@ import { placeTickets, ticketRank } from '@/lib/place-booking';
 import { KIND_LABEL, moreTickets } from '@/lib/ticket-catalog';
 import { useTheme } from '@/hooks/use-theme';
 import { loadThingCosts, requestThingStats } from '@/lib/api';
-import { thingId, type ThingStats } from '@/lib/hearts';
+import { byVotes, thingId, type ThingStats } from '@/lib/hearts';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { selectThingStats, useStore } from '@/lib/store';
 import {
@@ -41,9 +41,10 @@ const TIMES: { value: TimeOfDay; label: string }[] = [
   { value: 'afternoon', label: 'Afternoon' },
   { value: 'evening', label: 'Evening' },
 ];
-type Sort = PlaceSort | 'picked' | 'hearts' | 'cheap';
+type Sort = PlaceSort | 'picked' | 'top' | 'hearts' | 'cheap';
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'picked', label: 'Recommended' },
+  { value: 'top', label: 'Top rated' },
   { value: 'added', label: 'In most trips' },
   { value: 'hearts', label: 'Most hearted' },
   { value: 'cheap', label: 'Cheapest first' },
@@ -487,7 +488,7 @@ function usePlaceFacts(places: Place[], cityKey: string, cityName: string, areas
     places.forEach((p, i) => {
       const k = keys[i];
       const st = stats[thingId('place', k)];
-      const f = placeFacts(p, { cityKey, cityName, owner: (id) => byId.get(id) ?? null, known: costs[k], hearts: st?.hearts, trips: st?.trips, ticketed: !!ticketsOf(p) });
+      const f = placeFacts(p, { cityKey, cityName, owner: (id) => byId.get(id) ?? null, known: costs[k], hearts: st?.hearts, trips: st?.trips, ups: st?.ups, downs: st?.downs, ticketed: !!ticketsOf(p) });
       out.set(p.key, { ...f, area: areaOf.get(p.key) ?? f.area });
     });
     return out;
@@ -511,6 +512,7 @@ function sorter(sort: Sort, facts: Map<string, Facts>) {
   // Recommended: things with real tickets first, then the most added (buildCities' order).
   if (sort === 'picked') return (a: Place, b: Place) => ticketRank(ticketsOf(b)) - ticketRank(ticketsOf(a));
   const f = (p: Place) => facts.get(p.key)!;
+  if (sort === 'top') return (a: Place, b: Place) => byVotes(f(a), f(b)) || f(b).trips - f(a).trips;
   if (sort === 'added') return (a: Place, b: Place) => f(b).trips - f(a).trips;
   if (sort === 'hearts') return (a: Place, b: Place) => f(b).hearts - f(a).hearts || f(b).trips - f(a).trips;
   if (sort === 'cheap') return (a: Place, b: Place) => (f(a).cost?.band ?? 9) - (f(b).cost?.band ?? 9);
