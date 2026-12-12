@@ -17,7 +17,9 @@ const TIMES: { value: TimeOfDay; label: string }[] = [
   { value: 'afternoon', label: 'Afternoon' },
   { value: 'evening', label: 'Evening' },
 ];
-const SORTS: { value: PlaceSort; label: string }[] = [
+type Sort = PlaceSort | 'picked';
+const SORTS: { value: Sort; label: string }[] = [
+  { value: 'picked', label: 'Recommended' },
   { value: 'added', label: 'Most added' },
   { value: 'time', label: 'Time of day' },
   { value: 'az', label: 'A to Z' },
@@ -32,7 +34,7 @@ export default function ThingsToDoScreen() {
   const [interest, setInterest] = useState<string[]>(params.interest ? [params.interest] : []);
   const [time, setTime] = useState<TimeOfDay[]>([]);
   const [extras, setExtras] = useState<string[]>([]);
-  const [sort, setSort] = useState<PlaceSort>('added');
+  const [sort, setSort] = useState<Sort>('picked');
 
   const subtypes = INTERESTS.filter((i) => interest.includes(i.label)).flatMap((i) => i.subtypes);
   const all = city?.places ?? [];
@@ -124,7 +126,9 @@ export default function ThingsToDoScreen() {
   );
 }
 
-function sorter(sort: PlaceSort) {
+function sorter(sort: Sort) {
+  // Recommended: things you can book tickets for first, then the most added (the order buildCities gives).
+  if (sort === 'picked') return (a: Place, b: Place) => Number(hasTickets(b.subtype)) - Number(hasTickets(a.subtype));
   if (sort === 'az') return (a: Place, b: Place) => a.title.localeCompare(b.title);
   if (sort === 'time') return (a: Place, b: Place) => (TIME_ORDER[a.timeOfDay ?? ''] ?? 4) - (TIME_ORDER[b.timeOfDay ?? ''] ?? 4) || (a.usualTime ?? '').localeCompare(b.usualTime ?? '');
   return () => 0; // buildCities already ranks by how many trips include them
