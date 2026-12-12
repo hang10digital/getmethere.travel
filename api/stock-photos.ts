@@ -30,7 +30,7 @@ async function unsplash(q: string): Promise<StockPhoto[]> {
   return results.map((p) => ({
     // raw + size parameters, keeping Unsplash's own parameters (ixid) as its guidelines ask.
     url: `${p.urls.raw}&w=1600&q=80&fm=jpg&fit=crop&ar=16:9`,
-    credit: `Photo by ${p.user.name} on Unsplash`,
+    credit: `${p.user.name} on Unsplash`,
     link: `${p.links.html}?${UTM}`,
     source: 'unsplash' as const,
   }));
@@ -43,7 +43,7 @@ async function pexels(q: string): Promise<StockPhoto[]> {
   if (!res.ok) return [];
   type Photo = { url: string; photographer: string; src: { landscape: string; large2x: string } };
   const { photos = [] } = (await res.json()) as { photos?: Photo[] };
-  return photos.map((p) => ({ url: p.src.large2x, credit: `Photo by ${p.photographer} on Pexels`, link: p.url, source: 'pexels' as const }));
+  return photos.map((p) => ({ url: p.src.large2x, credit: `${p.photographer} on Pexels`, link: p.url, source: 'pexels' as const }));
 }
 
 export async function GET(request: Request): Promise<Response> {

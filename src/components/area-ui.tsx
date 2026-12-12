@@ -44,7 +44,7 @@ export function AreaPhoto({ area, cityName, height, credit }: { area: CityArea; 
       {photo}
       <Pressable onPress={() => shown.link && Linking.openURL(shown.link)} disabled={!shown.link} accessibilityRole="link">
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-          {shown.credit}
+          Photo: {shown.credit}
         </ThemedText>
       </Pressable>
     </View>
