@@ -13,7 +13,7 @@ import { TripCard, TripGrid } from '@/components/trip-card';
 import { Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { audioToursUrl, cityStaysUrl, ticketsUrl } from '@/lib/affiliate';
+import { audioToursUrl, cityStaysUrl, hasTickets, ticketsUrl } from '@/lib/affiliate';
 import { eventsFor, MONTHS_SHORT, type CityEvent } from '@/lib/city-events';
 import { citySlug, INTERESTS, nightsRange, topMonths } from '@/lib/discover';
 import { MONTH_ORDER } from '@/lib/explore';
@@ -76,7 +76,7 @@ export default function CityScreen() {
       {things > 0 && (
         <CitySection
           title={`Things to do in ${city.name}`}
-          note="Ranked by how many trips include them."
+          note="Ones you can book tickets for first, then by how many trips include them."
           more={things > PREVIEW ? { href: thingsHref(city), label: `View all ${things}` } : { href: thingsHref(city), label: 'Filter' }}>
           <FilterRow>
             {INTERESTS.filter((i) => city.places.some((p) => i.subtypes.includes(p.subtype))).map((i) => (
@@ -88,7 +88,7 @@ export default function CityScreen() {
             ))}
           </FilterRow>
           <CardGrid>
-            {city.places.slice(0, PREVIEW).map((p) => (
+            {[...city.places].sort((a, b) => Number(hasTickets(b.subtype)) - Number(hasTickets(a.subtype))).slice(0, PREVIEW).map((p) => (
               <PlaceCard key={p.key} place={p} />
             ))}
           </CardGrid>

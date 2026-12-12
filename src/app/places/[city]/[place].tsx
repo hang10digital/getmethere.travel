@@ -1,9 +1,9 @@
 import { Image } from 'expo-image';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { BookLinks } from '@/components/book-links';
+import { DateField } from '@/components/date-field';
 import { AdminEditButton, isChosenPhoto, PlacePhotoEditor } from '@/components/admin-edit';
 import { staysHref, useCanonicalCity } from '@/components/city-ui';
 import { cityHref, Photo } from '@/components/place-card';
@@ -18,14 +18,17 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useCities } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { hasTickets, hotelSearchUrl, ticketsUrl } from '@/lib/affiliate';
+import { hasTickets, hotelSearchUrl, openPartner, ticketsUrl } from '@/lib/affiliate';
+import { hotelStatus } from '@/lib/deals';
+import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
+import { hotelProgramOf } from '@/lib/wallet';
 import { deletePlaceRating, loadPlace, ratePlace, rememberPlace, type PlaceToRemember } from '@/lib/api';
 import { cityKeyFromParam, cityKeyOf, placeFromTrips, placeKeyOf, timeLabel, type Place, type Tip } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { ratingSummary } from '@/lib/lounges';
-import { usePlaceInfo } from '@/lib/place-info';
+import { usePlaceInfo, type PlaceInfo } from '@/lib/place-info';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
-import { selectCurrentUser, selectPlaceReviews, selectPlaceRow, selectPublicTrips, selectUser, useStore, type State } from '@/lib/store';
+import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectPublicTrips, selectUser, useStore, type State } from '@/lib/store';
 import type { Category } from '@/lib/types';
 
 const selectAllItems = (s: State) => s.items;
@@ -84,6 +87,7 @@ export default function PlaceScreen() {
   const storedPhoto = usePlacePhotoFor(name && category ? { title: name, location: town, category, subtype } : null);
   const info = usePlaceInfo(row === undefined && rowLoad.loading ? '' : name, town, known, saveId);
   const [editingPhoto, setEditingPhoto] = useState(false);
+  const wide = useWindowDimensions().width >= 900;
 
   if (!name) {
     return (
@@ -122,7 +126,6 @@ export default function PlaceScreen() {
   const [hero, ...more] = photos;
 
   // The hero already says the type and town.
-  const facts = [place?.dayTrip && city ? `Day trip from ${city.name}` : '', timeLabel(place?.timeOfDay), g?.priceLevel].filter(Boolean);
   const mapsLink = g?.mapsLink ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, town].filter(Boolean).join(', '))}`;
 
   return (
@@ -186,57 +189,51 @@ export default function PlaceScreen() {
         </ScrollView>
       ) : null}
 
-      <View style={styles.bar}>
-        <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
-          {facts.join(' · ')}
-        </ThemedText>
-        {category ? (
-          <SaveToTrip
-            place={{ title: name, category, subtype, location: town ?? '', photoUrl: place?.photoUrl }}
-            tip={place?.tips[0]?.text}
-            newTripTitle={town ? `${town} trip` : undefined}
+      <View style={wide ? styles.cols : styles.stack}>
+        <View style={wide ? styles.side : undefined}>
+          <BookingCard
+            name={name}
+            town={town}
+            category={category}
+            subtype={subtype}
+            compare={category === 'stay' && city ? { href: staysHref(city), label: `Compare hotels in ${city.name}` } : undefined}
+            add={
+              category ? (
+                <SaveToTrip
+                  place={{ title: name, category, subtype, location: town ?? '', photoUrl: place?.photoUrl }}
+                  tip={place?.tips[0]?.text}
+                  newTripTitle={town ? `${town} trip` : undefined}
+                />
+              ) : null
+            }
           />
-        ) : null}
-      </View>
+        </View>
+        <View style={styles.main}>
+          <Section title="About">
+            {info.wiki?.summary ? (
+              <>
+                <ThemedText>{info.wiki.summary}</ThemedText>
+                <Pressable onPress={() => Linking.openURL(info.wiki!.link)} hitSlop={6}>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    From Wikipedia →
+                  </ThemedText>
+                </Pressable>
+              </>
+            ) : (
+              <ThemedText>{glance({ name, town, category, subtype, typeLabel, osm: info.osm, trips: n, hearts, summary, dayTrip: place?.dayTrip ? city?.name : undefined, time: timeLabel(place?.timeOfDay) })}</ThemedText>
+            )}
+          </Section>
 
-      <BookLinks
-        source="place"
-        style={{ marginTop: -Spacing.two }}
-        links={
-          category === 'stay'
-            ? [{ label: 'See prices', url: hotelSearchUrl(name, town) }]
-            : category === 'activity' && hasTickets(subtype)
-              ? [{ label: 'Tickets', url: ticketsUrl([name, town].filter(Boolean).join(' ')) }]
-              : []
-        }
-      />
-      {category === 'stay' && city ? (
-        <Link href={staysHref(city)} style={{ marginTop: -Spacing.two }}>
-          <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
-            Compare hotels in {city.name} →
-          </ThemedText>
-        </Link>
-      ) : null}
+          <PlaceFacts g={g} osm={info.osm} category={category} name={name} subtype={subtype} />
 
-      {info.wiki?.summary ? (
-        <Section title="About">
-          <ThemedText>{info.wiki.summary}</ThemedText>
-          <Pressable onPress={() => Linking.openURL(info.wiki!.link)} hitSlop={6}>
-            <ThemedText type="small" themeColor="textSecondary">
-              From Wikipedia →
+          <PlaceMap googleId={info.googleId} at={info.at} name={name} />
+          <Pressable onPress={() => Linking.openURL(mapsLink)} hitSlop={8} style={{ marginTop: -Spacing.two }}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              📍 Open in Google Maps
             </ThemedText>
           </Pressable>
-        </Section>
-      ) : null}
-
-      {g ? <GoogleFacts g={g} /> : null}
-
-      <PlaceMap googleId={info.googleId} at={info.at} name={name} />
-      <Pressable onPress={() => Linking.openURL(mapsLink)} hitSlop={8} style={{ marginTop: -Spacing.two }}>
-        <ThemedText type="smallBold" style={{ color: Accent }}>
-          📍 Open in Google Maps
-        </ThemedText>
-      </Pressable>
+        </View>
+      </View>
 
       <Section title="Traveller ratings">
         {user && toRemember ? (
@@ -284,15 +281,78 @@ export default function PlaceScreen() {
   );
 }
 
-/** Hours, address, phone and website from Google, with the attribution Google asks for. */
-function GoogleFacts({ g }: { g: NonNullable<ReturnType<typeof usePlaceInfo>['google']> }) {
+type Osm = PlaceInfo['osm'];
+const ACTIVITY_NOUN: Record<string, string> = {
+  museum: 'museum',
+  tour: 'sight',
+  food: 'place to eat and drink',
+  beach: 'beach',
+  hike: 'walk',
+  nightlife: 'night spot',
+};
+type Google = PlaceInfo['google'];
+
+/**
+ * A few plain sentences when Wikipedia has nothing: only what we know for sure (its kind, stars,
+ * neighbourhood, chain, and what travellers did with it). Never made up.
+ */
+function glance(o: {
+  name: string;
+  town?: string;
+  category?: Category;
+  subtype: string;
+  typeLabel: string;
+  osm: Osm;
+  trips: number;
+  hearts: number;
+  summary: ReturnType<typeof ratingSummary>;
+  dayTrip?: string;
+  time?: string;
+}): string {
+  const out: string[] = [];
+  const where = [o.osm?.area, o.town].filter((x, i, all) => x && all.indexOf(x) === i).join(', ');
+  if (o.category === 'stay') {
+    const style = stayStyle({ title: o.name, subtype: o.subtype });
+    const kind = `${o.osm?.stars ? `${o.osm.stars}-star ` : ''}${style === 'Other' ? o.typeLabel.toLowerCase() : style === 'Luxury' ? 'luxury hotel' : style === 'Hotel' ? 'hotel' : style.toLowerCase()}`;
+    const chain = hotelProgramOf(o.name);
+    out.push(`${o.name} is ${/^[aeiou8]/i.test(kind) ? 'an' : 'a'} ${kind}${where ? ` in ${where}` : ''}${chain ? `, part of ${chain.name}` : ''}.`);
+    if (o.osm?.rooms) out.push(`It has ${o.osm.rooms} rooms.`);
+  } else {
+    const kind = ACTIVITY_NOUN[o.subtype] ?? 'place to visit';
+    out.push(`${o.name} is ${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind}${where ? ` in ${where}` : ''}${o.dayTrip ? `, done as a day trip from ${o.dayTrip}` : ''}.`);
+    if (o.time) out.push(`Travellers ${o.time === 'Full day' ? 'give it a full day' : `usually go ${o.time.replace(/^Usually /, 'in ').replace(/^in an? /, 'in the ')}`}.`);
+  }
+  if (o.trips) out.push(`It's in ${o.trips} ${o.trips === 1 ? 'trip' : 'trips'} on getmethere${o.hearts ? ` and ${o.hearts} ${o.hearts === 1 ? 'traveller has' : 'travellers have'} hearted it` : ''}.`);
+  else out.push('No one has added it to a trip yet. Be the first.');
+  if (o.summary) out.push(`Travellers rate it ${o.summary.average.toFixed(1)} out of 5.`);
+  return out.join(' ');
+}
+
+/** The facts box: address, neighbourhood, stars, chain, price guide, website, phone, hours. */
+function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; category?: Category; name: string; subtype: string }) {
   const theme = useTheme();
+  const wallet = useStore(selectMyWallet);
   const rows: [string, string, string?][] = [];
-  if (g.address) rows.push(['Address', g.address, g.mapsLink]);
-  if (g.phone) rows.push(['Phone', g.phone, `tel:${g.phone.replace(/\s/g, '')}`]);
-  if (g.website) rows.push(['Website', g.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), g.website]);
-  if (g.rating) rows.push(['On Google', `★ ${g.rating.toFixed(1)}${g.ratingCount ? ` (${g.ratingCount.toLocaleString()})` : ''}`, g.mapsLink]);
-  if (!rows.length && !g.hours?.length) return null;
+  const address = g?.address ?? osm?.address;
+  if (address) rows.push(['Address', address, g?.mapsLink ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address}`)}`]);
+  if (osm?.area && !address?.includes(osm.area)) rows.push(['Area', osm.area]);
+  if (category === 'stay') {
+    if (osm?.stars) rows.push(['Class', `${'★'.repeat(osm.stars)} ${osm.stars}-star`]);
+    const chain = hotelStatus(wallet, name);
+    if (chain) rows.push(['Loyalty', chain.status ? `${chain.program.name}: your ${chain.status === 'member' ? 'membership' : `${chain.status} status`} earns points here` : `Earns ${chain.program.name} points`]);
+    const level = priceLevel({ title: name, subtype });
+    if (level) rows.push(['Price guide', `${priceLabel(level)} · ${PRICE_LEVELS[level - 1].hint.toLowerCase()} (rough guide)`]);
+    if (osm?.rooms) rows.push(['Rooms', String(osm.rooms)]);
+  }
+  const amenities = [osm?.wifi ? 'Wi-Fi' : '', osm?.wheelchair ? 'Wheelchair access' : ''].filter(Boolean).join(' · ');
+  if (amenities) rows.push(['Has', amenities]);
+  const phone = g?.phone ?? osm?.phone;
+  if (phone) rows.push(['Phone', phone, `tel:${phone.replace(/\s/g, '')}`]);
+  const site = g?.website ?? osm?.website;
+  if (site) rows.push(['Website', site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), site]);
+  if (g?.rating) rows.push(['On Google', `★ ${g.rating.toFixed(1)}${g.ratingCount ? ` (${g.ratingCount.toLocaleString()})` : ''}`, g.mapsLink]);
+  if (!g?.hours?.length && osm?.hours && category !== 'stay') rows.push(['Hours', osm.hours.replace(/;\s*/g, ' · ')]);
+  if (!rows.length && !g?.hours?.length) return null;
   return (
     <View style={[styles.facts, { backgroundColor: theme.backgroundElement }]}>
       {rows.map(([label, value, link]) => (
@@ -313,7 +373,7 @@ function GoogleFacts({ g }: { g: NonNullable<ReturnType<typeof usePlaceInfo>['go
           )}
         </View>
       ))}
-      {g.hours?.length ? (
+      {g?.hours?.length ? (
         <View style={styles.factRow}>
           <ThemedText type="small" themeColor="textSecondary" style={styles.factLabel}>
             Hours
@@ -333,8 +393,78 @@ function GoogleFacts({ g }: { g: NonNullable<ReturnType<typeof usePlaceInfo>['go
         </View>
       ) : null}
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
-        Details from Google Maps
+        {g ? 'Details from Google Maps' : 'Details from OpenStreetMap contributors'}
       </ThemedText>
+    </View>
+  );
+}
+
+/**
+ * The booking box: for a hotel, optional dates and a clear See prices button (Stay22 compares the big
+ * booking sites); for a sight with tickets, Get tickets. Always Add to trip. Honest about the commission.
+ */
+function BookingCard({
+  name,
+  town,
+  category,
+  subtype,
+  compare,
+  add,
+}: {
+  name: string;
+  town?: string;
+  category?: Category;
+  subtype: string;
+  compare?: { href: Href; label: string };
+  add: React.ReactNode;
+}) {
+  const theme = useTheme();
+  const [checkIn, setCheckIn] = useState('');
+  const [checkOut, setCheckOut] = useState('');
+  const stay = category === 'stay';
+  const tickets = category === 'activity' && hasTickets(subtype);
+  const book = stay
+    ? { title: 'Prices and availability', button: 'See prices', url: hotelSearchUrl(name, town, checkIn || undefined, checkOut || undefined), note: 'Compares Booking.com, Expedia, Hotels.com and more.' }
+    : tickets
+      ? { title: 'Tickets', button: 'Get tickets', url: ticketsUrl([name, town].filter(Boolean).join(' ')), note: 'Skip-the-line and timed entry where available.' }
+      : null;
+  return (
+    <View style={[styles.book, { borderColor: theme.backgroundSelected }]}>
+      {book ? (
+        <>
+          <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+            {book.title}
+          </ThemedText>
+          {stay ? (
+            <View style={styles.dates}>
+              <DateField label="Check in" value={checkIn} onChange={setCheckIn} />
+              <DateField label="Check out" value={checkOut} onChange={setCheckOut} />
+            </View>
+          ) : null}
+          <Pressable
+            onPress={() => openPartner(book.url, 'place')}
+            accessibilityRole="link"
+            style={({ pressed }) => [styles.bookButton, pressed && { opacity: 0.85 }]}>
+            <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 16 }}>
+              {book.button} ↗
+            </ThemedText>
+          </Pressable>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            {book.note} We may earn a small commission, at no cost to you.
+          </ThemedText>
+          <View style={[styles.rule, { backgroundColor: theme.backgroundSelected }]} />
+        </>
+      ) : null}
+      <View style={styles.bookRow}>
+        {add}
+        {compare ? (
+          <Link href={compare.href}>
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              {compare.label} →
+            </ThemedText>
+          </Link>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -384,7 +514,15 @@ const styles = StyleSheet.create({
   heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800' },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
   thumb: { width: 220, height: 150, borderRadius: 14 },
-  bar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.three },
+  cols: { flexDirection: 'row-reverse', gap: Spacing.five, alignItems: 'flex-start' },
+  stack: { gap: Spacing.four },
+  main: { flex: 1, minWidth: 0, gap: Spacing.four },
+  side: { width: 340, position: 'sticky' as 'relative', top: Spacing.three } as object,
+  book: { borderWidth: 1, borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
+  dates: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  bookButton: { backgroundColor: Accent, borderRadius: 999, paddingVertical: Spacing.three, alignItems: 'center' },
+  rule: { height: 1 },
+  bookRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   sectionTitle: { fontSize: 24, lineHeight: 30 },
   facts: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
   factRow: { flexDirection: 'row', gap: Spacing.three },

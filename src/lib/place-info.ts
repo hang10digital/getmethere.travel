@@ -62,18 +62,68 @@ export function wikiInfo(name: string, town?: string): Promise<WikiInfo | null> 
   return job;
 }
 
-const osmCache = new Map<string, Promise<LatLng | null>>();
+/** What OpenStreetMap knows about a place: where it is, its street address, and tags people added. */
+export type OsmInfo = {
+  at: LatLng;
+  /** "117 Macquarie Street, Sydney NSW 2000" */
+  address?: string;
+  /** The neighbourhood: "The Rocks", "Shinjuku". */
+  area?: string;
+  website?: string;
+  phone?: string;
+  /** Hotel star rating, 1 to 5. */
+  stars?: number;
+  rooms?: number;
+  /** Opening hours as OpenStreetMap writes them: "Mo-Su 09:00-17:00". */
+  hours?: string;
+  /** "en:InterContinental Sydney": the exact Wikipedia article, when someone linked it. */
+  wikipedia?: string;
+  wifi?: boolean;
+  wheelchair?: boolean;
+};
 
-/** Coordinates from OpenStreetMap's search ("Hotel del Coronado, Coronado"). */
-export function osmLocate(query: string): Promise<LatLng | null> {
+type Address = Record<string, string | undefined>;
+function formatAddress(a: Address | undefined): string | undefined {
+  if (!a) return undefined;
+  const street = [a.house_number, a.road ?? a.pedestrian ?? a.footway].filter(Boolean).join(' ');
+  const town = a.city ?? a.town ?? a.village ?? a.municipality;
+  const local = [town, a.postcode].filter(Boolean).join(' ');
+  const out = [street, a.suburb && a.suburb !== town ? a.suburb : undefined, local].filter(Boolean).join(', ');
+  return out || undefined;
+}
+
+const osmCache = new Map<string, Promise<OsmInfo | null>>();
+
+/** OpenStreetMap's search ("Hotel del Coronado, Coronado"): coordinates, address and tags. Free, no key. */
+export function osmDetails(query: string): Promise<OsmInfo | null> {
   let job = osmCache.get(query);
   if (!job) {
     job = (async () => {
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`);
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&extratags=1&q=${encodeURIComponent(query)}`,
+        );
         if (!res.ok) return null;
-        const hit = ((await res.json()) as { lat: string; lon: string }[])[0];
-        return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
+        type Hit = { lat: string; lon: string; address?: Address; extratags?: Record<string, string> };
+        const hit = ((await res.json()) as Hit[])[0];
+        if (!hit) return null;
+        const t = hit.extratags ?? {};
+        const a = hit.address;
+        const stars = Number(t.stars);
+        const rooms = Number(t.rooms);
+        return {
+          at: { lat: Number(hit.lat), lng: Number(hit.lon) },
+          address: formatAddress(a),
+          area: a?.suburb ?? a?.quarter ?? a?.neighbourhood ?? a?.city_district,
+          website: t.website ?? t['contact:website'],
+          phone: t.phone ?? t['contact:phone'],
+          stars: stars >= 1 && stars <= 5 ? stars : undefined,
+          rooms: rooms > 0 ? rooms : undefined,
+          hours: t.opening_hours,
+          wikipedia: t.wikipedia,
+          wifi: t.internet_access ? t.internet_access !== 'no' : undefined,
+          wheelchair: t.wheelchair ? t.wheelchair === 'yes' : undefined,
+        };
       } catch {
         return null;
       }
@@ -83,6 +133,35 @@ export function osmLocate(query: string): Promise<LatLng | null> {
   return job;
 }
 
+/** Coordinates from OpenStreetMap's search. */
+export const osmLocate = (query: string) => osmDetails(query).then((d) => d?.at ?? null);
+
+/** A Wikipedia article by its exact title ("en:InterContinental Sydney"), from an OpenStreetMap link. */
+async function wikiByTitle(tag: string): Promise<WikiInfo | null> {
+  const [lang, ...rest] = tag.includes(':') ? tag.split(':') : ['en', tag];
+  const title = rest.join(':');
+  if (lang !== 'en' || !title) return null;
+  try {
+    const url =
+      'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1' +
+      `&titles=${encodeURIComponent(title)}&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=4&piprop=thumbnail&pithumbsize=1600`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    type Page = { title: string; extract?: string; thumbnail?: { source: string }; missing?: string };
+    const data = (await res.json()) as { query?: { pages?: Record<string, Page> } };
+    const page = data.query?.pages ? Object.values(data.query.pages)[0] : undefined;
+    if (!page || page.missing !== undefined || !page.extract) return null;
+    return {
+      title: page.title,
+      summary: page.extract.trim(),
+      photo: page.thumbnail?.source,
+      link: `https://en.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export type PlaceInfo = {
   wiki: WikiInfo | null;
   google: GoogleDetails | null;
@@ -90,6 +169,8 @@ export type PlaceInfo = {
   googleId: string | null;
   /** Where to pin it on the free map (only from free sources: Google's coordinates can't go on other maps). */
   at: LatLng | null;
+  /** Address, neighbourhood, stars, website and more from OpenStreetMap. */
+  osm: OsmInfo | null;
   loading: boolean;
 };
 
@@ -99,7 +180,7 @@ export type PlaceInfo = {
  */
 export function usePlaceInfo(name: string, town: string | undefined, knownGoogleId: string | null, onGoogleId?: (id: string) => void): PlaceInfo {
   const key = `${name}|${town ?? ''}|${knownGoogleId ?? ''}`;
-  const blank: PlaceInfo = { wiki: null, google: null, googleId: knownGoogleId, at: null, loading: true };
+  const blank: PlaceInfo = { wiki: null, google: null, googleId: knownGoogleId, at: null, osm: null, loading: true };
   const [state, setState] = useState<{ key: string; info: PlaceInfo }>({ key, info: blank });
   useEffect(() => {
     if (!name) return;
@@ -118,9 +199,18 @@ export function usePlaceInfo(name: string, town: string | undefined, knownGoogle
         set({ googleId: id });
         set({ google: await placeDetails(id) });
       })();
-      const wiki = await wikiJob;
-      const at = wiki?.at ?? (await osmLocate([name, town].filter(Boolean).join(', ')));
-      set({ at });
+      const osmJob = osmDetails(town && !name.toLowerCase().includes(town.toLowerCase()) ? `${name}, ${town}` : name).then((osm) => {
+        set({ osm });
+        return osm;
+      });
+      let wiki = await wikiJob;
+      const osm = await osmJob;
+      // OpenStreetMap often links the exact article, which beats a search when the search found none.
+      if (!wiki?.summary && osm?.wikipedia) {
+        const exact = await wikiByTitle(osm.wikipedia);
+        if (exact) set({ wiki: (wiki = { ...exact, photo: exact.photo ?? wiki?.photo, at: wiki?.at }) });
+      }
+      set({ at: wiki?.at ?? osm?.at ?? null });
       await googleJob;
       set({ loading: false });
     })();
