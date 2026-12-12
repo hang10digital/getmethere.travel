@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -10,9 +10,11 @@ import { citySlug, slug } from '@/lib/discover';
 import { contentEdits, resetContent, saveContent } from '@/lib/site-content';
 
 import { EditSheet, PhotoField } from './admin-edit';
-import { Photo, PlacePhoto } from './place-card';
+import { Photo } from './place-card';
 import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Field, Row } from './ui';
+import { usePlacePhotoFor } from '@/lib/stored-place-photos';
+import { useStockPhoto } from '@/lib/stock-photos';
 
 export const areaHref = (a: Pick<CityArea, 'cityKey' | 'key'>) => `/places/${citySlug(a.cityKey)}/areas/${a.key}` as const;
 export const areasHref = (cityKey: string) => `/places/${citySlug(cityKey)}/areas` as const;
@@ -20,10 +22,33 @@ export const areasHref = (cityKey: string) => `/places/${citySlug(cityKey)}/area
 /** The name to look a photo up by: "Downtown & Gaslamp" is better found as "Gaslamp Quarter". */
 const photoName = (a: CityArea) => (a.name.includes('&') ? (a.aliases[0] ?? a.name.split('&')[0].trim()) : a.name);
 
-/** An area's photo: an admin's, else one found for its name in the city. */
-export function AreaPhoto({ area, cityName, height }: { area: CityArea; cityName: string; height: number }) {
-  if (area.photoUrl) return <Photo id={area.key} url={area.photoUrl} icon="🏘️" height={height} />;
-  return <PlacePhoto place={{ title: photoName(area), location: cityName, category: 'activity', subtype: 'tour' }} id={area.key} height={height} />;
+/**
+ * An area's photo: an admin's, else a free one found for its name in the city (Wikipedia, Commons,
+ * Flickr), else a stock photo of the neighbourhood (Unsplash, Pexels). All stored or free to show.
+ */
+export function AreaPhoto({ area, cityName, height, credit }: { area: CityArea; cityName: string; height: number; credit?: boolean }) {
+  const found = usePlacePhotoFor(area.photoUrl ? null : { title: photoName(area), location: cityName, category: 'activity', subtype: 'tour' });
+  const [settled, setSettled] = useState(false);
+  // Give the free search a moment before asking for a stock photo, so a found photo isn't swapped in late.
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
+  const stock = useStockPhoto(`${photoName(area)} ${cityName}`, !!area.photoUrl || !!found || !settled);
+  const photo = <Photo id={area.key} url={area.photoUrl ?? found?.url ?? stock?.url} icon="🏘️" height={height} />;
+  const shown = area.photoUrl ? null : (found ?? stock);
+  if (!credit || !shown?.credit) return photo;
+  // The area's own page credits the photographer (Unsplash and Pexels ask for it, as do free licences).
+  return (
+    <View style={{ gap: 4 }}>
+      {photo}
+      <Pressable onPress={() => shown.link && Linking.openURL(shown.link)} disabled={!shown.link} accessibilityRole="link">
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+          {shown.credit}
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
 }
 
 /** Quiet tag chips: "Beach · Nightlife · Lively". */
