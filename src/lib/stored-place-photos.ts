@@ -11,8 +11,9 @@ import type { Category } from './types';
  * One photo per place (hotel, sight, restaurant), stored once in the shared places table.
  *
  * Order: the traveller's own photo on the item, then the place's stored photo, then a Wikipedia lookup.
- * A photo found on Wikipedia is saved to the place (place-photos.sql), so the next visitor gets it
- * straight from the database. Only Wikimedia images can be saved, and only where a place has none.
+ * A free photo found (Wikipedia, Commons or a Creative Commons photo on Flickr) is saved to the place,
+ * so the next visitor gets it straight from the database and nobody pays per view. Only those free hosts
+ * can be saved (free-photo-hosts.sql), and only where a place has none.
  *
  * Use `usePlacePhotoFor` for any card that shows a place; `storedPhotoFor` for plain lookups.
  */
@@ -137,8 +138,12 @@ export function searchNames(title: string, town?: string): string[] {
   return out.slice(0, 5);
 }
 
-/** The database only stores photos served from Wikimedia's own image host; skip anything else. */
-const storable = (url: string) => /^https:\/\/upload\.wikimedia\.org\//.test(url);
+/**
+ * Free-licence photo hosts the database stores for anyone: Wikimedia's own image host, and Flickr's for
+ * Creative Commons photos found through Openverse. Anything else is a photo an admin picked by hand.
+ */
+export const isFreePhoto = (url: string | undefined) => !!url && /^https:\/\/(upload\.wikimedia\.org|live\.staticflickr\.com)\//.test(url);
+const storable = (url: string) => isFreePhoto(url);
 
 type Hit = { title: string; src: string; at?: LatLng; link: string; credit: string };
 
@@ -197,6 +202,53 @@ async function commonsHits(query: string): Promise<Hit[]> {
     });
 }
 
+// Photos of an event or a detail, not the place: a ribbon cutting, a staff photo, a drink or a menu.
+const NOT_THE_PLACE =
+  /\b(ribbon|cutting|team|staff|party|wedding|bride|groom|conference|meeting|award|ceremony|portrait|selfie|menu|cocktails?|beers?|drinks?|cheers|plate|dish|burger|pizza|tree|ornament|postcard|detroit publishing|card|sign|logo|map|construction|demolition|protest|rally|car show)\b/i;
+
+const LICENCE: Record<string, string> = { by: 'CC BY', 'by-sa': 'CC BY-SA', cc0: 'CC0', pdm: 'public domain' };
+// Openverse lets each browser make about 1,000 searches a day. Once it says "wait", stop asking for this visit.
+let openverseResting = false;
+
+/**
+ * Creative Commons photos on Flickr (and Commons) through Openverse's free search, for places Wikipedia
+ * has no photo of. Only licences that allow use on a site that earns commission and cropping to fit a
+ * card (BY, BY-SA, CC0, public domain: no NC, no ND); wide photographs at least 1,000 px across.
+ */
+async function openverseHits(query: string): Promise<Hit[]> {
+  if (openverseResting) return [];
+  const url =
+    'https://api.openverse.org/v1/images/?license=by,by-sa,cc0,pdm&category=photograph&aspect_ratio=wide&mature=false&page_size=12' +
+    `&q=${encodeURIComponent(query)}`;
+  type Res = {
+    results?: { title?: string; url: string; creator?: string; license: string; foreign_landing_url?: string; source?: string; width?: number }[];
+  };
+  let data: Res | null = null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (res.status === 429) openverseResting = true;
+    data = res.ok ? ((await res.json()) as Res) : null;
+  } finally {
+    clearTimeout(timer);
+  }
+  return (data?.results ?? [])
+    .filter((r) => r.title && storable(r.url) && (r.width ?? 0) >= 1000 && !NOT_THE_PLACE.test(r.title) && !BAD_IMAGE.test(r.title))
+    .map((r) => ({
+      title: r.title!,
+      src: r.url,
+      link: r.foreign_landing_url ?? r.url,
+      credit: `${r.creator ? `${r.creator.slice(0, 80)} on ` : ''}${r.source === 'wikimedia' ? 'Wikimedia Commons' : 'Flickr'} (${LICENCE[r.license] ?? r.license.toUpperCase()})`,
+    }));
+}
+
+/** Extra words in a title beyond the place's name and town: "Hotel Del Coronado, San Diego" has none. */
+function extraWords(name: string, town: string | undefined, title: string): number {
+  const known = new Set([...words(name), ...words(town ?? '')]);
+  return words(title).filter((w) => !known.has(w)).length;
+}
+
 /**
  * The best hit for a name: pinned near the town (any of its own words will do for things to do), or
  * with no pin, a closer word match. Hits pinned far away (another Valencia) are never used.
@@ -253,11 +305,19 @@ async function lookUp(title: string, town: string | undefined, category: Categor
     const hit = pick(await commonsHits(q(n)), n, town, near, stay);
     if (hit) return { url: hit.src, credit: hit.credit, link: hit.link };
   }
+  // Openverse photos have no map pin, so the name must fit closely (half its own words, all for hotels),
+  // and the title with the fewest extra words wins ("Hotel Del Coronado, San Diego" over "Beach, Hotel…").
+  for (const n of names.slice(0, 2)) {
+    const hits = (await openverseHits(q(n))).filter((h) => (stay ? stayFits(n, town, h.title) : wordsFit(n, town, h.title, 'half')));
+    const best = hits.sort((a, b) => extraWords(n, town, a.title) - extraWords(n, town, b.title))[0];
+    if (best && extraWords(n, town, best.title) <= 4) return { url: best.src, credit: best.credit, link: best.link };
+  }
   return null;
 }
 
 /**
- * A free photo of a place (Wikipedia, then Wikimedia Commons), looked up once per visit. Null if
+ * A free photo of a place (Wikipedia, then Wikimedia Commons, then Creative Commons photos through
+ * Openverse), looked up once per visit. Null if
  * nothing fits. Pass the item's category: hotels are matched more strictly than things to do.
  */
 export function findPlacePhoto(name: string, town?: string, category?: Category): Promise<FoundPhoto | null> {

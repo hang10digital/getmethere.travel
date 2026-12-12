@@ -33,7 +33,7 @@ import { useCityAreas } from '@/lib/areas';
 import { metresBetween } from '@/lib/geocode';
 import { cleanWebsite, googleFirst, useGooglePhotos } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo } from '@/lib/place-info';
-import { stayFits, usePlacePhotoFor } from '@/lib/stored-place-photos';
+import { isFreePhoto, stayFits, usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, useStore, type State } from '@/lib/store';
 import type { Category } from '@/lib/types';
 
@@ -133,7 +133,7 @@ export default function PlaceScreen() {
   const photos: { url: string; credit?: string; link?: string }[] = [];
   const chosen = storedPhoto && isChosenPhoto(storedPhoto.url) ? storedPhoto : null;
   const stay = googleFirst(category);
-  const free = (p: { url: string } | null | undefined) => !!p && /^https:\/\/upload\.wikimedia\.org\//.test(p.url);
+  const free = (p: { url: string } | null | undefined) => isFreePhoto(p?.url);
   // Hotels: only a Wikipedia photo of the hotel itself, never one of a namesake or the town.
   const wikiPhoto =
     wiki?.photo && wiki.photo !== storedPhoto?.url && (category !== 'stay' || stayFits(name, town?.split(',')[0], wiki.title))
