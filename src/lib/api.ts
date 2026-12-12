@@ -36,9 +36,9 @@ type ProfileRow = {
   countries_visited?: string[] | null;
 };
 /** What trip cards need about an owner. */
-const PROFILE_BASIC = 'id, name, home_city, plan, avatar_url';
+const PROFILE_BASIC = 'id, name, home_city, plan, avatar_url, travel_styles';
 /** Everything a profile page shows (needs profile-details.sql). */
-const PROFILE_FULL = `${PROFILE_BASIC}, bio, home_airport, travel_styles, dream_destinations, countries_visited`;
+const PROFILE_FULL = `${PROFILE_BASIC}, bio, home_airport, dream_destinations, countries_visited`;
 type TripRow = {
   id: string;
   owner_id: string;
@@ -1854,4 +1854,21 @@ export async function loadAllPlaces(): Promise<PlaceListing[]> {
     }
   }
   return [...out.values()];
+}
+
+// ---------- What things to do cost (thing_costs.sql) ----------
+
+/**
+ * Cost bands (0 free, 1 $, 2 $$, 3 $$$ per person) by place key, from what travellers paid. Only the band
+ * leaves the database. Empty in demo mode and before thing_costs.sql has been run.
+ */
+export async function loadThingCosts(keys: string[]): Promise<Record<string, { band: number; prices: number }>> {
+  const out: Record<string, { band: number; prices: number }> = {};
+  if (!isSupabaseConfigured || !keys.length) return out;
+  for (let i = 0; i < keys.length; i += 300) {
+    const { data, error } = await db().rpc('thing_costs', { p_keys: keys.slice(i, i + 300) });
+    if (error) return out;
+    for (const r of (data ?? []) as { key: string; band: number; prices: number }[]) out[r.key] = { band: r.band, prices: r.prices };
+  }
+  return out;
 }

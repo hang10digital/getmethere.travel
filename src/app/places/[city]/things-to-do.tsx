@@ -1,12 +1,13 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
 import { AreaCard, ExperienceCard, KindTabs } from '@/components/ideas-ui';
+import { FilterBar, FilterRow, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
+import { placeHeart } from '@/components/place-card';
 import { areaHref } from '@/components/area-ui';
 import { areaNamed, useCityAreas, type CityArea } from '@/lib/areas';
-import { FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -15,16 +16,36 @@ import { subtypeOf } from '@/lib/item-types';
 import { audioToursUrl, openPartner, ticketsUrl } from '@/lib/affiliate';
 import { placeTickets, ticketRank } from '@/lib/place-booking';
 import { useTheme } from '@/hooks/use-theme';
+import { loadThingCosts, requestThingStats } from '@/lib/api';
+import { thingId, type ThingStats } from '@/lib/hearts';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import { selectThingStats, useStore } from '@/lib/store';
+import {
+  COST_OPTIONS,
+  costLabel,
+  PARTY_OPTIONS,
+  placeFacts,
+  QUICK_OPTIONS,
+  quickMatch,
+  SEASON_OPTIONS,
+  type CostBand,
+  type Facts,
+  type Party,
+  type Quick,
+  type Season,
+} from '@/lib/thing-filters';
 
 const TIMES: { value: TimeOfDay; label: string }[] = [
   { value: 'morning', label: 'Morning' },
   { value: 'afternoon', label: 'Afternoon' },
   { value: 'evening', label: 'Evening' },
 ];
-type Sort = PlaceSort | 'picked';
+type Sort = PlaceSort | 'picked' | 'hearts' | 'cheap';
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'picked', label: 'Recommended' },
-  { value: 'added', label: 'Most added' },
+  { value: 'added', label: 'In most trips' },
+  { value: 'hearts', label: 'Most hearted' },
+  { value: 'cheap', label: 'Cheapest first' },
   { value: 'time', label: 'Time of day' },
   { value: 'az', label: 'A to Z' },
 ];
@@ -39,29 +60,65 @@ const TIME_ORDER: Record<string, number> = { morning: 0, afternoon: 1, evening: 
  * and loose ideas by part of town, pointing at the places travellers picked there.
  */
 export default function ThingsToDoScreen() {
-  const params = useLocalSearchParams<{ interest?: string; view?: string }>();
+  const params = useLocalSearchParams<Record<string, string | undefined>>();
   const [view, setView] = useState<View_>(VIEWS.includes(params.view as View_) ? (params.view as View_) : 'places');
   const { city, loading, error } = useCity();
-  const [query, setQuery] = useState('');
-  const [interest, setInterest] = useState<string[]>(params.interest ? [params.interest] : []);
-  const [time, setTime] = useState<TimeOfDay[]>([]);
-  const [extras, setExtras] = useState<string[]>([]);
-  const [sort, setSort] = useState<Sort>('picked');
+  const [query, setQuery] = useState(params.q ?? '');
+  const [interest, setInterest] = useState<string[]>(list(params.interest));
+  const [time, setTime] = useState<TimeOfDay[]>(list(params.time) as TimeOfDay[]);
+  const [cost, setCost] = useState<CostBand[]>(list(params.cost).map(Number).filter((n) => n >= 0 && n <= 3) as CostBand[]);
+  const [area, setArea] = useState<string[]>(list(params.area));
+  const [who, setWho] = useState<Party[]>(list(params.who) as Party[]);
+  const [when, setWhen] = useState<Season[]>(list(params.when) as Season[]);
+  const [quick, setQuick] = useState<Quick[]>(list(params.pick) as Quick[]);
+  const [extras, setExtras] = useState<string[]>(list(params.more));
+  const [sort, setSort] = useState<Sort>(SORTS.some((x) => x.value === params.sort) ? (params.sort as Sort) : 'picked');
+
+  // Keep the filters in the link, so a filtered list can be shared or come back to.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      router.setParams({
+        view: view === 'places' ? undefined : view,
+        q: query || undefined,
+        interest: join(interest),
+        time: join(time),
+        cost: join(cost),
+        area: join(area),
+        who: join(who),
+        when: join(when),
+        pick: join(quick),
+        more: join(extras),
+        sort: sort === 'picked' ? undefined : sort,
+      });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [view, query, interest, time, cost, area, who, when, quick, extras, sort]);
+
+  const all = useMemo(() => city?.places ?? [], [city]);
+  const cityAreas = useCityAreas(city);
+  const facts = usePlaceFacts(all, city?.key ?? '', city?.name ?? '', cityAreas);
 
   const subtypes = INTERESTS.filter((i) => interest.includes(i.label)).flatMap((i) => i.subtypes);
-  const all = city?.places ?? [];
   const places = all
-    .filter(
-      (p) =>
+    .filter((p) => {
+      const f = facts.get(p.key)!;
+      return (
         placeMatches(p, query) &&
         (!subtypes.length || subtypes.includes(p.subtype)) &&
         (!time.length || (p.timeOfDay && time.includes(p.timeOfDay))) &&
+        (!cost.length || (f.cost && cost.includes(f.cost.band))) &&
+        (!area.length || (f.area && area.includes(f.area))) &&
+        (!who.length || who.some((w) => f.parties.has(w))) &&
+        (!when.length || when.some((w) => f.seasons.has(w))) &&
+        quick.every((q) => quickMatch(q, p, f)) &&
         (!extras.includes('tips') || p.tips.length > 0) &&
-        (!extras.includes('popular') || p.trips.length > 1) &&
-        (!extras.includes('tickets') || !!ticketsOf(p)),
-    )
-    .sort(sorter(sort));
-  const { page, more, shown, total } = usePaging(places, `${query}|${interest}|${time}|${extras}|${sort}`, 24);
+        (!extras.includes('popular') || f.trips > 1) &&
+        (!extras.includes('tickets') || f.ticketed)
+      );
+    })
+    .sort(sorter(sort, facts));
+  const filterKey = `${query}|${interest}|${time}|${cost}|${area}|${who}|${when}|${quick}|${extras}|${sort}`;
+  const { page, more, shown, total } = usePaging(places, filterKey, 24);
 
   if (!city) {
     return (
@@ -91,15 +148,31 @@ export default function ThingsToDoScreen() {
     ...(ideaCount ? [{ value: 'ideas' as const, label: 'Ideas', count: ideaCount }] : []),
   ];
 
+  // Only offer what would find something here, with how many each would find.
+  const count = (test: (p: Place, f: Facts) => boolean) => all.filter((p) => test(p, facts.get(p.key)!)).length;
+  const hint = (n: number) => `${n} ${n === 1 ? 'place' : 'places'}`;
   const interests = INTERESTS.filter((i) => all.some((p) => i.subtypes.includes(p.subtype)));
   const times = TIMES.filter((t) => all.some((p) => p.timeOfDay === t.value));
-  const filtered = !!(query || interest.length || time.length || extras.length);
+  const costs = COST_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.cost?.band === o.value) })).filter((o) => o.n);
+  const areaCounts = new Map<string, number>();
+  for (const f of facts.values()) if (f.area) areaCounts.set(f.area, (areaCounts.get(f.area) ?? 0) + 1);
+  const areaOptions = [...areaCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const parties = PARTY_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.parties.has(o.value)) })).filter((o) => o.n);
+  const seasons = SEASON_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.seasons.has(o.value)) })).filter((o) => o.n);
+  const quicks = QUICK_OPTIONS.filter((o) => quick.includes(o.value) || count((p, f) => quickMatch(o.value, p, f)) > 0);
+  const filtered = !!(query || interest.length || time.length || cost.length || area.length || who.length || when.length || quick.length || extras.length);
   const clear = () => {
     setQuery('');
     setInterest([]);
     setTime([]);
+    setCost([]);
+    setArea([]);
+    setWho([]);
+    setWhen([]);
+    setQuick([]);
     setExtras([]);
   };
+  const toggleQuick = (q: Quick) => setQuick((qs) => (qs.includes(q) ? qs.filter((x) => x !== q) : [...qs, q]));
 
   return (
     <Screen>
@@ -125,13 +198,37 @@ export default function ThingsToDoScreen() {
       <>
       <View style={{ gap: Spacing.three, zIndex: 5 }}>
         <SearchBox value={query} onChange={setQuery} placeholder="Search names and tips" />
+        {quicks.length ? (
+          <FilterRow>
+            {quicks.map((o) => (
+              <Pill key={o.value} label={o.label} selected={quick.includes(o.value)} onPress={() => toggleQuick(o.value)} />
+            ))}
+          </FilterRow>
+        ) : null}
         <FilterBar count={places.length} noun={['place', 'places']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
           <MultiSelect
             label="Type"
             values={interest}
-            options={interests.map((i) => ({ value: i.label, label: i.label, hint: `${all.filter((p) => i.subtypes.includes(p.subtype)).length} places` }))}
+            options={interests.map((i) => ({ value: i.label, label: i.label, hint: hint(all.filter((p) => i.subtypes.includes(p.subtype)).length) }))}
             onChange={setInterest}
           />
+          {costs.length ? (
+            <MultiSelect
+              label="Cost"
+              values={cost}
+              options={costs.map((o) => ({ value: o.value, label: o.label, hint: `${o.hint} · ${hint(o.n)}` }))}
+              onChange={setCost}
+            />
+          ) : null}
+          {areaOptions.length > 1 ? (
+            <MultiSelect label="Area" values={area} options={areaOptions.map(([a, n]) => ({ value: a, label: a, hint: hint(n) }))} onChange={setArea} />
+          ) : null}
+          {parties.length ? (
+            <MultiSelect label="Who goes" values={who} options={parties.map((o) => ({ value: o.value, label: o.label, hint: hint(o.n) }))} onChange={setWho} />
+          ) : null}
+          {seasons.length > 1 ? (
+            <MultiSelect label="When" values={when} options={seasons.map((o) => ({ value: o.value, label: o.label, hint: `Travellers went · ${hint(o.n)}` }))} onChange={setWhen} />
+          ) : null}
           <MultiSelect label="Time of day" values={time} options={times} onChange={setTime} />
           <MultiSelect
             label="More"
@@ -144,6 +241,11 @@ export default function ThingsToDoScreen() {
             onChange={setExtras}
           />
         </FilterBar>
+        {cost.length || sort === 'cheap' ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Costs are per person: what travellers paid, or a guess from the kind of place where nobody has said yet.
+          </ThemedText>
+        ) : null}
       </View>
 
       {places.length === 0 ? (
@@ -166,6 +268,7 @@ export default function ThingsToDoScreen() {
                   place={p}
                   kicker={subtypeOf(p.category, p.subtype).label}
                   book={t ? { label: t.label, url: t.url, source: 'city' } : undefined}
+                  cost={costLabel(facts.get(p.key)?.cost) || undefined}
                 />
               );
             })}
@@ -224,12 +327,67 @@ function Nothing({ city, onClear }: { city: string; onClear: () => void }) {
   );
 }
 
+/** "a,b" from a link, as a list. */
+const list = (v: string | undefined) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : []);
+const join = (v: (string | number)[]) => (v.length ? v.join(',') : undefined);
+
+const NO_STATS: Record<string, ThingStats> = {};
+
+/**
+ * What the filters know about each place: cost (travellers' prices from thing_costs.sql, else a guess),
+ * who went and when, locals, hearts and trips (thing_stats), tickets and area. By place.key.
+ */
+function usePlaceFacts(places: Place[], cityKey: string, cityName: string, areas: CityArea[]) {
+  const keys = useMemo(() => places.map((p) => placeHeart(p).key), [places]);
+  const [costs, setCosts] = useState<Record<string, { band: number }>>({});
+  const keyList = keys.join('|');
+  useEffect(() => {
+    let live = true;
+    for (const k of keys) requestThingStats('place', k);
+    loadThingCosts(keys).then((c) => live && setCosts(c));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyList]);
+  const users = useStore((s) => s.users);
+  const stats = useStore((s) => (isSupabaseConfigured ? (s.thingStats ?? NO_STATS) : demoStats(s, keys)), isSupabaseConfigured ? '' : keyList);
+  return useMemo(() => {
+    const byId = new Map(users.map((u) => [u.id, u]));
+    // The city's neighbourhoods (src/lib/areas.ts) decide a place's area where they know it.
+    const areaOf = new Map<string, string>();
+    for (const a of areas) for (const p of a.places) if (!areaOf.has(p.key)) areaOf.set(p.key, a.name);
+    const out = new Map<string, Facts>();
+    places.forEach((p, i) => {
+      const k = keys[i];
+      const st = stats[thingId('place', k)];
+      const f = placeFacts(p, { cityKey, cityName, owner: (id) => byId.get(id) ?? null, known: costs[k], hearts: st?.hearts, trips: st?.trips, ticketed: !!ticketsOf(p) });
+      out.set(p.key, { ...f, area: areaOf.get(p.key) ?? f.area });
+    });
+    return out;
+  }, [places, keys, stats, users, costs, cityKey, cityName, areas]);
+}
+
+/** Demo mode has no thing_stats(): work the totals out from the demo store. */
+function demoStats(s: Parameters<ReturnType<typeof selectThingStats>>[0], keys: string[]) {
+  const out: Record<string, ThingStats> = {};
+  for (const k of keys) {
+    const st = selectThingStats('place', k)(s);
+    if (st) out[thingId('place', k)] = st;
+  }
+  return out;
+}
+
 /** "a, b and c" */
 const listWords = (w: string[]) => (w.length < 2 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
 
-function sorter(sort: Sort) {
+function sorter(sort: Sort, facts: Map<string, Facts>) {
   // Recommended: an exact ticket page first, then a ticket search, then the most added (buildCities' order).
   if (sort === 'picked') return (a: Place, b: Place) => ticketRank(ticketsOf(b)) - ticketRank(ticketsOf(a));
+  const f = (p: Place) => facts.get(p.key)!;
+  if (sort === 'added') return (a: Place, b: Place) => f(b).trips - f(a).trips;
+  if (sort === 'hearts') return (a: Place, b: Place) => f(b).hearts - f(a).hearts || f(b).trips - f(a).trips;
+  if (sort === 'cheap') return (a: Place, b: Place) => (f(a).cost?.band ?? 9) - (f(b).cost?.band ?? 9);
   if (sort === 'az') return (a: Place, b: Place) => a.title.localeCompare(b.title);
   if (sort === 'time') return (a: Place, b: Place) => (TIME_ORDER[a.timeOfDay ?? ''] ?? 4) - (TIME_ORDER[b.timeOfDay ?? ''] ?? 4) || (a.usualTime ?? '').localeCompare(b.usualTime ?? '');
   return () => 0; // buildCities already ranks by how many trips include them
