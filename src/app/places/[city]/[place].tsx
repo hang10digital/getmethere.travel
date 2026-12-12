@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
-import { AdminEditButton, isChosenPhoto, PlacePhotoEditor } from '@/components/admin-edit';
+import { AdminEditButton, isChosenPhoto, PlacePhotoEditor, StayBookingEditor } from '@/components/admin-edit';
 import { staysHref, useCanonicalCity } from '@/components/city-ui';
 import { cityHref, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
@@ -18,7 +18,8 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { hasTickets, hotelSearchUrl, openPartner, ticketsUrl } from '@/lib/affiliate';
+import { hasTickets, openPartner, ticketsUrl } from '@/lib/affiliate';
+import { stayBooking } from '@/lib/stay-booking';
 import { hotelStatus } from '@/lib/deals';
 import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
@@ -195,6 +196,8 @@ export default function PlaceScreen() {
             town={town}
             category={category}
             subtype={subtype}
+            placeKey={placeKey}
+            website={g?.website ?? info.osm?.website}
             compare={category === 'stay' && city ? { href: staysHref(city), label: `Compare hotels in ${city.name}` } : undefined}
             add={
               category ? (
@@ -399,14 +402,17 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
 }
 
 /**
- * The booking box: for a hotel, optional dates and a clear See prices button (Stay22 compares the big
- * booking sites); for a sight with tickets, Get tickets. Always Add to trip. Honest about the commission.
+ * The booking box: for a hotel, optional dates and a clear See prices button (Stay22 finds the hotel on
+ * the big booking sites); for a sight with tickets, Get tickets. Always Add to trip. Honest about the
+ * commission, and about what happens when a booking site doesn't list the hotel.
  */
 function BookingCard({
   name,
   town,
   category,
   subtype,
+  placeKey,
+  website,
   compare,
   add,
 }: {
@@ -414,26 +420,43 @@ function BookingCard({
   town?: string;
   category?: Category;
   subtype: string;
+  placeKey: string;
+  website?: string;
   compare?: { href: Href; label: string };
   add: React.ReactNode;
 }) {
   const theme = useTheme();
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
+  const [editing, setEditing] = useState(false);
   const stay = category === 'stay';
   const tickets = category === 'activity' && hasTickets(subtype);
-  const book = stay
-    ? { title: 'Prices and availability', button: 'See prices', url: hotelSearchUrl(name, town, checkIn || undefined, checkOut || undefined), note: 'Compares Booking.com, Expedia, Hotels.com and more.' }
+  const stayLink = stay ? stayBooking({ name, where: town, placeKey, subtype, checkIn: checkIn || undefined, checkOut: checkOut || undefined }) : null;
+  const book = stayLink
+    ? {
+        title: 'Prices and availability',
+        button: stayLink.label,
+        url: stayLink.url,
+        note:
+          stayLink.kind === 'hotel'
+            ? "Finds this hotel on Booking.com, Expedia or Hotels.com. If they don't list it, you'll see hotels nearby instead."
+            : `Hotels and rentals around ${town || name} on Booking.com, Expedia and more.`,
+      }
     : tickets
       ? { title: 'Tickets', button: 'Get tickets', url: ticketsUrl([name, town].filter(Boolean).join(' ')), note: 'Skip-the-line and timed entry where available.' }
       : null;
+  // An admin said booking sites don't list it: point to the place itself instead of a search.
+  const direct = stay && !stayLink;
   return (
     <View style={[styles.book, { borderColor: theme.backgroundSelected }]}>
       {book ? (
         <>
-          <ThemedText type="smallBold" style={{ fontSize: 17 }}>
-            {book.title}
-          </ThemedText>
+          <View style={styles.bookHead}>
+            <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+              {book.title}
+            </ThemedText>
+            {stay ? <AdminEditButton label="Booking" onPress={() => setEditing(true)} /> : null}
+          </View>
           {stay ? (
             <View style={styles.dates}>
               <DateField label="Check in" value={checkIn} onChange={setCheckIn} />
@@ -454,6 +477,27 @@ function BookingCard({
           <View style={[styles.rule, { backgroundColor: theme.backgroundSelected }]} />
         </>
       ) : null}
+      {direct ? (
+        <>
+          <View style={styles.bookHead}>
+            <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+              Booking
+            </ThemedText>
+            <AdminEditButton label="Booking" onPress={() => setEditing(true)} />
+          </View>
+          <ThemedText type="small" themeColor="textSecondary">
+            The big booking sites don&apos;t list this one, so book with them directly.
+          </ThemedText>
+          {website ? (
+            <Pressable onPress={() => Linking.openURL(website)} accessibilityRole="link" hitSlop={6}>
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                Their website ↗
+              </ThemedText>
+            </Pressable>
+          ) : null}
+          <View style={[styles.rule, { backgroundColor: theme.backgroundSelected }]} />
+        </>
+      ) : null}
       <View style={styles.bookRow}>
         {add}
         {compare ? (
@@ -464,6 +508,7 @@ function BookingCard({
           </Link>
         ) : null}
       </View>
+      {editing ? <StayBookingEditor placeKey={placeKey} name={name} town={town} onClose={() => setEditing(false)} /> : null}
     </View>
   );
 }
@@ -517,6 +562,7 @@ const styles = StyleSheet.create({
   stack: { gap: Spacing.four },
   main: { flex: 1, minWidth: 0, gap: Spacing.four },
   side: { width: 340, position: 'sticky' as 'relative', top: Spacing.three } as object,
+  bookHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   book: { borderWidth: 1, borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
   dates: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   bookButton: { backgroundColor: Accent, borderRadius: 999, paddingVertical: Spacing.three, alignItems: 'center' },

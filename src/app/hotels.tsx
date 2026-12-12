@@ -6,7 +6,8 @@ import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent } from '@/constants/theme';
-import { hotelSearchUrl, openPartner } from '@/lib/affiliate';
+import { openPartner } from '@/lib/affiliate';
+import { stayBooking } from '@/lib/stay-booking';
 import { hotelDealItems, hotelStatus, isDream, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
 import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
 import { useKnownCities } from '@/hooks/use-cities';
@@ -28,7 +29,7 @@ const SORTS: { value: Sort; label: string }[] = [{ value: 'picked', label: 'Our 
 
 /**
  * Explore → Hotels: hotels we like, with your loyalty status shown on the chains you belong to.
- * There's no hotel price feed, so no prices here: "See prices" opens Booking.com through our partner link.
+ * There's no hotel price feed, so no prices here: "See prices" opens the hotel on a booking site through Stay22.
  */
 export default function HotelsScreen() {
   const user = useStore(selectCurrentUser);
@@ -87,6 +88,7 @@ export default function HotelsScreen() {
 
 function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: HotelDeal; wallet: Wallet | null; dream: boolean; hasCityPage: boolean }) {
   const chain = hotelStatus(wallet, d.name);
+  const booking = stayBooking({ name: d.name, where: `${d.city}, ${d.country}`, placeKey: placeKeyOf(d.name, d.city) });
   return (
     <DealCard
       id={d.id}
@@ -97,7 +99,7 @@ function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: HotelDea
       title={d.name}
       badge={dream ? '★ Dream list' : undefined}
       facts={d.note}
-      book={{ label: 'See prices', onPress: () => openPartner(hotelSearchUrl(d.name, d.city), 'hotels') }}
+      book={booking ? { label: booking.label, onPress: () => openPartner(booking.url, 'hotels') } : undefined}
       extra={
         chain?.status ? (
           <ThemedText type="small" numberOfLines={1} style={{ color: Accent }}>

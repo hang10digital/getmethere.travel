@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
-import { flightSearchUrl, hasTickets, hotelSearchUrl, openPartner, ticketsUrl, type LinkSource } from '@/lib/affiliate';
+import { flightSearchUrl, hasTickets, openPartner, ticketsUrl, type LinkSource } from '@/lib/affiliate';
+import { placeKeyOf } from '@/lib/discover';
+import { stayBooking } from '@/lib/stay-booking';
 import { originCode } from '@/lib/fares';
 import type { ItineraryItem } from '@/lib/types';
 
@@ -29,7 +31,7 @@ export function BookLinks({ links, source, style }: { links: BookLink[]; source:
 }
 
 /**
- * The booking link for a plan that isn't booked yet: flights on Aviasales, stays on Booking.com,
+ * The booking link for a plan that isn't booked yet: flights on Aviasales, stays through Stay22,
  * activities on Tiqets. Nothing once it has a confirmation number, or once its day has passed.
  */
 export function itemBookLinks(item: ItineraryItem, today = new Date().toISOString().slice(0, 10)): BookLink[] {
@@ -41,7 +43,10 @@ export function itemBookLinks(item: ItineraryItem, today = new Date().toISOStrin
     const to = d.toCode || originCode(d.to);
     return from && to && from !== to ? [{ label: 'Find flights', url: flightSearchUrl(from, to, item.day) }] : [];
   }
-  if (item.category === 'stay') return [{ label: 'See prices', url: hotelSearchUrl(item.title, d.location, item.day, d.endDay) }];
+  if (item.category === 'stay') {
+    const b = stayBooking({ name: item.title, where: d.location, placeKey: placeKeyOf(item.title, d.location), subtype: item.subtype, checkIn: item.day, checkOut: d.endDay });
+    return b ? [{ label: b.label, url: b.url }] : [];
+  }
   if (item.category === 'activity' && hasTickets(item.subtype) && item.title.trim()) return [{ label: 'Tickets', url: ticketsUrl([item.title, where].filter(Boolean).join(' ')) }];
   return [];
 }
