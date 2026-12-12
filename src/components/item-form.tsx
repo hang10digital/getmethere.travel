@@ -17,6 +17,7 @@ import { DateField } from './date-field';
 import { ItemAttachments } from './item-attachments';
 import { getPrefs } from '@/lib/prefs';
 import { PlaceNameField } from './place-name-field';
+import { PlaceNudge, type Venue } from './place-nudge';
 import { ThemedText } from './themed-text';
 import { Button, Card, Chip, ErrorText, Field, Row } from './ui';
 
@@ -85,7 +86,10 @@ export function ItemForm({
   const [from, setFrom] = useState(d.from ?? '');
   const [to, setTo] = useState((firstLeg ? firstLeg.to : d.to) ?? '');
   const [location, setLocation] = useState(d.location ?? '');
-  const [googlePlaceId, setGooglePlaceId] = useState(d.googlePlaceId ?? '');
+  // A venue picked for a plan that reads like an idea ("Dinner in Old Town" at Café Coyote) carries the Google id.
+  const [venue, setVenue] = useState<Venue | null>(d.placeName ? { name: d.placeName, googlePlaceId: d.googlePlaceId } : null);
+  const [keepIdea, setKeepIdea] = useState(!!d.idea);
+  const [googlePlaceId, setGooglePlaceId] = useState(d.placeName ? '' : (d.googlePlaceId ?? ''));
   const [day, setDay] = useState(initial?.day ?? defaultDay ?? '');
   const [time, setTime] = useState(initial?.time ?? defaultTime ?? '');
   const [endDay, setEndDay] = useState((firstLeg ? (firstLeg.endDay !== firstLeg.day ? firstLeg.endDay : '') : d.endDay) ?? '');
@@ -273,7 +277,14 @@ export function ItemForm({
           notes: clean(notes),
           // Item photos come from the place now; one added before is kept.
           photoUrl: d.photoUrl,
-          googlePlaceId: (category === 'stay' || category === 'activity') && googlePlaceId ? googlePlaceId : undefined,
+          googlePlaceId:
+            category === 'activity' && venue
+              ? venue.googlePlaceId
+              : (category === 'stay' || category === 'activity') && googlePlaceId
+                ? googlePlaceId
+                : undefined,
+          placeName: category === 'activity' && venue?.name.trim() ? venue.name.trim() : undefined,
+          idea: category === 'activity' && keepIdea && !venue ? true : undefined,
           who: who.length && group.length > 1 && who.length < group.length ? who : undefined,
         },
       }, amount === null ? null : { amount, currency: cur, perPerson });
@@ -285,6 +296,8 @@ export function ItemForm({
         setTo('');
         setLocation('');
         setGooglePlaceId('');
+        setVenue(null);
+        setKeepIdea(false);
         setTime('');
         setEndDay('');
         setEndTime('');
@@ -459,6 +472,9 @@ export function ItemForm({
               )}
               <Field label="Where" value={location} onChangeText={setLocation} placeholder="Lisbon" />
             </Row>
+          )}
+          {category === 'activity' && !googlePlaceId && (
+            <PlaceNudge title={title} subtype={subtype} venue={venue} keepIdea={keepIdea} onVenue={setVenue} onKeepIdea={setKeepIdea} />
           )}
 
           {category === 'stay' && (

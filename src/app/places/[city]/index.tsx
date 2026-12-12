@@ -11,12 +11,12 @@ import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { audioToursUrl, cityStaysUrl, ticketsUrl } from '@/lib/affiliate';
 import { placeTickets, ticketRank } from '@/lib/place-booking';
 import { eventsFor, MONTHS_SHORT, type CityEvent } from '@/lib/city-events';
-import { citySlug, INTERESTS, nightsRange, placeKeyOf, topMonths, type Place } from '@/lib/discover';
+import { citySlug, INTERESTS, nightsRange, placeKeyOf, topMonths, type City, type Place } from '@/lib/discover';
 import { MONTH_ORDER } from '@/lib/explore';
 import { cityStays } from '@/lib/stays';
 
@@ -74,7 +74,7 @@ export default function CityScreen() {
         <HowPeoplePlan city={city} stats={stats} />
       </CitySection>
 
-      {things > 0 && (
+      {things + city.experiences.length + city.ideas.length > 0 && (
         <CitySection
           title={`Things to do in ${city.name}`}
           note="Ones you can book tickets for first, then by how many trips include them."
@@ -93,6 +93,7 @@ export default function CityScreen() {
               <PlaceCard key={p.key} place={p} />
             ))}
           </CardGrid>
+          <MoreKinds city={city} />
         </CitySection>
       )}
 
@@ -220,3 +221,35 @@ const styles = StyleSheet.create({
 
 /** A thing to do's tickets link, with any admin fix applied (for ordering the preview). */
 const ticketsOfPlace = (p: Place) => placeTickets({ name: p.title, where: p.location, placeKey: placeKeyOf(p.title, p.location), subtype: p.subtype });
+
+/** "Also 12 experiences, like Whale watching, and 23 loose ideas, like Dinner in Old Town." */
+function MoreKinds({ city }: { city: City }) {
+  const ideas = city.ideas.reduce((n, a) => n + a.ideas.length, 0);
+  const firstIdea = city.ideas.find((a) => a.name)?.ideas[0];
+  const ideaArea = city.ideas.find((a) => a.name);
+  const links = [
+    city.experiences.length
+      ? { view: 'experiences', text: `${city.experiences.length} ${city.experiences.length === 1 ? 'experience' : 'experiences'}, like ${city.experiences[0].name.toLowerCase()}` }
+      : null,
+    ideas
+      ? { view: 'ideas', text: `${ideas} loose ${ideas === 1 ? 'idea' : 'ideas'}${firstIdea && ideaArea ? `, like ${firstIdea.title.toLowerCase()} in ${ideaArea.name}` : ''}` }
+      : null,
+  ].filter((x): x is { view: string; text: string } => !!x);
+  if (!links.length) return null;
+  return (
+    <ThemedText type="small" themeColor="textSecondary">
+      Also{' '}
+      {links.map((l, n) => (
+        <ThemedText key={l.view} type="small" themeColor="textSecondary">
+          {n > 0 ? ' and ' : ''}
+          <Link href={{ pathname: '/places/[city]/things-to-do', params: { city: citySlug(city.key), view: l.view } }}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              {l.text}
+            </ThemedText>
+          </Link>
+        </ThemedText>
+      ))}
+      .
+    </ThemedText>
+  );
+}

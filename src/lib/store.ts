@@ -17,7 +17,7 @@ import type { ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Rs
 import { isPlannerOf, membersOf } from './group';
 import type { Wallet } from './wallet';
 import { thingId, type Heart, type HeartKind, type ThingStats } from './hearts';
-import { placeKeyOf } from './discover';
+import { itemPlaceKey } from './discover';
 
 export type FollowEdge = { follower: string; followee: string };
 /** A travel friend request (pending) or friendship (accepted). `from` asked `to`. */
@@ -313,7 +313,7 @@ export const selectThingStats = (kind: HeartKind, key: string) => (s: State): Th
   const inTrip =
     kind === 'lounge'
       ? (i: ItineraryItem) => i.details.loungeId === key
-      : (i: ItineraryItem) => (i.category === 'stay' || i.category === 'activity') && placeKeyOf(i.title, i.details.location) === key;
+      : (i: ItineraryItem) => (i.category === 'stay' || i.category === 'activity') && itemPlaceKey(i) === key;
   const trips = new Set(s.items.filter(inTrip).map((i) => i.tripId)).size;
   const reviews: { rating: number }[] = (kind === 'lounge' ? s.loungeReviews?.[key] : s.placeReviews?.[key]) ?? [];
   const rating = reviews.length ? Math.round((reviews.reduce((a, r) => a + r.rating, 0) / reviews.length) * 10) / 10 : undefined;

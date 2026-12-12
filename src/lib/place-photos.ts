@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { savePlacePhoto } from './api';
-import { placeKeyOf } from './discover';
+import { itemPlaceKey } from './discover';
+import { itemPlaceName } from './plan-kind';
 import { getState } from './store';
 import { ensurePlacePhotos, findPlacePhoto, storedPhotoFor } from './stored-place-photos';
 import type { ItineraryItem } from './types';
@@ -265,14 +266,17 @@ const ownPhoto = (item: ItineraryItem) => {
   const town = place?.split(',')[0].trim();
   return cached(`own2:${item.title}|${place ?? ''}`, async () => {
     await ensurePlacePhotos();
-    const stored = storedPhotoFor(item.title, item.details.location, getState());
+    // "Sunset at Sunset Cliffs": look for Sunset Cliffs.
+    const title = itemPlaceName(item) ?? item.title;
+    const stored = storedPhotoFor(title, item.details.location, getState());
     if (stored) return { url: stored.url, credit: stored.credit ?? '', link: stored.link ?? '' };
     // Tries the likely names on Wikipedia, then Wikimedia Commons, checking the photo is near the town.
-    const photo = await findPlacePhoto(item.title, town, item.category);
+    const photo = await findPlacePhoto(title, town, item.category);
     if (!photo) return null;
-    if (item.category === 'stay' || item.category === 'activity') {
+    const placeKey = itemPlaceKey(item);
+    if (placeKey && (item.category === 'stay' || item.category === 'activity')) {
       void savePlacePhoto(
-        { placeKey: placeKeyOf(item.title, item.details.location), name: item.title.trim(), category: item.category, subtype: item.subtype, location: town },
+        { placeKey, name: itemPlaceName(item) ?? item.title.trim(), category: item.category, subtype: item.subtype, location: town },
         photo,
       ).catch(() => undefined);
     }

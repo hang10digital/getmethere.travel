@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { coverGradient, Spacing } from '@/constants/theme';
 import { cityKeyOf, citySlug, placeId, timeLabel, type City, type Place } from '@/lib/discover';
+import { itemPlaceName } from '@/lib/plan-kind';
 import { subtypeOf } from '@/lib/item-types';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
@@ -32,9 +33,12 @@ export function Photo({ id, url, icon, height }: { id: string; url?: string; ico
   );
 }
 
-/** Whether an itinerary item is a real place with its own page (hotels and sights, not rentals or flights). */
+/**
+ * Whether an itinerary item is a real place with its own page: hotels and sights, not rentals, flights or
+ * loose ideas like "Dinner in Old Town" (see src/lib/plan-kind.ts).
+ */
 export const hasPlacePage = (item: ItineraryItem) =>
-  (item.category === 'stay' && item.subtype !== 'rental') || item.category === 'activity';
+  (item.category === 'stay' && item.subtype !== 'rental') || (item.category === 'activity' && itemPlaceName(item) !== null);
 
 /**
  * The page of an itinerary item's place. The name, type and Google id ride along so the page works even
@@ -42,12 +46,14 @@ export const hasPlacePage = (item: ItineraryItem) =>
  */
 export function itemPlaceHref(item: ItineraryItem) {
   const d = item.details;
+  // "Sunset at Sunset Cliffs" opens Sunset Cliffs.
+  const name = itemPlaceName(item) ?? item.title.trim();
   return {
     pathname: '/places/[city]/[place]' as const,
     params: {
       city: citySlug(cityKeyOf(d.location) ?? 'anywhere'),
-      place: placeId(item.title),
-      name: item.title.trim(),
+      place: placeId(name),
+      name,
       cat: item.category,
       sub: item.subtype,
       ...(d.location ? { where: d.location.split(',')[0].trim() } : {}),
