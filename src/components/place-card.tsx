@@ -111,10 +111,10 @@ export function usePlaceMeta(place: Place) {
   ].filter(Boolean);
 }
 
-/** A thing to do's tickets link ("Find tickets" search or an admin-set "Get tickets" page), or null. */
+/** A thing to do's "Get tickets" link, only where it has a real ticket page, or null. */
 export const cardTickets = (place: Pick<Place, 'category' | 'subtype' | 'title' | 'location'>) =>
   place.category === 'activity'
-    ? placeTickets({ name: place.title, where: place.location, placeKey: placeKeyOf(place.title, place.location), subtype: place.subtype })
+    ? placeTickets({ placeKey: placeKeyOf(place.title, place.location) })
     : null;
 
 /**

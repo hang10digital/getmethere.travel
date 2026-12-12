@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Spacing } from '@/constants/theme';
 import { flightSearchUrl, openPartner, type LinkSource } from '@/lib/affiliate';
 import { placeKeyOf } from '@/lib/discover';
+import { itemPlaceName } from '@/lib/plan-kind';
 import { placeTickets, stayBooking } from '@/lib/place-booking';
 import { originCode } from '@/lib/fares';
 import type { ItineraryItem } from '@/lib/types';
@@ -37,7 +38,6 @@ export function BookLinks({ links, source, style }: { links: BookLink[]; source:
 export function itemBookLinks(item: ItineraryItem, today = new Date().toISOString().slice(0, 10)): BookLink[] {
   const d = item.details;
   if (d.confirmation?.trim() || !item.day || item.day < today) return [];
-  const where = d.location?.split(',').slice(-2).join(' ');
   if (item.category === 'travel' && item.subtype === 'flight') {
     const from = d.fromCode || originCode(d.from);
     const to = d.toCode || originCode(d.to);
@@ -48,7 +48,8 @@ export function itemBookLinks(item: ItineraryItem, today = new Date().toISOStrin
     return b ? [{ label: b.label, url: b.url }] : [];
   }
   if (item.category === 'activity') {
-    const t = placeTickets({ name: item.title, where, placeKey: placeKeyOf(item.title, d.location), subtype: item.subtype });
+    const name = itemPlaceName(item) ?? item.title;
+    const t = placeTickets({ placeKey: placeKeyOf(name, d.location) });
     return t ? [{ label: t.label, url: t.url }] : [];
   }
   return [];

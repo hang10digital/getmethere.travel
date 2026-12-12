@@ -8,6 +8,8 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
+import { ticketForExperience } from './ticket-catalog';
+
 const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://getmetheretravel1.vercel.app';
 
 /** Our server functions: same origin on the web, the live site in the apps. */
@@ -111,12 +113,14 @@ export const audioToursUrl = (q: string) => `https://wegotrip.com/search/?q=${en
 export type Offer = { label: string; partner: string; url: string };
 
 /**
- * Partners' offers for a bookable experience in a city ("Whale watching", "San Diego"). One experience can
- * have several offers; add a partner here and every experience card shows it. Tiqets has tours and
- * activities; WeGoTrip only self-guided audio tours, so it's offered for walking tours.
+ * Partners' offers for a bookable experience in a city ("Whale watching", "San Diego"). Tiqets only when
+ * the experience is matched to a real product (ticket-catalog.ts), never a search that may find nothing.
+ * WeGoTrip's self-guided audio tours of the city go with walking and history experiences.
  */
-export function experienceOffers(name: string, city: string): Offer[] {
-  const offers: Offer[] = [{ label: 'Tours and tickets', partner: 'Tiqets', url: ticketsUrl(`${name} ${city}`) }];
+export function experienceOffers(name: string, city: string, cityKey: string): Offer[] {
+  const offers: Offer[] = [];
+  const product = ticketForExperience(cityKey, name);
+  if (product) offers.push({ label: 'Get tickets', partner: `${product.title} · Tiqets`, url: product.url });
   if (/walking|audio|history|ghost/i.test(name)) offers.push({ label: 'Audio tours', partner: 'WeGoTrip', url: audioToursUrl(city) });
   return offers;
 }

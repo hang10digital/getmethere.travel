@@ -12,12 +12,12 @@
  *   so no See prices link anywhere; the place page suggests booking direct instead.
  * Rentals and campsites have no hotel to match, so they get a softer "Stays nearby" search of the area.
  *
- * Things to do: tours and museums get "Find tickets", a Tiqets search for the name, which can show loose
- * results. An admin can paste the exact Tiqets ticket page (`ticketsUrl`, then the button says "Get
- * tickets" and goes straight there, still through our partner link), or mark it `off` (no tickets).
- * A ticket page also gives tickets to a place of any other kind, e.g. a boat trip listed as a beach.
+ * Things to do: a tickets button only where there's a real ticket to buy, so it never lands on an empty
+ * search. That's a product in ticket-catalog.ts (checked by hand), or the exact Tiqets page an admin set
+ * with ✎ Tickets (`ticketsUrl`). An admin can also mark a place `off` (no tickets) to hide a catalog match.
  */
-import { hasTickets, hotelSearchUrl, ticketsUrl } from './affiliate';
+import { hotelSearchUrl } from './affiliate';
+import { ticketForPlace } from './ticket-catalog';
 import { contentEdits } from './site-content';
 
 export type StayBookingEdit = { bookAs?: string; off?: boolean; ticketsUrl?: string };
@@ -56,20 +56,20 @@ export function stayBooking(p: {
 }
 
 export type PlaceTickets = {
-  /** "Get tickets" for an exact ticket page, "Find tickets" for a search. */
   label: string;
   url: string;
-  exact: boolean;
+  /** What it is on Tiqets, e.g. "San Diego Zoo: Entry Ticket" (unknown for an admin-set page). */
+  title?: string;
 };
 
-/** The tickets link for a thing to do, or null when it has none. */
-export function placeTickets(p: { name: string; where?: string; placeKey: string; subtype?: string }): PlaceTickets | null {
+/** The tickets link for a thing to do: only a real ticket page, never a search. Null when there's none. */
+export function placeTickets(p: { placeKey: string }): PlaceTickets | null {
   const edit = stayBookingEdit(p.placeKey);
   if (edit.off) return null;
-  if (edit.ticketsUrl && isTiqetsUrl(edit.ticketsUrl)) return { label: 'Get tickets', url: edit.ticketsUrl.trim(), exact: true };
-  if (!hasTickets(p.subtype) || !p.name.trim()) return null;
-  return { label: 'Find tickets', url: ticketsUrl([p.name, p.where].filter(Boolean).join(' ')), exact: false };
+  if (edit.ticketsUrl && isTiqetsUrl(edit.ticketsUrl)) return { label: 'Get tickets', url: edit.ticketsUrl.trim() };
+  const product = ticketForPlace(p.placeKey);
+  return product ? { label: 'Get tickets', url: product.url, title: product.title } : null;
 }
 
-/** For sorting: an exact ticket page first, then a ticket search, then nothing. */
-export const ticketRank = (t: PlaceTickets | null) => (t ? (t.exact ? 2 : 1) : 0);
+/** For sorting: things with real tickets first. */
+export const ticketRank = (t: PlaceTickets | null) => (t ? 1 : 0);

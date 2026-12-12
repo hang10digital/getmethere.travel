@@ -470,7 +470,7 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
 
 /**
  * The booking box: for a hotel, optional dates and a clear See prices button (Stay22 finds the hotel on
- * the big booking sites); for a sight with tickets, Find tickets (or Get tickets for an exact page). Always Add to trip. Honest about the
+ * the big booking sites); for a sight with a real ticket page, Get tickets. Always Add to trip. Honest about the
  * commission, and about what happens when a booking site doesn't list the hotel.
  */
 function BookingCard({
@@ -498,7 +498,7 @@ function BookingCard({
   const [editing, setEditing] = useState(false);
   const stay = category === 'stay';
   const activity = category === 'activity';
-  const tickets = activity ? placeTickets({ name, where: town, placeKey, subtype }) : null;
+  const tickets = activity ? placeTickets({ placeKey }) : null;
   const stayLink = stay ? stayBooking({ name, where: town, placeKey, subtype, checkIn: checkIn || undefined, checkOut: checkOut || undefined }) : null;
   const book = stayLink
     ? {
@@ -515,7 +515,7 @@ function BookingCard({
           title: 'Tickets',
           button: tickets.label,
           url: tickets.url,
-          note: tickets.exact ? 'Opens the ticket page on Tiqets.' : 'Searches Tiqets for tickets and tours here. What they offer varies.',
+          note: tickets.title ? `${tickets.title}, on Tiqets.` : 'Opens the ticket page on Tiqets.',
         }
       : null;
   // An admin said booking sites don't list it: point to the place itself instead of a search.
