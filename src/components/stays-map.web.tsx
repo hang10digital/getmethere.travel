@@ -14,7 +14,7 @@ import { ThemedText } from './themed-text';
 export type MapPin = { key: string; name: string; label: string; at: LatLng; href: string };
 
 /**
- * Hotels on a map: a small label pin for each (its price level, or ★ rating), zoomed to fit.
+ * Hotels on a map: a small label pin for each (its price level), zoomed to fit.
  * The pin for `active` (the card under the mouse) is highlighted; hovering a pin calls `onHover`.
  */
 export function StaysMap({ pins, active, onHover, height = 560, pending }: { pins: MapPin[]; active?: string | null; onHover?: (key: string | null) => void; height?: number; pending?: number }) {

@@ -73,6 +73,8 @@ export async function pickedPlace(placeId: string, sessionToken: string): Promis
 export type GooglePhoto = { url: string; author?: string; authorLink?: string };
 
 export type GoogleDetails = {
+  /** Google's name for it, to check a match found by name. */
+  name?: string;
   address?: string;
   phone?: string;
   website?: string;
@@ -84,6 +86,11 @@ export type GoogleDetails = {
   hours?: string[];
   openNow?: boolean;
   photos: GooglePhoto[];
+  /**
+   * Where Google puts it. Never drawn on a non-Google map (Google's terms); only used to check that the
+   * free coordinates we pin on the free map are for the same place.
+   */
+  location?: { lat: number; lng: number };
   /** Up to five reviews Google picks as most relevant. Shown live with each author's name and link, never stored. */
   reviews: GoogleReview[];
 };
@@ -99,7 +106,7 @@ export type GoogleReview = {
 };
 
 const DETAIL_FIELDS =
-  'id,formattedAddress,internationalPhoneNumber,websiteUri,googleMapsUri,rating,userRatingCount,priceLevel,regularOpeningHours,currentOpeningHours.openNow,photos,reviews';
+  'id,formattedAddress,internationalPhoneNumber,websiteUri,googleMapsUri,rating,userRatingCount,priceLevel,regularOpeningHours,currentOpeningHours.openNow,photos,reviews,location,displayName';
 
 const details = new Map<string, Promise<GoogleDetails | null>>();
 
@@ -118,6 +125,8 @@ export function placeDetails(placeId: string, photoCount = 4): Promise<GoogleDet
       priceLevel?: string;
       regularOpeningHours?: { weekdayDescriptions?: string[] };
       currentOpeningHours?: { openNow?: boolean };
+      location?: { latitude?: number; longitude?: number };
+      displayName?: { text?: string };
       photos?: { name: string; authorAttributions?: { displayName?: string; uri?: string }[] }[];
       reviews?: {
         rating?: number;
@@ -130,6 +139,7 @@ export function placeDetails(placeId: string, photoCount = 4): Promise<GoogleDet
     job = call<Res>(`places/${encodeURIComponent(placeId)}`, DETAIL_FIELDS).then((d) =>
       d
         ? {
+            name: d.displayName?.text,
             address: d.formattedAddress,
             phone: d.internationalPhoneNumber,
             website: d.websiteUri,
@@ -139,6 +149,8 @@ export function placeDetails(placeId: string, photoCount = 4): Promise<GoogleDet
             priceLevel: PRICE[d.priceLevel ?? ''],
             hours: d.regularOpeningHours?.weekdayDescriptions,
             openNow: d.currentOpeningHours?.openNow,
+            location:
+              d.location?.latitude !== undefined && d.location.longitude !== undefined ? { lat: d.location.latitude, lng: d.location.longitude } : undefined,
             photos: (d.photos ?? []).slice(0, photoCount).map((p) => ({
               url: `${BASE}/${p.name}/media?maxWidthPx=1600&key=${GOOGLE_KEY}`,
               author: p.authorAttributions?.[0]?.displayName,
@@ -217,9 +229,50 @@ export function cleanWebsite(raw: string): { url: string; label: string } {
   }
 }
 
+/**
+ * Whether to use Google's embedded map. Off until EXPO_PUBLIC_GOOGLE_MAPS_EMBED=1 is set, because a key
+ * without the Maps Embed API shows Google's raw error page in the frame and the page can't tell.
+ */
+export const hasGoogleEmbed = !!GOOGLE_KEY && process.env.EXPO_PUBLIC_GOOGLE_MAPS_EMBED === '1';
+
 /** A Google map of the place, for an iframe. The Maps Embed API is free. */
 export function embedMapUrl(placeId: string): string | null {
-  return GOOGLE_KEY ? `https://www.google.com/maps/embed/v1/place?key=${GOOGLE_KEY}&q=place_id:${encodeURIComponent(placeId)}` : null;
+  return hasGoogleEmbed ? `https://www.google.com/maps/embed/v1/place?key=${GOOGLE_KEY}&q=place_id:${encodeURIComponent(placeId)}` : null;
+}
+
+export type GoogleBasics = { id: string; name?: string; location?: { lat: number; lng: number }; photo?: GooglePhoto };
+const basicsJobs = new Map<string, Promise<GoogleBasics | null>>();
+
+/**
+ * A place found by name with only its name, location and first photo (cheap fields), for cards that
+ * check the match themselves before showing the photo. Held in memory for the visit only.
+ */
+export function googleBasics(query: string): Promise<GoogleBasics | null> {
+  if (!GOOGLE_KEY || !query.trim()) return Promise.resolve(null);
+  let job = basicsJobs.get(query);
+  if (!job) {
+    job = (async () => {
+      const id = await findPlaceId(query);
+      if (!id) return null;
+      type Res = {
+        displayName?: { text?: string };
+        location?: { latitude?: number; longitude?: number };
+        photos?: { name: string; authorAttributions?: { displayName?: string; uri?: string }[] }[];
+      };
+      const d = await call<Res>(`places/${encodeURIComponent(id)}`, 'id,displayName,location,photos');
+      if (!d) return { id };
+      const p = d.photos?.[0];
+      const who = p?.authorAttributions?.[0];
+      return {
+        id,
+        name: d.displayName?.text,
+        location: d.location?.latitude !== undefined && d.location.longitude !== undefined ? { lat: d.location.latitude, lng: d.location.longitude } : undefined,
+        photo: p ? { url: `${BASE}/${p.name}/media?maxWidthPx=1200&key=${GOOGLE_KEY}`, author: who?.displayName, authorLink: who?.uri } : undefined,
+      };
+    })();
+    basicsJobs.set(query, job);
+  }
+  return job;
 }
 
 const photoJobs = new Map<string, Promise<{ url: string; credit?: string; link?: string } | null>>();
