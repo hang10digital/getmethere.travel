@@ -31,6 +31,8 @@ export type FlightDeal = {
   /** A real fare from Travelpayouts, with a booking link. */
   live?: boolean;
   link?: string;
+  /** Two-letter IATA airline code, for the logo. */
+  airlineCode?: string;
 };
 
 export type HotelDeal = {

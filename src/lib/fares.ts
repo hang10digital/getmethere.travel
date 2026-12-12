@@ -9,7 +9,7 @@ import { apiBase } from './affiliate';
 import type { FlightDeal } from './deals';
 import { resolvePlace } from './geo';
 
-type Fare = Omit<FlightDeal, 'cabin' | 'usual' | 'live'> & { countryCode: string; airlineCode: string; link: string };
+type Fare = Omit<FlightDeal, 'cabin' | 'live'> & { countryCode: string; airlineCode: string; link: string };
 type Answer = { origin?: string; originCity?: string; fares?: Fare[]; error?: string };
 
 export type LiveFares = {

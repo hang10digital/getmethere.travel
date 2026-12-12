@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -30,6 +31,7 @@ export function DealCard({
   off = 0,
   badge,
   facts,
+  logo,
   extra,
   book,
   tripTitle,
@@ -50,6 +52,8 @@ export function DealCard({
   off?: number;
   badge?: string;
   facts?: string;
+  /** A small logo at the start of the facts line, e.g. the airline's. */
+  logo?: string;
   extra?: React.ReactNode;
   /** The booking link, shown first among the quiet actions: "See flights", "See prices". */
   book?: { label: string; onPress: () => void };
@@ -103,9 +107,12 @@ export function DealCard({
           </ThemedText>
         ) : null}
         {facts ? (
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {facts}
-          </ThemedText>
+          <View style={styles.facts}>
+            {logo ? <Image source={{ uri: logo }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors /> : null}
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {facts}
+            </ThemedText>
+          </View>
         ) : null}
         {extra}
       </View>
@@ -146,5 +153,7 @@ export function SampleNote({ what, children }: { what?: string; children?: React
 
 const styles = StyleSheet.create({
   card: { gap: Spacing.two },
+  facts: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  logo: { width: 16, height: 16, borderRadius: 3 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: Spacing.four },
 });

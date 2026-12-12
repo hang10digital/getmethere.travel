@@ -24,6 +24,7 @@ import {
   type FlightDeal,
 } from '@/lib/deals';
 import { flightSearchUrl, openPartner } from '@/lib/affiliate';
+import { airlineLogoUrl } from '@/lib/airlines';
 import { formatDay } from '@/lib/dates';
 import { MONTH_ORDER } from '@/lib/explore';
 import { originCode, useLiveFares } from '@/lib/fares';
@@ -78,7 +79,8 @@ export default function FlightsScreen() {
   const fares = useLiveFares(originCode(from) ?? originCode(user?.homeAirport) ?? originCode(user?.homeCity) ?? '');
   const live = fares.available;
   const all = live ? fares.deals : SAMPLE_FLIGHT_DEALS;
-  const sorts = live ? LIVE_SORTS : SAMPLE_SORTS;
+  // Best deal only when some fares have a usual price to compare with.
+  const sorts = live ? (all.some((d) => d.usual) ? [SAMPLE_SORTS[0], ...LIVE_SORTS] : LIVE_SORTS) : SAMPLE_SORTS;
   const by: Sort = sorts.some((s) => s.value === sort) ? sort : sorts[0].value;
   const airlines = [...new Set(all.map((d) => d.airline))].sort();
   const months = MONTH_ORDER.filter((m) => all.some((d) => monthOf(d.depart) === m));
@@ -100,7 +102,7 @@ export default function FlightsScreen() {
       const dream = Number(isDream(dreams, b.toCity, b.country)) - Number(isDream(dreams, a.toCity, a.country));
       if (dream) return dream;
       if (by === 'soonest') return a.depart.localeCompare(b.depart) || a.price - b.price;
-      return by === 'cheapest' ? a.price - b.price : percentOff(b.price, b.usual) - percentOff(a.price, a.usual);
+      return by === 'cheapest' ? a.price - b.price : percentOff(b.price, b.usual) - percentOff(a.price, a.usual) || a.price - b.price;
     });
   const rest = (d: FlightDeal) =>
     dealGoesTo(d, query) &&
@@ -204,6 +206,7 @@ function FlightDealCard({ deal: d, dream }: { deal: FlightDeal; dream: boolean }
       off={percentOff(d.price, d.usual)}
       badge={dream ? '★ Dream list' : undefined}
       facts={`${d.airline} · ${stops} · ${d.live ? '' : 'e.g. '}${when}`}
+      logo={d.airlineCode ? airlineLogoUrl(d.airlineCode) : undefined}
       book={
         d.live
           ? { label: 'See flights', onPress: () => openPartner(d.link ?? flightSearchUrl(d.from, d.to, d.depart, d.return || undefined), 'flights') }
