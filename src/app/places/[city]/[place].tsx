@@ -31,9 +31,9 @@ import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf,
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { useCityAreas } from '@/lib/areas';
 import { metresBetween } from '@/lib/geocode';
-import { cleanWebsite } from '@/lib/google-places';
+import { cleanWebsite, googleFirst, useGooglePhotos } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo } from '@/lib/place-info';
-import { googleFirst, stayFits, usePlacePhotoFor } from '@/lib/stored-place-photos';
+import { isFreePhoto, stayFits, usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, useStore, type State } from '@/lib/store';
 import type { Category } from '@/lib/types';
 
@@ -105,27 +105,7 @@ export default function PlaceScreen() {
   const areaList = useCityAreas(cities.find((c) => c.key === (place?.cityKey ?? cityParam)));
   const inArea = areaList.find((a) => [...a.places, ...a.stays].some((p) => p.key === slug));
 
-  // Everyday stops (a barber, a friend's house) and places an admin hid have no public page; admins still
-  // see it, to show it again.
-  if (!name || (!admin && !isListedPlace(placeKey, name))) {
-    return (
-      <Screen>
-        <ErrorText message={error} />
-        {!loading && !rowLoad.loading && (
-          <ThemedText themeColor="textSecondary">
-            We couldn&apos;t find that place.{' '}
-            <Link href="/cities">
-              <ThemedText style={{ color: Accent }}>Explore cities</ThemedText>
-            </Link>
-          </ThemedText>
-        )}
-      </Screen>
-    );
-  }
-
-  const city = cities.find((c) => c.key === (place?.cityKey ?? cityParam));
-  const type = subtypeOf(category ?? 'activity', subtype);
-  const typeLabel = subtype === 'other' && category ? categoryOf(category).label : type.label;
+  const [morePhotos, setMorePhotos] = useState(false);
   const g = info.google;
   const mine = user ? reviews.find((r) => r.userId === user.id && r.note) : undefined;
   // Wikipedia found by name can be the wrong article (the city's own, for "San Diego Zoo"). When Google
@@ -147,22 +127,26 @@ export default function PlaceScreen() {
   const rawSite = g?.website ?? info.osm?.website;
   const website = rawSite ? cleanWebsite(rawSite).url : undefined;
 
-  // Photos: one an admin chose first. Hotels then lead with Google's (the same one their cards show);
-  // everything else with travellers' own, then Wikipedia's, then Google's.
+  // Photos: one an admin chose first, then travellers' own, then Wikipedia's. Google's photos are billed
+  // one by one, so the page loads a single one only when it has no free photo (or, with HOTELS_GOOGLE_FIRST,
+  // for hotels), and more only when someone taps "More photos".
   const photos: { url: string; credit?: string; link?: string }[] = [];
   const chosen = storedPhoto && isChosenPhoto(storedPhoto.url) ? storedPhoto : null;
   const stay = googleFirst(category);
-  const googlePhotos = (g?.photos ?? []).map((p) => ({ url: p.url, credit: p.author ? `${p.author} on Google Maps` : 'Google Maps', link: p.authorLink }));
-  const free = (p: { url: string } | null | undefined) => !!p && /^https:\/\/upload\.wikimedia\.org\//.test(p.url);
+  const free = (p: { url: string } | null | undefined) => isFreePhoto(p?.url);
   // Hotels: only a Wikipedia photo of the hotel itself, never one of a namesake or the town.
   const wikiPhoto =
     wiki?.photo && wiki.photo !== storedPhoto?.url && (category !== 'stay' || stayFits(name, town?.split(',')[0], wiki.title))
       ? { url: wiki.photo, credit: `Wikipedia: ${wiki.title}`, link: wiki.link }
       : null;
+  const freeHero = !!(chosen || place?.photoUrl || storedPhoto || wikiPhoto);
+  const googleCount = !g ? 0 : morePhotos ? 5 : stay || (!freeHero && !info.loading) ? 1 : 0;
+  const googlePhotos = useGooglePhotos(g, googleCount).map((p) => ({ url: p.url, credit: p.author ? `${p.author} on Google Maps` : 'Google Maps', link: p.authorLink }));
+  const moreGoogle = !!g && !morePhotos && g.photoRefs.length > googleCount;
   if (chosen) photos.push(chosen);
   if (stay) {
     if (googlePhotos.length) photos.push(...googlePhotos);
-    else if (storedPhoto && !chosen) photos.push(storedPhoto); // Google's card photo, until the details load
+    else if (storedPhoto && !chosen) photos.push(storedPhoto);
     if (place?.photoUrl) photos.push({ url: place.photoUrl });
     if (free(storedPhoto) && googlePhotos.length) photos.push(storedPhoto!);
     if (wikiPhoto) photos.push(wikiPhoto);
@@ -173,6 +157,28 @@ export default function PlaceScreen() {
     photos.push(...googlePhotos);
   }
   const [hero, ...more] = photos;
+
+  // Everyday stops (a barber, a friend's house) and places an admin hid have no public page; admins still
+  // see it, to show it again.
+  if (!name || (!admin && !isListedPlace(placeKey, name))) {
+    return (
+      <Screen>
+        <ErrorText message={error} />
+        {!loading && !rowLoad.loading && (
+          <ThemedText themeColor="textSecondary">
+            We couldn&apos;t find that place.{' '}
+            <Link href="/cities">
+              <ThemedText style={{ color: Accent }}>Explore cities</ThemedText>
+            </Link>
+          </ThemedText>
+        )}
+      </Screen>
+    );
+  }
+
+  const city = cities.find((c) => c.key === (place?.cityKey ?? cityParam));
+  const type = subtypeOf(category ?? 'activity', subtype);
+  const typeLabel = subtype === 'other' && category ? categoryOf(category).label : type.label;
 
   // The hero already says the type and town.
   const mapsLink = g?.mapsLink ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, town].filter(Boolean).join(', '))}`;
@@ -249,6 +255,13 @@ export default function PlaceScreen() {
         </View>
       ) : null}
 
+      {moreGoogle ? (
+        <Pressable onPress={() => setMorePhotos(true)} hitSlop={6} accessibilityRole="button" style={{ marginTop: -Spacing.two }}>
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            More photos from Google
+          </ThemedText>
+        </Pressable>
+      ) : null}
       {more.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }} style={{ marginTop: -Spacing.two }}>
           {more.map((p) => (

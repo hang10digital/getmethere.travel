@@ -16,6 +16,7 @@ import { NETWORK_NAMES, type Network } from '@/lib/wallet';
 
 import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Field, Row } from './ui';
+import { isFreePhoto } from '@/lib/stored-place-photos';
 
 /** Whether the signed-in person is a site admin (false while checking). */
 export function useAdmin() {
@@ -284,7 +285,7 @@ export function LoungeEditor({ lounge, autoPhoto, onClose }: { lounge: Lounge | 
 }
 
 /** Whether a stored place photo was chosen by an admin rather than found on Wikipedia. */
-export const isChosenPhoto = (url: string | undefined) => !!url && !/^https:\/\/upload\.wikimedia\.org\//.test(url);
+export const isChosenPhoto = (url: string | undefined) => !!url && !isFreePhoto(url);
 
 /**
  * Change a place's photo (hotels, sights, restaurants). It's stored on the shared place, so it shows on
