@@ -33,8 +33,14 @@ export type SearchFlight = {
   bookId?: string;
 };
 
+export type Cabin = 'economy' | 'premium_economy' | 'business' | 'first';
+export const CABIN_LABELS: Record<Cabin, string> = { economy: 'Economy', premium_economy: 'Premium economy', business: 'Business', first: 'First' };
+
 export type SearchAnswer = {
   source: 'live' | 'recent';
+  /** The party and cabin the prices are for: recent fares are always one adult in economy. */
+  adults?: number;
+  cabin?: Cabin;
   from: string;
   to: string;
   depart: string;
@@ -44,13 +50,15 @@ export type SearchAnswer = {
   error?: string;
 };
 
-export type RouteSearch = { from: string; to: string; depart: string; ret?: string };
+export type RouteSearch = { from: string; to: string; depart: string; ret?: string; adults?: number; cabin?: Cabin };
 
 const memo = new Map<string, Promise<SearchAnswer>>();
 
 function load(s: RouteSearch): Promise<SearchAnswer> {
   const q = new URLSearchParams({ from: s.from, to: s.to, depart: s.depart });
   if (s.ret) q.set('return', s.ret);
+  if (s.adults && s.adults > 1) q.set('adults', String(s.adults));
+  if (s.cabin && s.cabin !== 'economy') q.set('cabin', s.cabin);
   const key = q.toString();
   let p = memo.get(key);
   if (!p) {
@@ -65,7 +73,7 @@ function load(s: RouteSearch): Promise<SearchAnswer> {
 
 /** Flights for a search, or null before one is asked for. */
 export function useFlightSearch(s: RouteSearch | null): { loading: boolean; answer?: SearchAnswer } {
-  const key = s ? `${s.from}-${s.to}-${s.depart}-${s.ret ?? ''}` : '';
+  const key = s ? `${s.from}-${s.to}-${s.depart}-${s.ret ?? ''}-${s.adults ?? 1}-${s.cabin ?? 'economy'}` : '';
   const [got, setGot] = useState<{ key: string; answer: SearchAnswer } | null>(null);
   useEffect(() => {
     if (!s) return;
