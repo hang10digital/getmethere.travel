@@ -209,6 +209,18 @@ export default function NewTripScreen() {
   return (
     <Screen>
       <ThemedText type="subtitle">New trip</ThemedText>
+      <Pressable onPress={() => router.push('/trips/ai')} style={[styles.ai, { backgroundColor: theme.backgroundElement }]} accessibilityRole="link">
+        <ThemedText style={{ fontSize: 22 }}>✨</ThemedText>
+        <View style={{ flex: 1 }}>
+          <ThemedText type="smallBold">Let AI draft the whole trip</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Describe it in a sentence and get flights, stays and things to do, day by day.
+          </ThemedText>
+        </View>
+        <ThemedText type="smallBold" style={{ color: Accent }}>
+          Try it →
+        </ThemedText>
+      </Pressable>
       {wide ? (
         <View style={styles.columns}>
           <View style={{ flex: 1, minWidth: 0 }}>{form}</View>
@@ -254,6 +266,7 @@ function CoverTile({ url, credit, on, onPress }: { url: string; credit?: string;
 }
 
 const styles = StyleSheet.create({
+  ai: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 14 },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.six },
   side: { width: 440, position: 'sticky' as 'relative', top: Spacing.three },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
