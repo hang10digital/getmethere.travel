@@ -8,12 +8,13 @@ import { Accent, AccentTint, coverGradient, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadItemsFor, loadProfileFriends } from '@/lib/api';
-import { COUNTRIES, countryByCode, flag } from '@/lib/countries';
+import { countryByCode, flag } from '@/lib/countries';
 import { daysUntil, formatRange } from '@/lib/dates';
-import type { Continent } from '@/lib/places';
+import { formatDistanceValue, formatShortDistance, usePrefs } from '@/lib/prefs';
 import { usePlacePhoto } from '@/lib/place-photos';
-import { citiesFromTrips, countdown, profilePath, travelStats, tripsByTime } from '@/lib/profile';
+import { countdown, profilePath, tripsByTime } from '@/lib/profile';
 import { followGraph, selectFollowEdges, useStore, type State } from '@/lib/store';
+import { ALL_CONTINENTS, travelSummary, UN_COUNTRIES, type TravelSummary } from '@/lib/travel-stats';
 import type { Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
@@ -23,15 +24,11 @@ import { ThemedText } from './themed-text';
 import { TripCard, TripGrid } from './trip-card';
 import { TripCover } from './trip-cover';
 import { Grid } from './ui';
-
-const CONTINENT_ORDER: Continent[] = ['Europe', 'Asia', 'North America', 'South America', 'Africa', 'Oceania', 'Antarctica'];
-const COUNTRIES_IN = Object.fromEntries(
-  CONTINENT_ORDER.map((c) => [c, COUNTRIES.filter((x) => x.continent === c).length]),
-) as Record<Continent, number>;
+import { WorldMap } from './world-map';
 
 const VISIBILITY: Record<Trip['visibility'], string> = { public: 'Public', unlisted: 'Link only', private: 'Private' };
-/** Past trips shown before "Show all". */
-const PAST_SHOWN = 6;
+/** Trips shown in each row before "View all": one row of cards on a computer. */
+const ROW = 3;
 
 /**
  * A traveller's profile, made to be shared: a photo banner from their trips, who they are, their numbers
@@ -52,23 +49,27 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   const [friendIds, setFriendIds] = useState<string[]>([]);
   useLoad(() => loadProfileFriends(user.id).then(setFriendIds), user.id);
   const friends = useStore((s: State) => s.users.filter((u) => friendIds.includes(u.id)), friendIds.join(','));
-  const [showAllPast, setShowAllPast] = useState(false);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  usePrefs(); // miles or km
 
   const showUpcoming = own || user.showUpcomingTrips !== false;
   const byTime = tripsByTime(trips);
   const upcoming = showUpcoming ? byTime.upcoming : [];
   const now = showUpcoming ? byTime.now : [];
-  const cities = citiesFromTrips(trips, items);
-  const { countries, continents } = travelStats(user);
+  const summary = travelSummary(user, trips, items, formatShortDistance);
+  const countries = summary.unCountries;
+  const continents = summary.continents.length;
   const styles_ = user.travelStyles ?? [];
   const dreams = user.dreamDestinations ?? [];
-  const visited = (user.countriesVisited ?? []).map(countryByCode).filter((c) => !!c).map((c) => c!);
   const home = [user.homeCity, user.homeAirport ? `flies from ${user.homeAirport}` : ''].filter(Boolean).join(' · ');
   const shownTrips = [...now, ...upcoming, ...byTime.past, ...byTime.undated];
   const narrow = width < 600;
   const avatarSize = narrow ? 96 : 132;
   const peopleHref = (tab: string) => `/people/${user.id}/follows?tab=${tab}` as const;
   const first = user.name.split(' ')[0];
+  const row = (key: string, list: Trip[]) => (open[key] ? list : list.slice(0, ROW));
+  const viewAll = (key: string, n: number) =>
+    n > ROW ? { label: open[key] ? 'Show fewer' : `View all ${n}`, onPress: () => setOpen((o) => ({ ...o, [key]: !o[key] })) } : undefined;
   const note = (t: Trip) =>
     [own && t.visibility !== 'public' ? VISIBILITY[t.visibility] : '', t.ownerId !== user.id ? 'Joined' : '', t.likes ? `${t.likes} likes` : '']
       .filter(Boolean)
@@ -109,7 +110,6 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
 
       <View style={[styles.stats, { borderColor: theme.backgroundSelected }]}>
         <Stat n={countries} label={countries === 1 ? 'Country' : 'Countries'} sub={continents ? `${continents} ${continents === 1 ? 'continent' : 'continents'}` : undefined} />
-        {cities.length > 0 ? <Stat n={cities.length} label={cities.length === 1 ? 'City' : 'Cities'} /> : null}
         <Stat n={shownTrips.length} label={shownTrips.length === 1 ? 'Trip' : 'Trips'} />
         <Stat n={graph.followers.length} label={graph.followers.length === 1 ? 'Follower' : 'Followers'} href={peopleHref('followers')} />
         <Stat n={graph.following.length} label="Following" href={peopleHref('following')} />
@@ -119,10 +119,12 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
         <NowCard key={t.id} trip={t} who={own ? 'You’re' : `${first}’s`} />
       ))}
 
+      <TravelSection summary={summary} own={own} first={first} />
+
       {upcoming.length > 0 && (
-        <Section title="Up next">
+        <Section title="Up next" more={viewAll('next', upcoming.length)}>
           <TripGrid>
-            {upcoming.map((t) => {
+            {row('next', upcoming).map((t) => {
               const d = daysUntil(t.startDate!);
               return <TripCard key={t.id} trip={t} note={[d !== null ? `Leaves ${countdown(d)}` : '', note(t)].filter(Boolean).join(' · ')} />;
             })}
@@ -131,26 +133,19 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
       )}
 
       {byTime.past.length > 0 && (
-        <Section title={own ? 'Where you’ve been' : `Where ${first}’s been`}>
+        <Section title={own ? 'Where you’ve been' : `Where ${first}’s been`} more={viewAll('past', byTime.past.length)}>
           <TripGrid>
-            {(showAllPast ? byTime.past : byTime.past.slice(0, PAST_SHOWN)).map((t) => (
+            {row('past', byTime.past).map((t) => (
               <TripCard key={t.id} trip={t} note={note(t) || undefined} />
             ))}
           </TripGrid>
-          {byTime.past.length > PAST_SHOWN && (
-            <Pressable onPress={() => setShowAllPast((v) => !v)} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
-              <ThemedText type="small" style={{ color: Accent }}>
-                {showAllPast ? 'Show fewer' : `Show all ${byTime.past.length} trips`}
-              </ThemedText>
-            </Pressable>
-          )}
         </Section>
       )}
 
       {byTime.undated.length > 0 && (
-        <Section title={own ? 'Still dreaming up' : 'Planning'}>
+        <Section title={own ? 'Still dreaming up' : 'Planning'} more={viewAll('undated', byTime.undated.length)}>
           <TripGrid>
-            {byTime.undated.map((t) => (
+            {row('undated', byTime.undated).map((t) => (
               <TripCard key={t.id} trip={t} note={note(t) || undefined} />
             ))}
           </TripGrid>
@@ -185,42 +180,6 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
               </Link>
             ))}
           </Grid>
-        </Section>
-      )}
-
-      {(visited.length > 0 || own) && (
-        <Section title={visited.length ? `Been to ${visited.length} ${visited.length === 1 ? 'country' : 'countries'}` : 'Countries visited'}>
-          {visited.length ? (
-            <View style={{ gap: Spacing.three }}>
-              {CONTINENT_ORDER.map((c) => {
-                const here = visited.filter((v) => v.continent === c);
-                if (!here.length) return null;
-                const share = here.length / COUNTRIES_IN[c];
-                return (
-                  <View key={c} style={{ gap: Spacing.one + 2 }}>
-                    <View style={styles.continentHead}>
-                      <ThemedText type="smallBold">{c}</ThemedText>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {here.length} of {COUNTRIES_IN[c]}
-                      </ThemedText>
-                    </View>
-                    <View style={[styles.bar, { backgroundColor: theme.backgroundElement }]}>
-                      <View style={[styles.barFill, { width: `${Math.max(3, share * 100)}%` }]} />
-                    </View>
-                    <ThemedText style={styles.flags}>
-                      {here.map((v) => (
-                        <ThemedText key={v.code} accessibilityLabel={v.name} style={styles.flags}>
-                          {flag(v.code)}{' '}
-                        </ThemedText>
-                      ))}
-                    </ThemedText>
-                  </View>
-                );
-              })}
-            </View>
-          ) : (
-            <Prompt text="Add the countries you've been to" />
-          )}
         </Section>
       )}
 
@@ -350,6 +309,100 @@ function Stat({ n, label, sub, href }: { n: number; label: string; sub?: string;
   );
 }
 
+/**
+ * Where they've been, at a glance: a world map with visited countries filled in, the big numbers (countries
+ * of the UN's 195, continents, distance flown, flights, nights away, trips, cities, places) and a few fun
+ * facts. Only trips that have ended count. Others see numbers from public trips only.
+ */
+function TravelSection({ summary, own, first }: { summary: TravelSummary; own?: boolean; first: string }) {
+  const theme = useTheme();
+  const s = summary;
+  if (!s.countries.length && !s.past.length) {
+    return own ? (
+      <Section title="Your travels">
+        <Prompt text="Add the countries you've been to" />
+      </Section>
+    ) : null;
+  }
+  const flown = formatDistanceValue(s.km);
+  const tiles: { n: string; of?: string; label: string }[] = [
+    { n: fmt(s.unCountries), of: `/${UN_COUNTRIES}`, label: s.unCountries === 1 ? 'country' : 'countries' },
+    { n: fmt(s.continents.length), of: `/${ALL_CONTINENTS}`, label: s.continents.length === 1 ? 'continent' : 'continents' },
+    ...(s.km >= 1 ? [{ n: flown.value, label: `${flown.unit} flown` }] : []),
+    ...(s.flights ? [{ n: fmt(s.flights), label: s.flights === 1 ? 'flight' : 'flights' }] : []),
+    ...(s.nights ? [{ n: fmt(s.nights), label: s.nights === 1 ? 'night away' : 'nights away' }] : []),
+    ...(s.past.length ? [{ n: fmt(s.past.length), label: s.past.length === 1 ? 'trip taken' : 'trips taken' }] : []),
+    ...(s.cities ? [{ n: fmt(s.cities), label: s.cities === 1 ? 'city' : 'cities' }] : []),
+    ...(s.places ? [{ n: fmt(s.places), label: s.places === 1 ? 'place visited' : 'places visited' }] : []),
+  ];
+  const names = s.countries
+    .map((c) => countryByCode(c))
+    .filter((c) => !!c)
+    .sort((a, b) => a!.name.localeCompare(b!.name));
+  return (
+    <Section title={own ? 'Your travels' : `${first}’s travels`} more={own ? { label: 'Edit countries', href: '/profile/edit' } : undefined}>
+      <WorldMap visited={s.countries} />
+      {names.length ? (
+        <ThemedText style={styles.flags} accessibilityLabel={names.map((c) => c!.name).join(', ')}>
+          {names.map((c) => flag(c!.code)).join(' ')}
+        </ThemedText>
+      ) : null}
+      <Grid minWidth={150} max={4} min={2} gap={Spacing.three} rowGap={Spacing.three}>
+        {tiles.map((t) => (
+          <View key={t.label} style={styles.tile}>
+            <ThemedText style={styles.tileNum} numberOfLines={1}>
+              {t.n}
+              {t.of ? <ThemedText style={[styles.tileOf, { color: theme.textSecondary }]}>{t.of}</ThemedText> : null}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {t.label}
+            </ThemedText>
+          </View>
+        ))}
+      </Grid>
+      {s.facts.length ? (
+        <Grid minWidth={240} max={3} gap={Spacing.three} rowGap={Spacing.three}>
+          {s.facts.map((f) => {
+            const body = (
+              <View style={[styles.fact, { backgroundColor: theme.backgroundElement }]}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.factLabel} numberOfLines={1}>
+                  {f.label}
+                </ThemedText>
+                <ThemedText type="smallBold" style={styles.factValue} numberOfLines={1}>
+                  {f.value}
+                </ThemedText>
+                {f.sub ? (
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                    {f.sub}
+                  </ThemedText>
+                ) : null}
+              </View>
+            );
+            return f.tripId ? (
+              <Link key={f.key} href={`/trips/${f.tripId}`} asChild>
+                <Pressable accessibilityRole="link">{body}</Pressable>
+              </Link>
+            ) : (
+              <View key={f.key}>{body}</View>
+            );
+          })}
+        </Grid>
+      ) : null}
+      <ThemedText type="small" themeColor="textSecondary" style={styles.footnote}>
+        {[
+          'Counts trips that have ended, plus countries added to the profile.',
+          `Out of the UN’s ${UN_COUNTRIES} countries; places like Puerto Rico or Hong Kong show on the map but not in the count.`,
+          own ? 'Others see numbers from your public trips only.' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      </ThemedText>
+    </Section>
+  );
+}
+
+const fmt = (n: number) => n.toLocaleString('en-US');
+
 /** A dream destination as a photo with its name over it. */
 function DreamTile({ place, width }: { place: string; width: `${number}%` }) {
   const photo = usePlacePhoto(place);
@@ -385,14 +438,16 @@ function UserLists({ userId, own }: { userId: string; own?: boolean }) {
   );
 }
 
-function Section({ title, children, more }: { title: string; children: ReactNode; more?: { label: string; href: '/friends' } }) {
+type More = { label: string; href: '/friends' | '/profile/edit' } | { label: string; onPress: () => void };
+
+function Section({ title, children, more }: { title: string; children: ReactNode; more?: More }) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHead}>
         <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
           {title}
         </ThemedText>
-        {more ? (
+        {more && 'href' in more ? (
           <Link href={more.href} asChild>
             <Pressable hitSlop={6}>
               <ThemedText type="small" style={{ color: Accent }}>
@@ -400,6 +455,12 @@ function Section({ title, children, more }: { title: string; children: ReactNode
               </ThemedText>
             </Pressable>
           </Link>
+        ) : more ? (
+          <Pressable hitSlop={6} onPress={more.onPress} accessibilityRole="button">
+            <ThemedText type="small" style={{ color: Accent }}>
+              {more.label}
+            </ThemedText>
+          </Pressable>
         ) : null}
       </View>
       {children}
@@ -443,10 +504,14 @@ const styles = StyleSheet.create({
   friend: { alignItems: 'center', gap: Spacing.one },
   dream: { height: 150, borderRadius: 16, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#1d2a30' },
   dreamName: { color: '#ffffff', fontSize: 17, lineHeight: 22, fontWeight: '700', padding: Spacing.three },
-  continentHead: { flexDirection: 'row', justifyContent: 'space-between' },
-  bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
-  barFill: { height: 6, borderRadius: 3, backgroundColor: Accent },
-  flags: { fontSize: 22, lineHeight: 30 },
+  flags: { fontSize: 18, lineHeight: 26 },
+  tile: { gap: 2 },
+  tileNum: { fontSize: 26, lineHeight: 32, fontWeight: '700' },
+  tileOf: { fontSize: 15, fontWeight: '500' },
+  fact: { borderRadius: 14, padding: Spacing.three, gap: 2 },
+  factLabel: { textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11 },
+  factValue: { fontSize: 16, lineHeight: 22 },
+  footnote: { fontSize: 12, lineHeight: 17 },
   nowOverlay: { flex: 1, justifyContent: 'flex-end', padding: Spacing.four, gap: Spacing.one },
   nowBadge: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, alignSelf: 'flex-start', backgroundColor: AccentTint, borderRadius: 999, paddingVertical: 4, paddingHorizontal: Spacing.three },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Accent },
