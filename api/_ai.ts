@@ -89,7 +89,9 @@ export type DraftItem = {
   googlePlaceId?: string;
 };
 
-export type TripDraft = { title: string; summary: string; items: DraftItem[] };
+/** One turn of the planner chat that refines a draft. */
+export type ChatTurn = { role: 'user' | 'assistant'; content: string };
+export type TripDraft = { title: string; summary: string; items: DraftItem[]; chat?: ChatTurn[] };
 
 
 
@@ -179,6 +181,8 @@ const str = (v: unknown, max = 80) => (typeof v === 'string' ? v.trim().slice(0,
 const int = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : 0);
 
 const SEASON: Record<string, string> = { spring: 'spring (March to May)', summer: 'summer (June to August)', fall: 'fall (September to November)', winter: 'winter (December to February)' };
+const STOPS: Record<string, string> = { nonstop: 'nonstop flights only', one: 'at most one stop' };
+const CABIN: Record<string, string> = { economy: 'economy', premium: 'premium economy', business: 'business', first: 'first' };
 const LENGTH: Record<string, string> = {
   weekend: 'a weekend, 2 or 3 days (e.g. Friday to Sunday)',
   short: 'short, 3 to 5 days',
@@ -205,6 +209,14 @@ export function detailLines(raw: unknown, home: string): string[] {
   if (places.length) lines.push(`Must go to: ${places.join('; ')}. Build the trip around these (in a sensible order) and include every one.`);
   const mustDo = list(d.mustDo, 12);
   if (mustDo.length) lines.push(`Must do or see: ${mustDo.join('; ')}. Include every one as its own plan, on a fitting day, using these exact names.`);
+  // Flights.
+  const stops = STOPS[str(d.stops, 10)];
+  const cabin = CABIN[str(d.cabin, 10)];
+  const airline = str(d.airline, 60);
+  if (stops || cabin || airline)
+    lines.push(
+      `Flights: ${[stops, cabin && `${cabin} cabin`, airline && `prefer ${airline} (or its partners/alliance)`].filter(Boolean).join(', ')}. Put the cabin and airline in each flight's notes.`,
+    );
   // When: an exact date, a month or a season (older clients send only startDate).
   const when = str(d.when, 10);
   const start = str(d.startDate, 10);

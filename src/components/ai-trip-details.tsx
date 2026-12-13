@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Chip, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { BUDGETS, LENGTHS, nextMonths, PACES, SEASONS, TRIP_TYPES, WHENS, whenSummary, type TripDetails } from '@/lib/ai-trip';
+import { BUDGETS, CABINS, LENGTHS, STOPS, nextMonths, PACES, SEASONS, TRIP_TYPES, WHENS, whenSummary, type TripDetails } from '@/lib/ai-trip';
 import { MAX_STYLES, TRAVEL_STYLES } from '@/lib/profile';
 import { searchCatalog, type CatalogPlace } from '@/lib/api';
 
@@ -24,6 +24,9 @@ export function detailsSummary(d: TripDetails) {
     BUDGETS.find((b) => b.value === d.budget)?.label,
     d.pace !== 'balanced' && PACES.find((p) => p.value === d.pace)?.label,
     whenSummary(d),
+    STOPS.find((x) => x.value && x.value === d.stops)?.label.toLowerCase(),
+    CABINS.find((x) => x.value === d.cabin)?.label,
+    d.airline?.trim(),
     d.styles.slice(0, 3).join(', '),
   ]
     .filter(Boolean)
@@ -134,6 +137,35 @@ export function AiTripDetails({ value, onChange }: { value: TripDetails; onChang
           <AirportField label="Leaving from" value={value.from} onChange={(v) => set('from', v)} placeholder="SAN, San Diego..." style={{ flexGrow: 1, flexBasis: 200, maxWidth: 320 }} />
           <Stepper label="Adults" value={value.adults} min={1} max={20} onChange={(n) => set('adults', n)} />
           <Stepper label="Kids" value={value.kids} min={0} max={20} onChange={(n) => set('kids', n)} />
+        </View>,
+      )}
+      {line(
+        'Flights',
+        undefined,
+        <View style={styles.cols}>
+          <Mini label="Stops">
+            {STOPS.map((x) => (
+              <Chip key={x.value || 'any'} label={x.label} selected={value.stops === x.value} onPress={() => set('stops', x.value)} />
+            ))}
+          </Mini>
+          <Mini label="Cabin">
+            {CABINS.map((x) => (
+              <Chip key={x.value} label={x.label} selected={value.cabin === x.value} onPress={() => set('cabin', value.cabin === x.value ? '' : x.value)} />
+            ))}
+          </Mini>
+          <View style={{ gap: Spacing.one }}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Airline or alliance
+            </ThemedText>
+            <TextInput
+              value={value.airline}
+              onChangeText={(v) => set('airline', v.slice(0, 60))}
+              placeholder="e.g. United, Star Alliance"
+              placeholderTextColor={theme.textSecondary}
+              accessibilityLabel="Preferred airline or alliance"
+              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, width: 220 }]}
+            />
+          </View>
         </View>,
       )}
       {line(

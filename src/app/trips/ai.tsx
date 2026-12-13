@@ -1,6 +1,6 @@
 import { Link, Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, CharCount, ErrorText, Row, Screen } from '@/components/ui';
@@ -32,10 +32,11 @@ import { draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { ItemRow } from '@/components/item-row';
 import { ItemSheet, PhotoDay } from '@/components/itinerary-views';
+import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { TripCover } from '@/components/trip-cover';
 import { useCoverIdeas } from '@/lib/cover-ideas';
 import type { ItineraryItem } from '@/lib/types';
-import { formatDay } from '@/lib/dates';
+import { daysBetween, formatDay } from '@/lib/dates';
 import { PlanLimitError } from '@/lib/api';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
@@ -54,7 +55,10 @@ export default function PlanWithAiScreen() {
   const theme = useTheme();
   const [prompt, setPrompt] = useState('');
   const [draft, setDraft] = useState<TripDraft | null>(null);
-  const [busy, setBusy] = useState<'drafting' | 'saving' | null>(null);
+  const [busy, setBusy] = useState<'drafting' | 'refining' | 'saving' | null>(null);
+  const [changed, setChanged] = useState<Set<string>>(new Set());
+  const [chatText, setChatText] = useState('');
+  const wide = useWindowDimensions().width >= 1000;
   const [error, setError] = useState<string | null>(null);
   const [upgrade, setUpgrade] = useState(false);
   // undefined while loading; null when credits aren't set up (then the plan decides).
@@ -121,6 +125,50 @@ export default function PlanWithAiScreen() {
     }
   };
 
+  // Change the draft by chat: the AI returns the whole trip again with just that change.
+  const refine = async (message = chatText) => {
+    const m = message.trim();
+    if (!draft || !m || busy) return;
+    setBusy('refining');
+    setError(null);
+    setChatText('');
+    const before = draft;
+    // Show their message straight away.
+    setDraft({ ...before, chat: [...(before.chat ?? []), { role: 'user', content: m }], followups: [] });
+    try {
+      const d = await draftTrip(prompt.trim() || before.title, details, { draft: before, message: m });
+      const key = (i: ItineraryItem) => `${i.title}|${i.day ?? ''}|${i.time ?? ''}`;
+      const had = new Set(draftItems(before, user.id).map(key));
+      const fresh = new Set(draftItems(d, user.id).filter((i) => !had.has(key(i))).map((i) => i.id));
+      setDraft(d);
+      setChanged(fresh);
+      setTimeout(() => setChanged(new Set()), 12000);
+      // Recent drafts keep the latest version of this conversation only.
+      if (d.id) {
+        setRecent((r) => [{ id: d.id!, prompt, details, draft: d, createdAt: new Date().toISOString() }, ...r.filter((x) => x.id !== before.id)].slice(0, 20));
+        if (before.id) void deleteDraft(before.id);
+      }
+      const left = d.credits?.left;
+      if (credits && typeof left === 'number') setCredits(afterSpend(credits, left));
+    } catch (e) {
+      setDraft(before);
+      setChatText(m);
+      setError((e as Error).message);
+      setUpgrade(e instanceof AiPlanError && e.upgrade);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const newChat = () => {
+    setDraft(null);
+    setPrompt('');
+    setChatText('');
+    setChanged(new Set());
+    setError(null);
+    setPane('describe');
+  };
+
   const save = async () => {
     if (!draft) return;
     setBusy('saving');
@@ -163,7 +211,6 @@ export default function PlanWithAiScreen() {
   const items = draft ? draftItems(draft, user.id) : [];
   const days = [...new Set(items.map((i) => i.day).filter((d): d is string => !!d))].sort();
   const ideas = items.filter((i) => !i.day);
-  const byTime = (a: ItineraryItem, b: ItineraryItem) => (a.time || '99').localeCompare(b.time || '99');
 
   return (
     <Screen>
@@ -269,7 +316,8 @@ export default function PlanWithAiScreen() {
 
       <ErrorText message={error} />
       <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
-        <Button label={busy === 'drafting' ? 'Planning...' : draft ? 'Try again' : 'Draft my trip'} onPress={run} disabled={!!busy} variant={draft ? 'secondary' : 'primary'} />
+        <Button label={busy === 'drafting' ? 'Planning...' : draft ? 'Redraft' : 'Draft my trip'} onPress={run} disabled={!!busy} variant={draft ? 'secondary' : 'primary'} />
+        {draft ? <Button label="New chat" onPress={newChat} disabled={!!busy} variant="secondary" /> : null}
         {!busy && detailsText ? (
           <Pressable onPress={() => setPane('details')} style={{ flexShrink: 1 }} accessibilityRole="button" accessibilityLabel="Edit trip details">
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
@@ -288,44 +336,28 @@ export default function PlanWithAiScreen() {
       </View>
 
       {draft ? (
-        <View style={{ gap: Spacing.four }}>
-          <TripCover trip={{ id: 'draft', coverUrl, coverEmoji: '✨' }} height={260}>
-            <View style={styles.heroText}>
-              {where ? <ThemedText style={styles.heroWhere}>📍 {where}</ThemedText> : null}
-              <ThemedText style={styles.heroTitle}>{draft.title}</ThemedText>
-              <ThemedText style={styles.heroWhere}>
-                {days.length ? `${formatDay(days[0])} to ${formatDay(days[days.length - 1])} · ` : ''}
-                {items.length} plans
-              </ThemedText>
-            </View>
-          </TripCover>
-          {draft.summary ? <ThemedText themeColor="textSecondary">{draft.summary}</ThemedText> : null}
-          <View style={{ alignSelf: 'flex-start' }}>
-            <Button label={busy === 'saving' ? 'Saving...' : 'Save as my trip'} onPress={save} disabled={!!busy} />
-          </View>
-          {days.map((day, n) => (
-            <View key={day} style={{ gap: Spacing.two }}>
-              <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-                Day {n + 1}{' '}
-                <ThemedText type="small" themeColor="textSecondary">
-                  {formatDay(day)}
-                </ThemedText>
-              </ThemedText>
-              <PhotoDay items={items.filter((i) => i.day === day).sort(byTime)} onOpen={setOpenItem} />
-            </View>
-          ))}
-          {ideas.length ? (
-            <View style={{ gap: Spacing.two }}>
-              <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-                Ideas
-              </ThemedText>
-              <PhotoDay items={ideas} onOpen={setOpenItem} />
-            </View>
-          ) : null}
-          <View style={{ alignSelf: 'flex-start' }}>
-            <Button label={busy === 'saving' ? 'Saving...' : 'Save as my trip'} onPress={save} disabled={!!busy} />
-          </View>
-        </View>
+        <DraftView
+          draft={draft}
+          items={items}
+          days={days}
+          ideas={ideas}
+          where={where}
+          coverUrl={coverUrl}
+          changed={changed}
+          wide={wide}
+          onOpen={setOpenItem}
+          save={<Button label={busy === 'saving' ? 'Saving...' : 'Save as my trip'} onPress={save} disabled={!!busy} />}
+          chat={
+            <DraftChat
+              draft={draft}
+              text={chatText}
+              onText={setChatText}
+              onSend={refine}
+              busy={busy === 'refining'}
+              perChange={draftCredits(settings)}
+            />
+          }
+        />
       ) : null}
 
       {openItem ? (
@@ -340,6 +372,210 @@ export default function PlanWithAiScreen() {
         </ThemedText>
       ) : null}
     </Screen>
+  );
+}
+
+/** The draft: cover, days of photo tiles, and the chat that changes it (beside it on wide screens). */
+function DraftView({
+  draft,
+  items,
+  days,
+  ideas,
+  where,
+  coverUrl,
+  changed,
+  wide,
+  onOpen,
+  save,
+  chat,
+}: {
+  draft: TripDraft;
+  items: ItineraryItem[];
+  days: string[];
+  ideas: ItineraryItem[];
+  where: string;
+  coverUrl?: string;
+  changed: Set<string>;
+  wide: boolean;
+  onOpen: (i: ItineraryItem) => void;
+  save: React.ReactNode;
+  chat: React.ReactNode;
+}) {
+  // One photo per plan, no repeats (the cover counts), as on the trip page.
+  const photos = useTripPhotos(items, coverUrl);
+  const byTime = (a: ItineraryItem, b: ItineraryItem) => (a.time || '99').localeCompare(b.time || '99');
+  const plan = (
+    <View style={{ gap: Spacing.four, flex: wide ? 1 : undefined, minWidth: 0 }}>
+      {days.map((day, n) => (
+        <View key={day} style={{ gap: Spacing.two }}>
+          <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+            Day {n + 1}{' '}
+            <ThemedText type="small" themeColor="textSecondary">
+              {formatDay(day)}
+            </ThemedText>
+          </ThemedText>
+          <PhotoDay items={items.filter((i) => i.day === day).sort(byTime)} onOpen={onOpen} highlight={changed} />
+        </View>
+      ))}
+      {ideas.length ? (
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+            Ideas
+          </ThemedText>
+          <PhotoDay items={ideas} onOpen={onOpen} highlight={changed} />
+        </View>
+      ) : null}
+      <View style={{ alignSelf: 'flex-start' }}>{save}</View>
+    </View>
+  );
+  return (
+    <TripPhotosProvider value={photos}>
+      <View style={{ gap: Spacing.four }}>
+        <TripCover trip={{ id: 'draft', coverUrl, coverEmoji: '✨' }} height={260}>
+          <View style={styles.heroText}>
+            {where ? <ThemedText style={styles.heroWhere}>📍 {where}</ThemedText> : null}
+            <ThemedText style={styles.heroTitle}>{draft.title}</ThemedText>
+            <ThemedText style={styles.heroWhere}>
+              {days.length ? `${formatDay(days[0])} to ${formatDay(days[days.length - 1])} · ` : ''}
+              {items.length} plans
+            </ThemedText>
+          </View>
+        </TripCover>
+        <DraftStats items={items} days={days} ideas={ideas.length} />
+        {draft.summary ? <ThemedText themeColor="textSecondary">{draft.summary}</ThemedText> : null}
+        {wide ? (
+          <View style={{ flexDirection: 'row', gap: Spacing.four, alignItems: 'flex-start' }}>
+            {plan}
+            <View style={[styles.chatCol, Platform.OS === 'web' ? ({ position: 'sticky', top: Spacing.four } as object) : null]}>
+              {chat}
+              <View style={{ alignSelf: 'flex-start' }}>{save}</View>
+            </View>
+          </View>
+        ) : (
+          <>
+            <View style={{ alignSelf: 'flex-start' }}>{save}</View>
+            {chat}
+            {plan}
+          </>
+        )}
+      </View>
+    </TripPhotosProvider>
+  );
+}
+
+/** The draft at a glance: 5 days · 4 nights · 2 flights · 1 stay · 9 things to do · 2 ideas. */
+function DraftStats({ items, days, ideas }: { items: ItineraryItem[]; days: string[]; ideas: number }) {
+  const theme = useTheme();
+  const span = days.length ? daysBetween(days[0], days[days.length - 1]).length : 0;
+  const stays = items.filter((i) => i.category === 'stay');
+  const nights = stays.reduce((n, s) => n + (s.day && s.details.endDay && s.details.endDay > s.day ? daysBetween(s.day, s.details.endDay).length - 1 : 1), 0);
+  const travel = items.filter((i) => i.category === 'travel');
+  const flights = travel.filter((i) => i.subtype === 'flight').length;
+  const todo = items.filter((i) => i.category === 'activity' && i.day).length;
+  const stats: [number, string, string][] = [
+    [span, 'day', 'days'],
+    [nights, 'night', 'nights'],
+    [flights, 'flight', 'flights'],
+    [travel.length - flights, 'other journey', 'other journeys'],
+    [stays.length, 'stay', 'stays'],
+    [todo, 'thing to do', 'things to do'],
+    [ideas, 'idea', 'ideas'],
+  ];
+  return (
+    <View style={[styles.stats, { borderColor: theme.backgroundSelected }]}>
+      {stats
+        .filter(([n]) => n > 0)
+        .map(([n, one, many]) => (
+          <View key={one} style={styles.stat}>
+            <ThemedText style={styles.statValue}>{n}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {n === 1 ? one : many}
+            </ThemedText>
+          </View>
+        ))}
+    </View>
+  );
+}
+
+/** Chat beside the draft: what the AI said, follow-up chips, and a box to ask for changes. */
+function DraftChat({
+  draft,
+  text,
+  onText,
+  onSend,
+  busy,
+  perChange,
+}: {
+  draft: TripDraft;
+  text: string;
+  onText: (t: string) => void;
+  onSend: (t?: string) => void;
+  busy: boolean;
+  perChange: number;
+}) {
+  const theme = useTheme();
+  const chat = draft.chat?.length ? draft.chat : [{ role: 'assistant' as const, content: 'Here’s a first plan. Tell me what to change: a day, a hotel, the pace, anything.' }];
+  const followups = draft.followups?.length ? draft.followups : busy ? [] : ['Make it more relaxed', 'Cheaper places to stay', 'Add a special dinner'];
+  return (
+    <View style={[styles.chat, { borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}>
+      <ThemedText type="smallBold">✨ Change this plan</ThemedText>
+      <View style={{ gap: Spacing.two }}>
+        {chat.slice(-8).map((t, n) => (
+          <View
+            key={n}
+            style={[
+              styles.bubble,
+              t.role === 'user'
+                ? { alignSelf: 'flex-end', backgroundColor: Accent }
+                : { alignSelf: 'flex-start', backgroundColor: theme.background },
+            ]}
+          >
+            <ThemedText type="small" style={t.role === 'user' ? { color: '#ffffff' } : undefined}>
+              {t.content}
+            </ThemedText>
+          </View>
+        ))}
+        {busy ? (
+          <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
+            <ActivityIndicator color={Accent} />
+            <ThemedText type="small" themeColor="textSecondary">
+              Updating your plan...
+            </ThemedText>
+          </View>
+        ) : null}
+      </View>
+      {followups.length ? (
+        <Row>
+          {followups.map((f) => (
+            <Chip key={f} label={f} onPress={() => onSend(f)} />
+          ))}
+        </Row>
+      ) : null}
+      <TextInput
+        value={text}
+        onChangeText={onText}
+        multiline
+        maxLength={1000}
+        editable={!busy}
+        placeholder="Swap day 3 for a beach day, find a cheaper hotel..."
+        placeholderTextColor={theme.textSecondary}
+        accessibilityLabel="Ask for a change"
+        onKeyPress={(e) => {
+          const k = e.nativeEvent as { key: string; shiftKey?: boolean };
+          if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey) {
+            (e as unknown as { preventDefault: () => void }).preventDefault();
+            onSend();
+          }
+        }}
+        style={[styles.chatInput, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+        <Button label={busy ? 'Updating...' : 'Update plan'} onPress={() => onSend()} disabled={busy || !text.trim()} />
+        <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
+          About {formatCredits(perChange)} credits a change
+        </ThemedText>
+      </View>
+    </View>
   );
 }
 
@@ -364,5 +600,12 @@ const styles = StyleSheet.create({
   tab: { paddingVertical: Spacing.two, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
   heroWhere: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.95 },
+  chatCol: { width: 360, gap: Spacing.three },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, columnGap: Spacing.five, rowGap: Spacing.two },
+  stat: { minWidth: 70 },
+  statValue: { fontSize: 22, lineHeight: 28, fontWeight: '800' },
+  chat: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.three },
+  bubble: { borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, maxWidth: '90%' },
+  chatInput: { minHeight: 64, borderWidth: 1, borderRadius: 10, padding: Spacing.two, fontSize: 15, textAlignVertical: 'top' },
   heroTitle: { color: '#ffffff', fontSize: 28, lineHeight: 34, fontWeight: '800' },
 });

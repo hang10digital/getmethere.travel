@@ -31,6 +31,11 @@ export type TripDetails = {
   destinations: string[];
   /** Specific places or things they want to do or see (from our catalog, or typed). */
   mustDo: string[];
+  /** Flight preferences: '' = any. */
+  stops: '' | 'nonstop' | 'one';
+  cabin: '' | 'economy' | 'premium' | 'business' | 'first';
+  /** Preferred airline or alliance, typed. */
+  airline: string;
   /** How they say when: any time, an exact start date, a month, or a season. */
   when: '' | 'date' | 'month' | 'season';
   /** YYYY-MM-DD (when = 'date'). */
@@ -44,6 +49,18 @@ export type TripDetails = {
   /** Exact days door to door (length = 'exact'). */
   days: number;
 };
+
+export const STOPS: { value: TripDetails['stops']; label: string }[] = [
+  { value: '', label: 'Any' },
+  { value: 'one', label: 'Up to 1 stop' },
+  { value: 'nonstop', label: 'Nonstop only' },
+];
+export const CABINS: { value: TripDetails['cabin']; label: string }[] = [
+  { value: 'economy', label: 'Economy' },
+  { value: 'premium', label: 'Premium economy' },
+  { value: 'business', label: 'Business' },
+  { value: 'first', label: 'First' },
+];
 
 export const LENGTHS: { value: TripDetails['length']; label: string }[] = [
   { value: '', label: 'Flexible' },
@@ -134,6 +151,9 @@ export function initialDetails(profile: { homeAirport?: string; travelStyles?: s
     styles: profile.travelStyles ?? [],
     destinations: [],
     mustDo: [],
+    stops: '',
+    cabin: '',
+    airline: '',
     when: '',
     startDate: '',
     month: '',
@@ -211,6 +231,10 @@ export type TripDraft = {
   title: string;
   summary: string;
   items: DraftItem[];
+  /** The chat that shaped this draft, oldest first (saved with it). */
+  chat?: { role: 'user' | 'assistant'; content: string }[];
+  /** Changes to tap and ask for next (latest answer only). */
+  followups?: string[];
   /** Its id in ai_drafts (Recent drafts), when saved there. */
   id?: string;
   /** What this draft cost and what's left. left is null when credits aren't set up yet. */
@@ -232,21 +256,35 @@ export const localToday = () => {
 };
 
 /** Asks the server to draft a trip. Takes up to a minute or two. */
-export async function draftTrip(prompt: string, details?: TripDetails): Promise<TripDraft> {
+/** A new draft, or with revise, the current draft changed as they asked (the chat beside the draft). */
+export async function draftTrip(prompt: string, details?: TripDetails, revise?: { draft: TripDraft; message: string }): Promise<TripDraft> {
   const session = supabase ? (await supabase.auth.getSession()).data.session : null;
   let res: Response;
   try {
     res = await fetch('/api/plan-trip', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
-      body: JSON.stringify({ prompt, today: localToday(), details }),
+      body: JSON.stringify({
+        prompt,
+        today: localToday(),
+        details,
+        revise: revise && { message: revise.message, draft: { title: revise.draft.title, summary: revise.draft.summary, items: revise.draft.items, chat: revise.draft.chat } },
+      }),
     });
   } catch {
     throw new AiPlanError('Couldn’t reach the planner. Check your connection and try again.');
   }
   const body = (await res.json().catch(() => ({}))) as Partial<TripDraft> & { error?: string; upgrade?: boolean };
   if (!res.ok || !body.items) throw new AiPlanError(body.error ?? 'The planner hit a problem. Please try again.', !!body.upgrade);
-  return { title: body.title ?? 'My trip', summary: body.summary ?? '', items: body.items, id: body.id, credits: body.credits };
+  return {
+    title: body.title ?? 'My trip',
+    summary: body.summary ?? '',
+    items: body.items,
+    chat: body.chat ?? [],
+    followups: body.followups ?? [],
+    id: body.id,
+    credits: body.credits,
+  };
 }
 
 const ok = (s: string) => (s && s.trim() ? s.trim() : undefined);
