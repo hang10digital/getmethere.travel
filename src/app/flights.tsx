@@ -1,7 +1,9 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { DealCard, SampleNote } from '@/components/deal-card';
+import { SampleNote } from '@/components/deal-card';
+import { FlightDealCard } from '@/components/flight-deal-card';
 import { ExploreTabs, FilterBar, MultiSelect } from '@/components/explore-ui';
 import { CardGrid } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
@@ -9,26 +11,20 @@ import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import {
-  cityOf,
   dealGoesTo,
   dealLeavesFrom,
-  flightDealItems,
   flightQuery,
   fromNearHome,
   isDream,
-  money,
   monthOf,
   percentOff,
   SAMPLE_FLIGHT_DEALS,
   widerFrom,
   type FlightDeal,
 } from '@/lib/deals';
-import { flightSearchUrl, openPartner } from '@/lib/affiliate';
-import { airlineLogoUrl } from '@/lib/airlines';
-import { formatDay } from '@/lib/dates';
 import { MONTH_ORDER } from '@/lib/explore';
 import { originCode, useLiveFares } from '@/lib/fares';
-import { regionNameOf, resolvePlace } from '@/lib/geo';
+import { resolvePlace } from '@/lib/geo';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
 type Sort = 'cheapest' | 'drop' | 'soonest';
@@ -65,7 +61,8 @@ const PRICE_BANDS = [
  */
 export default function FlightsScreen() {
   const user = useStore(selectCurrentUser);
-  const [from, setFrom] = useState('');
+  const params = useLocalSearchParams<{ from?: string }>();
+  const [from, setFrom] = useState(params.from ?? '');
   const [to, setTo] = useState('');
   const [month, setMonth] = useState<string[]>([]);
   const [stops, setStops] = useState<StopsPick[]>([]);
@@ -192,37 +189,3 @@ export default function FlightsScreen() {
 const styles = StyleSheet.create({
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, zIndex: 10 },
 });
-
-function FlightDealCard({ deal: d, dream }: { deal: FlightDeal; dream: boolean }) {
-  const stops = d.stops === 0 ? 'Nonstop' : d.stops === 1 ? '1 stop' : `${d.stops} stops`;
-  const when = d.return ? `${formatDay(d.depart)} to ${formatDay(d.return)}` : formatDay(d.depart);
-  return (
-    <DealCard
-      id={d.id}
-      photoOf={cityOf(d)}
-      photoFallback={wherePhoto(d)}
-      kicker={[`${d.from} → ${d.to}`, d.country].filter(Boolean).join(' · ')}
-      title={d.toCity}
-      price={money(d.price)}
-      priceNote={`${d.return ? 'round trip' : 'one way'}${d.cabin === 'Economy' ? '' : `, ${d.cabin.toLowerCase()}`}`}
-      off={percentOff(d.price, d.usual)}
-      badge={dream ? '★ Dream list' : undefined}
-      facts={[`${d.airline} · ${stops}`, `${d.live ? '' : 'e.g. '}${when}`]}
-      logo={d.airlineCode ? airlineLogoUrl(d.airlineCode) : undefined}
-      book={
-        d.live
-          ? { label: 'See flights', onPress: () => openPartner(d.link ?? flightSearchUrl(d.from, d.to, d.depart, d.return || undefined), 'flights') }
-          : undefined
-      }
-      tripTitle={`${cityOf(d)} trip`}
-      items={flightDealItems(d)}
-    />
-  );
-}
-
-/** A second name to find a photo by, for cities whose bare name is ambiguous: "Austin, Texas". */
-function wherePhoto(d: FlightDeal): string {
-  const region = resolvePlace(d.to)?.keys.find((k) => k.startsWith('r:'));
-  const regionName = region ? regionNameOf(region.slice(2)) : undefined;
-  return `${cityOf(d)}, ${regionName ?? d.country}`;
-}

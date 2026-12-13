@@ -13,6 +13,7 @@ import { Card, Chip, Row, Screen } from '@/components/ui';
 import { CardTile, MarkLogo, StatusBadge } from '@/components/wallet-ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
+import { airportHref } from '@/lib/airport-guide';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteLoungeRating, loadLoungeReviews, voteLounge } from '@/lib/api';
 import {
@@ -91,7 +92,12 @@ export default function LoungeScreen() {
       ) : null}
       <View style={{ gap: 4 }}>
         <ThemedText type="small" themeColor="textSecondary">
-          {details.kindLabel} · {airport.name}
+          {details.kindLabel} ·{' '}
+          <Link href={airportHref(airport.code)}>
+            <ThemedText type="small" style={{ color: Accent }}>
+              {airport.name}
+            </ThemedText>
+          </Link>
         </ThemedText>
         <ThemedText type="title" style={styles.title}>
           {lounge.name}
