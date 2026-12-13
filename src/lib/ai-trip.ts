@@ -10,20 +10,29 @@ export const AI_PLANS: PlanId[] = ['explorer', 'planner'];
 export const AI_PROMPT_MAX = 1000;
 
 /**
- * AI credits: 1 credit = 1 US cent of what Claude costs us; a trip draft uses about 15-25.
+ * AI credits: 1 credit = 1/100 of a US cent of what Claude costs us; a trip draft uses about 2,000.
+ * Plans include a few on purpose; packs are the upsell. Every price leaves a 60% margin after Apple's 30%.
  * Monthly allowance per plan: keep in step with ai_monthly_allowance in the ai_credits SQL.
  */
-export const AI_MONTHLY: Record<PlanId, number> = { free: 0, traveller: 0, explorer: 65, planner: 165 };
-export const AI_TRIAL_CREDITS = 25;
+export const AI_MONTHLY: Record<PlanId, number> = { free: 0, traveller: 1500, explorer: 4000, planner: 10000 };
+export const AI_TRIAL_CREDITS = 2500;
 /** Credits needed to start a draft (keep in step with MIN_CREDITS in api/plan-trip.ts). */
-export const AI_MIN_CREDITS = 10;
-export const AI_DRAFT_ESTIMATE = '15 to 25';
-/** Top-up packs, priced for a 60% margin after card fees. Not on sale until payments are connected. */
+export const AI_MIN_CREDITS = 1000;
+export const AI_DRAFT_ESTIMATE = '2,000';
+export const AI_CREDITS_PER_DRAFT = 2000;
+/**
+ * Credit packs. Sized so that after Apple's 30% the AI cost is at most 28% of the price (a 60% margin on what
+ * we receive); on the web, with card fees instead, the margin is about 65%. Not on sale until payments are connected.
+ */
 export const AI_TOPUPS = [
-  { price: 5, credits: 150 },
-  { price: 10, credits: 340 },
-  { price: 20, credits: 700 },
+  { price: 4.99, credits: 12000 },
+  { price: 9.99, credits: 27000 },
+  { price: 19.99, credits: 55000 },
+  { price: 49.99, credits: 140000 },
 ];
+
+/** "12,000" */
+export const formatCredits = (n: number) => n.toLocaleString('en-US');
 
 /** Trip details the traveller sets on the AI page; sent with the prompt. Empty values are left to the AI. */
 export type TripDetails = {

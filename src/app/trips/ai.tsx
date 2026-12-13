@@ -8,6 +8,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   AI_DRAFT_ESTIMATE,
+  formatCredits,
   AI_MIN_CREDITS,
   AI_MONTHLY,
   AI_PLANS,
@@ -122,8 +123,8 @@ export default function PlanWithAiScreen() {
           <ThemedText themeColor="textSecondary">
             {credits
               ? monthly
-                ? `You've used this month's AI credits. Your ${monthly} credits refill on the 1st, or top up any time.`
-                : `You're out of AI credits. Explorer comes with ${AI_MONTHLY.explorer} credits a month and Planner with ${AI_MONTHLY.planner}, or top up any time.`
+                ? `You've used this month's AI credits. Your ${formatCredits(monthly)} credits refill on the 1st, or add a credit pack any time.`
+                : `You're out of AI credits. Paid plans come with credits every month, or add a credit pack any time.`
               : 'AI trip drafts come with the Explorer and Planner plans.'}
           </ThemedText>
           <View style={{ alignSelf: 'flex-start' }}>
@@ -245,9 +246,9 @@ export default function PlanWithAiScreen() {
 function CreditsLine({ credits, used }: { credits: AiCredits; used?: number }) {
   return (
     <ThemedText type="small" themeColor="textSecondary">
-      ✨ <ThemedText type="smallBold">{credits.total} AI credits</ThemedText>
-      {used ? ` · this draft used ${used}` : ` · a trip draft uses about ${AI_DRAFT_ESTIMATE}`}
-      {credits.monthlyAllowance ? ` · ${credits.monthlyAllowance} more on the 1st` : ''} ·{' '}
+      ✨ <ThemedText type="smallBold">{formatCredits(credits.total)} AI credits</ThemedText>
+      {used ? ` · this draft used ${formatCredits(used)}` : ` · a trip draft uses about ${AI_DRAFT_ESTIMATE}`}
+      {credits.monthlyAllowance ? ` · ${formatCredits(credits.monthlyAllowance)} more on the 1st` : ''} ·{' '}
       <Link href="/pricing" style={{ color: Accent }}>
         Get more
       </Link>

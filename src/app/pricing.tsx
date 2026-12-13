@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { AI_DRAFT_ESTIMATE, AI_TOPUPS } from '@/lib/ai-trip';
+import { AI_CREDITS_PER_DRAFT, AI_DRAFT_ESTIMATE, AI_TOPUPS, formatCredits } from '@/lib/ai-trip';
 import { PLANS } from '@/lib/plans';
 import { canSwitchPlanInApp, setPlan } from '@/lib/api';
 import { selectCurrentUser, useStore } from '@/lib/store';
@@ -57,18 +57,18 @@ export default function PricingScreen() {
           ✨ AI credits
         </ThemedText>
         <ThemedText themeColor="textSecondary">
-          The AI trip planner runs on credits. A full trip draft uses about {AI_DRAFT_ESTIMATE}. Explorer and Planner come with
-          credits every month (they refill on the 1st), and anyone can top up. Top-up credits never expire.
+          The AI trip planner runs on credits. A full trip draft uses about {AI_DRAFT_ESTIMATE}. Paid plans come with
+          some credits every month (they refill on the 1st), and anyone can add a pack. Pack credits never expire.
         </ThemedText>
         <View style={styles.grid}>
           {AI_TOPUPS.map((t) => (
             <Card key={t.price} style={styles.card}>
               <ThemedText type="smallBold" style={{ fontSize: 18 }}>
-                {t.credits} credits
+                {formatCredits(t.credits)} credits
               </ThemedText>
-              <ThemedText type="subtitle">${t.price}</ThemedText>
+              <ThemedText type="subtitle">${t.price.toFixed(2)}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                about {Math.floor(t.credits / 20)} trip drafts
+                about {Math.floor(t.credits / AI_CREDITS_PER_DRAFT)} trip drafts
               </ThemedText>
               <Button label="Coming soon" disabled onPress={() => undefined} />
             </Card>

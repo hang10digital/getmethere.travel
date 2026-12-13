@@ -9,9 +9,9 @@
  *
  * Needs the Vercel env var ANTHROPIC_API_KEY (from platform.claude.com). The key never reaches the browser.
  *
- * Paid for with AI credits (supabase/migrations/20261214040000_ai_credits.sql): 1 credit = 1 US cent of what
+ * Paid for with AI credits (supabase/migrations/20261214040000_ai_credits.sql): 1 credit = 1/100 of a US cent of what
  * Claude actually cost for the draft, worked out from the response's token usage and charged afterwards.
- * Monthly credits come with the Explorer and Planner plans; everyone gets 25 to try it. Until that SQL has
+ * A few monthly credits come with each paid plan; everyone gets 2,500 to try it. Until that SQL has
  * run, it falls back to Explorer and Planner only, with no metering.
  */
 import Anthropic from '@anthropic-ai/sdk';
@@ -20,8 +20,8 @@ import { supabaseConfig } from './_profile';
 
 const MODEL = 'claude-opus-5-5';
 const AI_PLANS = ['explorer', 'planner'];
-/** Credits needed to start a draft (a draft uses about 15-25). Keep in step with src/lib/ai-trip.ts. */
-const MIN_CREDITS = 10;
+/** Credits needed to start a draft (a draft uses about 2,000). Keep in step with src/lib/ai-trip.ts. */
+const MIN_CREDITS = 1000;
 /** Claude Opus 5.5 prices in US dollars per million tokens. */
 const PRICE = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 };
 const MAX_PROMPT = 1000;
@@ -144,7 +144,7 @@ async function rpc<T>(me: Me, name: string, args: Record<string, unknown> = {}):
 
 type Balance = { monthly_left: number; extra: number; monthly_allowance: number };
 
-/** What the draft cost us, in credits (US cents), rounded up. */
+/** What the draft cost us, in credits (1/100 of a US cent each), rounded up. */
 function creditsFor(usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null }) {
   const dollars =
     (usage.input_tokens * PRICE.input +
@@ -152,7 +152,7 @@ function creditsFor(usage: { input_tokens: number; output_tokens: number; cache_
       (usage.cache_creation_input_tokens ?? 0) * PRICE.cacheWrite +
       (usage.cache_read_input_tokens ?? 0) * PRICE.cacheRead) /
     1e6;
-  return Math.max(1, Math.ceil(dollars * 100));
+  return Math.max(1, Math.ceil(dollars * 10000));
 }
 
 const TRIP_TYPE: Record<string, string> = {

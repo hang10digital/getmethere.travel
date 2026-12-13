@@ -1,13 +1,13 @@
 -- AI credits: what the AI trip planner (api/plan-trip.ts) spends.
--- 1 credit = 1 US cent of what Claude costs us. A trip draft uses about 15-25.
+-- 1 credit = 1/100 of a US cent of what Claude costs us. A trip draft uses about 2,000.
 --
 -- Each traveller has two buckets:
 --   monthly: the plan's allowance, refilled at the start of every month (unused credits don't carry over)
---   extra:   the one-time trial (25 credits) plus top-ups people buy; never expire
+--   extra:   the one-time trial (2,500 credits) plus credit packs people buy; never expire
 -- Spending takes from monthly first, then extra.
 --
 -- Monthly allowance per plan (keep in step with AI_MONTHLY in src/lib/ai-trip.ts):
---   free 0, traveller 0, explorer 65, planner 165
+--   free 0, traveller 1500, explorer 4000, planner 10000
 --
 -- Safe to run more than once.
 
@@ -38,7 +38,7 @@ revoke all on public.ai_credits, public.ai_credit_log from anon, authenticated;
 
 create or replace function public.ai_monthly_allowance(p public.plan_id) returns int
 language sql immutable as $$
-  select case p::text when 'explorer' then 65 when 'planner' then 165 else 0 end
+  select case p::text when 'traveller' then 1500 when 'explorer' then 4000 when 'planner' then 10000 else 0 end
 $$;
 
 -- The signed-in traveller's credits, refilling the monthly bucket when a new month starts.
@@ -54,10 +54,10 @@ begin
   select ai_monthly_allowance(p.plan) into allowance from profiles p where p.id = me;
   allowance := coalesce(allowance, 0);
 
-  insert into ai_credits (user_id, month, monthly_left, month_allowance, extra) values (me, this_month, allowance, allowance, 25)
+  insert into ai_credits (user_id, month, monthly_left, month_allowance, extra) values (me, this_month, allowance, allowance, 2500)
   on conflict (user_id) do nothing;
   if found then
-    insert into ai_credit_log (user_id, delta, reason, note) values (me, 25, 'trial', 'Welcome credits');
+    insert into ai_credit_log (user_id, delta, reason, note) values (me, 2500, 'trial', 'Welcome credits');
   end if;
 
   -- New month: fresh allowance. Same month after an upgrade: top up to the new plan's allowance.
