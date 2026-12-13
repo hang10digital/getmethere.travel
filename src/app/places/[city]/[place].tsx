@@ -3,9 +3,13 @@ import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { DateField } from '@/components/date-field';
 import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, PlaceVisibility, useAdmin } from '@/components/admin-edit';
 import { staysHref, useCanonicalCity } from '@/components/city-ui';
+import { DayTimeline } from '@/components/day-timeline';
+import { ShowMore, usePaging } from '@/components/explore-ui';
 import { areaHref } from '@/components/area-ui';
 import { AddToList, InLists, ListsWithPlace } from '@/components/list-ui';
 import { AddPlacePhoto } from '@/components/add-place-photo';
@@ -17,7 +21,7 @@ import { PersonRow } from '@/components/person-row';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
-import { ErrorText, Screen } from '@/components/ui';
+import { ErrorText, Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
@@ -29,17 +33,18 @@ import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
 import { isListedPlace } from '@/lib/travel-place';
 import { deletePlaceRating, loadPlace, rememberPlace, savePlaceInfo, savePlacePhoto, votePlace, type PlaceToRemember } from '@/lib/api';
-import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place } from '@/lib/discover';
+import { cityKeyFromParam, cityKeyOf, itemPlaceId, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place, type SampleDay } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { sightLabel } from '@/lib/thing-kinds';
 import { useCityAreas } from '@/lib/areas';
 import { metresBetween } from '@/lib/geocode';
 import { cleanWebsite } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
-import { canUpgrade, goodLeadPhoto, ownArticleFits, stayFits, usePlacePhotoFor, wikimediaUrl } from '@/lib/stored-place-photos';
+import { canUpgrade, goodLeadPhoto, ownArticleFits, photoIdentity, stayFits, usePlacePhotoFor, wikimediaUrl } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
 import type { Category, Trip } from '@/lib/types';
 
+type ViewRef = React.ComponentRef<typeof View>;
 const selectAllItems = (s: State) => s.items;
 const CATS: Category[] = ['stay', 'activity'];
 
@@ -107,6 +112,12 @@ export default function PlaceScreen() {
   }, []);
   const info = usePlaceInfo(row === undefined && rowLoad.loading ? '' : name, town, known, saveId, (row?.info as StoredPlaceInfo | undefined) ?? null, saveInfo);
   const [editingPhoto, setEditingPhoto] = useState(false);
+  // Hotel dates live here, so the floating bar on phones books the same dates as the box.
+  const [checkIn, setCheckIn] = useState('');
+  const [checkOut, setCheckOut] = useState('');
+  const bookButton = useRef<ViewRef>(null);
+  const viewTop = useRef<ViewRef>(null);
+  const [pastBook, setPastBook] = useState(false);
   const wide = useWindowDimensions().width >= 900;
   const theme = useTheme();
   const admin = useAdmin();
@@ -134,6 +145,14 @@ export default function PlaceScreen() {
   // then whatever else was stored. No Google photos (paid per view): with none of these, the hero shows a
   // stock stand-in for its kind, tagged "Stock photo".
   const photos: { url: string; credit?: string; link?: string }[] = [];
+  // The same picture is shown once: the hero is never repeated in the strip below, even at another size.
+  const seen = new Set<string>();
+  const addPhoto = (p: { url: string; credit?: string; link?: string }) => {
+    const id = photoIdentity(p.url);
+    if (seen.has(id)) return;
+    seen.add(id);
+    photos.push(p);
+  };
   const chosen = storedPhoto && isChosenPhoto(storedPhoto.url) ? storedPhoto : null;
   const townName = town?.split(',')[0].trim();
   const wikiUrl = wikimediaUrl(wiki?.photo);
@@ -144,11 +163,11 @@ export default function PlaceScreen() {
       : null;
   // The place's own article ("Balboa Park (San Diego)"), not one that only shares a word with it.
   const ownLead = wikiPhoto && ownArticleFits(name, townName, wiki!.title) && (!storedPhoto || canUpgrade(storedPhoto, name, townName)) ? wikiPhoto : null;
-  if (chosen) photos.push(chosen);
-  if (place?.photoUrl) photos.push({ url: place.photoUrl });
-  if (ownLead) photos.push(ownLead);
-  if (!place?.photoUrl && storedPhoto && !chosen) photos.push(storedPhoto);
-  if (wikiPhoto && !ownLead) photos.push(wikiPhoto);
+  if (chosen) addPhoto(chosen);
+  if (place?.photoUrl) addPhoto({ url: place.photoUrl });
+  if (ownLead) addPhoto(ownLead);
+  if (!place?.photoUrl && storedPhoto && !chosen) addPhoto(storedPhoto);
+  if (wikiPhoto && !ownLead) addPhoto(wikiPhoto);
   const [hero, ...more] = photos;
   // Store the better photo, so cards and the next visitor get it too (signed-in visitors only).
   const upgradeUrl = ownLead && storedPhoto && toRemember && isListedPlace(toRemember.placeKey, toRemember.name) ? ownLead.url : null;
@@ -157,6 +176,32 @@ export default function PlaceScreen() {
     // Once per photo found for the place.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [upgradeUrl, toRemember?.placeKey]);
+
+  // Real days from travellers' trips that stop here, best-liked first (the city's sample days).
+  const cityKeyHere = place?.cityKey ?? cityParam;
+  const atPlace = useCallback((i: SampleDay['items'][number]) => itemPlaceId(i) === slug, [slug]);
+  const daysHere = useMemo(
+    () =>
+      (cities.find((c) => c.key === cityKeyHere)?.days ?? [])
+        .filter((d) => d.items.some(atPlace))
+        .sort((a, b) => b.trip.likes + b.trip.copies * 3 - (a.trip.likes + a.trip.copies * 3)),
+    [cities, cityKeyHere, atPlace],
+  );
+  const dayPages = usePaging(daysHere, placeKey, 3);
+
+  // Phones: once the booking button has scrolled up out of view, a bar with the same button floats at the
+  // bottom. Measured against a fixed marker at the top of the scrolling area (the site header sits above).
+  const onScroll = useCallback(() => {
+    const btn = bookButton.current;
+    const top = viewTop.current;
+    if (!btn || !top) return;
+    top.measureInWindow((_x, topY) => {
+      btn.measureInWindow((_bx, y, _w, h) => {
+        const past = y + h < topY;
+        setPastBook((was) => (was === past ? was : past));
+      });
+    });
+  }, []);
 
   // Everyday stops (a barber, a friend's house) and places an admin hid have no public page; admins still
   // see it, to show it again.
@@ -182,12 +227,24 @@ export default function PlaceScreen() {
   const save = toRemember ? (vote: 1 | -1 | null, note: string) => votePlace(toRemember, vote, note) : undefined;
   const remove = () => deletePlaceRating(placeKey);
 
+  const book = bookingFor({ name, town, category, subtype, placeKey, checkIn, checkOut });
+  const floatBar = !wide && !!book;
+
   // The hero already says the type and town.
   // A plain Google Maps link (free): with the place's id it opens the exact place.
   const mapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, town].filter(Boolean).join(', '))}${info.googleId ? `&query_place_id=${encodeURIComponent(info.googleId)}` : ''}`;
 
   return (
-    <Screen>
+    <Screen
+      onScroll={floatBar ? onScroll : undefined}
+      overlay={
+        floatBar ? (
+          <>
+            <View ref={viewTop} pointerEvents="none" style={styles.viewTop} />
+            {pastBook ? <BookBar book={book!} name={name} /> : null}
+          </>
+        ) : undefined
+      }>
       <View style={styles.top}>
         {city ? (
           <Link href={cityHref(city)}>
@@ -282,6 +339,9 @@ export default function PlaceScreen() {
       <View style={wide ? styles.cols : styles.stack}>
         <View style={wide ? styles.side : undefined}>
           <BookingCard
+            book={book}
+            buttonRef={bookButton}
+            dates={{ checkIn, checkOut, setCheckIn, setCheckOut }}
             name={name}
             town={town}
             category={category}
@@ -344,11 +404,32 @@ export default function PlaceScreen() {
         <Comments votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} />
       </View>
 
+      {daysHere.length > 0 && city ? (
+        <View style={{ gap: Spacing.three }}>
+          <View style={{ gap: 4 }}>
+            <ThemedText type="subtitle" style={styles.sectionTitle}>
+              Days that include {name}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Real days from travellers&apos; itineraries, hour by hour, with what they did before and after.
+            </ThemedText>
+          </View>
+          <Grid minWidth={320} max={3} rowGap={Spacing.three}>
+            {dayPages.page.map((d) => (
+              <DayTimeline key={d.id} day={d} cityName={city.name} highlight={atPlace} />
+            ))}
+          </Grid>
+          <ShowMore shown={dayPages.shown} total={dayPages.total} noun="days" onPress={dayPages.more} />
+        </View>
+      ) : null}
+
       {place && place.trips.length > 0 ? <TripsRow trips={place.trips} /> : null}
 
       {place ? <PeopleHere trips={place.trips} /> : null}
 
       <ListsWithPlace placeKey={placeKey} titleStyle={styles.sectionTitle} />
+      {/* Room for the floating bar, so it never covers the end of the page. */}
+      {floatBar ? <View style={{ height: 64 }} /> : null}
     </Screen>
   );
 }
@@ -579,7 +660,66 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
  * the big booking sites); for a sight with a real ticket page, Get tickets. Always Add to trip. Honest about the
  * commission, and about what happens when a booking site doesn't list the hotel.
  */
+type Book = { title: string; button: string; url: string; note: string; short: string };
+
+/** What the booking box offers: a hotel search (with dates once picked) or a real ticket page. */
+function bookingFor(p: { name: string; town?: string; category?: Category; subtype: string; placeKey: string; checkIn: string; checkOut: string }): Book | null {
+  const { name, town, category, subtype, placeKey } = p;
+  const tickets = category === 'activity' ? placeTickets({ placeKey }) : null;
+  const stayLink =
+    category === 'stay' ? stayBooking({ name, where: town, placeKey, subtype, checkIn: p.checkIn || undefined, checkOut: p.checkOut || undefined }) : null;
+  return stayLink
+    ? {
+        title: 'Prices and availability',
+        button: stayLink.label,
+        url: stayLink.url,
+        note:
+          stayLink.kind === 'hotel'
+            ? "Finds this hotel on Booking.com, Expedia or Hotels.com. If they don't list it, you'll see hotels nearby instead."
+            : `Hotels and rentals around ${town || name} on Booking.com, Expedia and more.`,
+        short: stayLink.kind === 'hotel' ? 'Booking.com, Expedia and more' : `Stays around ${town || name}`,
+      }
+    : tickets
+      ? {
+          title: 'Tickets',
+          button: tickets.label,
+          url: tickets.url,
+          note: tickets.title ? `${tickets.title}, on Tiqets.` : 'Opens the ticket page on Tiqets.',
+          short: 'On Tiqets',
+        }
+      : null;
+}
+
+/** Phones: the booking button again, floating at the bottom once the box has scrolled away. */
+function BookBar({ book, name }: { book: Book; name: string }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.bar, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, paddingBottom: Spacing.three + insets.bottom }]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {name}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12 }}>
+          {book.short}
+        </ThemedText>
+      </View>
+      <Pressable
+        onPress={() => openPartner(book.url, 'place')}
+        accessibilityRole="link"
+        style={({ pressed }) => [styles.barButton, pressed && { opacity: 0.85 }]}>
+        <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 15 }}>
+          {book.button} ↗
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
 function BookingCard({
+  book,
+  buttonRef,
+  dates,
   name,
   town,
   category,
@@ -589,6 +729,9 @@ function BookingCard({
   compare,
   add,
 }: {
+  book: Book | null;
+  buttonRef: React.RefObject<ViewRef | null>;
+  dates: { checkIn: string; checkOut: string; setCheckIn: (v: string) => void; setCheckOut: (v: string) => void };
   name: string;
   town?: string;
   category?: Category;
@@ -599,31 +742,11 @@ function BookingCard({
   add: React.ReactNode;
 }) {
   const theme = useTheme();
-  const [checkIn, setCheckIn] = useState('');
-  const [checkOut, setCheckOut] = useState('');
+  const { checkIn, checkOut, setCheckIn, setCheckOut } = dates;
   const [editing, setEditing] = useState(false);
   const stay = category === 'stay';
   const activity = category === 'activity';
-  const tickets = activity ? placeTickets({ placeKey }) : null;
-  const stayLink = stay ? stayBooking({ name, where: town, placeKey, subtype, checkIn: checkIn || undefined, checkOut: checkOut || undefined }) : null;
-  const book = stayLink
-    ? {
-        title: 'Prices and availability',
-        button: stayLink.label,
-        url: stayLink.url,
-        note:
-          stayLink.kind === 'hotel'
-            ? "Finds this hotel on Booking.com, Expedia or Hotels.com. If they don't list it, you'll see hotels nearby instead."
-            : `Hotels and rentals around ${town || name} on Booking.com, Expedia and more.`,
-      }
-    : tickets
-      ? {
-          title: 'Tickets',
-          button: tickets.label,
-          url: tickets.url,
-          note: tickets.title ? `${tickets.title}, on Tiqets.` : 'Opens the ticket page on Tiqets.',
-        }
-      : null;
+  const stayLink = stay ? stayBooking({ name, where: town, placeKey, subtype }) : null;
   // An admin said booking sites don't list it: point to the place itself instead of a search.
   const direct = stay && !stayLink;
   return (
@@ -642,14 +765,16 @@ function BookingCard({
               <DateField label="Check out" value={checkOut} onChange={setCheckOut} />
             </View>
           ) : null}
-          <Pressable
-            onPress={() => openPartner(book.url, 'place')}
-            accessibilityRole="link"
-            style={({ pressed }) => [styles.bookButton, pressed && { opacity: 0.85 }]}>
-            <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 16 }}>
-              {book.button} ↗
-            </ThemedText>
-          </Pressable>
+          <View ref={buttonRef} collapsable={false}>
+            <Pressable
+              onPress={() => openPartner(book.url, 'place')}
+              accessibilityRole="link"
+              style={({ pressed }) => [styles.bookButton, pressed && { opacity: 0.85 }]}>
+              <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 16 }}>
+                {book.button} ↗
+              </ThemedText>
+            </Pressable>
+          </View>
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
             {book.note} We may earn a small commission, at no cost to you.
           </ThemedText>
@@ -740,6 +865,22 @@ const styles = StyleSheet.create({
   dates: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   bookButton: { backgroundColor: Accent, borderRadius: 999, paddingVertical: Spacing.three, alignItems: 'center' },
   rule: { height: 1 },
+  viewTop: { position: 'absolute', top: 0, left: 0, width: 0, height: 0 },
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.three,
+    borderTopWidth: 1,
+    boxShadow: '0 -4px 16px rgba(0,0,0,0.08)',
+  } as object,
+  barButton: { backgroundColor: Accent, borderRadius: 999, paddingVertical: 12, paddingHorizontal: Spacing.four },
   bookRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   sectionTitle: { fontSize: 24, lineHeight: 30 },
   facts: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },

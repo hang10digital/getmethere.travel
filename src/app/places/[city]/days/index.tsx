@@ -1,20 +1,15 @@
-import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
-import { CityMissing, dayHref, StopThumb, SubpageHead, useCity } from '@/components/city-ui';
+import { CityMissing, SubpageHead, useCity } from '@/components/city-ui';
+import { DayTimeline } from '@/components/day-timeline';
 import { FilterBar, MultiSelect, ShowMore, usePaging } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { formatDay } from '@/lib/dates';
+import { Spacing } from '@/constants/theme';
 import { type SampleDay } from '@/lib/discover';
-import { dayStop, type DayStop } from '@/lib/day-stops';
+import { dayStop } from '@/lib/day-stops';
 import { KINDS } from '@/lib/thing-kinds';
-import { formatTime, usePrefsVersion } from '@/lib/prefs';
-import { selectUser, useStore } from '@/lib/store';
 
 type Sort = 'liked' | 'full' | 'light';
 const SORTS: { value: Sort; label: string }[] = [
@@ -120,82 +115,3 @@ export default function SampleDaysScreen() {
     </Screen>
   );
 }
-
-const STOPS = 7;
-
-/** A day as a card: who and when, then each stop down a line with its time and a small photo. */
-function DayTimeline({ day, cityName }: { day: SampleDay; cityName: string }) {
-  const theme = useTheme();
-  usePrefsVersion();
-  const owner = useStore(selectUser(day.trip.ownerId), day.trip.ownerId);
-  const stops = day.items.slice(0, STOPS);
-  const rest = day.items.length - stops.length;
-  return (
-    <Link href={dayHref(day)} asChild>
-      <Pressable style={StyleSheet.flatten([styles.card, { borderColor: theme.backgroundSelected }])}>
-        <View style={styles.head}>
-          {owner ? <Avatar user={owner} size={32} /> : null}
-          <View style={{ flex: 1 }}>
-            <ThemedText type="smallBold" numberOfLines={1}>
-              {day.title}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              {[formatDay(day.day), `${day.items.length} stops`, owner?.name.split(' ')[0]].filter(Boolean).join(' · ')}
-            </ThemedText>
-          </View>
-        </View>
-        <View>
-          {stops.map((item, i) => (
-            <Stop key={item.id} stop={dayStop(item, cityName)} last={i === stops.length - 1 && !rest} />
-          ))}
-          {rest > 0 && (
-            <ThemedText type="small" themeColor="textSecondary" style={{ marginLeft: 76 }}>
-              + {rest} more
-            </ThemedText>
-          )}
-        </View>
-        <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
-          See the day →
-        </ThemedText>
-      </Pressable>
-    </Link>
-  );
-}
-
-function Stop({ stop, last }: { stop: DayStop; last: boolean }) {
-  const theme = useTheme();
-  const item = stop.item;
-  return (
-    <View style={styles.stop}>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.time}>
-        {item.time ? formatTime(item.time) : ''}
-      </ThemedText>
-      <View style={styles.rail}>
-        <View style={[styles.dot, stop.idea ? { borderWidth: 1.5, borderColor: Accent } : { backgroundColor: Accent }]} />
-        {!last && <View style={[styles.line, { backgroundColor: theme.backgroundSelected }]} />}
-      </View>
-      <View style={styles.stopBody}>
-        <StopThumb stop={stop} width={44} height={44} />
-        <View style={{ flex: 1 }}>
-          <ThemedText type="small" style={{ fontWeight: '600' }} numberOfLines={1}>
-            {stop.name}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12 }}>
-            {stop.doing ? `${stop.doing} · ${stop.label}` : stop.label}
-          </ThemedText>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 18, padding: Spacing.three, gap: Spacing.three, height: '100%' },
-  head: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
-  stop: { flexDirection: 'row', alignItems: 'stretch', minHeight: 54 },
-  time: { width: 56, textAlign: 'right', fontSize: 12, paddingTop: 2 },
-  rail: { width: 20, alignItems: 'center' },
-  dot: { width: 9, height: 9, borderRadius: 5, marginTop: 6 },
-  line: { width: 2, flex: 1, marginTop: 2 },
-  stopBody: { flex: 1, flexDirection: 'row', gap: Spacing.two, paddingBottom: Spacing.two },
-});

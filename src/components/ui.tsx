@@ -20,12 +20,12 @@ import { ThemedView } from './themed-view';
 
 /**
  * A scrolling page, as wide as the site header so every page's edges line up with the nav.
- * `overlay` stays put while the page scrolls, e.g. a floating button.
+ * `overlay` stays put while the page scrolls, e.g. a floating button; `onScroll` hears each scroll.
  */
-export function Screen({ children, overlay }: { children: ReactNode; overlay?: ReactNode }) {
+export function Screen({ children, overlay, onScroll }: { children: ReactNode; overlay?: ReactNode; onScroll?: () => void }) {
   return (
     <ThemedView style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={styles.scroll} onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>
         <View style={styles.content}>{children}</View>
       </ScrollView>
       {overlay}
