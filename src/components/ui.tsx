@@ -1,4 +1,3 @@
-import { Link, usePathname } from 'expo-router';
 import { Children, useState, type ReactNode } from 'react';
 import {
   Pressable,
@@ -28,25 +27,9 @@ export function Screen({ children, overlay, onScroll }: { children: ReactNode; o
     <ThemedView style={styles.fill}>
       <ScrollView contentContainerStyle={styles.scroll} onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>
         <View style={styles.content}>{children}</View>
-        <SiteFooter />
       </ScrollView>
       {overlay}
     </ThemedView>
-  );
-}
-
-/** A quiet line at the very bottom of every page with the way to reach support. */
-function SiteFooter() {
-  const pathname = usePathname();
-  if (pathname.startsWith('/support')) return null;
-  return (
-    <View style={styles.footer}>
-      <Link href={{ pathname: '/support', params: { from: pathname } }}>
-        <ThemedText type="small" themeColor="textSecondary">
-          Help & support
-        </ThemedText>
-      </Link>
-    </View>
   );
 }
 
@@ -185,7 +168,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { alignItems: 'center', paddingBottom: Spacing.six },
   content: { width: '100%', maxWidth: WideContentWidth, padding: Spacing.four, gap: Spacing.four },
-  footer: { width: '100%', maxWidth: WideContentWidth, paddingHorizontal: Spacing.four, paddingTop: Spacing.four },
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   button: {
     paddingVertical: Spacing.two + 2,
