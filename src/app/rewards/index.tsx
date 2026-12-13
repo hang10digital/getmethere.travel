@@ -5,8 +5,9 @@ import { CitySection } from '@/components/city-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { MarkLogo } from '@/components/wallet-ui';
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { LEARN } from '@/lib/rewards-learn';
 import { KIND_TITLES, rewardsHref, rewardsMark, rewardsPrograms, type RewardsKind, type RewardsProgram } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { currenciesOf, statusIn } from '@/lib/wallet';
@@ -23,8 +24,27 @@ export default function RewardsScreen() {
     <Screen>
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="title">Rewards programs</ThemedText>
-        <ThemedText themeColor="textSecondary">Light guides to the big airline, hotel and credit card points programs, checked December 2026.</ThemedText>
+        <ThemedText themeColor="textSecondary">Guides to the big airline, hotel and credit card points programs, the trips where points go furthest, and tools to check a redemption. Checked December 2026.</ThemedText>
       </View>
+      <Grid minWidth={260} max={2} rowGap={Spacing.three}>
+        <HubTile href="/rewards/awards" title="Points deals" note="Award trips where points go furthest, and tools that find the seats." />
+        <HubTile href="/rewards/tools" title="Points tools" note="Is this award worth it, transfer and status calculators, and what your points are worth." />
+      </Grid>
+      <CitySection title="Start here" note="Short guides for getting more from your points.">
+        <Grid minWidth={240} max={3} rowGap={Spacing.two}>
+          {LEARN.map((g) => (
+            <Link key={g.id} href={`/rewards/learn/${g.id}`}>
+              <ThemedText>
+                <ThemedText style={{ color: Accent }}>{g.title} →</ThemedText>
+                {'\n'}
+                <ThemedText type="small" themeColor="textSecondary">
+                  {g.blurb}
+                </ThemedText>
+              </ThemedText>
+            </Link>
+          ))}
+        </Grid>
+      </CitySection>
       {KINDS.map(({ kind, note }) => (
         <CitySection key={kind} title={KIND_TITLES[kind]} note={note}>
           <Grid minWidth={240} max={3}>
@@ -35,6 +55,22 @@ export default function RewardsScreen() {
         </CitySection>
       ))}
     </Screen>
+  );
+}
+
+function HubTile({ href, title, note }: { href: '/rewards/awards' | '/rewards/tools'; title: string; note: string }) {
+  const theme = useTheme();
+  return (
+    <Link href={href} asChild>
+      <Pressable style={StyleSheet.flatten([styles.hub, { backgroundColor: theme.backgroundElement }])}>
+        <ThemedText type="smallBold" style={{ fontSize: 18 }}>
+          {title} →
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {note}
+        </ThemedText>
+      </Pressable>
+    </Link>
   );
 }
 
@@ -61,5 +97,6 @@ function RewardsTile({ r }: { r: RewardsProgram }) {
 }
 
 const styles = StyleSheet.create({
+  hub: { borderRadius: 16, padding: Spacing.four, gap: 6, height: '100%' },
   tile: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, height: '100%' },
 });
