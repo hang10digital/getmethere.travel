@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import type { LinkSource } from '@/lib/affiliate';
 import { hasAlternatives, planDay, type PlannedSlot } from '@/lib/day-planner';
-import { cityKeyFromParam, citySlug, gettingThere, timeLabel, type City, type Place, type SampleDay } from '@/lib/discover';
+import { cityKeyFromParam, citySlug, slug, gettingThere, timeLabel, type City, type Place, type SampleDay } from '@/lib/discover';
 import type { LatLng } from '@/lib/geocode';
 import { usePlaceCoords } from '@/lib/place-coords';
 import { dayStop, type DayStop } from '@/lib/day-stops';
@@ -65,6 +65,8 @@ function safeDecode(s: string) {
 export const thingsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/see-and-do` as const;
 export const eatHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/eat-and-drink` as const;
 export const experiencesHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/experiences` as const;
+/** One experience's own page, e.g. /places/san-diego/experiences/surf-lesson. */
+export const experienceHref = (c: Pick<City, 'key'>, groupKey: string) => `/places/${citySlug(c.key)}/experiences/${slug(groupKey)}` as const;
 export const dayTripsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/day-trips` as const;
 export const daysHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/days` as const;
 export const staysHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/stays` as const;
@@ -357,35 +359,38 @@ function DayLine({ slots }: { slots: PlannedSlot[] }) {
   const out = slots.find((s) => s.when === 'Day out');
   return (
     <View style={[styles.dayLine, narrow ? { flexDirection: 'column', gap: Spacing.three } : null]}>
-      <View style={[styles.dayStops, narrow ? { flexDirection: 'column', gap: Spacing.three } : null]}>
+      <View style={[styles.dayStops, narrow ? { flexDirection: 'column', gap: Spacing.three, flexBasis: 'auto' } : null]}>
         {!narrow && day.length > 1 ? <View style={[styles.rail, { backgroundColor: theme.backgroundSelected }]} /> : null}
         {day.map((s) => (
-          <DayStopItem key={s.when} slot={s} />
+          <DayStopItem key={s.when} slot={s} narrow={narrow} />
         ))}
       </View>
       {out ? (
         <View
           style={[
             styles.dayOut,
+            narrow ? { flexBasis: 'auto' } : null,
             narrow
               ? { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.backgroundSelected, paddingTop: Spacing.three }
               : { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: theme.backgroundSelected, paddingLeft: Spacing.four },
           ]}>
-          <DayStopItem slot={out} />
+          <DayStopItem slot={out} narrow={narrow} />
         </View>
       ) : null}
     </View>
   );
 }
 
-function DayStopItem({ slot: s }: { slot: PlannedSlot }) {
+function DayStopItem({ slot: s, narrow }: { slot: PlannedSlot; narrow?: boolean }) {
   const theme = useTheme();
   const when = s.when === 'Day out' ? 'Or a day out' : `${s.when} · ${formatTime(s.time)}`;
   const near = s.km !== undefined && s.km < 3 ? (s.km < 1 ? 'A short walk from the last stop' : `${formatShortDistance(s.km)} from the last stop`) : undefined;
   const reason = near ?? s.why[0] ?? (s.place.dayTrip ? s.place.location : undefined);
   return (
-    <Link href={placeHref(s.place)} asChild>
-      <Pressable style={({ pressed }) => [styles.dayStop, pressed && { opacity: 0.7 }]}>
+    // The column is sized on a plain View: the link's own element doesn't take flex styles.
+    <View style={[styles.dayStop, narrow && { flexBasis: 'auto' }]}>
+      <Link href={placeHref(s.place)} asChild>
+      <Pressable style={{ gap: Spacing.two, minWidth: 0 }}>
         <View style={[styles.dayWhen, { backgroundColor: theme.background }]}>
           <View style={[styles.dayDot, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
             <LineIcon name={SLOT_ICON[s.when]} color={theme.textSecondary} size={13} />
@@ -410,7 +415,8 @@ function DayStopItem({ slot: s }: { slot: PlannedSlot }) {
           </View>
         </View>
       </Pressable>
-    </Link>
+      </Link>
+    </View>
   );
 }
 
@@ -627,14 +633,14 @@ const styles = StyleSheet.create({
   barSlot: { flex: 1, justifyContent: 'flex-end', height: 22 },
   barLetter: { flex: 1, fontSize: 9, lineHeight: 11, textAlign: 'center' },
   dayLine: { flexDirection: 'row', gap: Spacing.four, paddingTop: Spacing.two },
-  dayStops: { flex: 3, flexDirection: 'row', gap: Spacing.four },
+  dayStops: { flexGrow: 3, flexShrink: 1, flexBasis: 0, minWidth: 0, flexDirection: 'row', gap: Spacing.four },
   rail: { position: 'absolute', left: 12, right: 0, top: 12, height: StyleSheet.hairlineWidth },
-  dayOut: { flex: 1, minWidth: 0 },
-  dayStop: { flex: 1, minWidth: 0, gap: Spacing.two },
+  dayOut: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, overflow: 'hidden' },
+  dayStop: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, overflow: 'hidden' },
   dayWhen: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, alignSelf: 'flex-start', paddingRight: Spacing.two },
   dayDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  dayBody: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  dayThumb: { width: 64, height: 64, borderRadius: 12, overflow: 'hidden' },
+  dayBody: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minWidth: 0 },
+  dayThumb: { width: 64, height: 64, borderRadius: 12, overflow: 'hidden', flexShrink: 0 },
   thing: { gap: 4 },
   thingActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: Spacing.four, rowGap: Spacing.one },
   thingText: { position: 'absolute', left: 0, right: 0, top: 0, height: 150, justifyContent: 'flex-end', padding: Spacing.two + 4 },

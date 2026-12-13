@@ -1647,7 +1647,9 @@ export async function toggleHeart(thing: Heartable) {
         subtype: heart.subtype?.slice(0, 40) ?? null,
         location: heart.location ?? null,
         photo_url: heart.photoUrl ?? null,
-      })
+        // Saves are never edited, and app users may not update the table: a plain upsert asks for
+        // update rights and is refused, so an existing save is simply left as it is.
+      }, { ignoreDuplicates: true })
     : await db().from('hearts').delete().eq('user_id', user.id).eq('kind', heart.kind).eq('key', heart.key);
   if (error) {
     store.setHeart(user.id, heart, !on);
