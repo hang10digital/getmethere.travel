@@ -4,6 +4,7 @@
  * - Demo mode: delegates to the in-browser demo store.
  */
 import * as store from './store';
+import { markActive } from './activity';
 import { clip, LIMITS } from './limits';
 import { removeAttachmentFiles } from './attachments';
 import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
@@ -160,6 +161,7 @@ function cacheTripRows(rows: TripRow[]) {
 export function startSession(): () => void {
   if (!supabase) return () => {};
   const load = async (userId: string | null, email: string) => {
+    markActive(userId);
     if (!userId) return store.cacheSession(null);
     const [profile, { data: likes }, { data: follows }] = await Promise.all([
       fetchProfiles([userId]).then((rows) => rows[0]).catch(() => undefined),

@@ -14,12 +14,13 @@ const TABS = [
   { href: '/admin', label: 'Overview' },
   { href: '/admin/users', label: 'Users' },
   { href: '/admin/trips', label: 'Trips' },
+  { href: '/admin/engagement', label: 'Engagement' },
   { href: '/admin/content', label: 'Content' },
   { href: '/admin/support', label: 'Support' },
   { href: '/admin/activity', label: 'Activity' },
 ] as const;
 
-/** Page title plus the Overview / Users / Trips / Content / Support / Activity switch. */
+/** Page title plus the Overview / Users / Trips / Engagement / Content / Support / Activity switch. */
 export function AdminNav({ title, intro }: { title: string; intro?: string }) {
   const pathname = usePathname();
   const waiting = useOpenTicketCount(true);

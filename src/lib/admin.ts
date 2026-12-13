@@ -94,7 +94,7 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
   if (error) {
     if (error.code === 'PGRST202' || error.message.includes('Could not find the function')) {
-      throw new Error('Admin tools are not set up yet. Run admin.sql in the Supabase SQL Editor.');
+      throw new Error('Admin tools are not set up yet. Run the latest admin SQL file in the Supabase SQL Editor.');
     }
     throw new Error(error.message);
   }
@@ -158,3 +158,61 @@ export function ago(iso: string | null | undefined): string {
 
 export const formatDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+
+// ---------- Business overview (admin_dashboard) ----------
+
+export type DashboardCounts = {
+  total_users: number;
+  new_users: number;
+  active_users: number;
+  returning_users: number;
+  dau: number;
+  wau: number;
+  mau: number;
+  trips: number;
+  public_trips: number;
+  copies: number;
+  trip_creators: number;
+  saves: number;
+  votes: number;
+  comments: number;
+  upgrades: number;
+  cancellations: number;
+  tickets: number;
+  clicks: number;
+};
+
+export type DashboardBucket = 'hour' | 'day' | 'week' | 'month';
+
+export type Dashboard = {
+  bucket: DashboardBucket;
+  current: DashboardCounts;
+  previous: DashboardCounts;
+  series: { at: string; signups: number; active: number; trips: number; clicks: number }[];
+  plans: Partial<Record<PlanId, number>>;
+  users_now: number;
+  suspended: number;
+  open_tickets: number;
+  sample_accounts: number;
+  plans_since: string | null;
+  clicks_since: string | null;
+  tracking_since: string | null;
+  top_brands: { brand: string; clicks: number }[];
+  top_cities: { city: string; trips: number }[];
+};
+
+export type DashboardRange = { start: Date; end: Date; prevStart: Date; prevEnd: Date };
+
+export const loadDashboard = (r: DashboardRange, includeSamples: boolean) =>
+  rpc<Dashboard>('admin_dashboard', {
+    range_start: r.start.toISOString(),
+    range_end: r.end.toISOString(),
+    prev_start: r.prevStart.toISOString(),
+    prev_end: r.prevEnd.toISOString(),
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    include_samples: includeSamples,
+  }).catch((e: Error) => {
+    throw e.message.startsWith('Admin tools are not set up')
+      ? new Error('The business dashboard needs business-dashboard.sql. Run it in the Supabase SQL Editor.')
+      : e;
+  });
