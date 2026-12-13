@@ -1762,7 +1762,7 @@ export const exploreIndexReady = async () => !!(await exploreOptions());
 
 export type TripSearch = {
   filters: Filters;
-  sort?: 'popular' | 'newest' | 'copied';
+  sort?: 'popular' | 'newest' | 'copied' | 'saved';
   /** Instead of the filters' "from": trips leaving from any of these places (lower case), for Home. */
   fromNames?: string[];
   /** Only these people's trips. */
@@ -1807,7 +1807,13 @@ export async function searchPublicTrips(search: TripSearch, offset = 0, limit = 
   });
   const sort = search.sort ?? 'popular';
   list = list.sort((a, b) =>
-    sort === 'newest' ? b.createdAt.localeCompare(a.createdAt) : sort === 'copied' ? b.copies - a.copies : Number(!!b.featured) - Number(!!a.featured),
+    sort === 'newest'
+      ? b.createdAt.localeCompare(a.createdAt)
+      : sort === 'copied'
+        ? b.copies - a.copies
+        : sort === 'saved'
+          ? b.likes - a.likes
+          : Number(!!b.featured) - Number(!!a.featured),
   );
   return { trips: list.slice(offset, offset + limit), facts, total: list.length };
 }

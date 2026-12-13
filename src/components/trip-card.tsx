@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatRange } from '@/lib/dates';
-import { BUDGETS, type TripFacts } from '@/lib/explore';
+import { BUDGETS, mainStyle, STYLE_ICONS, type TripFacts } from '@/lib/explore';
 import { selectUser, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 
@@ -32,7 +32,7 @@ export function TripCard({
   actions?: React.ReactNode;
   note?: string;
   /** Where it goes and its budget, when the page has worked them out (explore.ts tripFacts). */
-  facts?: Pick<TripFacts, 'places' | 'budget'>;
+  facts?: Pick<TripFacts, 'places' | 'budget' | 'styles'>;
 }) {
   const owner = useStore(selectUser(trip.ownerId), trip.ownerId);
   return (
@@ -94,12 +94,14 @@ function tripDays(start: string, end: string): number {
 }
 
 /** When, how long, how many places, budget and how often copied, as small icons with hover labels. Each hides when unknown or zero. */
-function TripStats({ trip, facts, copyButton }: { trip: Trip; facts?: Pick<TripFacts, 'places' | 'budget'>; copyButton?: boolean }) {
+function TripStats({ trip, facts, copyButton }: { trip: Trip; facts?: Pick<TripFacts, 'places' | 'budget' | 'styles'>; copyButton?: boolean }) {
   const theme = useTheme();
   const dated = !!(trip.startDate && trip.endDate);
   const days = dated ? tripDays(trip.startDate!, trip.endDate!) : 0;
   const places = facts?.places ?? [];
   const budget = BUDGETS.find((b) => b.value === facts?.budget);
+  const style = mainStyle(facts?.styles);
+  const others = facts?.styles.filter((s) => s !== style) ?? [];
   const chip = (icon: LineIconName | null, label: string, text: string) => (
     <HoverHint label={label} style={styles.chip}>
       {icon ? <LineIcon name={icon} color={theme.textSecondary} size={14} /> : null}
@@ -113,12 +115,20 @@ function TripStats({ trip, facts, copyButton }: { trip: Trip; facts?: Pick<TripF
       {dated
         ? chip('calendar', formatRange(trip.startDate!, trip.endDate!), shortRange(trip.startDate!, trip.endDate!))
         : chip('calendar', 'Dates not set yet', 'No dates')}
-      {days > 0 ? chip('clock', `${days} ${days === 1 ? 'day' : 'days'}`, `${days} ${days === 1 ? 'day' : 'days'}`) : null}
-      {places.length ? chip('pin', places.length > 4 ? `${places.length} places: ${places.slice(0, 4).join(', ')} and more` : `${places.length} ${places.length === 1 ? 'place' : 'places'}: ${places.join(', ')}`, `${places.length}`) : null}
-      {budget ? chip(null, `Budget: ${budget.label} · ${budget.hint.toLowerCase()}`, budget.label) : null}
-      {copyButton ? null : trip.copies > 0 ? (
-        chip('copy', `Copied ${trip.copies} ${trip.copies === 1 ? 'time' : 'times'}`, `${trip.copies}`)
-      ) : null}
+      {/* Everything else at the right end, so the dates read first. */}
+      <View style={styles.statsRight}>
+        {style ? (
+          <HoverHint label={others.length ? `${style} trip · also ${others.join(', ').toLowerCase()}` : `${style} trip`} style={styles.chip}>
+            <ThemedText style={styles.styleIcon}>{STYLE_ICONS[style]}</ThemedText>
+          </HoverHint>
+        ) : null}
+        {days > 0 ? chip('clock', `${days} ${days === 1 ? 'day' : 'days'}`, `${days} ${days === 1 ? 'day' : 'days'}`) : null}
+        {places.length ? chip('pin', places.length > 4 ? `${places.length} places: ${places.slice(0, 4).join(', ')} and more` : `${places.length} ${places.length === 1 ? 'place' : 'places'}: ${places.join(', ')}`, `${places.length}`) : null}
+        {budget ? chip(null, `Budget: ${budget.label} · ${budget.hint.toLowerCase()}`, budget.label) : null}
+        {copyButton ? null : trip.copies > 0 ? (
+          chip('copy', `Copied ${trip.copies} ${trip.copies === 1 ? 'time' : 'times'}`, `${trip.copies}`)
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -168,7 +178,10 @@ const styles = StyleSheet.create({
   title: { color: '#ffffff', fontSize: 24, lineHeight: 30, fontWeight: '800' },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, paddingHorizontal: 2 },
   // One line, never wrapping: small gaps so dates, days, places, budget and copies fit a three-across card.
-  stats: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 10, flexShrink: 1, minWidth: 0 },
+  stats: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 10, minWidth: 0 },
+  statsRight: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 10 },
+  // Quiet, like the line icons: the style's emoji in grey.
+  styleIcon: { fontSize: 13, lineHeight: 18, filter: 'grayscale(1)', opacity: 0.75 } as object,
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   num: { fontSize: 13, fontWeight: '600' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
