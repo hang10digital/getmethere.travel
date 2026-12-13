@@ -1,18 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { AirportField } from '@/components/airport-field';
+import { DreamField } from '@/components/dream-field';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { BUDGETS, PACES, TRIP_TYPES, type TripDetails } from '@/lib/ai-trip';
 import { MAX_STYLES, TRAVEL_STYLES } from '@/lib/profile';
+import { searchCatalog, type CatalogPlace } from '@/lib/api';
 
-/** One-line summary of what's set, for the closed panel. */
-function summary(d: TripDetails) {
+/** One-line summary of what's set, shown beside Draft my trip. */
+export function detailsSummary(d: TripDetails) {
   const people = d.adults + d.kids;
   return [
+    d.destinations.length ? d.destinations.map((p) => p.split(',')[0]).join(', ') : '',
+    d.mustDo.length ? `${d.mustDo.length} must-do${d.mustDo.length === 1 ? '' : 's'}` : '',
     d.from && `from ${d.from}`,
     people > 1 || d.kids ? `${d.adults} adult${d.adults === 1 ? '' : 's'}${d.kids ? ` + ${d.kids} kid${d.kids === 1 ? '' : 's'}` : ''}` : '',
     TRIP_TYPES.find((t) => t.value === d.tripType)?.label,
@@ -29,79 +33,203 @@ function summary(d: TripDetails) {
  * The Trip details panel on the AI page: hard options the planner follows (home airport, who's going, trip
  * type, budget, pace, styles, dates). Home airport and styles start from the traveller's profile.
  */
-export function AiTripDetails({ value, onChange, defaultOpen = true }: { value: TripDetails; onChange: (d: TripDetails) => void; defaultOpen?: boolean }) {
+export function AiTripDetails({ value, onChange }: { value: TripDetails; onChange: (d: TripDetails) => void }) {
   const theme = useTheme();
-  const [open, setOpen] = useState(defaultOpen);
   const set = <K extends keyof TripDetails>(key: K, v: TripDetails[K]) => onChange({ ...value, [key]: v });
   const toggle = <K extends 'tripType' | 'budget'>(key: K, v: TripDetails[K]) => set(key, (value[key] === v ? '' : v) as TripDetails[K]);
   const styleOn = (s: string) => value.styles.includes(s);
 
   return (
-    <View style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
-      <Pressable onPress={() => setOpen(!open)} style={styles.head} accessibilityRole="button" accessibilityState={{ expanded: open }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <ThemedText type="smallBold">Trip details</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {open ? 'Optional. The AI plans around whatever you set here.' : summary(value) || 'Optional. Tap to set who’s going, budget and more.'}
+    <View style={{ gap: Spacing.four }}>
+      <ThemedText type="small" themeColor="textSecondary">
+        All optional. The AI plans around whatever you set here.
+      </ThemedText>
+
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">Where to</ThemedText>
+        <Tags items={value.destinations} onRemove={(t) => set('destinations', value.destinations.filter((x) => x !== t))} />
+        <DreamField
+          taken={value.destinations}
+          disabled={value.destinations.length >= MAX_DESTINATIONS}
+          onAdd={(t) => set('destinations', [...value.destinations, t].slice(0, MAX_DESTINATIONS))}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          Cities, regions or countries. Add as many as you like, up to {MAX_DESTINATIONS}.
+        </ThemedText>
+      </View>
+
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">Must do or see</ThemedText>
+        <Tags items={value.mustDo} onRemove={(t) => set('mustDo', value.mustDo.filter((x) => x !== t))} />
+        <MustDoField
+          taken={value.mustDo}
+          near={value.destinations[0]?.split(',')[0]}
+          disabled={value.mustDo.length >= MAX_MUST_DO}
+          onAdd={(t) => set('mustDo', [...value.mustDo, t].slice(0, MAX_MUST_DO))}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          A restaurant, a hike, a museum, a show: anything you don’t want the plan to miss.
+        </ThemedText>
+      </View>
+
+      <View style={styles.cols}>
+        <AirportField label="Leaving from" value={value.from} onChange={(v) => set('from', v)} placeholder="SAN, San Diego..." style={{ flex: 1, minWidth: 200 }} />
+        <View style={{ gap: Spacing.one }}>
+          <ThemedText type="smallBold">Start date</ThemedText>
+          <TextInput
+            value={value.startDate}
+            onChangeText={(v) => set('startDate', v.replace(/[^\d-]/g, '').slice(0, 10))}
+            placeholder="YYYY-MM-DD"
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="Start date"
+            style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, width: 150 }]}
+          />
+        </View>
+        <Stepper label="Days" value={value.days} min={0} max={30} zeroLabel="Any" onChange={(n) => set('days', n)} />
+      </View>
+
+      <View style={styles.cols}>
+        <Stepper label="Adults" value={value.adults} min={1} max={20} onChange={(n) => set('adults', n)} />
+        <Stepper label="Kids" value={value.kids} min={0} max={20} onChange={(n) => set('kids', n)} />
+      </View>
+
+      <Group label="Type of trip">
+        {TRIP_TYPES.map((t) => (
+          <Chip key={t.value} label={t.label} selected={value.tripType === t.value} onPress={() => toggle('tripType', t.value)} />
+        ))}
+      </Group>
+
+      <Group label="Budget" hint={BUDGETS.find((b) => b.value === value.budget)?.hint}>
+        {BUDGETS.map((b) => (
+          <Chip key={b.value} label={b.label} selected={value.budget === b.value} onPress={() => toggle('budget', b.value)} />
+        ))}
+      </Group>
+
+      <Group label="Pace">
+        {PACES.map((p) => (
+          <Chip key={p.value} label={p.label} selected={value.pace === p.value} onPress={() => set('pace', p.value)} />
+        ))}
+      </Group>
+
+      <Group label="What you love" hint="From your profile. Change it for this trip only.">
+        {TRAVEL_STYLES.map((s) => (
+          <Chip
+            key={s}
+            label={s}
+            selected={styleOn(s)}
+            onPress={() => set('styles', styleOn(s) ? value.styles.filter((x) => x !== s) : value.styles.length >= MAX_STYLES ? value.styles : [...value.styles, s])}
+          />
+        ))}
+      </Group>
+    </View>
+  );
+}
+
+const MAX_DESTINATIONS = 8;
+const MAX_MUST_DO = 12;
+
+/** What's been added, as removable pills. */
+function Tags({ items, onRemove }: { items: string[]; onRemove: (t: string) => void }) {
+  if (!items.length) return null;
+  return (
+    <Row>
+      {items.map((t) => (
+        <Chip key={t} label={`${t}  ✕`} selected onPress={() => onRemove(t)} />
+      ))}
+    </Row>
+  );
+}
+
+/**
+ * Must-dos: search places in our catalog (sights, restaurants, hotels people have added to trips), near the
+ * first destination when there is one. Anything else can be added as typed ("See the northern lights").
+ */
+function MustDoField({ taken, near, onAdd, disabled }: { taken: string[]; near?: string; onAdd: (t: string) => void; disabled?: boolean }) {
+  const theme = useTheme();
+  const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [hints, setHints] = useState<CatalogPlace[]>([]);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const q = query.trim();
+
+  useEffect(() => {
+    if (q.length < 2) return;
+    let live = true;
+    const t = setTimeout(() => {
+      searchCatalog(q, { near, limit: 6 }).then((r) => {
+        if (!live) return;
+        const have = new Set(taken.map((x) => x.toLowerCase()));
+        setHints(r.filter((p) => !have.has(p.name.toLowerCase())));
+      });
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q, near, taken]);
+
+  const add = (t: string) => {
+    if (!t.trim()) return;
+    onAdd(t.trim());
+    setQuery('');
+    setHints([]);
+  };
+  const shown = focused && q.length >= 2 ? hints : [];
+
+  return (
+    <View style={{ gap: Spacing.one }}>
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        onSubmitEditing={() => add(q)}
+        editable={!disabled}
+        maxLength={100}
+        placeholder={disabled ? 'That’s the most you can add' : 'Search a place, or type anything'}
+        placeholderTextColor={theme.textSecondary}
+        autoCorrect={false}
+        autoComplete="off"
+        returnKeyType="done"
+        onFocus={() => {
+          if (blurTimer.current) clearTimeout(blurTimer.current);
+          setFocused(true);
+        }}
+        onBlur={() => {
+          blurTimer.current = setTimeout(() => setFocused(false), 200);
+        }}
+        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+        accessibilityLabel="Search must-do places"
+      />
+      {shown.length ? (
+        <View style={[styles.list, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+          {shown.map((p) => (
+            <Pressable
+              key={p.placeKey}
+              onPress={() => add(p.name)}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${p.name}`}
+              style={({ pressed }) => [styles.option, pressed && { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }}>
+                {p.name}
+                {p.location ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {'  '}
+                    {p.location}
+                  </ThemedText>
+                ) : null}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                + Add
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {focused && q.length > 1 && !hints.some((h) => h.name.toLowerCase() === q.toLowerCase()) ? (
+        <Pressable onPress={() => add(q)} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Add “{q}”
           </ThemedText>
-        </View>
-        <ThemedText themeColor="textSecondary">{open ? '▲' : '▼'}</ThemedText>
-      </Pressable>
-
-      {open ? (
-        <View style={{ gap: Spacing.four }}>
-          <View style={styles.cols}>
-            <AirportField label="Leaving from" value={value.from} onChange={(v) => set('from', v)} placeholder="SAN, San Diego..." style={{ flex: 1, minWidth: 200 }} />
-            <View style={{ gap: Spacing.one }}>
-              <ThemedText type="smallBold">Start date</ThemedText>
-              <TextInput
-                value={value.startDate}
-                onChangeText={(v) => set('startDate', v.replace(/[^\d-]/g, '').slice(0, 10))}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={theme.textSecondary}
-                accessibilityLabel="Start date"
-                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, width: 150 }]}
-              />
-            </View>
-            <Stepper label="Days" value={value.days} min={0} max={30} zeroLabel="Any" onChange={(n) => set('days', n)} />
-          </View>
-
-          <View style={styles.cols}>
-            <Stepper label="Adults" value={value.adults} min={1} max={20} onChange={(n) => set('adults', n)} />
-            <Stepper label="Kids" value={value.kids} min={0} max={20} onChange={(n) => set('kids', n)} />
-          </View>
-
-          <Group label="Type of trip">
-            {TRIP_TYPES.map((t) => (
-              <Chip key={t.value} label={t.label} selected={value.tripType === t.value} onPress={() => toggle('tripType', t.value)} />
-            ))}
-          </Group>
-
-          <Group label="Budget" hint={BUDGETS.find((b) => b.value === value.budget)?.hint}>
-            {BUDGETS.map((b) => (
-              <Chip key={b.value} label={b.label} selected={value.budget === b.value} onPress={() => toggle('budget', b.value)} />
-            ))}
-          </Group>
-
-          <Group label="Pace">
-            {PACES.map((p) => (
-              <Chip key={p.value} label={p.label} selected={value.pace === p.value} onPress={() => set('pace', p.value)} />
-            ))}
-          </Group>
-
-          <Group label="What you love" hint="From your profile. Change it for this trip only.">
-            {TRAVEL_STYLES.map((s) => (
-              <Chip
-                key={s}
-                label={s}
-                selected={styleOn(s)}
-                onPress={() =>
-                  set('styles', styleOn(s) ? value.styles.filter((x) => x !== s) : value.styles.length >= MAX_STYLES ? value.styles : [...value.styles, s])
-                }
-              />
-            ))}
-          </Group>
-        </View>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -162,8 +290,8 @@ function Stepper({
 }
 
 const styles = StyleSheet.create({
-  panel: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.three },
-  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  list: { borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   cols: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four, alignItems: 'flex-start' },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: 10, fontSize: 15 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, height: 44 },

@@ -175,6 +175,11 @@ export function detailLines(raw: unknown, home: string): string[] {
   if (PACE[str(d.pace)]) lines.push(`Pace: ${PACE[str(d.pace)]}.`);
   const styles = Array.isArray(d.styles) ? d.styles.map((x) => str(x, 30)).filter(Boolean).slice(0, 10) : [];
   if (styles.length) lines.push(`They love: ${styles.join(', ')}.`);
+  const list = (v: unknown, max: number) => (Array.isArray(v) ? v.map((x) => str(x, 100)).filter(Boolean).slice(0, max) : []);
+  const places = list(d.destinations, 8);
+  if (places.length) lines.push(`Must go to: ${places.join('; ')}. Build the trip around these (in a sensible order) and include every one.`);
+  const mustDo = list(d.mustDo, 12);
+  if (mustDo.length) lines.push(`Must do or see: ${mustDo.join('; ')}. Include every one as its own plan, on a fitting day, using these exact names.`);
   const start = str(d.startDate, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(start)) lines.push(`Day 1 (the day they leave home) is ${start}.`);
   const days = int(d.days, 0, 30);

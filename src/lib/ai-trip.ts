@@ -47,6 +47,10 @@ export type TripDetails = {
   pace: 'relaxed' | 'balanced' | 'packed';
   /** From the profile's travel styles, editable here. */
   styles: string[];
+  /** Cities, regions or countries they want to go to (from our place list, or typed). */
+  destinations: string[];
+  /** Specific places or things they want to do or see (from our catalog, or typed). */
+  mustDo: string[];
   /** YYYY-MM-DD, or '' to let the AI pick. */
   startDate: string;
   /** Days, or 0 to let the AI (or the prompt) decide. */
@@ -84,14 +88,16 @@ export function initialDetails(profile: { homeAirport?: string; travelStyles?: s
     budget: '',
     pace: 'balanced',
     styles: profile.travelStyles ?? [],
+    destinations: [],
+    mustDo: [],
     startDate: '',
     days: 0,
   };
   if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return base;
   try {
     const saved = JSON.parse(localStorage.getItem(DETAILS_KEY) ?? 'null') as Partial<TripDetails> | null;
-    // Dates are per trip, so they don't carry over.
-    return saved ? { ...base, ...saved, startDate: '', days: 0 } : base;
+    // Dates, places and must-dos are per trip, so they don't carry over.
+    return saved ? { ...base, ...saved, startDate: '', days: 0, destinations: [], mustDo: [] } : base;
   } catch {
     return base;
   }
