@@ -67,7 +67,8 @@ export default function PricingScreen() {
         </ThemedText>
         <ThemedText themeColor="textSecondary">
           The AI trip planner runs on credits. A full trip draft uses about {formatCredits(perDraft)}. Paid plans come with
-          some credits every month (they refill on the 1st), and anyone can add a pack. Pack credits never expire.
+          credits every month, and anyone can add a pack. Unused plan credits roll over for one month. Your plan credits are
+          always used first, so pack credits last longer, and they never expire.
         </ThemedText>
         <View style={styles.grid}>
           {ai.packs.map((t) => (

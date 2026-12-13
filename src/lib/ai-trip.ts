@@ -87,7 +87,19 @@ export function rememberDetails(details: TripDetails) {
   if (Platform.OS === 'web' && typeof localStorage !== 'undefined') localStorage.setItem(DETAILS_KEY, JSON.stringify(details));
 }
 
-export type AiCredits = { monthlyLeft: number; extra: number; monthlyAllowance: number; total: number };
+/**
+ * monthlyLeft = all plan credits left (last month's rollover + this month's). rollover is the part that
+ * expires at the end of this month. extra = trial, packs and grants, which never expire.
+ * Credits are spent in that order: rollover, this month's, then extra.
+ */
+export type AiCredits = { monthlyLeft: number; rollover: number; extra: number; monthlyAllowance: number; total: number };
+
+/** The balance after spending, given the new total from the server (same order as ai_credits_spend). */
+export function afterSpend(c: AiCredits, left: number): AiCredits {
+  const spent = Math.max(0, c.total - left);
+  const fromPlan = Math.min(c.monthlyLeft, spent);
+  return { ...c, monthlyLeft: c.monthlyLeft - fromPlan, rollover: Math.max(0, c.rollover - spent), extra: left - (c.monthlyLeft - fromPlan), total: left };
+}
 
 /** The signed-in traveller's AI credits. Null when they can't be read (e.g. ai-credits.sql hasn't run). */
 export async function getAiCredits(plan: PlanId): Promise<AiCredits | null> {
@@ -95,12 +107,18 @@ export async function getAiCredits(plan: PlanId): Promise<AiCredits | null> {
     // Demo: what a fresh account on this plan would have.
     const { monthly: all, trial } = aiSettings();
     const monthly = all[plan];
-    return { monthlyLeft: monthly, extra: trial, monthlyAllowance: monthly, total: monthly + trial };
+    return { monthlyLeft: monthly, rollover: 0, extra: trial, monthlyAllowance: monthly, total: monthly + trial };
   }
   const { data, error } = await supabase.rpc('ai_credits_get');
-  const row = (data as { monthly_left: number; extra: number; monthly_allowance: number }[] | null)?.[0];
+  const row = (data as { monthly_left: number; extra: number; monthly_allowance: number; rollover_left?: number }[] | null)?.[0];
   if (error || !row) return null;
-  return { monthlyLeft: row.monthly_left, extra: row.extra, monthlyAllowance: row.monthly_allowance, total: row.monthly_left + row.extra };
+  return {
+    monthlyLeft: row.monthly_left,
+    rollover: row.rollover_left ?? 0,
+    extra: row.extra,
+    monthlyAllowance: row.monthly_allowance,
+    total: row.monthly_left + row.extra,
+  };
 }
 
 /** One item as the planner returns it (api/plan-trip.ts). "" means not set. */

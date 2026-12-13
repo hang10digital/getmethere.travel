@@ -8,7 +8,7 @@ import { Button, Chip, ErrorText, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, loadAssistant, type AssistantMessage, type PlanChange } from '@/lib/ai-assistant';
-import { AiPlanError, draftInput, draftItems, formatCredits, getAiCredits, type AiCredits, type DraftItem } from '@/lib/ai-trip';
+import { AiPlanError, afterSpend, draftInput, draftItems, formatCredits, getAiCredits, type AiCredits, type DraftItem } from '@/lib/ai-trip';
 import { addItem, deleteItem, updateItem } from '@/lib/api';
 import { itemInput } from '@/lib/reorder';
 import { formatTime } from '@/lib/prefs';
@@ -72,8 +72,7 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
       setMessages((all) => [...(all ?? []).filter((x) => x.id !== 'pending'), res.question, res.answer]);
       if (credits && res.credits) {
         const left = res.credits.left;
-        const fromMonthly = Math.min(credits.monthlyLeft, credits.total - left);
-        setCredits({ ...credits, monthlyLeft: credits.monthlyLeft - fromMonthly, extra: left - (credits.monthlyLeft - fromMonthly), total: left });
+        setCredits(afterSpend(credits, left));
       }
     } catch (e) {
       setMessages((all) => (all ?? []).filter((x) => x.id !== 'pending'));
@@ -307,7 +306,7 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
         <View style={{ gap: Spacing.two }}>
           <ThemedText themeColor="textSecondary">
             {settings.monthly[user.plan]
-              ? `You've used this month's AI credits. They refill on the 1st, or add a credit pack any time.`
+              ? `You've used this month's AI credits. You get more on the 1st, or add a credit pack any time.`
               : `You're out of AI credits. Paid plans come with credits every month, or add a credit pack any time.`}
           </ThemedText>
           <View style={{ alignSelf: 'flex-start' }}>

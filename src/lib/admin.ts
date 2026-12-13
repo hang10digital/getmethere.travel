@@ -301,7 +301,8 @@ export type AiReport = {
 export const loadAiReport = (start: Date, end: Date) => rpc<AiReport>('admin_ai_report', { p_start: start.toISOString(), p_end: end.toISOString() });
 
 export type AiUser = {
-  balance: { monthly_left: number; extra: number; month_allowance: number; month: string } | null;
+  /** monthly_left includes rollover_left (last month's unused plan credits, expiring this month). */
+  balance: { monthly_left: number; rollover_left?: number; extra: number; month_allowance: number; month: string } | null;
   spent_30d: number;
   spent_all: number;
   log: { delta: number; reason: string; note: string | null; at: string }[];

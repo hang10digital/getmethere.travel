@@ -127,7 +127,7 @@ export function AiUserCredits({ userId }: { userId: string }) {
         <>
           <ThemedText type="small" themeColor="textSecondary">
             {b
-              ? `${formatCredits(b.monthly_left + b.extra)} left (${formatCredits(b.monthly_left)} of ${formatCredits(b.month_allowance)} monthly + ${formatCredits(b.extra)} extra)`
+              ? `${formatCredits(b.monthly_left + b.extra)} left (${formatCredits(b.monthly_left)} plan credits${b.rollover_left ? `, ${formatCredits(b.rollover_left)} rolled over` : ''}, ${formatCredits(b.month_allowance)}/month + ${formatCredits(b.extra)} bought or given)`
               : 'Hasn’t opened the AI planner yet.'}{' '}
             · used {formatCredits(data.spent_30d)} in 30 days ({usd(data.spent_30d)}) · {formatCredits(data.spent_all)} all time ({usd(data.spent_all)})
           </ThemedText>
