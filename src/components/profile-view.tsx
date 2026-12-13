@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, AccentTint, coverGradient, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -92,6 +92,15 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
             {[user.username ? `@${user.username}` : '', home ? `📍 ${home}` : ''].filter(Boolean).join('   ')}
           </ThemedText>
           {user.bio ? <ThemedText style={styles.bio}>{user.bio}</ThemedText> : own ? <Prompt text="Add a short bio" /> : null}
+          {user.instagram ? (
+            <ThemedText
+              type="small"
+              style={{ color: Accent }}
+              onPress={() => Linking.openURL(`https://instagram.com/${user.instagram}`)}
+              accessibilityRole="link">
+              Instagram @{user.instagram}
+            </ThemedText>
+          ) : null}
           {styles_.length ? (
             <View style={[styles.wrap, { marginTop: Spacing.two }]}>
               {styles_.map((s) => (
