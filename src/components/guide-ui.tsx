@@ -1,0 +1,361 @@
+import { Link, type Href } from 'expo-router';
+import { Fragment, useState } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { areaNamed, type CityArea } from '@/lib/areas';
+import { slug, type City, type Place } from '@/lib/discover';
+import { GUIDE_SEEDS } from '@/lib/guides-data';
+import { guideFor, guideKey, parseGuide, useGuide, readingMinutes, updatedLabel, type Guide, type GuideEdit, type GuideSection, type Span } from '@/lib/guides';
+import { contentEdits, resetContent, saveContent, useContentVersion } from '@/lib/site-content';
+import { cityStays } from '@/lib/stays';
+
+import { EditSheet, useAdmin } from './admin-edit';
+import { areaHref } from './area-ui';
+import { CardGrid, PlaceCard, placeHref } from './place-card';
+import { ThemedText } from './themed-text';
+import { Button, Chip, ErrorText, Field, Row } from './ui';
+
+/** /places/san-diego/guide or /places/san-diego/areas/little-italy/guide. */
+export const guideHref = (cityKey: string, areaKey?: string) =>
+  (areaKey ? `${areaHref({ cityKey, key: areaKey })}/guide` : `/places/${slug(cityKey)}/guide`) as Href;
+
+/** Where a [[mention]] goes: a neighbourhood page, or a place page with its card under the section. */
+type Target = { href: Href; place?: Place };
+
+/**
+ * Resolves the names a guide mentions against the city's own pages. Neighbourhoods we describe win
+ * over a place of the same name ("Little Italy"), except the guide's own area, where the place is meant
+ * ("Gaslamp Quarter" in the Gaslamp guide). Unknown names stay plain text.
+ */
+function useTargets(city: City, areas: CityArea[], ownArea?: string) {
+  const places = new Map<string, Place>();
+  for (const p of [...city.places, ...cityStays(city), ...city.dayTrips]) {
+    const k = slug(p.title);
+    if (!places.has(k)) places.set(k, p);
+  }
+  return (name: string): Target | undefined => {
+    const area = areaNamed(
+      areas.filter((a) => !a.hidden),
+      name,
+    );
+    const place = places.get(slug(name));
+    if (area && area.key !== ownArea && (area.curated || !place)) return { href: areaHref(area) };
+    if (place) return { href: placeHref(place) as Href, place };
+    return undefined;
+  };
+}
+
+/**
+ * A guide as an article: the standfirst, a byline, a short contents line, then each section with the
+ * places it mentions as cards underneath, so every one is a tap from its page, a save or a booking.
+ */
+export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; city: City; areas: CityArea[]; ownArea?: string }) {
+  const sections = parseGuide(guide.body);
+  const target = useTargets(city, areas, ownArea);
+  const shown = new Set<string>();
+  const updated = updatedLabel(guide.updated);
+
+  return (
+    <View style={styles.article}>
+      <ThemedText style={styles.dek}>{guide.dek}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {['Getmethere guide', updated, `${readingMinutes(guide.body)} min read`].filter(Boolean).join('  ·  ')}
+      </ThemedText>
+      {sections.filter((s) => s.heading).length > 2 ? <Contents sections={sections} /> : null}
+
+      {sections.map((s) => {
+        const cards = s.mentions
+          .map((m) => target(m)?.place)
+          .filter((p): p is Place => !!p && !shown.has(p.key))
+          .slice(0, 4);
+        cards.forEach((p) => shown.add(p.key));
+        return (
+          <View key={s.id || 'intro'} nativeID={s.id || undefined} style={styles.section}>
+            {s.heading ? (
+              <ThemedText type="subtitle" style={styles.heading}>
+                {s.heading}
+              </ThemedText>
+            ) : null}
+            {s.blocks.map((b, i) =>
+              b.kind === 'li' ? (
+                <View key={i} style={styles.li}>
+                  <ThemedText style={styles.body}>•</ThemedText>
+                  <ThemedText style={[styles.body, { flex: 1 }]}>
+                    <Spans spans={b.spans} target={target} />
+                  </ThemedText>
+                </View>
+              ) : (
+                <ThemedText key={i} style={styles.body}>
+                  <Spans spans={b.spans} target={target} />
+                </ThemedText>
+              ),
+            )}
+            {cards.length ? (
+              <View style={styles.cards}>
+                <CardGrid>
+                  {cards.map((p) => (
+                    <PlaceCard key={p.key} place={p} />
+                  ))}
+                </CardGrid>
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+
+      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.three }}>
+        We check these guides against official sources, but things change. Spotted something out of date?{' '}
+        <Link href="/support">
+          <ThemedText type="small" style={{ color: Accent }}>
+            Tell us
+          </ThemedText>
+        </Link>
+      </ThemedText>
+    </View>
+  );
+}
+
+function Spans({ spans, target }: { spans: Span[]; target: (name: string) => Target | undefined }) {
+  return (
+    <>
+      {spans.map((s, i) => {
+        const to = s.mention ? target(s.mention) : undefined;
+        const style = s.bold ? styles.bold : undefined;
+        if (!to) return <Fragment key={i}>{s.bold ? <ThemedText style={[styles.body, style]}>{s.text}</ThemedText> : s.text}</Fragment>;
+        return (
+          <Link key={i} href={to.href}>
+            <ThemedText style={[styles.body, style, styles.link]}>{s.text}</ThemedText>
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
+/** "In this guide: The vibe · When to go · …", each jumping to its section on the web. */
+function Contents({ sections }: { sections: GuideSection[] }) {
+  const theme = useTheme();
+  const jump = (id: string) => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  return (
+    <View style={[styles.contents, { borderColor: theme.backgroundSelected }]}>
+      <ThemedText type="smallBold" themeColor="textSecondary">
+        In this guide
+      </ThemedText>
+      <View style={styles.contentsRow}>
+        {sections
+          .filter((s) => s.heading)
+          .map((s) => (
+            <Pressable key={s.id} onPress={() => jump(s.id)} accessibilityRole="link" hitSlop={4}>
+              <ThemedText type="small">{s.heading}</ThemedText>
+            </Pressable>
+          ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The guide's standfirst and a quiet link to it, for the top of an area or city page. Admins see a
+ * "Write a guide" link where there isn't one yet.
+ */
+export function GuideTeaser({ guide, href, name, admin }: { guide: Guide | null; href: Href; name: string; admin?: boolean }) {
+  if (!guide) {
+    return admin ? (
+      <Link href={href}>
+        <ThemedText type="small" themeColor="textSecondary">
+          ✎ Write a guide to {name}
+        </ThemedText>
+      </Link>
+    ) : null;
+  }
+  return (
+    <Link href={href}>
+      <ThemedText type="smallBold" style={{ color: Accent }}>
+        Read the {name} guide · {readingMinutes(guide.body)} min →
+      </ThemedText>
+    </Link>
+  );
+}
+
+/**
+ * Rewrite a guide, or write one where there isn't any. Saved whole in site_content (kind 'guide'), so
+ * the change shows for everyone at once. "Back to the built-in version" drops the change.
+ */
+export function GuideEditor({ guideKey, name, onClose }: { guideKey: string; name: string; onClose: () => void }) {
+  const theme = useTheme();
+  const current = guideFor(guideKey, name, { includeHidden: true });
+  const seed = GUIDE_SEEDS[guideKey];
+  const [title, setTitle] = useState(current?.title ?? `${name} travel guide`);
+  const [dek, setDek] = useState(current?.dek ?? '');
+  const [body, setBody] = useState(current?.body ?? TEMPLATE);
+  const [hidden, setHidden] = useState(current?.hidden ?? false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const hasEdits = !!contentEdits('guide')[guideKey];
+
+  const save = async () => {
+    if (!dek.trim()) return setError('Write a short intro (two or three lines).');
+    if (!body.trim()) return setError('The guide is empty.');
+    setBusy(true);
+    setError(null);
+    const now = new Date();
+    const data: GuideEdit = {
+      title: title.trim(),
+      dek: dek.trim(),
+      body: body.trim(),
+      updated: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`,
+    };
+    if (hidden) data.hidden = true;
+    try {
+      await saveContent('guide', guideKey, data as Record<string, unknown>, `Guide ${name}`);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  const reset = async () => {
+    setBusy(true);
+    try {
+      await resetContent('guide', guideKey, `Guide ${name}`);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <EditSheet title={current ? `Edit the ${name} guide` : `Write a guide to ${name}`} note="Shows on its own page, with the intro and a link on the main page, for everyone." onClose={onClose}>
+      <Field label="Title" value={title} onChangeText={setTitle} maxLength={120} />
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">Intro</ThemedText>
+        <TextInput
+          value={dek}
+          onChangeText={setDek}
+          multiline
+          maxLength={400}
+          placeholder="Two or three lines on what it's like and who it suits."
+          placeholderTextColor={theme.textSecondary}
+          style={[styles.textarea, { color: theme.text, borderColor: theme.backgroundSelected, minHeight: 80 }]}
+        />
+      </View>
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">Guide</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          &quot;## &quot; starts a section, a blank line a new paragraph, &quot;- &quot; a list line, **bold** is bold. [[Place name]] links a place or neighbourhood we have a page for and shows its card.
+        </ThemedText>
+        <TextInput
+          value={body}
+          onChangeText={setBody}
+          multiline
+          maxLength={18000}
+          placeholderTextColor={theme.textSecondary}
+          style={[styles.textarea, { color: theme.text, borderColor: theme.backgroundSelected, minHeight: 360 }]}
+        />
+      </View>
+      <Row style={{ flexWrap: 'wrap' }}>
+        <Chip label="Shown" selected={!hidden} onPress={() => setHidden(false)} />
+        <Chip label="Hidden" selected={hidden} onPress={() => setHidden(true)} />
+      </Row>
+      <ErrorText message={error} />
+      <Row style={{ alignItems: 'center' }}>
+        <Button label={busy ? 'Saving…' : 'Save'} onPress={save} disabled={busy} />
+        {hasEdits ? (
+          <Pressable onPress={reset} hitSlop={6} disabled={busy}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {seed ? 'Back to the built-in version' : 'Delete this guide'}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </Row>
+    </EditSheet>
+  );
+}
+
+/** A city's guide intro and link, for the top of the city page (nothing if it has no guide). */
+export function GuideIntro({ city }: { city: Pick<City, 'key' | 'name'> }) {
+  const admin = useAdmin();
+  const guide = useGuide(guideKey(city.key), city.name);
+  if (!guide && !admin) return null;
+  return (
+    <View style={{ gap: Spacing.two, maxWidth: 720 }}>
+      {guide ? <ThemedText style={{ fontSize: 18, lineHeight: 28 }}>{guide.dek}</ThemedText> : null}
+      <GuideTeaser guide={guide} href={guideHref(city.key)} name={city.name} admin={admin} />
+    </View>
+  );
+}
+
+/** Chips for the city's guide and its neighbourhoods' guides, leaving out the one being read. */
+export function MoreGuides({ city, areas, skip }: { city: Pick<City, 'key' | 'name'>; areas: CityArea[]; skip?: string }) {
+  const theme = useTheme();
+  useContentVersion();
+  const links: { key: string; label: string; href: Href }[] = [];
+  if (skip && guideFor(guideKey(city.key), city.name)) links.push({ key: 'city', label: city.name, href: guideHref(city.key) });
+  for (const a of areas) {
+    if (a.key === skip || a.hidden || !guideFor(guideKey(city.key, a.key), a.name)) continue;
+    links.push({ key: a.key, label: a.name, href: guideHref(city.key, a.key) });
+  }
+  if (!links.length) return null;
+  return (
+    <View style={{ gap: Spacing.three, marginTop: Spacing.four }}>
+      <ThemedText type="subtitle">{skip ? `More ${city.name} guides` : `Neighbourhood guides`}</ThemedText>
+      <View style={styles.chips}>
+        {links.map((l) => (
+          <Link key={l.key} href={l.href}>
+            <ThemedText type="small" style={[styles.chip, { borderColor: theme.backgroundSelected }]}>
+              {l.label}
+            </ThemedText>
+          </Link>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const TEMPLATE = `## The vibe and who it suits
+
+
+## When to go
+
+
+## Getting around
+
+
+## Where to stay
+
+
+## Eat and drink
+
+
+## See and do
+-
+
+## A sample day
+- **Morning**:
+- **Afternoon**:
+- **Evening**:
+
+## Local tips
+- `;
+
+const styles = StyleSheet.create({
+  article: { gap: Spacing.three, maxWidth: 720, width: '100%' },
+  dek: { fontSize: 20, lineHeight: 30 },
+  section: { gap: Spacing.three, marginTop: Spacing.three },
+  heading: { fontSize: 24, lineHeight: 30 },
+  body: { fontSize: 17, lineHeight: 28 },
+  bold: { fontWeight: '700' },
+  link: { color: Accent },
+  li: { flexDirection: 'row', gap: Spacing.two, paddingLeft: Spacing.one },
+  cards: { marginTop: Spacing.one },
+  contents: { borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: Spacing.three, gap: Spacing.two },
+  contentsRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
+  textarea: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top' },
+});

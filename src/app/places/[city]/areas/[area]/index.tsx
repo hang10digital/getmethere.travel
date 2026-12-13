@@ -8,6 +8,7 @@ import { Comments, VoteArrows } from '@/components/reviews';
 import { AreaEditor, areaHeart, useAreaVotes, AreaPhoto, AreaTags, areaHref, areasHref } from '@/components/area-ui';
 import { CityMissing, CitySection, staysHref, useCity } from '@/components/city-ui';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
+import { GuideTeaser, guideHref } from '@/components/guide-ui';
 import { CardGrid, cityHref, placeHeart, placeHref, PlaceCard } from '@/components/place-card';
 import { StaysMap, type MapPin } from '@/components/stays-map';
 import { ThemedText } from '@/components/themed-text';
@@ -19,6 +20,7 @@ import { useAreaPlaces, useCityAreas } from '@/lib/areas';
 import { subtypeOf } from '@/lib/item-types';
 import { usePlaceCoords } from '@/lib/place-coords';
 import { wikiInfo, type WikiInfo } from '@/lib/place-info';
+import { guideKey, useGuide } from '@/lib/guides';
 
 /**
  * One neighbourhood: what it's like, what travellers do there, where they stay, lists and trips that
@@ -35,6 +37,7 @@ export default function AreaScreen() {
   const wiki = useWiki(area && !area.blurb ? area.name : undefined, city?.name);
   const { lists } = useCityLists(city?.key);
   const votes = useAreaVotes(area);
+  const guide = useGuide(city && area ? guideKey(city.key, area.key) : undefined, area?.name ?? '');
 
   const all = useMemo(() => [...places, ...stays], [places, stays]);
   const where = usePlaceCoords(useMemo(() => all.map((p) => ({ key: p.key, name: p.title, town: p.location })), [all]), !!area);
@@ -112,6 +115,7 @@ export default function AreaScreen() {
             </Link>
           </ThemedText>
         ) : null}
+        <GuideTeaser guide={guide} href={guideHref(city.key, area.key)} name={area.name} admin={admin} />
         <AreaTags tags={area.tags} max={8} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three }}>
           <SaveToTripLink thing={areaHeart(area, city.name)} />
