@@ -25,13 +25,24 @@ const TIME_WORDS: Record<TimeOfDay, string> = {
   'full day': 'Give it a full day',
 };
 
-export function CardStats({ stats, time, children }: { stats: Partial<CardNumbers> | undefined; time?: TimeOfDay; children?: React.ReactNode }) {
+export function CardStats({
+  stats,
+  time,
+  things = 0,
+  children,
+}: {
+  stats: Partial<CardNumbers> | undefined;
+  time?: TimeOfDay;
+  /** A city's things to do. */
+  things?: number;
+  children?: React.ReactNode;
+}) {
   const theme = useTheme();
   const ups = stats?.ups ?? 0;
   const votes = ups + (stats?.downs ?? 0);
   const hearts = stats?.hearts ?? 0;
   const trips = stats?.trips ?? 0;
-  if (!votes && !hearts && !trips && !time && !children) return null;
+  if (!votes && !hearts && !trips && !things && !time && !children) return null;
   const percent = votes ? Math.round((ups / votes) * 100) : 0;
   const chip = (icon: LineIconName, label: string, text: React.ReactNode, color: string = theme.textSecondary, fill?: string) => (
     <HoverHint label={label} style={styles.chip}>
@@ -71,6 +82,15 @@ export function CardStats({ stats, time, children }: { stats: Partial<CardNumber
             `In ${trips} ${trips === 1 ? "traveller's trip" : "travellers' trips"}`,
             <ThemedText type="small" themeColor="textSecondary" style={styles.num}>
               {trips}
+            </ThemedText>,
+          )
+        : null}
+      {things
+        ? chip(
+            'pin',
+            `${things} ${things === 1 ? 'thing' : 'things'} to do`,
+            <ThemedText type="small" themeColor="textSecondary" style={styles.num}>
+              {things}
             </ThemedText>,
           )
         : null}

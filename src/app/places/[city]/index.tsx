@@ -36,6 +36,8 @@ import { ThingCard } from '@/components/city-ui';
 import type { Href } from 'expo-router';
 import { useCityCover } from '@/lib/city-photos';
 import { HeartButton } from '@/components/heart-button';
+import { Comments, VoteArrows } from '@/components/reviews';
+import { useContentVotes } from '@/hooks/use-content-votes';
 import { cityHeartKey } from '@/lib/hearts';
 import { CityAirports } from '@/components/city-airports';
 
@@ -46,6 +48,7 @@ export default function CityScreen() {
   const { lists } = useCityLists(city?.key);
   const cover = useCityCover(city);
   const [editingPhoto, setEditingPhoto] = useState(false);
+  const votes = useContentVotes('city', city ? cityHeartKey(city.key) : '');
 
   if (!city) {
     return (
@@ -88,6 +91,9 @@ export default function CityScreen() {
         <View style={styles.heroText}>
           {city.country ? <ThemedText style={styles.kicker}>{city.country}</ThemedText> : null}
           <ThemedText style={styles.heroTitle}>{city.name}</ThemedText>
+          <View style={{ marginVertical: 4 }}>
+            <VoteArrows votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} onSave={votes.save} onRemove={votes.remove} onPhoto />
+          </View>
           <ThemedText style={styles.kicker}>
             From {city.trips.length} {city.trips.length === 1 ? 'trip' : 'trips'} by travellers
           </ThemedText>
@@ -213,6 +219,12 @@ export default function CityScreen() {
       )}
 
       <PeopleSection city={city} />
+
+      <CitySection title={`What travellers say about ${city.name}`} note="Vote it up or down and leave a tip for the next person.">
+        <View style={{ maxWidth: 720 }}>
+          <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="city" onSave={votes.save} onRemove={votes.remove} />
+        </View>
+      </CitySection>
 
       <CitySection
         title={`Trips through ${city.name}`}
