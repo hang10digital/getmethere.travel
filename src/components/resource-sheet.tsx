@@ -1,0 +1,404 @@
+import { Link, type Href } from 'expo-router';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Spacing } from '@/constants/theme';
+import { useCityTrips } from '@/hooks/use-cities';
+import { useLoad } from '@/hooks/use-load';
+import { useTheme } from '@/hooks/use-theme';
+import { addItem, deleteItem, loadTrip } from '@/lib/api';
+import { useAreaPlaces, useCityAreas } from '@/lib/areas';
+import { formatDay } from '@/lib/dates';
+import { cityKeyFromParam, type Place } from '@/lib/discover';
+import { dayStop } from '@/lib/day-stops';
+import { heartHref, type HeartKind } from '@/lib/hearts';
+import { subtypeOf } from '@/lib/item-types';
+import { loadList, type ListItem } from '@/lib/lists';
+import { formatTime } from '@/lib/prefs';
+import { selectItems, useStore, type NewItem } from '@/lib/store';
+import { RESOURCE_LABEL, sampleDaySource, type TripResource } from '@/lib/trip-resources';
+import type { ItineraryItem } from '@/lib/types';
+
+import { StopThumb } from './city-ui';
+import { DayPicker } from './day-picker';
+import { ItemSheet } from './itinerary-views';
+import { LineIcon } from './line-icon';
+import { photoSubject } from './list-ui';
+import { MoveToItinerary } from './move-to-itinerary';
+import { PlacePhoto } from './place-card';
+import { ThemedText } from './themed-text';
+
+/** One place in a saved guide, neighbourhood, city or sample day, ready to go onto the trip. */
+type Entry = {
+  id: string;
+  name: string;
+  /** One grey line: what it is, where, or the guide's note. */
+  line?: string;
+  thumb: ReactNode;
+  /** The plan it becomes (its day is picked when it's added). */
+  plan: Omit<NewItem, 'day'>;
+};
+
+/**
+ * A saved guide, neighbourhood, city or sample day opened right on the trip page: its places in a
+ * simple list, each with Add to itinerary (the same day picker as moving an idea, with a suggested
+ * day) and Undo, so planning never leaves the trip. Sample days can also go in whole. "Open full page"
+ * is there for everything else.
+ */
+export function ResourceSheet({
+  resource: r,
+  tripId,
+  items,
+  days,
+  editable,
+  by,
+  onClose,
+  onAddWholeDay,
+}: {
+  resource: TripResource;
+  tripId: string;
+  items: ItineraryItem[];
+  days: string[];
+  editable: boolean;
+  /** First name of whoever saved it. */
+  by?: string;
+  onClose: () => void;
+  /** Sample days: copy every stop onto one day (the trip page's own flow, with its Undo). */
+  onAddWholeDay?: () => void;
+}) {
+  const theme = useTheme();
+  const [picking, setPicking] = useState<Entry | null>(null);
+  // What was added from this sheet, by entry: the new plan and its day (for Undo).
+  const [added, setAdded] = useState<Record<string, { itemId: string; day: string }>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const add = async (entry: Entry, day: string) => {
+    setPicking(null);
+    setBusy(entry.id);
+    setError(null);
+    try {
+      const itemId = await addItem(tripId, { ...entry.plan, day });
+      setAdded((a) => ({ ...a, [entry.id]: { itemId, day } }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const undo = async (entry: Entry) => {
+    const was = added[entry.id];
+    if (!was) return;
+    setAdded(({ [entry.id]: _gone, ...rest }) => rest);
+    try {
+      await deleteItem(tripId, was.itemId);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const dayName = (day: string) => (days.includes(day) ? `Day ${days.indexOf(day) + 1}` : formatDay(day));
+
+  // Already on the trip (same name), so it isn't added twice by mistake.
+  const onTrip = (name: string) => {
+    const n = name.trim().toLowerCase();
+    return items.find((i) => i.title.trim().toLowerCase() === n || i.details.placeName?.trim().toLowerCase() === n);
+  };
+
+  if (picking) {
+    return (
+      <DayPicker
+        idea={{ ...picking.plan, id: 'pick', tripId, day: null, time: picking.plan.time ?? null, createdBy: '' }}
+        items={items}
+        days={days}
+        note={`Adding ${picking.name} to the itinerary${picking.plan.time ? `, at ${formatTime(picking.plan.time)}` : ''}.`}
+        action="Add to itinerary"
+        onPick={(day) => void add(picking, day)}
+        onClose={() => setPicking(null)}
+      />
+    );
+  }
+
+  const renderEntries = (entries: Entry[] | null, empty: string) => {
+    if (!entries) {
+      return (
+        <ThemedText type="small" themeColor="textSecondary">
+          Loading its places…
+        </ThemedText>
+      );
+    }
+    if (!entries.length) {
+      return (
+        <ThemedText type="small" themeColor="textSecondary">
+          {empty}
+        </ThemedText>
+      );
+    }
+    return (
+      <View>
+        {entries.map((e, index) => {
+          const done = added[e.id];
+          const already = done ? undefined : onTrip(e.name);
+          return (
+            <View key={e.id} style={[styles.row, index > 0 && { borderTopWidth: 1, borderColor: theme.backgroundSelected }]}>
+              <View style={[styles.thumb, { backgroundColor: theme.backgroundElement }]}>{e.thumb}</View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <ThemedText type="smallBold" numberOfLines={1}>
+                  {e.name}
+                </ThemedText>
+                {e.line ? (
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                    {e.line}
+                  </ThemedText>
+                ) : null}
+                {done ? (
+                  <View style={styles.doneRow}>
+                    <LineIcon name="check" color={theme.textSecondary} size={14} />
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Added to {dayName(done.day)}
+                    </ThemedText>
+                    <Pressable onPress={() => void undo(e)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Undo adding ${e.name}`}>
+                      <ThemedText type="small" style={{ fontWeight: '600' }}>
+                        Undo
+                      </ThemedText>
+                    </Pressable>
+                  </View>
+                ) : editable && already ? (
+                  // Already on the trip: say where, with a quiet way to add it again (a second visit).
+                  <View style={styles.doneRow}>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {already.day ? `On ${dayName(already.day)}` : 'In your ideas'}
+                    </ThemedText>
+                    <Pressable onPress={() => busy !== e.id && setPicking(e)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Add ${e.name} again`}>
+                      <ThemedText type="small" style={{ fontWeight: '600' }}>
+                        {busy === e.id ? 'Adding…' : 'Add again'}
+                      </ThemedText>
+                    </Pressable>
+                  </View>
+                ) : editable ? (
+                  <View style={styles.doneRow}>
+                    <MoveToItinerary label={busy === e.id ? 'Adding…' : 'Add to itinerary'} onPress={() => busy !== e.id && setPicking(e)} />
+                  </View>
+                ) : already ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {already.day ? `On ${dayName(already.day)}` : 'In your ideas'}
+                  </ThemedText>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    );
+  };
+
+  return (
+    <ItemSheet onClose={onClose}>
+      <View style={[styles.panel, { backgroundColor: theme.background }]}>
+        <View style={styles.head}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.kind}>
+              {RESOURCE_LABEL[r.kind]}
+              {r.location && r.kind !== 'city' ? ` · ${r.location}` : ''}
+            </ThemedText>
+            <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }} numberOfLines={2}>
+              {r.name}
+            </ThemedText>
+            {by ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Saved by {by}
+              </ThemedText>
+            ) : null}
+          </View>
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+            <LineIcon name="x" color={theme.textSecondary} size={20} />
+          </Pressable>
+        </View>
+
+        {r.kind === 'list' ? <ListEntries resource={r} render={renderEntries} /> : null}
+        {r.kind === 'area' ? <AreaEntries resource={r} render={renderEntries} /> : null}
+        {r.kind === 'city' ? <CityEntries resource={r} render={renderEntries} /> : null}
+        {r.kind === 'day' ? <DayEntries resource={r} render={renderEntries} editable={editable} onAddWholeDay={onAddWholeDay} /> : null}
+
+        {error ? (
+          <ThemedText type="small" style={{ color: '#D93F3F' }}>
+            {error}
+          </ThemedText>
+        ) : null}
+
+        <Link href={heartHref({ kind: r.kind as HeartKind, key: r.key }) as Href} asChild>
+          <Pressable hitSlop={8} accessibilityRole="link" style={{ alignSelf: 'flex-start' }}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Open full page ↗
+            </ThemedText>
+          </Pressable>
+        </Link>
+      </View>
+    </ItemSheet>
+  );
+}
+
+type Render = (entries: Entry[] | null, empty: string) => ReactNode;
+
+const THUMB = 56;
+const placeThumb = (p: Parameters<typeof PlacePhoto>[0]['place'], id: string) => (
+  <PlacePhoto place={p} id={id} height={THUMB} />
+);
+/** "Brunch · Little Italy": what kind of place, and where. */
+const kindLine = (category: ItineraryItem['category'], subtype: string | undefined, where?: string) =>
+  [subtypeOf(category, subtype ?? 'other').label, where].filter(Boolean).join(' · ');
+const planFor = (p: { title: string; category?: ItineraryItem['category']; subtype?: string; location?: string; photoUrl?: string }): Entry['plan'] => ({
+  category: p.category ?? 'activity',
+  subtype: p.subtype ?? 'sight',
+  title: p.title,
+  time: null,
+  details: { location: p.location, photoUrl: p.photoUrl },
+});
+const placeEntry = (p: Place): Entry => ({
+  id: p.key,
+  name: p.title,
+  line: kindLine(p.category, p.subtype, p.area),
+  thumb: placeThumb(p, p.key),
+  plan: planFor(p),
+});
+
+function ListEntries({ resource: r, render }: { resource: TripResource; render: Render }) {
+  const [items, setItems] = useState<ListItem[] | null>(null);
+  const [intro, setIntro] = useState<string | undefined>();
+  useEffect(() => {
+    let live = true;
+    void loadList(r.key).then((list) => {
+      if (!live) return;
+      setItems(list?.items ?? []);
+      setIntro(list?.intro);
+    });
+    return () => {
+      live = false;
+    };
+  }, [r.key]);
+  const entries = items?.map(
+    (i): Entry => ({
+      id: i.placeKey,
+      name: i.name,
+      line: i.note || kindLine(i.category ?? 'activity', i.subtype, i.location?.split(',')[0]),
+      thumb: placeThumb(photoSubject(i), i.placeKey),
+      plan: planFor({ ...i, title: i.name }),
+    }),
+  );
+  return (
+    <>
+      {intro ? (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={3}>
+          {intro}
+        </ThemedText>
+      ) : null}
+      {render(entries ?? null, "This guide is empty, or it's private now.")}
+    </>
+  );
+}
+
+/** A city, loaded the way its own page loads it (the public trips that went there). */
+function useCityByKey(key: string) {
+  const { cities, loading } = useCityTrips(key);
+  const city = cities.find((c) => c.key === cityKeyFromParam(key, cities));
+  return { city, loading };
+}
+
+function AreaEntries({ resource: r, render }: { resource: TripResource; render: Render }) {
+  const bar = r.key.indexOf('|');
+  const { city, loading } = useCityByKey(r.key.slice(0, bar));
+  const areas = useCityAreas(city);
+  const area = areas.find((a) => a.key === r.key.slice(bar + 1));
+  const { places, pending } = useAreaPlaces(city, areas, area);
+  const entries = useMemo(() => places.slice(0, 30).map(placeEntry), [places]);
+  return (
+    <>
+      {area?.blurb ? (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={3}>
+          {area.blurb}
+        </ThemedText>
+      ) : null}
+      {render(loading || (!entries.length && pending) ? null : entries, `No places in ${r.name} yet.`)}
+    </>
+  );
+}
+
+function CityEntries({ resource: r, render }: { resource: TripResource; render: Render }) {
+  const { city, loading } = useCityByKey(r.key);
+  const [more, setMore] = useState(false);
+  const all = useMemo(() => (city?.places ?? []).filter((p) => !p.dayTrip && !p.operator), [city]);
+  const entries = all.slice(0, more ? 40 : 12).map(placeEntry);
+  return (
+    <>
+      <ThemedText type="small" themeColor="textSecondary">
+        The places travellers add most here.
+      </ThemedText>
+      {render(loading ? null : entries, `Nothing planned in ${r.name} yet.`)}
+      {!more && all.length > 12 ? (
+        <Pressable onPress={() => setMore(true)} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+          <ThemedText type="small" style={{ fontWeight: '600' }}>
+            Show more
+          </ThemedText>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
+function DayEntries({ resource: r, render, editable, onAddWholeDay }: { resource: TripResource; render: Render; editable: boolean; onAddWholeDay?: () => void }) {
+  const theme = useTheme();
+  const src = sampleDaySource(r.key);
+  const tripId = src?.tripId ?? '';
+  const { loading } = useLoad(() => (tripId ? loadTrip(tripId) : Promise.resolve()), tripId);
+  const all = useStore(selectItems(tripId), tripId);
+  const stops = all
+    .filter((i) => i.day === src?.day && (i.category === 'activity' || i.category === 'other'))
+    .sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'));
+  const city = r.location ?? '';
+  const entries = stops.map((i): Entry => {
+    const stop = dayStop(i, city);
+    const d = i.details;
+    return {
+      id: i.id,
+      name: stop.idea ? i.title : stop.name,
+      line: [i.time ? formatTime(i.time) : null, stop.doing ?? (stop.idea ? 'Loose plan' : stop.label)].filter(Boolean).join(' · '),
+      thumb: <StopThumb stop={stop} width={THUMB} height={THUMB} radius={0} />,
+      // The plan itself, at its time: not the other traveller's notes, bookings or group.
+      plan: {
+        category: i.category,
+        subtype: i.subtype,
+        title: i.title,
+        time: i.time,
+        details: { location: d.location, photoUrl: d.photoUrl, googlePlaceId: d.googlePlaceId, everyday: d.everyday, endTime: d.endTime, placeName: d.placeName, idea: d.idea },
+      },
+    };
+  });
+  return (
+    <>
+      {editable && onAddWholeDay && stops.length > 1 ? (
+        <Pressable
+          onPress={onAddWholeDay}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.whole, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+          <LineIcon name="calendarPlus" color={theme.text} size={16} />
+          <View style={{ flex: 1 }}>
+            <ThemedText type="smallBold">Add whole day</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              All {stops.length} stops onto one day, with their times.
+            </ThemedText>
+          </View>
+        </Pressable>
+      ) : null}
+      {render(loading && !stops.length ? null : entries, "This day isn't public any more.")}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: { gap: Spacing.three, borderRadius: 18, padding: Spacing.four, width: '100%', maxWidth: 620, alignSelf: 'center' },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
+  kind: { fontSize: 12, letterSpacing: 0.3, textTransform: 'uppercase' },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, paddingVertical: Spacing.three },
+  thumb: { width: THUMB, height: THUMB, borderRadius: 10, overflow: 'hidden' },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one, flexWrap: 'wrap' },
+  whole: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, padding: Spacing.three },
+});
