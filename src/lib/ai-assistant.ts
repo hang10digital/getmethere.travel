@@ -10,6 +10,8 @@ export type AssistantMessage = {
   suggestions: DraftItem[];
   /** Fixes to plans already on the trip, applied with one tap. */
   changes: PlanChange[];
+  /** The model that answered (latest answers only; for feedback). */
+  model?: string;
   /** Next questions to tap (latest answer only; not saved). */
   followups?: string[];
   /** Who asked (user messages only). */
@@ -46,6 +48,11 @@ export async function loadAssistant(tripId: string): Promise<AssistantMessage[]>
     .map((m) => ({ id: String(m.id), role: m.role, content: m.content, suggestions: m.suggestions ?? [], changes: m.changes ?? [], userId: m.user_id, createdAt: m.created_at }));
 }
 
+/** Removes one saved message (an answer replaced by Try again). */
+export async function deleteAssistantMessage(id: string) {
+  if (supabase && /^\d+$/.test(id)) await supabase.from('trip_ai_messages').delete().eq('id', Number(id));
+}
+
 /** Clears the trip's assistant conversation for everyone planning it. */
 export async function clearAssistant(tripId: string) {
   if (supabase) await supabase.from('trip_ai_messages').delete().eq('trip_id', tripId);
@@ -58,14 +65,15 @@ export type AssistantAnswer = {
 };
 
 /** Asks the trip assistant. Takes 10-40 seconds. */
-export async function askAssistant(tripId: string, message: string, userId: string): Promise<AssistantAnswer> {
+/** regenerate: ask the last question again for a new answer (Try again). */
+export async function askAssistant(tripId: string, message: string, userId: string, regenerate = false): Promise<AssistantAnswer> {
   const session = supabase ? (await supabase.auth.getSession()).data.session : null;
   let res: Response;
   try {
     res = await fetch('/api/trip-assistant', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
-      body: JSON.stringify({ tripId, message, today: localToday() }),
+      body: JSON.stringify({ tripId, message, today: localToday(), regenerate }),
     });
   } catch {
     throw new AiPlanError('Couldn’t reach the assistant. Check your connection and try again.');
@@ -74,7 +82,7 @@ export async function askAssistant(tripId: string, message: string, userId: stri
     error?: string;
     upgrade?: boolean;
     question?: { id?: number; createdAt?: string };
-    answer?: { id?: number; createdAt?: string; reply?: string; suggestions?: DraftItem[]; changes?: PlanChange[]; followups?: string[] };
+    answer?: { id?: number; createdAt?: string; reply?: string; suggestions?: DraftItem[]; changes?: PlanChange[]; followups?: string[]; model?: string };
     credits?: { used: number; left: number };
   };
   if (!res.ok || !body.answer?.reply) throw new AiPlanError(body.error ?? 'The assistant hit a problem. Please try again.', !!body.upgrade);
@@ -88,6 +96,7 @@ export async function askAssistant(tripId: string, message: string, userId: stri
       suggestions: body.answer.suggestions ?? [],
       changes: body.answer.changes ?? [],
       followups: body.answer.followups ?? [],
+      model: body.answer.model,
       userId: null,
       createdAt: body.answer.createdAt ?? now,
     },

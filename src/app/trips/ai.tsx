@@ -20,19 +20,20 @@ import {
   type SavedDraft,
   getAiCredits,
   draftItems,
-  initialDetails,
+  profileDetails,
   mainPlace,
-  rememberDetails,
   saveDraft,
   type AiCredits,
   type TripDetails,
   type TripDraft,
 } from '@/lib/ai-trip';
-import { draftCredits, useAiSettings } from '@/lib/ai-settings';
+import { changeCredits, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { ItemRow } from '@/components/item-row';
 import { ItemSheet, PhotoDay } from '@/components/itinerary-views';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
+import { rateAi } from '@/lib/ai-feedback';
+import { AiFeedbackBar } from '@/components/ai-feedback-bar';
 import { TripCover } from '@/components/trip-cover';
 import { useCoverIdeas } from '@/lib/cover-ideas';
 import type { ItineraryItem } from '@/lib/types';
@@ -57,6 +58,8 @@ export default function PlanWithAiScreen() {
   const [draft, setDraft] = useState<TripDraft | null>(null);
   const [busy, setBusy] = useState<'drafting' | 'refining' | 'saving' | null>(null);
   const [changed, setChanged] = useState<Set<string>>(new Set());
+  // The version before the last change by chat, so Try again can redo that change.
+  const [prev, setPrev] = useState<TripDraft | null>(null);
   const [chatText, setChatText] = useState('');
   const wide = useWindowDimensions().width >= 1000;
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +68,7 @@ export default function PlanWithAiScreen() {
   const [credits, setCredits] = useState<AiCredits | null | undefined>(undefined);
   const plan = user?.plan;
   const settings = useAiSettings();
-  const [details, setDetails] = useState<TripDetails>(() => initialDetails(user ?? {}));
+  const [details, setDetails] = useState<TripDetails>(() => profileDetails(user ?? {}));
   const [openItem, setOpenItem] = useState<ItineraryItem | null>(null);
   const [recent, setRecent] = useState<SavedDraft[]>([]);
   const [pane, setPane] = useState<Pane>('describe');
@@ -108,8 +111,8 @@ export default function PlanWithAiScreen() {
     setBusy('drafting');
     setError(null);
     setDraft(null);
+    setPrev(null);
     try {
-      rememberDetails(details);
       const d = await draftTrip(ask, details);
       setDraft(d);
       if (d.id) setRecent((r) => [{ id: d.id!, prompt: ask, details, draft: d, createdAt: new Date().toISOString() }, ...r].slice(0, 20));
@@ -126,13 +129,15 @@ export default function PlanWithAiScreen() {
   };
 
   // Change the draft by chat: the AI returns the whole trip again with just that change.
-  const refine = async (message = chatText) => {
+  // from: the version to change (Try again redoes a change from the version before it); default the current one.
+  const refine = async (message = chatText, from?: TripDraft) => {
     const m = message.trim();
     if (!draft || !m || busy) return;
     setBusy('refining');
     setError(null);
     setChatText('');
-    const before = draft;
+    const shown = draft;
+    const before = from ? { ...from, id: shown.id } : shown;
     // Show their message straight away.
     setDraft({ ...before, chat: [...(before.chat ?? []), { role: 'user', content: m }], followups: [] });
     try {
@@ -141,6 +146,7 @@ export default function PlanWithAiScreen() {
       const had = new Set(draftItems(before, user.id).map(key));
       const fresh = new Set(draftItems(d, user.id).filter((i) => !had.has(key(i))).map((i) => i.id));
       setDraft(d);
+      setPrev(before);
       setChanged(fresh);
       setTimeout(() => setChanged(new Set()), 12000);
       // Recent drafts keep the latest version of this conversation only.
@@ -151,8 +157,8 @@ export default function PlanWithAiScreen() {
       const left = d.credits?.left;
       if (credits && typeof left === 'number') setCredits(afterSpend(credits, left));
     } catch (e) {
-      setDraft(before);
-      setChatText(m);
+      setDraft(shown);
+      if (!from) setChatText(m);
       setError((e as Error).message);
       setUpgrade(e instanceof AiPlanError && e.upgrade);
     } finally {
@@ -160,8 +166,45 @@ export default function PlanWithAiScreen() {
     }
   };
 
+  // 👍 / 👎 on the latest answer: a new draft, or the last change by chat.
+  const lastAsk = [...(draft?.chat ?? [])].reverse().find((t) => t.role === 'user')?.content;
+  const rateDraft = (rating: 1 | -1, reason?: string, regenerated = false) => {
+    if (!draft) return;
+    void rateAi(user.id, {
+      kind: prev && lastAsk ? 'change' : 'draft',
+      rating,
+      ref: `${draft.id ?? draft.title}:${draft.chat?.length ?? 0}`,
+      prompt: prev && lastAsk ? lastAsk : prompt,
+      answer: { reply: draft.chat?.[draft.chat.length - 1]?.content, title: draft.title, items: draft.items.map((i) => `${i.day || 'idea'} ${i.time} ${i.title}`.trim()) },
+      model: draft.model,
+      reason,
+      regenerated,
+    });
+  };
+  const retryDraft = () => {
+    if (!draft || busy) return;
+    rateDraft(-1, undefined, true);
+    if (prev && lastAsk) void refine(lastAsk, prev);
+    else void run();
+  };
+
+  // Pick a saved draft back up: its plan, its chat and the details it was made with.
+  const resume = (r: SavedDraft) => {
+    if (busy) return;
+    setDraft({ ...r.draft, id: r.id });
+    setPrev(null);
+    setPrompt(r.prompt);
+    if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails(withDetails(details, r.details));
+    setChatText('');
+    setChanged(new Set());
+    setError(null);
+  };
+
+  // A new chat starts from the profile again: each draft keeps its own details (family trip, solo trip...).
   const newChat = () => {
     setDraft(null);
+    setPrev(null);
+    setDetails(profileDetails(user));
     setPrompt('');
     setChatText('');
     setChanged(new Set());
@@ -277,12 +320,7 @@ export default function PlanWithAiScreen() {
                     <Pressable
                       style={{ flexShrink: 1 }}
                       accessibilityRole="button"
-                      onPress={() => {
-                        setDraft(r.draft);
-                        setPrompt(r.prompt);
-                        if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails(withDetails(details, r.details));
-                        setError(null);
-                      }}
+                      onPress={() => resume(r)}
                     >
                       <ThemedText type="smallBold">{r.draft.title}</ThemedText>
                       <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
@@ -335,6 +373,19 @@ export default function PlanWithAiScreen() {
         ) : null}
       </View>
 
+      {draft && recent.length > 1 ? (
+        <View style={{ gap: Spacing.one }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Your drafts
+          </ThemedText>
+          <Row>
+            {recent.slice(0, 8).map((r) => (
+              <Chip key={r.id} label={r.draft.title.length > 32 ? `${r.draft.title.slice(0, 30)}…` : r.draft.title} selected={r.id === draft.id} onPress={() => resume(r)} />
+            ))}
+          </Row>
+        </View>
+      ) : null}
+
       {draft ? (
         <DraftView
           draft={draft}
@@ -354,7 +405,8 @@ export default function PlanWithAiScreen() {
               onText={setChatText}
               onSend={refine}
               busy={busy === 'refining'}
-              perChange={draftCredits(settings)}
+              perChange={changeCredits(settings)}
+              feedback={draft.chat?.length ? <AiFeedbackBar key={`${draft.id}:${draft.chat.length}`} onRate={rateDraft} onRetry={retryDraft} retrying={!!busy} /> : null}
             />
           }
         />
@@ -505,6 +557,7 @@ function DraftChat({
   onSend,
   busy,
   perChange,
+  feedback,
 }: {
   draft: TripDraft;
   text: string;
@@ -512,6 +565,8 @@ function DraftChat({
   onSend: (t?: string) => void;
   busy: boolean;
   perChange: number;
+  /** 👍 / 👎 and Try again under the latest answer. */
+  feedback?: React.ReactNode;
 }) {
   const theme = useTheme();
   const chat = draft.chat?.length ? draft.chat : [{ role: 'assistant' as const, content: 'Here’s a first plan. Tell me what to change: a day, a hotel, the pace, anything.' }];
@@ -535,6 +590,7 @@ function DraftChat({
             </ThemedText>
           </View>
         ))}
+        {!busy && chat[chat.length - 1]?.role === 'assistant' ? feedback : null}
         {busy ? (
           <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
             <ActivityIndicator color={Accent} />

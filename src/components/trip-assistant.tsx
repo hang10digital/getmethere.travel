@@ -7,17 +7,17 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, ErrorText, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, loadAssistant, type AssistantMessage, type PlanChange } from '@/lib/ai-assistant';
+import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, deleteAssistantMessage, loadAssistant, type AssistantMessage, type PlanChange } from '@/lib/ai-assistant';
 import { AiPlanError, afterSpend, draftInput, draftItems, formatCredits, getAiCredits, type AiCredits, type DraftItem } from '@/lib/ai-trip';
 import { addItem, deleteItem, updateItem } from '@/lib/api';
 import { itemInput } from '@/lib/reorder';
 import { formatTime } from '@/lib/prefs';
-import { useAiSettings } from '@/lib/ai-settings';
+import { AiFeedbackBar } from '@/components/ai-feedback-bar';
+import { rateAi } from '@/lib/ai-feedback';
+import { ASK_CREDITS, minAskCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatDay } from '@/lib/dates';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 
-/** Credits needed to ask (keep in step with MIN_CREDITS in api/trip-assistant.ts). */
-const MIN_CREDITS = 200;
 
 const STARTERS = [
   'What am I missing?',
@@ -78,6 +78,47 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
       live = false;
     };
   }, [trip.id, user.plan]);
+
+  const lastAnswerId = [...(messages ?? [])].reverse().find((x) => x.role === 'assistant')?.id;
+  // The question an answer replied to: the user message just before it.
+  const questionOf = (m: AssistantMessage) => {
+    const all = messages ?? [];
+    const i = all.findIndex((x) => x.id === m.id);
+    return [...all.slice(0, i)].reverse().find((x) => x.role === 'user')?.content ?? '';
+  };
+  const feedback = (m: AssistantMessage, rating: 1 | -1, reason?: string, regenerated = false) =>
+    void rateAi(user.id, {
+      kind: 'assistant',
+      rating,
+      ref: `${trip.id}:${m.id}`,
+      prompt: questionOf(m),
+      answer: { reply: m.content, suggestions: m.suggestions.map((s) => s.title), changes: m.changes },
+      model: m.model,
+      reason,
+      regenerated,
+    });
+
+  // Try again: a fresh answer to the last question, replacing the one they didn't like.
+  const retry = async () => {
+    const old = (messages ?? []).find((x) => x.id === lastAnswerId);
+    if (!old || busy) return;
+    const question = questionOf(old);
+    if (!question) return;
+    setBusy(true);
+    setError(null);
+    feedback(old, -1, undefined, true);
+    try {
+      const res = await askAssistant(trip.id, question, user.id, true);
+      setMessages((all) => (all ?? []).map((x) => (x.id === old.id ? res.answer : x)));
+      void deleteAssistantMessage(old.id);
+      if (credits && res.credits) setCredits(afterSpend(credits, res.credits.left));
+    } catch (e) {
+      setError((e as Error).message);
+      setUpgrade(e instanceof AiPlanError && e.upgrade);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const send = async (message = text) => {
     const m = message.trim();
@@ -182,7 +223,7 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
     setMessages([]);
   };
 
-  const outOfCredits = upgrade || (credits ? credits.total < MIN_CREDITS : false);
+  const outOfCredits = upgrade || (credits ? credits.total < minAskCredits(settings) : false);
   const nameOf = (id: string | null) => (id === user.id ? 'You' : (people.find((p) => p.id === id)?.name.split(' ')[0] ?? 'Someone'));
 
   return (
@@ -307,6 +348,14 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
                 })}
               </View>
             ) : null}
+            {!mine && !m.id.startsWith('a-') ? (
+              <AiFeedbackBar
+                key={`fb-${m.id}`}
+                onRate={(rating, reason) => feedback(m, rating, reason)}
+                onRetry={m.id === lastAnswerId ? retry : undefined}
+                retrying={busy}
+              />
+            ) : null}
           </View>
         );
       })}
@@ -364,7 +413,7 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
           </View>
           {credits ? (
             <ThemedText type="small" themeColor="textSecondary">
-              ✨ {formatCredits(credits.total)} AI credits · a question uses about 150–800 ·{' '}
+              ✨ {formatCredits(credits.total)} AI credits · a question uses about {ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} ·{' '}
               <Link href="/pricing" style={{ color: Accent }}>
                 Get more
               </Link>
