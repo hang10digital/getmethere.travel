@@ -10,7 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { mode, savePreferences, signOut, updateProfile } from '@/lib/api';
 import { COMMON_CURRENCIES } from '@/lib/budget';
 import { planById } from '@/lib/plans';
-import { getPrefs, localeDefaults, type Prefs } from '@/lib/prefs';
+import { getPrefs, localeDefaults, type ItineraryViewPref, type Prefs } from '@/lib/prefs';
 import { profilePath, VISIBILITY_CHOICES } from '@/lib/profile';
 import { siteUrl } from '@/lib/share';
 import { resetDemo, selectAuthReady, selectCurrentUser, selectOwnedTripCount, useStore } from '@/lib/store';
@@ -148,6 +148,15 @@ function PrivacySection({ user }: { user: User }) {
   );
 }
 
+const ITINERARY_VIEW_OPTIONS: { value: ItineraryViewPref; label: string }[] = [
+  { value: 'photos', label: 'Photos' },
+  { value: 'day', label: 'Day by day' },
+  { value: 'cards', label: 'Cards' },
+  { value: 'list', label: 'List' },
+  { value: 'calendar', label: 'Calendar' },
+  { value: 'map', label: 'Map' },
+];
+
 /** 12h/24h, date order, miles/km and currency (moved here from Edit profile). */
 function PreferencesSection() {
   const theme = useTheme();
@@ -171,7 +180,7 @@ function PreferencesSection() {
   return (
     <Section title="Preferences" aside={saved ? 'Saved ✓' : undefined}>
       <ThemedText type="small" themeColor="textSecondary">
-        How times, dates, distances and prices are shown to you. Starts from your device&apos;s settings.
+        How times, dates, distances and prices are shown to you, and which itinerary layout trips open on (during a trip they open on Today). Starts from your device&apos;s settings.
       </ThemedText>
       <PrefRow label="Time">
         <Chip label="1:30 PM" selected={prefs.timeFormat === '12h'} onPress={() => pick({ ...prefs, timeFormat: '12h' })} />
@@ -184,6 +193,11 @@ function PreferencesSection() {
       <PrefRow label="Distance">
         <Chip label="Miles" selected={prefs.distance === 'mi'} onPress={() => pick({ ...prefs, distance: 'mi' })} />
         <Chip label="Kilometres" selected={prefs.distance === 'km'} onPress={() => pick({ ...prefs, distance: 'km' })} />
+      </PrefRow>
+      <PrefRow label="Itinerary view">
+        {ITINERARY_VIEW_OPTIONS.map((o) => (
+          <Chip key={o.value} label={o.label} selected={prefs.itineraryView === o.value} onPress={() => pick({ ...prefs, itineraryView: o.value })} />
+        ))}
       </PrefRow>
       <PrefRow label="Currency">
         {[...new Set([prefs.currency, ...COMMON_CURRENCIES])].map((c) => (
