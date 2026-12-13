@@ -39,6 +39,7 @@ import { useCityCover } from '@/lib/city-photos';
 import { Comments, VoteArrows } from '@/components/reviews';
 import { useContentVotes } from '@/hooks/use-content-votes';
 import { cityHeartKey } from '@/lib/hearts';
+import { countryByName, flag } from '@/lib/countries';
 import { CityAirports } from '@/components/city-airports';
 import { GuideIntro } from '@/components/guide-ui';
 
@@ -76,27 +77,34 @@ export default function CityScreen() {
 
   return (
     <Screen>
-      <View style={styles.top}>
-        <Link href="/cities">
-          <ThemedText type="small" themeColor="textSecondary">
-            ← All cities
-          </ThemedText>
-        </Link>
-        <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} />
-      </View>
       {editingPhoto ? <CityCoverEditor city={city} current={cover} onClose={() => setEditingPhoto(false)} /> : null}
 
-      <View>
+      <View style={{ marginTop: -Spacing.two }}>
         <Photo id={city.key} url={cover?.url} icon="📍" height={300} />
+        <View style={styles.photoTop} pointerEvents="box-none">
+          <Link href="/cities" asChild>
+            <Pressable accessibilityRole="link" style={styles.crumb}>
+              <ThemedText type="small" style={{ color: '#ffffff', fontWeight: '600' }}>
+                ← All cities
+              </ThemedText>
+            </Pressable>
+          </Link>
+          <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} />
+        </View>
         <View style={styles.heroText}>
-          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+          <ThemedText style={styles.heroTitle} numberOfLines={city.country ? 1 : 2}>
             {city.name}
           </ThemedText>
+          {city.country ? (
+            <ThemedText style={styles.kicker} numberOfLines={1}>
+              {countryByName(city.country) ? `${flag(countryByName(city.country)!.code)}  ` : ''}
+              {city.country}
+            </ThemedText>
+          ) : null}
         </View>
         <PhotoCredit credit={cover?.credit} link={cover?.link} />
       </View>
       <HeroFacts
-        kicker={city.country}
         votes={<VoteArrows votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} onSave={votes.save} onRemove={votes.remove} />}
         trips={city.trips.length}
         things={things.total}
@@ -289,7 +297,8 @@ function EventCard({ event, location }: { event: CityEvent; location: string }) 
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  photoTop: { position: 'absolute', top: 0, left: 0, right: 0, padding: Spacing.three, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  crumb: { backgroundColor: 'rgba(0,0,0,0.38)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },

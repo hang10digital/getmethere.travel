@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -26,14 +26,14 @@ export function CityAirports({ name, country }: { name: string; country?: string
     .slice(0, 4);
   if (!airports.length) return null;
   return (
-    <View style={styles.row}>
-      <ThemedText type="small" themeColor="textSecondary">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
         ✈ {airports.length === 1 ? 'Airport' : 'Airports'}
       </ThemedText>
       {airports.map((a) => (
         <Link key={a.code} href={airportHref(a.code)} asChild>
           <Pressable style={StyleSheet.flatten([styles.pill, { borderColor: theme.backgroundSelected }])}>
-            <ThemedText type="small" numberOfLines={1}>
+            <ThemedText type="small" numberOfLines={1} style={{ flexShrink: 0 }}>
               <ThemedText type="smallBold" style={{ color: Accent }}>
                 {a.code}
               </ThemedText>{' '}
@@ -42,11 +42,12 @@ export function CityAirports({ name, country }: { name: string; country?: string
           </Pressable>
         </Link>
       ))}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
-  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, maxWidth: '100%' },
+  row: { flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', gap: Spacing.two },
+  label: { flexShrink: 0 },
+  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, flexShrink: 0 },
 });
