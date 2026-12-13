@@ -99,7 +99,7 @@ export const LEARN: LearnGuide[] = [
       },
     ],
     next: [
-      { href: '/rewards/awards', label: 'Points deals' },
+      { href: '/flights/points', label: 'Points deals' },
       { href: '/rewards/tools', label: 'Is it worth it?' },
     ],
   },

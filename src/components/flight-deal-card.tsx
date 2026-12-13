@@ -1,4 +1,8 @@
+import { Link } from 'expo-router';
+
+import { Accent } from '@/constants/theme';
 import { flightSearchUrl, openPartner } from '@/lib/affiliate';
+import { awardIdeaFor } from '@/lib/award-ideas';
 import { airlineLogoUrl } from '@/lib/airlines';
 import { formatDay } from '@/lib/dates';
 import { cityOf, flightDealItems, money, percentOff, type FlightDeal } from '@/lib/deals';
@@ -6,9 +10,14 @@ import { regionNameOf, resolvePlace } from '@/lib/geo';
 import { fareKey, type TripSaveable } from '@/lib/trip-resources';
 
 import { DealCard } from './deal-card';
+import { ThemedText } from './themed-text';
 
-/** A fare as a card: where to, price, airline and stops, dates, and See flights (Explore → Flights, airport pages). */
-export function FlightDealCard({ deal: d, dream }: { deal: FlightDeal; dream: boolean }) {
+/**
+ * A fare as a card: where to, price, airline and stops, dates, and See flights (Explore → Flights, airport
+ * pages). With `points`, a fare that also makes a good award trip gets one quiet line that leads to Points.
+ */
+export function FlightDealCard({ deal: d, dream, points }: { deal: FlightDeal; dream: boolean; points?: boolean }) {
+  const idea = points ? awardIdeaFor(resolvePlace(d.from)?.keys, resolvePlace(d.to)?.keys) : undefined;
   const stops = d.stops === 0 ? 'Nonstop' : d.stops === 1 ? '1 stop' : `${d.stops} stops`;
   const when = d.return ? `${formatDay(d.depart)} to ${formatDay(d.return)}` : formatDay(d.depart);
   return (
@@ -24,6 +33,15 @@ export function FlightDealCard({ deal: d, dream }: { deal: FlightDeal; dream: bo
       badge={dream ? '★ Dream list' : undefined}
       facts={[`${d.airline} · ${stops}`, `${d.live ? '' : 'e.g. '}${when}`]}
       logo={d.airlineCode ? airlineLogoUrl(d.airlineCode) : undefined}
+      extra={
+        idea ? (
+          <Link href="/flights/points">
+            <ThemedText type="small" numberOfLines={1} style={{ color: Accent }}>
+              {`${idea.cabin} class on points too →`}
+            </ThemedText>
+          </Link>
+        ) : undefined
+      }
       book={
         d.live
           ? { label: 'See flights', onPress: () => openPartner(d.link ?? flightSearchUrl(d.from, d.to, d.depart, d.return || undefined), 'flights') }
