@@ -72,6 +72,7 @@ export function standInFor(category: string | undefined, subtype: string | undef
   if (category === 'stay') return subtype && STAND_IN[subtype] ? subtype : 'hotel';
   if (subtype === 'lounge') return 'lounge';
   if (category !== 'activity') return undefined;
+  if (/\b(stadium|ballpark|petco park)\b/i.test(title ?? '') && STAND_IN.stadium) return 'stadium';
   const kind = kindOf({ title: title ?? '', tips: [], subtype: subtype ?? 'other' }).value;
   return STAND_IN[kind] ? kind : subtype === 'food' ? 'restaurants' : subtype === 'nightlife' ? 'bars' : 'tours';
 }

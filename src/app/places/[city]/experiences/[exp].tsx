@@ -2,6 +2,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { CityMissing, CitySection, experienceHref, experiencesHref, useCity } from '@/components/city-ui';
 import { experienceHeart, experienceIcon } from '@/components/ideas-ui';
@@ -69,21 +70,8 @@ export default function ExperienceScreen() {
 
   return (
     <Screen>
-      <ThemedText type="small" themeColor="textSecondary">
-        <Link href={cityHref(city)}>
-          <ThemedText type="small" themeColor="textSecondary">
-            ← {city.name}
-          </ThemedText>
-        </Link>
-        {'  ·  '}
-        <Link href={experiencesHref(city)}>
-          <ThemedText type="small" themeColor="textSecondary">
-            All experiences
-          </ThemedText>
-        </Link>
-      </ThemedText>
-
-      <View>
+      <View style={heroUp}>
+        <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }, { label: 'All experiences', href: experiencesHref(city) }]} />
         <Photo id={`${city.key}|${group.key}`} icon={experienceIcon(group)} height={300} standIn={group.standIn} now />
         <View style={styles.heroText} pointerEvents="none">
           <ThemedText style={styles.heroTitle} numberOfLines={2}>
