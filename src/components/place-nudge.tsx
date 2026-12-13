@@ -59,6 +59,7 @@ export function PlaceNudge({
           onChange={(v) => onVenue(v.trim() ? { name: v } : null)}
           onPick={(p) => onVenue({ name: p.name, googlePlaceId: p.googlePlaceId, everyday: p.everyday })}
           placeholder="Café Coyote"
+          category="activity"
         />
       </View>
       {!venue && (
