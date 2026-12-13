@@ -267,7 +267,7 @@ function ListView({ list, city, cityName, mine, onEdit }: { list: TravelList; ci
               🔒 Only you can see it
             </ThemedText>
           ) : (
-            <HeartButton thing={listHeart(list, cityName)} look="text" />
+            <HeartButton thing={listHeart(list, cityName)} look="text" withLabel />
           )}
           {mine ? (
             <Pressable onPress={onEdit} accessibilityRole="button" hitSlop={6} style={[styles.pill, { borderColor: theme.backgroundSelected }]}>
@@ -691,7 +691,7 @@ function PlacePicker({ city, cityKey, chosen, onAdd }: { city?: City; cityKey?: 
       {hearted.length > 0 && (
         <View style={{ gap: Spacing.one }}>
           <ThemedText type="small" themeColor="textSecondary">
-            From your hearts
+            From your saves
           </ThemedText>
           <View style={styles.choices}>
             {hearted.slice(0, 12).map((i) => (

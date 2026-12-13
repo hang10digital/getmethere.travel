@@ -164,7 +164,7 @@ export function usePlaceMeta(place: Place) {
   const n = Math.max(place.trips.length, stats?.trips ?? 0);
   return [
     voteBadge(stats),
-    stats?.hearts ? `♥ ${stats.hearts}` : '',
+    stats?.hearts ? `${stats.hearts} saved` : '',
     n ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
   ].filter(Boolean);
 }

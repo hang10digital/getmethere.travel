@@ -26,6 +26,8 @@ import { cityStays } from '@/lib/stays';
 import { useCityAreas } from '@/lib/areas';
 import { cityKeyOf } from '@/lib/discover';
 import { costLabel, costOf } from '@/lib/thing-filters';
+import { experienceGroups } from '@/lib/experience-types';
+import { moreTickets } from '@/lib/ticket-catalog';
 import { CUISINES, cuisinesOf, GROUPS, isEating, kindLine, KINDS, kindOf, type KindGroup } from '@/lib/thing-kinds';
 import { selectUser, useStore } from '@/lib/store';
 import { PersonRow } from '@/components/person-row';
@@ -52,7 +54,7 @@ export default function CityScreen() {
     );
   }
 
-  const things = city.places.length;
+  const things = thingCounts(city);
   const hotels = cityStays(city);
   const stats = ([
     { value: nightsRange(city.nights) ?? '', label: 'Typical stay', bars: city.nights.length >= 4 ? nightBars(city.nights) : undefined },
@@ -61,7 +63,7 @@ export default function CityScreen() {
       label: 'Busiest months',
       bars: city.trips.length >= 4 ? { counts: city.monthCounts, labels: MONTH_LETTERS, on: topThree(city.monthCounts), name: 'Trips by month' } : undefined,
     },
-    { value: String(things), label: 'Things to do', href: thingsHref(city), split: thingSplit(city) },
+    { value: String(things.total), label: 'Things to do', href: thingsHref(city), split: thingSplit(things) },
     city.dayTrips.length
       ? { value: String(city.dayTrips.length), label: city.dayTrips.length === 1 ? 'Day trip out' : 'Day trips out', href: dayTripsHref(city), note: dayTripNote(city) }
       : null,
@@ -120,11 +122,11 @@ export default function CityScreen() {
         </CitySection>
       )}
 
-      {things + city.experiences.length + city.ideas.length > 0 && (
+      {city.places.length + city.experiences.length > 0 && (
         <CitySection
           title={`Things to do in ${city.name}`}
           note="Ones you can book tickets for first, then by how many trips include them."
-          more={things > PREVIEW ? { href: thingsHref(city), label: `View all ${things}` } : { href: thingsHref(city), label: 'Filter' }}>
+          more={city.places.length > PREVIEW ? { href: thingsHref(city), label: `View all ${things.total}` } : { href: thingsHref(city), label: 'Filter' }}>
           <KindChips city={city} group="do" />
           <CardGrid>
             {[...city.places].filter((p) => !isEating(kindOf(p))).sort((a, b) => ticketRank(ticketsOfPlace(b)) - ticketRank(ticketsOfPlace(a))).slice(0, PREVIEW).map((p) => (
@@ -292,17 +294,11 @@ const styles = StyleSheet.create({
 /** A thing to do's tickets link, with any admin fix applied (for ordering the preview). */
 const ticketsOfPlace = (p: Place) => placeTickets({ placeKey: placeKeyOf(p.title, p.location) });
 
-/** "Also 12 experiences, like Whale watching, and 23 loose ideas, like Dinner in Old Town." */
+/** "Also 12 experiences, like whale watching." (Loose ideas stay in travellers' own trips.) */
 function MoreKinds({ city }: { city: City }) {
-  const ideas = city.ideas.reduce((n, a) => n + a.ideas.length, 0);
-  const firstIdea = city.ideas.find((a) => a.name)?.ideas[0];
-  const ideaArea = city.ideas.find((a) => a.name);
   const links = [
     city.experiences.length
       ? { view: 'experiences', text: `${city.experiences.length} ${city.experiences.length === 1 ? 'experience' : 'experiences'}, like ${city.experiences[0].name.toLowerCase()}` }
-      : null,
-    ideas
-      ? { view: 'ideas', text: `${ideas} loose ${ideas === 1 ? 'idea' : 'ideas'}${firstIdea && ideaArea ? `, like ${firstIdea.title.toLowerCase()} in ${ideaArea.name}` : ''}` }
       : null,
   ].filter((x): x is { view: string; text: string } => !!x);
   if (!links.length) return null;
@@ -491,9 +487,24 @@ const topThree = (counts: number[]) => {
 };
 
 /** Things to do split into eating and drinking, and everything else. */
-function thingSplit(city: City): PlanStat['split'] {
-  const eat = city.places.filter((p) => isEating(kindOf(p))).length;
-  return eat && eat < city.places.length ? [{ label: 'to eat & drink', n: eat }, { label: 'to see & do', n: city.places.length - eat }] : undefined;
+/**
+ * Things to do as the Things to do page splits them: places to eat & drink, places to see & do (operators
+ * such as a surf school count as experiences there), and experiences (tours, cruises, lessons).
+ */
+function thingCounts(city: City) {
+  const places = city.places.filter((p) => !p.operator);
+  const eat = places.filter((p) => isEating(kindOf(p))).length;
+  const experiences = experienceGroups(city.experiences, moreTickets(city.key), city.key).length;
+  return { eat, see: places.length - eat, experiences, total: places.length + experiences };
+}
+
+function thingSplit(c: ReturnType<typeof thingCounts>): PlanStat['split'] {
+  const parts = [
+    { label: 'eat & drink', n: c.eat },
+    { label: 'see & do', n: c.see },
+    { label: 'experiences', n: c.experiences },
+  ].filter((p) => p.n > 0);
+  return parts.length > 1 ? parts : undefined;
 }
 
 /** "Carlsbad Flower Fields, Temecula Valley wineries and 3 more" */

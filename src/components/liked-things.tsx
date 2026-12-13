@@ -22,7 +22,7 @@ import { selectCurrentUser, selectLikedTrips, selectMyHearts, useStore } from '@
 type Group = 'all' | 'trips' | 'cities' | 'areas' | 'lists' | 'days' | 'hotels' | 'places' | 'lounges';
 
 /**
- * My Travel → Liked: everything you've hearted, by kind: trips, cities, neighbourhoods, lists, days,
+ * My Travel → Saved: everything you've saved, by kind: trips, cities, neighbourhoods, lists, days,
  * hotels, places (things to do) and lounges, with plain-word filters.
  */
 export function LikedThings() {
@@ -60,7 +60,7 @@ export function LikedThings() {
     <View style={{ gap: Spacing.three }}>
       <View style={styles.head}>
         <ThemedText type="subtitle" style={styles.h2}>
-          Liked
+          Saved
         </ThemedText>
         {!empty && (
           <View style={styles.groups}>
@@ -80,7 +80,7 @@ export function LikedThings() {
       {empty && (
         <View style={{ gap: Spacing.two }}>
           <ThemedText type="small" themeColor="textSecondary">
-            Tap ♡ on a trip, city, neighbourhood, list, day, hotel, place or lounge to keep it here.{' '}
+            Tap the bookmark on a trip, city, neighbourhood, list, day, hotel, place or lounge to keep it here.{' '}
             <Link href="/">
               <ThemedText type="small" style={{ color: Accent }}>
                 Explore trips →
@@ -91,7 +91,7 @@ export function LikedThings() {
       )}
 
       {show('trips', trips.length) && (
-        <Section title="Liked trips" hint="From other travellers.">
+        <Section title="Saved trips" hint="From other travellers.">
           <TripGrid>
             {trips.map((t) => (
               <TripCard key={t.id} trip={t} />
@@ -100,7 +100,7 @@ export function LikedThings() {
         </Section>
       )}
       {show('cities', cities.length) && (
-        <Section title="Liked cities">
+        <Section title="Saved cities">
           <CardGrid>
             {cities.map((h) => (
               <SavedCard key={h.key} heart={h} icon="📍" standIn="landmarks" />
@@ -109,7 +109,7 @@ export function LikedThings() {
         </Section>
       )}
       {show('areas', areas.length) && (
-        <Section title="Liked neighbourhoods">
+        <Section title="Saved neighbourhoods">
           <CardGrid>
             {areas.map((h) => (
               <SavedCard key={h.key} heart={h} icon="🏘️" standIn="neighbourhoods" />
@@ -118,7 +118,7 @@ export function LikedThings() {
         </Section>
       )}
       {show('lists', lists.length) && (
-        <Section title="Liked lists" hint="Travellers' lists and guides.">
+        <Section title="Saved lists" hint="Travellers' lists and guides.">
           <CardGrid>
             {lists.map((h) => (
               <SavedCard key={h.key} heart={h} icon="📝" standIn="landmarks" />
@@ -127,7 +127,7 @@ export function LikedThings() {
         </Section>
       )}
       {show('days', days.length) && (
-        <Section title="Liked days" hint="Days out other travellers have had, to borrow for your own trip.">
+        <Section title="Saved days" hint="Days out other travellers have had, to borrow for your own trip.">
           <CardGrid>
             {days.map((h) => (
               <SavedCard key={h.key} heart={h} icon="🗓️" standIn="tours" />
@@ -136,7 +136,7 @@ export function LikedThings() {
         </Section>
       )}
       {show('hotels', hotels.length) && (
-        <Section title="Liked hotels">
+        <Section title="Saved hotels">
           <CardGrid>
             {hotels.map((h) => (
               <SavedPlaceCard key={h.key} heart={h} />
@@ -145,7 +145,7 @@ export function LikedThings() {
         </Section>
       )}
       {show('places', places.length) && (
-        <Section title="Liked places" hint="Sights, food and things to do.">
+        <Section title="Saved places" hint="Sights, food and things to do.">
           <CardGrid>
             {places.map((h) => (
               <SavedPlaceCard key={h.key} heart={h} />
@@ -154,7 +154,7 @@ export function LikedThings() {
         </Section>
       )}
       {show('lounges', lounges.length) && (
-        <Section title="Liked lounges">
+        <Section title="Saved lounges">
           <CardGrid>
             {lounges.map((h) => {
               const lounge = loungeById(h.key);
@@ -184,8 +184,8 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 /**
- * A hearted city, neighbourhood, list or day: the photo kept with the heart (or one found for its name),
- * its name and where it is, with its heart count. Opens its page.
+ * A saved city, neighbourhood, list or day: the photo kept with the save (or one found for its name),
+ * its name and where it is, with its save count. Opens its page.
  */
 function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: string; standIn: string }) {
   const found = usePlacePhotoFor(h.photoUrl || h.kind === 'list' || h.kind === 'day' ? null : { title: h.name, location: h.kind === 'city' ? '' : h.location, category: 'activity', subtype: 'tour' });
@@ -206,7 +206,7 @@ function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: string; st
         </View>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {meta}
-          {stats?.hearts ? ` · ♥ ${stats.hearts}` : ''}
+          {stats?.hearts ? ` · ${stats.hearts} saved` : ''}
         </ThemedText>
       </Pressable>
     </Link>

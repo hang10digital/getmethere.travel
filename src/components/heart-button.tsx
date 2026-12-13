@@ -8,6 +8,7 @@ import { requestThingStats, toggleHeart } from '@/lib/api';
 import type { Heartable } from '@/lib/hearts';
 import { selectCurrentUser, selectHearted, selectThingStats, useStore } from '@/lib/store';
 
+import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 
 /** Loads (once) and returns a place's or lounge's hearts, trips and ratings totals. */
@@ -17,12 +18,27 @@ export function useThingStats(kind: Heartable['kind'], key: string) {
 }
 
 /**
- * The quiet heart, like the one on trips: tap to keep a place, hotel or lounge in My travel → Liked.
- * - `photo`: a small white heart in a soft dark circle, for the corner of a photo card.
- * - `text`: "♡ 12" in a line of text, for a page's header.
- * Sits happily inside a card link: tapping the heart doesn't open the card.
+ * Save: a quiet bookmark that keeps a place, hotel, lounge, city, neighbourhood, list or day in My travel
+ * → Saved. (It was a heart; votes now say whether something is good, so this one only means "keep it".
+ * The data is still the hearts table, so the code keeps the name.)
+ * - `photo`: a small white bookmark in a soft dark circle, for the corner of a photo card.
+ * - `text`: a bookmark and its count in a line of text, for a page's header.
+ * Sits happily inside a card link: tapping it doesn't open the card.
  */
-export function HeartButton({ thing, look = 'photo', showCount = look === 'text', light }: { thing: Heartable; look?: 'photo' | 'text'; showCount?: boolean; light?: boolean }) {
+export function HeartButton({
+  thing,
+  look = 'photo',
+  showCount = look === 'text',
+  light,
+  withLabel,
+}: {
+  thing: Heartable;
+  look?: 'photo' | 'text';
+  showCount?: boolean;
+  light?: boolean;
+  /** Text look: "Save" / "Saved" beside the bookmark. */
+  withLabel?: boolean;
+}) {
   const theme = useTheme();
   const user = useStore(selectCurrentUser);
   const hearted = useStore(selectHearted(thing.kind, thing.key), `${thing.kind}:${thing.key}`);
@@ -38,7 +54,7 @@ export function HeartButton({ thing, look = 'photo', showCount = look === 'text'
     toggleHeart(thing).catch((err: Error) => setError(err.message));
   };
 
-  const label = hearted ? `Remove ${thing.name} from My travel` : `Heart ${thing.name} to keep it in My travel`;
+  const label = hearted ? `Remove ${thing.name} from Saved` : `Save ${thing.name} to My travel`;
   const count = showCount && stats?.hearts ? ` ${stats.hearts}` : '';
 
   if (look === 'text') {
@@ -52,10 +68,12 @@ export function HeartButton({ thing, look = 'photo', showCount = look === 'text'
           accessibilityRole="button"
           accessibilityState={{ selected: hearted }}
           accessibilityLabel={label}>
-          <ThemedText type="small" style={{ color, fontWeight: '600', fontSize: 16 }}>
-            {hearted ? '♥' : '♡'}
-            {count}
-          </ThemedText>
+          <LineIcon name="bookmark" color={color} fill={hearted ? color : undefined} size={18} />
+          {count || withLabel ? (
+            <ThemedText type="small" style={{ color, fontWeight: '600', fontSize: 15 }}>
+              {[withLabel ? (hearted ? 'Saved' : 'Save') : '', count.trim()].filter(Boolean).join(' · ')}
+            </ThemedText>
+          ) : null}
         </Pressable>
         {error ? (
           <ThemedText type="small" style={{ color: '#D93F3F' }}>
@@ -74,14 +92,14 @@ export function HeartButton({ thing, look = 'photo', showCount = look === 'text'
       accessibilityRole="button"
       accessibilityState={{ selected: hearted }}
       accessibilityLabel={error ?? label}>
-      <ThemedText style={[styles.photoHeart, { color: hearted ? '#FF5A6E' : '#ffffff' }]}>{hearted ? '♥' : '♡'}</ThemedText>
+      <LineIcon name="bookmark" color="#ffffff" fill={hearted ? '#ffffff' : undefined} size={17} />
       {count ? <ThemedText style={styles.photoCount}>{count.trim()}</ThemedText> : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  text: { borderRadius: 8, paddingHorizontal: Spacing.one, paddingVertical: 2, alignSelf: 'flex-start' },
+  text: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingHorizontal: Spacing.one, paddingVertical: 2, alignSelf: 'flex-start' },
   photo: {
     position: 'absolute',
     top: Spacing.two,
@@ -96,6 +114,5 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
-  photoHeart: { fontSize: 18, lineHeight: 22, fontWeight: '700' },
   photoCount: { color: '#ffffff', fontSize: 13, lineHeight: 18, fontWeight: '700' },
 });

@@ -2085,3 +2085,56 @@ export async function loadThingCosts(keys: string[]): Promise<Record<string, { b
   }
   return out;
 }
+
+// ---------- Votes on neighbourhoods (content-votes.sql) ----------
+
+/** What can be voted on besides places and lounges. Key as in hearts: "<city key>|<area slug>". */
+export type VoteKind = 'area';
+export type ContentVote = { userId: string; vote?: 1 | -1; note?: string; createdAt: string };
+type ContentVoteRow = { kind: string; key: string; user_id: string; vote: number | null; note: string | null; created_at: string };
+const NEEDS_CONTENT_VOTES = 'Votes on neighbourhoods need a quick database update first: run content-votes.sql in Supabase.';
+
+/** Everyone's votes and comments on a neighbourhood, newest first, with their authors loaded. */
+export async function loadContentVotes(kind: VoteKind, key: string): Promise<ContentVote[]> {
+  if (!supabase) return [];
+  const { data, error } = await db().from('content_votes').select('*').eq('kind', kind).eq('key', key).order('updated_at', { ascending: false }).limit(200);
+  if (error) return [];
+  const list = ((data ?? []) as ContentVoteRow[]).map((r) => ({
+    userId: r.user_id,
+    vote: r.vote === 1 || r.vote === -1 ? (r.vote as 1 | -1) : undefined,
+    note: r.note ?? undefined,
+    createdAt: r.created_at,
+  }));
+  const authors = [...new Set(list.map((r) => r.userId))];
+  if (authors.length) store.cacheUsers((await fetchProfiles(authors)).map((p) => toUser(p)));
+  return list;
+}
+
+/** Your up or down vote (or none) and comment (or none) on a neighbourhood. Replaces your earlier row. */
+export async function voteContent(kind: VoteKind, key: string, vote: 1 | -1 | null, note: string): Promise<ContentVote> {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const now = new Date().toISOString();
+  const comment = cleanComment(note);
+  let createdAt = now;
+  if (supabase) {
+    const { data, error } = await db()
+      .from('content_votes')
+      .upsert({ kind, key, user_id: user.id, vote, note: comment, updated_at: now })
+      .select('*')
+      .single<ContentVoteRow>();
+    if (error && /relation|schema cache|does not exist/i.test(error.message)) throw new Error(NEEDS_CONTENT_VOTES);
+    fail(error);
+    if (data) createdAt = data.created_at;
+  }
+  requestThingStats(kind, key, true);
+  return { userId: user.id, vote: vote ?? undefined, note: comment ?? undefined, createdAt };
+}
+
+/** Takes back your vote and comment on a neighbourhood. */
+export async function deleteContentVote(kind: VoteKind, key: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  if (supabase) fail((await db().from('content_votes').delete().eq('kind', kind).eq('key', key).eq('user_id', user.id)).error);
+  requestThingStats(kind, key, true);
+}

@@ -18,10 +18,10 @@ const KINDS: { value: PopularKind; label: string }[] = [
   { value: 'lounge', label: 'Lounges' },
 ];
 
-/** What a row's score is made of: "♥ 12 · 8 trips · ▲ 5 ▼ 1 · 2 copies", leaving out what's zero. */
+/** What a row's score is made of: "12 saved · 8 trips · ▲ 5 ▼ 1 · 2 copies", leaving out what's zero. */
 const parts = (r: PopularThing) =>
   [
-    r.hearts ? `♥ ${r.hearts}` : '',
+    r.hearts ? `${r.hearts} saved` : '',
     r.trips ? `${r.trips} ${r.trips === 1 ? 'trip' : 'trips'}` : '',
     r.ups || r.downs ? `▲ ${r.ups} ▼ ${r.downs}` : '',
     r.copies ? `${r.copies} ${r.copies === 1 ? 'copy' : 'copies'}` : '',

@@ -12,7 +12,7 @@ export type CardNumbers = Pick<ThingStats, 'ups' | 'downs' | 'hearts' | 'trips'>
 
 /**
  * A card's numbers as small icons instead of a sentence: how travellers voted (an up arrow, the share of
- * ups and the number of votes), hearts, and trips that include it. Each one hides at zero; hovering
+ * ups and the number of votes), saves, and trips that include it. Each one hides at zero; hovering
  * (web) or a screen reader gets the words.
  */
 /** Best time to go, as a quiet icon: sunrise, sun, moon, or a clock for a full day. */
@@ -58,8 +58,8 @@ export function CardStats({ stats, time, children }: { stats: Partial<CardNumber
         : null}
       {hearts
         ? chip(
-            'heart',
-            `${hearts} ${hearts === 1 ? 'heart' : 'hearts'}`,
+            'bookmark',
+            `Saved by ${hearts} ${hearts === 1 ? 'traveller' : 'travellers'}`,
             <ThemedText type="small" themeColor="textSecondary" style={styles.num}>
               {hearts}
             </ThemedText>,

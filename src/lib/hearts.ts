@@ -80,11 +80,11 @@ export function byVotes(a: Pick<ThingStats, 'ups' | 'downs'> | undefined, b: Pic
 
 export const thingId = (kind: HeartKind, key: string) => `${kind}:${key}`;
 
-/** "♥ 12 · In 8 trips", leaving out what's zero. (Star ratings are Google's now, shown on the page itself.) */
+/** "12 saved · In 8 trips", leaving out what's zero. (Star ratings are Google's now, shown on the page itself.) */
 export function statsLine(s: ThingStats | undefined, opts: { hearts?: boolean; trips?: boolean } = {}) {
   if (!s) return '';
   const { hearts = true, trips = true } = opts;
-  return [voteBadge(s), hearts && s.hearts ? `♥ ${s.hearts}` : '', trips && s.trips ? `In ${s.trips} ${s.trips === 1 ? 'trip' : 'trips'}` : '']
+  return [voteBadge(s), hearts && s.hearts ? `${s.hearts} saved` : '', trips && s.trips ? `In ${s.trips} ${s.trips === 1 ? 'trip' : 'trips'}` : '']
     .filter(Boolean)
     .join(' · ');
 }

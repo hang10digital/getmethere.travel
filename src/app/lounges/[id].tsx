@@ -105,7 +105,7 @@ export default function LoungeScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           {[
             lounge.terminal,
-            stats?.hearts ? `♥ ${stats.hearts}` : '',
+            stats?.hearts ? `Saved by ${stats.hearts}` : '',
             stats?.trips ? `In ${stats.trips} ${stats.trips === 1 ? 'trip' : 'trips'}` : '',
           ]
             .filter(Boolean)
