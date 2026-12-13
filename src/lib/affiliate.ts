@@ -8,6 +8,7 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
+import { supabase } from './supabase';
 import { ticketForExperience } from './ticket-catalog';
 
 const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://getmetheretravel1.vercel.app';
@@ -21,8 +22,26 @@ export type LinkSource = 'flights' | 'hotels' | 'city' | 'place' | 'trip';
 export const partnerUrl = (url: string, source?: LinkSource) =>
   `${apiBase()}/api/go?u=${encodeURIComponent(url)}${source ? `&s=${source}` : ''}`;
 
+/** Counts a tap on a booking link for the admin dashboard (log_partner_click). Never blocks the link. */
+export function logPartnerClick(url: string, source?: LinkSource) {
+  if (!supabase) return;
+  let brand = '';
+  try {
+    const u = new URL(url);
+    // Links through /api/go carry the brand's own URL in `u`.
+    brand = new URL(u.pathname.endsWith('/api/go') ? (u.searchParams.get('u') ?? '') : url).hostname.replace(/^www\./, '');
+  } catch {
+    return;
+  }
+  supabase.rpc('log_partner_click', { brand, source: source ?? null }).then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
 /** Opens a brand's page through our partner link, in a new tab on the web. */
 export function openPartner(url: string, source?: LinkSource) {
+  logPartnerClick(url, source);
   // Aviasales links from our fares already carry the marker.
   const link = url.includes('/api/go?') || /aviasales\.com\/.*[?&]marker=/.test(url) ? url : partnerUrl(url, source);
   if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(link, '_blank', 'noopener');
