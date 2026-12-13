@@ -23,6 +23,9 @@ export const LIMITS = {
   listTitle: 120,
   listIntro: 2000,
   listNote: 500,
+  // Help & support
+  supportSubject: 120,
+  supportMessage: 4000,
   // Friends and admin
   email: 254,
   adminReason: 500,

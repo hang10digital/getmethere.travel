@@ -280,3 +280,21 @@ export function searchPlaces(typed: string, opts: { continents?: boolean; known?
 export function regionNameOf(code: string): string | undefined {
   return data().regions.get(code)?.name;
 }
+
+/** Every airport in the same city as this one, biggest first, this one included: JFK → JFK, EWR, LGA. */
+export function sameCityAirports(code: string): string[] {
+  const { airports, cities } = data();
+  const a = airports.get(code.toUpperCase());
+  if (!a) return [];
+  const city = cities.get(`${a.country}:${norm(a.city)}`);
+  return [...(city?.airports ?? [a.code])].sort((x, y) => (airports.get(y)?.size ?? 0) - (airports.get(x)?.size ?? 0));
+}
+
+/** The city, state and country an airport is in, by name: SAN → San Diego, California, United States. */
+export function airportWhere(code: string): { city: string; region?: string; country?: string; continent?: Continent; size: number } | undefined {
+  const { airports, countries, regions } = data();
+  const a = airports.get(code.toUpperCase());
+  if (!a) return;
+  const c = countries.get(a.country);
+  return { city: a.city, region: STATE_WORD[a.country] ? regions.get(a.region)?.name : undefined, country: c?.name, continent: c?.continent, size: a.size };
+}

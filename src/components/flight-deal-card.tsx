@@ -1,0 +1,42 @@
+import { flightSearchUrl, openPartner } from '@/lib/affiliate';
+import { airlineLogoUrl } from '@/lib/airlines';
+import { formatDay } from '@/lib/dates';
+import { cityOf, flightDealItems, money, percentOff, type FlightDeal } from '@/lib/deals';
+import { regionNameOf, resolvePlace } from '@/lib/geo';
+
+import { DealCard } from './deal-card';
+
+/** A fare as a card: where to, price, airline and stops, dates, and See flights (Explore → Flights, airport pages). */
+export function FlightDealCard({ deal: d, dream }: { deal: FlightDeal; dream: boolean }) {
+  const stops = d.stops === 0 ? 'Nonstop' : d.stops === 1 ? '1 stop' : `${d.stops} stops`;
+  const when = d.return ? `${formatDay(d.depart)} to ${formatDay(d.return)}` : formatDay(d.depart);
+  return (
+    <DealCard
+      id={d.id}
+      photoOf={cityOf(d)}
+      photoFallback={wherePhoto(d)}
+      kicker={[`${d.from} → ${d.to}`, d.country].filter(Boolean).join(' · ')}
+      title={d.toCity}
+      price={money(d.price)}
+      priceNote={`${d.return ? 'round trip' : 'one way'}${d.cabin === 'Economy' ? '' : `, ${d.cabin.toLowerCase()}`}`}
+      off={percentOff(d.price, d.usual)}
+      badge={dream ? '★ Dream list' : undefined}
+      facts={[`${d.airline} · ${stops}`, `${d.live ? '' : 'e.g. '}${when}`]}
+      logo={d.airlineCode ? airlineLogoUrl(d.airlineCode) : undefined}
+      book={
+        d.live
+          ? { label: 'See flights', onPress: () => openPartner(d.link ?? flightSearchUrl(d.from, d.to, d.depart, d.return || undefined), 'flights') }
+          : undefined
+      }
+      tripTitle={`${cityOf(d)} trip`}
+      items={flightDealItems(d)}
+    />
+  );
+}
+
+/** A second name to find a photo by, for cities whose bare name is ambiguous: "Austin, Texas". */
+function wherePhoto(d: FlightDeal): string {
+  const region = resolvePlace(d.to)?.keys.find((k) => k.startsWith('r:'));
+  const regionName = region ? regionNameOf(region.slice(2)) : undefined;
+  return `${cityOf(d)}, ${regionName ?? d.country}`;
+}

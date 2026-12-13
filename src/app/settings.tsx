@@ -51,6 +51,7 @@ export default function SettingsScreen() {
               <CardAction label="Cards & memberships" onPress={() => router.push('/wallet')} />
               <CardAction label="Travel friends" onPress={() => router.push('/friends')} />
               <CardAction label="Find travellers" onPress={() => router.push('/people')} />
+              <CardAction label="Help & support" onPress={() => router.push('/support')} />
             </View>
           </Section>
         </View>

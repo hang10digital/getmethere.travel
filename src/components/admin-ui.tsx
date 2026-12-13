@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useOpenTicketCount } from '@/lib/support';
 
 import { ThemedText } from './themed-text';
 
@@ -14,12 +15,14 @@ const TABS = [
   { href: '/admin/users', label: 'Users' },
   { href: '/admin/trips', label: 'Trips' },
   { href: '/admin/content', label: 'Content' },
+  { href: '/admin/support', label: 'Support' },
   { href: '/admin/activity', label: 'Activity' },
 ] as const;
 
-/** Page title plus the Overview / Users / Trips / Content / Activity switch. */
+/** Page title plus the Overview / Users / Trips / Content / Support / Activity switch. */
 export function AdminNav({ title, intro }: { title: string; intro?: string }) {
   const pathname = usePathname();
+  const waiting = useOpenTicketCount(true);
   return (
     <View style={{ gap: Spacing.two }}>
       <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>
@@ -33,6 +36,7 @@ export function AdminNav({ title, intro }: { title: string; intro?: string }) {
               <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }}>
                 <ThemedText type="smallBold" themeColor={active ? 'text' : 'textSecondary'} style={active ? styles.activeTab : undefined}>
                   {t.label}
+                  {t.href === '/admin/support' && waiting ? <ThemedText type="smallBold" style={{ color: Accent }}>{` ${waiting}`}</ThemedText> : null}
                 </ThemedText>
               </Pressable>
             </Link>
