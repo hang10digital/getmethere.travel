@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import { addItem } from './api';
+import { draftInput, type DraftItem } from './ai-trip';
+import { loadAttachments } from './attachments';
+import { setItemCost } from './budget';
+import { clip, LIMITS } from './limits';
+import type { NewItem } from './store';
+import { supabase } from './supabase';
+import type { PlanId } from './types';
+
+/**
+ * Plans from forwarded booking emails (api/email-in.ts, email-import.sql).
+ *
+ * Each trip has its own address, and plans@ files a booking into the trip whose dates fit. Only mail from a
+ * planner's verified account email is read. What the AI finds waits here as an import until a planner adds
+ * the plans (one tap, or Add all) or dismisses it. The email's files are already on the trip's Files tab
+ * and move onto their plan when it's added.
+ */
+export const EMAIL_IN_DOMAIN = process.env.EXPO_PUBLIC_EMAIL_IN_DOMAIN || 'in.getmethere.travel';
+export const PLANS_ADDRESS = `plans@${EMAIL_IN_DOMAIN}`;
+/** Plans that include reading booking emails (keep in step with PAID in api/email-in.ts). */
+export const EMAIL_IMPORT_PLANS: PlanId[] = ['traveller', 'explorer', 'planner'];
+
+/** A plan the AI found in an email (api/email-in.ts EmailItem). */
+export type EmailItem = DraftItem & {
+  confirmation: string;
+  airline: string;
+  flightNumber: string;
+  fromCode: string;
+  toCode: string;
+  price: string;
+  currency: string;
+  /** Attachment numbers in the email that belong to this plan. */
+  files: number[];
+};
+
+export type ImportStatus = 'processing' | 'ready' | 'done' | 'dismissed' | 'not_travel' | 'no_credits' | 'needs_plan' | 'failed' | 'rejected';
+export type ImportFile = { attachmentId: string; name: string; mimeType: string; number: number };
+
+export type EmailImport = {
+  id: string;
+  tripId: string | null;
+  fromEmail: string;
+  subject: string;
+  status: ImportStatus;
+  summary: string;
+  items: EmailItem[];
+  files: ImportFile[];
+  /** Plans already added or skipped. */
+  handled: number[];
+  createdAt: string;
+};
+
+type Row = {
+  id: string;
+  trip_id: string | null;
+  from_email: string;
+  subject: string;
+  status: ImportStatus;
+  summary: string;
+  items: EmailItem[] | null;
+  files: ImportFile[] | null;
+  handled: number[] | null;
+  created_at: string;
+};
+
+const toImport = (r: Row): EmailImport => ({
+  id: r.id,
+  tripId: r.trip_id,
+  fromEmail: r.from_email,
+  subject: r.subject,
+  status: r.status,
+  summary: r.summary,
+  items: r.items ?? [],
+  files: r.files ?? [],
+  handled: r.handled ?? [],
+  createdAt: r.created_at,
+});
+
+/** Plans in an import that still wait for a planner. */
+export const pendingIndexes = (imp: EmailImport) => imp.items.map((_, n) => n).filter((n) => !imp.handled.includes(n));
+
+/** A short URL-friendly name for the trip, used in front of the address so people can tell addresses apart. */
+export function addressName(title: string): string {
+  const slug = title
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24)
+    .replace(/-+$/g, '');
+  return slug || 'trip';
+}
+
+/** The trip's own address (made the first time). reset = a new address; the old one stops working. */
+export async function tripInboxAddress(tripId: string, title: string, reset = false): Promise<string> {
+  if (!supabase) throw new Error('Email import needs the live site.');
+  const { data, error } = await supabase.rpc('trip_inbox_token', { p_trip: tripId, p_reset: reset });
+  if (error) throw new Error(/function .* does not exist|could not find the function/i.test(error.message) ? 'Email import isn’t set up yet: run email-import.sql in Supabase.' : error.message);
+  return `${addressName(title)}-${data as string}@${EMAIL_IN_DOMAIN}`;
+}
+
+/** The trip's imports, newest first: the last 30 days, without dismissed ones. Empty before the SQL has run. */
+export async function loadImports(tripId: string): Promise<EmailImport[]> {
+  if (!supabase) return [];
+  const since = new Date(Date.now() - 30 * 864e5).toISOString();
+  const { data, error } = await supabase
+    .from('email_imports')
+    .select('id,trip_id,from_email,subject,status,summary,items,files,handled,created_at')
+    .eq('trip_id', tripId)
+    .neq('status', 'dismissed')
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (error || !data) return [];
+  return (data as Row[]).map(toImport);
+}
+
+/** The trip's imports, refreshed every 30 seconds while the trip is open (only for planners). */
+export function useEmailImports(tripId: string, enabled: boolean) {
+  const [imports, setImports] = useState<EmailImport[]>([]);
+  const reload = useCallback(async () => {
+    if (enabled) setImports(await loadImports(tripId));
+  }, [tripId, enabled]);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    const load = () => loadImports(tripId).then((list) => live && setImports(list));
+    void load();
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void load();
+    }, 30_000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [enabled, tripId]);
+  return { imports, reload, setImports };
+}
+
+/** One plan from an email in the shape addItem takes, with the booking details the form shows. */
+export function emailItemInput(e: EmailItem): NewItem {
+  const base = draftInput(e);
+  const ok = (s: string | undefined, max: number) => (s && s.trim() ? clip(s.trim(), max) : undefined);
+  const code = (s: string | undefined) => (s && /^[A-Za-z]{3}$/.test(s.trim()) ? s.trim().toUpperCase() : undefined);
+  const details = {
+    ...base.details,
+    confirmation: ok(e.confirmation, LIMITS.confirmation),
+    airline: e.category === 'travel' ? ok(e.airline, LIMITS.itemPlace) : undefined,
+    flightNumber: e.subtype === 'flight' ? ok(e.flightNumber, LIMITS.flightNumber) : undefined,
+    fromCode: e.subtype === 'flight' ? code(e.fromCode) : undefined,
+    toCode: e.subtype === 'flight' ? code(e.toCode) : undefined,
+    // A booked plan is never a loose idea, even without a day.
+    idea: undefined,
+  };
+  return { ...base, details: Object.fromEntries(Object.entries(details).filter(([, v]) => v !== undefined)) as NewItem['details'] };
+}
+
+/** The price in an email plan, when it has one. */
+export function emailItemCost(e: EmailItem): { amount: number; currency: string } | null {
+  const amount = Number(String(e.price ?? '').replace(/[^0-9.]/g, ''));
+  const currency = (e.currency ?? '').trim().toUpperCase();
+  return amount > 0 && /^[A-Z]{3}$/.test(currency) ? { amount, currency } : null;
+}
+
+async function markHandled(imp: EmailImport, handled: number[]) {
+  const done = imp.items.every((_, n) => handled.includes(n));
+  if (supabase) {
+    await supabase
+      .from('email_imports')
+      .update({ handled, status: done ? 'done' : imp.status, updated_at: new Date().toISOString() })
+      .eq('id', imp.id);
+  }
+  return { ...imp, handled, status: done ? ('done' as const) : imp.status };
+}
+
+/**
+ * Adds plans from an import to its trip, with their prices and files. Returns the import as it now stands.
+ * Plans another planner added meanwhile are skipped.
+ */
+export async function addFromImport(imp: EmailImport, indexes: number[]): Promise<EmailImport> {
+  if (!imp.tripId) throw new Error('This email isn’t on a trip.');
+  const tripId = imp.tripId;
+  // Someone else may have added some already.
+  let current = imp;
+  if (supabase) {
+    const { data } = await supabase.from('email_imports').select('handled').eq('id', imp.id).maybeSingle();
+    if (data) current = { ...imp, handled: (data as { handled: number[] | null }).handled ?? [] };
+  }
+  const todo = indexes.filter((n) => imp.items[n] && !current.handled.includes(n));
+  const handled = [...current.handled];
+  let filesMoved = false;
+  for (const n of todo) {
+    const e = imp.items[n];
+    const itemId = await addItem(tripId, emailItemInput(e));
+    handled.push(n);
+    const cost = emailItemCost(e);
+    if (cost) await setItemCost(tripId, itemId, { ...cost, perPerson: false }).catch(() => undefined);
+    // Its ticket or confirmation moves from the trip's files onto the plan.
+    const ids = imp.files.filter((f) => (e.files ?? []).includes(f.number)).map((f) => f.attachmentId);
+    if (ids.length && supabase) {
+      const { error } = await supabase.from('item_attachments').update({ item_id: itemId }).in('id', ids).is('item_id', null);
+      if (!error) filesMoved = true;
+    }
+  }
+  if (filesMoved) void loadAttachments(tripId);
+  return markHandled(current, handled);
+}
+
+/** Skips one plan (it won't be offered again). */
+export async function skipFromImport(imp: EmailImport, n: number): Promise<EmailImport> {
+  return markHandled(imp, [...new Set([...imp.handled, n])]);
+}
+
+/** Hides an import. Its files stay on the trip. */
+export async function dismissImport(imp: EmailImport) {
+  if (supabase) await supabase.from('email_imports').update({ status: 'dismissed', updated_at: new Date().toISOString() }).eq('id', imp.id);
+}

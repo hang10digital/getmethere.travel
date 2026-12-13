@@ -42,6 +42,10 @@
     "api/trip-assistant.ts": {
       "includeFiles": ".env",
       "maxDuration": 300
+    },
+    "api/email-in.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 300
     }
   }
 }
