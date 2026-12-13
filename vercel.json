@@ -34,6 +34,10 @@
     },
     "api/profile-page.ts": {
       "includeFiles": ".env"
+    },
+    "api/plan-trip.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 300
     }
   }
 }

@@ -160,8 +160,11 @@ export default function MyTravelScreen() {
         <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>
           My travel
         </ThemedText>
-        <Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
-          disabled={!canCreate && plan.id !== 'free'} />
+        <Row style={{ gap: Spacing.two }}>
+          <Button label="✨ Plan with AI" variant="secondary" onPress={() => router.push(canCreate ? '/trips/ai' : '/pricing')} />
+          <Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
+            disabled={!canCreate && plan.id !== 'free'} />
+        </Row>
       </Row>
       {plan.tripLimit !== null && owned >= plan.tripLimit - 5 && (
         <ThemedText type="small" themeColor="textSecondary">
