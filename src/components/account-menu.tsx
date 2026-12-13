@@ -17,7 +17,7 @@ type Entry = { label: string; href?: string; badge?: number; onPress?: () => voi
  * It sits in a transparent Modal so it draws above every page; a tap outside or Esc closes it.
  * On phones it slides up as a sheet from the bottom, on wider screens it hangs under the avatar.
  */
-export function AccountMenu({ user, isAdmin, supportUnread }: { user: User; isAdmin: boolean; supportUnread: number }) {
+export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }: { user: User; isAdmin: boolean; supportUnread: number; friendRequests?: number }) {
   const router = useRouter();
   const theme = useTheme();
   const { width } = useWindowDimensions();
@@ -48,6 +48,7 @@ export function AccountMenu({ user, isAdmin, supportUnread }: { user: User; isAd
 
   const entries: Entry[] = [
     { label: 'Profile', href: '/account' },
+    { label: 'People', href: '/people', badge: friendRequests },
     { label: 'Settings', href: '/settings' },
     { label: 'Plan & billing', href: '/pricing' },
     { label: 'Cards & memberships', href: '/wallet' },
@@ -75,7 +76,7 @@ export function AccountMenu({ user, isAdmin, supportUnread }: { user: User; isAd
         accessibilityLabel={supportUnread ? `Account menu, ${supportUnread} unread support replies` : 'Account menu'}>
         <View>
           <Avatar user={user} size={28} />
-          {supportUnread ? <View style={[styles.dot, { borderColor: theme.backgroundElement }]} /> : null}
+          {supportUnread || friendRequests ? <View style={[styles.dot, { borderColor: theme.backgroundElement }]} /> : null}
         </View>
         <ThemedText type="smallBold">{user.name.split(' ')[0]}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
