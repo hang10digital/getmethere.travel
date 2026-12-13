@@ -77,7 +77,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   return (
     <View style={styles.page}>
       <View>
-        <Banner trips={shownTrips} seed={user.id} narrow={narrow} />
+        <Banner trips={shownTrips} cover={user.profileCoverUrl} seed={user.id} narrow={narrow} />
         <View style={[styles.identity, { marginTop: -avatarSize / 2 }]}>
           <View style={[styles.avatarRing, { borderColor: theme.background, borderRadius: avatarSize }]}>
             <Avatar user={user} size={avatarSize} />
@@ -278,8 +278,9 @@ export function ProfileTeaser({ user, signedIn, actions }: { user: User; signedI
 }
 
 /** Up to three trip photos side by side (one on phones), or a colour wash when there are none. */
-function Banner({ trips, seed, narrow }: { trips: Trip[]; seed: string; narrow: boolean }) {
-  const photos = [...trips].filter((t) => t.coverUrl).sort((a, b) => b.likes - a.likes);
+function Banner({ trips, cover, seed, narrow }: { trips: Trip[]; cover?: string; seed: string; narrow: boolean }) {
+  // A cover photo picked in Edit profile wins; otherwise the best-liked trip covers.
+  const photos = cover ? [{ id: 'cover', coverUrl: cover }] : [...trips].filter((t) => t.coverUrl).sort((a, b) => b.likes - a.likes);
   const shown = photos.slice(0, narrow ? 1 : 3);
   const height = narrow ? 180 : 280;
   return (

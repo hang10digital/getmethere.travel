@@ -6,6 +6,9 @@
 export const LIMITS = {
   // Profile
   name: 60,
+  firstName: 30,
+  lastName: 29, // first + space + last fits name (60)
+  instagram: 30,
   homeCity: 80,
   bio: 200,
   dream: 60,
