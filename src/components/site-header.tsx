@@ -6,6 +6,7 @@ import { useLoad } from '@/hooks/use-load';
 import { useIsAdmin } from '@/lib/admin';
 import { loadUnreadComments } from '@/lib/api';
 import { setScheme, useScheme } from '@/lib/color-scheme';
+import { useUnreadReplies } from '@/lib/support';
 import { memberOf } from '@/lib/group';
 import { friendLists, selectAllUnreadMentions, selectCurrentUser, selectFriendships, selectMyTrips, useStore } from '@/lib/store';
 
@@ -27,6 +28,8 @@ export function SiteHeader() {
   const user = useStore(selectCurrentUser);
   const scheme = useScheme();
   const isAdmin = useIsAdmin(user?.id);
+  // Only shows up when support has replied and you haven't read it yet.
+  const supportReplies = useUnreadReplies(user?.id);
   // Small counts for things waiting on you: travel friend requests and trip invites.
   const friendships = useStore(selectFriendships);
   const myTrips = useStore(selectMyTrips);
@@ -66,6 +69,18 @@ export function SiteHeader() {
               </Link>
             );
           })}
+          {supportReplies ? (
+            <Link href="/support" asChild>
+              <Pressable style={styles.linkWrap} accessibilityLabel={`Support replied: ${supportReplies} unread`}>
+                <ThemedText type="small" themeColor={pathname.startsWith('/support') ? 'text' : 'textSecondary'}>
+                  Support
+                </ThemedText>
+                <View style={styles.badge}>
+                  <ThemedText style={styles.badgeText}>{supportReplies}</ThemedText>
+                </View>
+              </Pressable>
+            </Link>
+          ) : null}
           {isAdmin ? (
             <Link href="/admin" asChild>
               <Pressable>
