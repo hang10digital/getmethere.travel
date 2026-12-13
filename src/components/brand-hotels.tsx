@@ -23,6 +23,9 @@ import { statusIn } from '@/lib/wallet';
  * picks) by city, each with See prices, then the public trips that stayed there. `words` are what we
  * ask the database for; `isOurs` decides, by hotel name, which results really belong to the page.
  */
+/** "Westin" → "Westin hotels", but "W Hotels" stays as it is. */
+export const hotelsOf = (name: string) => (/\b(hotels?|resorts?|inns?|suites|collection)$/i.test(name) ? name : `${name} hotels`);
+
 type Hotel = { key: string; name: string; city: string; country?: string; tripIds: Set<string>; pick: boolean };
 
 export function BrandHotels({ name, words, isOurs }: { name: string; words: string[]; isOurs: (hotel: string) => boolean }) {
@@ -67,11 +70,11 @@ export function BrandHotels({ name, words, isOurs }: { name: string; words: stri
 
   return (
     <>
-      <CitySection title={`${name} hotels`} note={found && !found.hotels.length ? undefined : 'Where travellers stayed, and our picks. Tap See prices for live rates.'}>
+      <CitySection title={hotelsOf(name)} note={found && !found.hotels.length ? undefined : 'Where travellers stayed, and our picks. Tap See prices for live rates.'}>
         {!found ? (
           <ThemedText themeColor="textSecondary">Finding hotels…</ThemedText>
         ) : !found.hotels.length ? (
-          <ThemedText themeColor="textSecondary">No one has stayed at a {name} hotel in a trip here yet.</ThemedText>
+          <ThemedText themeColor="textSecondary">No one has stayed at {hotelsOf(name)} in a trip here yet.</ThemedText>
         ) : (
           <>
             {cities.length > 1 ? (
@@ -113,10 +116,10 @@ export function BrandLoyalty({ b, brand }: { b: HotelBrand; brand?: string }) {
   }
   const mine = b.programInfo && wallet ? statusIn(wallet, b.programInfo.id) : undefined;
   const lines = mine
-    ? [mine === 'member' ? `You're a member, so you earn ${b.loyalty} points at ${at} hotels.` : `You have ${mine} status, so you earn ${b.loyalty} points and get your perks at ${at} hotels.`]
+    ? [mine === 'member' ? `You're a member, so you earn ${b.loyalty} points at ${hotelsOf(at)}.` : `You have ${mine} status, so you earn ${b.loyalty} points and get your perks at ${hotelsOf(at)}.`]
     : b.programInfo
-      ? [`Stays at ${brand ? `${brand} hotels` : 'its hotels'} earn ${b.loyalty} points.`]
-      : [`Stays at ${brand ? `${brand} hotels` : 'its hotels'} earn ${b.loyalty} points or perks.`];
+      ? [`Stays at ${brand ? hotelsOf(brand) : 'its hotels'} earn ${b.loyalty} points.`]
+      : [`Stays at ${brand ? hotelsOf(brand) : 'its hotels'} earn ${b.loyalty} points or perks.`];
   const guide = rewardsById(b.program);
   return (
     <LoyaltyBox
