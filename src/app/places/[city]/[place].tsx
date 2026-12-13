@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DateField } from '@/components/date-field';
 import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, PlaceVisibility, useAdmin } from '@/components/admin-edit';
-import { staysHref, useCanonicalCity } from '@/components/city-ui';
+import { staysHref, ThingCard, useCanonicalCity } from '@/components/city-ui';
 import { DayTimeline } from '@/components/day-timeline';
 import { ShowMore, usePaging } from '@/components/explore-ui';
 import { areaHref } from '@/components/area-ui';
@@ -29,14 +29,14 @@ import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
 import { placeTickets, stayBooking } from '@/lib/place-booking';
 import { hotelStatus } from '@/lib/deals';
-import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
+import { cityStays, PRICE_LEVELS, priceLabel, priceLevel, stayStyle, type StayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
 import { isListedPlace } from '@/lib/travel-place';
 import { deletePlaceRating, loadPlace, rememberPlace, savePlaceInfo, savePlacePhoto, votePlace, type PlaceToRemember } from '@/lib/api';
-import { cityKeyFromParam, cityKeyOf, itemPlaceId, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place, type SampleDay } from '@/lib/discover';
+import { cityKeyFromParam, cityKeyOf, itemPlaceId, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type City, type Place, type SampleDay } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { sightLabel } from '@/lib/thing-kinds';
-import { useCityAreas } from '@/lib/areas';
+import { useCityAreas, type CityArea } from '@/lib/areas';
 import { metresBetween } from '@/lib/geocode';
 import { cleanWebsite } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
@@ -423,11 +423,13 @@ export default function PlaceScreen() {
         </View>
       ) : null}
 
-      {place && place.trips.length > 0 ? <TripsRow trips={place.trips} /> : null}
+      {place && place.trips.length > 0 ? <TripsRow trips={place.trips} title={category === 'stay' ? 'Trips that stayed here' : 'Trips that include it'} /> : null}
 
-      {place ? <PeopleHere trips={place.trips} /> : null}
+      {place ? <PeopleHere trips={place.trips} stay={category === 'stay'} /> : null}
 
-      <ListsWithPlace placeKey={placeKey} titleStyle={styles.sectionTitle} />
+      <ListsWithPlace placeKey={placeKey} titleStyle={styles.sectionTitle} noun={category === 'stay' ? 'hotel' : 'place'} />
+
+      {category === 'stay' && city ? <SimilarStays city={city} self={slug} name={name} subtype={subtype} areas={areaList} /> : null}
       {/* Room for the floating bar, so it never covers the end of the page. */}
       {floatBar ? <View style={{ height: 64 }} /> : null}
     </Screen>
@@ -435,7 +437,7 @@ export default function PlaceScreen() {
 }
 
 /** Trips that include it, in a sideways row (three show at a time on a wide screen), newest first. */
-function TripsRow({ trips }: { trips: Trip[] }) {
+function TripsRow({ trips, title }: { trips: Trip[]; title: string }) {
   const theme = useTheme();
   const ref = useRef<ScrollViewInstance>(null);
   const x = useRef(0);
@@ -461,7 +463,7 @@ function TripsRow({ trips }: { trips: Trip[] }) {
     <View style={{ gap: Spacing.three }} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
       <View style={styles.panelHead}>
         <ThemedText type="subtitle" style={styles.sectionTitle}>
-          Trips that include it{trips.length > 1 ? ` (${trips.length})` : ''}
+          {title}{trips.length > 1 ? ` (${trips.length})` : ''}
         </ThemedText>
         {list.length > Math.floor(across) ? (
           <View style={{ flexDirection: 'row', gap: Spacing.two }}>
@@ -493,7 +495,7 @@ function TripsRow({ trips }: { trips: Trip[] }) {
  * Travellers who shared a trip with it in (trip owners only: people added to someone's trip didn't choose
  * to be shown), most trips first. Like the city page's "People who've been".
  */
-function PeopleHere({ trips }: { trips: Trip[] }) {
+function PeopleHere({ trips, stay }: { trips: Trip[]; stay?: boolean }) {
   const byOwner = new Map<string, { trips: number; last?: string }>();
   for (const t of trips) {
     const o = byOwner.get(t.ownerId) ?? { trips: 0 };
@@ -514,10 +516,10 @@ function PeopleHere({ trips }: { trips: Trip[] }) {
   return (
     <View style={{ gap: Spacing.two }}>
       <ThemedText type="subtitle" style={styles.sectionTitle}>
-        People who&apos;ve been here
+        {stay ? 'Travellers who stayed here' : <>People who&apos;ve been here</>}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Travellers who shared a trip with it in. Follow them to see where they go next.
+        {stay ? 'Travellers who shared a trip with a stay here.' : 'Travellers who shared a trip with it in.'} Follow them to see where they go next.
       </ThemedText>
       <View style={styles.people}>
         {shown.map((u) => (
@@ -660,6 +662,72 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
  * the big booking sites); for a sight with a real ticket page, Get tickets. Always Add to trip. Honest about the
  * commission, and about what happens when a booking site doesn't list the hotel.
  */
+const SIMILAR = 3;
+const baseName = (n: string) => n.split(/,| - | – /)[0].trim().toLowerCase().replace(/^the\s+/, '');
+
+/**
+ * Other hotels in town like this one: the same neighbourhood first, then a close price level ($–$$$$,
+ * a rough guide from the brand) and the same style, bookable ones ahead. Rentals and campsites only
+ * match their own kind.
+ */
+function SimilarStays({ city, self, name, subtype, areas }: { city: City; self: string; name: string; subtype: string; areas: CityArea[] }) {
+  const picks = useMemo(() => {
+    const me = { title: name, subtype };
+    const style = stayStyle(me);
+    const price = priceLevel(me);
+    const areaOf = new Map<string, string>();
+    for (const a of areas) for (const p of a.stays) if (!areaOf.has(p.key)) areaOf.set(p.key, a.name);
+    const myArea = areaOf.get(self);
+    const outdoorsy = (s: StayStyle) => s === 'Camping' || s === 'Other';
+    return cityStays(city)
+      // Not this hotel under a longer name ("Hotel del Coronado, Curio Collection by Hilton").
+      .filter((p) => p.key !== self && baseName(p.title) !== baseName(name) && outdoorsy(stayStyle(p)) === outdoorsy(style))
+      .map((p) => {
+        const pStyle = stayStyle(p);
+        const pPrice = priceLevel(p);
+        const booking = stayBooking({ name: p.title, where: city.name, placeKey: placeKeyOf(p.title, p.location), subtype: p.subtype });
+        const area = areaOf.get(p.key);
+        let score = 0;
+        if (myArea && area === myArea) score += 3;
+        if (price && pPrice) score += price === pPrice ? 2 : Math.abs(price - pPrice) === 1 ? 1 : -1;
+        if (pStyle === style) score += 1;
+        if (booking) score += 1;
+        return { p, score, style: pStyle, price: pPrice, area, booking };
+      })
+      .sort((a, b) => b.score - a.score || b.p.trips.length - a.p.trips.length)
+      .slice(0, SIMILAR);
+  }, [city, self, name, subtype, areas]);
+  if (!picks.length) return null;
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <View style={{ gap: 4 }}>
+        <ThemedText type="subtitle" style={styles.sectionTitle}>
+          Similar hotels nearby
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Same part of town and a similar price level where we know it ($ levels are a rough guide from the brand).
+        </ThemedText>
+      </View>
+      <Grid minWidth={230} max={3} rowGap={Spacing.four}>
+        {picks.map(({ p, style, price, area, booking }) => (
+          <ThingCard
+            key={p.key}
+            place={p}
+            kicker={[p.pick ? 'Our pick' : null, style !== 'Other' ? style : null, price ? priceLabel(price) : null].filter(Boolean).join(' · ') || undefined}
+            meta={area}
+            book={booking ? { label: booking.label, url: booking.url, source: 'city' } : undefined}
+          />
+        ))}
+      </Grid>
+      <Link href={staysHref(city)}>
+        <ThemedText type="smallBold" style={{ color: Accent }}>
+          All hotels in {city.name} →
+        </ThemedText>
+      </Link>
+    </View>
+  );
+}
+
 type Book = { title: string; button: string; url: string; note: string; short: string };
 
 /** What the booking box offers: a hotel search (with dates once picked) or a real ticket page. */
