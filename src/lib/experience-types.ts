@@ -59,7 +59,7 @@ const TYPES: ExpType[] = [
   { name: 'City pass', re: /\b(city ?pass|go city|explorer pass|all-inclusive pass)/i, section: 'passes', standIn: 'city pass' },
 ];
 
-const BY_KIND: Record<TicketKind, ExpSection> = { entry: 'tours', cruise: 'water', tour: 'tours', thrill: 'water', pass: 'passes' };
+const BY_KIND: Record<TicketKind, ExpSection> = { entry: 'tours', cruise: 'water', tour: 'tours', thrill: 'water', pass: 'passes', show: 'outdoors' };
 
 /** The kind of experience a name is, or a group of its own when nothing fits. */
 export function experienceType(name: string, kind?: TicketKind): ExpType {

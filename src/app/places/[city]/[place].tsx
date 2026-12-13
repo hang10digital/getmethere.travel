@@ -27,6 +27,7 @@ import { placeTickets, stayBooking } from '@/lib/place-booking';
 import { hotelStatus } from '@/lib/deals';
 import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
+import { hotelBrandHref, hotelBrandOf } from '@/lib/hotel-brands';
 import { isListedPlace } from '@/lib/travel-place';
 import { deletePlaceRating, loadPlace, rememberPlace, savePlaceInfo, savePlacePhoto, votePlace, type PlaceToRemember } from '@/lib/api';
 import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place } from '@/lib/discover';
@@ -231,7 +232,7 @@ export default function PlaceScreen() {
           {n > 0 || hearts > 0 ? (
             <ThemedText style={styles.kicker}>
               {[
-                hearts > 0 ? `♥ ${hearts} ${hearts === 1 ? 'heart' : 'hearts'}` : '',
+                hearts > 0 ? `Saved by ${hearts}` : '',
                 n > 0 ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
               ]
                 .filter(Boolean)
@@ -496,7 +497,7 @@ function glance(o: {
     out.push(`${o.name} is ${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind}${where ? ` in ${where}` : ''}${o.dayTrip ? `, done as a day trip from ${o.dayTrip}` : ''}.`);
     if (o.time) out.push(`Travellers ${o.time === 'Full day' ? 'give it a full day' : `usually go ${o.time.replace(/^Usually /, 'in ').replace(/^in an? /, 'in the ')}`}.`);
   }
-  if (o.trips) out.push(`It's in ${o.trips} ${o.trips === 1 ? 'trip' : 'trips'} on getmethere${o.hearts ? ` and ${o.hearts} ${o.hearts === 1 ? 'traveller has' : 'travellers have'} hearted it` : ''}.`);
+  if (o.trips) out.push(`It's in ${o.trips} ${o.trips === 1 ? 'trip' : 'trips'} on getmethere${o.hearts ? ` and ${o.hearts} ${o.hearts === 1 ? 'traveller has' : 'travellers have'} saved it` : ''}.`);
   else out.push('No one has added it to a trip yet. Be the first.');
   return out.join(' ');
 }
@@ -511,6 +512,8 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
   if (osm?.area && !address?.includes(osm.area)) rows.push(['Area', osm.area]);
   if (category === 'stay') {
     if (osm?.stars) rows.push(['Class', `${'★'.repeat(osm.stars)} ${osm.stars}-star`]);
+    const group = hotelBrandOf(name);
+    if (group) rows.push(['Brand', `${group.name} →`, hotelBrandHref(group.id)]);
     const chain = hotelStatus(wallet, name);
     if (chain) rows.push(['Loyalty', chain.status ? `${chain.program.name}: your ${chain.status === 'member' ? 'membership' : `${chain.status} status`} earns points here` : `Earns ${chain.program.name} points`]);
     const level = priceLevel({ title: name, subtype });
@@ -536,7 +539,7 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
             {label}
           </ThemedText>
           {link ? (
-            <Pressable onPress={() => Linking.openURL(link)} style={{ flex: 1 }}>
+            <Pressable onPress={() => (link.startsWith('/') ? router.push(link as Href) : Linking.openURL(link))} style={{ flex: 1 }}>
               <ThemedText type="small" style={{ color: Accent }}>
                 {value}
               </ThemedText>
