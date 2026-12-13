@@ -4,16 +4,18 @@
  * hearted what is private; the totals are public, and every heart feeds the site's popularity signal
  * (content_signals / popular_things() in hearts-everywhere.sql).
  */
-import { citySlug } from './discover';
+import { citySlug, slug } from './discover';
 import type { Category } from './types';
 
-export type HeartKind = 'place' | 'lounge' | 'city' | 'area' | 'list' | 'day';
-export const HEART_KINDS: HeartKind[] = ['place', 'lounge', 'city', 'area', 'list', 'day'];
+export type HeartKind = 'place' | 'lounge' | 'city' | 'area' | 'list' | 'day' | 'experience';
+export const HEART_KINDS: HeartKind[] = ['place', 'lounge', 'city', 'area', 'list', 'day', 'experience'];
 
 /** The keys of the newer kinds. Areas and days carry their city so a heart can link back. */
 export const cityHeartKey = (cityKey: string) => cityKey;
 export const areaHeartKey = (cityKey: string, areaKey: string) => `${cityKey}|${areaKey}`;
 export const dayHeartKey = (cityKey: string, dayId: string) => `${cityKey}|${dayId}`;
+/** An experience ("Whale watching" in San Diego): "<city key>|<group key>", the group key as experience-types.ts makes it. */
+export const experienceHeartKey = (cityKey: string, groupKey: string) => `${cityKey}|${groupKey}`;
 
 /** Where a hearted city, area, list or day lives. Places and lounges have their own cards. */
 export function heartHref(h: Pick<Heart, 'kind' | 'key'>): string {
@@ -25,6 +27,8 @@ export function heartHref(h: Pick<Heart, 'kind' | 'key'>): string {
       return `/places/${citySlug(city)}/areas/${rest}`;
     case 'day':
       return `/places/${citySlug(city)}/days/${encodeURIComponent(rest)}`;
+    case 'experience':
+      return `/places/${citySlug(city)}/experiences/${slug(rest)}`;
     case 'list':
       return `/lists/${h.key}`;
     case 'lounge':

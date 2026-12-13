@@ -112,7 +112,7 @@ export function NeighbourhoodCard({ area, cityName, full }: { area: CityArea; ci
             </ThemedText>
           </View>
         </View>
-        <CardStats stats={numbers} save={areaHeart(area, cityName)} />
+        <CardStats stats={numbers} places={area.places.length} save={areaHeart(area, cityName)} />
         <ThemedText type="small" numberOfLines={full ? undefined : 3}>
           {area.blurb ?? areaFallbackLine(area)}
         </ThemedText>

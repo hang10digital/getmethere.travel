@@ -7,7 +7,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { audioToursUrl, openPartner } from '@/lib/affiliate';
 import type { CityArea } from '@/lib/areas';
 import type { City, Idea, IdeaArea, Place, TimeOfDay } from '@/lib/discover';
-import { operatorsOf, type ExpGroup } from '@/lib/experience-types';
+import { experienceCost, operatorsOf, type ExpGroup } from '@/lib/experience-types';
+import { experienceHeartKey, type Heartable } from '@/lib/hearts';
 import { CUISINES, cuisinesOf, kindOf } from '@/lib/thing-kinds';
 
 import { KIND_LABEL, type TicketKind, type TicketProduct } from '@/lib/ticket-catalog';
@@ -15,6 +16,7 @@ import { KIND_LABEL, type TicketKind, type TicketProduct } from '@/lib/ticket-ca
 import { AreaPhoto } from './area-ui';
 import { experienceHref } from './city-ui';
 import { CardStats } from './card-stats';
+import { useThingStats } from './heart-button';
 import { LineIcon, type LineIconName } from './line-icon';
 import { Photo, placeHref } from './place-card';
 import { SaveToTrip } from './save-to-trip';
@@ -69,6 +71,14 @@ function PlaceLinks({ label, places }: { label: string; places: { cityKey: strin
 
 const SECTION_ICON: Record<string, string> = { water: '⛵', tours: '🚎', food: '🍷', outdoors: '🎈', passes: '🎫' };
 
+/** What saving an experience keeps ("Whale watching", San Diego). */
+export const experienceHeart = (group: Pick<ExpGroup, 'key' | 'name'>, city: Pick<City, 'key' | 'name'>): Heartable => ({
+  kind: 'experience',
+  key: experienceHeartKey(city.key, group.key),
+  name: group.name,
+  location: city.name,
+});
+
 /** An experience's icon for when no photo loads. */
 export const experienceIcon = (g: Pick<ExpGroup, 'section'>) => SECTION_ICON[g.section] ?? '🎟️';
 
@@ -88,6 +98,7 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
   const audio = /walking|history|ghost/i.test(group.name) ? audioToursUrl(city.name) : null;
   const subtype = exp?.ideas[0]?.subtype ?? 'tour';
   const kicker = offers.length > 1 ? `${offers.length} ways to book` : offers.length ? 'Book ahead' : 'From travellers’ trips';
+  const stats = useThingStats('experience', experienceHeartKey(city.key, group.key));
   return (
     <View style={styles.tile}>
       <Link href={experienceHref(city, group.key)} asChild>
@@ -101,7 +112,12 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
           </View>
         </Pressable>
       </Link>
-      <CardStats stats={{ trips: exp?.trips.length ?? 0 }} time={group.time} />
+      <CardStats
+        stats={{ ups: stats?.ups, downs: stats?.downs, trips: exp?.trips.length ?? 0 }}
+        time={group.time}
+        cost={experienceCost(group)}
+        save={experienceHeart(group, city)}
+      />
       {ops.length ? (
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           Run by {ops.slice(0, 2).join(', ')}

@@ -5,7 +5,6 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { areasHref, NeighbourhoodCard } from '@/components/area-ui';
 import { AdminEditButton } from '@/components/admin-edit';
-import { BookLinks } from '@/components/book-links';
 import { CityCoverCredit, CityCoverEditor } from '@/components/city-cover';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { HotelPriceMap } from '@/components/hotel-price-map';
@@ -19,7 +18,7 @@ import { TripCard, TripGrid } from '@/components/trip-card';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { audioToursUrl, cityStaysUrl, ticketsUrl } from '@/lib/affiliate';
+import { audioToursUrl, openPartner } from '@/lib/affiliate';
 import { placeTickets, ticketRank } from '@/lib/place-booking';
 import { eventsFor, MONTHS_SHORT, type CityEvent } from '@/lib/city-events';
 import { citySlug, nightsRange, placeKeyOf, topMonths, type City, type Place } from '@/lib/discover';
@@ -98,21 +97,17 @@ export default function CityScreen() {
         trips={city.trips.length}
         things={things.total}
         save={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }}
+        aside={<CityAirports name={city.name} country={city.country} />}
       />
-      <BookLinks
-        source="city"
-        style={{ marginTop: -Spacing.two }}
-        links={[
-          { label: `Hotels in ${city.name}`, url: cityStaysUrl(city.country ? `${city.name}, ${city.country}` : city.name) },
-          { label: 'Tickets and attractions', url: ticketsUrl(city.name) },
-          { label: 'Audio tours', url: audioToursUrl(city.name) },
-        ]}
-      />
-
-      <CityAirports name={city.name} country={city.country} />
 
       <CitySection title="How people plan it">
         <HowPeoplePlan city={city} stats={stats} />
+      </CitySection>
+
+      <CitySection title={`What travellers say about ${city.name}`} note="Vote it up or down and leave a tip for the next person.">
+        <View style={{ maxWidth: 720 }}>
+          <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="city" onSave={votes.save} onRemove={votes.remove} />
+        </View>
       </CitySection>
 
       {areas.length > 0 && (
@@ -219,12 +214,6 @@ export default function CityScreen() {
 
       <PeopleSection city={city} />
 
-      <CitySection title={`What travellers say about ${city.name}`} note="Vote it up or down and leave a tip for the next person.">
-        <View style={{ maxWidth: 720 }}>
-          <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="city" onSave={votes.save} onRemove={votes.remove} />
-        </View>
-      </CitySection>
-
       <CitySection
         title={`Trips through ${city.name}`}
         note="Copy any of them and make it yours."
@@ -329,6 +318,14 @@ function ExperiencesSection({ city }: { city: City }) {
           <ExperienceTile key={g.key} group={g} city={city} />
         ))}
       </Grid>
+      <Pressable onPress={() => openPartner(audioToursUrl(city.name), 'city')} accessibilityRole="link" style={{ alignSelf: 'flex-start' }}>
+        <ThemedText type="small" themeColor="textSecondary">
+          🎧 Rather go at your own pace?{' '}
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            Self-guided audio tours of {city.name} ↗
+          </ThemedText>
+        </ThemedText>
+      </Pressable>
     </CitySection>
   );
 }

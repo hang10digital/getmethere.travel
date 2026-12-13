@@ -4,7 +4,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { HeroFacts } from '@/components/hero-facts';
 import { CityMissing, CitySection, experienceHref, experiencesHref, useCity } from '@/components/city-ui';
-import { experienceIcon } from '@/components/ideas-ui';
+import { experienceHeart, experienceIcon } from '@/components/ideas-ui';
+import { Comments, VoteArrows } from '@/components/reviews';
+import { useContentVotes } from '@/hooks/use-content-votes';
+import { experienceHeartKey } from '@/lib/hearts';
 import { CardGrid, cityHref, Photo, PlaceCard } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
@@ -14,7 +17,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
 import { slug, tipKey, type Tip } from '@/lib/discover';
-import { experienceGroups } from '@/lib/experience-types';
+import { experienceCost, experienceGroups } from '@/lib/experience-types';
 import { moreTickets } from '@/lib/ticket-catalog';
 
 /**
@@ -28,6 +31,7 @@ export default function ExperienceScreen() {
   const theme = useTheme();
   const groups = useMemo(() => (city ? experienceGroups(city.experiences, moreTickets(city.key), city.key) : []), [city]);
   const group = groups.find((g) => slug(g.key) === param);
+  const votes = useContentVotes('experience', city && group ? experienceHeartKey(city.key, group.key) : '');
 
   if (!city || !group) {
     return (
@@ -86,7 +90,13 @@ export default function ExperienceScreen() {
         </View>
       </View>
 
-      <HeroFacts kicker={`Experience in ${city.name}`} trips={exp?.trips.length ?? 0} time={group.time} />
+      <HeroFacts
+        kicker={`Experience in ${city.name} · ${experienceCost(group).label}`}
+        votes={<VoteArrows votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} onSave={votes.save} onRemove={votes.remove} />}
+        trips={exp?.trips.length ?? 0}
+        time={group.time}
+        save={experienceHeart(group, city)}
+      />
 
       <View style={{ gap: Spacing.three, maxWidth: 820 }}>
         <ThemedText style={styles.summary}>{runBy}</ThemedText>
@@ -139,17 +149,23 @@ export default function ExperienceScreen() {
         </CitySection>
       )}
 
-      {tips.length > 0 && (
-        <CitySection title="What travellers said">
-          <View style={{ gap: Spacing.three, maxWidth: 720 }}>
-            {tips.slice(0, 8).map((t) => (
-              <ThemedText key={tipKey(t.text)} style={{ fontStyle: 'italic' }}>
-                “{t.text}”
+      <CitySection title="What travellers say" note={`Vote it up or down and leave a tip for the next person.`}>
+        <View style={{ gap: Spacing.four, maxWidth: 720 }}>
+          <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="experience" onSave={votes.save} onRemove={votes.remove} />
+          {tips.length > 0 ? (
+            <View style={{ gap: Spacing.three }}>
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                From travellers&apos; plans
               </ThemedText>
-            ))}
-          </View>
-        </CitySection>
-      )}
+              {tips.slice(0, 8).map((t) => (
+                <ThemedText key={tipKey(t.text)} style={{ fontStyle: 'italic' }}>
+                  “{t.text}”
+                </ThemedText>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      </CitySection>
 
       {exp && exp.trips.length > 0 && (
         <CitySection title={`Trips that included ${group.name.toLowerCase()}`}>
