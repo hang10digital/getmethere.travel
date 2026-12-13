@@ -11,6 +11,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 
 import {
+  communityPicks,
   creditsFor,
   ITEM_RULES,
   ITEM_SCHEMA,
@@ -136,6 +137,14 @@ export async function POST(request: Request): Promise<Response> {
     planLines(items ?? []) || '(none yet)',
   ].join('\n');
 
+  // The trip's towns, most-used first, for what our travellers love there.
+  const towns = new Map<string, number>();
+  for (const t of [trip.destination, ...(items ?? []).map((i) => (i.category === 'travel' ? '' : val(i.details?.location)))]) {
+    const town = (t ?? '').split(',')[0].trim();
+    if (town.length >= 2 && !/^[A-Z]{3}$/.test(town)) towns.set(town, (towns.get(town) ?? 0) + 1);
+  }
+  const picks = await communityPicks(user, [...towns.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t).slice(0, 6));
+
   const client = new Anthropic();
   try {
     const answer = await client.beta.messages
@@ -148,7 +157,7 @@ export async function POST(request: Request): Promise<Response> {
         system: SYSTEM,
         messages: [
           ...earlier.map((m) => ({ role: m.role, content: m.content })),
-          { role: 'user' as const, content: `<trip>\n${context}\n</trip>\n\n${message}` },
+          { role: 'user' as const, content: `<trip>\n${context}\n</trip>\n${picks ? `\n${picks}\n` : ''}\n${message}` },
         ],
       })
       .finalMessage();
