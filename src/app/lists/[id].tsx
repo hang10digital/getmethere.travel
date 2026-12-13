@@ -237,7 +237,7 @@ function ListView({ list, city, cityName, mine, onEdit }: { list: TravelList; ci
   return (
     <View style={{ gap: Spacing.five }}>
       <ListHero list={list} />
-      <View style={{ gap: Spacing.three, maxWidth: 820 }}>
+      <View style={{ gap: Spacing.three }}>
         <ThemedText type="small" style={[styles.kicker, { color: Accent }]}>
           {list.ranked ? `TOP ${list.items.length}` : 'LIST'} · {cityName.toUpperCase()}
         </ThemedText>
@@ -737,7 +737,7 @@ function Choice({ item, onPress }: { item: ListItem; onPress: () => void }) {
 const styles = StyleSheet.create({
   title: { fontSize: 34, lineHeight: 40 },
   kicker: { letterSpacing: 0.8, fontWeight: '600', fontSize: 12 },
-  intro: { fontSize: 17, lineHeight: 26, maxWidth: 760 },
+  intro: { fontSize: 17, lineHeight: 26 },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 4 },
   entry: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four, borderWidth: 1, borderRadius: 20, padding: Spacing.three },
   rank: { position: 'absolute', left: 10, top: 10, minWidth: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },

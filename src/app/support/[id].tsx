@@ -44,7 +44,7 @@ export default function SupportTicketScreen() {
           </Card>
         )
       ) : (
-        <View style={{ gap: Spacing.four, maxWidth: 760 }}>
+        <View style={{ gap: Spacing.four }}>
           <View style={{ gap: Spacing.one }}>
             <ThemedText type="subtitle">{t.subject}</ThemedText>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' }}>

@@ -114,5 +114,5 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
-  after: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four, maxWidth: 720 },
+  after: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four },
 });

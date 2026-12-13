@@ -77,14 +77,14 @@ export function LoyaltyBox({ title, lines, walletLabel, guide }: { title: string
 export const brandStyles = StyleSheet.create({
   hero: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.four, borderRadius: 20, padding: Spacing.four },
   name: { fontSize: 30, lineHeight: 36 },
-  summary: { fontSize: 17, lineHeight: 26, maxWidth: 760 },
+  summary: { fontSize: 17, lineHeight: 26 },
 });
 
 const styles = StyleSheet.create({
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, maxWidth: '100%' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   plate: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  box: { borderRadius: 14, padding: Spacing.three, gap: 4, maxWidth: 760 },
+  box: { borderRadius: 14, padding: Spacing.three, gap: 4 },
 });
 
 /** A row of small accent links, e.g. "About Delta →  All airlines →". */

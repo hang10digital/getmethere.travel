@@ -283,7 +283,7 @@ export function GuideIntro({ city }: { city: Pick<City, 'key' | 'name'> }) {
   const guide = useGuide(guideKey(city.key), city.name);
   if (!guide && !admin) return null;
   return (
-    <View style={{ gap: Spacing.two, maxWidth: 720 }}>
+    <View style={{ gap: Spacing.two }}>
       {guide ? <ThemedText style={{ fontSize: 18, lineHeight: 28 }}>{guide.dek}</ThemedText> : null}
       <GuideTeaser guide={guide} href={guideHref(city.key)} name={city.name} admin={admin} />
     </View>
@@ -344,7 +344,7 @@ const TEMPLATE = `## The vibe and who it suits
 - `;
 
 const styles = StyleSheet.create({
-  article: { gap: Spacing.three, maxWidth: 720, width: '100%' },
+  article: { gap: Spacing.three, width: '100%' },
   dek: { fontSize: 20, lineHeight: 30 },
   section: { gap: Spacing.three, marginTop: Spacing.three },
   heading: { fontSize: 24, lineHeight: 30 },

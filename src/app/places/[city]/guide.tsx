@@ -107,5 +107,5 @@ const styles = StyleSheet.create({
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
   credit: { position: 'absolute', right: 8, bottom: 6, maxWidth: '60%', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   creditText: { color: '#ffffff', fontSize: 10, lineHeight: 13, opacity: 0.9 },
-  after: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four, maxWidth: 720 },
+  after: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four },
 });

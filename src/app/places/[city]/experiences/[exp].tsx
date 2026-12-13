@@ -100,7 +100,7 @@ export default function ExperienceScreen() {
         save={experienceHeart(group, city)}
       />
 
-      <View style={{ gap: Spacing.three, maxWidth: 820 }}>
+      <View style={{ gap: Spacing.three }}>
         <ThemedText style={styles.summary}>{runBy}</ThemedText>
         <View style={styles.actions}>
           <SaveToTrip place={{ title: group.name, category: 'activity', subtype, location: city.name }} />
@@ -152,7 +152,7 @@ export default function ExperienceScreen() {
       )}
 
       <CitySection title="What travellers say" note={`Vote it up or down and leave a tip for the next person.`}>
-        <View style={{ gap: Spacing.four, maxWidth: 720 }}>
+        <View style={{ gap: Spacing.four }}>
           <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="experience" onSave={votes.save} onRemove={votes.remove} />
           {tips.length > 0 ? (
             <View style={{ gap: Spacing.three }}>
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
   summary: { fontSize: 18, lineHeight: 28 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four },
-  offers: { borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, maxWidth: 720 },
+  offers: { borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three },
   offer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.three },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: { borderWidth: 1, borderColor: 'rgba(127,127,127,0.35)', borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
