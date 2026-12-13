@@ -13,6 +13,7 @@ import { CUISINES, cuisinesOf, kindOf } from '@/lib/thing-kinds';
 import { KIND_LABEL, type TicketKind, type TicketProduct } from '@/lib/ticket-catalog';
 
 import { AreaPhoto } from './area-ui';
+import { experienceHref } from './city-ui';
 import { CardStats } from './card-stats';
 import { LineIcon, type LineIconName } from './line-icon';
 import { Photo, placeHref } from './place-card';
@@ -68,6 +69,9 @@ function PlaceLinks({ label, places }: { label: string; places: { cityKey: strin
 
 const SECTION_ICON: Record<string, string> = { water: '⛵', tours: '🚎', food: '🍷', outdoors: '🎈', passes: '🎫' };
 
+/** An experience's icon for when no photo loads. */
+export const experienceIcon = (g: Pick<ExpGroup, 'section'>) => SECTION_ICON[g.section] ?? '🎟️';
+
 /**
  * One kind of experience ("Dinner cruise"), the same shape whether travellers did it or it's only on sale:
  * a stock photo of the activity (never another place's photo), how many trips had it and when, who runs it,
@@ -86,15 +90,17 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
   const kicker = offers.length > 1 ? `${offers.length} ways to book` : offers.length ? 'Book ahead' : 'From travellers’ trips';
   return (
     <View style={styles.tile}>
-      <View>
-        <Photo id={`${city.key}|${group.key}`} icon={SECTION_ICON[group.section]} height={200} standIn={group.standIn} now />
-        <View style={styles.tileText} pointerEvents="none">
-          <ThemedText style={styles.kicker}>{kicker}</ThemedText>
-          <ThemedText style={styles.tileTitle} numberOfLines={2}>
-            {group.name}
-          </ThemedText>
-        </View>
-      </View>
+      <Link href={experienceHref(city, group.key)} asChild>
+        <Pressable accessibilityRole="link" accessibilityLabel={`${group.name} in ${city.name}`}>
+          <Photo id={`${city.key}|${group.key}`} icon={SECTION_ICON[group.section]} height={200} standIn={group.standIn} now />
+          <View style={styles.tileText} pointerEvents="none">
+            <ThemedText style={styles.kicker}>{kicker}</ThemedText>
+            <ThemedText style={styles.tileTitle} numberOfLines={2}>
+              {group.name}
+            </ThemedText>
+          </View>
+        </Pressable>
+      </Link>
       <CardStats stats={{ trips: exp?.trips.length ?? 0 }} time={group.time} />
       {ops.length ? (
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>

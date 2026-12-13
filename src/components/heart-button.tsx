@@ -44,6 +44,7 @@ export function HeartButton({
   const hearted = useStore(selectHearted(thing.kind, thing.key), `${thing.kind}:${thing.key}`);
   const stats = useThingStats(thing.kind, thing.key);
   const [error, setError] = useState<string | null>(null);
+  const [hover, setHover] = useState(false);
 
   const press = (e: GestureResponderEvent) => {
     // Inside a card link on the web: don't follow the link.
@@ -87,13 +88,20 @@ export function HeartButton({
   return (
     <Pressable
       onPress={press}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
       hitSlop={6}
-      style={({ pressed }) => [styles.photo, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.photo, hover && { zIndex: 20 }, pressed && { opacity: 0.7 }]}
       accessibilityRole="button"
       accessibilityState={{ selected: hearted }}
       accessibilityLabel={error ?? label}>
       <LineIcon name="bookmark" color="#ffffff" fill={hearted ? '#ffffff' : undefined} size={17} />
       {count ? <ThemedText style={styles.photoCount}>{count.trim()}</ThemedText> : null}
+      {error || hover ? (
+        <View style={[styles.photoError, !error && { width: 'max-content' as never }]} pointerEvents="none">
+          <ThemedText style={styles.photoErrorText}>{error ?? (hearted ? 'Saved · tap to remove' : 'Save to My travel')}</ThemedText>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -114,5 +122,8 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
+  // Saving failed: say why under the button (it clears on the next tap).
+  photoError: { position: 'absolute', top: 40, right: 0, width: 220, maxWidth: 220, backgroundColor: 'rgba(20,20,20,0.92)', borderRadius: 8, padding: 8 },
+  photoErrorText: { color: '#ffffff', fontSize: 12, lineHeight: 16 },
   photoCount: { color: '#ffffff', fontSize: 13, lineHeight: 18, fontWeight: '700' },
 });

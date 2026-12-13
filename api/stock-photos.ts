@@ -16,13 +16,22 @@ const MONTH = 30 * 24 * 3600;
 const UTM = 'utm_source=getmethere&utm_medium=referral';
 
 export type StockPhoto = { url: string; credit: string; link: string; source: 'unsplash' | 'pexels' };
+type Found = StockPhoto & { about: string };
 
-async function unsplash(q: string, n: number): Promise<StockPhoto[]> {
+/**
+ * Stand-in photos (?generic=1) stand for a kind of thing anywhere, so they mustn't show a famous place
+ * somewhere else (a "city tour" photo of the Eiffel Tower on a San Diego page). Words in a photo's
+ * description, alt text or tags that name a well-known city or landmark rule it out.
+ */
+const SOMEWHERE =
+  /\b(eiffel|paris|louvre|london|big ben|westminster|tower bridge|new york|nyc|manhattan|brooklyn|statue of liberty|times square|rome|roma|colosseum|vatican|venice|florence|tokyo|kyoto|osaka|dubai|burj|sydney|opera house|barcelona|sagrada|amsterdam|prague|budapest|istanbul|santorini|taj mahal|golden gate|san francisco|las vegas|hong kong|singapore|bangkok|berlin|lisbon|porto|madrid|seville|moscow|kremlin|pyramids?|giza|machu picchu|petra|great wall|beijing|shanghai|mumbai|delhi|rio de janeiro|vienna|edinburgh|dublin|seoul|chicago|toronto|vancouver|havana|cairo|athens|acropolis|marrakech|bali|hollywood|washington|capitol)\b/i;
+
+async function unsplash(q: string, n: number): Promise<Found[]> {
   if (!UNSPLASH) return [];
   const url = `https://api.unsplash.com/search/photos?per_page=${n}&orientation=landscape&content_filter=high&query=${encodeURIComponent(q)}`;
   const res = await fetch(url, { headers: { Authorization: `Client-ID ${UNSPLASH}`, 'Accept-Version': 'v1' } });
   if (!res.ok) return [];
-  type Photo = { urls: { raw: string }; links: { html: string; download_location: string }; user: { name: string; links: { html: string } } };
+  type Photo = { urls: { raw: string }; links: { html: string; download_location: string }; user: { name: string; links: { html: string } }; description?: string | null; alt_description?: string | null; tags?: { title?: string }[] };
   const { results = [] } = (await res.json()) as { results?: Photo[] };
   // Unsplash counts a photo as used when an app picks it: tell it once for the one most likely shown.
   // The answer is cached for a month, so this runs about once a month per search.
@@ -33,17 +42,19 @@ async function unsplash(q: string, n: number): Promise<StockPhoto[]> {
     credit: `${p.user.name} on Unsplash`,
     link: `${p.links.html}?${UTM}`,
     source: 'unsplash' as const,
+    about: [p.description, p.alt_description, ...(p.tags ?? []).map((t) => t.title)].filter(Boolean).join(' '),
   }));
 }
 
-async function pexels(q: string, n: number): Promise<StockPhoto[]> {
+async function pexels(q: string, n: number): Promise<Found[]> {
   if (!PEXELS) return [];
   const url = `https://api.pexels.com/v1/search?per_page=${n}&orientation=landscape&query=${encodeURIComponent(q)}`;
   const res = await fetch(url, { headers: { Authorization: PEXELS } });
   if (!res.ok) return [];
-  type Photo = { url: string; photographer: string; src: { landscape: string; large2x: string } };
+  type Photo = { url: string; photographer: string; alt?: string; src: { landscape: string; large2x: string } };
   const { photos = [] } = (await res.json()) as { photos?: Photo[] };
-  return photos.map((p) => ({ url: p.src.large2x, credit: `${p.photographer} on Pexels`, link: p.url, source: 'pexels' as const }));
+  // Pexels' page link names the photo ("…/photo/eiffel-tower-at-night-123/"), so it counts as a description too.
+  return photos.map((p) => ({ url: p.src.large2x, credit: `${p.photographer} on Pexels`, link: p.url, source: 'pexels' as const, about: `${p.alt ?? ''} ${p.url.replace(/[-/]/g, ' ')}` }));
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -54,8 +65,11 @@ export async function GET(request: Request): Promise<Response> {
   if (q.length < 2) return json({ error: 'Add ?q=' }, 0, 400);
   if (!UNSPLASH && !PEXELS) return json({ photos: [], note: 'No stock photo keys set' }, 3600);
   try {
-    const first = await unsplash(q, n).catch(() => []);
-    const photos = first.length >= 3 ? first : [...first, ...(await pexels(q, n).catch(() => []))];
+    const generic = params.get('generic') === '1';
+    const keep = (list: Found[]) => (generic ? list.filter((p) => !SOMEWHERE.test(p.about)) : list);
+    const first = keep(await unsplash(q, n).catch(() => []));
+    const found = first.length >= 3 ? first : [...first, ...keep(await pexels(q, n).catch(() => []))];
+    const photos: StockPhoto[] = found.map(({ about: _about, ...p }) => p);
     // Nothing found (or a limit hit): cache briefly, so it's tried again soon.
     return json({ photos }, photos.length ? MONTH : 3600);
   } catch {

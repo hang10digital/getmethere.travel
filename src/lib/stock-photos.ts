@@ -10,7 +10,7 @@ import { Platform } from 'react-native';
 
 export type StockPhoto = { url: string; credit: string; link: string; source: 'unsplash' | 'pexels' };
 
-const CACHE = 'gmt-stock-photos-v1';
+const CACHE = 'gmt-stock-photos-v2';
 const saved: Record<string, StockPhoto[]> = (() => {
   if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return {};
   try {
@@ -22,14 +22,14 @@ const saved: Record<string, StockPhoto[]> = (() => {
 const jobs = new Map<string, Promise<StockPhoto[]>>();
 
 /** Up to six landscape photos for a search, best first. Empty without keys or on any trouble. */
-export function stockPhotos(query: string, n = 6): Promise<StockPhoto[]> {
+export function stockPhotos(query: string, n = 6, generic = false): Promise<StockPhoto[]> {
   const q = query.trim().toLowerCase();
   if (q.length < 2 || Platform.OS !== 'web') return Promise.resolve([]);
-  const id = n === 6 ? q : `${q}#${n}`;
+  const id = `${q}${n === 6 ? '' : `#${n}`}${generic ? '#generic' : ''}`;
   if (saved[id]) return Promise.resolve(saved[id]);
   let job = jobs.get(id);
   if (!job) {
-    job = fetch(`/api/stock-photos?q=${encodeURIComponent(q)}${n === 6 ? '' : `&n=${n}`}`)
+    job = fetch(`/api/stock-photos?q=${encodeURIComponent(q)}${n === 6 ? '' : `&n=${n}`}${generic ? '&generic=1' : ''}`)
       .then((res) => (res.ok ? (res.json() as Promise<{ photos?: StockPhoto[] }>) : { photos: [] }))
       .then(({ photos = [] }) => {
         if (photos.length) {
@@ -89,7 +89,8 @@ export const STAND_IN: Record<string, string[]> = {
   landmarks: ['historic building architecture', 'old church architecture', 'historic landmark'],
   shows: ['theater stage audience', 'stadium crowd'],
   neighbourhoods: ['colorful street neighborhood', 'old town street'],
-  tours: ['walking tour city', 'sightseeing city travelers', 'city sightseeing'],
+  // People on a tour, not a famous skyline: a stand-in for San Diego mustn't be the Eiffel Tower.
+  tours: ['tour guide group', 'guided walking tour group', 'tourists listening to guide'],
   // Eat & drink
   restaurants: ['restaurant dinner table', 'restaurant interior', 'plates of food restaurant'],
   casual: ['tacos', 'burger and fries', 'pizza slice', 'street food'],
@@ -122,7 +123,7 @@ export const STAND_IN: Record<string, string[]> = {
   brewery: ['craft brewery taproom', 'beer flight tasting'],
   balloon: ['hot air balloon'],
   zipline: ['zipline forest'],
-  'city pass': ['tourists sightseeing city', 'city attraction tickets'],
+  'city pass': ['attraction tickets', 'tourists with map'],
 };
 
 /** The library photos for a kind (all its searches together), or none while loading or when `skip`. */
@@ -133,7 +134,7 @@ export function useStandInPool(kind: string | undefined, skip = false): StockPho
   useEffect(() => {
     if (!sig) return;
     let live = true;
-    void Promise.all(sig.split('|').map((q) => stockPhotos(q, 30))).then((lists) => {
+    void Promise.all(sig.split('|').map((q) => stockPhotos(q, 30, true))).then((lists) => {
       const seen = new Set<string>();
       const list = lists.flat().filter((p) => !seen.has(p.url) && !!seen.add(p.url));
       if (live) setState({ sig, list });
