@@ -1,9 +1,10 @@
 import { Link, router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatRange } from '@/lib/dates';
+import { BUDGETS, type TripFacts } from '@/lib/explore';
 import { selectUser, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 
@@ -18,7 +19,18 @@ import { TripCover } from './trip-cover';
  * this) with `actions` (e.g. save and copy) at the right, and small icons for when it is, how long, and
  * how often it's been copied. Each icon has a hover label.
  */
-export function TripCard({ trip, actions, note }: { trip: Trip; actions?: React.ReactNode; note?: string }) {
+export function TripCard({
+  trip,
+  actions,
+  note,
+  facts,
+}: {
+  trip: Trip;
+  actions?: React.ReactNode;
+  note?: string;
+  /** Where it goes and its budget, when the page has worked them out (explore.ts tripFacts). */
+  facts?: Pick<TripFacts, 'places' | 'budget'>;
+}) {
   const owner = useStore(selectUser(trip.ownerId), trip.ownerId);
   return (
     <View style={styles.card}>
@@ -45,7 +57,7 @@ export function TripCard({ trip, actions, note }: { trip: Trip; actions?: React.
         {actions ? <View style={styles.actions}>{actions}</View> : null}
       </View>
       <View style={styles.meta}>
-        <TripStats trip={trip} />
+        <TripStats trip={trip} facts={facts} />
       </View>
     </View>
   );
@@ -66,11 +78,13 @@ function tripDays(start: string, end: string): number {
   return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) + 1;
 }
 
-/** When, how long and how often copied, as small icons with hover labels. Copies hide at zero. */
-function TripStats({ trip }: { trip: Trip }) {
+/** When, how long, how many places, budget and how often copied, as small icons with hover labels. Each hides when unknown or zero. */
+function TripStats({ trip, facts }: { trip: Trip; facts?: Pick<TripFacts, 'places' | 'budget'> }) {
   const theme = useTheme();
   const dated = !!(trip.startDate && trip.endDate);
   const days = dated ? tripDays(trip.startDate!, trip.endDate!) : 0;
+  const places = facts?.places ?? [];
+  const budget = BUDGETS.find((b) => b.value === facts?.budget);
   const chip = (icon: LineIconName, label: string, text: string) => (
     <HoverHint label={label} style={styles.chip}>
       <LineIcon name={icon} color={theme.textSecondary} size={14} />
@@ -85,16 +99,18 @@ function TripStats({ trip }: { trip: Trip }) {
         ? chip('calendar', formatRange(trip.startDate!, trip.endDate!), shortRange(trip.startDate!, trip.endDate!))
         : chip('calendar', 'Dates not set yet', 'No dates')}
       {days > 0 ? chip('clock', `${days} ${days === 1 ? 'day' : 'days'}`, `${days} ${days === 1 ? 'day' : 'days'}`) : null}
+      {places.length ? chip('pin', places.length > 4 ? `${places.length} places: ${places.slice(0, 4).join(', ')} and more` : `${places.length} ${places.length === 1 ? 'place' : 'places'}: ${places.join(', ')}`, `${places.length}`) : null}
+      {budget ? chip('wallet', `Budget: ${budget.label} · ${budget.hint.toLowerCase()}`, budget.label) : null}
       {trip.copies > 0 ? chip('copy', `Copied ${trip.copies} ${trip.copies === 1 ? 'time' : 'times'}`, `${trip.copies}`) : null}
     </View>
   );
 }
 
-/** A small, quiet text button for card actions. */
-export function CardAction({ label, onPress, active, icon, a11y }: { label: string; onPress: () => void; active?: boolean; icon?: LineIconName; a11y?: string }) {
+/** A small, quiet text button for card actions. Give no `label` for an icon-only button: `a11y` is then its hover label too. */
+export function CardAction({ label, onPress, active, icon, a11y }: { label?: string; onPress: () => void; active?: boolean; icon?: LineIconName; a11y?: string }) {
   const theme = useTheme();
   const color = active ? Accent : theme.textSecondary;
-  return (
+  const button = (
     <Pressable
       onPress={onPress}
       hitSlop={8}
@@ -103,10 +119,20 @@ export function CardAction({ label, onPress, active, icon, a11y }: { label: stri
       accessibilityLabel={a11y}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       {icon ? <LineIcon name={icon} color={color} fill={active ? color : undefined} size={15} /> : null}
-      <ThemedText type="small" style={{ color }}>
-        {label}
-      </ThemedText>
+      {label ? (
+        <ThemedText type="small" style={{ color }}>
+          {label}
+        </ThemedText>
+      ) : null}
     </Pressable>
+  );
+  // Hover only matters on web; on phones a wrapping label would hide the button from screen readers.
+  return a11y && Platform.OS === 'web' ? (
+    <HoverHint label={a11y} align="right">
+      {button}
+    </HoverHint>
+  ) : (
+    button
   );
 }
 

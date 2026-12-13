@@ -17,7 +17,7 @@ import { STAND_IN, useStandInPool } from '@/lib/stock-photos';
 import { kindOf } from '@/lib/thing-kinds';
 import type { CitySummary } from '@/lib/explore-index';
 
-import { HeartButton, useThingStats } from './heart-button';
+import { useThingStats } from './heart-button';
 import { cityHeartKey, voteBadge } from '@/lib/hearts';
 import { CardStats, type CardNumbers } from './card-stats';
 import { ThemedText } from './themed-text';
@@ -195,11 +195,10 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
               {place.title}
             </ThemedText>
           </View>
-          <HeartButton thing={placeHeart(place)} />
         </Pressable>
       </Link>
       <View style={styles.metaRow}>
-        <CardStats stats={numbers} time={place.timeOfDay}>
+        <CardStats stats={numbers} time={place.timeOfDay} save={placeHeart(place)}>
           {showCity ? (
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
               {showCity}
@@ -231,9 +230,9 @@ export function CityCard({ city, note }: { city: CitySummary; note?: string }) {
             {city.country ? <ThemedText style={styles.kicker}>{city.country}</ThemedText> : null}
             <ThemedText style={styles.cityTitle}>{city.name}</ThemedText>
           </View>
-          <HeartButton thing={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }} />
         </View>
         <CardStats
+          save={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }}
           stats={{ ups: stats?.ups, downs: stats?.downs, hearts: stats?.hearts, trips: Math.max(city.tripCount, stats?.trips ?? 0) }}
           things={city.thingCount}
         />

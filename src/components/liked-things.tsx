@@ -2,7 +2,7 @@ import { Link, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { HeartButton, useThingStats } from './heart-button';
+import { useThingStats } from './heart-button';
 import { LoungeCard } from './lounge-card';
 import { CardGrid, Photo, standInFor } from './place-card';
 import { ThemedText } from './themed-text';
@@ -202,12 +202,11 @@ function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: string; st
               {h.name}
             </ThemedText>
           </View>
-          <HeartButton thing={h} />
         </View>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {meta}
-          {stats?.hearts ? ` · ${stats.hearts} saved` : ''}
         </ThemedText>
+        <CardStats stats={stats} save={h} />
       </Pressable>
     </Link>
   );
@@ -235,12 +234,11 @@ function SavedPlaceCard({ heart: h }: { heart: Heart }) {
               {h.name}
             </ThemedText>
           </View>
-          <HeartButton thing={h} />
         </View>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {meta}
         </ThemedText>
-        <CardStats stats={stats} />
+        <CardStats stats={stats} save={h} />
       </Pressable>
     </Link>
   );
