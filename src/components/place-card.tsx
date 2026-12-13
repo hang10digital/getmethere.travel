@@ -175,6 +175,9 @@ export const cardTickets = (place: Pick<Place, 'category' | 'subtype' | 'title' 
     ? placeTickets({ placeKey: placeKeyOf(place.title, place.location) })
     : null;
 
+/** The photo height of every three-column image card (Things to do, Where to eat, city page). */
+export const THING_PHOTO = 180;
+
 /**
  * A thing to do: photo with its name over it, and its hearts and trips underneath. Places that
  * sell tickets get a quiet tickets link beside the numbers (a partner link, so it earns a commission).
@@ -186,7 +189,7 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
     <View style={styles.card}>
       <Link href={placeLink(place)} asChild>
         <Pressable>
-          <PlacePhoto place={place} id={place.key} height={180} />
+          <PlacePhoto place={place} id={place.key} height={THING_PHOTO} />
           <View style={styles.overlay}>
             <ThemedText style={styles.placeTitle} numberOfLines={2}>
               {place.title}
@@ -249,7 +252,7 @@ export function CardGrid({ children, wide = 3 }: { children: React.ReactNode; wi
 }
 
 const styles = StyleSheet.create({
-  metaRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.three },
+  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   photo: { overflow: 'hidden', borderRadius: 18, backgroundColor: '#1d2a30' },
   stockTag: { position: 'absolute', top: 8, left: 8, maxWidth: '80%', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   stockText: { color: '#fff', fontSize: 10, lineHeight: 14 },
