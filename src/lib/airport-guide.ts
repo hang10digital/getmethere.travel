@@ -1,0 +1,105 @@
+/**
+ * Airport pages: what we know about an airport, from bundled data only (no paid calls per view).
+ * Guide airports (airport-guide-data.ts) get a summary, getting-into-town line and home airlines;
+ * every other airport with scheduled flights still gets a simple page from the bundled lists.
+ */
+import { AIRLINE_NAMES, GUIDE, GUIDE_CITIES, GUIDE_NAMES } from './airport-guide-data';
+import { airportByCode as zoneAirport } from './flight-times';
+import { airportWhere, sameCityAirports } from './geo';
+import type { Continent } from './places';
+
+export type AirportInfo = {
+  code: string;
+  name: string;
+  /** The city travellers mean: "Tokyo" for NRT, "Kuala Lumpur" for KUL. */
+  city: string;
+  /** The state or province, where people say it (US, Canada, Australia…). */
+  region?: string;
+  country?: string;
+  continent?: Continent;
+  /** IANA time zone, when known. */
+  tz?: string;
+  /** In the hand-written guide (one of the ~110 busiest). */
+  inGuide: boolean;
+  summary?: string;
+  toTown?: string;
+  /** Airlines based here, biggest first, as IATA codes. */
+  airlines: string[];
+  /** 3 large, 2 medium, 1 small. */
+  size: number;
+};
+
+type GuideRow = { code: string; airlines: string[]; summary?: string; toTown?: string };
+
+let guide: Map<string, GuideRow> | null = null;
+function guideRows(): Map<string, GuideRow> {
+  if (guide) return guide;
+  guide = new Map();
+  for (const line of GUIDE.split('\n')) {
+    const [code, airlines, summary, toTown] = line.split('|').map((s) => s.trim());
+    if (code) guide.set(code, { code, airlines: airlines ? airlines.split(/\s+/) : [], summary: summary || undefined, toTown: toTown || undefined });
+  }
+  return guide;
+}
+
+/** Guide airports in list order (busiest first). */
+export const guideCodes = (): string[] => [...guideRows().keys()];
+
+const memo = new Map<string, AirportInfo | null>();
+
+/** Everything we know about an airport by its IATA code, or null when it isn't one with scheduled flights. */
+export function airportInfo(raw: string | undefined): AirportInfo | null {
+  const code = (raw ?? '').trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(code)) return null;
+  if (memo.has(code)) return memo.get(code)!;
+  const where = airportWhere(code);
+  const zone = zoneAirport(code);
+  if (!where && !zone) {
+    memo.set(code, null);
+    return null;
+  }
+  const g = guideRows().get(code);
+  const info: AirportInfo = {
+    code,
+    name: GUIDE_NAMES[code] ?? zone?.name ?? `${where?.city ?? code} Airport`,
+    city: GUIDE_CITIES[code] ?? zone?.city ?? where?.city ?? code,
+    region: where?.region,
+    country: where?.country,
+    continent: where?.continent,
+    tz: zone?.tz,
+    inGuide: !!g,
+    summary: g?.summary,
+    toTown: g?.toTown,
+    airlines: g?.airlines ?? [],
+    size: where?.size ?? 2,
+  };
+  memo.set(code, info);
+  return info;
+}
+
+export const airportHref = (code: string) => `/airports/${code.toUpperCase()}` as const;
+
+/** True when we can show a page for this code. */
+export const hasAirportPage = (code: string | undefined) => !!airportInfo(code);
+
+/** "San Diego, California, United States". */
+export const airportPlace = (a: AirportInfo) => [a.city, a.region !== a.city ? a.region : '', a.country].filter(Boolean).join(', ');
+
+export const airlineLabel = (code: string) => AIRLINE_NAMES[code] ?? code;
+
+/** The other airports in the same city: JFK → EWR, LGA. */
+export const otherAirports = (code: string): AirportInfo[] =>
+  sameCityAirports(code)
+    .filter((c) => c !== code.toUpperCase())
+    .map((c) => airportInfo(c))
+    .filter((a): a is AirportInfo => !!a);
+
+/** The local time at the airport as "14:30", for formatTime(). */
+export function localTime(tz: string | undefined, now = new Date()): string | null {
+  if (!tz) return null;
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+  } catch {
+    return null;
+  }
+}

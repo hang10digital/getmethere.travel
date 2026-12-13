@@ -1,7 +1,9 @@
+import { Link } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { airportHref, hasAirportPage } from '@/lib/airport-guide';
 import { formatDay } from '@/lib/dates';
 import {
   airportLabel,
@@ -196,7 +198,16 @@ function Stop({
       <ThemedText style={styles.stopTime}>{time ? formatTime(time) : '--:--'}</ThemedText>
       <View style={{ flex: 1 }}>
         <ThemedText type="smallBold" numberOfLines={1}>
-          {code ? `${code}  ` : ''}
+          {code && hasAirportPage(code) ? (
+            <Link href={airportHref(code)} accessibilityLabel={`About ${code} airport`}>
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                {code}
+              </ThemedText>
+            </Link>
+          ) : (
+            (code ?? '')
+          )}
+          {code ? '  ' : ''}
           <ThemedText type="small" themeColor="textSecondary">
             {place}
           </ThemedText>

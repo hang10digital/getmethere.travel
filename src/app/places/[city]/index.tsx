@@ -32,6 +32,7 @@ import { PersonRow } from '@/components/person-row';
 import { ThingCard } from '@/components/city-ui';
 import type { Href } from 'expo-router';
 import { useCityCover } from '@/lib/city-photos';
+import { CityAirports } from '@/components/city-airports';
 
 export default function CityScreen() {
   const { city, loading, error } = useCity();
@@ -96,6 +97,8 @@ export default function CityScreen() {
           { label: 'Audio tours', url: audioToursUrl(city.name) },
         ]}
       />
+
+      <CityAirports name={city.name} country={city.country} />
 
       <CitySection title="How people plan it">
         <HowPeoplePlan city={city} stats={stats} />
