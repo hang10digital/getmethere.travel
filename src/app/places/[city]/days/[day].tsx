@@ -7,6 +7,7 @@ import { HeartButton } from '@/components/heart-button';
 import { DayMap, type DayPin } from '@/components/day-map';
 import { cityHref } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
+import { SaveToTripLink } from '@/components/trip-save';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -102,16 +103,20 @@ export default function SampleDayScreen() {
           </Link>{' '}
           by {who}
         </ThemedText>
-        <SaveToTrip
-          label="+ Add this day to a trip"
-          places={day.items.map((i) => ({
-            title: i.title,
-            category: i.category,
-            subtype: i.subtype,
-            location: i.details.location ?? city.name,
-            photoUrl: i.details.photoUrl,
-          }))}
-        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four }}>
+          <SaveToTripLink thing={dayHeart(day)} />
+          <SaveToTrip
+            quiet
+            label="Add its stops as ideas"
+            places={day.items.map((i) => ({
+              title: i.title,
+              category: i.category,
+              subtype: i.subtype,
+              location: i.details.location ?? city.name,
+              photoUrl: i.details.photoUrl,
+            }))}
+          />
+        </View>
       </View>
 
       {wide ? (

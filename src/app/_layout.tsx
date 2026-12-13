@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { ErrorScreen, isChunkLoadError, PageErrorBoundary, reloadForNewVersion } from '@/components/error-boundary';
 import { SiteHeader } from '@/components/site-header';
 import { ThemedView } from '@/components/themed-view';
+import { TripSaveHost } from '@/components/trip-save';
 import { startSession } from '@/lib/api';
 import { useScheme } from '@/lib/color-scheme';
 import { usePrefsVersion } from '@/lib/prefs';
@@ -26,6 +27,8 @@ export default function RootLayout() {
         <PageErrorBoundary resetKey={pathname}>
           <Stack key={`${contentVersion}-${prefsVersion}`} screenOptions={{ headerShown: false }} />
         </PageErrorBoundary>
+        {/* "Saved · Add to a trip" after a Save bookmark, and the trip picker. */}
+        <TripSaveHost />
       </ThemedView>
     </ThemeProvider>
   );

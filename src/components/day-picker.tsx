@@ -24,12 +24,18 @@ export function DayPicker({
   days,
   onPick,
   onClose,
+  note,
+  action = 'Move to itinerary',
 }: {
   idea: ItineraryItem;
   items: ItineraryItem[];
   days: string[];
   onPick: (day: string) => void;
   onClose: () => void;
+  /** The line under "Which day?" (default: moving this idea). */
+  note?: string;
+  /** The button under Another date. */
+  action?: string;
 }) {
   const theme = useTheme();
   const dated = items.filter((i) => i.day);
@@ -46,7 +52,7 @@ export function DayPicker({
             Which day?
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-            Moving {idea.title} to the itinerary{idea.time ? '' : '. Add a time later if you like'}.
+            {note ?? `Moving ${idea.title} to the itinerary${idea.time ? '' : '. Add a time later if you like'}.`}
           </ThemedText>
         </View>
 
@@ -94,7 +100,7 @@ export function DayPicker({
           <View style={{ gap: Spacing.two }}>
             <DateField label={days.length ? 'Another date' : 'Date'} value={date} onChange={setDate} />
             <View style={{ alignSelf: 'flex-start' }}>
-              <Button label="Move to itinerary" disabled={!isIsoDate(date)} onPress={() => onPick(date)} />
+              <Button label={action} disabled={!isIsoDate(date)} onPress={() => onPick(date)} />
             </View>
           </View>
         ) : (

@@ -22,6 +22,8 @@ import { LIMITS } from '@/lib/limits';
 import { daysBetween, daysUntil, formatDay, formatRange } from '@/lib/dates';
 import { scheduleOn } from '@/lib/suggest-day';
 import { DayPicker } from '@/components/day-picker';
+import { TripResources } from '@/components/trip-resources-ui';
+import { removeTripResource, sampleDaySource, useTripResources, type TripResource } from '@/lib/trip-resources';
 import { useLoad } from '@/hooks/use-load';
 import {
   addItem,
@@ -49,7 +51,7 @@ import { groupSummary, headcount, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
 import { CoverPicker } from '@/components/cover-picker';
-import { canEditTrip, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
+import { canEditTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem, User } from '@/lib/types';
 
 type Tab = 'itinerary' | 'ideas' | 'chat' | 'budget' | 'settings';
@@ -100,6 +102,8 @@ export default function TripScreen() {
   const filesFor = (itemId: string) => (isPlanner ? attachments.filter((a) => a.itemId === itemId) : undefined);
   // Prices are private to planners too.
   const money = useTripBudget(id, isPlanner);
+  // Saved for this trip (guides, neighbourhoods, days, cities): only for the people on it.
+  const resources = useTripResources(id, onTrip);
   const costFor = (itemId: string) => (isPlanner ? money.costs.find((c) => c.itemId === itemId) : undefined);
   const currency = tripCurrency(money.budget, money.costs);
   // New prices: the trip's budget currency if one was set, else the traveller's own (profile preferences).
@@ -130,11 +134,18 @@ export default function TripScreen() {
   // Moving an idea onto the itinerary: the idea whose day is being picked, then the last move (for Undo).
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
   const [moved, setMoved] = useState<{ before: ItineraryItem; day: string } | null>(null);
+  // Copying a saved sample day onto a day: its stops once loaded, then what was added (for Undo).
+  const [copyLoading, setCopyLoading] = useState<string | null>(null);
+  const [copyingDay, setCopyingDay] = useState<{ resource: TripResource; stops: ItineraryItem[] } | null>(null);
+  const [copied, setCopied] = useState<{ ids: string[]; day: string } | null>(null);
   useEffect(() => {
-    if (!moved) return;
-    const t = setTimeout(() => setMoved(null), 8000);
+    if (!moved && !copied) return;
+    const t = setTimeout(() => {
+      setMoved(null);
+      setCopied(null);
+    }, 8000);
     return () => clearTimeout(t);
-  }, [moved]);
+  }, [moved, copied]);
   // Reload when the signed-in user changes: a private trip only becomes visible once its planner is signed in.
   const { loading } = useLoad(() => loadTrip(id), `${id}:${authReady}:${user?.id ?? ''}`);
 
@@ -194,6 +205,64 @@ export default function TripScreen() {
     const { before } = moved;
     setMoved(null);
     run(() => updateItem(trip.id, before.id, itemInput(before)));
+  };
+  // A saved sample day: load the public trip it came from, then pick which day its stops go on.
+  const startCopyDay = (r: TripResource) => {
+    const src = sampleDaySource(r.key);
+    if (!src) return;
+    setCopyLoading(r.key);
+    run(async () => {
+      try {
+        await loadTrip(src.tripId);
+        const stops = selectItems(src.tripId)(getState())
+          .filter((i) => i.day === src.day && (i.category === 'activity' || i.category === 'other'))
+          .sort(byTime);
+        if (!stops.length) throw new Error(`${r.name} isn't public any more, so its stops can't be copied.`);
+        setCopyingDay({ resource: r, stops });
+      } finally {
+        setCopyLoading(null);
+      }
+    });
+  };
+  const copyDayTo = (day: string) => {
+    if (!copyingDay) return;
+    const { stops } = copyingDay;
+    setCopyingDay(null);
+    run(async () => {
+      const ids: string[] = [];
+      for (const s of stops) {
+        const d = s.details;
+        ids.push(
+          await addItem(trip.id, {
+            category: s.category,
+            subtype: s.subtype,
+            title: s.title,
+            day,
+            time: s.time,
+            // The plan itself, not the other traveller's notes, bookings or group.
+            details: {
+              location: d.location,
+              photoUrl: d.photoUrl,
+              googlePlaceId: d.googlePlaceId,
+              everyday: d.everyday,
+              endTime: d.endTime,
+              placeName: d.placeName,
+              idea: d.idea,
+            },
+          }),
+        );
+      }
+      setMoved(null);
+      setCopied({ ids, day });
+    });
+  };
+  const undoCopy = () => {
+    if (!copied) return;
+    const { ids } = copied;
+    setCopied(null);
+    run(async () => {
+      for (const itemId of ids) await deleteItem(trip.id, itemId);
+    });
   };
   const commentsOn = (itemId: string) => comments.filter((c) => c.itemId === itemId).length;
   const commentOn = (itemId: string) => {
@@ -429,25 +498,33 @@ export default function TripScreen() {
 
   const tabs: { value: Tab; label: string }[] = [
     { value: 'itinerary', label: 'Itinerary' },
-    { value: 'ideas', label: ideaCount ? `Ideas (${ideaCount})` : 'Ideas' },
+    { value: 'ideas', label: ideaCount + resources.length ? `Ideas (${ideaCount + resources.length})` : 'Ideas' },
     ...(onTrip ? [{ value: 'chat' as Tab, label: unreadMentions ? `Chat · @${unreadMentions}` : unread ? `Chat · ${unread}` : 'Chat' }] : []),
     ...(editable ? [{ value: 'budget' as Tab, label: 'Budget' }, { value: 'settings' as Tab, label: 'Trip settings' }] : []),
   ];
 
+  // The note after moving an idea or copying a sample day, with Undo.
+  const toast = copied
+    ? { what: `Copied ${copied.ids.length} ${copied.ids.length === 1 ? 'stop' : 'stops'} to`, day: copied.day, undo: undoCopy }
+    : moved
+      ? { what: 'Moved to', day: moved.day, undo: undoMove }
+      : null;
+
   return (
     <Screen
       overlay={
-        moved ? (
+        toast ? (
           <View style={styles.toastWrap} pointerEvents="box-none">
             <View style={[styles.toast, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
               <ThemedText type="small" style={{ color: theme.background, flexShrink: 1 }} numberOfLines={2}>
-                Moved to {days.includes(moved.day) ? `Day ${days.indexOf(moved.day) + 1} · ` : ''}
-                {formatDay(moved.day)}
+                {toast.what} {days.includes(toast.day) ? `Day ${days.indexOf(toast.day) + 1} · ` : ''}
+                {formatDay(toast.day)}
               </ThemedText>
               {tab !== 'itinerary' ? (
                 <Pressable
                   onPress={() => {
                     setMoved(null);
+                    setCopied(null);
                     setTab('itinerary');
                   }}
                   hitSlop={8}
@@ -457,7 +534,7 @@ export default function TripScreen() {
                   </ThemedText>
                 </Pressable>
               ) : null}
-              <Pressable onPress={undoMove} hitSlop={8} accessibilityRole="button">
+              <Pressable onPress={toast.undo} hitSlop={8} accessibilityRole="button">
                 <ThemedText type="small" style={{ color: theme.background, fontWeight: '700' }}>
                   Undo
                 </ThemedText>
@@ -607,6 +684,17 @@ export default function TripScreen() {
           />
         </ItemSheet>
       ) : null}
+      {copyingDay ? (
+        <DayPicker
+          idea={{ ...copyingDay.stops[0], id: 'copy', title: copyingDay.resource.name }}
+          items={items}
+          days={days}
+          note={`Copying ${copyingDay.stops.length} stops from ${copyingDay.resource.name}, with their times.`}
+          action="Copy to this date"
+          onPick={copyDayTo}
+          onClose={() => setCopyingDay(null)}
+        />
+      ) : null}
       {scheduling ? (
         <DayPicker idea={scheduling} items={items} days={days} onPick={(day) => moveIdea(scheduling, day)} onClose={() => setSchedulingId(null)} />
       ) : null}
@@ -657,6 +745,18 @@ export default function TripScreen() {
 
       {tab === 'ideas' && (
         <View style={{ gap: Spacing.two }}>
+          {onTrip ? (
+            <View style={{ marginBottom: Spacing.three }}>
+              <TripResources
+                resources={resources}
+                people={people}
+                editable={editable && !editing}
+                copying={copyLoading}
+                onCopyDay={startCopyDay}
+                onRemove={(r) => run(() => removeTripResource(r))}
+              />
+            </View>
+          ) : null}
           {editing ? (
             <View style={{ alignSelf: 'flex-start' }}>
               <AddHere label="+ Add an idea" onPress={() => openAdd(null)} />
