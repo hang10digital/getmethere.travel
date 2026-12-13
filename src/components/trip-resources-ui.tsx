@@ -1,14 +1,33 @@
 import { Image } from 'expo-image';
 import { Link, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { heartHref } from '@/lib/hearts';
-import { RESOURCE_KINDS, RESOURCE_LABEL, type TripResource } from '@/lib/trip-resources';
+import { heartHref, type HeartKind } from '@/lib/hearts';
+import { loadTrip } from '@/lib/api';
+import type { CityArea } from '@/lib/areas';
+import { AREA_SEEDS } from '@/lib/areas-data';
+import { slug } from '@/lib/discover';
+import { contentEdits, useContentVersion } from '@/lib/site-content';
+import { useCityCover } from '@/lib/city-photos';
+import { dayStop } from '@/lib/day-stops';
+import { loadList, type ListItem } from '@/lib/lists';
+import { selectItems, useStore } from '@/lib/store';
+import { RESOURCE_KINDS, RESOURCE_LABEL, sampleDaySource, type SavedFare, type TripResource } from '@/lib/trip-resources';
+import { flightSearchUrl, openPartner } from '@/lib/affiliate';
+import { formatDay } from '@/lib/dates';
+import { cityOf, money } from '@/lib/deals';
+import { usePlacePhoto } from '@/lib/place-photos';
+import { useLoad } from '@/hooks/use-load';
 import type { User } from '@/lib/types';
 
+import { AreaPhoto } from './area-ui';
+import { StopThumb } from './city-ui';
 import { LineIcon } from './line-icon';
+import { photoSubject } from './list-ui';
+import { Photo, PlacePhoto } from './place-card';
 import { ThemedText } from './themed-text';
 
 /**
@@ -22,6 +41,7 @@ export function TripResources({
   editable,
   copying,
   onCopyDay,
+  onAddFlights,
   onRemove,
 }: {
   resources: TripResource[];
@@ -30,6 +50,8 @@ export function TripResources({
   /** The sample day being copied (its key), while its stops load. */
   copying?: string | null;
   onCopyDay: (r: TripResource) => void;
+  /** A saved fare's flights onto the itinerary, on its dates. */
+  onAddFlights: (r: TripResource) => void;
   onRemove: (r: TripResource) => void;
 }) {
   const theme = useTheme();
@@ -38,13 +60,13 @@ export function TripResources({
       <View style={[styles.empty, { borderColor: theme.backgroundSelected }]}>
         <LineIcon name="bookmark" color={theme.textSecondary} size={16} />
         <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-          Keep guides, neighbourhoods and sample days with this trip: tap Save on one, then Add to a trip.
+          Keep guides, neighbourhoods, sample days and flight fares with this trip: tap Save on one, then Add to a trip.
         </ThemedText>
       </View>
     ) : null;
   }
 
-  // Guides first, then neighbourhoods, days and cities; newest first within each.
+  // Flights first, then guides, neighbourhoods, days and cities; newest first within each.
   const sorted = [...resources].sort(
     (a, b) => RESOURCE_KINDS.indexOf(a.kind) - RESOURCE_KINDS.indexOf(b.kind) || b.createdAt.localeCompare(a.createdAt),
   );
@@ -63,31 +85,29 @@ export function TripResources({
           const by = nameOf(r.addedBy);
           return (
             <View key={`${r.kind}:${r.key}`} style={styles.card}>
-              <Link href={heartHref(r) as Href} style={{ textDecorationLine: 'none' }}>
-                <View style={{ gap: Spacing.one, width: CARD }}>
-                  <View style={[styles.photo, { backgroundColor: theme.backgroundElement }]}>
-                    {r.photoUrl ? (
-                      <Image source={{ uri: r.photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
-                    ) : (
-                      <View style={styles.noPhoto}>
-                        <LineIcon name={r.kind === 'day' ? 'sun' : r.kind === 'list' ? 'bookmark' : 'pin'} color={theme.textSecondary} size={22} />
-                      </View>
-                    )}
-                  </View>
-                  <ThemedText type="small" themeColor="textSecondary" style={styles.kind}>
-                    {RESOURCE_LABEL[r.kind]}
-                    {r.location && r.kind !== 'city' ? ` · ${r.location}` : ''}
-                  </ThemedText>
-                  <ThemedText type="smallBold" numberOfLines={2}>
-                    {r.name}
-                  </ThemedText>
-                  {by ? (
-                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                      Saved by {by}
+              {r.kind === 'flight' && r.fare ? (
+                <FareBody resource={r} fare={r.fare} by={by} />
+              ) : (
+                <Link href={heartHref({ kind: r.kind as HeartKind, key: r.key }) as Href} asChild>
+                  <Pressable style={{ gap: Spacing.one, width: CARD }}>
+                    <View style={[styles.photo, { backgroundColor: theme.backgroundElement }]}>
+                      <ResourcePhoto resource={r} />
+                    </View>
+                    <ThemedText type="small" themeColor="textSecondary" style={styles.kind}>
+                      {RESOURCE_LABEL[r.kind]}
+                      {r.location && r.kind !== 'city' ? ` · ${r.location}` : ''}
                     </ThemedText>
-                  ) : null}
-                </View>
-              </Link>
+                    <ThemedText type="smallBold" numberOfLines={2}>
+                      {r.name}
+                    </ThemedText>
+                    {by ? (
+                      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                        Saved by {by}
+                      </ThemedText>
+                    ) : null}
+                  </Pressable>
+                </Link>
+              )}
               {editable ? (
                 <Pressable
                   onPress={() => onRemove(r)}
@@ -106,6 +126,26 @@ export function TripResources({
                   </ThemedText>
                 </Pressable>
               ) : null}
+              {r.kind === 'flight' && r.fare ? (
+                <View style={styles.fareActions}>
+                  <Pressable
+                    onPress={() => openPartner(r.fare!.link ?? flightSearchUrl(r.fare!.from, r.fare!.to, r.fare!.depart, r.fare!.return || undefined), 'flights')}
+                    hitSlop={6}
+                    accessibilityRole="link">
+                    <ThemedText type="small" style={{ fontWeight: '600' }}>
+                      Check price ↗
+                    </ThemedText>
+                  </Pressable>
+                  {editable ? (
+                    <Pressable onPress={() => onAddFlights(r)} hitSlop={6} accessibilityRole="button" style={styles.copy}>
+                      <LineIcon name="calendarPlus" color={theme.text} size={15} />
+                      <ThemedText type="small" style={{ fontWeight: '600' }}>
+                        Add to itinerary
+                      </ThemedText>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
           );
         })}
@@ -114,7 +154,133 @@ export function TripResources({
   );
 }
 
+/** A saved fare: where to, the price as it was when saved (and when), dates, airline and stops. */
+function FareBody({ resource: r, fare: f, by }: { resource: TripResource; fare: SavedFare; by?: string }) {
+  const theme = useTheme();
+  const city = cityOf(f);
+  const stops = f.stops === 0 ? 'Nonstop' : f.stops === 1 ? '1 stop' : `${f.stops} stops`;
+  const when = f.return ? `${formatDay(f.depart)} to ${formatDay(f.return)}` : formatDay(f.depart);
+  // The day it was seen, without the weekday: "Dec 13".
+  const seen = new Date(f.seenAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return (
+    <View style={{ gap: Spacing.one, width: CARD }}>
+      <View style={[styles.photo, { backgroundColor: theme.backgroundElement }]}>
+        <FarePhoto id={r.key} city={city} />
+      </View>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.kind}>
+        Flight · {f.from} → {f.to}
+      </ThemedText>
+      <ThemedText type="smallBold" numberOfLines={1}>
+        {city}
+      </ThemedText>
+      <ThemedText type="small" numberOfLines={1}>
+        {money(f.price)} {f.return ? 'round trip' : 'one way'}
+        <ThemedText type="small" themeColor="textSecondary">
+          {' '}
+          · seen {seen}
+        </ThemedText>
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+        {when} · {f.airline} · {stops}
+      </ThemedText>
+      {by ? (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          Saved by {by}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+function FarePhoto({ id, city }: { id: string; city: string }) {
+  const photo = usePlacePhoto(city);
+  return <Photo id={id} url={photo?.url} icon="✈️" height={PHOTO_HEIGHT} />;
+}
+
 const CARD = 200;
+const PHOTO_HEIGHT = 120;
+
+/**
+ * A saved thing's photo, found the same way its own card finds one: a city's cover, a neighbourhood's
+ * photo, a guide's first place with a photo, a sample day's first place. Saves rarely carry a photo of
+ * their own (most plans have none stored), so it's looked up here.
+ */
+function ResourcePhoto({ resource: r }: { resource: TripResource }) {
+  if (r.photoUrl) return <Image source={{ uri: r.photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />;
+  switch (r.kind) {
+    case 'flight':
+      return <FarePhoto id={r.key} city={r.location ?? r.name} />;
+    case 'city':
+      return <CityPhoto resource={r} />;
+    case 'area':
+      return <AreaResourcePhoto resource={r} />;
+    case 'list':
+      return <ListPhoto resource={r} />;
+    case 'day':
+      return <DayPhoto resource={r} />;
+  }
+}
+
+function CityPhoto({ resource: r }: { resource: TripResource }) {
+  const cover = useCityCover({ key: r.key, name: r.name });
+  return <Photo id={r.key} url={cover?.url} icon="🏙️" height={PHOTO_HEIGHT} />;
+}
+
+function AreaResourcePhoto({ resource: r }: { resource: TripResource }) {
+  const bar = r.key.indexOf('|');
+  const cityKey = r.key.slice(0, bar);
+  const key = r.key.slice(bar + 1);
+  useContentVersion();
+  // Just enough of an area for its photo: an admin's photo if one was set, and its other names to search by.
+  const seed = (AREA_SEEDS[cityKey] ?? []).find((s) => slug(s.name) === key);
+  const edit = contentEdits('area')[r.key] as { photoUrl?: string; aliases?: string[] } | undefined;
+  const area = {
+    key,
+    cityKey,
+    name: r.name,
+    aliases: edit?.aliases ?? seed?.aliases ?? [],
+    photoUrl: edit?.photoUrl || undefined,
+  } as unknown as CityArea;
+  return <AreaPhoto area={area} cityName={r.location ?? ''} height={PHOTO_HEIGHT} />;
+}
+
+function ListPhoto({ resource: r }: { resource: TripResource }) {
+  const [items, setItems] = useState<ListItem[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadList(r.key).then((list) => live && setItems(list?.items ?? []));
+    return () => {
+      live = false;
+    };
+  }, [r.key]);
+  // Like the guide's own card: its first places side by side (ones with a photo of their own first).
+  const shown = [...(items ?? [])].sort((a, b) => Number(!!b.photoUrl) - Number(!!a.photoUrl)).slice(0, 2);
+  if (!shown.length) return <Photo id={r.key} icon="📍" height={PHOTO_HEIGHT} />;
+  return (
+    <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', gap: 2 }]}>
+      {shown.map((i) => (
+        <View key={i.placeKey} style={{ flex: 1, overflow: 'hidden' }}>
+          <PlacePhoto place={photoSubject(i)} id={i.placeKey} height={PHOTO_HEIGHT} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function DayPhoto({ resource: r }: { resource: TripResource }) {
+  const src = sampleDaySource(r.key);
+  const tripId = src?.tripId ?? '';
+  useLoad(() => (tripId ? loadTrip(tripId) : Promise.resolve()), tripId);
+  const stops = useStore(selectItems(tripId), tripId).filter((i) => i.day === src?.day);
+  const city = r.location ?? '';
+  const stop = stops.map((i) => dayStop(i, city)).find((s) => s.place);
+  if (!stop) return <Photo id={r.key} icon="☀️" height={PHOTO_HEIGHT} />;
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <StopThumb stop={stop} width="100%" height={PHOTO_HEIGHT} radius={0} />
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
@@ -134,5 +300,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
+  fareActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: Spacing.one, marginTop: 2 },
   copy: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + 2, marginTop: 2 },
 });
