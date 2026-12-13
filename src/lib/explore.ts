@@ -24,8 +24,50 @@ export const STYLES = [
   'Road trip',
   'Camping',
   'Ski',
+  'Wildlife',
+  'Festivals',
+  'Wine',
+  'City break',
+  'Backpacking',
+  'Friends',
+  'Solo',
+  'Cruise',
+  'Train journey',
 ] as const;
 export type Style = (typeof STYLES)[number];
+
+/** Each style's small icon (trip cards, the Style filter). */
+export const STYLE_ICONS: Record<Style, string> = {
+  Family: '👨‍👩‍👧',
+  Romantic: '💞',
+  Adventure: '🧗',
+  Relaxing: '🧘',
+  Outdoors: '🥾',
+  Beach: '🏖️',
+  Food: '🍜',
+  Culture: '🏛️',
+  Nightlife: '🍸',
+  'Road trip': '🚗',
+  Camping: '⛺',
+  Ski: '⛷️',
+  Wildlife: '🦒',
+  Festivals: '🎉',
+  Wine: '🍷',
+  'City break': '🏙️',
+  Backpacking: '🎒',
+  Friends: '👯',
+  Solo: '🧍',
+  Cruise: '🛳️',
+  'Train journey': '🚆',
+};
+
+/** A trip's main style: the most telling one it has (a safari is Wildlife before Adventure or Outdoors). */
+const STYLE_PRIORITY: Style[] = [
+  'Ski', 'Wildlife', 'Festivals', 'Cruise', 'Train journey', 'Romantic', 'Family', 'Friends', 'Solo', 'Road trip',
+  'Camping', 'Backpacking', 'Wine', 'Beach', 'Food', 'Nightlife', 'Culture', 'Adventure', 'Outdoors', 'Relaxing', 'City break',
+];
+export const mainStyle = (styles: readonly string[] | undefined): Style | undefined =>
+  STYLE_PRIORITY.find((s) => styles?.includes(s));
 
 /** Rough spend, from where people stay: $ hostels and camping up to $$$$ luxury hotels. */
 export type Budget = 1 | 2 | 3 | 4;
@@ -50,6 +92,18 @@ const STYLE_WORDS: [Style, RegExp][] = [
   ['Adventure', /\b(safari|scuba|div(e|ing)|snorkel\w*|surf\w*|kayak\w*|raft\w*|zip ?line|canyon\w*|trek\w*|climb\w*|paraglid\w*|bungee|volcano|glacier walk)\b/],
   ['Relaxing', /\b(spa|onsen|hot springs?|yoga|retreat|wellness|massage|thermal baths?|hammam|all[- ]inclusive)\b/],
   ['Ski', /\b(ski(ing)?|snowboard\w*|slopes?|apr[eè]s)\b/],
+  ['Wildlife', /\b(safari|wildlife|whales?|gorillas?|penguins?|game drives?|elephants?|lions?|bird ?watching|great migration|sea turtles?|orcas?|polar bears?)\b/],
+  ['Festivals', /\b(festival|\w*fest|carnival|carnaval|mardi gras|coachella|burning man|new year'?s eve|nye|fiesta|grand prix|formula ?1|world cup|olympics|super bowl|day of the dead|diwali|holi|songkran|hanami)\b/],
+  ['Wine', /\b(wine\w*|winer(y|ies)|vineyards?|bodegas?|champagne house|cellar door|tasting room)\b/],
+  ['Backpacking', /\b(backpack\w*|hostels?|gap year|shoestring|interrail|eurail)\b/],
+  ['Friends', /\b(friends|girls'? trip|guys'? trip|bachelor(ette)?|stag|hen (do|party)|reunion|squad)\b/],
+  ['Solo', /\b(solo|by myself|on my own)\b/],
+];
+
+/** Kinds of trip told by the title alone (a "sunset cruise" stop doesn't make a cruise holiday). */
+const TITLE_STYLES: [Style, RegExp][] = [
+  ['Cruise', /\b(cruise|sailing|yacht|island hopping|gulet)\b/],
+  ['Train journey', /\b(rail|train|interrail|eurail|shinkansen|orient express|by train)\b/],
 ];
 
 /** Hotel names and kinds of stay, from luxury down. The first match wins. */
@@ -155,12 +209,20 @@ export function tripFacts(trip: Trip, items: ItineraryItem[]): TripFacts {
   const words = norm([trip.title, ...items.map((i) => `${i.title} ${i.details.notes ?? ''}`)].join(' '));
   for (const [style, re] of STYLE_WORDS) if (re.test(words)) styles.add(style);
   if (items.some((i) => i.category === 'activity' && i.subtype === 'hike')) styles.add('Adventure');
+  const title = norm(trip.title);
+  for (const [style, re] of TITLE_STYLES) if (re.test(title)) styles.add(style);
+  // Two or more train legs: a trip by rail.
+  if (items.filter((i) => i.category === 'travel' && i.subtype === 'train').length >= 2) styles.add('Train journey');
 
   // How many places it goes: count cities (or, for places we don't know, the names typed).
   const stopKeys = new Set(infos.map((i, n) => i.keys.find((k) => k.startsWith('c:')) ?? `x:${norm(places[n])}`));
   const stops: Stops | undefined = !stopKeys.size ? undefined : stopKeys.size === 1 ? 'one' : stopKeys.size <= 3 ? 'few' : 'many';
+  const budget = tripBudget(items);
+  // A short stay in one city with no beach or outdoors to it; a cheap trip to many places.
+  if (stops === 'one' && days !== undefined && days <= 4 && !styles.has('Beach') && !styles.has('Outdoors') && !styles.has('Camping') && !styles.has('Ski')) styles.add('City break');
+  if (budget === 1 && stops === 'many') styles.add('Backpacking');
 
-  return { from, fromCountry, fromContinent: fromPlace?.continent, fromKeys: fromPlace?.keys ?? [], places, placeKeys, countries, continents, days, length, month, styles: STYLES.filter((st) => styles.has(st)), budget: tripBudget(items), stops, text };
+  return { from, fromCountry, fromContinent: fromPlace?.continent, fromKeys: fromPlace?.keys ?? [], places, placeKeys, countries, continents, days, length, month, styles: STYLES.filter((st) => styles.has(st)), budget, stops, text };
 }
 
 export type Filters = {
