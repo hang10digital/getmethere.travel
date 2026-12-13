@@ -333,9 +333,13 @@ function NextTrip({ trip, today }: { trip: Trip; today: string }) {
       <Pressable accessibilityLabel={`${trip.title}, ${c.big}`}>
         <TripCover trip={trip} height={width >= 1080 ? 440 : width >= 720 ? 380 : 300}>
           <View style={s.heroText}>
-            <ThemedText style={s.kicker}>{c.big.toUpperCase()}</ThemedText>
-            <ThemedText style={s.heroTitle}>{trip.title}</ThemedText>
-            <ThemedText style={s.heroSub}>{c.small}</ThemedText>
+            <ThemedText style={s.kicker} numberOfLines={1}>
+              {c.big.toUpperCase()}
+              <ThemedText style={s.heroSub}>{c.small ? `  ·  ${c.small}` : ''}</ThemedText>
+            </ThemedText>
+            <ThemedText style={s.heroTitle} numberOfLines={1}>
+              {trip.title}
+            </ThemedText>
           </View>
         </TripCover>
       </Pressable>

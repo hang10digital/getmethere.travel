@@ -85,7 +85,9 @@ export default function SampleDayScreen() {
         </View>
         <View style={styles.shade} pointerEvents="none" />
         <View style={styles.heroText} pointerEvents="none">
-          <ThemedText style={styles.heroTitle}>{day.title}</ThemedText>
+          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+            {day.title}
+          </ThemedText>
         </View>
       </View>
       <HeroFacts kicker={[formatDay(day.day), `${stops.length} stops`, dayPace(stops.length)].join(' · ')} save={dayHeart(day)} />

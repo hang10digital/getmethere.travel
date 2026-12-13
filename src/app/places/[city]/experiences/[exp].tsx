@@ -86,7 +86,9 @@ export default function ExperienceScreen() {
       <View>
         <Photo id={`${city.key}|${group.key}`} icon={experienceIcon(group)} height={300} standIn={group.standIn} now />
         <View style={styles.heroText} pointerEvents="none">
-          <ThemedText style={styles.heroTitle}>{group.name}</ThemedText>
+          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+            {group.name}
+          </ThemedText>
         </View>
       </View>
 
