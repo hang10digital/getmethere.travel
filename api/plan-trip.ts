@@ -16,7 +16,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 
-import { AI_PLANS, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, MIN_CREDITS, MODEL, reply, rest, rpc, signedInUser, type Balance, type DraftItem, type TripDraft } from './_ai';
+import { AI_PLANS, communityPicks, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, MIN_CREDITS, MODEL, placesIn, reply, rest, rpc, signedInUser, type Balance, type DraftItem, type TripDraft } from './_ai';
 
 const SCHEMA = {
   type: 'object',
@@ -66,6 +66,9 @@ export async function POST(request: Request): Promise<Response> {
   const today = typeof body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const home = [user.homeCity, user.homeAirport].filter(Boolean).join(', ');
   const details = detailLines(body.details, home);
+  const set = body.details && typeof body.details === 'object' ? (body.details as { destinations?: unknown }).destinations : undefined;
+  const wanted = Array.isArray(set) && set.length ? set.filter((x): x is string => typeof x === 'string') : placesIn(prompt);
+  const picks = await communityPicks(user, wanted);
 
   const client = new Anthropic();
   try {
@@ -80,7 +83,7 @@ export async function POST(request: Request): Promise<Response> {
         messages: [
           {
             role: 'user',
-            content: `Today is ${today}.\n\nTheir trip:\n${prompt}${details.length ? `\n\nTrip details they set (follow these; where they conflict with the description above, the description wins):\n- ${details.join('\n- ')}` : ''}`,
+            content: `Today is ${today}.\n\nTheir trip:\n${prompt}${details.length ? `\n\nTrip details they set (follow these; where they conflict with the description above, the description wins):\n- ${details.join('\n- ')}` : ''}${picks ? `\n\n${picks}` : ''}`,
           },
         ],
       })
