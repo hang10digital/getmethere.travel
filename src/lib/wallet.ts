@@ -203,8 +203,8 @@ export const PROGRAMS: Program[] = [
     kind: 'airline',
     airline: 'AF',
     alliance: 'skyteam',
-    tiers: ['Silver', 'Gold', 'Platinum'],
-    levels: { Silver: 'SkyTeam Elite', Gold: 'SkyTeam Elite Plus', Platinum: 'SkyTeam Elite Plus' },
+    tiers: ['Silver', 'Gold', 'Platinum', 'Ultimate'],
+    levels: { Silver: 'SkyTeam Elite', Gold: 'SkyTeam Elite Plus', Platinum: 'SkyTeam Elite Plus', Ultimate: 'SkyTeam Elite Plus' },
   },
   {
     id: 'virgin-atlantic',
@@ -227,7 +227,7 @@ export const PROGRAMS: Program[] = [
     name: 'Hilton Honors',
     kind: 'hotel',
     brands: ['hilton', 'conrad', 'waldorf', 'doubletree', 'hampton', 'curio', 'canopy', 'tapestry', 'lxr', 'embassy suites'],
-    tiers: ['Silver', 'Gold', 'Diamond'],
+    tiers: ['Silver', 'Gold', 'Diamond', 'Diamond Reserve'],
   },
   {
     id: 'hyatt',
