@@ -97,7 +97,6 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
   const offers = group.offers;
   const audio = /walking|history|ghost/i.test(group.name) ? audioToursUrl(city.name) : null;
   const subtype = exp?.ideas[0]?.subtype ?? 'tour';
-  const kicker = offers.length > 1 ? `${offers.length} ways to book` : offers.length ? 'Book ahead' : 'From travellers’ trips';
   const stats = useThingStats('experience', experienceHeartKey(city.key, group.key));
   return (
     <View style={styles.tile}>
@@ -105,10 +104,7 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
         <Pressable accessibilityRole="link" accessibilityLabel={`${group.name} in ${city.name}`}>
           <Photo id={`${city.key}|${group.key}`} icon={SECTION_ICON[group.section]} height={200} standIn={group.standIn} now />
           <View style={styles.tileText} pointerEvents="none">
-            <ThemedText style={styles.kicker} numberOfLines={1}>
-              {kicker}
-            </ThemedText>
-            <ThemedText style={styles.tileTitle} numberOfLines={1}>
+            <ThemedText style={styles.tileTitle} numberOfLines={2}>
               {group.name}
             </ThemedText>
           </View>

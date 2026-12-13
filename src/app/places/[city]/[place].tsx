@@ -5,6 +5,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, 
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PhotoCredit } from '@/components/photo-credit';
 import { DateField } from '@/components/date-field';
 import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, PlaceVisibility, useAdmin } from '@/components/admin-edit';
 import { staysHref, ThingCard, useCanonicalCity } from '@/components/city-ui';
@@ -279,8 +280,8 @@ export default function PlaceScreen() {
             {name}
           </ThemedText>
         </View>
+        <PhotoCredit credit={hero?.credit} link={hero?.link} />
       </View>
-      {hero?.credit ? <Credit photo={hero} /> : null}
       <HeroFacts
         kicker={[typeLabel, town, place?.doing?.length ? `Travellers come for ${joinWords(place.doing.slice(0, 3).map((d) => d.toLowerCase()))}` : '']
           .filter(Boolean)

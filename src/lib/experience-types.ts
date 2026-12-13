@@ -106,7 +106,9 @@ export function experienceGroups(experiences: Experience[], products: TicketProd
       if (!g.offers.some((o) => o.id === p.id)) g.offers.push(p);
     } else groups.set(key, { key, name: t.name, section: t.section, standIn: t.standIn, time: t.time, offers: [p] });
   }
-  return [...groups.values()].sort((a, b) => (b.exp?.trips.length ?? 0) - (a.exp?.trips.length ?? 0) || b.offers.length - a.offers.length);
+  // Ones you can book tickets for (on Tiqets) first, then by how many trips had them (Mark, 2026-12-13).
+  const bookable = (g: ExpGroup) => (g.offers.length ? 1 : 0);
+  return [...groups.values()].sort((a, b) => bookable(b) - bookable(a) || (b.exp?.trips.length ?? 0) - (a.exp?.trips.length ?? 0) || b.offers.length - a.offers.length);
 }
 
 /** The time of day most travellers did it at. */

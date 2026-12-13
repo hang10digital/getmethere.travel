@@ -66,7 +66,7 @@ export function TripCard({
               <CardAction
                 icon="copy"
                 label={`${trip.copies}`}
-                a11y={`Copy this trip and make it yours · copied ${trip.copies} ${trip.copies === 1 ? 'time' : 'times'}`}
+                a11y={`Copy this trip to your trips · copied ${trip.copies} ${trip.copies === 1 ? 'time' : 'times'}`}
                 onPress={onCopy}
               />
             ) : null}
