@@ -1,15 +1,13 @@
-import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
+import { AirportTile } from '@/components/guide-tiles';
 import { FilterRow, Pill, SearchBox } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { airlineLabel, airportHref, airportInfo, guideCodes, type AirportInfo } from '@/lib/airport-guide';
+import { Spacing } from '@/constants/theme';
+import { airlineLabel, airportInfo, guideCodes, type AirportInfo } from '@/lib/airport-guide';
 import { norm } from '@/lib/geo';
-import { loungesAt } from '@/lib/lounges';
 
 const CONTINENTS = ['North America', 'Europe', 'Asia', 'Oceania', 'South America', 'Africa'] as const;
 
@@ -58,32 +56,3 @@ export default function AirportsScreen() {
     </Screen>
   );
 }
-
-function AirportTile({ a }: { a: AirportInfo }) {
-  const theme = useTheme();
-  const lounges = loungesAt(a.code).length;
-  return (
-    <Link href={airportHref(a.code)} asChild>
-      <Pressable style={StyleSheet.flatten([styles.tile, { borderColor: theme.backgroundSelected }])}>
-        <View style={styles.head}>
-          <ThemedText style={[styles.code, { color: Accent }]}>{a.code}</ThemedText>
-          <ThemedText type="smallBold" style={{ fontSize: 16, flexShrink: 1 }} numberOfLines={1}>
-            {a.city}
-          </ThemedText>
-        </View>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {a.name}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {[a.country, lounges ? `${lounges} ${lounges === 1 ? 'lounge' : 'lounges'}` : ''].filter(Boolean).join(' · ')}
-        </ThemedText>
-      </Pressable>
-    </Link>
-  );
-}
-
-const styles = StyleSheet.create({
-  tile: { borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, gap: 2, height: '100%' },
-  head: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
-  code: { fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: 1 },
-});

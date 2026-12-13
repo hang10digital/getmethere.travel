@@ -223,7 +223,7 @@ function Related({ r }: { r: RewardsProgram }) {
     const b = brandOfProgram(r.id);
     if (b) links.push({ href: hotelBrandHref(b.id), label: `${b.name} hotels` });
   }
-  links.push({ href: '/rewards/awards', label: 'Points deals' });
+  links.push({ href: '/flights/points', label: 'Points deals' });
   links.push({ href: '/wallet', label: 'Your wallet' });
   return <QuietLinks links={links} />;
 }

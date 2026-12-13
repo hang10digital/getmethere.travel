@@ -33,6 +33,31 @@ export function normalizeAirport(code: string): string | undefined {
   return /^[A-Z]{3}$/.test(c) ? c : undefined;
 }
 
+/**
+ * First and last name. Before profile-extras.sql (or for older accounts) only the full name exists, so it
+ * splits at the first space: "Mary Ann Lee" → Mary / Ann Lee, which the person can then fix.
+ */
+export function nameParts(user: Pick<User, 'name' | 'firstName' | 'lastName'>): { first: string; last: string } {
+  if (user.firstName !== undefined && (user.firstName || user.lastName)) return { first: user.firstName, last: user.lastName ?? '' };
+  const [first = '', ...rest] = user.name.trim().split(/\s+/);
+  return { first, last: rest.join(' ') };
+}
+
+/** The full name shown everywhere: "Mark" + "Ramirez" → "Mark Ramirez". */
+export const joinName = (first: string, last: string) => [first.trim(), last.trim()].filter(Boolean).join(' ');
+
+/** "@Mark.Travels " or "instagram.com/mark.travels/" → "mark.travels". */
+export function cleanInstagram(text: string): string {
+  return text
+    .trim()
+    .replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '')
+    .replace(/^@+/, '')
+    .replace(/[/?#].*$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9._]/g, '')
+    .slice(0, 30);
+}
+
 /** "Sam Carter" → "SC" */
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);

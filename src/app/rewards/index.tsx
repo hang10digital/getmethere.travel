@@ -4,13 +4,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { CitySection } from '@/components/city-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
-import { MarkLogo } from '@/components/wallet-ui';
+import { RewardsTile } from '@/components/award-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { LEARN } from '@/lib/rewards-learn';
-import { KIND_TITLES, rewardsHref, rewardsMark, rewardsPrograms, type RewardsKind, type RewardsProgram } from '@/lib/rewards';
-import { selectMyWallet, useStore } from '@/lib/store';
-import { currenciesOf, statusIn } from '@/lib/wallet';
+import { KIND_TITLES, rewardsPrograms, type RewardsKind } from '@/lib/rewards';
 
 const KINDS: { kind: RewardsKind; note: string }[] = [
   { kind: 'airline', note: 'How you earn, what status brings, and the good uses.' },
@@ -27,7 +25,7 @@ export default function RewardsScreen() {
         <ThemedText themeColor="textSecondary">Guides to the big airline, hotel and credit card points programs, the trips where points go furthest, and tools to check a redemption. Checked December 2026.</ThemedText>
       </View>
       <Grid minWidth={260} max={2} rowGap={Spacing.three}>
-        <HubTile href="/rewards/awards" title="Points deals" note="Award trips where points go furthest, and tools that find the seats." />
+        <HubTile href="/flights/points" title="Points deals" note="Award trips where points go furthest, and tools that find the seats." />
         <HubTile href="/rewards/tools" title="Points tools" note="Is this award worth it, transfer and status calculators, and what your points are worth." />
       </Grid>
       <CitySection title="Start here" note="Short guides for getting more from your points.">
@@ -58,7 +56,7 @@ export default function RewardsScreen() {
   );
 }
 
-function HubTile({ href, title, note }: { href: '/rewards/awards' | '/rewards/tools'; title: string; note: string }) {
+function HubTile({ href, title, note }: { href: '/flights/points' | '/rewards/tools'; title: string; note: string }) {
   const theme = useTheme();
   return (
     <Link href={href} asChild>
@@ -74,29 +72,6 @@ function HubTile({ href, title, note }: { href: '/rewards/awards' | '/rewards/to
   );
 }
 
-function RewardsTile({ r }: { r: RewardsProgram }) {
-  const theme = useTheme();
-  const wallet = useStore(selectMyWallet);
-  const status = wallet ? statusIn(wallet, r.id) : undefined;
-  const holds = r.kind === 'card' ? !!wallet && currenciesOf(wallet).some((c) => c.id === r.id) : !!status;
-  return (
-    <Link href={rewardsHref(r.id)} asChild>
-      <Pressable style={StyleSheet.flatten([styles.tile, { borderColor: theme.backgroundSelected }])}>
-        <MarkLogo mark={rewardsMark(r)} size={40} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={1}>
-            {r.name}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {holds ? (status && status !== 'member' ? `Yours · ${status}` : 'Yours') : r.by}
-          </ThemedText>
-        </View>
-      </Pressable>
-    </Link>
-  );
-}
-
 const styles = StyleSheet.create({
   hub: { borderRadius: 16, padding: Spacing.four, gap: 6, height: '100%' },
-  tile: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, height: '100%' },
 });

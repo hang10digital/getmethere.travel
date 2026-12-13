@@ -40,6 +40,7 @@ import { Comments, VoteArrows } from '@/components/reviews';
 import { useContentVotes } from '@/hooks/use-content-votes';
 import { cityHeartKey } from '@/lib/hearts';
 import { CityAirports } from '@/components/city-airports';
+import { GuideIntro } from '@/components/guide-ui';
 
 export default function CityScreen() {
   const { city, loading, error } = useCity();
@@ -102,6 +103,7 @@ export default function CityScreen() {
         save={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }}
         aside={<CityAirports name={city.name} country={city.country} />}
       />
+      <GuideIntro city={city} />
 
       <CitySection title="How people plan it">
         <HowPeoplePlan city={city} stats={stats} />

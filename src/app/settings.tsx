@@ -1,18 +1,17 @@
 import { Link, Redirect, router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { CardAction } from '@/components/trip-card';
 import { Button, Chip, ErrorText, Row, Screen } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
-import { useDebounced } from '@/hooks/use-debounced';
 import { useTheme } from '@/hooks/use-theme';
-import { handleAvailable, mode, savePreferences, signOut, updateProfile } from '@/lib/api';
+import { mode, savePreferences, signOut, updateProfile } from '@/lib/api';
 import { COMMON_CURRENCIES } from '@/lib/budget';
 import { planById } from '@/lib/plans';
 import { getPrefs, localeDefaults, type Prefs } from '@/lib/prefs';
-import { cleanHandle, handleProblem, profilePath, suggestHandle, VISIBILITY_CHOICES } from '@/lib/profile';
+import { profilePath, VISIBILITY_CHOICES } from '@/lib/profile';
 import { siteUrl } from '@/lib/share';
 import { resetDemo, selectAuthReady, selectCurrentUser, selectOwnedTripCount, useStore } from '@/lib/store';
 import type { ProfileVisibility, User } from '@/lib/types';
@@ -47,7 +46,7 @@ export default function SettingsScreen() {
           <AccountSection user={user} />
           <Section title="More">
             <View style={{ gap: Spacing.two }}>
-              <CardAction label="Edit profile (photo, bio, countries)" onPress={() => router.push('/profile/edit')} />
+              <CardAction label="Edit profile (name, username, home, photos)" onPress={() => router.push('/profile/edit')} />
               <CardAction label="Cards & memberships" onPress={() => router.push('/wallet')} />
               <CardAction label="Travel friends" onPress={() => router.push('/friends')} />
               <CardAction label="Find travellers" onPress={() => router.push('/people')} />
@@ -63,35 +62,18 @@ export default function SettingsScreen() {
 /** Handle, who can see the profile, and whether upcoming trips show. */
 function PrivacySection({ user }: { user: User }) {
   const theme = useTheme();
-  const [handle, setHandle] = useState(user.username || '');
   const [visibility, setVisibility] = useState<ProfileVisibility>(user.profileVisibility ?? 'travellers');
   const [showUpcoming, setShowUpcoming] = useState(user.showUpcomingTrips !== false);
-  const [takenCheck, setTakenCheck] = useState<{ handle: string; taken: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [suggested] = useState(() => suggestHandle(user.name));
-  const checking = useDebounced(handle, 400);
-  const problem = handle ? handleProblem(handle) : null;
-  const taken = takenCheck?.handle === handle && takenCheck.taken;
 
-  useEffect(() => {
-    let live = true;
-    if (!checking || handleProblem(checking) || checking === user.username) return;
-    handleAvailable(checking).then((ok) => live && setTakenCheck({ handle: checking, taken: !ok }), () => undefined);
-    return () => {
-      live = false;
-    };
-  }, [checking, user.username]);
-
-  const dirty = handle !== (user.username || '') || visibility !== (user.profileVisibility ?? 'travellers') || showUpcoming !== (user.showUpcomingTrips !== false);
+  const dirty = visibility !== (user.profileVisibility ?? 'travellers') || showUpcoming !== (user.showUpcomingTrips !== false);
   const save = async () => {
     setError(null);
-    if (handle && problem) return setError(problem);
-    if (taken) return setError('Someone already has that handle. Try another.');
     setSaving(true);
     try {
-      await updateProfile({ username: handle, profileVisibility: visibility, showUpcomingTrips: showUpcoming });
+      await updateProfile({ profileVisibility: visibility, showUpcomingTrips: showUpcoming });
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch (e) {
@@ -100,36 +82,19 @@ function PrivacySection({ user }: { user: User }) {
       setSaving(false);
     }
   };
-  const link = siteUrl(profilePath({ id: user.id, username: handle && !problem ? handle : undefined })).replace(/^https?:\/\//, '');
+  const link = siteUrl(profilePath(user)).replace(/^https?:\/\//, '');
 
   return (
     <Section title="Your profile link and privacy">
-      <View style={{ gap: Spacing.two }}>
-        <ThemedText type="smallBold">Handle</ThemedText>
-        <View style={[styles.handleBox, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-          <ThemedText themeColor="textSecondary">@</ThemedText>
-          <TextInput
-            value={handle}
-            onChangeText={(t) => setHandle(cleanHandle(t))}
-            placeholder={suggested}
-            placeholderTextColor={theme.textSecondary}
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={24}
-            style={[styles.handleInput, { color: theme.text }]}
-            accessibilityLabel="Handle"
-          />
-        </View>
-        <ThemedText type="small" themeColor={problem || taken ? undefined : 'textSecondary'} style={problem || taken ? { color: '#D93F3F' } : undefined}>
-          {problem ?? (taken ? 'Someone already has that handle.' : `Your link: ${link}`)}
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">{user.username ? `@${user.username}` : 'No username yet'}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {link}
+          {'  ·  '}
+          <ThemedText type="small" style={{ color: Accent }} onPress={() => router.push('/profile/edit')}>
+            {user.username ? 'Change username' : 'Pick a username'}
+          </ThemedText>
         </ThemedText>
-        {!handle ? (
-          <Pressable onPress={() => setHandle(suggested)} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
-            <ThemedText type="small" style={{ color: Accent }}>
-              Use @{suggested}
-            </ThemedText>
-          </Pressable>
-        ) : null}
       </View>
 
       <View style={{ gap: Spacing.two }}>
@@ -172,7 +137,7 @@ function PrivacySection({ user }: { user: User }) {
 
       <ErrorText message={error} />
       <Row style={{ alignItems: 'center', gap: Spacing.three }}>
-        <Button label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !dirty || !!problem || !!taken} />
+        <Button label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving || !dirty} />
         {saved ? (
           <ThemedText type="small" style={{ color: Accent }}>
             Saved ✓

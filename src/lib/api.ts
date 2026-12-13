@@ -39,6 +39,10 @@ type ProfileRow = {
   username?: string | null;
   profile_visibility?: ProfileVisibility | null;
   show_upcoming_trips?: boolean | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  cover_url?: string | null;
+  instagram?: string | null;
 };
 /** What trip cards need about an owner. */
 const PROFILE_BASIC = 'id, name, home_city, plan, avatar_url, travel_styles';
@@ -46,9 +50,13 @@ const PROFILE_BASIC = 'id, name, home_city, plan, avatar_url, travel_styles';
 const PROFILE_DETAILS = `${PROFILE_BASIC}, bio, home_airport, dream_destinations, countries_visited`;
 /** Plus the share handle and privacy settings (needs public-profiles.sql). */
 const PROFILE_FULL = `${PROFILE_DETAILS}, username, profile_visibility, show_upcoming_trips`;
+/** Plus first/last name, cover photo and Instagram (needs profile-extras.sql). */
+const PROFILE_EXTRAS = `${PROFILE_FULL}, first_name, last_name, cover_url, instagram`;
 /** True once a read shows public-profiles.sql hasn't run, so later reads skip straight to the older columns. */
 let noPublicProfileColumns = false;
-const profileColumns = () => (noPublicProfileColumns ? PROFILE_DETAILS : PROFILE_FULL);
+/** True once a read shows profile-extras.sql hasn't run. */
+let noProfileExtras = false;
+const profileColumns = () => (noPublicProfileColumns ? PROFILE_DETAILS : noProfileExtras ? PROFILE_FULL : PROFILE_EXTRAS);
 const missingColumn = (e: { message: string } | null) => !!e && /column|schema cache/i.test(e.message);
 type TripRow = {
   id: string;
@@ -101,6 +109,10 @@ const toUser = (p: ProfileRow, email = ''): User => ({
   username: p.username === undefined ? undefined : (p.username ?? ''),
   profileVisibility: p.profile_visibility ?? undefined,
   showUpcomingTrips: p.show_upcoming_trips ?? undefined,
+  firstName: p.first_name === undefined ? undefined : (p.first_name ?? ''),
+  lastName: p.last_name === undefined ? undefined : (p.last_name ?? ''),
+  profileCoverUrl: p.cover_url === undefined ? undefined : (p.cover_url ?? ''),
+  instagram: p.instagram === undefined ? undefined : (p.instagram ?? ''),
 });
 
 /** Reads a profile, falling back to the basic columns if profile-details.sql hasn't been run yet. */
@@ -108,6 +120,10 @@ async function fetchProfiles(ids: string[]): Promise<ProfileRow[]> {
   if (!ids.length) return [];
   const full = await db().from('profiles').select(profileColumns()).in('id', ids);
   if (!full.error) return (full.data ?? []) as unknown as ProfileRow[];
+  if (missingColumn(full.error) && !noProfileExtras) {
+    noProfileExtras = true;
+    return fetchProfiles(ids);
+  }
   if (missingColumn(full.error) && !noPublicProfileColumns) {
     noPublicProfileColumns = true;
     return fetchProfiles(ids);
@@ -263,34 +279,47 @@ export async function updateProfile(patch: ProfilePatch) {
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) throw new Error('Sign in first.');
   const blank = (v: string | undefined) => (v === undefined ? undefined : v.trim() || null);
-  const { data, error } = await db()
-    .from('profiles')
-    .update({
-      name: patch.name === undefined ? undefined : clip(patch.name.trim(), LIMITS.name),
-      home_city: blank(patch.homeCity === undefined ? undefined : clip(patch.homeCity, LIMITS.homeCity)),
-      avatar_url: blank(patch.avatarUrl),
-      bio: blank(patch.bio),
-      home_airport: blank(patch.homeAirport),
-      travel_styles: patch.travelStyles,
-      dream_destinations: patch.dreamDestinations?.map((d) => clip(d, LIMITS.dream)),
-      countries_visited: patch.countriesVisited,
-      username: patch.username === undefined ? undefined : patch.username || null,
-      profile_visibility: patch.profileVisibility,
-      show_upcoming_trips: patch.showUpcomingTrips,
-    })
-    .eq('id', user.id)
-    .select(profileColumns())
-    .single<ProfileRow>();
+  const base = {
+    name: patch.name === undefined ? undefined : clip(patch.name.trim(), LIMITS.name),
+    home_city: blank(patch.homeCity === undefined ? undefined : clip(patch.homeCity, LIMITS.homeCity)),
+    avatar_url: blank(patch.avatarUrl),
+    bio: blank(patch.bio),
+    home_airport: blank(patch.homeAirport),
+    travel_styles: patch.travelStyles,
+    dream_destinations: patch.dreamDestinations?.map((d) => clip(d, LIMITS.dream)),
+    countries_visited: patch.countriesVisited,
+    username: patch.username === undefined ? undefined : patch.username || null,
+    profile_visibility: patch.profileVisibility,
+    show_upcoming_trips: patch.showUpcomingTrips,
+  };
+  const extras = {
+    first_name: patch.firstName === undefined ? undefined : clip(patch.firstName.trim(), LIMITS.firstName) || null,
+    last_name: patch.lastName === undefined ? undefined : clip(patch.lastName.trim(), LIMITS.lastName) || null,
+    cover_url: blank(patch.profileCoverUrl),
+    instagram: blank(patch.instagram),
+  };
+  const run = (row: object) => db().from('profiles').update(row).eq('id', user.id).select(profileColumns()).single<ProfileRow>();
+  let { data, error } = await run(noProfileExtras ? base : { ...base, ...extras });
+  // Before profile-extras.sql: save everything else (the full name still holds first and last).
+  let extrasLost = noProfileExtras && !!(extras.cover_url || extras.instagram);
+  if (error && /first_name|last_name|cover_url|instagram/i.test(error.message) && missingColumn(error)) {
+    noProfileExtras = true;
+    extrasLost = !!(extras.cover_url || extras.instagram);
+    ({ data, error } = await run(base));
+  }
   if (error && /username|profile_visibility|show_upcoming/i.test(error.message) && missingColumn(error)) {
     throw new Error('Share links and profile privacy need a database update first: run public-profiles.sql in the Supabase SQL Editor.');
   }
-  if (error && /profiles_username_key|duplicate key/i.test(error.message)) throw new Error('Someone already has that handle. Try another.');
-  if (error && /profiles_username/i.test(error.message)) throw new Error('That handle can’t be used. Try another.');
+  if (error && /profiles_username_key|duplicate key/i.test(error.message)) throw new Error('Someone already has that username. Try another.');
+  if (error && /profiles_username/i.test(error.message)) throw new Error('That username can’t be used. Try another.');
   if (missingColumn(error)) {
     throw new Error('Profiles need a database update first: run profile-details.sql in the Supabase SQL Editor.');
   }
   fail(error);
   if (data) store.cacheUsers([toUser(data, user.email)]);
+  if (extrasLost) {
+    throw new Error('Saved, except your cover photo and Instagram: those need profile-extras.sql run in the Supabase SQL Editor.');
+  }
 }
 
 // ---------- Wallet (private: cards, loyalty programs, memberships) ----------

@@ -22,6 +22,13 @@ export type User = {
   profileVisibility?: ProfileVisibility;
   /** Show trips that haven't happened yet on the profile (they say when you're away). Default true. */
   showUpcomingTrips?: boolean;
+  /** Name parts (profile-extras.sql). `name` stays the full name everything else shows. */
+  firstName?: string;
+  lastName?: string;
+  /** The profile banner. Empty = made from the person's trip covers. */
+  profileCoverUrl?: string;
+  /** Instagram username, without the @. */
+  instagram?: string;
 };
 
 /**
@@ -46,6 +53,10 @@ export type ProfilePatch = Partial<
     | 'username'
     | 'profileVisibility'
     | 'showUpcomingTrips'
+    | 'firstName'
+    | 'lastName'
+    | 'profileCoverUrl'
+    | 'instagram'
   >
 >;
 

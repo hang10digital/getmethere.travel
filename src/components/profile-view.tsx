@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, AccentTint, coverGradient, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -78,7 +78,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   return (
     <View style={styles.page}>
       <View>
-        <Banner trips={shownTrips} seed={user.id} narrow={narrow} />
+        <Banner trips={shownTrips} cover={user.profileCoverUrl} seed={user.id} narrow={narrow} />
         <View style={[styles.identity, { marginTop: -avatarSize / 2 }]}>
           <View style={[styles.avatarRing, { borderColor: theme.background, borderRadius: avatarSize }]}>
             <Avatar user={user} size={avatarSize} />
@@ -93,6 +93,15 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
             {[user.username ? `@${user.username}` : '', home ? `📍 ${home}` : ''].filter(Boolean).join('   ')}
           </ThemedText>
           {user.bio ? <ThemedText style={styles.bio}>{user.bio}</ThemedText> : own ? <Prompt text="Add a short bio" /> : null}
+          {user.instagram ? (
+            <ThemedText
+              type="small"
+              style={{ color: Accent }}
+              onPress={() => Linking.openURL(`https://instagram.com/${user.instagram}`)}
+              accessibilityRole="link">
+              Instagram @{user.instagram}
+            </ThemedText>
+          ) : null}
           {styles_.length ? (
             <View style={[styles.wrap, { marginTop: Spacing.two }]}>
               {styles_.map((s) => (
@@ -237,8 +246,9 @@ export function ProfileTeaser({ user, signedIn, actions }: { user: User; signedI
 }
 
 /** Up to three trip photos side by side (one on phones), or a colour wash when there are none. */
-function Banner({ trips, seed, narrow }: { trips: Trip[]; seed: string; narrow: boolean }) {
-  const photos = [...trips].filter((t) => t.coverUrl).sort((a, b) => b.likes - a.likes);
+function Banner({ trips, cover, seed, narrow }: { trips: Trip[]; cover?: string; seed: string; narrow: boolean }) {
+  // A cover photo picked in Edit profile wins; otherwise the best-liked trip covers.
+  const photos = cover ? [{ id: 'cover', coverUrl: cover }] : [...trips].filter((t) => t.coverUrl).sort((a, b) => b.likes - a.likes);
   const shown = photos.slice(0, narrow ? 1 : 3);
   const height = narrow ? 180 : 280;
   return (
