@@ -1,0 +1,275 @@
+import { Image } from 'expo-image';
+import { Link } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from './themed-text';
+import { Grid } from './ui';
+import { Accent, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useTheme } from '@/hooks/use-theme';
+import { progressLabel, progressOf, showcase, type Badge, type BadgeIcon, type BadgeReport, type BadgeTrack, type Metal, METAL_NAMES } from '@/lib/badges';
+import { formatShortDistance } from '@/lib/prefs';
+
+/**
+ * Travel badges, drawn as quiet medallions: a soft tint of the finish (bronze to diamond), a thin ring and
+ * a line glyph. No ribbons or shine; locked badges are a grey dashed outline. Inline SVG, so it works the
+ * same on web and phones with no icon package.
+ */
+
+/** Glyphs from Lucide (ISC licence), 24×24. */
+const GLYPHS: Record<BadgeIcon, string> = {
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
+  snowflake: '<path d="M2 12h20"/><path d="M12 2v20"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+  plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+  landing: '<path d="M2 22h20"/><path d="M3.77 10.77 2 9l2-4.5 1.1.55c.55.28.9.84.9 1.45s.35 1.17.9 1.45L8 8.5l3-6 1.05.53a2 2 0 0 1 1.09 1.52l.72 5.4a2 2 0 0 0 1.09 1.52l4.4 2.2c.42.22.78.55 1.01.96l.6 1.03c.49.88-.06 1.98-1.06 2.1l-1.18.15c-.47.06-.95-.02-1.37-.24L4.29 11.15a2 2 0 0 1-.52-.38Z"/>',
+  ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+  route: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+  repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  equator: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2v20" stroke-dasharray="2 3"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  luggage: '<path d="M6 20a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2"/><path d="M8 18V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14"/><path d="M10 20h4"/><circle cx="16" cy="20" r="2"/><circle cx="8" cy="20" r="2"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
+  calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+  building: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
+  pin: '<path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+  mountain: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
+};
+
+/** Muted finishes: ring, glyph and tint for light and dark screens. */
+const FINISH: Record<Metal, { ring: string; ink: string; inkDark: string }> = {
+  0: { ring: '#B98A5E', ink: '#8A5E37', inkDark: '#D9AE85' }, // bronze
+  1: { ring: '#9AA5B0', ink: '#5C6873', inkDark: '#C3CCD5' }, // silver
+  2: { ring: '#C9A54A', ink: '#8A6B1C', inkDark: '#E3C677' }, // gold
+  3: { ring: '#6FA3AE', ink: '#2F6672', inkDark: '#9CCAD3' }, // platinum
+  4: { ring: '#8E83C4', ink: '#54498E', inkDark: '#BDB4E8' }, // diamond
+};
+
+/** The finish's colour, for small marks such as progress bars and level dots. */
+export const metalColor = (m: Metal) => FINISH[m].ring;
+
+function medalUri(icon: BadgeIcon, metal: Metal | null, dark: boolean): string {
+  const f = metal === null ? null : FINISH[metal];
+  const ring = f ? f.ring : dark ? '#4a4f55' : '#c9cdd1';
+  const ink = f ? (dark ? f.inkDark : f.ink) : dark ? '#6b7177' : '#a9aeb3';
+  const tint = f ? `${f.ring}${dark ? '33' : '24'}` : 'none';
+  const dash = f ? '' : ' stroke-dasharray="3 3"';
+  return (
+    'data:image/svg+xml;utf8,' +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">` +
+        `<circle cx="32" cy="32" r="30" fill="${tint}" stroke="${ring}" stroke-width="2"${dash}/>` +
+        (f ? `<circle cx="32" cy="32" r="25.5" fill="none" stroke="${ring}" stroke-opacity="0.45" stroke-width="1"/>` : '') +
+        `<g transform="translate(19 19) scale(1.083)" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[icon]}</g>` +
+        `</svg>`,
+    )
+  );
+}
+
+/** A badge's medallion; `metal` null draws it locked. */
+export function BadgeMedal({ icon, metal, size = 56 }: { icon: BadgeIcon; metal: Metal | null; size?: number }) {
+  const dark = useColorScheme() === 'dark';
+  return <Image source={{ uri: medalUri(icon, metal, dark) }} style={{ width: size, height: size }} contentFit="contain" />;
+}
+
+/** "Mar 2025", for when a badge was earned. */
+export function earnedLabel(b: Badge): string {
+  if (!b.earned) return '';
+  if (!b.earnedOn) return 'From your countries';
+  const d = new Date(`${b.earnedOn}T00:00:00Z`);
+  return `Earned ${d.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}`;
+}
+
+/** A medal with its name and level under it, for the profile's row of badges. */
+export function BadgeChip({ badge, size = 60 }: { badge: Badge; size?: number }) {
+  return (
+    <View style={styles.chip} accessibilityLabel={`${badge.name}, ${METAL_NAMES[badge.metal]}. ${badge.goal}`}>
+      <BadgeMedal icon={badge.icon} metal={badge.metal} size={size} />
+      <ThemedText type="smallBold" style={styles.chipName} numberOfLines={2}>
+        {badge.name}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.chipSub} numberOfLines={1}>
+        {badge.levels > 1 ? `Level ${badge.level} of ${badge.levels}` : METAL_NAMES[badge.metal]}
+      </ThemedText>
+    </View>
+  );
+}
+
+/** A thin bar in the next level's finish. */
+export function ProgressBar({ value, metal }: { value: number; metal: Metal }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.bar, { backgroundColor: theme.backgroundSelected }]}>
+      <View style={[styles.barFill, { width: `${Math.round(value * 100)}%`, backgroundColor: metalColor(metal) }]} />
+    </View>
+  );
+}
+
+/** Small dots for a track's levels, filled up to the one reached. */
+function LevelDots({ track }: { track: BadgeTrack }) {
+  const theme = useTheme();
+  if (track.badges.length < 2) return null;
+  return (
+    <View style={styles.dots}>
+      {track.badges.map((b) => (
+        <View key={b.key} style={[styles.dot, { backgroundColor: b.earned ? metalColor(b.metal) : theme.backgroundSelected }]} />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * One track on the badges page: the level reached (or the first, locked), what the next one needs with a
+ * progress bar, and level dots. Tap to see every level with its date.
+ */
+export function TrackCard({ track }: { track: BadgeTrack }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const shown = track.top ?? track.badges[0];
+  const next = track.next;
+  const km = formatShortDistance;
+  return (
+    <Pressable
+      onPress={() => setOpen((o) => !o)}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+      <View style={styles.cardHead}>
+        <BadgeMedal icon={shown.icon} metal={track.top ? track.top.metal : null} size={52} />
+        <View style={styles.cardText}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.kicker} numberOfLines={1}>
+            {track.title}
+          </ThemedText>
+          <ThemedText type="smallBold" style={styles.cardName} numberOfLines={1}>
+            {track.top ? track.top.name : 'Not yet'}
+          </ThemedText>
+          {next ? (
+            <>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                {track.top ? 'Next: ' : ''}
+                {next.goal}
+              </ThemedText>
+              {track.badges.length > 1 || track.value > 0 ? (
+                <View style={styles.progressRow}>
+                  <View style={{ flex: 1 }}>
+                    <ProgressBar value={progressOf(track)} metal={next.metal} />
+                  </View>
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.progressText} numberOfLines={1}>
+                    {progressLabel(track, km)}
+                  </ThemedText>
+                </View>
+              ) : null}
+            </>
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {track.badges.length > 1 ? 'Every level earned' : earnedLabel(track.top!)}
+            </ThemedText>
+          )}
+        </View>
+      </View>
+      <LevelDots track={track} />
+      {open ? (
+        <View style={[styles.levels, { borderColor: theme.backgroundSelected }]}>
+          {track.badges.map((b) => (
+            <View key={b.key} style={styles.levelRow}>
+              <BadgeMedal icon={b.icon} metal={b.earned ? b.metal : null} size={30} />
+              <View style={{ flex: 1 }}>
+                <ThemedText type="smallBold" style={{ opacity: b.earned ? 1 : 0.6 }} numberOfLines={1}>
+                  {b.name}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                  {b.goal}
+                </ThemedText>
+              </View>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.levelDate} numberOfLines={1}>
+                {b.earned ? earnedLabel(b).replace('Earned ', '') : METAL_NAMES[b.metal]}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/**
+ * The profile's badges: how many earned, the best of each track, and on your own profile the ones you're
+ * closest to. "See all" opens the full page.
+ */
+export function ProfileBadges({ report, href, own, almost, limit = 8 }: { report: BadgeReport; href: string; own?: boolean; almost: BadgeTrack[]; limit?: number }) {
+  const best = showcase(report);
+  return (
+    <View style={styles.profile}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {report.earned.length.toLocaleString('en-US')} of {report.total.toLocaleString('en-US')} badges earned
+      </ThemedText>
+      {best.length ? (
+        <Grid minWidth={104} max={8} min={3} gap={Spacing.two} rowGap={Spacing.three}>
+          {best.slice(0, limit).map((b) => (
+            <BadgeChip key={b.key} badge={b} />
+          ))}
+        </Grid>
+      ) : null}
+      {own && almost.length ? (
+        <View style={styles.almost}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>
+            Almost there
+          </ThemedText>
+          <Grid minWidth={220} max={3} gap={Spacing.three} rowGap={Spacing.two}>
+            {almost.map((t) => (
+              <View key={t.id} style={styles.almostRow}>
+                <BadgeMedal icon={t.icon} metal={null} size={34} />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <ThemedText type="smallBold" numberOfLines={1}>
+                    {t.next!.name}
+                  </ThemedText>
+                  <ProgressBar value={progressOf(t)} metal={t.next!.metal} />
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.progressText} numberOfLines={1}>
+                    {progressLabel(t, formatShortDistance)}
+                  </ThemedText>
+                </View>
+              </View>
+            ))}
+          </Grid>
+        </View>
+      ) : null}
+      <Link href={href as never} asChild>
+        <Pressable hitSlop={6} style={{ alignSelf: 'flex-start' }} accessibilityRole="link">
+          <ThemedText type="small" style={{ color: Accent }}>
+            See all {report.total.toLocaleString('en-US')} badges
+          </ThemedText>
+        </Pressable>
+      </Link>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  chip: { alignItems: 'center', gap: 2 },
+  chipName: { textAlign: 'center', fontSize: 13, lineHeight: 17, marginTop: Spacing.one },
+  chipSub: { textAlign: 'center', fontSize: 11, lineHeight: 14 },
+  bar: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  barFill: { height: 4, borderRadius: 2 },
+  dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingLeft: 52 + Spacing.three },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  card: { borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
+  cardHead: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
+  cardText: { flex: 1, gap: 2, minWidth: 0 },
+  kicker: { textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11 },
+  cardName: { fontSize: 16, lineHeight: 22 },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
+  progressText: { fontSize: 12, lineHeight: 16 },
+  levels: { borderTopWidth: 1, paddingTop: Spacing.two, gap: Spacing.two },
+  levelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  levelDate: { fontSize: 12 },
+  profile: { gap: Spacing.three },
+  almost: { gap: Spacing.two },
+  almostRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+});

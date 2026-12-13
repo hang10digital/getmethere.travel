@@ -20,12 +20,14 @@ import type { ItineraryItem, Trip, User } from './types';
  * the map, but the "of 195" count is the UN's 193 members plus the Vatican and Palestine.
  */
 const NOT_UN = new Set(['HK', 'MO', 'TW', 'XK', 'PR', 'GU', 'VI', 'VG', 'KY', 'BM', 'AW', 'CW', 'GP', 'MQ', 'TC', 'GF', 'RE', 'FO', 'GI', 'GL', 'CK', 'PF', 'NC', 'AQ']);
+/** Whether a country counts towards the UN's 195 (territories, Taiwan and Kosovo don't). */
+export const isUnCountry = (code: string) => !NOT_UN.has(code.toUpperCase());
 export const UN_COUNTRIES = COUNTRIES.filter((c) => !NOT_UN.has(c.code)).length;
 export const ALL_CONTINENTS = 7;
 const EARTH_KM = 40_075;
 
 let coords: Map<string, [number, number]> | null = null;
-function airportCoords(code: string | undefined): [number, number] | null {
+export function airportCoords(code: string | undefined): [number, number] | null {
   if (!code) return null;
   if (!coords) {
     coords = new Map();
@@ -61,7 +63,7 @@ export function pastTrips(trips: Trip[], on = today()): Trip[] {
 const nightsOf = (t: Trip) => (t.startDate ? Math.max(0, Math.round((parse(t.endDate ?? t.startDate) - parse(t.startDate)) / DAY)) : 0);
 
 /** Nights away across trips, counting overlapping trips once. */
-function nightsAway(trips: Trip[]): number {
+export function nightsAway(trips: Trip[]): number {
   const ranges = trips
     .filter((t) => t.startDate)
     .map((t) => [parse(t.startDate!), parse(t.endDate ?? t.startDate!)] as [number, number])
@@ -84,7 +86,7 @@ const codeOfAirport = (code: string | undefined, text: string | undefined) => (a
 export type FlightLegStat = { from?: string; to?: string; fromName: string; toName: string; km: number | null; airline: string | null; year: string };
 
 /** Every flight taken on these trips, one per leg of a connecting journey. */
-function flightsOf(items: ItineraryItem[]): FlightLegStat[] {
+export function flightsOf(items: ItineraryItem[]): FlightLegStat[] {
   const out: FlightLegStat[] = [];
   for (const i of items) {
     if (i.category !== 'travel' || i.subtype !== 'flight') continue;
