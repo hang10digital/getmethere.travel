@@ -1,33 +1,48 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Link } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { Children, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { FollowButton } from '@/components/follow-button';
+import { FriendButton } from '@/components/friend-button';
 import { PersonRow } from '@/components/person-row';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { loadAllFollows, loadAllPeople, searchPublicTrips } from '@/lib/api';
+import { loadAllFollows, loadAllPeople, loadFriends, searchPublicTrips } from '@/lib/api';
+import { cityKeyOf } from '@/lib/discover';
 import { EMPTY_FILTERS } from '@/lib/explore';
 import { homeOf } from '@/lib/home';
 import { personMatches, sharedDreams, sharedStyles, travelStats } from '@/lib/profile';
-import { friendLists, selectCurrentUser, selectFriendships, selectFollowEdges, selectFollowingIds, selectPublicTrips, useStore, type State } from '@/lib/store';
+import {
+  followGraph,
+  friendLists,
+  selectCurrentUser,
+  selectFollowEdges,
+  selectFollowingIds,
+  selectFriendships,
+  selectMyHearts,
+  selectMyTrips,
+  selectPublicTrips,
+  useStore,
+  type State,
+} from '@/lib/store';
 import type { Trip, User } from '@/lib/types';
 
 const selectUsers = (s: State) => s.users;
-const ROW_MAX = 6;
 
 type Suggestion = { person: User; why: string };
 type PersonStats = { followers: number; following: number; followedBy: User[] };
+type Tab = 'suggested' | 'following' | 'followers' | 'friends';
 
 /**
- * Find travellers to follow: people near you, people who travel like you, people who dream of the
- * same places, and popular trip planners. Search covers names, home cities, styles and dreams.
+ * People: who you follow, who follows you, your travel friends (request + accept; following each other
+ * is not the same thing), and suggestions of who to follow next. Signed out, it's suggestions only.
+ * Search covers everyone: names, home cities, styles and dreams.
  */
 export default function PeopleScreen() {
   const theme = useTheme();
@@ -36,9 +51,13 @@ export default function PeopleScreen() {
   const publicTrips = useStore(selectPublicTrips);
   const followingIds = useStore(selectFollowingIds);
   const edges = useStore(selectFollowEdges);
+  const friendships = useStore(selectFriendships);
+  const myTrips = useStore(selectMyTrips);
+  const hearts = useStore(selectMyHearts);
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   // The most popular public trips (not all of them), for travellers' cards and who's popular.
   const { error } = useLoad(
-    () => Promise.all([loadAllPeople(), searchPublicTrips({ filters: EMPTY_FILTERS }, 0, 200), loadAllFollows()]),
+    () => Promise.all([loadAllPeople(), searchPublicTrips({ filters: EMPTY_FILTERS }, 0, 200), loadAllFollows(), me ? loadFriends() : undefined]),
     me?.id ?? 'guest',
   );
   const [query, setQuery] = useState('');
@@ -67,13 +86,33 @@ export default function PeopleScreen() {
       followedBy: followingIds.filter((id) => followers.has(id)).map((id) => byId.get(id)).filter((p): p is User => !!p?.name),
     };
   };
+  const card = (person: User, why: string) => (
+    <PersonCard key={person.id} person={person} why={why} trips={tripsBy.get(person.id) ?? []} stats={statsOf(person)} onError={setFollowError} />
+  );
+
+  const graph = me ? followGraph(edges, me.id) : { followers: [], following: [], friends: [] };
+  const { friends, incoming, outgoing } = friendLists(friendships, me?.id ?? null);
+  const tab: Tab = me && (tabParam === 'following' || tabParam === 'followers' || tabParam === 'friends') ? tabParam : 'suggested';
+  const tabs: { value: Tab; label: string; dot?: boolean }[] = [
+    { value: 'suggested', label: 'Suggested' },
+    { value: 'following', label: count('Following', graph.following.length) },
+    { value: 'followers', label: count('Followers', graph.followers.length) },
+    { value: 'friends', label: count('Travel friends', friends.length), dot: incoming.length > 0 },
+  ];
+
+  const head = (
+    <>
+      <Header query={query} setQuery={setQuery} />
+      {me && !query.trim() ? <Tabs tabs={tabs} value={tab} onChange={(t) => router.setParams({ tab: t === 'suggested' ? undefined : t })} /> : null}
+      <ErrorText message={error ?? followError} />
+    </>
+  );
 
   if (query.trim()) {
     const hits = others.filter((u) => personMatches(u, query)).sort((a, b) => popularity(b) - popularity(a));
     return (
       <Screen>
-        <Header query={query} setQuery={setQuery} />
-        <ErrorText message={error ?? followError} />
+        {head}
         {hits.length ? (
           <View>
             {hits.map((p) => (
@@ -87,20 +126,132 @@ export default function PeopleScreen() {
     );
   }
 
-  // Each person shows up once, in the first section that fits them.
+  const people = (ids: string[]) => ids.map((id) => byId.get(id)).filter((p): p is User => !!p?.name);
+  const sharedTrips = (id: string) => myTrips.filter((t) => t.ownerId === id || t.memberIds.includes(id)).length;
+  const isFriend = new Set(friends);
+
+  if (tab === 'following') {
+    const list = people(graph.following).sort((a, b) => popularity(b) - popularity(a));
+    return (
+      <Screen>
+        {head}
+        {list.length ? (
+          <Cards>{list.map((p) => card(p, isFriend.has(p.id) ? 'Travel friend' : graph.followers.includes(p.id) ? 'Follows you too' : (p.homeCity ?? 'Traveller')))}</Cards>
+        ) : (
+          <Empty text="You don't follow anyone yet. Follow travellers to see their trips on your home page." action="See suggestions" onPress={() => router.setParams({ tab: undefined })} />
+        )}
+      </Screen>
+    );
+  }
+
+  if (tab === 'followers') {
+    // People you haven't followed back come first.
+    const list = people(graph.followers).sort((a, b) => Number(followingIds.includes(a.id)) - Number(followingIds.includes(b.id)) || popularity(b) - popularity(a));
+    return (
+      <Screen>
+        {head}
+        {list.length ? (
+          <Cards>{list.map((p) => card(p, isFriend.has(p.id) ? 'Travel friend' : followingIds.includes(p.id) ? 'You follow each other' : (p.homeCity ?? 'Follows you')))}</Cards>
+        ) : (
+          <Empty text="Nobody follows you yet. Share a public trip to get noticed." action="Your trips" onPress={() => router.push('/trips')} />
+        )}
+      </Screen>
+    );
+  }
+
+  if (tab === 'friends') {
+    const list = people(friends).sort((a, b) => sharedTrips(b.id) - sharedTrips(a.id));
+    return (
+      <Screen>
+        {head}
+        <ThemedText type="small" themeColor="textSecondary">
+          The people you actually travel with. Following each other isn&apos;t enough: travel friends say yes to a request, then you can add each other to trips in one tap.
+        </ThemedText>
+        {incoming.length ? (
+          <View style={{ gap: Spacing.one }}>
+            <ThemedText type="smallBold" style={styles.sectionTitle}>
+              Requests for you
+            </ThemedText>
+            {people(incoming).map((p) => (
+              <PersonRow key={p.id} person={p} note="Wants to be travel friends" action={<FriendButton userId={p.id} onError={setFollowError} />} />
+            ))}
+          </View>
+        ) : null}
+        {list.length ? (
+          <Cards>
+            {list.map((p) => {
+              const n = sharedTrips(p.id);
+              return card(p, n ? `${n} ${n === 1 ? 'trip' : 'trips'} together` : (p.homeCity ?? 'Travel friend'));
+            })}
+          </Cards>
+        ) : (
+          <ThemedText themeColor="textSecondary">No travel friends yet. Tap &quot;+ Travel friend&quot; on someone&apos;s profile, or invite your crew.</ThemedText>
+        )}
+        {outgoing.length ? (
+          <View style={{ gap: Spacing.one }}>
+            <ThemedText type="smallBold" style={styles.sectionTitle}>
+              Waiting for an answer
+            </ThemedText>
+            {people(outgoing).map((p) => (
+              <PersonRow key={p.id} person={p} note="Request sent" action={<FriendButton userId={p.id} onError={setFollowError} />} />
+            ))}
+          </View>
+        ) : null}
+        <Link href="/friends">
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+            Invite travel friends by email or link →
+          </ThemedText>
+        </Link>
+      </Screen>
+    );
+  }
+
+  // Suggestions. Each person shows up once, in the first section that fits them.
   const fresh = others.filter((u) => !followingIds.includes(u.id));
   const used = new Set<string>();
   const take = (list: Suggestion[]) => {
-    const out = list.filter((s) => !used.has(s.person.id)).slice(0, ROW_MAX);
+    const out = list.filter((s) => !used.has(s.person.id));
     out.forEach((s) => used.add(s.person.id));
     return out;
   };
+  const viaFollows = me
+    ? take(
+        fresh
+          .map((person) => ({ person, by: statsOf(person).followedBy }))
+          .filter((x) => x.by.length)
+          .sort((a, b) => b.by.length - a.by.length || popularity(b.person) - popularity(a.person))
+          // The card's footer already says who follows them.
+          .map(({ person }) => ({ person, why: person.homeCity ?? 'Traveller' })),
+      )
+    : [];
   const home = me ? homeOf(me) : null;
+  const myAirport = me?.homeAirport?.trim().toUpperCase();
   const near = home
     ? take(
         fresh
-          .filter((u) => [u.homeCity, u.homeAirport].some((x) => x && home.places.has(x.trim().toLowerCase())))
-          .map((person) => ({ person, why: `Also near ${home.label}` })),
+          .filter((u) => (myAirport && u.homeAirport?.trim().toUpperCase() === myAirport) || [u.homeCity, u.homeAirport].some((x) => x && home.places.has(x.trim().toLowerCase())))
+          .map((person) => ({
+            person,
+            why: myAirport && person.homeAirport?.trim().toUpperCase() === myAirport ? `Also flies from ${myAirport}` : `Also near ${home.label}`,
+          })),
+      )
+    : [];
+  // Cities you've saved something in (a place, a city, an area or a sample day), and who has been there.
+  const savedCities = new Map<string, string>();
+  for (const h of hearts) {
+    const key = h.kind === 'city' ? h.key : h.kind === 'place' ? h.key.split('/')[0] : h.kind === 'area' || h.kind === 'day' || h.kind === 'experience' ? h.key.split('|')[0] : null;
+    if (key && !savedCities.has(key)) savedCities.set(key, cityName(key, h));
+  }
+  const beenThere = savedCities.size
+    ? take(
+        fresh
+          .map((person) => {
+            const city = (tripsBy.get(person.id) ?? []).map((t) => cityKeyOf(t.destination ?? '')).find((k) => k && savedCities.has(k));
+            return { person, city };
+          })
+          .filter((x): x is { person: User; city: string } => !!x.city)
+          .sort((a, b) => popularity(b.person) - popularity(a.person))
+          .map(({ person, city }) => ({ person, why: `Been to ${savedCities.get(city)}, which you saved` })),
       )
     : [];
   const alike = me
@@ -130,41 +281,11 @@ export default function PeopleScreen() {
       }),
   );
   const rest = take(fresh.map((person) => ({ person, why: person.homeCity ?? 'Traveller' })));
-
-  const section = (title: string, list: Suggestion[], note?: string) =>
-    list.length > 0 && (
-      <View style={styles.section}>
-        <View style={{ gap: 2 }}>
-          <ThemedText type="smallBold" style={styles.sectionTitle}>
-            {title}
-          </ThemedText>
-          {note ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {note}
-            </ThemedText>
-          ) : null}
-        </View>
-        <Cards>
-          {list.map(({ person, why }) => (
-            <PersonCard
-              key={person.id}
-              person={person}
-              why={why}
-              trips={tripsBy.get(person.id) ?? []}
-              stats={statsOf(person)}
-              onError={setFollowError}
-            />
-          ))}
-        </Cards>
-      </View>
-    );
-
-  const nothing = !near.length && !alike.length && !dreamers.length && !popular.length && !rest.length;
+  const nothing = !used.size;
 
   return (
     <Screen>
-      <Header query={query} setQuery={setQuery} />
-      <ErrorText message={error ?? followError} />
+      {head}
       {me && (!me.travelStyles?.length || !me.dreamDestinations?.length || !home) ? (
         <Link href="/profile/edit" asChild>
           <Pressable style={StyleSheet.flatten([styles.tip, { backgroundColor: theme.backgroundElement }])}>
@@ -174,11 +295,13 @@ export default function PeopleScreen() {
           </Pressable>
         </Link>
       ) : null}
-      {section(home ? `Near ${home.label}` : 'Near you', near)}
-      {section('Travel like you', alike)}
-      {section('Dream of the same places', dreamers)}
-      {section('Popular trip planners', popular, 'The people behind the most liked and copied trips')}
-      {section('More travellers', rest)}
+      <Section title="Followed by people you follow" list={viaFollows} card={card} />
+      <Section title={home ? `Near ${home.label}` : 'Near you'} list={near} card={card} />
+      <Section title="Been where you've saved" note="Travellers who went to cities you've saved places in" list={beenThere} card={card} />
+      <Section title="Travel like you" list={alike} card={card} />
+      <Section title="Dream of the same places" list={dreamers} card={card} />
+      <Section title="Popular trip planners" note="The people behind the most liked and copied trips" list={popular} card={card} />
+      <Section title="More travellers" list={rest} card={card} />
       {nothing ? (
         <ThemedText themeColor="textSecondary">
           {followingIds.length ? "You're following everyone here. Nice." : 'No other travellers yet.'}
@@ -188,25 +311,90 @@ export default function PeopleScreen() {
   );
 }
 
-function Header({ query, setQuery }: { query: string; setQuery: (q: string) => void }) {
-  const theme = useTheme();
-  const me = useStore(selectCurrentUser);
-  const friendships = useStore(selectFriendships);
-  const { friends, incoming } = friendLists(friendships, me?.id ?? null);
+const count = (label: string, n: number) => (n ? `${label} ${n}` : label);
+
+/** "san diego" → "San Diego", from the heart's own location when it has one. */
+function cityName(key: string, h: { kind: string; name: string; location?: string }) {
+  if (h.kind === 'city' && h.name) return h.name;
+  const fromLocation = h.location?.split(',')[0].trim();
+  if (fromLocation && fromLocation.toLowerCase() === key) return fromLocation;
+  return key.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** A titled group of people: one row of cards, the rest behind "View all". */
+function Section({ title, note, list, card }: { title: string; note?: string; list: Suggestion[]; card: (p: User, why: string) => ReactNode }) {
+  const { width } = useWindowDimensions();
+  const [open, setOpen] = useState(false);
+  if (!list.length) return null;
+  const cols = width >= 1000 ? 3 : width >= 640 ? 2 : 1;
+  const first = cols === 1 ? 2 : cols;
+  const shown = open ? list : list.slice(0, first);
   return (
-    <View style={{ gap: Spacing.three }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.three, flexWrap: 'wrap' }}>
-        <ThemedText type="subtitle">Find travellers</ThemedText>
-        {me ? (
-          <Link href="/friends">
-            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
-              {incoming.length
-                ? `${incoming.length} travel friend ${incoming.length === 1 ? 'request' : 'requests'} →`
-                : `Travel friends${friends.length ? ` (${friends.length})` : ''} →`}
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
+        <View style={{ gap: 2, flexShrink: 1 }}>
+          <ThemedText type="smallBold" style={styles.sectionTitle}>
+            {title}
+          </ThemedText>
+          {note ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {note}
             </ThemedText>
-          </Link>
+          ) : null}
+        </View>
+        {list.length > first ? (
+          <Pressable onPress={() => setOpen(!open)} hitSlop={8} accessibilityRole="button">
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              {open ? 'Show less' : `View all ${list.length}`}
+            </ThemedText>
+          </Pressable>
         ) : null}
       </View>
+      <Cards>{shown.map(({ person, why }) => card(person, why))}</Cards>
+    </View>
+  );
+}
+
+/** Calm text tabs with an accent underline, like the trip page's. */
+function Tabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string; dot?: boolean }[]; value: Tab; onChange: (t: Tab) => void }) {
+  const theme = useTheme();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
+      <View style={[styles.tabs, { borderColor: theme.backgroundSelected }]}>
+        {tabs.map((t) => {
+          const active = t.value === value;
+          return (
+            <Pressable key={t.value} onPress={() => onChange(t.value)} accessibilityRole="tab" accessibilityState={{ selected: active }} style={[styles.tab, active && { borderColor: Accent }]}>
+              <ThemedText type="smallBold" style={{ color: active ? Accent : theme.textSecondary }}>
+                {t.label}
+              </ThemedText>
+              {t.dot ? <View style={styles.dot} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </ScrollView>
+  );
+}
+
+function Empty({ text, action, onPress }: { text: string; action: string; onPress: () => void }) {
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText themeColor="textSecondary">{text}</ThemedText>
+      <Pressable onPress={onPress} hitSlop={8} style={{ alignSelf: 'flex-start' }}>
+        <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+          {action} →
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
+function Header({ query, setQuery }: { query: string; setQuery: (q: string) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <ThemedText type="subtitle">People</ThemedText>
       <TextInput
         value={query}
         onChangeText={setQuery}
@@ -340,6 +528,10 @@ const styles = StyleSheet.create({
   search: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 2, fontSize: 16 },
   tip: { borderRadius: 14, padding: Spacing.three },
   section: { gap: Spacing.three },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: Spacing.three },
+  tabs: { flexDirection: 'row', gap: Spacing.three + 4, borderBottomWidth: 1 },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: Spacing.two, borderBottomWidth: 2, borderColor: 'transparent', marginBottom: -1 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Accent },
   sectionTitle: { fontSize: 18 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.three },
   card: { borderRadius: 18, overflow: 'hidden', flex: 1 },
