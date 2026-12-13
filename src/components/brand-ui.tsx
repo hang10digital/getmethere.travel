@@ -93,9 +93,10 @@ export function QuietLinks({ links }: { links: { href: Href; label: string }[] }
 
 /**
  * A brand's logo on a white plate, so square icons and wide wordmarks sit evenly. Falls back to a
- * monogram in the brand's colour when there's no logo or it fails to load.
+ * quiet monogram in the brand's colour when there's no logo or it fails to load.
  */
 export function BrandLogo({ uri, name, color = '#3A3F47', width, height }: { uri?: string; name: string; color?: string; width: number; height: number }) {
+  const theme = useTheme();
   const [failed, setFailed] = useState(false);
   const plate = { width, height, borderRadius: Math.min(16, height * 0.22) };
   if (uri && !failed) {
@@ -113,8 +114,9 @@ export function BrandLogo({ uri, name, color = '#3A3F47', width, height }: { uri
     .map((w) => w[0].toUpperCase())
     .join('');
   return (
-    <View style={[styles.plate, plate, { backgroundColor: color }]}>
-      <ThemedText style={{ color: '#FFFFFF', fontWeight: '700', fontSize: height * 0.34, letterSpacing: 0.5 }}>{letters}</ThemedText>
+    // A quiet monogram: the brand's colour on the page's tile colour, so it doesn't shout beside real logos.
+    <View style={[styles.plate, plate, { backgroundColor: theme.backgroundElement }]}>
+      <ThemedText style={{ color, fontWeight: '700', fontSize: height * 0.3, letterSpacing: 1 }}>{letters}</ThemedText>
     </View>
   );
 }
