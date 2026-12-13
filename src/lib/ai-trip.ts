@@ -25,11 +25,13 @@ export const AI_CREDITS_PER_DRAFT = 2000;
  * we receive); on the web, with card fees instead, the margin is about 65%. Not on sale until payments are connected.
  */
 export const AI_TOPUPS = [
-  { price: 4.99, credits: 12000 },
-  { price: 9.99, credits: 27000 },
-  { price: 19.99, credits: 55000 },
-  { price: 49.99, credits: 140000 },
+  { price: 5, credits: 12000 },
+  { price: 10, credits: 25000 },
+  { price: 20, credits: 52000 },
+  { price: 50, credits: 135000 },
 ];
+/** Custom amounts (web only: Apple's in-app purchases have fixed prices). */
+export const AI_CUSTOM = { creditsPerDollar: 2400, minDollars: 5, maxDollars: 500 };
 
 /** "12,000" */
 export const formatCredits = (n: number) => n.toLocaleString('en-US');

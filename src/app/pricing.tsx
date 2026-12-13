@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { AI_CREDITS_PER_DRAFT, AI_DRAFT_ESTIMATE, AI_TOPUPS, formatCredits } from '@/lib/ai-trip';
+import { AI_CREDITS_PER_DRAFT, AI_CUSTOM, AI_DRAFT_ESTIMATE, AI_TOPUPS, formatCredits } from '@/lib/ai-trip';
 import { PLANS } from '@/lib/plans';
 import { canSwitchPlanInApp, setPlan } from '@/lib/api';
 import { selectCurrentUser, useStore } from '@/lib/store';
@@ -66,7 +66,7 @@ export default function PricingScreen() {
               <ThemedText type="smallBold" style={{ fontSize: 18 }}>
                 {formatCredits(t.credits)} credits
               </ThemedText>
-              <ThemedText type="subtitle">${t.price.toFixed(2)}</ThemedText>
+              <ThemedText type="subtitle">${t.price}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 about {Math.floor(t.credits / AI_CREDITS_PER_DRAFT)} trip drafts
               </ThemedText>
@@ -74,6 +74,10 @@ export default function PricingScreen() {
             </Card>
           ))}
         </View>
+        <ThemedText type="small" themeColor="textSecondary">
+          Or choose your own amount on the website: {formatCredits(AI_CUSTOM.creditsPerDollar)} credits for every $1, from $
+          {AI_CUSTOM.minDollars}.
+        </ThemedText>
       </View>
     </Screen>
   );
