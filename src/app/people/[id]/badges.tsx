@@ -4,21 +4,27 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { BadgeChip, TrackCard } from '@/components/badge-ui';
+import { useUserLists } from '@/components/list-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, ErrorText, Grid, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { loadItemsFor, loadMyTrips, loadProfile } from '@/lib/api';
-import { BADGE_GROUPS, badgeReport, METAL_NAMES } from '@/lib/badges';
+import { loadFollows, loadItemsFor, loadMyTrips, loadProfile } from '@/lib/api';
+import { BADGE_GROUPS, badgeReport, type BadgeTrack, METAL_NAMES, socialOf } from '@/lib/badges';
 import { formatShortDistance, usePrefs } from '@/lib/prefs';
 import { canSeeProfile } from '@/lib/profile';
-import { friendStatus, selectCurrentUser, selectFriendships, selectMyTrips, selectUser, useStore, type State } from '@/lib/store';
+import { followGraph, friendStatus, selectCurrentUser, selectFollowEdges, selectFriendships, selectMyTrips, selectUser, useStore, type State } from '@/lib/store';
 
-type Filter = 'all' | 'earned' | 'progress';
+type Filter = 'all' | 'earned' | 'progress' | 'new';
+/** Earned: a level reached. In progress: started, with a level still to go. Not started: nothing yet. */
+const matches = (t: BadgeTrack, f: Filter) =>
+  f === 'all' || (f === 'earned' ? !!t.top : f === 'progress' ? !!t.next && t.value > 0 : t.value <= 0 && !t.top);
+
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'earned', label: 'Earned' },
-  { value: 'progress', label: 'Still to earn' },
+  { value: 'progress', label: 'In progress' },
+  { value: 'new', label: 'Not started' },
 ];
 
 /**
@@ -36,7 +42,10 @@ export default function BadgesScreen() {
   const trips = self ? mine : theirs;
   const tripIds = trips.map((t) => t.id).join(',');
   const items = useStore((s: State) => s.items.filter((i) => tripIds.includes(i.tripId)), tripIds);
-  const { error } = useLoad(() => Promise.all([loadProfile(id), self ? loadMyTrips() : null]), `${id}:${self}`);
+  const { error } = useLoad(() => Promise.all([loadProfile(id), loadFollows(id), self ? loadMyTrips() : null]), `${id}:${self}`);
+  const edges = useStore(selectFollowEdges);
+  const followers = followGraph(edges, id).followers.length;
+  const { lists } = useUserLists(id);
   useLoad(() => loadItemsFor(trips.map((t) => t.id)), tripIds);
   const [filter, setFilter] = useState<Filter>('all');
   usePrefs(); // miles or km
@@ -51,7 +60,7 @@ export default function BadgesScreen() {
     );
   }
 
-  const report = badgeReport(user, trips, items, formatShortDistance);
+  const report = badgeReport(user, trips, items, formatShortDistance, socialOf(user.id, trips, followers, lists));
   const first = user.name.split(' ')[0];
   const recent = report.recent.filter((b) => b.earnedOn).slice(0, 6);
   const counts = [4, 3, 2, 1, 0].map((m) => ({ m, n: report.earned.filter((b) => b.metal === m).length })).filter((c) => c.n);
@@ -91,9 +100,7 @@ export default function BadgesScreen() {
       </View>
 
       {BADGE_GROUPS.map((g) => {
-        const tracks = report.tracks.filter(
-          (t) => t.group === g.id && (filter === 'all' || (filter === 'earned' ? !!t.top : !!t.next)),
-        );
+        const tracks = report.tracks.filter((t) => t.group === g.id && matches(t, filter));
         if (!tracks.length) return null;
         const earned = report.tracks.filter((t) => t.group === g.id).flatMap((t) => t.badges);
         return (
@@ -117,7 +124,7 @@ export default function BadgesScreen() {
 
       <ThemedText type="small" themeColor="textSecondary" style={styles.footnote}>
         {[
-          'Badges come from trips that have ended, plus countries added to the profile. Tap a badge to see every level.',
+          'Travel badges come from trips that have ended, plus countries added to the profile; Community badges from public trips, lists and followers. Tap a badge to see every level.',
           self ? 'Others see badges from your public trips only.' : '',
         ]
           .filter(Boolean)

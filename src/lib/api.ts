@@ -43,6 +43,7 @@ type ProfileRow = {
   last_name?: string | null;
   cover_url?: string | null;
   instagram?: string | null;
+  countries_hidden?: string[] | null;
 };
 /** What trip cards need about an owner. */
 const PROFILE_BASIC = 'id, name, home_city, plan, avatar_url, travel_styles';
@@ -52,11 +53,16 @@ const PROFILE_DETAILS = `${PROFILE_BASIC}, bio, home_airport, dream_destinations
 const PROFILE_FULL = `${PROFILE_DETAILS}, username, profile_visibility, show_upcoming_trips`;
 /** Plus first/last name, cover photo and Instagram (needs profile-extras.sql). */
 const PROFILE_EXTRAS = `${PROFILE_FULL}, first_name, last_name, cover_url, instagram`;
+/** Plus countries found on trips that the traveller marked as wrong (needs countries-hidden.sql). */
+const PROFILE_HIDDEN = `${PROFILE_EXTRAS}, countries_hidden`;
 /** True once a read shows public-profiles.sql hasn't run, so later reads skip straight to the older columns. */
 let noPublicProfileColumns = false;
 /** True once a read shows profile-extras.sql hasn't run. */
 let noProfileExtras = false;
-const profileColumns = () => (noPublicProfileColumns ? PROFILE_DETAILS : noProfileExtras ? PROFILE_FULL : PROFILE_EXTRAS);
+/** True once a read shows countries-hidden.sql hasn't run. */
+let noCountriesHidden = false;
+const profileColumns = () =>
+  noPublicProfileColumns ? PROFILE_DETAILS : noProfileExtras ? PROFILE_FULL : noCountriesHidden ? PROFILE_EXTRAS : PROFILE_HIDDEN;
 const missingColumn = (e: { message: string } | null) => !!e && /column|schema cache/i.test(e.message);
 type TripRow = {
   id: string;
@@ -113,6 +119,7 @@ const toUser = (p: ProfileRow, email = ''): User => ({
   lastName: p.last_name === undefined ? undefined : (p.last_name ?? ''),
   profileCoverUrl: p.cover_url === undefined ? undefined : (p.cover_url ?? ''),
   instagram: p.instagram === undefined ? undefined : (p.instagram ?? ''),
+  countriesHidden: p.countries_hidden ?? undefined,
 });
 
 /** Reads a profile, falling back to the basic columns if profile-details.sql hasn't been run yet. */
@@ -120,6 +127,10 @@ async function fetchProfiles(ids: string[]): Promise<ProfileRow[]> {
   if (!ids.length) return [];
   const full = await db().from('profiles').select(profileColumns()).in('id', ids);
   if (!full.error) return (full.data ?? []) as unknown as ProfileRow[];
+  if (missingColumn(full.error) && !noCountriesHidden) {
+    noCountriesHidden = true;
+    return fetchProfiles(ids);
+  }
   if (missingColumn(full.error) && !noProfileExtras) {
     noProfileExtras = true;
     return fetchProfiles(ids);
@@ -299,7 +310,15 @@ export async function updateProfile(patch: ProfilePatch) {
     instagram: blank(patch.instagram),
   };
   const run = (row: object) => db().from('profiles').update(row).eq('id', user.id).select(profileColumns()).single<ProfileRow>();
-  let { data, error } = await run(noProfileExtras ? base : { ...base, ...extras });
+  const hidden = patch.countriesHidden === undefined || noCountriesHidden ? {} : { countries_hidden: patch.countriesHidden };
+  let { data, error } = await run(noProfileExtras ? base : { ...base, ...extras, ...hidden });
+  // Before countries-hidden.sql: save the rest, then say what didn't stick.
+  let hiddenLost = noCountriesHidden && !!patch.countriesHidden?.length;
+  if (error && /countries_hidden/i.test(error.message) && missingColumn(error)) {
+    noCountriesHidden = true;
+    hiddenLost = !!patch.countriesHidden?.length;
+    ({ data, error } = await run(noProfileExtras ? base : { ...base, ...extras }));
+  }
   // Before profile-extras.sql: save everything else (the full name still holds first and last).
   let extrasLost = noProfileExtras && !!(extras.cover_url || extras.instagram);
   if (error && /first_name|last_name|cover_url|instagram/i.test(error.message) && missingColumn(error)) {
@@ -317,6 +336,9 @@ export async function updateProfile(patch: ProfilePatch) {
   }
   fail(error);
   if (data) store.cacheUsers([toUser(data, user.email)]);
+  if (hiddenLost) {
+    throw new Error('Saved, except the countries you hid: that needs countries-hidden.sql run in the Supabase SQL Editor.');
+  }
   if (extrasLost) {
     throw new Error('Saved, except your cover photo and Instagram: those need profile-extras.sql run in the Supabase SQL Editor.');
   }
