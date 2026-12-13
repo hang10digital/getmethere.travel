@@ -10,7 +10,6 @@ import { DateField } from '@/components/date-field';
 import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, PlaceVisibility, useAdmin } from '@/components/admin-edit';
 import { staysHref, ThingCard, useCanonicalCity } from '@/components/city-ui';
 import { DayTimeline } from '@/components/day-timeline';
-import { ShowMore, usePaging } from '@/components/explore-ui';
 import { areaHref } from '@/components/area-ui';
 import { AddToList, InLists, ListsWithPlace } from '@/components/list-ui';
 import { AddPlacePhoto } from '@/components/add-place-photo';
@@ -45,6 +44,8 @@ import { cleanWebsite } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
 import { canUpgrade, goodLeadPhoto, ownArticleFits, stayFits, usePlacePhotoFor, wikimediaUrl } from '@/lib/stored-place-photos';
 import { uniquePhotos } from '@/lib/place-photos';
+import { formatTime } from '@/lib/prefs';
+import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
 import type { Category, Trip } from '@/lib/types';
@@ -185,7 +186,6 @@ export default function PlaceScreen() {
         .sort((a, b) => b.trip.likes + b.trip.copies * 3 - (a.trip.likes + a.trip.copies * 3)),
     [cities, cityKeyHere, atPlace],
   );
-  const dayPages = usePaging(daysHere, placeKey, 3);
 
   // Phones: once the booking button has scrolled up out of view, a bar with the same button floats at the
   // bottom. Measured against a fixed marker at the top of the scrolling area (the site header sits above).
@@ -243,27 +243,6 @@ export default function PlaceScreen() {
           </>
         ) : undefined
       }>
-      <View style={styles.top}>
-        {city ? (
-          <Link href={cityHref(city)}>
-            <ThemedText type="small" themeColor="textSecondary">
-              ← {city.name}
-            </ThemedText>
-          </Link>
-        ) : (
-          <Link href="/cities">
-            <ThemedText type="small" themeColor="textSecondary">
-              ← Explore cities
-            </ThemedText>
-          </Link>
-        )}
-        {admin ? (
-          <View style={styles.adminRow}>
-            <PlaceVisibility placeKey={placeKey} name={name} />
-            {toRemember ? <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} /> : null}
-          </View>
-        ) : null}
-      </View>
       {editingPhoto && toRemember ? (
         <PlacePhotoEditor
           place={toRemember}
@@ -273,7 +252,15 @@ export default function PlaceScreen() {
         />
       ) : null}
 
-      <View>
+      <View style={heroUp}>
+        <HeroTop links={[city ? { label: `← ${city.name}`, href: cityHref(city) } : { label: '← Explore cities', href: '/cities' }]}>
+        {admin ? (
+          <>
+            <PlaceVisibility placeKey={placeKey} name={name} />
+            {toRemember ? <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} /> : null}
+          </>
+        ) : null}
+        </HeroTop>
         <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} standIn={category ? standInFor(category, subtype, name) : undefined} />
         <View style={styles.heroText}>
           <ThemedText style={styles.heroTitle} numberOfLines={2}>
@@ -398,12 +385,11 @@ export default function PlaceScreen() {
               Real days from travellers&apos; itineraries, hour by hour, with what they did before and after.
             </ThemedText>
           </View>
-          <Grid minWidth={320} max={3} rowGap={Spacing.three}>
-            {dayPages.page.map((d) => (
+          <SideRow noun="days" minCard={320}>
+            {daysHere.slice(0, 12).map((d) => (
               <DayTimeline key={d.id} day={d} cityName={city.name} highlight={atPlace} />
             ))}
-          </Grid>
-          <ShowMore shown={dayPages.shown} total={dayPages.total} noun="days" onPress={dayPages.more} />
+          </SideRow>
         </View>
       ) : null}
 
@@ -420,16 +406,14 @@ export default function PlaceScreen() {
   );
 }
 
-/** Trips that include it, in a sideways row (three show at a time on a wide screen), newest first. */
-function TripsRow({ trips, title }: { trips: Trip[]; title: string }) {
+/** Cards in a sideways row with arrows (three across on a wide screen, two on a tablet, one and a bit on a phone). */
+function SideRow({ children, noun, minCard = 280, head }: { children: React.ReactNode[]; noun: string; minCard?: number; head?: React.ReactNode }) {
   const theme = useTheme();
   const ref = useRef<ScrollViewInstance>(null);
   const x = useRef(0);
-  // Whole cards fit the row: three across on a wide screen, two on a tablet, one and a bit on a phone.
   const [rowWidth, setRowWidth] = useState(0);
-  const across = rowWidth >= 840 ? 3 : rowWidth >= 560 ? 2 : 1.15;
+  const across = rowWidth >= minCard * 3 + Spacing.three * 2 ? 3 : rowWidth >= minCard * 2 + Spacing.three ? 2 : 1.15;
   const cardWidth = rowWidth ? (rowWidth - Spacing.three * (Math.ceil(across) - 1)) / across : 300;
-  const list = [...trips].sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? '')).slice(0, 12);
   const step = (dir: 1 | -1) => {
     x.current = Math.max(0, x.current + dir * Math.floor(across) * (cardWidth + Spacing.three));
     ref.current?.scrollTo({ x: x.current, animated: true });
@@ -437,25 +421,29 @@ function TripsRow({ trips, title }: { trips: Trip[]; title: string }) {
   const arrow = (dir: 1 | -1) => (
     <Pressable
       onPress={() => step(dir)}
-      accessibilityLabel={dir === 1 ? 'More trips' : 'Earlier trips'}
+      accessibilityLabel={dir === 1 ? `More ${noun}` : `Earlier ${noun}`}
       hitSlop={6}
       style={({ pressed }) => [styles.scrollButton, { borderColor: theme.backgroundSelected }, pressed && { opacity: 0.7 }]}>
       <ThemedText type="smallBold">{dir === 1 ? '→' : '←'}</ThemedText>
     </Pressable>
   );
+  const arrows =
+    children.length > Math.floor(across) ? (
+      <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+        {arrow(-1)}
+        {arrow(1)}
+      </View>
+    ) : null;
   return (
     <View style={{ gap: Spacing.three }} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
-      <View style={styles.panelHead}>
-        <ThemedText type="subtitle" style={styles.sectionTitle}>
-          {title}{trips.length > 1 ? ` (${trips.length})` : ''}
-        </ThemedText>
-        {list.length > Math.floor(across) ? (
-          <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-            {arrow(-1)}
-            {arrow(1)}
-          </View>
-        ) : null}
-      </View>
+      {head ? (
+        <View style={styles.panelHead}>
+          {head}
+          {arrows}
+        </View>
+      ) : (
+        <View style={{ alignItems: 'flex-end' }}>{arrows}</View>
+      )}
       <ScrollView
         ref={ref}
         horizontal
@@ -465,13 +453,32 @@ function TripsRow({ trips, title }: { trips: Trip[]; title: string }) {
         }}
         scrollEventThrottle={64}
         contentContainerStyle={{ gap: Spacing.three }}>
-        {list.map((t) => (
-          <View key={t.id} style={{ width: cardWidth }}>
-            <TripCard trip={t} />
+        {children.map((c, i) => (
+          <View key={i} style={{ width: cardWidth }}>
+            {c}
           </View>
         ))}
       </ScrollView>
     </View>
+  );
+}
+
+/** Trips that include it, in a sideways row, newest first. */
+function TripsRow({ trips, title }: { trips: Trip[]; title: string }) {
+  const list = [...trips].sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? '')).slice(0, 12);
+  return (
+    <SideRow
+      noun="trips"
+      head={
+        <ThemedText type="subtitle" style={styles.sectionTitle}>
+          {title}
+          {trips.length > 1 ? ` (${trips.length})` : ''}
+        </ThemedText>
+      }>
+      {list.map((t) => (
+        <TripCard key={t.id} trip={t} />
+      ))}
+    </SideRow>
   );
 }
 
@@ -505,13 +512,11 @@ function PeopleHere({ trips, stay }: { trips: Trip[]; stay?: boolean }) {
       <ThemedText type="small" themeColor="textSecondary">
         {stay ? 'Travellers who shared a trip with a stay here.' : 'Travellers who shared a trip with it in.'} Follow them to see where they go next.
       </ThemedText>
-      <View style={styles.people}>
+      <Grid minWidth={300} max={3} rowGap={Spacing.two}>
         {shown.map((u) => (
-          <View key={u.id} style={styles.person}>
-            <PersonRow person={u} note={note(u)} />
-          </View>
+          <PersonRow key={u.id} person={u} note={note(u)} />
         ))}
-      </View>
+      </Grid>
       {ranked.length > PEOPLE ? (
         <ThemedText type="small" themeColor="textSecondary">
           And {ranked.length - PEOPLE} more {ranked.length - PEOPLE === 1 ? 'traveller' : 'travellers'}.
@@ -601,7 +606,7 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
     const clean = cleanWebsite(site);
     rows.push(['Website', clean.label, clean.url]);
   }
-  if (!g?.hours?.length && osm?.hours && category !== 'stay') rows.push(['Hours', osm.hours.replace(/;\s*/g, ' · ')]);
+  if (!g?.hours?.length && osm?.hours && category !== 'stay') rows.push(['Hours', osm.hours.replace(/\b(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})\b/g, (_m, a, b) => `${formatTime(a)} – ${formatTime(b)}`).replace(/;\s*/g, ' · ')]);
   if (!rows.length && !g?.hours?.length) return null;
   return (
     <View style={[styles.facts, { backgroundColor: theme.backgroundElement }]}>
@@ -910,8 +915,6 @@ const styles = StyleSheet.create({
   panel: { borderWidth: 1, borderRadius: 20, padding: Spacing.four, gap: Spacing.four },
   panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.three },
   scrollButton: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  people: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  person: { flexBasis: 280, flexGrow: 1, maxWidth: 420 },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
   heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800' },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },

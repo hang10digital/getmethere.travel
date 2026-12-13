@@ -5,6 +5,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { AdminEditButton, LoungeEditor } from '@/components/admin-edit';
 
 import { useThingStats } from '@/components/heart-button';
+import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { LoungePhoto, useLoungePhoto } from '@/components/lounge-card';
 import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
@@ -74,17 +75,14 @@ export default function LoungeScreen() {
 
   return (
     <Screen>
-      <View style={styles.top}>
-        <Link href={{ pathname: '/lounges', params: { airport: airport.code } }}>
-          <ThemedText type="small" themeColor="textSecondary">
-            ← Lounges at {airport.code}
-          </ThemedText>
-        </Link>
-        <AdminEditButton onPress={() => setEditing(true)} />
-      </View>
       {editing ? <LoungeEditor lounge={lounge} autoPhoto={freePhoto?.url} onClose={() => setEditing(false)} /> : null}
 
-      <LoungePhoto lounge={lounge} url={photo?.url} height={320} />
+      <View style={heroUp}>
+        <LoungePhoto lounge={lounge} url={photo?.url} height={320} />
+        <HeroTop links={[{ label: `← Lounges at ${airport.code}`, href: { pathname: '/lounges', params: { airport: airport.code } } }]}>
+          <AdminEditButton onPress={() => setEditing(true)} />
+        </HeroTop>
+      </View>
       {photo?.credit ? (
         <Pressable onPress={() => photo.link && Linking.openURL(photo.link)} disabled={!photo.link} style={{ marginTop: -Spacing.three }}>
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>

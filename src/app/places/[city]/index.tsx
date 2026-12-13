@@ -1,4 +1,5 @@
 import { Link } from 'expo-router';
+import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -79,18 +80,11 @@ export default function CityScreen() {
     <Screen>
       {editingPhoto ? <CityCoverEditor city={city} current={cover} onClose={() => setEditingPhoto(false)} /> : null}
 
-      <View style={{ marginTop: -Spacing.two }}>
+      <View style={heroUp}>
         <Photo id={city.key} url={cover?.url} icon="📍" height={300} />
-        <View style={styles.photoTop} pointerEvents="box-none">
-          <Link href="/cities" asChild>
-            <Pressable accessibilityRole="link" style={styles.crumb}>
-              <ThemedText type="small" style={{ color: '#ffffff', fontWeight: '600' }}>
-                ← All cities
-              </ThemedText>
-            </Pressable>
-          </Link>
+        <HeroTop links={[{ label: '← All cities', href: '/cities' }]}>
           <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} />
-        </View>
+        </HeroTop>
         <View style={styles.heroText}>
           <ThemedText style={styles.heroTitle} numberOfLines={city.country ? 1 : 2}>
             {city.name}
@@ -297,8 +291,6 @@ function EventCard({ event, location }: { event: CityEvent; location: string }) 
 }
 
 const styles = StyleSheet.create({
-  photoTop: { position: 'absolute', top: 0, left: 0, right: 0, padding: Spacing.three, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  crumb: { backgroundColor: 'rgba(0,0,0,0.38)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },

@@ -1,4 +1,5 @@
 import { Link, useLocalSearchParams } from 'expo-router';
+import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -73,12 +74,7 @@ export default function SampleDayScreen() {
 
   return (
     <Screen>
-      <Link href={cityHref(city)}>
-        <ThemedText type="small" themeColor="textSecondary">
-          ← {city.name}
-        </ThemedText>
-      </Link>
-
+      <View style={heroUp}>
       <View style={styles.hero}>
         <View style={styles.mosaic}>
           {photos.length ? photos.map((s) => <StopThumb key={s.item.id} stop={s} height={260} radius={0} />) : <View style={{ flex: 1, backgroundColor: theme.backgroundElement }} />}
@@ -89,6 +85,8 @@ export default function SampleDayScreen() {
             {day.title}
           </ThemedText>
         </View>
+        <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }]} />
+      </View>
       </View>
       <HeroFacts kicker={[formatDay(day.day), `${stops.length} stops`, dayPace(stops.length)].join(' · ')} save={dayHeart(day)} />
 

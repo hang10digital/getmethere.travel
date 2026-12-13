@@ -87,7 +87,7 @@ export const STAND_IN: Record<string, string[]> = {
   parks: ['city park', 'botanical garden'],
   shopping: ['shopping street boutiques', 'outdoor market stalls'],
   landmarks: ['historic building architecture', 'old church architecture', 'historic landmark'],
-  shows: ['theater stage audience', 'stadium crowd'],
+  shows: ['theater stage audience', 'comedy club stage microphone', 'concert hall stage'],
   neighbourhoods: ['colorful street neighborhood', 'old town street'],
   // People on a tour, not a famous skyline: a stand-in for San Diego mustn't be the Eiffel Tower.
   tours: ['tour guide group', 'guided walking tour group', 'tourists listening to guide'],

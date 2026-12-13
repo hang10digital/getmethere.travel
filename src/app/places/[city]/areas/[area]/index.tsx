@@ -1,4 +1,5 @@
 import { Link, useLocalSearchParams } from 'expo-router';
+import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -69,21 +70,8 @@ export default function AreaScreen() {
 
   return (
     <Screen>
-      <ThemedText type="small" themeColor="textSecondary">
-        <Link href={cityHref(city)}>
-          <ThemedText type="small" themeColor="textSecondary">
-            ← {city.name}
-          </ThemedText>
-        </Link>
-        {'  ·  '}
-        <Link href={areasHref(city.key)}>
-          <ThemedText type="small" themeColor="textSecondary">
-            All neighbourhoods
-          </ThemedText>
-        </Link>
-      </ThemedText>
-
-      <View>
+      <View style={heroUp}>
+        <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }, { label: 'All neighbourhoods', href: areasHref(city.key) }]} />
         <AreaPhoto area={area} cityName={city.name} height={300} credit />
         <View style={styles.heroText}>
           <ThemedText style={styles.heroTitle} numberOfLines={2}>
