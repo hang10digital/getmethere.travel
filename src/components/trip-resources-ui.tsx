@@ -174,7 +174,7 @@ function FareBody({ resource: r, fare: f, by }: { resource: TripResource; fare: 
         {city}
       </ThemedText>
       <ThemedText type="small" numberOfLines={1}>
-        {money(f.price)} {f.return ? 'round trip' : 'one way'}
+        {f.points ? `${f.points.toLocaleString('en-US')} pts + ${money(f.price)}` : money(f.price)} {f.return ? 'round trip' : 'one way'}
         <ThemedText type="small" themeColor="textSecondary">
           {' '}
           · seen {seen}

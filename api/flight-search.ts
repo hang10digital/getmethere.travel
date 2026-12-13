@@ -1,5 +1,5 @@
 /**
- * GET /api/flight-search?from=SAN&to=ATL&depart=2027-01-15[&return=2027-01-22]
+ * GET /api/flight-search?from=SAN&to=ATL&depart=2027-01-15[&return=2027-01-22][&adults=2][&cabin=business]
  *   Every flight on a route and date, like Google Flights: times, duration, stops, airline, price.
  * GET /api/flight-search?book=<id>
  *   Where to buy one of those flights on the airline's own site (only fetched when someone taps it).
@@ -51,9 +51,20 @@ export type SearchFlight = {
   bookId?: string;
 };
 
+export type Cabin = 'economy' | 'premium_economy' | 'business' | 'first';
+const CABINS: Cabin[] = ['economy', 'premium_economy', 'business', 'first'];
+/** Aviasales' class letter in a search link: none for economy, w comfort, c business, f first. */
+const AVIA_CLASS: Record<Cabin, string> = { economy: '', premium_economy: 'w', business: 'c', first: 'f' };
+
+/** Who's flying and in which cabin. Ignav prices the whole party; recent fares are one adult, economy. */
+export type Party = { adults: number; cabin: Cabin };
+
 export type SearchAnswer = {
   /** live = Ignav; recent = fares found in Aviasales searches over the last few days. */
   source: 'live' | 'recent';
+  /** The party and cabin the prices are for (recent fares are always one adult in economy). */
+  adults?: number;
+  cabin?: Cabin;
   from: string;
   to: string;
   depart: string;
@@ -66,10 +77,10 @@ export type SearchAnswer = {
 const IATA = /^[A-Z]{3}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** "SAN0115ATL01221" style Aviasales search, with our marker. One adult. */
-function aviasalesLink(from: string, to: string, depart: string, ret?: string) {
+/** "SAN1501ATL2201c2" style Aviasales search (class letter, then adults), with our marker. */
+function aviasalesLink(from: string, to: string, depart: string, ret: string | undefined, party: Party) {
   const ddmm = (iso: string) => `${iso.slice(8, 10)}${iso.slice(5, 7)}`;
-  const url = new URL(`https://www.aviasales.com/search/${from}${ddmm(depart)}${to}${ret ? ddmm(ret) : ''}1`);
+  const url = new URL(`https://www.aviasales.com/search/${from}${ddmm(depart)}${to}${ret ? ddmm(ret) : ''}${AVIA_CLASS[party.cabin]}${party.adults}`);
   if (MARKER) url.searchParams.set('marker', MARKER);
   return url.toString();
 }
@@ -122,15 +133,15 @@ function ignavLeg(leg: IgnavLeg): SearchLeg | null {
   };
 }
 
-async function ignavSearch(from: string, to: string, depart: string, ret?: string): Promise<SearchAnswer> {
+async function ignavSearch(from: string, to: string, depart: string, ret: string | undefined, party: Party): Promise<SearchAnswer> {
   const res = await fetch(`${IGNAV}/fares/${ret ? 'round-trip' : 'one-way'}`, {
     method: 'POST',
     headers: { 'X-Api-Key': IGNAV_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ origin: from, destination: to, departure_date: depart, ...(ret ? { return_date: ret } : {}), market: 'US' }),
+    body: JSON.stringify({ origin: from, destination: to, departure_date: depart, ...(ret ? { return_date: ret } : {}), adults: party.adults, cabin_class: party.cabin, market: 'US' }),
   });
   if (!res.ok) throw new Error(`ignav ${res.status}`);
   const body = (await res.json()) as { itineraries?: IgnavItinerary[]; observed_at?: string | null };
-  const link = aviasalesLink(from, to, depart, ret);
+  const link = aviasalesLink(from, to, depart, ret, party);
   const flights: SearchFlight[] = [];
   for (const it of body.itineraries ?? []) {
     const out = ignavLeg(it.outbound);
@@ -150,7 +161,7 @@ async function ignavSearch(from: string, to: string, depart: string, ret?: strin
       bookId: it.ignav_id,
     });
   }
-  return { source: 'live', from, to, depart, return: ret, flights, observedAt: body.observed_at ?? undefined };
+  return { source: 'live', adults: party.adults, cabin: party.cabin, from, to, depart, return: ret, flights, observedAt: body.observed_at ?? undefined };
 }
 
 type IgnavLink = { provider_name?: string; provider_type?: string; fare_name?: string; price?: { amount: number; currency: string }; url: string };
@@ -192,7 +203,7 @@ type AviaRow = {
   duration_back?: number;
 };
 
-async function aviasalesSearch(from: string, to: string, depart: string, ret?: string): Promise<SearchAnswer> {
+async function aviasalesSearch(from: string, to: string, depart: string, ret: string | undefined, party: Party): Promise<SearchAnswer> {
   const q = new URLSearchParams({
     origin: from,
     destination: to,
@@ -210,7 +221,8 @@ async function aviasalesSearch(from: string, to: string, depart: string, ret?: s
   const [res, airlines] = await Promise.all([fetch(`${API}/aviasales/v3/prices_for_dates?${q}`, { headers: { 'Accept-Encoding': 'gzip' } }), referenceList('airlines')]);
   const body = (await res.json()) as { success?: boolean; data?: AviaRow[]; error?: string };
   if (!res.ok || body.success === false) throw new Error(body.error ?? `aviasales ${res.status}`);
-  const link = aviasalesLink(from, to, depart, ret);
+  // Book still opens the full search for the party and cabin asked for.
+  const link = aviasalesLink(from, to, depart, ret, party);
   const seen = new Set<string>();
   const flights: SearchFlight[] = [];
   for (const r of body.data ?? []) {
@@ -240,7 +252,7 @@ async function aviasalesSearch(from: string, to: string, depart: string, ret?: s
       link,
     });
   }
-  return { source: 'recent', from, to, depart, return: ret, flights };
+  return { source: 'recent', adults: 1, cabin: 'economy', from, to, depart, return: ret, flights };
 }
 
 // ---------- Handler ----------
@@ -262,6 +274,9 @@ export async function GET(request: Request): Promise<Response> {
   const to = (params.get('to') ?? '').toUpperCase();
   const depart = params.get('depart') ?? '';
   const ret = params.get('return') || undefined;
+  const adults = Math.min(9, Math.max(1, Number(params.get('adults')) || 1));
+  const cabinAsked = params.get('cabin') as Cabin | null;
+  const party: Party = { adults, cabin: cabinAsked && CABINS.includes(cabinAsked) ? cabinAsked : 'economy' };
   const base = { from, to, depart, return: ret, flights: [] as SearchFlight[] };
   if (!IATA.test(from) || !IATA.test(to) || from === to) return json({ ...base, source: 'recent', error: 'bad-route' }, 0, 400);
   const latest = new Date(Date.now() + 360 * 864e5).toISOString().slice(0, 10);
@@ -271,7 +286,7 @@ export async function GET(request: Request): Promise<Response> {
   let ignavError: string | undefined;
   if (IGNAV_KEY) {
     try {
-      return json(await ignavSearch(from, to, depart, ret), CACHE);
+      return json(await ignavSearch(from, to, depart, ret, party), CACHE);
     } catch (e) {
       ignavError = (e as Error).message;
     }
@@ -279,7 +294,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!TOKEN) return json({ ...base, source: 'recent', error: ignavError ?? 'not-configured' }, 0, 503);
   try {
     // Recent fares change slowly; share them for an hour.
-    return json({ ...(await aviasalesSearch(from, to, depart, ret)), ...(ignavError ? { error: ignavError } : {}) }, ignavError ? 300 : 3600);
+    return json({ ...(await aviasalesSearch(from, to, depart, ret, party)), ...(ignavError ? { error: ignavError } : {}) }, ignavError ? 300 : 3600);
   } catch (e) {
     return json({ ...base, source: 'recent', error: (e as Error).message }, 60, 502);
   }
