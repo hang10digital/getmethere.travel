@@ -1,0 +1,78 @@
+import { AiPlanError, localToday, type DraftItem } from './ai-trip';
+import { supabase } from './supabase';
+
+/** One message in a trip's assistant conversation (trip_ai_messages, ai-assistant.sql). */
+export type AssistantMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  /** Plans the assistant suggested, in the planner's item shape. */
+  suggestions: DraftItem[];
+  /** Who asked (user messages only). */
+  userId: string | null;
+  createdAt: string;
+};
+
+export const ASSISTANT_MESSAGE_MAX = 1000;
+
+/** The trip's assistant conversation, oldest first. Empty when the table isn't set up yet or in demo mode. */
+export async function loadAssistant(tripId: string): Promise<AssistantMessage[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('trip_ai_messages')
+    .select('id,role,content,suggestions,user_id,created_at')
+    .eq('trip_id', tripId)
+    .order('created_at', { ascending: false })
+    .limit(60);
+  if (error || !data) return [];
+  return (data as { id: number; role: 'user' | 'assistant'; content: string; suggestions: DraftItem[] | null; user_id: string | null; created_at: string }[])
+    .reverse()
+    .map((m) => ({ id: String(m.id), role: m.role, content: m.content, suggestions: m.suggestions ?? [], userId: m.user_id, createdAt: m.created_at }));
+}
+
+/** Clears the trip's assistant conversation for everyone planning it. */
+export async function clearAssistant(tripId: string) {
+  if (supabase) await supabase.from('trip_ai_messages').delete().eq('trip_id', tripId);
+}
+
+export type AssistantAnswer = {
+  question: AssistantMessage;
+  answer: AssistantMessage;
+  credits?: { used: number; left: number };
+};
+
+/** Asks the trip assistant. Takes 10-40 seconds. */
+export async function askAssistant(tripId: string, message: string, userId: string): Promise<AssistantAnswer> {
+  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  let res: Response;
+  try {
+    res = await fetch('/api/trip-assistant', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
+      body: JSON.stringify({ tripId, message, today: localToday() }),
+    });
+  } catch {
+    throw new AiPlanError('Couldn’t reach the assistant. Check your connection and try again.');
+  }
+  const body = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    upgrade?: boolean;
+    question?: { id?: number; createdAt?: string };
+    answer?: { id?: number; createdAt?: string; reply?: string; suggestions?: DraftItem[] };
+    credits?: { used: number; left: number };
+  };
+  if (!res.ok || !body.answer?.reply) throw new AiPlanError(body.error ?? 'The assistant hit a problem. Please try again.', !!body.upgrade);
+  const now = new Date().toISOString();
+  return {
+    question: { id: String(body.question?.id ?? `q-${now}`), role: 'user', content: message, suggestions: [], userId, createdAt: body.question?.createdAt ?? now },
+    answer: {
+      id: String(body.answer.id ?? `a-${now}`),
+      role: 'assistant',
+      content: body.answer.reply,
+      suggestions: body.answer.suggestions ?? [],
+      userId: null,
+      createdAt: body.answer.createdAt ?? now,
+    },
+    credits: body.credits,
+  };
+}

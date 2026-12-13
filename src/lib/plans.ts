@@ -16,7 +16,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 0,
     tripLimit: 50,
     audience: 'Trying it out',
-    features: ['Up to 50 trips', 'Plan with friends', 'Post trips publicly', 'Browse and copy trips'],
+    features: ['Up to 50 trips', 'Plan with friends', 'Post trips publicly', 'Browse and copy trips', '2,500 AI credits to try the AI planner'],
   },
   {
     id: 'traveller',
@@ -24,7 +24,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 250,
     audience: 'Regular travellers',
-    features: ['Up to 250 trips', 'Flights, hotels and transport', 'Unlimited co-planners'],
+    features: ['Up to 250 trips', 'Flights, hotels and transport', 'Unlimited co-planners', '1,500 AI credits a month'],
   },
   {
     id: 'explorer',
@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 250,
     audience: 'Frequent travellers',
-    features: ['Everything in Traveller', 'AI trip drafts', 'Offline access', 'Live flight status'],
+    features: ['Everything in Traveller', '4,000 AI credits a month (about 2 trip drafts)', 'Offline access', 'Live flight status'],
   },
   {
     id: 'planner',
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 99,
     tripLimit: 250,
     audience: 'Travel planners and agents',
-    features: ['Everything in Explorer', 'Plan trips for clients', 'Share with clients who have no account', 'Planner badge'],
+    features: ['Everything in Explorer', '10,000 AI credits a month (about 5 trip drafts)', 'Plan trips for clients', 'Share with clients who have no account', 'Planner badge'],
   },
 ];
 

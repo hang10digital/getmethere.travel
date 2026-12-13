@@ -38,6 +38,10 @@
     "api/plan-trip.ts": {
       "includeFiles": ".env",
       "maxDuration": 300
+    },
+    "api/trip-assistant.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 300
     }
   }
 }
