@@ -1,11 +1,12 @@
 import { Link } from 'expo-router';
 import { HeroFacts } from '@/components/hero-facts';
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { areasHref, NeighbourhoodCard } from '@/components/area-ui';
 import { AdminEditButton } from '@/components/admin-edit';
-import { CityCoverCredit, CityCoverEditor } from '@/components/city-cover';
+import { CityCoverEditor } from '@/components/city-cover';
+import { PhotoCredit } from '@/components/photo-credit';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { HotelPriceMap } from '@/components/hotel-price-map';
 import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, listsHref, MONTH_LETTERS, type PlanStat, staysHref, thingsHref, eatHref, experiencesHref, tripsHref, useCity } from '@/components/city-ui';
@@ -91,8 +92,8 @@ export default function CityScreen() {
             {city.name}
           </ThemedText>
         </View>
+        <PhotoCredit credit={cover?.credit} link={cover?.link} />
       </View>
-      <CityCoverCredit cover={cover} />
       <HeroFacts
         kicker={city.country}
         votes={<VoteArrows votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} onSave={votes.save} onRemove={votes.remove} />}
@@ -104,12 +105,6 @@ export default function CityScreen() {
 
       <CitySection title="How people plan it">
         <HowPeoplePlan city={city} stats={stats} />
-      </CitySection>
-
-      <CitySection title={`What travellers say about ${city.name}`} note="Vote it up or down and leave a tip for the next person.">
-        <View style={{ maxWidth: 720 }}>
-          <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="city" onSave={votes.save} onRemove={votes.remove} />
-        </View>
       </CitySection>
 
       {areas.length > 0 && (
@@ -158,7 +153,6 @@ export default function CityScreen() {
           </CardGrid>
         </CitySection>
       )}
-
 
       <CitySection
         title="Lists by travellers"
@@ -213,6 +207,12 @@ export default function CityScreen() {
           </CardGrid>
         </CitySection>
       )}
+
+      <CitySection title={`What travellers say about ${city.name}`} note="Vote it up or down and leave a tip for the next person.">
+        <View style={{ maxWidth: 720 }}>
+          <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="city" onSave={votes.save} onRemove={votes.remove} />
+        </View>
+      </CitySection>
 
       <PeopleSection city={city} />
 
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  chips: { flexDirection: 'row', flexWrap: 'nowrap', gap: Spacing.two },
   people: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.five },
   person: { flexGrow: 1, flexBasis: 300 },
   event: { flex: 1, borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
@@ -313,7 +313,7 @@ function ExperiencesSection({ city }: { city: City }) {
   return (
     <CitySection
       title={`Experiences in ${city.name}`}
-      note="Tours, cruises and lessons you book with someone who runs them. The ones travellers did come first."
+      note="Tours, cruises and lessons you book with someone who runs them. Ones you can book tickets for first, then the ones travellers did most."
       more={{ href: experiencesHref(city), label: groups.length > PREVIEW ? `View all ${groups.length}` : 'More detail' }}>
       <Grid minWidth={260} max={3} rowGap={Spacing.four}>
         {groups.slice(0, PREVIEW).map((g) => (
@@ -348,8 +348,9 @@ function KindChips({ city, group, selected, onSelect }: { city: City; group: Kin
   const other = GROUPS.find((g) => g.value !== group)!;
   const otherCount = city.places.filter((p) => kindOf(p).group === other.value).length;
   const chip = (on: boolean) => StyleSheet.flatten([styles.chip, { borderColor: on ? Accent : theme.backgroundSelected, backgroundColor: on ? Accent : 'transparent' }]);
+  // One row: more kinds scroll sideways rather than wrapping onto more lines.
   return (
-    <View style={styles.chips}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
       {onSelect ? (
         <Pressable onPress={() => onSelect(undefined)} style={chip(!selected)}>
           <ThemedText type="small" style={{ color: !selected ? '#ffffff' : theme.text }}>
@@ -383,7 +384,7 @@ function KindChips({ city, group, selected, onSelect }: { city: City; group: Kin
           </Pressable>
         </Link>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
 

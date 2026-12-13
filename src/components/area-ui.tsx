@@ -1,12 +1,13 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { AREA_TAGS, areaContentKey, type AreaEdit, type AreaTag, type CityArea } from '@/lib/areas';
 import { AREA_SEEDS } from '@/lib/areas-data';
 import { areaHeartKey, type Heartable } from '@/lib/hearts';
+import { PhotoCredit } from './photo-credit';
 import { useThingStats } from './heart-button';
 import { CardStats, type CardNumbers } from './card-stats';
 import { citySlug, slug } from '@/lib/discover';
@@ -53,13 +54,9 @@ export function AreaPhoto({ area, cityName, height, credit }: { area: CityArea; 
   if (!credit || !shown?.credit) return photo;
   // The area's own page credits the photographer (Unsplash and Pexels ask for it, as do free licences).
   return (
-    <View style={{ gap: 4 }}>
+    <View>
       {photo}
-      <Pressable onPress={() => shown.link && Linking.openURL(shown.link)} disabled={!shown.link} accessibilityRole="link">
-        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-          Photo: {shown.credit}
-        </ThemedText>
-      </Pressable>
+      <PhotoCredit credit={shown.credit} link={shown.link} />
     </View>
   );
 }
