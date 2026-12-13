@@ -356,7 +356,6 @@ export default function ThingsToDoScreen() {
                   kicker={kindLine(p)}
                   book={t ? { label: t.label, url: t.url, source: 'city' } : undefined}
                   cost={costLabel(facts.get(p.key)?.cost) || undefined}
-                  photoHeight={220}
                 />
               );
             })}

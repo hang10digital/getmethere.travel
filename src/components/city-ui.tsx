@@ -19,7 +19,7 @@ import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 
 import { BookLinks } from './book-links';
-import { cityHref, PlacePhoto, placeHeart, placeHref, placeLink, usePlaceNumbers } from './place-card';
+import { cityHref, PlacePhoto, THING_PHOTO, placeHeart, placeHref, placeLink, usePlaceNumbers } from './place-card';
 import { CardStats } from './card-stats';
 import { HeartButton } from './heart-button';
 import { SaveToTrip } from './save-to-trip';
@@ -422,7 +422,7 @@ export function ThingCard({
   onHover,
   book,
   cost,
-  photoHeight = 150,
+  photoHeight = THING_PHOTO,
 }: {
   place: Place;
   kicker?: string;
@@ -434,7 +434,7 @@ export function ThingCard({
   book?: { label: string; url: string; source: LinkSource };
   /** What it costs, e.g. "Free" or "$$" (src/lib/thing-filters.ts). */
   cost?: string;
-  /** Taller photos for wider cards (Things to do's three columns). */
+  /** Photo height; every three-column card uses THING_PHOTO. */
   photoHeight?: number;
 }) {
   const numbers = usePlaceNumbers(place);
@@ -449,7 +449,6 @@ export function ThingCard({
             <PlacePhoto place={place} id={place.key} height={photoHeight} />
           </View>
           <View style={[styles.thingText, { height: photoHeight }]}>
-            {kicker ? <ThemedText style={styles.slotWhen}>{kicker}</ThemedText> : null}
             <ThemedText style={styles.thingTitle} numberOfLines={2}>
               {place.title}
             </ThemedText>
@@ -457,9 +456,9 @@ export function ThingCard({
           <HeartButton thing={placeHeart(place)} />
         </Pressable>
       </Link>
-      {meta ? (
+      {kicker || meta ? (
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {meta}
+          {[kicker, meta].filter(Boolean).join(' · ')}
         </ThemedText>
       ) : null}
       <CardStats stats={numbers} time={place.timeOfDay}>
