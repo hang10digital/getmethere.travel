@@ -230,7 +230,7 @@ function Related({ r }: { r: RewardsProgram }) {
 
 function Bullets({ lines }: { lines: string[] }) {
   return (
-    <View style={{ gap: Spacing.two, maxWidth: 760 }}>
+    <View style={{ gap: Spacing.two }}>
       {lines.map((l) => (
         <View key={l} style={styles.bullet}>
           <ThemedText themeColor="textSecondary">·</ThemedText>

@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   nameBlock: { gap: Spacing.one, marginTop: Spacing.two, paddingHorizontal: Spacing.two },
   nameBeside: { flex: 1, marginTop: 0, paddingHorizontal: Spacing.four, minWidth: 0 },
   name: { lineHeight: 40 },
-  bio: { maxWidth: 560, marginTop: Spacing.one },
+  bio: { marginTop: Spacing.one },
   stats: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: Spacing.three },
   stat: { alignItems: 'center', gap: 2 },
   statLabel: { fontSize: 13 },

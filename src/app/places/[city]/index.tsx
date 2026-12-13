@@ -211,7 +211,7 @@ export default function CityScreen() {
       )}
 
       <CitySection title={`What travellers say about ${city.name}`} note="Vote it up or down and leave a tip for the next person.">
-        <View style={{ maxWidth: 720 }}>
+        <View style={{ width: "100%" }}>
           <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="city" onSave={votes.save} onRemove={votes.remove} />
         </View>
       </CitySection>

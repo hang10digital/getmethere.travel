@@ -28,13 +28,13 @@ export default function LearnScreen() {
           ← Rewards
         </ThemedText>
       </Link>
-      <View style={{ gap: Spacing.one, maxWidth: 760 }}>
+      <View style={{ gap: Spacing.one }}>
         <ThemedText type="title">{g.title}</ThemedText>
         <ThemedText themeColor="textSecondary">{g.blurb}</ThemedText>
       </View>
       {g.sections.map((s) => (
         <CitySection key={s.heading} title={s.heading}>
-          <View style={{ gap: Spacing.three, maxWidth: 760 }}>
+          <View style={{ gap: Spacing.three }}>
             {s.lines.map((l) => (
               <ThemedText key={l} style={{ fontSize: 17, lineHeight: 27 }}>
                 {l}

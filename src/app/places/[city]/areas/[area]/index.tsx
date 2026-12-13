@@ -98,7 +98,7 @@ export default function AreaScreen() {
         save={areaHeart(area, city.name)}
       />
 
-      <View style={{ gap: Spacing.three, maxWidth: 820 }}>
+      <View style={{ gap: Spacing.three }}>
         {area.hidden ? (
           <ThemedText type="small" style={{ color: '#D93F3F' }}>
             Hidden: only admins see this area.
@@ -174,7 +174,7 @@ export default function AreaScreen() {
       )}
 
       <CitySection title={`What travellers say about ${area.name}`} note="Vote it up or down and leave a tip for the next person.">
-        <View style={{ maxWidth: 720 }}>
+        <View style={{ width: "100%" }}>
           <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="neighbourhood" onSave={votes.save} onRemove={votes.remove} />
         </View>
       </CitySection>
