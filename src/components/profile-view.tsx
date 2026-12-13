@@ -14,10 +14,12 @@ import { formatDistanceValue, formatShortDistance, usePrefs } from '@/lib/prefs'
 import { usePlacePhoto } from '@/lib/place-photos';
 import { countdown, profilePath, tripsByTime } from '@/lib/profile';
 import { followGraph, selectFollowEdges, useStore, type State } from '@/lib/store';
+import { badgeReport, nextUp } from '@/lib/badges';
 import { ALL_CONTINENTS, travelSummary, UN_COUNTRIES, type TravelSummary } from '@/lib/travel-stats';
 import type { Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
+import { ProfileBadges } from './badge-ui';
 import { ListCard, useUserLists } from './list-ui';
 import { CardGrid } from './place-card';
 import { ThemedText } from './themed-text';
@@ -57,6 +59,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   const upcoming = showUpcoming ? byTime.upcoming : [];
   const now = showUpcoming ? byTime.now : [];
   const summary = travelSummary(user, trips, items, formatShortDistance);
+  const badges = badgeReport(user, trips, items, formatShortDistance);
   const countries = summary.unCountries;
   const continents = summary.continents.length;
   const styles_ = user.travelStyles ?? [];
@@ -148,6 +151,12 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
       ))}
 
       <TravelSection summary={summary} own={own} first={first} />
+
+      {badges.earned.length || own ? (
+        <Section title={own ? 'Your badges' : `${first}’s badges`}>
+          <ProfileBadges report={badges} own={own} almost={own ? nextUp(badges) : []} href={`/people/${user.id}/badges`} />
+        </Section>
+      ) : null}
 
       {upcoming.length > 0 && (
         <Section title="Up next" more={viewAll('next', upcoming.length)}>
