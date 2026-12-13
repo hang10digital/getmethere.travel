@@ -47,7 +47,7 @@ import { useTripAttachments } from '@/lib/attachments';
 import { formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget, type ItemCost } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { pickAndUploadPhoto } from '@/lib/photos';
-import { getPrefs } from '@/lib/prefs';
+import { getPrefs, usePrefs } from '@/lib/prefs';
 import { groupSummary, headcount, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib/group';
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
@@ -70,6 +70,7 @@ export default function TripScreen() {
   const [chosenTab, setTab] = useState<Tab | null>(null);
   const [sharing, setSharing] = useState(false);
   const [savedView, setView] = useItineraryView();
+  const { itineraryView: defaultView } = usePrefs();
   const [openId, setOpenId] = useState<string | null>(null);
   // An item opened from a stay's night or check-out line, in any view.
   const [sheetId, setSheetId] = useState<string | null>(null);
@@ -165,7 +166,7 @@ export default function TripScreen() {
   const tab: Tab = chosenTab ?? 'itinerary';
   // During the trip, open straight to today's plan unless they picked a view before.
   const hasDays = !!trip.startDate;
-  const itineraryView = (savedView === 'day' && !hasDays ? null : savedView) ?? (isTripOngoing(trip) ? 'day' : 'photos');
+  const itineraryView = (savedView === 'day' && !hasDays ? null : savedView) ?? (isTripOngoing(trip) ? 'day' : defaultView === 'day' && !hasDays ? 'photos' : defaultView);
   // Undated ideas can't be shown day by day.
   // Ideas have no dates, so they can't go day by day, on a calendar or on the route map.
   const editing = editable && editMode && (tab === 'itinerary' || tab === 'ideas');
@@ -631,9 +632,7 @@ export default function TripScreen() {
               <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
                 ↑ ↓ move a plan a day. Days stay in time order: ✎ to change a time.
               </ThemedText>
-            ) : (
-              <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} />
-            )}
+            ) : null}
             <View style={styles.toolbarRight}>
               {isGroup && hasSplitPlans && onTrip ? (
                 <Pressable onPress={() => setMineOnly(!mineOnly)} hitSlop={8} accessibilityRole="switch" accessibilityState={{ checked: mineOnly }}>
@@ -643,6 +642,7 @@ export default function TripScreen() {
                 </Pressable>
               ) : null}
               {editToggle}
+              {!editing ? <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} /> : null}
               {!editing && ((tab === 'itinerary' && !ownLayout) || tab === 'ideas') ? (
                 <TypeFilter items={tab === 'ideas' ? items.filter((i) => !i.day) : items.filter((i) => i.day)} value={filter} onChange={setFilter} />
               ) : null}
