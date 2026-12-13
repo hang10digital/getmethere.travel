@@ -19,7 +19,9 @@ import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { LIMITS } from '@/lib/limits';
-import { daysBetween, daysUntil, formatRange } from '@/lib/dates';
+import { daysBetween, daysUntil, formatDay, formatRange } from '@/lib/dates';
+import { scheduleOn } from '@/lib/suggest-day';
+import { DayPicker } from '@/components/day-picker';
 import { useLoad } from '@/hooks/use-load';
 import {
   addItem,
@@ -125,6 +127,14 @@ export default function TripScreen() {
   const [pendingDeletes, setPendingDeletes] = useState<string[]>([]);
   const [addDefaults, setAddDefaults] = useState<{ day: string | null; time?: string }>({ day: null });
   const [coverBusy, setCoverBusy] = useState(false);
+  // Moving an idea onto the itinerary: the idea whose day is being picked, then the last move (for Undo).
+  const [schedulingId, setSchedulingId] = useState<string | null>(null);
+  const [moved, setMoved] = useState<{ before: ItineraryItem; day: string } | null>(null);
+  useEffect(() => {
+    if (!moved) return;
+    const t = setTimeout(() => setMoved(null), 8000);
+    return () => clearTimeout(t);
+  }, [moved]);
   // Reload when the signed-in user changes: a private trip only becomes visible once its planner is signed in.
   const { loading } = useLoad(() => loadTrip(id), `${id}:${authReady}:${user?.id ?? ''}`);
 
@@ -169,6 +179,22 @@ export default function TripScreen() {
   const budgetLabel = priced?.total ? formatMoney(priced.total, currency) : null;
 
   const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
+  // Planners get "Move to itinerary" on each idea, outside edit mode (edit mode has its own controls).
+  const schedule = editable && !editing ? (i: ItineraryItem) => setSchedulingId(i.id) : undefined;
+  const scheduling = items.find((i) => i.id === schedulingId && !i.day);
+  const moveIdea = (idea: ItineraryItem, day: string) => {
+    setSchedulingId(null);
+    run(async () => {
+      await updateItem(trip.id, idea.id, scheduleOn(idea, day));
+      setMoved({ before: idea, day });
+    });
+  };
+  const undoMove = () => {
+    if (!moved) return;
+    const { before } = moved;
+    setMoved(null);
+    run(() => updateItem(trip.id, before.id, itemInput(before)));
+  };
   const commentsOn = (itemId: string) => comments.filter((c) => c.itemId === itemId).length;
   const commentOn = (itemId: string) => {
     setChatAbout(itemId);
@@ -214,6 +240,7 @@ export default function TripScreen() {
         onComment={onTrip ? () => commentOn(item.id) : undefined}
         onEdit={editable ? () => setEditingId(item.id) : undefined}
         onDelete={editable ? () => run(() => deleteItem(trip.id, item.id)) : undefined}
+        onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
       />
     );
 
@@ -247,7 +274,7 @@ export default function TripScreen() {
     if (view === 'photos') {
       return (
         <>
-          <PhotoDay items={group.filter((i) => i.id !== editingId)} onOpen={(i) => setOpenId(i.id)} />
+          <PhotoDay items={group.filter((i) => i.id !== editingId)} onOpen={(i) => setOpenId(i.id)} onSchedule={schedule} />
           {editingHere ? renderItem(editingHere) : null}
         </>
       );
@@ -261,7 +288,7 @@ export default function TripScreen() {
                 {renderItem(i, { open: true })}
               </View>
             ) : (
-              <CompactRow key={i.id} item={i} onPress={() => setOpenId(i.id)} />
+              <CompactRow key={i.id} item={i} onPress={() => setOpenId(i.id)} onSchedule={schedule ? () => schedule(i) : undefined} />
             ),
           )}
         </View>
@@ -408,7 +435,37 @@ export default function TripScreen() {
   ];
 
   return (
-    <Screen>
+    <Screen
+      overlay={
+        moved ? (
+          <View style={styles.toastWrap} pointerEvents="box-none">
+            <View style={[styles.toast, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
+              <ThemedText type="small" style={{ color: theme.background, flexShrink: 1 }} numberOfLines={2}>
+                Moved to {days.includes(moved.day) ? `Day ${days.indexOf(moved.day) + 1} · ` : ''}
+                {formatDay(moved.day)}
+              </ThemedText>
+              {tab !== 'itinerary' ? (
+                <Pressable
+                  onPress={() => {
+                    setMoved(null);
+                    setTab('itinerary');
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button">
+                  <ThemedText type="small" style={{ color: theme.background, fontWeight: '700' }}>
+                    See it
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={undoMove} hitSlop={8} accessibilityRole="button">
+                <ThemedText type="small" style={{ color: theme.background, fontWeight: '700' }}>
+                  Undo
+                </ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        ) : undefined
+      }>
       <TripPhotosProvider value={photos}>
       <TripCover trip={trip} height={320}>
         {isOwner && !trip.coverUrl ? (
@@ -539,8 +596,19 @@ export default function TripScreen() {
                   }
                 : undefined
             }
+            onSchedule={
+              schedule && !openItem.day
+                ? () => {
+                    closeSheet();
+                    schedule(openItem);
+                  }
+                : undefined
+            }
           />
         </ItemSheet>
+      ) : null}
+      {scheduling ? (
+        <DayPicker idea={scheduling} items={items} days={days} onPick={(day) => moveIdea(scheduling, day)} onClose={() => setSchedulingId(null)} />
       ) : null}
 
       {tab === 'itinerary' && view === 'calendar' && <CalendarView trip={trip} items={shown} onOpen={(i) => setSheetId(i.id)} />}
@@ -757,6 +825,8 @@ const styles = StyleSheet.create({
   editButtons: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   editToggle: { borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
+  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: Spacing.four, alignItems: 'center', paddingHorizontal: Spacing.three },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four, borderRadius: 14, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three, maxWidth: 520, boxShadow: '0 8px 24px rgba(0,0,0,0.2)' },
   sheetWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
   sheet: { width: '100%', maxWidth: MaxContentWidth - 100, maxHeight: '90%', flexShrink: 1 },
 });

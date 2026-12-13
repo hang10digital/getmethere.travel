@@ -17,6 +17,7 @@ const SHAPES = {
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   up: '<path d="M9 18v-6H5l7-7 7 7h-4v6H9z"/>',
   down: '<path d="M15 6v6h4l-7 7-7-7h4V6h4z"/>',
+  calendarPlus: '<path d="M8 2v4"/><path d="M16 2v4"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/><path d="M3 10h18"/><path d="M16 19h6"/><path d="M19 16v6"/>',
 } as const;
 
 export type LineIconName = keyof typeof SHAPES;
