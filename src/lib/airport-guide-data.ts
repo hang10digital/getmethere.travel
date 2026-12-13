@@ -61,7 +61,7 @@ export const AIRLINE_NAMES: Record<string, string> = {
   PC: 'Pegasus Airlines', PR: 'Philippine Airlines', QF: 'Qantas', QR: 'Qatar Airways', QZ: 'Indonesia AirAsia', SA: 'South African Airways',
   SK: 'SAS', SN: 'Brussels Airlines', SQ: 'Singapore Airlines', SV: 'Saudia', SY: 'Sun Country', TG: 'Thai Airways', TK: 'Turkish Airlines',
   TP: 'TAP Air Portugal', TR: 'Scoot', U2: 'easyJet', UA: 'United Airlines', UO: 'HK Express', UX: 'Air Europa', VA: 'Virgin Australia',
-  VJ: 'VietJet Air', VN: 'Vietnam Airlines', VS: 'Virgin Atlantic', VY: 'Vueling', WN: 'Southwest Airlines', WS: 'WestJet', XY: 'flynas',
+  VJ: 'VietJet Air', VN: 'Vietnam Airlines', VS: 'Virgin Atlantic', VY: 'Vueling', W6: 'Wizz Air', WN: 'Southwest Airlines', WS: 'WestJet', XY: 'flynas',
   Y4: 'Volaris', ZH: 'Shenzhen Airlines',
 };
 

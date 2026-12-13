@@ -13,6 +13,7 @@ import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { airlineLabel, airportHref, airportInfo, airportPlace, localTime, otherAirports, type AirportInfo } from '@/lib/airport-guide';
 import { airlineLogoUrl } from '@/lib/airlines';
+import { airlineHref, hasAirlinePage } from '@/lib/airline-guide';
 import { citiesWithPages, searchPublicTrips } from '@/lib/api';
 import { citySlug } from '@/lib/discover';
 import { EMPTY_FILTERS } from '@/lib/explore';
@@ -108,12 +109,21 @@ function AirportPage({ a }: { a: AirportInfo }) {
       {a.airlines.length ? (
         <CitySection title="Airlines based here">
           <View style={styles.airlines}>
-            {a.airlines.map((c) => (
-              <View key={c} style={[styles.airline, { borderColor: theme.backgroundSelected }]}>
-                <Image source={{ uri: airlineLogoUrl(c) }} style={styles.logo} contentFit="contain" />
-                <ThemedText type="small">{airlineLabel(c)}</ThemedText>
-              </View>
-            ))}
+            {a.airlines.map((c) =>
+              hasAirlinePage(c) ? (
+                <Link key={c} href={airlineHref(c)} asChild>
+                  <Pressable style={StyleSheet.flatten([styles.airline, { borderColor: theme.backgroundSelected }])}>
+                    <Image source={{ uri: airlineLogoUrl(c) }} style={styles.logo} contentFit="contain" />
+                    <ThemedText type="small">{airlineLabel(c)}</ThemedText>
+                  </Pressable>
+                </Link>
+              ) : (
+                <View key={c} style={[styles.airline, { borderColor: theme.backgroundSelected }]}>
+                  <Image source={{ uri: airlineLogoUrl(c) }} style={styles.logo} contentFit="contain" />
+                  <ThemedText type="small">{airlineLabel(c)}</ThemedText>
+                </View>
+              ),
+            )}
           </View>
         </CitySection>
       ) : null}

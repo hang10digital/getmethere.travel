@@ -3,6 +3,19 @@ import type { ItineraryItem } from './types';
 /** Airline names people type, mapped to their two-letter IATA code. Lower-case keys. */
 const BY_NAME: Record<string, string> = {
   'aer lingus': 'EI',
+  'air europa': 'UX',
+  airasia: 'AK',
+  'austrian airlines': 'OS',
+  austrian: 'OS',
+  'brussels airlines': 'SN',
+  'indigo': '6E',
+  'malaysia airlines': 'MH',
+  'saudia': 'SV',
+  'scandinavian airlines': 'SK',
+  'sun country': 'SY',
+  'swiss international air lines': 'LX',
+  'vietnam airlines': 'VN',
+  'aeroméxico': 'AM',
   aeromexico: 'AM',
   'air canada': 'AC',
   'air china': 'CA',
@@ -72,10 +85,15 @@ const BY_NAME: Record<string, string> = {
 /** The airline's IATA code for a flight, from its flight number ("NH105") or the airline's name. */
 export function airlineCode(item: ItineraryItem): string | null {
   if (item.category !== 'travel' || item.subtype !== 'flight') return null;
-  const number = (item.details.flightNumber ?? '').toUpperCase().replace(/\s+/g, '');
+  return airlineCodeOf(item.details.airline, item.details.flightNumber);
+}
+
+/** The IATA code from a flight number ("NH105") or, failing that, an airline name we know. */
+export function airlineCodeOf(airline: string | undefined, flightNumber: string | undefined): string | null {
+  const number = (flightNumber ?? '').toUpperCase().replace(/\s+/g, '');
   const fromNumber = number.match(/^([A-Z][A-Z0-9]|[0-9][A-Z])\d{1,4}[A-Z]?$/);
   if (fromNumber) return fromNumber[1];
-  const name = item.details.airline?.trim().toLowerCase();
+  const name = airline?.trim().toLowerCase();
   return (name && BY_NAME[name]) || null;
 }
 

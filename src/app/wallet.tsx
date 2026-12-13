@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Link, Redirect } from 'expo-router';
+import { Link, Redirect, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { BalanceField, CardTile, MarkLogo, MarkTile, StatusBadge, StatusCard } f
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadWallet, saveWallet } from '@/lib/api';
+import { programPage } from '@/lib/hotel-brands';
 import { selectAuthReady, selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import {
   ALLIANCE_NAMES,
@@ -116,6 +117,13 @@ export default function WalletScreen() {
               ))}
             </View>
             {balanceField(p.id)}
+            {programPage(p) ? (
+              <Link href={programPage(p)!.href as Href}>
+                <ThemedText type="small" style={{ color: Accent }}>
+                  About {programPage(p)!.name} →
+                </ThemedText>
+              </Link>
+            ) : null}
           </>
         ) : null}
       </MarkTile>
@@ -271,7 +279,13 @@ function WalletHero({ wallet }: { wallet: Wallet }) {
               {statuses.length > 0 ? (
                 <View style={styles.badges}>
                   {statuses.map(({ p, tier }) => (
-                    <StatusCard key={p.id} mark={programMark(p)} program={p.name} tier={tier} metal={tierMetal(p.tiers, tier)} />
+                    programPage(p) ? (
+                      <Link key={p.id} href={programPage(p)!.href as Href} accessibilityLabel={`About ${programPage(p)!.name}`}>
+                        <StatusCard mark={programMark(p)} program={p.name} tier={tier} metal={tierMetal(p.tiers, tier)} />
+                      </Link>
+                    ) : (
+                      <StatusCard key={p.id} mark={programMark(p)} program={p.name} tier={tier} metal={tierMetal(p.tiers, tier)} />
+                    )
                   ))}
                 </View>
               ) : null}

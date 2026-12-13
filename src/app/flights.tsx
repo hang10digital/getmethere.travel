@@ -2,7 +2,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { QuietLinks } from '@/components/brand-ui';
 import { SampleNote } from '@/components/deal-card';
+import { airlineHref, airlineInfo, hasAirlinePage } from '@/lib/airline-guide';
 import { FlightDealCard } from '@/components/flight-deal-card';
 import { ExploreTabs, FilterBar, MultiSelect } from '@/components/explore-ui';
 import { CardGrid } from '@/components/place-card';
@@ -159,6 +161,16 @@ export default function FlightsScreen() {
         <MultiSelect label="Price" values={price} options={PRICE_BANDS.map((b, i) => ({ value: i, label: b.label }))} onChange={setPrice} />
         <MultiSelect label="Airline" values={airline} options={airlines.map((a) => ({ value: a, label: a }))} onChange={setAirline} />
       </FilterBar>
+      <QuietLinks
+        links={[
+          ...airline
+            .map((n) => all.find((d) => d.airline === n)?.airlineCode)
+            .filter((c): c is string => !!c && hasAirlinePage(c))
+            .slice(0, 2)
+            .map((c) => ({ href: airlineHref(c), label: `About ${airlineInfo(c)!.name}` })),
+          { href: '/airlines', label: 'All airlines' },
+        ]}
+      />
 
       {!live ? (
         <SampleNote what="fares" />

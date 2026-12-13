@@ -4,6 +4,8 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Accent } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { airportHref, hasAirportPage } from '@/lib/airport-guide';
+import { airlineHref, hasAirlinePage } from '@/lib/airline-guide';
+import { airlineCodeOf } from '@/lib/airlines';
 import { formatDay } from '@/lib/dates';
 import {
   airportLabel,
@@ -117,9 +119,7 @@ export function FlightTimeline({ j }: { j: Journey }) {
         <View style={styles.rail}>
           <View style={[styles.railLine, { backgroundColor: Accent }]} />
         </View>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.legText}>
-          ✈ {[flight, formatDuration(s.minutes)].filter(Boolean).join(' · ') || 'Flight'}
-        </ThemedText>
+        <LegText flight={flight} code={airlineCodeOf(s.airline, s.flightNumber)} duration={formatDuration(s.minutes)} />
       </View>,
       <Stop
         key={`a${n}`}
@@ -168,6 +168,26 @@ export function FlightTimeline({ j }: { j: Journey }) {
         </ThemedText>
       ) : null}
     </View>
+  );
+}
+
+/** "✈ Lufthansa LH467 · 11h 10m", with the airline linking to its page when we have one. */
+function LegText({ flight, code, duration }: { flight: string; code: string | null; duration: string }) {
+  const linked = code && hasAirlinePage(code);
+  return (
+    <ThemedText type="small" themeColor="textSecondary" style={styles.legText}>
+      ✈{' '}
+      {linked && flight ? (
+        <Link href={airlineHref(code)} accessibilityLabel={`About ${flight}`}>
+          <ThemedText type="small" style={{ color: Accent }}>
+            {flight}
+          </ThemedText>
+        </Link>
+      ) : (
+        flight
+      )}
+      {flight ? (duration ? ` · ${duration}` : '') : duration || 'Flight'}
+    </ThemedText>
   );
 }
 

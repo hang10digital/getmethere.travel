@@ -62,3 +62,10 @@ export function useLiveFares(origin = ''): LiveFares {
   // While a new origin loads, keep showing the last answer's availability so the page doesn't flash samples.
   return { loading: true, available: got?.fares.available ?? true, deals: [] };
 }
+
+/** Fares from several airports at once (each answer is cached), for pages that mix origins. */
+export async function loadFareDeals(origins: string[]): Promise<{ available: boolean; deals: FlightDeal[] }> {
+  const answers = await Promise.all(origins.map((o) => load(o)));
+  const deals = answers.flatMap((a) => (a.fares ?? []).map((f): FlightDeal => ({ ...f, cabin: 'Economy', live: true })));
+  return { available: answers.some((a) => !a.error || a.error === 'no-origin'), deals };
+}
