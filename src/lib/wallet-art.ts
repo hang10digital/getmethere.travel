@@ -12,6 +12,7 @@
  */
 import { airlineLogoUrl } from './airlines';
 import { BUNDLED_LOGOS } from './brand-logos';
+import { C, F } from './hotel-brand-logos';
 import type { CardProduct, Membership, Program } from './wallet';
 
 export type CardArt = { colors: [string, string]; ink: 'light' | 'dark' };
@@ -46,7 +47,9 @@ const CHASE = 'https://creditcards.chase.com/content/dam/jpmc-marketplace/card-a
 const C1 = 'https://ecm.capitalone.com/WCM/card/products/';
 const CITI = 'https://aemapi.citi.com/content/dam/cfs/uspb/usmkt/cards/en/static/images/';
 
-/** The issuer's card art, where we have it. Alaska Atmos Summit and Bilt use the drawn card for now. */
+const ALASKA = 'https://resource.alaskaair.net/v3/assets/blt2cefe12c88e9dd91/';
+
+/** The issuer's card art, where we have it. Bilt uses the drawn card for now. */
 const CARD_IMAGES: Record<string, string> = {
   'amex-platinum': `${AMEX}platinum-card.png`,
   'amex-gold': `${AMEX}gold-card.png`,
@@ -59,6 +62,7 @@ const CARD_IMAGES: Record<string, string> = {
   'united-explorer': `${CHASE}united_explorer_new_card.png`,
   'united-club-infinite': `${CHASE}united_club_new_infinite_card.png`,
   'world-of-hyatt': `${CHASE}world_of_hyatt_card.png`,
+  'alaska-atmos-summit': `${ALASKA}blt1ee99e7e2c1dcf6d/687d6717bbc2d8c939b2a48c/Summit.png?width=640`,
   'capital-one-venture-x': `${C1}venture-x-card-art.png`,
   'capital-one-venture': `${C1}venture_cardart_prim_323x203-1.png`,
   'citi-strata-elite': `${CITI}citi-strata-elite-credit-card/citi-strata-elite-credit-card_306x192.webp`,
@@ -67,8 +71,11 @@ const CARD_IMAGES: Record<string, string> = {
 
 export const cardImage = (c: CardProduct): string | undefined => CARD_IMAGES[c.id];
 
-/** A program's or membership's mark: a logo image (with a monogram if it fails to load) or a monogram. */
-export type Mark = { logo?: string; text: string; color: string };
+/**
+ * A program's or membership's mark: a logo image (with a monogram if it fails to load) or a monogram.
+ * `wide` marks are wordmarks (HYATT, Alaska, CLEAR…) that get a wider plate so they stay readable.
+ */
+export type Mark = { logo?: string; text: string; color: string; wide?: boolean };
 
 const HOTEL_MARKS: Record<string, Omit<Mark, 'logo'>> = {
   marriott: { text: 'M', color: '#2B2B2B' },
@@ -93,31 +100,39 @@ const AIRLINE_COLORS: Record<string, string> = {
   VS: '#B5121B',
 };
 
-const airlineMark = (code: string): Mark => ({ logo: airlineLogoUrl(code), text: code, color: AIRLINE_COLORS[code] ?? '#3A3F47' });
+/** Airlines whose logo-CDN mark is too small to read in a tile; their own wordmark instead. */
+const AIRLINE_WORDMARKS: Record<string, string> = {
+  AS: C('6/67/Alaska_Airlines_Logo.svg'),
+};
+
+const airlineMark = (code: string): Mark =>
+  AIRLINE_WORDMARKS[code]
+    ? { logo: AIRLINE_WORDMARKS[code], text: code, color: AIRLINE_COLORS[code] ?? '#3A3F47', wide: true }
+    : { logo: airlineLogoUrl(code), text: code, color: AIRLINE_COLORS[code] ?? '#3A3F47' };
 
 const HOTEL_LOGOS: Record<string, string> = {
   marriott: BUNDLED_LOGOS.marriott,
-  hilton: 'https://www.google.com/s2/favicons?domain=hilton.com&sz=128',
-  hyatt: 'https://www.hyatt.com/hds/bookends/images/logos/_01/woh-horizontal_ol.svg',
-  ihg: 'https://digital.ihg.com/is/image/ihg/ihg-logo-nav',
+  hilton: C('8/8a/Hilton_Worldwide_logo.svg'),
+  hyatt: C('9/91/Hyatt_Logo.svg'),
+  ihg: F('ihg.com'),
   accor: 'https://all.accor.com/a/content/dam/all/global-marketing/brand-identity/logos/all-accor/blue/vertical/Logo%20ALL%20ACCOR_BLUE_Vertical_RGB.svg',
 };
 
 export function programMark(p: Program): Mark {
   if (p.airline) return airlineMark(p.airline);
   const m = HOTEL_MARKS[p.id] ?? { text: p.name[0], color: '#3A3F47' };
-  return { ...m, logo: HOTEL_LOGOS[p.id] };
+  return { ...m, logo: HOTEL_LOGOS[p.id], wide: p.id === 'hilton' || p.id === 'hyatt' };
 }
 
 const MEMBERSHIP_MARKS: Record<string, Mark> = {
-  'priority-pass': { text: 'PP', color: '#5C1A33' },
+  'priority-pass': { logo: C('7/77/Priority_Pass_logo.svg'), text: 'PP', color: '#5C1A33', wide: true },
   'united-club': airlineMark('UA'),
   'sky-club': airlineMark('DL'),
   'admirals-club': airlineMark('AA'),
   'alaska-lounge': airlineMark('AS'),
-  'tsa-precheck': { text: '✓', color: '#1C7C54' },
-  'global-entry': { text: 'GE', color: '#1F3A68' },
-  clear: { logo: 'https://www.google.com/s2/favicons?domain=clearme.com&sz=128', text: 'C', color: '#2A63F6' },
+  'tsa-precheck': { logo: C('a/ab/TSA_PreCheck_Logo_2020.svg'), text: '✓', color: '#1C7C54', wide: true },
+  'global-entry': { logo: C('e/ef/Global_Entry_Logo_Negative.svg'), text: 'GE', color: '#1F3A68', wide: true },
+  clear: { logo: C('5/56/Clear_Secure_logo.png'), text: 'C', color: '#2A63F6', wide: true },
 };
 
 export const membershipMark = (m: Membership): Mark => MEMBERSHIP_MARKS[m.id] ?? { text: m.name[0], color: '#3A3F47' };
@@ -158,11 +173,11 @@ export function allianceMetal(level: string): Metal {
 }
 
 const CURRENCY_MARKS: Record<string, Mark> = {
-  'amex-mr': { text: 'MR', color: '#006FCF' },
-  'chase-ur': { text: 'UR', color: '#117ACA' },
-  'capital-one-miles': { text: 'C1', color: '#004977' },
-  'citi-ty': { text: 'TY', color: '#056DAE' },
-  'bilt-points': { logo: 'https://www.google.com/s2/favicons?domain=bilt.com&sz=128', text: 'B', color: '#111111' },
+  'amex-mr': { logo: C('f/fa/American_Express_logo_%282018%29.svg'), text: 'MR', color: '#006FCF' },
+  'chase-ur': { logo: F('chase.com'), text: 'UR', color: '#117ACA' },
+  'capital-one-miles': { logo: F('capitalone.com'), text: 'C1', color: '#004977' },
+  'citi-ty': { logo: F('citi.com'), text: 'TY', color: '#056DAE' },
+  'bilt-points': { logo: F('bilt.com'), text: 'B', color: '#111111' },
 };
 
 export const currencyMark = (id: string): Mark => CURRENCY_MARKS[id] ?? { text: id[0].toUpperCase(), color: '#3A3F47' };
