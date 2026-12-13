@@ -10,8 +10,7 @@ import { areaHeartKey, type Heartable } from '@/lib/hearts';
 import { HeartButton, useThingStats } from './heart-button';
 import { CardStats, type CardNumbers } from './card-stats';
 import { citySlug, slug } from '@/lib/discover';
-import { deleteContentVote, loadContentVotes, voteContent, type ContentVote } from '@/lib/api';
-import { selectCurrentUser, useStore } from '@/lib/store';
+import { useContentVotes } from '@/hooks/use-content-votes';
 import { contentEdits, resetContent, saveContent } from '@/lib/site-content';
 
 import { EditSheet, PhotoField } from './admin-edit';
@@ -129,27 +128,7 @@ export function NeighbourhoodCard({ area, cityName, full }: { area: CityArea; ci
  * one up or down vote per person, tap again to take it back, and one optional comment.
  */
 export function useAreaVotes(area: Pick<CityArea, 'cityKey' | 'key'> | undefined) {
-  const user = useStore(selectCurrentUser);
-  const key = area ? areaHeartKey(area.cityKey, area.key) : '';
-  const [votes, setVotes] = useState<ContentVote[]>([]);
-  useEffect(() => {
-    if (!key) return;
-    let live = true;
-    loadContentVotes('area', key).then((v) => live && setVotes(v));
-    return () => {
-      live = false;
-    };
-  }, [key]);
-  const mine = user ? votes.find((v) => v.userId === user.id) : undefined;
-  const save = async (vote: 1 | -1 | null, note: string) => {
-    const row = await voteContent('area', key, vote, note);
-    setVotes((vs) => [row, ...vs.filter((v) => v.userId !== row.userId)]);
-  };
-  const remove = async () => {
-    await deleteContentVote('area', key);
-    setVotes((vs) => vs.filter((v) => v.userId !== user?.id));
-  };
-  return { votes, mine, save, remove, signedIn: !!user };
+  return useContentVotes('area', area ? areaHeartKey(area.cityKey, area.key) : '');
 }
 
 /**

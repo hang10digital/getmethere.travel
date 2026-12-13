@@ -220,9 +220,8 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
 
 /** A city: big photo with its name, and how much travellers have planned there. */
 export function CityCard({ city, note }: { city: CitySummary; note?: string }) {
-  const things = city.thingCount;
-  const tripCount = city.tripCount;
   const cover = useCityCover(city);
+  const stats = useThingStats('city', cityHeartKey(city.key));
   return (
     <Link href={cityHref(city)} asChild>
       <Pressable style={styles.card}>
@@ -234,9 +233,15 @@ export function CityCard({ city, note }: { city: CitySummary; note?: string }) {
           </View>
           <HeartButton thing={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }} />
         </View>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {note ?? `${tripCount} ${tripCount === 1 ? 'trip' : 'trips'} · ${things} ${things === 1 ? 'thing' : 'things'} to do`}
-        </ThemedText>
+        <CardStats
+          stats={{ ups: stats?.ups, downs: stats?.downs, hearts: stats?.hearts, trips: Math.max(city.tripCount, stats?.trips ?? 0) }}
+          things={city.thingCount}
+        />
+        {note ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {note}
+          </ThemedText>
+        ) : null}
       </Pressable>
     </Link>
   );

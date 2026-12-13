@@ -186,7 +186,6 @@ function PublicTrip({ trip, facts }: { trip: Trip; facts?: TripFacts }) {
         note={[
           owner ? `by ${owner.name.split(' ')[0]}` : '',
           facts?.from ? `from ${facts.from}` : '',
-          facts?.days ? `${facts.days} days` : '',
         ]
           .filter(Boolean)
           .join(' · ')}
