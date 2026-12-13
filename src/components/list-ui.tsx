@@ -251,14 +251,14 @@ export function InLists({ placeKey }: { placeKey: string }) {
  * "Lists with this place", for the bottom of a place page beside "Trips that include it": public lists
  * (and your own) that have it, as cards. Nothing when there are none.
  */
-export function ListsWithPlace({ placeKey, titleStyle }: { placeKey: string; titleStyle?: object }) {
+export function ListsWithPlace({ placeKey, titleStyle, noun = 'place' }: { placeKey: string; titleStyle?: object; noun?: string }) {
   const { lists } = useListsWithPlace(placeKey);
   if (!lists.length) return null;
   const shown = lists.slice(0, 6);
   return (
     <View style={{ gap: Spacing.three }}>
       <ThemedText type="subtitle" style={titleStyle}>
-        Lists with this place{lists.length > 1 ? ` (${lists.length})` : ''}
+        Lists with this {noun}{lists.length > 1 ? ` (${lists.length})` : ''}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Travellers&apos; own picks that include it, with why they chose it.
