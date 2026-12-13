@@ -1,16 +1,18 @@
 import { Link, useLocalSearchParams } from 'expo-router';
+import { HeroFacts } from '@/components/hero-facts';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { AdminEditButton, useAdmin } from '@/components/admin-edit';
-import { AreaEditor, AreaPhoto, AreaTags, areaHref, areasHref } from '@/components/area-ui';
+import { Comments, VoteArrows } from '@/components/reviews';
+import { AreaEditor, areaHeart, useAreaVotes, AreaPhoto, AreaTags, areaHref, areasHref } from '@/components/area-ui';
 import { CityMissing, CitySection, staysHref, useCity } from '@/components/city-ui';
-import { AreaCard } from '@/components/ideas-ui';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { CardGrid, cityHref, placeHeart, placeHref, PlaceCard } from '@/components/place-card';
 import { StaysMap, type MapPin } from '@/components/stays-map';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
+import { SaveToTripLink } from '@/components/trip-save';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useAreaPlaces, useCityAreas } from '@/lib/areas';
@@ -32,6 +34,7 @@ export default function AreaScreen() {
   const [editing, setEditing] = useState(false);
   const wiki = useWiki(area && !area.blurb ? area.name : undefined, city?.name);
   const { lists } = useCityLists(city?.key);
+  const votes = useAreaVotes(area);
 
   const all = useMemo(() => [...places, ...stays], [places, stays]);
   const where = usePlaceCoords(useMemo(() => all.map((p) => ({ key: p.key, name: p.title, town: p.location })), [all]), !!area);
@@ -80,15 +83,17 @@ export default function AreaScreen() {
       <View>
         <AreaPhoto area={area} cityName={city.name} height={300} credit />
         <View style={styles.heroText}>
-          <ThemedText style={styles.kicker}>Neighbourhood in {city.name}</ThemedText>
-          <ThemedText style={styles.heroTitle}>{area.name}</ThemedText>
-          {area.trips.length ? (
-            <ThemedText style={styles.kicker}>
-              In {area.trips.length} {area.trips.length === 1 ? 'trip' : 'trips'} by travellers
-            </ThemedText>
-          ) : null}
+          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+            {area.name}
+          </ThemedText>
         </View>
       </View>
+      <HeroFacts
+        kicker={`Neighbourhood in ${city.name}`}
+        votes={<VoteArrows votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} onSave={votes.save} onRemove={votes.remove} />}
+        trips={area.trips.length}
+        save={areaHeart(area, city.name)}
+      />
 
       <View style={{ gap: Spacing.three, maxWidth: 820 }}>
         {area.hidden ? (
@@ -109,6 +114,7 @@ export default function AreaScreen() {
         ) : null}
         <AreaTags tags={area.tags} max={8} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three }}>
+          <SaveToTripLink thing={areaHeart(area, city.name)} />
           <AdminEditButton label="Edit area" onPress={() => setEditing(true)} />
         </View>
       </View>
@@ -128,14 +134,6 @@ export default function AreaScreen() {
           <ThemedText themeColor="textSecondary">{pending ? 'Looking…' : `No places in ${area.name} in travellers' trips yet.`}</ThemedText>
         )}
       </CitySection>
-
-      {area.ideas && area.ideas.ideas.length > 0 && (
-        <CitySection title="What travellers plan here" note="Loose plans from their trips, and the places they picked for them.">
-          <CardGrid wide={2}>
-            <AreaCard area={area.ideas} city={city} />
-          </CardGrid>
-        </CitySection>
-      )}
 
       {stays.length > 0 && (
         <CitySection title={`Where to stay in ${area.name}`} more={{ href: staysHref(city), label: `All hotels in ${city.name}` }}>
@@ -170,6 +168,12 @@ export default function AreaScreen() {
           </TripGrid>
         </CitySection>
       )}
+
+      <CitySection title={`What travellers say about ${area.name}`} note="Vote it up or down and leave a tip for the next person.">
+        <View style={{ maxWidth: 720 }}>
+          <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="neighbourhood" onSave={votes.save} onRemove={votes.remove} />
+        </View>
+      </CitySection>
 
       {others.length > 0 && (
         <CitySection title={`Other parts of ${city.name}`}>

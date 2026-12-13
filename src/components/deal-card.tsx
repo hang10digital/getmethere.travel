@@ -5,15 +5,18 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { addItem, createTrip, PlanLimitError } from '@/lib/api';
+import { adminCover, curatedCover } from '@/lib/city-photos';
 import { usePlacePhoto } from '@/lib/place-photos';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import { selectCurrentUser, useStore, type NewItem } from '@/lib/store';
 
 import type { Heartable } from '@/lib/hearts';
+import type { TripSaveable } from '@/lib/trip-resources';
 
 import { HeartButton } from './heart-button';
 import { Photo, standInFor } from './place-card';
 import { SaveToTrip } from './save-to-trip';
+import { pickTripFor } from './trip-save';
 import { ThemedText } from './themed-text';
 
 /**
@@ -38,6 +41,7 @@ export function DealCard({
   book,
   tripTitle,
   items,
+  save,
   heart,
   href,
   more,
@@ -69,6 +73,11 @@ export function DealCard({
   book?: { label: string; onPress: () => void };
   tripTitle: string;
   items: NewItem[];
+  /**
+   * Save to a trip instead of Add to a trip: keeps the thing with a trip's saved resources rather than
+   * putting it on its days (flight fares, whose prices change).
+   */
+  save?: TripSaveable;
   /** What the heart keeps, e.g. the hotel. No heart when left out. */
   heart?: Heartable;
   /** The thing's own page (e.g. the hotel's place page): the photo and name open it. */
@@ -80,7 +89,10 @@ export function DealCard({
   const first = usePlacePhoto(place ? '' : photoOf);
   const second = usePlacePhoto(place ? '' : (photoFallback ?? ''));
   const own = usePlacePhotoFor(place);
-  const photo = place ? own : (first ?? (photoFallback ? second : null));
+  // A city's own cover (an admin's pick or our hand-picked landmark) beats a looked-up photo, so San Francisco shows the Golden Gate.
+  const cityKey = place ? '' : photoOf.trim().toLowerCase();
+  const cover = cityKey ? (adminCover(cityKey) ?? curatedCover(cityKey)) : null;
+  const photo = place ? own : (cover?.url ?? first ?? (photoFallback ? second : null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,7 +117,6 @@ export function DealCard({
       <Linked href={href}>
         <View>
           <Photo id={id} url={photo?.url} icon={icon} height={190} standIn={place ? standInFor(place.category, place.subtype, place.title) : undefined} />
-          {heart ? <HeartButton thing={heart} /> : null}
           {off >= 10 ? <OffBadge off={off} /> : null}
         </View>
       </Linked>
@@ -142,6 +153,7 @@ export function DealCard({
         {extra}
       </View>
       <View style={styles.actions}>
+        {heart ? <HeartButton thing={heart} look="stat" /> : null}
         {book ? (
           <Pressable onPress={book.onPress} hitSlop={8} accessibilityRole="link">
             <ThemedText type="small" themeColor="textSecondary">
@@ -154,9 +166,17 @@ export function DealCard({
             {busy ? 'Making your trip…' : 'Plan this trip'}
           </ThemedText>
         </Pressable>
-        <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 120 }}>
-          <SaveToTrip items={items} newTripTitle={tripTitle} label="Add to a trip" quiet />
-        </View>
+        {save ? (
+          <Pressable onPress={() => (user ? pickTripFor(save) : router.push('/sign-in'))} hitSlop={8} accessibilityRole="button">
+            <ThemedText type="small" themeColor="textSecondary">
+              Save to a trip
+            </ThemedText>
+          </Pressable>
+        ) : (
+          <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 120 }}>
+            <SaveToTrip items={items} newTripTitle={tripTitle} label="Add to a trip" quiet />
+          </View>
+        )}
       </View>
       {more ? (
         <Link href={more.href}>

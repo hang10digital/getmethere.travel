@@ -2,13 +2,14 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BrandLogo } from '@/components/brand-ui';
 import { SearchBox } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { norm } from '@/lib/geo';
-import { hotelBrandHref, hotelBrands, type HotelBrand } from '@/lib/hotel-brands';
+import { groupLogo, hotelBrandHref, hotelBrands, type HotelBrand } from '@/lib/hotel-brands';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { statusIn } from '@/lib/wallet';
 
@@ -25,6 +26,11 @@ export default function HotelBrandsScreen() {
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="title">Hotel brands</ThemedText>
         <ThemedText themeColor="textSecondary">The big hotel groups: their brands, loyalty programs and the hotels travellers stayed at.</ThemedText>
+        <Link href="/rewards">
+          <ThemedText type="small" style={{ color: Accent }}>
+            How hotel rewards programs work →
+          </ThemedText>
+        </Link>
       </View>
       <SearchBox value={query} onChange={setQuery} placeholder="Group, brand or program, e.g. Ritz-Carlton, Bonvoy" />
       {shown.length ? (
@@ -47,6 +53,8 @@ function BrandTile({ b }: { b: HotelBrand }) {
   return (
     <Link href={hotelBrandHref(b.id)} asChild>
       <Pressable style={StyleSheet.flatten([styles.tile, { borderColor: theme.backgroundSelected }])}>
+        <BrandLogo {...groupLogo(b)} name={b.name} width={88} height={56} />
+        <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
         <ThemedText type="smallBold" style={{ fontSize: 18 }} numberOfLines={1}>
           {b.name}
         </ThemedText>
@@ -57,11 +65,12 @@ function BrandTile({ b }: { b: HotelBrand }) {
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {b.brands.slice(0, 4).join(' · ')}
         </ThemedText>
+        </View>
       </Pressable>
     </Link>
   );
 }
 
 const styles = StyleSheet.create({
-  tile: { borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, gap: 2, height: '100%' },
+  tile: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, height: '100%' },
 });

@@ -14,15 +14,16 @@ import { useDebounced } from '@/hooks/use-debounced';
 import { useLoad } from '@/hooks/use-load';
 import { copyTrip, exploreFilterOptions, findCities, PlanLimitError, toggleLike, type ExploreOptions } from '@/lib/api';
 import { cityKeyOf } from '@/lib/discover';
-import { BUDGETS, LENGTHS, STOPS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLES, type Filters, type TripFacts } from '@/lib/explore';
+import { BUDGETS, LENGTHS, STOPS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLE_ICONS, STYLES, type Filters, type TripFacts } from '@/lib/explore';
 import { resolvePlace } from '@/lib/geo';
 import { selectCurrentUser, selectLiked, selectUser, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 
-type Sort = 'popular' | 'newest' | 'copied';
+type Sort = 'popular' | 'newest' | 'copied' | 'saved';
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'popular', label: 'Popular' },
   { value: 'newest', label: 'Newest' },
+  { value: 'saved', label: 'Most saved' },
   { value: 'copied', label: 'Most copied' },
 ];
 
@@ -114,7 +115,7 @@ export default function TripsExploreScreen() {
         onSort={setSort}>
         <MultiSelect label="Trip length" values={filters.length} options={more.length} onChange={(v) => set('length', v)} />
         <MultiSelect label="Month" values={filters.month} options={more.month.map((m) => ({ value: m, label: m }))} onChange={(v) => set('month', v)} />
-        <MultiSelect label="Style" values={filters.style} options={more.style.map((st) => ({ value: st, label: st }))} onChange={(v) => set('style', v)} />
+        <MultiSelect label="Style" values={filters.style} options={more.style.map((st) => ({ value: st, label: `${STYLE_ICONS[st]} ${st}` }))} onChange={(v) => set('style', v)} />
         <MultiSelect label="Budget" values={filters.budget} options={more.budget} onChange={(v) => set('budget', v)} />
         <MultiSelect label="Places" values={filters.stops} options={more.stops} onChange={(v) => set('stops', v)} />
       </FilterBar>
@@ -183,21 +184,23 @@ function PublicTrip({ trip, facts }: { trip: Trip; facts?: TripFacts }) {
     <View style={{ flex: 1, gap: Spacing.one }}>
       <TripCard
         trip={trip}
+        facts={facts}
+        onCopy={onCopy}
         note={[
           owner ? `by ${owner.name.split(' ')[0]}` : '',
           facts?.from ? `from ${facts.from}` : '',
-          facts?.days ? `${facts.days} days` : '',
         ]
           .filter(Boolean)
           .join(' · ')}
         actions={
           <>
             <CardAction
-              label={`${liked ? '♥' : '♡'} ${trip.likes}`}
+              icon="bookmark"
+              label={`${trip.likes}`}
+              a11y={liked ? `Saved · tap to remove · ${trip.likes} saved` : `Save this trip to My travel · saved by ${trip.likes} ${trip.likes === 1 ? 'traveller' : 'travellers'}`}
               active={liked}
               onPress={() => (user ? toggleLike(trip.id).catch((e: Error) => setError(e.message)) : requireSignIn())}
             />
-            <CardAction label="Copy" onPress={onCopy} />
           </>
         }
       />

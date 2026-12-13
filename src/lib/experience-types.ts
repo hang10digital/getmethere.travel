@@ -1,4 +1,5 @@
 import type { Experience } from './discover';
+import { COST_OPTIONS, guessCost, type CostBand } from './thing-filters';
 import { ticketForExperience, type TicketKind, type TicketProduct } from './ticket-catalog';
 
 /**
@@ -59,7 +60,7 @@ const TYPES: ExpType[] = [
   { name: 'City pass', re: /\b(city ?pass|go city|explorer pass|all-inclusive pass)/i, section: 'passes', standIn: 'city pass' },
 ];
 
-const BY_KIND: Record<TicketKind, ExpSection> = { entry: 'tours', cruise: 'water', tour: 'tours', thrill: 'water', pass: 'passes' };
+const BY_KIND: Record<TicketKind, ExpSection> = { entry: 'tours', cruise: 'water', tour: 'tours', thrill: 'water', pass: 'passes', show: 'outdoors' };
 
 /** The kind of experience a name is, or a group of its own when nothing fits. */
 export function experienceType(name: string, kind?: TicketKind): ExpType {
@@ -105,7 +106,9 @@ export function experienceGroups(experiences: Experience[], products: TicketProd
       if (!g.offers.some((o) => o.id === p.id)) g.offers.push(p);
     } else groups.set(key, { key, name: t.name, section: t.section, standIn: t.standIn, time: t.time, offers: [p] });
   }
-  return [...groups.values()].sort((a, b) => (b.exp?.trips.length ?? 0) - (a.exp?.trips.length ?? 0) || b.offers.length - a.offers.length);
+  // Ones you can book tickets for (on Tiqets) first, then by how many trips had them (Mark, 2026-12-13).
+  const bookable = (g: ExpGroup) => (g.offers.length ? 1 : 0);
+  return [...groups.values()].sort((a, b) => bookable(b) - bookable(a) || (b.exp?.trips.length ?? 0) - (a.exp?.trips.length ?? 0) || b.offers.length - a.offers.length);
 }
 
 /** The time of day most travellers did it at. */
@@ -124,4 +127,16 @@ export function operatorsOf(g: ExpGroup): string[] {
     const k = n.toLowerCase().replace(/\s*&\s*events$/, '');
     return !seen.has(k) && !!seen.add(k);
   });
+}
+
+const SECTION_COST: Record<ExpSection, CostBand> = { water: 2, tours: 2, food: 2, outdoors: 2, passes: 3 };
+
+/**
+ * What an experience usually costs, as a price level: a guess from its name (a hot air balloon is $$$),
+ * else from its kind (cruises, tours and tastings $$, city passes $$$). An estimate, said so on hover.
+ */
+export function experienceCost(g: Pick<ExpGroup, 'name' | 'section'>): { label: string; hint: string } {
+  const band = guessCost({ title: g.name, subtype: 'tour' }) ?? SECTION_COST[g.section];
+  const o = COST_OPTIONS.find((c) => c.value === band)!;
+  return { label: o.label, hint: band === 0 ? 'Usually free' : `Usually ${o.hint.toLowerCase()} a person (estimate)` };
 }

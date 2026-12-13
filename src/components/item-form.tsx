@@ -384,9 +384,9 @@ export function ItemForm({
                   <AirportField label="To" value={to} onChange={setTo} placeholder="City, airport or code" />
                 </Row>
               ) : (
-                <Row>
-                  <Field label="From" value={from} onChangeText={setFrom} placeholder="Los Angeles" maxLength={LIMITS.itemPlace} />
-                  <Field label="To" value={to} onChangeText={setTo} placeholder="Tokyo" maxLength={LIMITS.itemPlace} />
+                <Row style={{ alignItems: 'flex-start' }}>
+                  <PlaceNameField mode="route" label="From" value={from} onChange={setFrom} placeholder="Los Angeles" />
+                  <PlaceNameField mode="route" label="To" value={to} onChange={setTo} placeholder="Hotel del Coronado" />
                 </Row>
               )}
               <Row>
@@ -462,7 +462,7 @@ export function ItemForm({
           )}
 
           {category !== 'travel' && (
-            <Row>
+            <Row style={{ alignItems: 'flex-start' }}>
               {category === 'stay' || category === 'activity' ? (
                 <PlaceNameField
                   value={title}
@@ -478,6 +478,8 @@ export function ItemForm({
                     if (p.town) setLocation(clip(p.town, LIMITS.itemPlace));
                   }}
                   placeholder={category === 'stay' ? 'Casa do Alfama' : 'Sunset hike to the lighthouse'}
+                  category={category}
+                  near={location}
                 />
               ) : (
                 <Field label="Name" value={title} onChangeText={setTitle} placeholder={subtypeOf(category, subtype).label} maxLength={LIMITS.itemTitle} />

@@ -7,13 +7,16 @@ import { useTheme } from '@/hooks/use-theme';
 import { audioToursUrl, openPartner } from '@/lib/affiliate';
 import type { CityArea } from '@/lib/areas';
 import type { City, Idea, IdeaArea, Place, TimeOfDay } from '@/lib/discover';
-import { operatorsOf, type ExpGroup } from '@/lib/experience-types';
+import { experienceCost, operatorsOf, type ExpGroup } from '@/lib/experience-types';
+import { experienceHeartKey, type Heartable } from '@/lib/hearts';
 import { CUISINES, cuisinesOf, kindOf } from '@/lib/thing-kinds';
 
 import { KIND_LABEL, type TicketKind, type TicketProduct } from '@/lib/ticket-catalog';
 
 import { AreaPhoto } from './area-ui';
+import { experienceHref } from './city-ui';
 import { CardStats } from './card-stats';
+import { useThingStats } from './heart-button';
 import { LineIcon, type LineIconName } from './line-icon';
 import { Photo, placeHref } from './place-card';
 import { SaveToTrip } from './save-to-trip';
@@ -68,6 +71,17 @@ function PlaceLinks({ label, places }: { label: string; places: { cityKey: strin
 
 const SECTION_ICON: Record<string, string> = { water: '⛵', tours: '🚎', food: '🍷', outdoors: '🎈', passes: '🎫' };
 
+/** What saving an experience keeps ("Whale watching", San Diego). */
+export const experienceHeart = (group: Pick<ExpGroup, 'key' | 'name'>, city: Pick<City, 'key' | 'name'>): Heartable => ({
+  kind: 'experience',
+  key: experienceHeartKey(city.key, group.key),
+  name: group.name,
+  location: city.name,
+});
+
+/** An experience's icon for when no photo loads. */
+export const experienceIcon = (g: Pick<ExpGroup, 'section'>) => SECTION_ICON[g.section] ?? '🎟️';
+
 /**
  * One kind of experience ("Dinner cruise"), the same shape whether travellers did it or it's only on sale:
  * a stock photo of the activity (never another place's photo), how many trips had it and when, who runs it,
@@ -83,19 +97,25 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
   const offers = group.offers;
   const audio = /walking|history|ghost/i.test(group.name) ? audioToursUrl(city.name) : null;
   const subtype = exp?.ideas[0]?.subtype ?? 'tour';
-  const kicker = offers.length > 1 ? `${offers.length} ways to book` : offers.length ? 'Book ahead' : 'From travellers’ trips';
+  const stats = useThingStats('experience', experienceHeartKey(city.key, group.key));
   return (
     <View style={styles.tile}>
-      <View>
-        <Photo id={`${city.key}|${group.key}`} icon={SECTION_ICON[group.section]} height={200} standIn={group.standIn} now />
-        <View style={styles.tileText} pointerEvents="none">
-          <ThemedText style={styles.kicker}>{kicker}</ThemedText>
-          <ThemedText style={styles.tileTitle} numberOfLines={2}>
-            {group.name}
-          </ThemedText>
-        </View>
-      </View>
-      <CardStats stats={{ trips: exp?.trips.length ?? 0 }} time={group.time} />
+      <Link href={experienceHref(city, group.key)} asChild>
+        <Pressable accessibilityRole="link" accessibilityLabel={`${group.name} in ${city.name}`}>
+          <Photo id={`${city.key}|${group.key}`} icon={SECTION_ICON[group.section]} height={200} standIn={group.standIn} now />
+          <View style={styles.tileText} pointerEvents="none">
+            <ThemedText style={styles.tileTitle} numberOfLines={2}>
+              {group.name}
+            </ThemedText>
+          </View>
+        </Pressable>
+      </Link>
+      <CardStats
+        stats={{ ups: stats?.ups, downs: stats?.downs, trips: exp?.trips.length ?? 0 }}
+        time={group.time}
+        cost={experienceCost(group)}
+        save={experienceHeart(group, city)}
+      />
       {ops.length ? (
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           Run by {ops.slice(0, 2).join(', ')}
@@ -199,8 +219,12 @@ export function AreaCard({ area, city, href, cityArea, photo = false }: { area: 
     <View>
       {cityArea ? <AreaPhoto area={cityArea} cityName={city.name} height={150} /> : <Photo id={area.key} icon="🏘️" height={150} standIn="neighbourhoods" now />}
       <View style={styles.tileText} pointerEvents="none">
-        <ThemedText style={styles.kicker}>{href ? 'Neighbourhood guide →' : `Ideas from ${trips(area.trips.length)}`}</ThemedText>
-        <ThemedText style={styles.tileTitle}>{name}</ThemedText>
+        <ThemedText style={styles.kicker} numberOfLines={1}>
+          {href ? 'Neighbourhood guide →' : `Ideas from ${trips(area.trips.length)}`}
+        </ThemedText>
+        <ThemedText style={styles.tileTitle} numberOfLines={1}>
+          {name}
+        </ThemedText>
       </View>
     </View>
   );

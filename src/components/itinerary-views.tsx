@@ -13,6 +13,7 @@ import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon } from './item-icon';
+import { MoveToItinerary } from './move-to-itinerary';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -149,13 +150,14 @@ export function TypeFilter({ items, value, onChange }: { items: ItineraryItem[];
 }
 
 /** One tight row per item: time, title, and the essentials underneath. */
-export function CompactRow({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
+export function CompactRow({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
   const theme = useTheme();
   const sub = subtypeOf(item.category, item.subtype);
   const facts = item.category === 'travel' ? [sub.label, ...itemFacts(item)] : itemFacts(item);
   const when = item.category === 'stay' ? (item.time ? formatTime(item.time) : 'Stay') : formatTime(item.time);
   return (
-    <Pressable onPress={onPress} style={[styles.compact, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
+    <View style={[styles.compact, { borderColor: theme.backgroundSelected }]}>
+    <Pressable onPress={onPress} style={styles.compactMain} accessibilityRole="button">
       <View style={styles.compactTimes}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.compactTime}>
           {when ?? '—'}
@@ -178,30 +180,29 @@ export function CompactRow({ item, onPress }: { item: ItineraryItem; onPress: ()
       </View>
       <WhoFaces item={item} />
     </Pressable>
+    {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} label="Move" /> : null}
+    </View>
   );
 }
 
 /** A stay or activity as a big photo with its name over it. Falls back to a colour wash with its icon. */
-export function PhotoTile({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
+export function PhotoTile({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
   const choice = useTripPhotoChoice(item);
   const photo = useItemPhoto(item);
   // No photo of its own left on this trip: a compact card rather than a repeat or a big empty tile.
-  if (choice === null) return <PlainTile item={item} onPress={onPress} />;
-  return <PhotoTileView item={item} photo={choice === 'loading' ? null : photo} loading={choice === 'loading'} onPress={onPress} />;
+  if (choice === null) return <PlainTile item={item} onPress={onPress} onSchedule={onSchedule} />;
+  return <PhotoTileView item={item} photo={choice === 'loading' ? null : photo} loading={choice === 'loading'} onPress={onPress} onSchedule={onSchedule} />;
 }
 
 /** A stay or activity without a photo: icon, time, name and essentials on one quiet card. */
-export function PlainTile({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
+export function PlainTile({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
   const theme = useTheme();
   const sub = subtypeOf(item.category, item.subtype);
   const time = itemWhen(item);
   const facts = itemFacts(item, { booked: false });
   return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.plain, { backgroundColor: theme.backgroundElement }]}
-      accessibilityRole="button"
-      accessibilityLabel={item.title}>
+    <View style={[styles.plain, { backgroundColor: theme.backgroundElement }]}>
+    <Pressable onPress={onPress} style={styles.plainMain} accessibilityRole="button" accessibilityLabel={item.title}>
       <View style={{ flex: 1, gap: 1 }}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel} numberOfLines={1}>
           {[time, sub.label].filter(Boolean).join(' · ')}
@@ -216,7 +217,7 @@ export function PlainTile({ item, onPress }: { item: ItineraryItem; onPress: () 
         ) : null}
         <WhoFaces item={item} />
       </View>
-      {!item.day ? (
+      {onSchedule && !item.day ? null : !item.day ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
           Idea
         </ThemedText>
@@ -226,15 +227,30 @@ export function PlainTile({ item, onPress }: { item: ItineraryItem; onPress: () 
         </ThemedText>
       ) : null}
     </Pressable>
+    {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} /> : null}
+    </View>
   );
 }
 
-function PhotoTileView({ item, photo, loading, onPress }: { item: ItineraryItem; photo: { url: string } | null; loading: boolean; onPress: () => void }) {
+function PhotoTileView({
+  item,
+  photo,
+  loading,
+  onPress,
+  onSchedule,
+}: {
+  item: ItineraryItem;
+  photo: { url: string } | null;
+  loading: boolean;
+  onPress: () => void;
+  onSchedule?: () => void;
+}) {
   const sub = subtypeOf(item.category, item.subtype);
   const time = itemWhen(item);
   const facts = itemFacts(item, { booked: false });
   return (
-    <Pressable onPress={onPress} style={styles.tile} accessibilityRole="button" accessibilityLabel={item.title}>
+    <View style={styles.tile}>
+    <Pressable onPress={onPress} style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={item.title}>
       <LinearGradient colors={coverGradient(item.id)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill}>
         {!photo && !loading && (
           <View style={styles.tileIconWrap}>
@@ -251,7 +267,7 @@ function PhotoTileView({ item, photo, loading, onPress }: { item: ItineraryItem;
       />
       {/* The kind of plan sits with the time below; only Idea and Booked get a tag up top. */}
       <View style={styles.tileTop}>
-        {!item.day ? (
+        {onSchedule && !item.day ? null : !item.day ? (
           <View style={styles.tag}>
             <ThemedText type="small" style={styles.tagText}>
               Idea
@@ -268,18 +284,22 @@ function PhotoTileView({ item, photo, loading, onPress }: { item: ItineraryItem;
         ) : null}
       </View>
       <View style={styles.tileText}>
-        <ThemedText style={styles.tileTime}>{[time, sub.label].filter(Boolean).join('  ·  ')}</ThemedText>
-        <ThemedText style={styles.tileTitle} numberOfLines={2}>
+        {/* Two lines at most on a photo: the title, then time, type and place on one line. */}
+        <ThemedText style={styles.tileTitle} numberOfLines={1}>
           {item.title}
         </ThemedText>
-        {facts.length ? (
-          <ThemedText style={styles.tilePlace} numberOfLines={1}>
-            {facts.join(' · ')}
-          </ThemedText>
-        ) : null}
+        <ThemedText style={styles.tileTime} numberOfLines={1}>
+          {[time, sub.label, ...facts].filter(Boolean).join('  ·  ')}
+        </ThemedText>
         <WhoFaces item={item} light />
       </View>
     </Pressable>
+    {onSchedule && !item.day ? (
+      <View style={[styles.tileTop, { position: 'absolute', top: 0, left: 0 }]} pointerEvents="box-none">
+        <MoveToItinerary onPress={onSchedule} light />
+      </View>
+    ) : null}
+    </View>
   );
 }
 
@@ -331,7 +351,16 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
 }
 
 /** Lays out one day's items in the photo view: one photo per row, in time order, travel as slim strips. */
-export function PhotoDay({ items, onOpen }: { items: ItineraryItem[]; onOpen: (item: ItineraryItem) => void }) {
+export function PhotoDay({
+  items,
+  onOpen,
+  onSchedule,
+}: {
+  items: ItineraryItem[];
+  onOpen: (item: ItineraryItem) => void;
+  /** On the Ideas tab, for planners: each idea gets a "Move to itinerary" button. */
+  onSchedule?: (item: ItineraryItem) => void;
+}) {
   // Photo tiles sit side by side on wide screens; travel strips run full width between them, keeping the day's order.
   const runs: ItineraryItem[][] = [];
   for (const i of items) {
@@ -347,7 +376,7 @@ export function PhotoDay({ items, onOpen }: { items: ItineraryItem[]; onOpen: (i
         ) : (
           <Grid key={run[0].id} minWidth={320} max={3} rowGap={Spacing.three}>
             {run.map((i) => (
-              <PhotoTile key={i.id} item={i} onPress={() => onOpen(i)} />
+              <PhotoTile key={i.id} item={i} onPress={() => onOpen(i)} onSchedule={onSchedule ? () => onSchedule(i) : undefined} />
             ))}
           </Grid>
         ),
@@ -479,7 +508,9 @@ const styles = StyleSheet.create({
   menuCatcher: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 },
   menu: { position: 'absolute', top: 30, right: 0, minWidth: 180, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 2, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  plainMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   plain: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 18, padding: Spacing.three },
+  compactMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   compact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
   compactTimes: { width: 76 },
   compactTime: { fontVariant: ['tabular-nums'] },
@@ -501,7 +532,6 @@ const styles = StyleSheet.create({
   tileText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
   tileTime: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.95 },
   tileTitle: { color: '#ffffff', fontSize: 20, lineHeight: 25, fontWeight: '800' },
-  tilePlace: { color: '#ffffff', fontSize: 13, opacity: 0.9 },
   strip: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.three },
   flightStrip: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two, borderStyle: 'solid' },
   flightHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

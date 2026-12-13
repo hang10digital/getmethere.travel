@@ -1,16 +1,21 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { AREA_TAGS, areaContentKey, type AreaEdit, type AreaTag, type CityArea } from '@/lib/areas';
 import { AREA_SEEDS } from '@/lib/areas-data';
+import { areaHeartKey, type Heartable } from '@/lib/hearts';
+import { PhotoCredit } from './photo-credit';
+import { useThingStats } from './heart-button';
+import { CardStats, type CardNumbers } from './card-stats';
 import { citySlug, slug } from '@/lib/discover';
+import { useContentVotes } from '@/hooks/use-content-votes';
 import { contentEdits, resetContent, saveContent } from '@/lib/site-content';
 
 import { EditSheet, PhotoField } from './admin-edit';
-import { Photo } from './place-card';
+import { Photo, THING_PHOTO } from './place-card';
 import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Field, Row } from './ui';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
@@ -18,6 +23,15 @@ import { useStockPhoto } from '@/lib/stock-photos';
 
 export const areaHref = (a: Pick<CityArea, 'cityKey' | 'key'>) => `/places/${citySlug(a.cityKey)}/areas/${a.key}` as const;
 export const areasHref = (cityKey: string) => `/places/${citySlug(cityKey)}/areas` as const;
+
+/** What a heart on a neighbourhood keeps (key "<city key>|<area slug>"). */
+export const areaHeart = (a: Pick<CityArea, 'cityKey' | 'key' | 'name' | 'photoUrl'>, cityName: string): Heartable => ({
+  kind: 'area',
+  key: areaHeartKey(a.cityKey, a.key),
+  name: a.name,
+  location: cityName,
+  photoUrl: a.photoUrl,
+});
 
 /** The name to look a photo up by: "Downtown & Gaslamp" is better found as "Gaslamp Quarter". */
 const photoName = (a: CityArea) => (a.name.includes('&') ? (a.aliases[0] ?? a.name.split('&')[0].trim()) : a.name);
@@ -40,13 +54,9 @@ export function AreaPhoto({ area, cityName, height, credit }: { area: CityArea; 
   if (!credit || !shown?.credit) return photo;
   // The area's own page credits the photographer (Unsplash and Pexels ask for it, as do free licences).
   return (
-    <View style={{ gap: 4 }}>
+    <View>
       {photo}
-      <Pressable onPress={() => shown.link && Linking.openURL(shown.link)} disabled={!shown.link} accessibilityRole="link">
-        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-          Photo: {shown.credit}
-        </ThemedText>
-      </Pressable>
+      <PhotoCredit credit={shown.credit} link={shown.link} />
     </View>
   );
 }
@@ -76,21 +86,30 @@ export function areaFallbackLine(a: CityArea): string {
   return parts.filter(Boolean).join(' ') || `Named in ${a.trips.length} ${a.trips.length === 1 ? 'trip' : 'trips'}`;
 }
 
-/** A neighbourhood as a card: photo with its name, a short summary and what it's good for. */
+/**
+ * A neighbourhood's numbers, the same as a thing to do's: how travellers voted, saves, and trips that
+ * name it (from the trips we can see, or the database's count if higher).
+ */
+export function useAreaNumbers(area: Pick<CityArea, 'cityKey' | 'key' | 'trips'>): CardNumbers {
+  const stats = useThingStats('area', areaHeartKey(area.cityKey, area.key));
+  return { ups: stats?.ups ?? 0, downs: stats?.downs ?? 0, hearts: stats?.hearts ?? 0, trips: Math.max(area.trips.length, stats?.trips ?? 0) };
+}
+
+/** A neighbourhood as a card: photo with its name, its numbers, a short summary and what it's good for. */
 export function NeighbourhoodCard({ area, cityName, full }: { area: CityArea; cityName: string; full?: boolean }) {
-  const trips = area.trips.length;
+  const numbers = useAreaNumbers(area);
   return (
     <Link href={areaHref(area)} asChild>
       <Pressable style={styles.card}>
         <View>
-          <AreaPhoto area={area} cityName={cityName} height={full ? 200 : 170} />
+          <AreaPhoto area={area} cityName={cityName} height={THING_PHOTO} />
           <View style={styles.overlay}>
-            {trips ? <ThemedText style={styles.note}>In {trips} {trips === 1 ? 'trip' : 'trips'}</ThemedText> : null}
             <ThemedText style={styles.name} numberOfLines={2}>
               {area.name}
             </ThemedText>
           </View>
         </View>
+        <CardStats stats={numbers} places={area.places.length} save={areaHeart(area, cityName)} />
         <ThemedText type="small" numberOfLines={full ? undefined : 3}>
           {area.blurb ?? areaFallbackLine(area)}
         </ThemedText>
@@ -98,6 +117,14 @@ export function NeighbourhoodCard({ area, cityName, full }: { area: CityArea; ci
       </Pressable>
     </Link>
   );
+}
+
+/**
+ * Votes and comments on a neighbourhood (content_votes, content-votes.sql), the same as on a place:
+ * one up or down vote per person, tap again to take it back, and one optional comment.
+ */
+export function useAreaVotes(area: Pick<CityArea, 'cityKey' | 'key'> | undefined) {
+  return useContentVotes('area', area ? areaHeartKey(area.cityKey, area.key) : '');
 }
 
 /**
@@ -221,10 +248,9 @@ export function AreasLink({ cityKey, count }: { cityKey: string; count: number }
 }
 
 const styles = StyleSheet.create({
-  card: { gap: Spacing.two },
+  card: { gap: 6 },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
   name: { color: '#ffffff', fontSize: 20, lineHeight: 25, fontWeight: '800' },
-  note: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.9 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   textarea: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, minHeight: 100, fontSize: 15, textAlignVertical: 'top' },

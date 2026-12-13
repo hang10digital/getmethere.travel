@@ -19,7 +19,12 @@ import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { LIMITS } from '@/lib/limits';
-import { daysBetween, daysUntil, formatRange } from '@/lib/dates';
+import { daysBetween, daysUntil, formatDay, formatRange } from '@/lib/dates';
+import { scheduleOn } from '@/lib/suggest-day';
+import { flightDealItems } from '@/lib/deals';
+import { DayPicker } from '@/components/day-picker';
+import { TripResources } from '@/components/trip-resources-ui';
+import { removeTripResource, sampleDaySource, useTripResources, type TripResource } from '@/lib/trip-resources';
 import { useLoad } from '@/hooks/use-load';
 import {
   addItem,
@@ -47,7 +52,7 @@ import { groupSummary, headcount, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
 import { CoverPicker } from '@/components/cover-picker';
-import { canEditTrip, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
+import { canEditTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem, User } from '@/lib/types';
 
 type Tab = 'itinerary' | 'ideas' | 'chat' | 'budget' | 'settings';
@@ -98,6 +103,8 @@ export default function TripScreen() {
   const filesFor = (itemId: string) => (isPlanner ? attachments.filter((a) => a.itemId === itemId) : undefined);
   // Prices are private to planners too.
   const money = useTripBudget(id, isPlanner);
+  // Saved for this trip (guides, neighbourhoods, days, cities): only for the people on it.
+  const resources = useTripResources(id, onTrip);
   const costFor = (itemId: string) => (isPlanner ? money.costs.find((c) => c.itemId === itemId) : undefined);
   const currency = tripCurrency(money.budget, money.costs);
   // New prices: the trip's budget currency if one was set, else the traveller's own (profile preferences).
@@ -125,6 +132,21 @@ export default function TripScreen() {
   const [pendingDeletes, setPendingDeletes] = useState<string[]>([]);
   const [addDefaults, setAddDefaults] = useState<{ day: string | null; time?: string }>({ day: null });
   const [coverBusy, setCoverBusy] = useState(false);
+  // Moving an idea onto the itinerary: the idea whose day is being picked, then the last move (for Undo).
+  const [schedulingId, setSchedulingId] = useState<string | null>(null);
+  const [moved, setMoved] = useState<{ before: ItineraryItem; day: string } | null>(null);
+  // Copying a saved sample day onto a day: its stops once loaded, then what was added (for Undo).
+  const [copyLoading, setCopyLoading] = useState<string | null>(null);
+  const [copyingDay, setCopyingDay] = useState<{ resource: TripResource; stops: ItineraryItem[] } | null>(null);
+  const [copied, setCopied] = useState<{ ids: string[]; day: string; what?: string } | null>(null);
+  useEffect(() => {
+    if (!moved && !copied) return;
+    const t = setTimeout(() => {
+      setMoved(null);
+      setCopied(null);
+    }, 8000);
+    return () => clearTimeout(t);
+  }, [moved, copied]);
   // Reload when the signed-in user changes: a private trip only becomes visible once its planner is signed in.
   const { loading } = useLoad(() => loadTrip(id), `${id}:${authReady}:${user?.id ?? ''}`);
 
@@ -169,6 +191,91 @@ export default function TripScreen() {
   const budgetLabel = priced?.total ? formatMoney(priced.total, currency) : null;
 
   const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
+  // Planners get "Move to itinerary" on each idea, outside edit mode (edit mode has its own controls).
+  const schedule = editable && !editing ? (i: ItineraryItem) => setSchedulingId(i.id) : undefined;
+  const scheduling = items.find((i) => i.id === schedulingId && !i.day);
+  const moveIdea = (idea: ItineraryItem, day: string) => {
+    setSchedulingId(null);
+    run(async () => {
+      await updateItem(trip.id, idea.id, scheduleOn(idea, day));
+      setMoved({ before: idea, day });
+    });
+  };
+  const undoMove = () => {
+    if (!moved) return;
+    const { before } = moved;
+    setMoved(null);
+    run(() => updateItem(trip.id, before.id, itemInput(before)));
+  };
+  // A saved sample day: load the public trip it came from, then pick which day its stops go on.
+  const startCopyDay = (r: TripResource) => {
+    const src = sampleDaySource(r.key);
+    if (!src) return;
+    setCopyLoading(r.key);
+    run(async () => {
+      try {
+        await loadTrip(src.tripId);
+        const stops = selectItems(src.tripId)(getState())
+          .filter((i) => i.day === src.day && (i.category === 'activity' || i.category === 'other'))
+          .sort(byTime);
+        if (!stops.length) throw new Error(`${r.name} isn't public any more, so its stops can't be copied.`);
+        setCopyingDay({ resource: r, stops });
+      } finally {
+        setCopyLoading(null);
+      }
+    });
+  };
+  const copyDayTo = (day: string) => {
+    if (!copyingDay) return;
+    const { stops } = copyingDay;
+    setCopyingDay(null);
+    run(async () => {
+      const ids: string[] = [];
+      for (const s of stops) {
+        const d = s.details;
+        ids.push(
+          await addItem(trip.id, {
+            category: s.category,
+            subtype: s.subtype,
+            title: s.title,
+            day,
+            time: s.time,
+            // The plan itself, not the other traveller's notes, bookings or group.
+            details: {
+              location: d.location,
+              photoUrl: d.photoUrl,
+              googlePlaceId: d.googlePlaceId,
+              everyday: d.everyday,
+              endTime: d.endTime,
+              placeName: d.placeName,
+              idea: d.idea,
+            },
+          }),
+        );
+      }
+      setMoved(null);
+      setCopied({ ids, day });
+    });
+  };
+  // A saved fare: its flights (out, and back for a round trip) onto the itinerary on the fare's dates.
+  const addFareFlights = (r: TripResource) => {
+    if (!r.fare) return;
+    const fare = r.fare;
+    run(async () => {
+      const ids: string[] = [];
+      for (const item of flightDealItems(fare)) ids.push(await addItem(trip.id, item));
+      setMoved(null);
+      setCopied({ ids, day: fare.depart, what: ids.length > 1 ? 'Added the flights, out on' : 'Added the flight on' });
+    });
+  };
+  const undoCopy = () => {
+    if (!copied) return;
+    const { ids } = copied;
+    setCopied(null);
+    run(async () => {
+      for (const itemId of ids) await deleteItem(trip.id, itemId);
+    });
+  };
   const commentsOn = (itemId: string) => comments.filter((c) => c.itemId === itemId).length;
   const commentOn = (itemId: string) => {
     setChatAbout(itemId);
@@ -214,6 +321,7 @@ export default function TripScreen() {
         onComment={onTrip ? () => commentOn(item.id) : undefined}
         onEdit={editable ? () => setEditingId(item.id) : undefined}
         onDelete={editable ? () => run(() => deleteItem(trip.id, item.id)) : undefined}
+        onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
       />
     );
 
@@ -247,7 +355,7 @@ export default function TripScreen() {
     if (view === 'photos') {
       return (
         <>
-          <PhotoDay items={group.filter((i) => i.id !== editingId)} onOpen={(i) => setOpenId(i.id)} />
+          <PhotoDay items={group.filter((i) => i.id !== editingId)} onOpen={(i) => setOpenId(i.id)} onSchedule={schedule} />
           {editingHere ? renderItem(editingHere) : null}
         </>
       );
@@ -261,7 +369,7 @@ export default function TripScreen() {
                 {renderItem(i, { open: true })}
               </View>
             ) : (
-              <CompactRow key={i.id} item={i} onPress={() => setOpenId(i.id)} />
+              <CompactRow key={i.id} item={i} onPress={() => setOpenId(i.id)} onSchedule={schedule ? () => schedule(i) : undefined} />
             ),
           )}
         </View>
@@ -402,13 +510,51 @@ export default function TripScreen() {
 
   const tabs: { value: Tab; label: string }[] = [
     { value: 'itinerary', label: 'Itinerary' },
-    { value: 'ideas', label: ideaCount ? `Ideas (${ideaCount})` : 'Ideas' },
+    { value: 'ideas', label: ideaCount + resources.length ? `Ideas (${ideaCount + resources.length})` : 'Ideas' },
     ...(onTrip ? [{ value: 'chat' as Tab, label: unreadMentions ? `Chat · @${unreadMentions}` : unread ? `Chat · ${unread}` : 'Chat' }] : []),
     ...(editable ? [{ value: 'budget' as Tab, label: 'Budget' }, { value: 'settings' as Tab, label: 'Trip settings' }] : []),
   ];
 
+  // The note after moving an idea or copying a sample day, with Undo.
+  const toast = copied
+    ? { what: copied.what ?? `Copied ${copied.ids.length} ${copied.ids.length === 1 ? 'stop' : 'stops'} to`, day: copied.day, undo: undoCopy }
+    : moved
+      ? { what: 'Moved to', day: moved.day, undo: undoMove }
+      : null;
+
   return (
-    <Screen>
+    <Screen
+      overlay={
+        toast ? (
+          <View style={styles.toastWrap} pointerEvents="box-none">
+            <View style={[styles.toast, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
+              <ThemedText type="small" style={{ color: theme.background, flexShrink: 1 }} numberOfLines={2}>
+                {toast.what} {days.includes(toast.day) ? `Day ${days.indexOf(toast.day) + 1} · ` : ''}
+                {formatDay(toast.day)}
+              </ThemedText>
+              {tab !== 'itinerary' ? (
+                <Pressable
+                  onPress={() => {
+                    setMoved(null);
+                    setCopied(null);
+                    setTab('itinerary');
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button">
+                  <ThemedText type="small" style={{ color: theme.background, fontWeight: '700' }}>
+                    See it
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={toast.undo} hitSlop={8} accessibilityRole="button">
+                <ThemedText type="small" style={{ color: theme.background, fontWeight: '700' }}>
+                  Undo
+                </ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        ) : undefined
+      }>
       <TripPhotosProvider value={photos}>
       <TripCover trip={trip} height={320}>
         {isOwner && !trip.coverUrl ? (
@@ -539,8 +685,30 @@ export default function TripScreen() {
                   }
                 : undefined
             }
+            onSchedule={
+              schedule && !openItem.day
+                ? () => {
+                    closeSheet();
+                    schedule(openItem);
+                  }
+                : undefined
+            }
           />
         </ItemSheet>
+      ) : null}
+      {copyingDay ? (
+        <DayPicker
+          idea={{ ...copyingDay.stops[0], id: 'copy', title: copyingDay.resource.name }}
+          items={items}
+          days={days}
+          note={`Copying ${copyingDay.stops.length} stops from ${copyingDay.resource.name}, with their times.`}
+          action="Copy to this date"
+          onPick={copyDayTo}
+          onClose={() => setCopyingDay(null)}
+        />
+      ) : null}
+      {scheduling ? (
+        <DayPicker idea={scheduling} items={items} days={days} onPick={(day) => moveIdea(scheduling, day)} onClose={() => setSchedulingId(null)} />
       ) : null}
 
       {tab === 'itinerary' && view === 'calendar' && <CalendarView trip={trip} items={shown} onOpen={(i) => setSheetId(i.id)} />}
@@ -589,6 +757,19 @@ export default function TripScreen() {
 
       {tab === 'ideas' && (
         <View style={{ gap: Spacing.two }}>
+          {onTrip ? (
+            <View style={{ marginBottom: Spacing.three }}>
+              <TripResources
+                resources={resources}
+                people={people}
+                editable={editable && !editing}
+                copying={copyLoading}
+                onCopyDay={startCopyDay}
+                onAddFlights={addFareFlights}
+                onRemove={(r) => run(() => removeTripResource(r))}
+              />
+            </View>
+          ) : null}
           {editing ? (
             <View style={{ alignSelf: 'flex-start' }}>
               <AddHere label="+ Add an idea" onPress={() => openAdd(null)} />
@@ -757,6 +938,8 @@ const styles = StyleSheet.create({
   editButtons: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   editToggle: { borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
+  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: Spacing.four, alignItems: 'center', paddingHorizontal: Spacing.three },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four, borderRadius: 14, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three, maxWidth: 520, boxShadow: '0 8px 24px rgba(0,0,0,0.2)' },
   sheetWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
   sheet: { width: '100%', maxWidth: MaxContentWidth - 100, maxHeight: '90%', flexShrink: 1 },
 });

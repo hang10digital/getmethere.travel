@@ -4,7 +4,8 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { AdminEditButton, LoungeEditor } from '@/components/admin-edit';
 
-import { HeartButton, useThingStats } from '@/components/heart-button';
+import { useThingStats } from '@/components/heart-button';
+import { HeroFacts } from '@/components/hero-facts';
 import { LoungePhoto, useLoungePhoto } from '@/components/lounge-card';
 import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
 import { SaveToTrip } from '@/components/save-to-trip';
@@ -30,7 +31,9 @@ import {
 } from '@/lib/lounges';
 import { selectCurrentUser, selectLoungeReviews, selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, allianceStatus, levelRank, NETWORK_NAMES, walletSize, type Network, type Wallet } from '@/lib/wallet';
-import { allianceMetal, membershipMark, type Mark } from '@/lib/wallet-art';
+import { allianceMetal, currencyMark, membershipMark, type Mark } from '@/lib/wallet-art';
+import { QuietLinks } from '@/components/brand-ui';
+import { rewardsForAirline, rewardsForCards, rewardsHref } from '@/lib/rewards';
 
 /** A lounge's own page: photo, whether you're in, hours, what's there, who gets in, Google's reviews and travellers' tips. */
 export default function LoungeScreen() {
@@ -81,10 +84,7 @@ export default function LoungeScreen() {
       </View>
       {editing ? <LoungeEditor lounge={lounge} autoPhoto={freePhoto?.url} onClose={() => setEditing(false)} /> : null}
 
-      <View>
-        <LoungePhoto lounge={lounge} url={photo?.url} height={320} />
-        <HeartButton thing={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${airport.code} · ${lounge.terminal}`, photoUrl: freePhoto?.url }} />
-      </View>
+      <LoungePhoto lounge={lounge} url={photo?.url} height={320} />
       {photo?.credit ? (
         <Pressable onPress={() => photo.link && Linking.openURL(photo.link)} disabled={!photo.link} style={{ marginTop: -Spacing.three }}>
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
@@ -113,17 +113,13 @@ export default function LoungeScreen() {
         <ThemedText type="title" style={styles.title}>
           {lounge.name}
         </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {[
-            lounge.terminal,
-            stats?.hearts ? `♥ ${stats.hearts}` : '',
-            stats?.trips ? `In ${stats.trips} ${stats.trips === 1 ? 'trip' : 'trips'}` : '',
-          ]
-            .filter(Boolean)
-            .join('  ·  ')}
-        </ThemedText>
         <View style={{ marginTop: Spacing.two }}>
-          <VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} />
+          <HeroFacts
+            kicker={lounge.terminal}
+            votes={<VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} />}
+            trips={stats?.trips ?? 0}
+            save={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${airport.code} · ${lounge.terminal}`, photoUrl: freePhoto?.url }}
+          />
         </View>
       </View>
 
@@ -198,6 +194,7 @@ export default function LoungeScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           Guest rules, visit limits and hours change often. Check with the lounge or your card before you go.
         </ThemedText>
+        <QuietLinks links={loungeGuides(lounge).map((r) => ({ href: rewardsHref(r.id), label: `How ${r.name} works` }))} />
       </Section>
 
       <Section title="Good to know">
@@ -245,6 +242,13 @@ export default function LoungeScreen() {
   );
 }
 
+/** The rewards programs behind the ways in: the cards' points and the lounge airline's program. */
+function loungeGuides(lounge: Parameters<typeof loungeWays>[0]) {
+  const cards = loungeWays(lounge).flatMap((w) => (w.kind === 'network' ? w.cards.map((c) => c.card.id) : []));
+  const own = rewardsForAirline(loungeAirline(lounge)?.code);
+  return [...(own ? [own] : []), ...rewardsForCards(cards).filter((r) => r.id !== own?.id)].slice(0, 4);
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={{ gap: Spacing.two }}>
@@ -272,9 +276,9 @@ function InfoRow({ icon, title, children }: { icon: string; title: string; child
 
 /** Card lounges have no membership to buy, so they get a monogram in the issuer's colour. */
 const NETWORK_MARKS: Partial<Record<Network, Mark>> = {
-  centurion: { text: 'AMEX', color: '#006FCF' },
-  'chase-sapphire': { text: 'CS', color: '#1A3A6B' },
-  'capital-one': { text: 'C1', color: '#0B3B5C' },
+  centurion: currencyMark('amex-mr'),
+  'chase-sapphire': currencyMark('chase-ur'),
+  'capital-one': currencyMark('capital-one-miles'),
 };
 
 /** One way in: a logo or badge, what it is, and the cards that include it. A ✓ marks the ones you have. */

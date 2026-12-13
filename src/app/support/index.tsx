@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -77,7 +77,7 @@ export default function SupportScreen() {
               </ThemedText>
               <Row style={{ alignItems: 'center', gap: Spacing.three }}>
                 {sent.id ? (
-                  <Link href={privateLink ?? `/support/${sent.id}`} asChild>
+                  <Link href={(privateLink ?? `/support/${sent.id}`) as Href} asChild>
                     <Pressable hitSlop={8}>
                       <ThemedText type="smallBold" style={{ color: Accent }}>
                         View request

@@ -1,15 +1,47 @@
 /**
- * Hearts on places, hotels and lounges (trips have their own, in trip_likes). A heart keeps the thing on
- * your Saved page without putting it in a trip. Who hearted what is private; the totals are public.
+ * Hearts on places, hotels, lounges, cities, neighbourhoods, lists and sample days (trips have their
+ * own, in trip_likes). A heart keeps the thing in My travel → Liked without putting it in a trip. Who
+ * hearted what is private; the totals are public, and every heart feeds the site's popularity signal
+ * (content_signals / popular_things() in hearts-everywhere.sql).
  */
+import { citySlug, slug } from './discover';
 import type { Category } from './types';
 
-export type HeartKind = 'place' | 'lounge';
+export type HeartKind = 'place' | 'lounge' | 'city' | 'area' | 'list' | 'day' | 'experience';
+export const HEART_KINDS: HeartKind[] = ['place', 'lounge', 'city', 'area', 'list', 'day', 'experience'];
+
+/** The keys of the newer kinds. Areas and days carry their city so a heart can link back. */
+export const cityHeartKey = (cityKey: string) => cityKey;
+export const areaHeartKey = (cityKey: string, areaKey: string) => `${cityKey}|${areaKey}`;
+export const dayHeartKey = (cityKey: string, dayId: string) => `${cityKey}|${dayId}`;
+/** An experience ("Whale watching" in San Diego): "<city key>|<group key>", the group key as experience-types.ts makes it. */
+export const experienceHeartKey = (cityKey: string, groupKey: string) => `${cityKey}|${groupKey}`;
+
+/** Where a hearted city, area, list or day lives. Places and lounges have their own cards. */
+export function heartHref(h: Pick<Heart, 'kind' | 'key'>): string {
+  const [city, rest] = [h.key.slice(0, h.key.indexOf('|')), h.key.slice(h.key.indexOf('|') + 1)];
+  switch (h.kind) {
+    case 'city':
+      return `/places/${citySlug(h.key)}`;
+    case 'area':
+      return `/places/${citySlug(city)}/areas/${rest}`;
+    case 'day':
+      return `/places/${citySlug(city)}/days/${encodeURIComponent(rest)}`;
+    case 'experience':
+      return `/places/${citySlug(city)}/experiences/${slug(rest)}`;
+    case 'list':
+      return `/lists/${h.key}`;
+    case 'lounge':
+      return `/lounges/${h.key}`;
+    default:
+      return '/';
+  }
+}
 
 /** Something you've hearted, with enough to list it on the Saved page. */
 export type Heart = {
   kind: HeartKind;
-  /** Place: "<city key>/<slug>" (placeKeyOf). Lounge: its id. */
+  /** Place: "<city key>/<slug>" (placeKeyOf). Lounge or list: its id. City: its key. Area/day: "<city key>|<area slug or day id>". */
   key: string;
   name: string;
   /** Places only: 'stay' is a hotel, 'activity' a thing to do. */
@@ -52,11 +84,11 @@ export function byVotes(a: Pick<ThingStats, 'ups' | 'downs'> | undefined, b: Pic
 
 export const thingId = (kind: HeartKind, key: string) => `${kind}:${key}`;
 
-/** "♥ 12 · In 8 trips", leaving out what's zero. (Star ratings are Google's now, shown on the page itself.) */
+/** "12 saved · In 8 trips", leaving out what's zero. (Star ratings are Google's now, shown on the page itself.) */
 export function statsLine(s: ThingStats | undefined, opts: { hearts?: boolean; trips?: boolean } = {}) {
   if (!s) return '';
   const { hearts = true, trips = true } = opts;
-  return [voteBadge(s), hearts && s.hearts ? `♥ ${s.hearts}` : '', trips && s.trips ? `In ${s.trips} ${s.trips === 1 ? 'trip' : 'trips'}` : '']
+  return [voteBadge(s), hearts && s.hearts ? `${s.hearts} saved` : '', trips && s.trips ? `In ${s.trips} ${s.trips === 1 ? 'trip' : 'trips'}` : '']
     .filter(Boolean)
     .join(' · ');
 }

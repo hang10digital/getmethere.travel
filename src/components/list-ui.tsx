@@ -11,19 +11,20 @@ import {
   loadCityLists,
   loadListsWithPlace,
   loadUserLists,
-  placesCount,
   useLists,
   type ListItem,
   type TravelList,
 } from '@/lib/lists';
+import type { Heartable } from '@/lib/hearts';
 import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 
+import { CardStats } from './card-stats';
 import { PlacePhoto, placeHeart } from './place-card';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 
 /** A list's place as something PlacePhoto can find a photo for. */
-const photoSubject = (i: ListItem) => ({
+export const photoSubject = (i: ListItem) => ({
   title: i.name,
   location: i.location,
   category: i.category ?? 'activity',
@@ -48,6 +49,16 @@ export function newListHref(cityKey: string, first?: ListItem) {
     },
   };
 }
+
+/** What a heart on a list keeps: its title, city and first photo. */
+export const listHeart = (list: TravelList, cityName?: string): Heartable => ({
+  kind: 'list',
+  key: list.id,
+  name: list.title,
+  location: cityName ?? titleCase(list.cityKey),
+  photoUrl: list.items.find((i) => i.photoUrl?.startsWith('https://'))?.photoUrl,
+});
+const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** A list as a card: a strip of its first photos, its title, whose it is and how many places. */
 export function ListCard({ list, showOwner = true }: { list: TravelList; showOwner?: boolean }) {
@@ -75,7 +86,7 @@ export function ListCard({ list, showOwner = true }: { list: TravelList; showOwn
             {list.title}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {[showOwner && owner ? `By ${owner.name.split(' ')[0]}` : '', placesCount(list), list.visibility === 'private' ? 'Only you' : '']
+            {[showOwner && owner ? `By ${owner.name.split(' ')[0]}` : '', list.visibility === 'private' ? 'Only you' : '']
               .filter(Boolean)
               .join(' · ')}
           </ThemedText>
@@ -88,6 +99,9 @@ export function ListCard({ list, showOwner = true }: { list: TravelList; showOwn
               {list.items.map((i) => i.name).join(' · ')}
             </ThemedText>
           )}
+          <View style={{ marginTop: Spacing.one }}>
+            <CardStats stats={undefined} places={list.items.length} save={list.visibility === 'public' ? listHeart(list) : undefined} />
+          </View>
         </View>
       </Pressable>
     </Link>
@@ -234,14 +248,14 @@ export function InLists({ placeKey }: { placeKey: string }) {
  * "Lists with this place", for the bottom of a place page beside "Trips that include it": public lists
  * (and your own) that have it, as cards. Nothing when there are none.
  */
-export function ListsWithPlace({ placeKey, titleStyle }: { placeKey: string; titleStyle?: object }) {
+export function ListsWithPlace({ placeKey, titleStyle, noun = 'place' }: { placeKey: string; titleStyle?: object; noun?: string }) {
   const { lists } = useListsWithPlace(placeKey);
   if (!lists.length) return null;
   const shown = lists.slice(0, 6);
   return (
     <View style={{ gap: Spacing.three }}>
       <ThemedText type="subtitle" style={titleStyle}>
-        Lists with this place{lists.length > 1 ? ` (${lists.length})` : ''}
+        Lists with this {noun}{lists.length > 1 ? ` (${lists.length})` : ''}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Travellers&apos; own picks that include it, with why they chose it.

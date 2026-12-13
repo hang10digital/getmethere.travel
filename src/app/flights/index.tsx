@@ -1,6 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { QuietLinks } from '@/components/brand-ui';
 import { SampleNote } from '@/components/deal-card';
@@ -11,7 +11,7 @@ import { CardGrid } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import {
   dealGoesTo,
   dealLeavesFrom,
@@ -151,6 +151,13 @@ export default function FlightsScreen() {
           <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" known={fromKnown} idle={homeHint} />
           <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or continent" continents known={toKnown} />
         </View>
+        <Link href={{ pathname: '/flights/search', params: searchParams(from, to) }} asChild>
+          <Pressable hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              {originCode(from) && originCode(to) ? `Search every flight from ${originCode(from)} to ${originCode(to)} →` : 'Search every flight on a route and date →'}
+            </ThemedText>
+          </Pressable>
+        </Link>
       </View>
       <FilterBar count={results.length} noun={['deal', 'deals']} onClear={filtered ? clear : undefined} sorts={sorts} sort={by} onSort={setSort}>
         <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
@@ -169,6 +176,8 @@ export default function FlightsScreen() {
             .slice(0, 2)
             .map((c) => ({ href: airlineHref(c), label: `About ${airlineInfo(c)!.name}` })),
           { href: '/airlines', label: 'All airlines' },
+          { href: '/rewards/awards', label: 'Fly with points' },
+          { href: '/rewards', label: 'Rewards programs' },
         ]}
       />
 
@@ -196,6 +205,13 @@ export default function FlightsScreen() {
       </CardGrid>
     </Screen>
   );
+}
+
+/** From and To for the full search page, when they are airports or cities. */
+function searchParams(from: string, to: string): Record<string, string> {
+  const a = originCode(from);
+  const b = originCode(to);
+  return { ...(a ? { from: a } : {}), ...(b ? { to: b } : {}) };
 }
 
 const styles = StyleSheet.create({

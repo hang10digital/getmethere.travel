@@ -7,9 +7,10 @@ import { Avatar } from '@/components/avatar';
 import { SearchBox } from '@/components/explore-ui';
 import { HeartButton, useThingStats } from '@/components/heart-button';
 import { CardStats } from '@/components/card-stats';
-import { ListCard, placeAsItem, useCityLists } from '@/components/list-ui';
+import { ListCard, listHeart, placeAsItem, useCityLists } from '@/components/list-ui';
 import { PlacePhoto, placeHeart } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
+import { SaveToTripLink } from '@/components/trip-save';
 import { StaysMap, type MapPin } from '@/components/stays-map';
 import { ThemedText } from '@/components/themed-text';
 import { Button, CharCount, Chip, ErrorText, Field, Grid, Row, Screen } from '@/components/ui';
@@ -266,7 +267,12 @@ function ListView({ list, city, cityName, mine, onEdit }: { list: TravelList; ci
             <ThemedText type="small" themeColor="textSecondary">
               🔒 Only you can see it
             </ThemedText>
-          ) : null}
+          ) : (
+            <>
+              <HeartButton thing={listHeart(list, cityName)} look="text" withLabel />
+              <SaveToTripLink thing={listHeart(list, cityName)} />
+            </>
+          )}
           {mine ? (
             <Pressable onPress={onEdit} accessibilityRole="button" hitSlop={6} style={[styles.pill, { borderColor: theme.backgroundSelected }]}>
               <ThemedText type="small" style={{ fontWeight: '600' }}>
@@ -438,7 +444,6 @@ function ListEntry({
           <View style={[styles.rank, ranked ? styles.rankBig : null]}>
             <ThemedText style={[styles.rankText, ranked ? { fontSize: 20, lineHeight: 24 } : null]}>{n}</ThemedText>
           </View>
-          <HeartButton thing={heart} />
         </Pressable>
       </Link>
       <View style={{ flex: 1, minWidth: 220, gap: Spacing.two }}>
@@ -458,7 +463,7 @@ function ListEntry({
           ) : null}
           {facts?.cost ? <Tag text={facts.cost} /> : null}
         </View>
-        <CardStats stats={stats} />
+        <CardStats stats={stats} save={heart} />
         {item.note ? (
           <View style={[styles.note, { borderColor: Accent }]}>
             <ThemedText style={{ fontSize: 16, lineHeight: 24 }}>{item.note}</ThemedText>
@@ -689,7 +694,7 @@ function PlacePicker({ city, cityKey, chosen, onAdd }: { city?: City; cityKey?: 
       {hearted.length > 0 && (
         <View style={{ gap: Spacing.one }}>
           <ThemedText type="small" themeColor="textSecondary">
-            From your hearts
+            From your saves
           </ThemedText>
           <View style={styles.choices}>
             {hearted.slice(0, 12).map((i) => (

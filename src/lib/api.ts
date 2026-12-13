@@ -4,6 +4,7 @@
  * - Demo mode: delegates to the in-browser demo store.
  */
 import * as store from './store';
+import { markActive } from './activity';
 import { clip, LIMITS } from './limits';
 import { removeAttachmentFiles } from './attachments';
 import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
@@ -13,7 +14,7 @@ import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explo
 import { searchParams } from './explore-search-params';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
-import { thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
+import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
 import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, ProfileVisibility, Rsvp, Trip, TripComment, TripRole, User, Visibility } from './types';
@@ -176,6 +177,7 @@ function cacheTripRows(rows: TripRow[]) {
 export function startSession(): () => void {
   if (!supabase) return () => {};
   const load = async (userId: string | null, email: string) => {
+    markActive(userId);
     if (!userId) return store.cacheSession(null);
     const [profile, { data: likes }, { data: follows }] = await Promise.all([
       fetchProfiles([userId]).then((rows) => rows[0]).catch(() => undefined),
@@ -579,6 +581,77 @@ export async function rememberPlace(p: PlaceToRemember) {
   if (!error) {
     const had = store.getState().placeRows?.[p.placeKey];
     store.cachePlaceRow(p.placeKey, { ...had, name: had?.name ?? p.name, category: p.category, subtype: p.subtype, location: p.location, googlePlaceId: had?.googlePlaceId ?? p.googlePlaceId });
+  }
+}
+
+/** A place from our own catalog, as the type-ahead shows it. */
+export type CatalogPlace = {
+  placeKey: string;
+  name: string;
+  category: 'stay' | 'activity';
+  subtype?: string;
+  location?: string;
+  googlePlaceId?: string;
+  saves: number;
+  ups: number;
+  downs: number;
+  trips: number;
+};
+
+type CatalogRow = {
+  city_key: string;
+  slug: string;
+  name: string;
+  category: 'stay' | 'activity';
+  subtype: string | null;
+  location: string | null;
+  google_place_id: string | null;
+  saves?: number;
+  ups?: number;
+  downs?: number;
+  trips?: number;
+};
+
+/**
+ * Places in our own catalog whose name matches what's typed, best first: in the plan's town (`near`)
+ * first, then anywhere. Uses search_places() (place-search.sql: indexed, fast with millions of rows);
+ * until that's run, a plain name match without counts. Never throws: no results instead.
+ */
+export async function searchCatalog(typed: string, opts: { category?: 'stay' | 'activity'; near?: string; limit?: number } = {}): Promise<CatalogPlace[]> {
+  const q = typed.trim();
+  if (!supabase || q.length < 2) return [];
+  const toPlace = (r: CatalogRow): CatalogPlace => ({
+    placeKey: `${r.city_key}/${r.slug}`,
+    name: r.name,
+    category: r.category,
+    subtype: r.subtype ?? undefined,
+    location: r.location ?? undefined,
+    googlePlaceId: r.google_place_id ?? undefined,
+    saves: r.saves ?? 0,
+    ups: r.ups ?? 0,
+    downs: r.downs ?? 0,
+    trips: r.trips ?? 0,
+  });
+  try {
+    const { data, error } = await db().rpc('search_places', {
+      p_q: q,
+      p_category: opts.category ?? null,
+      p_city: opts.near?.trim() || null,
+      p_limit: opts.limit ?? 6,
+    });
+    if (!error) return ((data ?? []) as CatalogRow[]).map(toPlace);
+    if (q.length < 3) return [];
+    // place-search.sql not run yet: a simple name match.
+    let query = db()
+      .from('places')
+      .select('city_key, slug, name, category, subtype, location, google_place_id')
+      .ilike('name', `%${q.replace(/[%_\\]/g, '')}%`)
+      .limit(opts.limit ?? 6);
+    if (opts.category) query = query.eq('category', opts.category);
+    const res = await query;
+    return ((res.data ?? []) as CatalogRow[]).map(toPlace);
+  } catch {
+    return [];
   }
 }
 
@@ -1646,19 +1719,28 @@ export async function toggleHeart(thing: Heartable) {
         subtype: heart.subtype?.slice(0, 40) ?? null,
         location: heart.location ?? null,
         photo_url: heart.photoUrl ?? null,
-      })
+        // Saves are never edited, and app users may not update the table: a plain upsert asks for
+        // update rights and is refused, so an existing save is simply left as it is.
+      }, { ignoreDuplicates: true })
     : await db().from('hearts').delete().eq('user_id', user.id).eq('kind', heart.kind).eq('key', heart.key);
   if (error) {
     store.setHeart(user.id, heart, !on);
     if (/relation|schema cache|does not exist/i.test(error.message)) {
       throw new Error('Hearts need a database update first: run hearts.sql in the Supabase SQL Editor.');
     }
+    if (/hearts_kind_check|hearts_key_check/i.test(error.message)) {
+      throw new Error(
+        heart.kind === 'experience'
+          ? 'Saving experiences needs a quick database update first: run experience-votes.sql in Supabase.'
+          : 'Hearts on cities, lists and days need a database update first: run hearts-everywhere.sql.',
+      );
+    }
     throw new Error(error.message);
   }
 }
 
 // Cards ask for their own numbers; asks in the same moment go to the database as one call per kind.
-const statsQueue: Record<HeartKind, Set<string>> = { place: new Set(), lounge: new Set() };
+const statsQueue = Object.fromEntries(HEART_KINDS.map((k) => [k, new Set<string>()])) as Record<HeartKind, Set<string>>;
 const statsAsked = new Set<string>();
 let statsTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -1674,8 +1756,9 @@ export function requestThingStats(kind: HeartKind, key: string, fresh = false) {
 
 async function flushThingStats() {
   statsTimer = null;
-  for (const kind of ['place', 'lounge'] as const) {
+  for (const kind of HEART_KINDS) {
     const keys = [...statsQueue[kind]];
+    if (!keys.length) continue;
     statsQueue[kind].clear();
     for (let i = 0; i < keys.length; i += 300) {
       const batch = keys.slice(i, i + 300);
@@ -1688,6 +1771,25 @@ async function flushThingStats() {
       store.cacheThingStats(out);
     }
   }
+}
+
+// ---------- Popularity (hearts-everywhere.sql) ----------
+
+export type PopularKind = HeartKind | 'trip';
+export type PopularThing = { key: string; name: string; hearts: number; trips: number; ups: number; downs: number; copies: number; score: number };
+
+/**
+ * The most loved things of one kind, best first: hearts, trips, copies and votes rolled into one score
+ * (weights in hearts-everywhere.sql). Empty until that SQL has been run, and in demo mode.
+ */
+export async function loadPopular(kind: PopularKind, limit = 20): Promise<PopularThing[]> {
+  if (!supabase) return [];
+  const { data, error } = await db().rpc('popular_things', { p_kind: kind, p_limit: limit });
+  if (error) {
+    if (/popular_things|schema cache|does not exist/i.test(error.message)) throw new Error('Run hearts-everywhere.sql to see what people love most.');
+    throw new Error(error.message);
+  }
+  return ((data ?? []) as PopularThing[]).map((r) => ({ ...r, name: r.name ?? r.key }));
 }
 
 // ---------- Helpers ----------
@@ -1732,7 +1834,7 @@ export const exploreIndexReady = async () => !!(await exploreOptions());
 
 export type TripSearch = {
   filters: Filters;
-  sort?: 'popular' | 'newest' | 'copied';
+  sort?: 'popular' | 'newest' | 'copied' | 'saved';
   /** Instead of the filters' "from": trips leaving from any of these places (lower case), for Home. */
   fromNames?: string[];
   /** Only these people's trips. */
@@ -1777,7 +1879,13 @@ export async function searchPublicTrips(search: TripSearch, offset = 0, limit = 
   });
   const sort = search.sort ?? 'popular';
   list = list.sort((a, b) =>
-    sort === 'newest' ? b.createdAt.localeCompare(a.createdAt) : sort === 'copied' ? b.copies - a.copies : Number(!!b.featured) - Number(!!a.featured),
+    sort === 'newest'
+      ? b.createdAt.localeCompare(a.createdAt)
+      : sort === 'copied'
+        ? b.copies - a.copies
+        : sort === 'saved'
+          ? b.likes - a.likes
+          : Number(!!b.featured) - Number(!!a.featured),
   );
   return { trips: list.slice(offset, offset + limit), facts, total: list.length };
 }
@@ -2131,6 +2239,60 @@ export async function loadThingCosts(keys: string[]): Promise<Record<string, { b
     for (const r of (data ?? []) as { key: string; band: number; prices: number }[]) out[r.key] = { band: r.band, prices: r.prices };
   }
   return out;
+}
+
+// ---------- Votes on neighbourhoods (content-votes.sql) ----------
+
+/** What can be voted on besides places and lounges. Key as in hearts: "<city key>|<area slug>" or the city key. */
+export type VoteKind = 'area' | 'city' | 'experience';
+export type ContentVote = { userId: string; vote?: 1 | -1; note?: string; createdAt: string };
+type ContentVoteRow = { kind: string; key: string; user_id: string; vote: number | null; note: string | null; created_at: string };
+const NEEDS_CONTENT_VOTES = 'Votes on neighbourhoods need a quick database update first: run content-votes.sql in Supabase.';
+
+/** Everyone's votes and comments on a neighbourhood, newest first, with their authors loaded. */
+export async function loadContentVotes(kind: VoteKind, key: string): Promise<ContentVote[]> {
+  if (!supabase) return [];
+  const { data, error } = await db().from('content_votes').select('*').eq('kind', kind).eq('key', key).order('updated_at', { ascending: false }).limit(200);
+  if (error) return [];
+  const list = ((data ?? []) as ContentVoteRow[]).map((r) => ({
+    userId: r.user_id,
+    vote: r.vote === 1 || r.vote === -1 ? (r.vote as 1 | -1) : undefined,
+    note: r.note ?? undefined,
+    createdAt: r.created_at,
+  }));
+  const authors = [...new Set(list.map((r) => r.userId))];
+  if (authors.length) store.cacheUsers((await fetchProfiles(authors)).map((p) => toUser(p)));
+  return list;
+}
+
+/** Your up or down vote (or none) and comment (or none) on a neighbourhood. Replaces your earlier row. */
+export async function voteContent(kind: VoteKind, key: string, vote: 1 | -1 | null, note: string): Promise<ContentVote> {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  const now = new Date().toISOString();
+  const comment = cleanComment(note);
+  let createdAt = now;
+  if (supabase) {
+    const { data, error } = await db()
+      .from('content_votes')
+      .upsert({ kind, key, user_id: user.id, vote, note: comment, updated_at: now })
+      .select('*')
+      .single<ContentVoteRow>();
+    if (error && /relation|schema cache|does not exist/i.test(error.message)) throw new Error(NEEDS_CONTENT_VOTES);
+    if (error && /content_votes_kind_check/i.test(error.message)) throw new Error(`Votes on ${kind === 'experience' ? 'experiences' : 'cities'} need a quick database update first: run ${kind === 'experience' ? 'experience-votes.sql' : 'city-votes.sql'} in Supabase.`);
+    fail(error);
+    if (data) createdAt = data.created_at;
+  }
+  requestThingStats(kind, key, true);
+  return { userId: user.id, vote: vote ?? undefined, note: comment ?? undefined, createdAt };
+}
+
+/** Takes back your vote and comment on a neighbourhood. */
+export async function deleteContentVote(kind: VoteKind, key: string) {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) throw new Error('Sign in first.');
+  if (supabase) fail((await db().from('content_votes').delete().eq('kind', kind).eq('key', key).eq('user_id', user.id)).error);
+  requestThingStats(kind, key, true);
 }
 
 /** Public trips by id, in that order (cached or fetched). */
