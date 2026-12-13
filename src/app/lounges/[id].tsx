@@ -14,6 +14,7 @@ import { CardTile, MarkLogo, StatusBadge } from '@/components/wallet-ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { airportHref } from '@/lib/airport-guide';
+import { airlineHref, loungeAirline } from '@/lib/airline-guide';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteLoungeRating, loadLoungeReviews, voteLounge } from '@/lib/api';
 import {
@@ -61,6 +62,7 @@ export default function LoungeScreen() {
   const wallet = stored && walletSize(stored) > 0 ? stored : null;
   const access = accessTo(lounge, wallet);
   const details = loungeDetails(lounge);
+  const owner = loungeAirline(lounge);
   const mine = user ? reviews.find((r) => r.userId === user.id) : undefined;
   const comments = commentsOf(reviews);
   const save = (vote: 1 | -1 | null, note: string) => voteLounge(lounge.id, vote, note);
@@ -92,7 +94,16 @@ export default function LoungeScreen() {
       ) : null}
       <View style={{ gap: 4 }}>
         <ThemedText type="small" themeColor="textSecondary">
-          {details.kindLabel} ·{' '}
+          {owner ? (
+            <Link href={airlineHref(owner.code)}>
+              <ThemedText type="small" style={{ color: Accent }}>
+                {owner.name}
+              </ThemedText>
+            </Link>
+          ) : (
+            details.kindLabel
+          )}{' '}
+          ·{' '}
           <Link href={airportHref(airport.code)}>
             <ThemedText type="small" style={{ color: Accent }}>
               {airport.name}
