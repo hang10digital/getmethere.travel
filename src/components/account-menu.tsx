@@ -48,7 +48,6 @@ export function AccountMenu({ user, isAdmin, supportUnread }: { user: User; isAd
 
   const entries: Entry[] = [
     { label: 'Profile', href: '/account' },
-    { label: 'Edit profile', href: '/profile/edit' },
     { label: 'Settings', href: '/settings' },
     { label: 'Plan & billing', href: '/pricing' },
     { label: 'Cards & memberships', href: '/wallet' },
