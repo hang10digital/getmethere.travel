@@ -83,7 +83,7 @@ export default function AdminAi() {
         </View>
       </Section>
 
-      <Section title="Credits in plans" hint="Monthly credits refill on the 1st. Most it can cost = every credit used, all year.">
+      <Section title="Credits in plans" hint="Given on the 1st; unused credits roll over one month. Most it can cost = every credit used, all year.">
         <View style={styles.table}>
           {PLANS.map((p) => {
             const credits = s.monthly[p.id];

@@ -12,6 +12,7 @@ import {
   AI_PLANS,
   AI_PROMPT_MAX,
   AiPlanError,
+  afterSpend,
   deleteDraft,
   draftTrip,
   recentDrafts,
@@ -109,8 +110,7 @@ export default function PlanWithAiScreen() {
       if (d.id) setRecent((r) => [{ id: d.id!, prompt: ask, details, draft: d, createdAt: new Date().toISOString() }, ...r].slice(0, 20));
       const left = d.credits?.left;
       if (credits && typeof left === 'number') {
-        const fromMonthly = Math.min(credits.monthlyLeft, credits.total - left);
-        setCredits({ ...credits, monthlyLeft: credits.monthlyLeft - fromMonthly, extra: left - (credits.monthlyLeft - fromMonthly), total: left });
+        setCredits(afterSpend(credits, left));
       }
     } catch (e) {
       setError((e as Error).message);
@@ -145,7 +145,7 @@ export default function PlanWithAiScreen() {
           <ThemedText themeColor="textSecondary">
             {credits
               ? monthly
-                ? `You've used this month's AI credits. Your ${formatCredits(monthly)} credits refill on the 1st, or add a credit pack any time.`
+                ? `You've used this month's AI credits. You get ${formatCredits(monthly)} more on the 1st, or add a credit pack any time.`
                 : `You're out of AI credits. Paid plans come with credits every month, or add a credit pack any time.`
               : 'AI trip drafts come with the Explorer and Planner plans.'}
           </ThemedText>
@@ -347,6 +347,7 @@ function CreditsLine({ credits, used, perDraft }: { credits: AiCredits; used?: n
     <ThemedText type="small" themeColor="textSecondary">
       ✨ <ThemedText type="smallBold">{formatCredits(credits.total)} AI credits</ThemedText>
       {used ? ` · this draft used ${formatCredits(used)}` : ` · a trip draft uses about ${formatCredits(perDraft)}`}
+      {credits.rollover ? ` · ${formatCredits(credits.rollover)} from last month expire at the end of this month` : ''}
       {credits.monthlyAllowance ? ` · ${formatCredits(credits.monthlyAllowance)} more on the 1st` : ''} ·{' '}
       <Link href="/pricing" style={{ color: Accent }}>
         Get more

@@ -137,7 +137,8 @@ export async function rest<T>(me: Me, path: string, body?: unknown): Promise<T |
   }
 }
 
-export type Balance = { monthly_left: number; extra: number; monthly_allowance: number };
+/** monthly_left = all plan credits left, rollover included (ai-rollover.sql). */
+export type Balance = { monthly_left: number; extra: number; monthly_allowance: number; rollover_left?: number };
 
 /** What the draft cost us, in credits (1/100 of a US cent each), rounded up. */
 export function creditsFor(
