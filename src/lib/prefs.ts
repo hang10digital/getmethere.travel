@@ -10,7 +10,9 @@ import { Platform } from 'react-native';
 export type TimeFormat = '12h' | '24h';
 export type DateOrder = 'md' | 'dm';
 export type DistanceUnit = 'mi' | 'km';
-export type Prefs = { timeFormat: TimeFormat; dateOrder: DateOrder; distance: DistanceUnit; currency: string };
+export type ItineraryViewPref = 'photos' | 'day' | 'cards' | 'list' | 'calendar' | 'map';
+export const ITINERARY_VIEW_PREFS: ItineraryViewPref[] = ['photos', 'day', 'cards', 'list', 'calendar', 'map'];
+export type Prefs = { timeFormat: TimeFormat; dateOrder: DateOrder; distance: DistanceUnit; currency: string; itineraryView: ItineraryViewPref };
 
 const KEY = 'getmethere-prefs';
 
@@ -47,7 +49,7 @@ export function localeDefaults(loc = locale()): Prefs {
   } catch {}
   const r = region(loc);
   const miles = ['US', 'GB', 'LR', 'MM'].includes(r) || (!r && /^en(-|$)/i.test(loc) && loc.toLowerCase() === 'en');
-  return { timeFormat, dateOrder, distance: miles ? 'mi' : 'km', currency: CURRENCY_BY_REGION[r] ?? (EURO.includes(r) ? 'EUR' : 'USD') };
+  return { timeFormat, dateOrder, distance: miles ? 'mi' : 'km', itineraryView: 'photos', currency: CURRENCY_BY_REGION[r] ?? (EURO.includes(r) ? 'EUR' : 'USD') };
 }
 
 export const DEFAULT_PREFS: Prefs = localeDefaults();
@@ -58,6 +60,7 @@ function clean(raw: unknown): Partial<Prefs> {
   if (p.timeFormat === '12h' || p.timeFormat === '24h') out.timeFormat = p.timeFormat;
   if (p.dateOrder === 'md' || p.dateOrder === 'dm') out.dateOrder = p.dateOrder;
   if (p.distance === 'mi' || p.distance === 'km') out.distance = p.distance;
+  if (ITINERARY_VIEW_PREFS.includes(p.itineraryView as ItineraryViewPref)) out.itineraryView = p.itineraryView as ItineraryViewPref;
   if (typeof p.currency === 'string' && /^[A-Z]{3}$/.test(p.currency)) out.currency = p.currency;
   return out;
 }

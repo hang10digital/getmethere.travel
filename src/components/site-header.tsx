@@ -10,7 +10,7 @@ import { useUnreadReplies } from '@/lib/support';
 import { memberOf } from '@/lib/group';
 import { friendLists, selectAllUnreadMentions, selectCurrentUser, selectFriendships, selectMyTrips, useStore } from '@/lib/store';
 
-import { Avatar } from './avatar';
+import { AccountMenu } from './account-menu';
 import { EXPLORE_PATHS } from './explore-ui';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
@@ -69,30 +69,6 @@ export function SiteHeader() {
               </Link>
             );
           })}
-          {supportReplies ? (
-            <Link href="/support" asChild>
-              <Pressable style={styles.linkWrap} accessibilityLabel={`Support replied: ${supportReplies} unread`}>
-                <ThemedText type="small" themeColor={pathname.startsWith('/support') ? 'text' : 'textSecondary'}>
-                  Support
-                </ThemedText>
-                <View style={styles.badge}>
-                  <ThemedText style={styles.badgeText}>{supportReplies}</ThemedText>
-                </View>
-              </Pressable>
-            </Link>
-          ) : null}
-          {isAdmin ? (
-            <Link href="/admin" asChild>
-              <Pressable>
-                <ThemedText
-                  type="small"
-                  themeColor={pathname.startsWith('/admin') ? 'text' : 'textSecondary'}
-                  style={pathname.startsWith('/admin') ? styles.active : undefined}>
-                  Admin
-                </ThemedText>
-              </Pressable>
-            </Link>
-          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -100,20 +76,17 @@ export function SiteHeader() {
             hitSlop={8}>
             <ThemedText style={styles.toggle}>{scheme === 'dark' ? '☀️' : '🌙'}</ThemedText>
           </Pressable>
-          <Link href={user ? '/account' : '/sign-in'} asChild>
-            {user ? (
-              <Pressable style={styles.me} accessibilityLabel="Your profile">
-                <Avatar user={user} size={28} />
-                <ThemedText type="smallBold">{user.name.split(' ')[0]}</ThemedText>
-              </Pressable>
-            ) : (
+          {user ? (
+            <AccountMenu user={user} isAdmin={!!isAdmin} supportUnread={supportReplies} />
+          ) : (
+            <Link href="/sign-in" asChild>
               <Pressable style={styles.account}>
                 <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
                   Sign in
                 </ThemedText>
               </Pressable>
-            )}
-          </Link>
+            </Link>
+          )}
         </View>
       </View>
     </ThemedView>
@@ -140,6 +113,5 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two, flexWrap: 'wrap', flexShrink: 1 },
   active: { textDecorationLine: 'underline' },
   toggle: { fontSize: 18, lineHeight: 22 },
-  me: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   account: { backgroundColor: Accent, paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: 999 },
 });

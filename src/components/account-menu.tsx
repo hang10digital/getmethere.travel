@@ -1,0 +1,137 @@
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+
+import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { signOut } from '@/lib/api';
+import type { User } from '@/lib/types';
+
+import { Avatar } from './avatar';
+import { ThemedText } from './themed-text';
+
+type Entry = { label: string; href?: string; badge?: number; onPress?: () => void; divider?: boolean };
+
+/**
+ * The avatar + first name at the top right. Opens a calm list of account places.
+ * It sits in a transparent Modal so it draws above every page; a tap outside or Esc closes it.
+ * On phones it slides up as a sheet from the bottom, on wider screens it hangs under the avatar.
+ */
+export function AccountMenu({ user, isAdmin, supportUnread }: { user: User; isAdmin: boolean; supportUnread: number }) {
+  const router = useRouter();
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const phone = width < 600;
+  const [open, setOpen] = useState(false);
+  const [top, setTop] = useState(56);
+  const [right, setRight] = useState<number>(Spacing.four);
+  const anchor = useRef<React.ComponentRef<typeof View>>(null);
+
+  useEffect(() => {
+    if (!open || Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const show = () => {
+    anchor.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
+      setTop(y + h + 8);
+      setRight(Math.max(Spacing.three, width - (x + w)));
+      setOpen(true);
+    });
+  };
+  const go = (href: string) => {
+    setOpen(false);
+    router.push(href as never);
+  };
+
+  const entries: Entry[] = [
+    { label: 'Profile', href: '/account' },
+    { label: 'Edit profile', href: '/profile/edit' },
+    { label: 'Settings', href: '/settings' },
+    { label: 'Plan & billing', href: '/pricing' },
+    { label: 'Cards & memberships', href: '/wallet' },
+    { label: 'Travel friends', href: '/friends' },
+    { label: 'Help & support', href: '/support', badge: supportUnread },
+    ...(isAdmin ? [{ label: 'Admin', href: '/admin', divider: true } as Entry] : []),
+    {
+      label: 'Sign out',
+      divider: !isAdmin,
+      onPress: async () => {
+        setOpen(false);
+        await signOut();
+        router.replace('/');
+      },
+    },
+  ];
+
+  return (
+    <View ref={anchor} collapsable={false}>
+      <Pressable
+        style={styles.me}
+        onPress={show}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={supportUnread ? `Account menu, ${supportUnread} unread support replies` : 'Account menu'}>
+        <View>
+          <Avatar user={user} size={28} />
+          {supportUnread ? <View style={[styles.dot, { borderColor: theme.backgroundElement }]} /> : null}
+        </View>
+        <ThemedText type="smallBold">{user.name.split(' ')[0]}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          ▾
+        </ThemedText>
+      </Pressable>
+      <Modal visible={open} transparent animationType={phone ? 'slide' : 'fade'} onRequestClose={() => setOpen(false)}>
+        <Pressable style={[styles.backdrop, phone && styles.backdropPhone]} onPress={() => setOpen(false)} accessibilityLabel="Close menu">
+          <Pressable
+            // Swallow taps so only the empty backdrop closes the menu.
+            onPress={() => {}}
+            accessibilityRole="menu"
+            style={[
+              styles.panel,
+              { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
+              phone ? styles.sheet : { position: 'absolute', top, right, width: 240 },
+            ]}>
+            <View style={styles.who}>
+              <ThemedText type="smallBold" numberOfLines={1}>
+                {user.name}
+              </ThemedText>
+            </View>
+            {entries.map((e) => (
+              <View key={e.label}>
+                {e.divider ? <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} /> : null}
+                <Pressable
+                  accessibilityRole="menuitem"
+                  onPress={() => (e.href ? go(e.href) : e.onPress?.())}
+                  style={({ pressed }) => [styles.item, (pressed || undefined) && { backgroundColor: theme.backgroundElement }]}>
+                  <ThemedText type="small">{e.label}</ThemedText>
+                  {e.badge ? (
+                    <View style={styles.badge}>
+                      <ThemedText style={styles.badgeText}>{e.badge}</ThemedText>
+                    </View>
+                  ) : null}
+                </Pressable>
+              </View>
+            ))}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  me: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  dot: { position: 'absolute', top: -2, right: -2, width: 10, height: 10, borderRadius: 5, backgroundColor: Accent, borderWidth: 2 },
+  backdrop: { flex: 1, backgroundColor: 'transparent' },
+  backdropPhone: { justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
+  panel: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, paddingVertical: Spacing.one, maxWidth: WideContentWidth, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  sheet: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: Spacing.four },
+  who: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
+  divider: { height: StyleSheet.hairlineWidth, marginVertical: Spacing.one },
+  badge: { minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#ffffff', fontSize: 10, lineHeight: 12, fontWeight: '800' },
+});

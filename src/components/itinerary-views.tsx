@@ -21,7 +21,7 @@ import { formatTime } from '@/lib/prefs';
 
 export type ItineraryView = 'day' | 'photos' | 'calendar' | 'map' | 'cards' | 'list';
 
-const VIEWS: { value: ItineraryView; label: string }[] = [
+export const VIEWS: { value: ItineraryView; label: string }[] = [
   { value: 'photos', label: 'Photos' },
   { value: 'day', label: 'Day by day' },
   { value: 'cards', label: 'Cards' },
@@ -30,23 +30,13 @@ const VIEWS: { value: ItineraryView; label: string }[] = [
   { value: 'map', label: 'Map' },
 ];
 
-// v2: everyone starts again on Photos, the new default.
-const VIEW_KEY = 'getmethere-itinerary-view-v2';
-
-/** The itinerary layout the person picked last time, remembered in this browser. Null until they pick one. */
+/**
+ * The itinerary layout picked on this visit. Null until they pick one: then the trip opens on the layout
+ * from their Settings (Photos unless they changed it), or Today during the trip.
+ */
 export function useItineraryView(): [ItineraryView | null, (v: ItineraryView) => void] {
-  const [view, setView] = useState<ItineraryView | null>(() => {
-    if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem(VIEW_KEY);
-      if (saved && VIEWS.some((v) => v.value === saved)) return saved as ItineraryView;
-    }
-    return null;
-  });
-  const set = (v: ItineraryView) => {
-    setView(v);
-    if (Platform.OS === 'web' && typeof localStorage !== 'undefined') localStorage.setItem(VIEW_KEY, v);
-  };
-  return [view, set];
+  const [view, setView] = useState<ItineraryView | null>(null);
+  return [view, setView];
 }
 
 export function ViewSwitch({
@@ -62,31 +52,48 @@ export function ViewSwitch({
   /** Views that only make sense for dated plans (calendar, map) are hidden for ideas. */
   datedOnly?: boolean;
 }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
   const views = VIEWS.filter((v) => (v.value !== 'day' || dayLabel) && (datedOnly || (v.value !== 'calendar' && v.value !== 'map'))).map((v) =>
     v.value === 'day' && dayLabel ? { ...v, label: dayLabel } : v,
   );
-  // Plain words, the current one in full colour: the photos below are the point, not the controls.
+  const current = views.find((v) => v.value === value) ?? views[0];
+  // One quiet "Photos ▾" next to "All types ▾": the photos below are the point, not the controls.
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ flexGrow: 0 }}>
-      <View style={styles.switch} accessibilityRole="tablist">
-        {views.map((v) => {
-          const on = v.value === value;
-          return (
-            <Pressable
-              key={v.value}
-              onPress={() => onChange(v.value)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              hitSlop={6}
-              style={styles.switchItem}>
-              <ThemedText type="small" themeColor={on ? 'text' : 'textSecondary'} style={on ? { fontWeight: '700' } : { opacity: 0.85 }}>
-                {v.label}
-              </ThemedText>
-            </Pressable>
-          );
-        })}
-      </View>
-    </ScrollView>
+    <View style={styles.filterWrap}>
+      <Pressable
+        onPress={() => setOpen(!open)}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`View: ${current.label}`}
+        style={styles.filterButton}>
+        <ThemedText type="small" style={{ color: theme.text, fontWeight: '600' }}>
+          {current.label} ▾
+        </ThemedText>
+      </Pressable>
+      {open ? (
+        <>
+          {Platform.OS === 'web' ? <Pressable style={styles.menuCatcher} onPress={() => setOpen(false)} accessibilityLabel="Close" /> : null}
+          <View style={[styles.menu, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, minWidth: 150 }]}>
+            {views.map((v) => (
+              <Pressable
+                key={v.value}
+                onPress={() => {
+                  onChange(v.value);
+                  setOpen(false);
+                }}
+                accessibilityRole="menuitem"
+                style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: theme.backgroundElement }]}>
+                <ThemedText type="small" style={{ flex: 1, fontWeight: v.value === value ? '700' : '400' }}>
+                  {v.label}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : null}
+    </View>
   );
 }
 

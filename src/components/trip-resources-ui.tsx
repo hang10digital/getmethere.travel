@@ -43,6 +43,7 @@ export function TripResources({
   onCopyDay,
   onAddFlights,
   onRemove,
+  onOpen,
 }: {
   resources: TripResource[];
   people: User[];
@@ -53,6 +54,8 @@ export function TripResources({
   /** A saved fare's flights onto the itinerary, on its dates. */
   onAddFlights: (r: TripResource) => void;
   onRemove: (r: TripResource) => void;
+  /** Opens a saved guide, neighbourhood, city or day in a sheet on the trip page (no page change). */
+  onOpen?: (r: TripResource) => void;
 }) {
   const theme = useTheme();
   if (!resources.length) {
@@ -88,8 +91,7 @@ export function TripResources({
               {r.kind === 'flight' && r.fare ? (
                 <FareBody resource={r} fare={r.fare} by={by} />
               ) : (
-                <Link href={heartHref({ kind: r.kind as HeartKind, key: r.key }) as Href} asChild>
-                  <Pressable style={{ gap: Spacing.one, width: CARD }}>
+                <OpenCard resource={r} onOpen={onOpen}>
                     <View style={[styles.photo, { backgroundColor: theme.backgroundElement }]}>
                       <ResourcePhoto resource={r} />
                     </View>
@@ -105,8 +107,7 @@ export function TripResources({
                         Saved by {by}
                       </ThemedText>
                     ) : null}
-                  </Pressable>
-                </Link>
+                </OpenCard>
               )}
               {editable ? (
                 <Pressable
@@ -122,7 +123,7 @@ export function TripResources({
                 <Pressable onPress={() => onCopyDay(r)} hitSlop={6} accessibilityRole="button" style={styles.copy} disabled={copying === r.key}>
                   <LineIcon name="calendarPlus" color={theme.text} size={15} />
                   <ThemedText type="small" style={{ fontWeight: '600' }}>
-                    {copying === r.key ? 'Loading its stops…' : 'Copy into a day'}
+                    {copying === r.key ? 'Loading its stops…' : 'Add whole day'}
                   </ThemedText>
                 </Pressable>
               ) : null}
@@ -154,6 +155,23 @@ export function TripResources({
   );
 }
 
+/** A saved card: opens in the trip page's sheet when it can, else goes to the thing's own page. */
+function OpenCard({ resource: r, onOpen, children }: { resource: TripResource; onOpen?: (r: TripResource) => void; children: React.ReactNode }) {
+  const style = { gap: Spacing.one, width: CARD };
+  if (onOpen) {
+    return (
+      <Pressable style={style} onPress={() => onOpen(r)} accessibilityRole="button" accessibilityLabel={`Open ${r.name}`}>
+        {children}
+      </Pressable>
+    );
+  }
+  return (
+    <Link href={heartHref({ kind: r.kind as HeartKind, key: r.key }) as Href} asChild>
+      <Pressable style={style}>{children}</Pressable>
+    </Link>
+  );
+}
+
 /** A saved fare: where to, the price as it was when saved (and when), dates, airline and stops. */
 function FareBody({ resource: r, fare: f, by }: { resource: TripResource; fare: SavedFare; by?: string }) {
   const theme = useTheme();
@@ -174,7 +192,7 @@ function FareBody({ resource: r, fare: f, by }: { resource: TripResource; fare: 
         {city}
       </ThemedText>
       <ThemedText type="small" numberOfLines={1}>
-        {money(f.price)} {f.return ? 'round trip' : 'one way'}
+        {f.points ? `${f.points.toLocaleString('en-US')} pts + ${money(f.price)}` : money(f.price)} {f.return ? 'round trip' : 'one way'}
         <ThemedText type="small" themeColor="textSecondary">
           {' '}
           · seen {seen}

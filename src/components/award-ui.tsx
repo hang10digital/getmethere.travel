@@ -105,6 +105,40 @@ export function RewardsTile({ r }: { r: RewardsProgram }) {
   );
 }
 
+/**
+ * An award idea, compact: the program's logo, the idea, its points line and the route and cabin. Opens
+ * the program's guide, which has the detail.
+ */
+export function IdeaTile({ idea }: { idea: AwardIdea }) {
+  const theme = useTheme();
+  const p = rewardsById(idea.program);
+  const body = (
+    <Pressable style={StyleSheet.flatten([styles.ideaTile, { borderColor: theme.backgroundSelected }])}>
+      {p ? <MarkLogo mark={rewardsMark(p)} size={32} /> : null}
+      <View style={{ flex: 1, gap: 2 }}>
+        <ThemedText type="smallBold" numberOfLines={2}>
+          {idea.title}
+        </ThemedText>
+        {idea.price ? (
+          <ThemedText type="small" style={{ color: Accent }} numberOfLines={1}>
+            {idea.price}
+          </ThemedText>
+        ) : null}
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {[idea.route, idea.cabin === 'Any' ? '' : idea.cabin].filter(Boolean).join(' · ')}
+        </ThemedText>
+      </View>
+    </Pressable>
+  );
+  return p ? (
+    <Link href={rewardsHref(p.id)} asChild>
+      {body}
+    </Link>
+  ) : (
+    body
+  );
+}
+
 const SHORT: Record<string, string> = { 'amex-mr': 'Amex', 'chase-ur': 'Chase', 'capital-one-miles': 'Capital One', 'citi-ty': 'Citi', 'bilt-points': 'Bilt' };
 const shortBank = (id: string) => SHORT[id] ?? id;
 
@@ -114,5 +148,6 @@ const styles = StyleSheet.create({
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   program: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
   tile: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, height: '100%' },
+  ideaTile: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, borderWidth: 1, borderRadius: 14, padding: Spacing.three, height: '100%' },
   tool: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: 4, height: '100%' },
 });

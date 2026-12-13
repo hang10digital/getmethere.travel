@@ -129,6 +129,11 @@ export default function FlightsScreen() {
       }
     }
   }
+  const aboutAirlines = airline
+    .map((n) => all.find((d) => d.airline === n)?.airlineCode)
+    .filter((c): c is string => !!c && hasAirlinePage(c))
+    .slice(0, 2)
+    .map((c) => ({ href: airlineHref(c), label: `About ${airlineInfo(c)!.name}` }));
   const activeCount = [month, stops, cabin, price, airline].filter((v) => v.length).length;
   // From on the home airport is the starting point, not a filter.
   const filtered = !!((from.trim() && from !== homeFrom) || to.trim() || activeCount);
@@ -175,25 +180,14 @@ export default function FlightsScreen() {
         <MultiSelect label="Price" values={price} options={PRICE_BANDS.map((b, i) => ({ value: i, label: b.label }))} onChange={setPrice} />
         <MultiSelect label="Airline" values={airline} options={airlines.map((a) => ({ value: a, label: a }))} onChange={setAirline} />
       </FilterBar>
-      <QuietLinks
-        links={[
-          ...airline
-            .map((n) => all.find((d) => d.airline === n)?.airlineCode)
-            .filter((c): c is string => !!c && hasAirlinePage(c))
-            .slice(0, 2)
-            .map((c) => ({ href: airlineHref(c), label: `About ${airlineInfo(c)!.name}` })),
-        ]}
-      />
+      {/* Only when an airline filter is on, so no empty row adds space above the cards. */}
+      {aboutAirlines.length ? <QuietLinks links={aboutAirlines} /> : null}
 
       {!live ? (
         <SampleNote what="fares" />
       ) : fares.loading ? (
         <SampleNote>Finding fares{fares.originCity ? ` from ${fares.originCity}` : ''}…</SampleNote>
-      ) : fares.origin ? (
-        <SampleNote>
-          Round trips from {fares.originCity ?? fares.origin}, economy, one adult. Prices can change, so check them when you book.
-        </SampleNote>
-      ) : (
+      ) : fares.origin ? null : (
         <SampleNote>{"Type where you're flying from to see fares."}</SampleNote>
       )}
       {widened && (
