@@ -52,11 +52,12 @@ import { getPrefs, usePrefs } from '@/lib/prefs';
 import { groupSummary, headcount, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib/group';
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
+import { TripAssistant } from '@/components/trip-assistant';
 import { CoverPicker } from '@/components/cover-picker';
 import { canEditTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem, User } from '@/lib/types';
 
-type Tab = 'itinerary' | 'ideas' | 'chat' | 'budget' | 'settings';
+type Tab = 'itinerary' | 'ideas' | 'chat' | 'assistant' | 'budget' | 'settings';
 type Filter = TypeFilterValue;
 
 export default function TripScreen() {
@@ -516,6 +517,7 @@ export default function TripScreen() {
     { value: 'itinerary', label: 'Itinerary' },
     { value: 'ideas', label: ideaCount + resources.length ? `Ideas (${ideaCount + resources.length})` : 'Ideas' },
     ...(onTrip ? [{ value: 'chat' as Tab, label: unreadMentions ? `Chat · @${unreadMentions}` : unread ? `Chat · ${unread}` : 'Chat' }] : []),
+    ...(editable && user ? [{ value: 'assistant' as Tab, label: '✨ Assistant' }] : []),
     ...(editable ? [{ value: 'budget' as Tab, label: 'Budget' }, { value: 'settings' as Tab, label: 'Trip settings' }] : []),
   ];
 
@@ -808,6 +810,8 @@ export default function TripScreen() {
       {tab === 'chat' && onTrip && (
         <TripChat trip={trip} items={items} people={people} aboutId={chatAbout} onClearAbout={() => setChatAbout(null)} onOpenItem={(i) => setSheetId(i.id)} />
       )}
+
+      {tab === 'assistant' && editable && user && <TripAssistant trip={trip} items={items} user={user} people={people} />}
 
       {tab === 'budget' && editable && (
         <BudgetView

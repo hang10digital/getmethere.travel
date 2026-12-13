@@ -138,6 +138,8 @@ export type TripDraft = {
   title: string;
   summary: string;
   items: DraftItem[];
+  /** Its id in ai_drafts (Recent drafts), when saved there. */
+  id?: string;
   /** What this draft cost and what's left. left is null when credits aren't set up yet. */
   credits?: { used: number; left: number | null };
 };
@@ -151,7 +153,7 @@ export class AiPlanError extends Error {
   }
 }
 
-const localToday = () => {
+export const localToday = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
@@ -171,7 +173,7 @@ export async function draftTrip(prompt: string, details?: TripDetails): Promise<
   }
   const body = (await res.json().catch(() => ({}))) as Partial<TripDraft> & { error?: string; upgrade?: boolean };
   if (!res.ok || !body.items) throw new AiPlanError(body.error ?? 'The planner hit a problem. Please try again.', !!body.upgrade);
-  return { title: body.title ?? 'My trip', summary: body.summary ?? '', items: body.items, credits: body.credits };
+  return { title: body.title ?? 'My trip', summary: body.summary ?? '', items: body.items, id: body.id, credits: body.credits };
 }
 
 const ok = (s: string) => (s && s.trim() ? s.trim() : undefined);
@@ -225,14 +227,36 @@ export async function saveDraft(draft: TripDraft, coverUrl?: string): Promise<st
   const trip = await createTrip({ title: clip(draft.title, LIMITS.tripTitle), visibility: 'private', coverEmoji: '✨', coverUrl, destination: mainPlace(draft) });
   for (const d of draft.items) {
     if (!d.title.trim()) continue;
-    await addItem(trip.id, {
-      category: d.category,
-      subtype: d.subtype || 'other',
-      title: clip(d.title.trim(), LIMITS.itemTitle),
-      day: ok(d.day) ?? null,
-      time: ok(d.time) ?? null,
-      details: itemDetails(d),
-    });
+    await addItem(trip.id, draftInput(d));
   }
   return trip.id;
+}
+
+/** One AI plan in the shape addItem takes. */
+export function draftInput(d: DraftItem) {
+  return {
+    category: d.category,
+    subtype: d.subtype || 'other',
+    title: clip(d.title.trim(), LIMITS.itemTitle),
+    day: ok(d.day) ?? null,
+    time: ok(d.time) ?? null,
+    details: itemDetails(d),
+  };
+}
+
+/** A draft from the last 90 days (ai_drafts, ai-assistant.sql). The server keeps the last 20. */
+export type SavedDraft = { id: string; prompt: string; details: TripDetails | null; draft: TripDraft; createdAt: string };
+
+/** The traveller's recent drafts, newest first. Empty when the table isn't set up yet or in demo mode. */
+export async function recentDrafts(): Promise<SavedDraft[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('ai_drafts').select('id,prompt,details,draft,created_at').order('created_at', { ascending: false }).limit(20);
+  if (error || !data) return [];
+  return (data as { id: string; prompt: string; details: TripDetails | null; draft: TripDraft; created_at: string }[])
+    .filter((r) => r.draft && Array.isArray(r.draft.items))
+    .map((r) => ({ id: r.id, prompt: r.prompt, details: r.details, draft: r.draft, createdAt: r.created_at }));
+}
+
+export async function deleteDraft(id: string) {
+  if (supabase) await supabase.from('ai_drafts').delete().eq('id', id);
 }

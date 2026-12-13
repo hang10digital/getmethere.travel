@@ -1,6 +1,6 @@
 import { Link, Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, CharCount, ErrorText, Row, Screen } from '@/components/ui';
@@ -14,7 +14,10 @@ import {
   AI_PLANS,
   AI_PROMPT_MAX,
   AiPlanError,
+  deleteDraft,
   draftTrip,
+  recentDrafts,
+  type SavedDraft,
   getAiCredits,
   draftItems,
   initialDetails,
@@ -56,6 +59,7 @@ export default function PlanWithAiScreen() {
   const plan = user?.plan;
   const [details, setDetails] = useState<TripDetails>(() => initialDetails(user ?? {}));
   const [openItem, setOpenItem] = useState<ItineraryItem | null>(null);
+  const [recent, setRecent] = useState<SavedDraft[]>([]);
   const where = draft ? (mainPlace(draft) ?? '') : '';
   const { ideas: covers } = useCoverIdeas(where);
   const coverUrl = covers[0]?.url;
@@ -71,6 +75,15 @@ export default function PlanWithAiScreen() {
     };
   }, [plan]);
 
+  useEffect(() => {
+    if (!user?.id) return;
+    let live = true;
+    recentDrafts().then((r) => live && setRecent(r));
+    return () => {
+      live = false;
+    };
+  }, [user?.id]);
+
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in?next=/trips/ai" />;
   if (credits === undefined) return null;
@@ -85,6 +98,7 @@ export default function PlanWithAiScreen() {
       rememberDetails(details);
       const d = await draftTrip(prompt.trim(), details);
       setDraft(d);
+      if (d.id) setRecent((r) => [{ id: d.id!, prompt: prompt.trim(), details, draft: d, createdAt: new Date().toISOString() }, ...r].slice(0, 20));
       const left = d.credits?.left;
       if (credits && typeof left === 'number') {
         const fromMonthly = Math.min(credits.monthlyLeft, credits.total - left);
@@ -232,6 +246,52 @@ export default function PlanWithAiScreen() {
         <ItemSheet onClose={() => setOpenItem(null)}>
           <ItemRow item={openItem} defaultOpen />
         </ItemSheet>
+      ) : null}
+
+      {!draft && !busy && recent.length ? (
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="smallBold">Recent drafts</ThemedText>
+          {recent.map((r) => (
+            <Card key={r.id} style={{ gap: Spacing.one }}>
+              <View style={styles.head}>
+                <Pressable
+                  style={{ flexShrink: 1 }}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setDraft(r.draft);
+                    setPrompt(r.prompt);
+                    if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails({ ...details, ...r.details });
+                    setError(null);
+                  }}
+                >
+                  <ThemedText type="smallBold">{r.draft.title}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                    {r.prompt}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {formatDay(r.createdAt.slice(0, 10))} · {r.draft.items.length} plans
+                  </ThemedText>
+                </Pressable>
+                <Pressable
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove draft ${r.draft.title}`}
+                  onPress={() => {
+                    setRecent((all) => all.filter((x) => x.id !== r.id));
+                    void deleteDraft(r.id);
+                  }}
+                >
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Remove
+                  </ThemedText>
+                </Pressable>
+              </View>
+            </Card>
+          ))}
+          <ThemedText type="small" themeColor="textSecondary">
+            Only you see these. We keep your last 20 drafts for 90 days.
+          </ThemedText>
+        </View>
       ) : null}
 
       {!draft && !busy ? (
