@@ -31,7 +31,7 @@ import {
 } from '@/lib/lounges';
 import { selectCurrentUser, selectLoungeReviews, selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, allianceStatus, levelRank, NETWORK_NAMES, walletSize, type Network, type Wallet } from '@/lib/wallet';
-import { allianceMetal, membershipMark, type Mark } from '@/lib/wallet-art';
+import { allianceMetal, currencyMark, membershipMark, type Mark } from '@/lib/wallet-art';
 import { QuietLinks } from '@/components/brand-ui';
 import { rewardsForAirline, rewardsForCards, rewardsHref } from '@/lib/rewards';
 
@@ -276,9 +276,9 @@ function InfoRow({ icon, title, children }: { icon: string; title: string; child
 
 /** Card lounges have no membership to buy, so they get a monogram in the issuer's colour. */
 const NETWORK_MARKS: Partial<Record<Network, Mark>> = {
-  centurion: { text: 'AMEX', color: '#006FCF' },
-  'chase-sapphire': { text: 'CS', color: '#1A3A6B' },
-  'capital-one': { text: 'C1', color: '#0B3B5C' },
+  centurion: currencyMark('amex-mr'),
+  'chase-sapphire': currencyMark('chase-ur'),
+  'capital-one': currencyMark('capital-one-miles'),
 };
 
 /** One way in: a logo or badge, what it is, and the cards that include it. A ✓ marks the ones you have. */

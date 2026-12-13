@@ -10,11 +10,11 @@
  */
 
 /** A Commons SVG or large PNG, as a 500px PNG thumbnail. `path` is "4/44/Marriott_Logo.svg". */
-const C = (path: string) => `https://upload.wikimedia.org/wikipedia/commons/thumb/${path}/500px-${path.split('/').pop()}${path.endsWith('.svg') ? '.png' : ''}`;
+export const C = (path: string) => `https://upload.wikimedia.org/wikipedia/commons/thumb/${path}/500px-${path.split('/').pop()}${path.endsWith('.svg') ? '.png' : ''}`;
 /** A small Commons PNG, as is. */
 const U = (path: string) => `https://upload.wikimedia.org/wikipedia/commons/${path}`;
 /** The site's own icon. */
-const F = (domain: string) => `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
+export const F = (domain: string) => `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
 
 /** Group id → logo. */
 export const GROUP_LOGOS: Record<string, string> = {
