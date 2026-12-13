@@ -1,8 +1,8 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Image, Pressable, TextInput, View } from 'react-native';
 
-import { Action, AdminNav, ListRow, Stat, StatGrid, Tag } from '@/components/admin-ui';
+import { Action, AdminNav, DailyBars, ListRow, Stat, StatGrid, Tag } from '@/components/admin-ui';
 import { Avatar } from '@/components/avatar';
 import { Pill } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
@@ -10,7 +10,12 @@ import { Card, CharCount, ErrorText, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  accountAge,
+  addUserNote,
   ago,
+  deleteUserNote,
+  userExtras,
+  type AdminUserExtras,
   deleteTrip,
   deleteUser,
   formatDate,
@@ -23,7 +28,7 @@ import {
   type AdminUserDetail,
 } from '@/lib/admin';
 import { LIMITS } from '@/lib/limits';
-import { PLANS } from '@/lib/plans';
+import { PLANS, planById } from '@/lib/plans';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
 const ACTION_LABELS: Record<string, string> = {
@@ -47,9 +52,15 @@ export default function AdminUserScreen() {
   const [user, setUser] = useState<AdminUserDetail | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const [extras, setExtras] = useState<AdminUserExtras | null>(null);
+  const [note, setNote] = useState('');
 
   const reload = useCallback(
-    () => userDetail(id).then(setUser, (e: Error) => setError(e.message)),
+    () =>
+      Promise.all([userDetail(id), userExtras(id).catch(() => null)]).then(
+        ([u, x]) => (setUser(u), setExtras(x)),
+        (e: Error) => setError(e.message),
+      ),
     [id],
   );
   useEffect(() => {
@@ -97,8 +108,10 @@ export default function AdminUserScreen() {
             {!user.email_confirmed_at ? <Tag label="Email not confirmed" /> : null}
           </View>
           <ThemedText type="small" themeColor="textSecondary">
-            Joined {formatDate(user.created_at)} · last signed in {ago(user.last_sign_in_at)}
-            {user.home_city ? ` · ${user.home_city}` : ''}
+            {user.home_city ? user.home_city : 'No home city'}
+            {extras?.home_airport ? ` (${extras.home_airport})` : ''}
+            {extras?.username ? ` · @${extras.username}` : ''}
+            {extras?.profile_visibility ? ` · profile ${extras.profile_visibility === 'travellers' ? 'for signed-in travellers' : extras.profile_visibility}` : ''}
           </ThemedText>
           {user.bio ? <ThemedText type="small">{user.bio}</ThemedText> : null}
           <Link href={`/people/${user.id}`}>
@@ -111,10 +124,34 @@ export default function AdminUserScreen() {
       <ErrorText message={error} />
 
       <StatGrid>
-        <Stat label="Trips" value={user.trips.length} />
-        <Stat label="Co-planning" value={user.co_planning} />
-        <Stat label="Followers" value={user.followers} note={`following ${user.following}`} />
-        <Stat label="Likes given" value={user.likes_given} />
+        <Stat
+          label="Plan"
+          value={planById(user.plan).name}
+          note={
+            user.plan === 'free'
+              ? 'Free account'
+              : extras?.paid_since
+                ? `Paid since ${formatDate(extras.paid_since)}`
+                : 'Set by an admin'
+          }
+        />
+        <Stat
+          label="Renews"
+          value={user.plan === 'free' ? '–' : extras?.plan_renews_at ? formatDate(extras.plan_renews_at) : '–'}
+          note={user.plan === 'free' ? undefined : extras?.plan_renews_at ? undefined : 'No billing connected yet'}
+        />
+        <Stat label="Account age" value={accountAge(user.created_at)} note={`Joined ${formatDate(user.created_at)}`} />
+        <Stat
+          label="Last seen"
+          value={ago(extras?.last_active ?? user.last_sign_in_at)}
+          note={extras ? `${extras.active_days_30} active ${extras.active_days_30 === 1 ? 'day' : 'days'} in 30` : undefined}
+        />
+      </StatGrid>
+      <StatGrid>
+        <Stat label="Trips" value={user.trips.length} note={`co-planning ${user.co_planning}`} />
+        <Stat label="Saves" value={extras?.saves ?? '–'} note={extras ? `${extras.lists} ${extras.lists === 1 ? 'list' : 'lists'}` : undefined} />
+        <Stat label="Votes" value={extras ? extras.votes_up + extras.votes_down : '–'} note={extras ? `👍 ${extras.votes_up} · 👎 ${extras.votes_down}` : undefined} />
+        <Stat label="Followers" value={user.followers} note={`following ${user.following}${extras ? ` · ${extras.friends} friends` : ''}`} />
       </StatGrid>
 
       <Card>
@@ -214,6 +251,109 @@ export default function AdminUserScreen() {
         ) : null}
       </Card>
 
+      <Card>
+        <ThemedText type="smallBold">Admin notes</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Private to admins. Use them for context like a refund promise or a bug they reported.
+        </ThemedText>
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          placeholder="Add a note"
+          maxLength={1000}
+          multiline
+          placeholderTextColor={theme.textSecondary}
+          style={{
+            borderWidth: 1,
+            borderRadius: Spacing.two,
+            borderColor: theme.backgroundSelected,
+            color: theme.text,
+            paddingHorizontal: Spacing.three,
+            paddingVertical: Spacing.two,
+            fontSize: 14,
+            minHeight: 44,
+          }}
+        />
+        {note.trim() ? <Row><Action label="Save note" tone="accent" onPress={run(async () => { await addUserNote(user.id, note); setNote(''); })} /></Row> : null}
+        {extras?.notes.map((n) => (
+          <View key={n.id} style={{ gap: Spacing.half }}>
+            <ThemedText type="small">{n.body}</ThemedText>
+            <Row style={{ gap: Spacing.three, alignItems: 'center' }}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {n.admin_name || 'Admin'} · {formatDate(n.created_at)}
+              </ThemedText>
+              <Action label="Delete" tone="danger" confirm="Tap again to delete" onPress={run(() => deleteUserNote(n.id))} />
+            </Row>
+          </View>
+        ))}
+      </Card>
+
+      {extras && (
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="smallBold">Activity, last 30 days</ThemedText>
+          <DailyBars data={extras.activity} label="Active hours" />
+          <ThemedText type="small" themeColor="textSecondary">
+            {extras.first_active
+              ? `${extras.active_days_total} active ${extras.active_days_total === 1 ? 'day' : 'days'} since ${formatDate(extras.first_active)}. Activity is tracked in hours, so a bar is how many different hours they used the site that day.`
+              : 'No activity recorded yet.'}
+          </ThemedText>
+        </View>
+      )}
+
+      {extras && (
+        <View style={{ gap: Spacing.one }}>
+          <ThemedText type="smallBold">Support tickets</ThemedText>
+          {!extras.tickets.length && (
+            <ThemedText type="small" themeColor="textSecondary">
+              No tickets.
+            </ThemedText>
+          )}
+          {extras.tickets.map((t, i) => (
+            <ListRow key={t.id} last={i === extras.tickets.length - 1}>
+              <Link href={`/admin/support/${t.id}`} asChild>
+                <Pressable style={{ flex: 1 }}>
+                  <ThemedText type="smallBold">
+                    #{t.number} {t.subject}
+                  </ThemedText>
+                </Pressable>
+              </Link>
+              <Tag label={t.status} tone={t.status === 'open' ? 'accent' : undefined} />
+              <ThemedText type="small" themeColor="textSecondary">
+                {ago(t.last_message_at)}
+              </ThemedText>
+            </ListRow>
+          ))}
+        </View>
+      )}
+
+      {extras && (extras.plan_history.length > 0 || extras.clicks_total > 0) && (
+        <View style={{ gap: Spacing.one }}>
+          <ThemedText type="smallBold">Plan history</ThemedText>
+          {!extras.plan_history.length && (
+            <ThemedText type="small" themeColor="textSecondary">
+              No plan changes recorded.
+            </ThemedText>
+          )}
+          {extras.plan_history.map((c, i) => (
+            <ThemedText key={i} type="small" themeColor="textSecondary">
+              {formatDate(c.changed_at)} · {planById(c.old_plan).name} to {planById(c.new_plan).name}
+            </ThemedText>
+          ))}
+          {extras.clicks_total > 0 && (
+            <>
+              <ThemedText type="smallBold" style={{ marginTop: Spacing.two }}>
+                Partner clicks ({extras.clicks_total})
+              </ThemedText>
+              {extras.clicks.map((c) => (
+                <ThemedText key={c.brand} type="small" themeColor="textSecondary">
+                  {c.brand} · {c.n} {c.n === 1 ? 'click' : 'clicks'} · last {ago(c.last_at)}
+                </ThemedText>
+              ))}
+            </>
+          )}
+        </View>
+      )}
+
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="smallBold">Trips</ThemedText>
         {!user.trips.length && (
@@ -223,6 +363,11 @@ export default function AdminUserScreen() {
         )}
         {user.trips.map((t, i) => (
           <ListRow key={t.id} last={i === user.trips.length - 1}>
+            {t.cover_url ? (
+              <Image source={{ uri: t.cover_url }} style={{ width: 64, height: 44, borderRadius: Spacing.one + 2, backgroundColor: theme.backgroundSelected }} />
+            ) : (
+              <View style={{ width: 64, height: 44, borderRadius: Spacing.one + 2, backgroundColor: theme.backgroundSelected }} />
+            )}
             <View style={{ flex: 1, gap: Spacing.half }}>
               <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center', flexWrap: 'wrap' }}>
                 {t.visibility === 'private' ? (

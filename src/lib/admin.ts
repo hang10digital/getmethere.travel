@@ -41,6 +41,21 @@ export type AdminUser = {
   total: number;
 };
 
+export type AdminUserRow = AdminUser & { follower_count: number; is_sample: boolean };
+
+export type UserQuery = {
+  search: string;
+  plans: PlanId[];
+  statuses: ('active' | 'suspended')[];
+  kinds: ('admin' | 'real' | 'sample')[];
+  joinedDays: number;
+  seen: 'any' | 'day' | 'week' | 'month' | 'stale' | 'never';
+  trips: 'any' | 'yes' | 'no';
+  city: string;
+  sortKey: 'name' | 'email' | 'plan' | 'trips' | 'followers' | 'city' | 'joined' | 'seen';
+  sortDir: 'asc' | 'desc';
+};
+
 export type AdminTrip = {
   id: string;
   title: string;
@@ -76,6 +91,29 @@ export type AdminUserDetail = Omit<AdminUser, 'trip_count' | 'total'> & {
   log: { action: string; detail: string | null; created_at: string }[];
 };
 
+export type AdminUserExtras = {
+  username: string | null;
+  profile_visibility: string | null;
+  home_airport: string | null;
+  plan_renews_at: string | null;
+  paid_since: string | null;
+  plan_history: { old_plan: PlanId; new_plan: PlanId; changed_at: string }[];
+  active_days_30: number;
+  active_days_total: number;
+  first_active: string | null;
+  last_active: string | null;
+  activity: { day: string; value: number }[];
+  tickets: { id: string; number: number; subject: string; status: string; last_message_at: string }[];
+  clicks_total: number;
+  clicks: { brand: string; n: number; last_at: string }[];
+  saves: number;
+  votes_up: number;
+  votes_down: number;
+  lists: number;
+  friends: number;
+  notes: { id: number; body: string; created_at: string; admin_name: string | null }[];
+};
+
 export type AdminEvent = {
   at: string;
   kind: string;
@@ -104,7 +142,25 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
 export const loadStats = () => rpc<AdminStats>('admin_stats');
 export const listUsers = (search: string, filter: UserFilter, offset = 0, limit = 50) =>
   rpc<AdminUser[]>('admin_list_users', { search, filter, lim: limit, off: offset });
+export const listUsersTable = (q: UserQuery, offset = 0, limit = 50) =>
+  rpc<AdminUserRow[]>('admin_users_table', {
+    search: q.search,
+    plans: q.plans,
+    statuses: q.statuses,
+    kinds: q.kinds,
+    joined_days: q.joinedDays,
+    seen: q.seen,
+    trips_filter: q.trips,
+    city: q.city,
+    sort_key: q.sortKey,
+    sort_dir: q.sortDir,
+    lim: limit,
+    off: offset,
+  });
 export const userDetail = (id: string) => rpc<AdminUserDetail | null>('admin_user_detail', { target: id });
+export const userExtras = (id: string) => rpc<AdminUserExtras | null>('admin_user_extras', { target: id });
+export const addUserNote = (id: string, note: string) => rpc<void>('admin_add_note', { target: id, note });
+export const deleteUserNote = (noteId: number) => rpc<void>('admin_delete_note', { note_id: noteId });
 export const setPlan = (id: string, plan: PlanId) => rpc<void>('admin_set_plan', { target: id, new_plan: plan });
 export const setSuspended = (id: string, suspend: boolean, reason = '') =>
   rpc<void>('admin_set_suspended', { target: id, suspend, reason });
@@ -216,3 +272,13 @@ export const loadDashboard = (r: DashboardRange, includeSamples: boolean) =>
       ? new Error('The business dashboard needs business-dashboard.sql. Run it in the Supabase SQL Editor.')
       : e;
   });
+
+/** "3 days", "5 months", "1 yr 2 mo": how long ago an account was made. */
+export function accountAge(iso: string): string {
+  const days = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
+  if (days < 1) return 'Today';
+  if (days < 60) return `${days} ${days === 1 ? 'day' : 'days'}`;
+  const months = Math.floor(days / 30.4);
+  if (months < 24) return `${months} months`;
+  return `${Math.floor(months / 12)} yr ${months % 12} mo`;
+}
