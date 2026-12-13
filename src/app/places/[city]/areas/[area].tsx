@@ -12,6 +12,7 @@ import { CardGrid, cityHref, placeHeart, placeHref, PlaceCard } from '@/componen
 import { StaysMap, type MapPin } from '@/components/stays-map';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
+import { SaveToTripLink } from '@/components/trip-save';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useAreaPlaces, useCityAreas } from '@/lib/areas';
@@ -115,6 +116,7 @@ export default function AreaScreen() {
         ) : null}
         <AreaTags tags={area.tags} max={8} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three }}>
+          <SaveToTripLink thing={areaHeart(area, city.name)} />
           <AdminEditButton label="Edit area" onPress={() => setEditing(true)} />
         </View>
       </View>

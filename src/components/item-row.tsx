@@ -23,6 +23,7 @@ import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon } from './item-icon';
 import { LineIcon } from './line-icon';
+import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage, itemPlaceHref } from './place-card';
 
 import { WhoFaces } from './who-faces';
@@ -70,8 +71,11 @@ export function ItemRow({
   cost,
   comments = 0,
   onComment,
+  onSchedule,
 }: {
   item: ItineraryItem;
+  /** Opens the day picker to move an undated idea onto the itinerary (planners only). */
+  onSchedule?: () => void;
   /** Trip chat messages about this plan, and opening the chat about it (people on the trip only). */
   comments?: number;
   onComment?: () => void;
@@ -177,6 +181,7 @@ export function ItemRow({
           {open ? '▴' : '▾'}
         </ThemedText>
       </Pressable>
+      {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} /> : null}
 
       {open && (
         <View style={[styles.details, { borderColor: theme.backgroundSelected }]}>

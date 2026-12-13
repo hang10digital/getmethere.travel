@@ -10,6 +10,7 @@ import { CardStats } from '@/components/card-stats';
 import { ListCard, listHeart, placeAsItem, useCityLists } from '@/components/list-ui';
 import { PlacePhoto, placeHeart } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
+import { SaveToTripLink } from '@/components/trip-save';
 import { StaysMap, type MapPin } from '@/components/stays-map';
 import { ThemedText } from '@/components/themed-text';
 import { Button, CharCount, Chip, ErrorText, Field, Grid, Row, Screen } from '@/components/ui';
@@ -267,7 +268,10 @@ function ListView({ list, city, cityName, mine, onEdit }: { list: TravelList; ci
               🔒 Only you can see it
             </ThemedText>
           ) : (
-            <HeartButton thing={listHeart(list, cityName)} look="text" withLabel />
+            <>
+              <HeartButton thing={listHeart(list, cityName)} look="text" withLabel />
+              <SaveToTripLink thing={listHeart(list, cityName)} />
+            </>
           )}
           {mine ? (
             <Pressable onPress={onEdit} accessibilityRole="button" hitSlop={6} style={[styles.pill, { borderColor: theme.backgroundSelected }]}>

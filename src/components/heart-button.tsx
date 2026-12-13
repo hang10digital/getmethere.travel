@@ -10,6 +10,7 @@ import { selectCurrentUser, selectHearted, selectThingStats, useStore } from '@/
 
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
+import { offerTripSave } from './trip-save';
 
 /** Loads (once) and returns a place's or lounge's hearts, trips and ratings totals. */
 export function useThingStats(kind: Heartable['kind'], key: string) {
@@ -52,7 +53,12 @@ export function HeartButton({
     e.stopPropagation?.();
     if (!user) return router.push('/sign-in');
     setError(null);
-    toggleHeart(thing).catch((err: Error) => setError(err.message));
+    const saving = !hearted;
+    toggleHeart(thing).then(
+      // Saved for later: offer to put it in a trip too (places as ideas; guides, areas, cities, days kept with it).
+      () => saving && offerTripSave(thing),
+      (err: Error) => setError(err.message),
+    );
   };
 
   const label = hearted ? `Remove ${thing.name} from Saved` : `Save ${thing.name} to My travel`;
