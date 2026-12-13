@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
+import { QuietLinks } from '@/components/brand-ui';
 import { DealCard, SampleNote } from '@/components/deal-card';
+import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
 import { ExploreTabs, FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
@@ -74,6 +76,16 @@ export default function HotelsScreen() {
           <MultiSelect label="Status" values={mine ? ['mine'] : []} options={[{ value: 'mine', label: 'Where I have status' }]} onChange={(v) => setMine(v.length > 0)} />
         )}
       </FilterBar>
+      <QuietLinks
+        links={[
+          ...brand
+            .map((id) => brandOfProgram(id))
+            .filter((b): b is NonNullable<typeof b> => !!b)
+            .map((b) => ({ href: hotelBrandHref(b.id), label: `About ${b.name}` })),
+          { href: '/hotel-brands', label: 'All hotel brands' },
+          { href: '/rewards', label: 'Rewards programs' },
+        ]}
+      />
 
       <SampleNote>Tap See prices for live rates and availability.</SampleNote>
       {results.length === 0 && <ThemedText themeColor="textSecondary">No hotels match. Try fewer filters.</ThemedText>}

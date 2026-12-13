@@ -206,11 +206,33 @@ export function usePlacePhoto(place: string): AutoPhoto | null {
 
 // ---------- One photo per item across a whole trip ----------
 
-/** The same picture at any size or crop: Unsplash query strings and Wikimedia "900px-" thumbs drop away. */
+/**
+ * The same picture at any size, crop or host: Unsplash query strings drop away, and a Wikimedia file is
+ * known by its name alone, whether it comes as the original (upload.wikimedia.org/…/File.jpg), a thumb on
+ * either host ("/thumb/…/File.jpg/900px-File.jpg", "lossy-page1-…", SVGs as ".svg.png"), or a
+ * Special:FilePath link, with spaces or underscores and any %-encoding.
+ */
 export function photoKey(url: string): string {
   const path = url.split(/[?#]/)[0];
-  const file = path.split('/').pop() ?? path;
-  return /(upload|thumb)\.wikimedia\.org/.test(path) ? file.replace(/^\d+px-/, '') : path;
+  if (!/wiki(media|pedia)\.org/.test(path)) return path;
+  let file = path.split('/').pop() ?? path;
+  try {
+    file = decodeURIComponent(file);
+  } catch {
+    // Keep it as it is.
+  }
+  file = file
+    .replace(/^(lossy-|lossless-)?(page\d+-)?(qlow-)?\d+px-/, '')
+    .replace(/^File:/i, '')
+    .replace(/(\.svg|\.tiff?|\.pdf)\.(png|jpg)$/i, '$1')
+    .replace(/ /g, '_');
+  return `wikimedia:${file.toLowerCase()}`;
+}
+
+/** Photos with no picture twice (see photoKey), first one kept: a gallery never repeats its hero. */
+export function uniquePhotos<T extends { url: string }>(photos: T[]): T[] {
+  const seen = new Set<string>();
+  return photos.filter((p) => !seen.has(photoKey(p.url)) && !!seen.add(photoKey(p.url)));
 }
 
 function cached(key: string, find: () => Promise<AutoPhoto | null>): Promise<AutoPhoto | null> {

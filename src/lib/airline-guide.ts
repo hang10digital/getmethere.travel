@@ -1,0 +1,134 @@
+/**
+ * Airline pages: what we know about an airline, from bundled data only (no paid calls per view).
+ * Guide airlines (airline-guide-data.ts) get a summary, hubs and loyalty program; any other airline in
+ * AIRLINE_NAMES still gets a simple page.
+ */
+import { AIRLINE_GUIDE } from './airline-guide-data';
+import { AIRLINE_NAMES } from './airport-guide-data';
+import { hasAirportPage } from './airport-guide';
+import { LOUNGES, type Lounge } from './lounges';
+import { ALLIANCE_NAMES, PROGRAMS, type Alliance, type Program } from './wallet';
+
+export type AirlineInfo = {
+  code: string;
+  name: string;
+  alliance?: Alliance;
+  country?: string;
+  /** Hub airports, biggest first, as IATA codes. */
+  hubs: string[];
+  /** Loyalty program's name ("MileagePlus"). */
+  loyalty?: string;
+  /** The wallet program, when people can add it to their wallet. */
+  program?: Program;
+  summary?: string;
+  inGuide: boolean;
+};
+
+type Row = Omit<AirlineInfo, 'name' | 'program' | 'inGuide'>;
+
+let rows: Map<string, Row> | null = null;
+function guideRows(): Map<string, Row> {
+  if (rows) return rows;
+  rows = new Map();
+  for (const line of AIRLINE_GUIDE.split('\n')) {
+    const [code, alliance, country, hubs, loyalty, summary] = line.split('|').map((s) => s.trim());
+    if (!code) continue;
+    rows.set(code, {
+      code,
+      alliance: (alliance || undefined) as Alliance | undefined,
+      country: country || undefined,
+      hubs: hubs ? hubs.split(/\s+/) : [],
+      loyalty: loyalty || undefined,
+      summary: summary || undefined,
+    });
+  }
+  return rows;
+}
+
+/** Guide airlines in list order. */
+export const airlineGuideCodes = (): string[] => [...guideRows().keys()];
+
+const memo = new Map<string, AirlineInfo | null>();
+
+/** Everything we know about an airline by its two-letter IATA code, or null when we don't know it. */
+export function airlineInfo(raw: string | undefined | null): AirlineInfo | null {
+  const code = (raw ?? '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{2}$/.test(code)) return null;
+  if (memo.has(code)) return memo.get(code)!;
+  const g = guideRows().get(code);
+  const name = AIRLINE_NAMES[code];
+  if (!g && !name) {
+    memo.set(code, null);
+    return null;
+  }
+  const info: AirlineInfo = {
+    code,
+    name: name ?? code,
+    hubs: [],
+    ...g,
+    program: PROGRAMS.find((p) => p.kind === 'airline' && p.airline === code) ?? (code === 'KL' ? PROGRAMS.find((p) => p.id === 'flying-blue') : undefined),
+    inGuide: !!g,
+  };
+  memo.set(code, info);
+  return info;
+}
+
+export const airlineHref = (code: string) => `/airlines/${code.toUpperCase()}` as const;
+
+/** True when we can show a page for this airline code. */
+export const hasAirlinePage = (code: string | undefined | null) => !!airlineInfo(code);
+
+export const allianceLabel = (a?: Alliance) => (a ? ALLIANCE_NAMES[a] : 'No alliance');
+
+/** Hubs that have an airport page. */
+export const hubsWithPages = (a: AirlineInfo): string[] => a.hubs.filter((c) => hasAirportPage(c));
+
+/**
+ * The airline's own lounges in our guide: names that start with the airline's name, plus the club
+ * names that don't ("Admirals Club" is American's). ANA's lounges only count in Japan, since "ANA" is
+ * also Portugal's airport operator.
+ */
+const LOUNGE_NAMES: Record<string, string[]> = {
+  AA: ['admirals club', 'flagship'],
+  UA: ['united club', 'united polaris'],
+  DL: ['delta '],
+  AS: ['alaska lounge'],
+  JL: ['jal '],
+  NH: ['ana '],
+  QF: ['qantas'],
+  CX: ['cathay'],
+  TP: ['tap '],
+  VS: ['virgin atlantic', 'virgin clubhouse'],
+};
+
+export function airlineLounges(a: AirlineInfo): Lounge[] {
+  const starts = [...(LOUNGE_NAMES[a.code] ?? []), `${a.name.toLowerCase()} `];
+  return LOUNGES.filter((l) => {
+    const n = `${l.name.toLowerCase()} `;
+    if (!starts.some((s) => n.startsWith(s))) return false;
+    return a.code !== 'NH' || l.airport === 'HND' || l.airport === 'NRT';
+  });
+}
+
+/** The airline whose lounge this is, if we know it. */
+export function loungeAirline(l: Lounge): AirlineInfo | null {
+  for (const code of airlineGuideCodes()) {
+    const a = airlineInfo(code)!;
+    if (airlineLounges(a).some((x) => x.id === l.id)) return a;
+  }
+  return null;
+}
+
+/** Lounges where the alliance's top status gets you in, not counting the airline's own. */
+export function allianceLounges(a: AirlineInfo): Lounge[] {
+  if (!a.alliance) return [];
+  const own = new Set(airlineLounges(a).map((l) => l.id));
+  return LOUNGES.filter((l) => l.status?.alliance === a.alliance && !own.has(l.id));
+}
+
+/** Airlines in the guide, for the index: by alliance, then the rest. */
+export function airlinesByAlliance(): { alliance?: Alliance; airlines: AirlineInfo[] }[] {
+  const all = airlineGuideCodes().map((c) => airlineInfo(c)!);
+  const groups: (Alliance | undefined)[] = ['star', 'oneworld', 'skyteam', undefined];
+  return groups.map((alliance) => ({ alliance, airlines: all.filter((a) => a.alliance === alliance) }));
+}

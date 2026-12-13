@@ -158,31 +158,6 @@ export function wikimediaUrl(url: string | undefined) {
   return url.replace(/^https:\/\/thumb\.wikimedia\.org\//, 'https://upload.wikimedia.org/').replace(/[?#].*$/, '');
 }
 
-/**
- * Which picture a URL shows, so the same photo at another size or host counts once: a Wikimedia file by
- * its file name (".../thumb/a/ab/Zoo.jpg/1280px-Zoo.jpg", ".../a/ab/Zoo.jpg" and thumb.wikimedia.org are
- * all "zoo.jpg"), anything else by its address without tracking params.
- */
-export function photoIdentity(url: string): string {
-  const u = wikimediaUrl(url.trim());
-  const commons = u.match(/^https:\/\/upload\.wikimedia\.org\/[^/]+\/[^/]+\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/i);
-  if (commons) {
-    let file = commons[1];
-    try {
-      file = decodeURIComponent(file);
-    } catch {}
-    return `wm:${file.replace(/ /g, '_').toLowerCase()}`;
-  }
-  try {
-    const parsed = new URL(u.replace(/^http:/, 'https:'));
-    for (const k of [...parsed.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$)/i.test(k)) parsed.searchParams.delete(k);
-    parsed.hash = '';
-    return parsed.toString();
-  } catch {
-    return u;
-  }
-}
-
 type Hit = { title: string; src: string; at?: LatLng; link: string; credit: string };
 
 const BAD_IMAGE = /map|flag|logo|locator|coat_of_arms|seal|icon|diagram|plan\b|signature/i;

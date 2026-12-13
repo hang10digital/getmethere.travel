@@ -1,17 +1,39 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { LIMITS } from '@/lib/limits';
+import { searchCatalog, type CatalogPlace } from '@/lib/api';
+import { slug } from '@/lib/discover';
+import { searchPlaces } from '@/lib/geo';
 import { hasGoogle, newSessionToken, pickedPlace, suggestPlaces, type Suggestion } from '@/lib/google-places';
+import { LIMITS } from '@/lib/limits';
 
+import { CardStats } from './card-stats';
 import { ThemedText } from './themed-text';
 import { Field } from './ui';
 
+export type PickedPlace = {
+  name: string;
+  /** Google's id, when the place has one. */
+  googlePlaceId: string;
+  /** The town (Google's, or the catalog place's Where). */
+  town?: string;
+  everyday?: boolean;
+};
+
+/** Our own places already cover what's typed when this many names contain it: Google isn't asked. */
+const ENOUGH_OF_OURS = 3;
+
 /**
- * The Name box for a hotel or activity. With a Google key it suggests real places as you type; picking one
- * fills in the name and town and links the item to that place's page. Without a key it's a plain box.
+ * A place box that suggests as you type: our own places first (with their votes, saves and trips), then
+ * Google's for anything we don't have yet. Google is only asked when our catalog has fewer than 3 good
+ * matches; otherwise a "More from Google" row asks on tap. Picking a Google place links the plan to it,
+ * and saving the plan adds it to our catalog (remember_place), so the next person finds it here.
+ *
+ * - `mode="place"` (default): the Name of a stay or activity. `onPick` fills the name, town and Google id.
+ * - `mode="route"`: a drive's or train's From or To. Towns from our gazetteer come first, then places;
+ *   a pick fills the box with "Place, Town" (or the town alone).
  */
 export function PlaceNameField({
   value,
@@ -19,81 +41,207 @@ export function PlaceNameField({
   onPick,
   placeholder,
   label = 'Name',
+  mode = 'place',
+  category,
+  near,
 }: {
   label?: string;
   value: string;
   /** Typed by hand: the item is no longer tied to a Google place. */
   onChange: (v: string) => void;
-  onPick: (p: { name: string; googlePlaceId: string; town?: string; everyday?: boolean }) => void;
+  onPick?: (p: PickedPlace) => void;
   placeholder: string;
+  mode?: 'place' | 'route';
+  /** Only places of this kind from our catalog. */
+  category?: 'stay' | 'activity';
+  /** The plan's town (its Where), so places there come first. */
+  near?: string;
 }) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
-  const [hints, setHints] = useState<Suggestion[]>([]);
+  const [ours, setOurs] = useState<CatalogPlace[]>([]);
+  const [google, setGoogle] = useState<Suggestion[]>([]);
+  const [askGoogle, setAskGoogle] = useState(false);
+  const [moreFromGoogle, setMoreFromGoogle] = useState(false);
+  // Set right after a pick, so the filled-in text doesn't open the list again.
+  const [picked, setPicked] = useState<string | null>(null);
   const session = useRef<string | null>(null);
 
-  const searching = hasGoogle && focused && value.trim().length >= 3;
+  const typed = value.trim();
+  const searching = focused && typed.length >= 3 && picked !== value;
+  const towns = useMemo(
+    () => (mode === 'route' && searching ? searchPlaces(typed, { limit: 4 }).filter((p) => p.kind !== 'airport' && p.label.toLowerCase() !== typed.toLowerCase()) : []),
+    [mode, searching, typed],
+  );
+
   useEffect(() => {
     if (!searching) return;
     let live = true;
     const t = setTimeout(async () => {
+      const mine = await searchCatalog(typed, { category, near, limit: mode === 'route' ? 4 : 6 });
+      if (!live) return;
+      setOurs(mine);
+      const q = slug(typed);
+      const strong = mine.filter((p) => slug(p.name).includes(q)).length + towns.length;
+      if (!hasGoogle) return setGoogle([]);
+      if (strong >= ENOUGH_OF_OURS && !askGoogle) {
+        setGoogle([]);
+        setMoreFromGoogle(true);
+        return;
+      }
+      setMoreFromGoogle(false);
       session.current ??= newSessionToken();
-      const found = await suggestPlaces(value, session.current);
-      if (live) setHints(found);
+      const found = await suggestPlaces(typed, session.current);
+      if (!live) return;
+      // A Google place we already have shows once, as ours.
+      const known = new Set(mine.map((p) => p.googlePlaceId).filter(Boolean));
+      const names = new Set(mine.map((p) => slug(p.name)));
+      setGoogle(found.filter((g) => !known.has(g.placeId) && !names.has(slug(g.name))));
     }, 250);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [value, searching]);
+  }, [typed, searching, category, near, mode, towns.length, askGoogle]);
 
-  const pick = async (s: Suggestion) => {
-    setHints([]);
+  const close = (text: string) => {
+    setPicked(text);
     setFocused(false);
+    setOurs([]);
+    setGoogle([]);
+    setAskGoogle(false);
+    setMoreFromGoogle(false);
+  };
+
+  const routeText = (name: string, town?: string) =>
+    clipText(town && !name.toLowerCase().includes(town.toLowerCase()) ? `${name}, ${town}` : name);
+
+  const pickOurs = (p: CatalogPlace) => {
+    const town = p.location ?? undefined;
+    if (mode === 'route') {
+      const text = routeText(p.name, town?.split(',')[0]);
+      close(text);
+      onChange(text);
+      return;
+    }
+    close(p.name);
+    onPick?.({ name: p.name, googlePlaceId: p.googlePlaceId ?? '', town });
+  };
+
+  const pickGoogle = async (s: Suggestion) => {
     const token = session.current ?? newSessionToken();
     session.current = null; // The pick ends this billing session.
-    onPick({ name: s.name, googlePlaceId: s.placeId, everyday: s.everyday });
+    if (mode === 'route') {
+      close(s.name);
+      onChange(clipText(s.name));
+      const { town } = await pickedPlace(s.placeId, token);
+      if (town) {
+        const text = routeText(s.name, town);
+        setPicked(text);
+        onChange(text);
+      }
+      return;
+    }
+    close(s.name);
+    onPick?.({ name: s.name, googlePlaceId: s.placeId, everyday: s.everyday });
     const { town } = await pickedPlace(s.placeId, token);
-    if (town) onPick({ name: s.name, googlePlaceId: s.placeId, town, everyday: s.everyday });
+    if (town) onPick?.({ name: s.name, googlePlaceId: s.placeId, town, everyday: s.everyday });
   };
+
+  const show = searching && (towns.length > 0 || ours.length > 0 || google.length > 0 || moreFromGoogle);
+  const line = { backgroundColor: theme.backgroundSelected };
 
   return (
     <View style={styles.wrap}>
       <Field
         label={label}
         value={value}
-        onChangeText={onChange}
+        onChangeText={(v) => {
+          setPicked(null);
+          setAskGoogle(false);
+          onChange(v);
+        }}
         placeholder={placeholder}
-        maxLength={LIMITS.itemTitle}
+        maxLength={mode === 'route' ? LIMITS.itemPlace : LIMITS.itemTitle}
         onFocus={() => setFocused(true)}
         // Let a tap on a suggestion land before the list goes away.
         onBlur={() => setTimeout(() => setFocused(false), 200)}
       />
-      {searching && hints.length > 0 && (
+      {show && (
         <View style={[styles.list, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-          {hints.map((h) => (
+          {towns.map((t) => (
             <Pressable
-              key={h.placeId}
-              onPress={() => void pick(h)}
+              key={`town:${t.key}`}
+              onPress={() => {
+                close(t.label);
+                onChange(clipText(t.label));
+              }}
+              style={({ pressed }) => [styles.option, pressed ? { backgroundColor: theme.backgroundElement } : null]}>
+              <ThemedText type="small">{t.label}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.detail}>
+                {t.detail}
+              </ThemedText>
+            </Pressable>
+          ))}
+          {ours.map((p) => (
+            <Pressable
+              key={`ours:${p.placeKey}`}
+              onPress={() => pickOurs(p)}
+              accessibilityLabel={`${p.name}${p.location ? `, ${p.location}` : ''}`}
+              style={({ pressed }) => [styles.option, pressed ? { backgroundColor: theme.backgroundElement } : null]}>
+              <ThemedText type="small">{p.name}</ThemedText>
+              <View style={styles.oursLine}>
+                {p.location ? (
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.detail, { flexShrink: 1 }]}>
+                    {p.location}
+                  </ThemedText>
+                ) : null}
+                <CardStats stats={{ ups: p.ups, downs: p.downs, hearts: p.saves, trips: p.trips }} />
+              </View>
+            </Pressable>
+          ))}
+          {google.length > 0 && (towns.length > 0 || ours.length > 0) ? <View style={[styles.rule, line]} /> : null}
+          {google.map((h) => (
+            <Pressable
+              key={`google:${h.placeId}`}
+              onPress={() => void pickGoogle(h)}
               style={({ pressed }) => [styles.option, pressed ? { backgroundColor: theme.backgroundElement } : null]}>
               <ThemedText type="small">{h.name}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12 }}>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.detail}>
                 {h.detail}
               </ThemedText>
             </Pressable>
           ))}
-          <ThemedText type="small" themeColor="textSecondary" style={styles.google}>
-            Suggestions from Google
-          </ThemedText>
+          {moreFromGoogle && google.length === 0 ? (
+            <Pressable
+              onPress={() => setAskGoogle(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.option, pressed ? { backgroundColor: theme.backgroundElement } : null]}>
+              <ThemedText type="small" style={{ color: Accent }}>
+                Not here? Search Google
+              </ThemedText>
+            </Pressable>
+          ) : null}
+          {google.length > 0 ? (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.google}>
+              Suggestions from Google
+            </ThemedText>
+          ) : null}
         </View>
       )}
     </View>
   );
 }
 
+const clipText = (s: string) => s.slice(0, LIMITS.itemPlace);
+
 const styles = StyleSheet.create({
-  wrap: { flex: 1, minWidth: 200, zIndex: 10 },
-  list: { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.one, zIndex: 20 },
+  wrap: { flex: 1, minWidth: 200, alignSelf: 'flex-start' },
+  // In the flow (not floating), so the end of a pop-up form never cuts it off.
+  list: { marginTop: 4, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.one },
   option: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, gap: 1 },
+  oursLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  detail: { fontSize: 12 },
+  rule: { height: 1, marginVertical: Spacing.one, marginHorizontal: Spacing.three },
   google: { fontSize: 10, textAlign: 'right', paddingHorizontal: Spacing.three, paddingTop: 2 },
 });

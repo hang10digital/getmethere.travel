@@ -202,7 +202,7 @@ export default function HomeScreen() {
       {dreamTrips.length > 0 && (
         <Shelf title="To your dream destinations" note={dreams.join(' · ')}>
           {dreamTrips.map(({ trip, dream }) => (
-            <TripCard key={trip.id} trip={trip} note={`${dream} · ${facts.get(trip.id)?.days ?? '?'} days`} />
+            <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={dream} />
           ))}
         </Shelf>
       )}
@@ -210,7 +210,7 @@ export default function HomeScreen() {
       {fromHome && homeTrips.length > 0 && (
         <Shelf title={fromHome.title}>
           {homeTrips.map((trip) => (
-            <TripCard key={trip.id} trip={trip} note={tripNote(facts.get(trip.id))} />
+            <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={tripNote(facts.get(trip.id))} />
           ))}
         </Shelf>
       )}
@@ -218,7 +218,7 @@ export default function HomeScreen() {
       {mayLike.length > 0 && (
         <Shelf title="Trips you may like" more={{ href: '/', label: 'Discover' }}>
           {mayLike.map(({ trip, why }) => (
-            <TripCard key={trip.id} trip={trip} note={[why, facts.get(trip.id)?.days ? `${facts.get(trip.id)!.days} days` : ''].filter(Boolean).join(' · ')} />
+            <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={why} />
           ))}
         </Shelf>
       )}
@@ -310,7 +310,7 @@ function PeopleRow({ title, note, children }: { title: string; note?: string; ch
 
 const listOf = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
-const tripNote = (f?: TripFacts) => [f?.places[0], f?.days ? `${f.days} days` : ''].filter(Boolean).join(' · ');
+const tripNote = (f?: TripFacts) => f?.places[0] ?? '';
 
 /** "Today · Day 3 of 8", "Tomorrow", "In 23 days", or a prompt to add dates. */
 function countdown(trip: Trip, today: string): { big: string; small: string } {

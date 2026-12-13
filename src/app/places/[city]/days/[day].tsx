@@ -1,11 +1,13 @@
 import { Link, useLocalSearchParams } from 'expo-router';
+import { HeroFacts } from '@/components/hero-facts';
 import { useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { CityMissing, DayPreview, daysHref, StopThumb, useCity } from '@/components/city-ui';
+import { CityMissing, dayHeart, DayPreview, daysHref, StopThumb, useCity } from '@/components/city-ui';
 import { DayMap, type DayPin } from '@/components/day-map';
 import { cityHref } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
+import { SaveToTripLink } from '@/components/trip-save';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -83,12 +85,10 @@ export default function SampleDayScreen() {
         </View>
         <View style={styles.shade} pointerEvents="none" />
         <View style={styles.heroText} pointerEvents="none">
-          <ThemedText style={styles.kicker}>
-            {[formatDay(day.day), `${stops.length} stops`, dayPace(stops.length)].join(' · ')}
-          </ThemedText>
           <ThemedText style={styles.heroTitle}>{day.title}</ThemedText>
         </View>
       </View>
+      <HeroFacts kicker={[formatDay(day.day), `${stops.length} stops`, dayPace(stops.length)].join(' · ')} save={dayHeart(day)} />
 
       <View style={styles.bar}>
         <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
@@ -100,16 +100,20 @@ export default function SampleDayScreen() {
           </Link>{' '}
           by {who}
         </ThemedText>
-        <SaveToTrip
-          label="+ Add this day to a trip"
-          places={day.items.map((i) => ({
-            title: i.title,
-            category: i.category,
-            subtype: i.subtype,
-            location: i.details.location ?? city.name,
-            photoUrl: i.details.photoUrl,
-          }))}
-        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four }}>
+          <SaveToTripLink thing={dayHeart(day)} />
+          <SaveToTrip
+            quiet
+            label="Add its stops as ideas"
+            places={day.items.map((i) => ({
+              title: i.title,
+              category: i.category,
+              subtype: i.subtype,
+              location: i.details.location ?? city.name,
+              photoUrl: i.details.photoUrl,
+            }))}
+          />
+        </View>
       </View>
 
       {wide ? (

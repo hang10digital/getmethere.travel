@@ -16,8 +16,10 @@ import {
   type ListItem,
   type TravelList,
 } from '@/lib/lists';
+import type { Heartable } from '@/lib/hearts';
 import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 
+import { CardStats } from './card-stats';
 import { PlacePhoto, placeHeart } from './place-card';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -48,6 +50,16 @@ export function newListHref(cityKey: string, first?: ListItem) {
     },
   };
 }
+
+/** What a heart on a list keeps: its title, city and first photo. */
+export const listHeart = (list: TravelList, cityName?: string): Heartable => ({
+  kind: 'list',
+  key: list.id,
+  name: list.title,
+  location: cityName ?? titleCase(list.cityKey),
+  photoUrl: list.items.find((i) => i.photoUrl?.startsWith('https://'))?.photoUrl,
+});
+const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** A list as a card: a strip of its first photos, its title, whose it is and how many places. */
 export function ListCard({ list, showOwner = true }: { list: TravelList; showOwner?: boolean }) {
@@ -88,6 +100,11 @@ export function ListCard({ list, showOwner = true }: { list: TravelList; showOwn
               {list.items.map((i) => i.name).join(' · ')}
             </ThemedText>
           )}
+          {list.visibility === 'public' ? (
+            <View style={{ marginTop: Spacing.one }}>
+              <CardStats stats={undefined} save={listHeart(list)} />
+            </View>
+          ) : null}
         </View>
       </Pressable>
     </Link>

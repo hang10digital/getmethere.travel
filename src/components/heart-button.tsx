@@ -8,7 +8,9 @@ import { requestThingStats, toggleHeart } from '@/lib/api';
 import type { Heartable } from '@/lib/hearts';
 import { selectCurrentUser, selectHearted, selectThingStats, useStore } from '@/lib/store';
 
+import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
+import { offerTripSave } from './trip-save';
 
 /** Loads (once) and returns a place's or lounge's hearts, trips and ratings totals. */
 export function useThingStats(kind: Heartable['kind'], key: string) {
@@ -17,17 +19,34 @@ export function useThingStats(kind: Heartable['kind'], key: string) {
 }
 
 /**
- * The quiet heart, like the one on trips: tap to keep a place, hotel or lounge in My travel → Liked.
- * - `photo`: a small white heart in a soft dark circle, for the corner of a photo card.
- * - `text`: "♡ 12" in a line of text, for a page's header.
- * Sits happily inside a card link: tapping the heart doesn't open the card.
+ * Save: a quiet bookmark that keeps a place, hotel, lounge, city, neighbourhood, list or day in My travel
+ * → Saved. (It was a heart; votes now say whether something is good, so this one only means "keep it".
+ * The data is still the hearts table, so the code keeps the name.)
+ * - `photo`: a small white bookmark in a soft dark circle, for the corner of a photo card.
+ * - `text`: a bookmark and its count in a line of text, for a page's header.
+ * - `stat`: a small bookmark and its count (0 too) in a card's icon row under the photo (CardStats `save`).
+ * Sits happily inside a card link: tapping it doesn't open the card.
  */
-export function HeartButton({ thing, look = 'photo', showCount = look === 'text', light }: { thing: Heartable; look?: 'photo' | 'text'; showCount?: boolean; light?: boolean }) {
+export function HeartButton({
+  thing,
+  look = 'photo',
+  showCount = look === 'text',
+  light,
+  withLabel,
+}: {
+  thing: Heartable;
+  look?: 'photo' | 'text' | 'stat';
+  showCount?: boolean;
+  light?: boolean;
+  /** Text look: "Save" / "Saved" beside the bookmark. */
+  withLabel?: boolean;
+}) {
   const theme = useTheme();
   const user = useStore(selectCurrentUser);
   const hearted = useStore(selectHearted(thing.kind, thing.key), `${thing.kind}:${thing.key}`);
   const stats = useThingStats(thing.kind, thing.key);
   const [error, setError] = useState<string | null>(null);
+  const [hover, setHover] = useState(false);
 
   const press = (e: GestureResponderEvent) => {
     // Inside a card link on the web: don't follow the link.
@@ -35,11 +54,42 @@ export function HeartButton({ thing, look = 'photo', showCount = look === 'text'
     e.stopPropagation?.();
     if (!user) return router.push('/sign-in');
     setError(null);
-    toggleHeart(thing).catch((err: Error) => setError(err.message));
+    const saving = !hearted;
+    toggleHeart(thing).then(
+      // Saved for later: offer to put it in a trip too (places as ideas; guides, areas, cities, days kept with it).
+      () => saving && offerTripSave(thing),
+      (err: Error) => setError(err.message),
+    );
   };
 
-  const label = hearted ? `Remove ${thing.name} from My travel` : `Heart ${thing.name} to keep it in My travel`;
+  const label = hearted ? `Remove ${thing.name} from Saved` : `Save ${thing.name} to My travel`;
   const count = showCount && stats?.hearts ? ` ${stats.hearts}` : '';
+
+  if (look === 'stat') {
+    const color = hearted ? Accent : theme.textSecondary;
+    const hint = error ?? (hearted ? 'Saved · tap to remove' : `Save · saved by ${stats?.hearts ?? 0} ${stats?.hearts === 1 ? 'traveller' : 'travellers'}`);
+    return (
+      <Pressable
+        onPress={press}
+        onHoverIn={() => setHover(true)}
+        onHoverOut={() => setHover(false)}
+        hitSlop={8}
+        style={({ pressed }) => [styles.stat, (hover || error) && { zIndex: 20 }, pressed && { opacity: 0.6 }]}
+        accessibilityRole="button"
+        accessibilityState={{ selected: hearted }}
+        accessibilityLabel={error ?? label}>
+        <LineIcon name="bookmark" color={color} fill={hearted ? color : undefined} size={14} />
+        <ThemedText type="small" style={[styles.statCount, { color }]}>
+          {stats?.hearts ?? 0}
+        </ThemedText>
+        {error || hover ? (
+          <View style={[styles.statHint, !error && { width: 'max-content' as never }]} pointerEvents="none">
+            <ThemedText style={styles.photoErrorText}>{hint}</ThemedText>
+          </View>
+        ) : null}
+      </Pressable>
+    );
+  }
 
   if (look === 'text') {
     const color = hearted ? Accent : light ? '#ffffff' : theme.text;
@@ -52,10 +102,12 @@ export function HeartButton({ thing, look = 'photo', showCount = look === 'text'
           accessibilityRole="button"
           accessibilityState={{ selected: hearted }}
           accessibilityLabel={label}>
-          <ThemedText type="small" style={{ color, fontWeight: '600', fontSize: 16 }}>
-            {hearted ? '♥' : '♡'}
-            {count}
-          </ThemedText>
+          <LineIcon name="bookmark" color={color} fill={hearted ? color : undefined} size={18} />
+          {count || withLabel ? (
+            <ThemedText type="small" style={{ color, fontWeight: '600', fontSize: 15 }}>
+              {[withLabel ? (hearted ? 'Saved' : 'Save') : '', count.trim()].filter(Boolean).join(' · ')}
+            </ThemedText>
+          ) : null}
         </Pressable>
         {error ? (
           <ThemedText type="small" style={{ color: '#D93F3F' }}>
@@ -69,19 +121,26 @@ export function HeartButton({ thing, look = 'photo', showCount = look === 'text'
   return (
     <Pressable
       onPress={press}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
       hitSlop={6}
-      style={({ pressed }) => [styles.photo, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.photo, hover && { zIndex: 20 }, pressed && { opacity: 0.7 }]}
       accessibilityRole="button"
       accessibilityState={{ selected: hearted }}
       accessibilityLabel={error ?? label}>
-      <ThemedText style={[styles.photoHeart, { color: hearted ? '#FF5A6E' : '#ffffff' }]}>{hearted ? '♥' : '♡'}</ThemedText>
+      <LineIcon name="bookmark" color="#ffffff" fill={hearted ? '#ffffff' : undefined} size={17} />
       {count ? <ThemedText style={styles.photoCount}>{count.trim()}</ThemedText> : null}
+      {error || hover ? (
+        <View style={[styles.photoError, !error && { width: 'max-content' as never }]} pointerEvents="none">
+          <ThemedText style={styles.photoErrorText}>{error ?? (hearted ? 'Saved · tap to remove' : 'Save to My travel')}</ThemedText>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  text: { borderRadius: 8, paddingHorizontal: Spacing.one, paddingVertical: 2, alignSelf: 'flex-start' },
+  text: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingHorizontal: Spacing.one, paddingVertical: 2, alignSelf: 'flex-start' },
   photo: {
     position: 'absolute',
     top: Spacing.two,
@@ -96,6 +155,11 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
-  photoHeart: { fontSize: 18, lineHeight: 22, fontWeight: '700' },
+  // Saving failed: say why under the button (it clears on the next tap).
+  photoError: { position: 'absolute', top: 40, right: 0, width: 220, maxWidth: 220, backgroundColor: 'rgba(20,20,20,0.92)', borderRadius: 8, padding: 8 },
+  photoErrorText: { color: '#ffffff', fontSize: 12, lineHeight: 16 },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statCount: { fontSize: 13, fontWeight: '600' },
+  statHint: { position: 'absolute', bottom: '100%', marginBottom: 6, left: 0, width: 220, maxWidth: 220, backgroundColor: 'rgba(20,20,20,0.92)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 },
   photoCount: { color: '#ffffff', fontSize: 13, lineHeight: 18, fontWeight: '700' },
 });

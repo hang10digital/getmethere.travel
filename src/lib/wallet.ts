@@ -203,8 +203,8 @@ export const PROGRAMS: Program[] = [
     kind: 'airline',
     airline: 'AF',
     alliance: 'skyteam',
-    tiers: ['Silver', 'Gold', 'Platinum'],
-    levels: { Silver: 'SkyTeam Elite', Gold: 'SkyTeam Elite Plus', Platinum: 'SkyTeam Elite Plus' },
+    tiers: ['Silver', 'Gold', 'Platinum', 'Ultimate'],
+    levels: { Silver: 'SkyTeam Elite', Gold: 'SkyTeam Elite Plus', Platinum: 'SkyTeam Elite Plus', Ultimate: 'SkyTeam Elite Plus' },
   },
   {
     id: 'virgin-atlantic',
@@ -227,7 +227,7 @@ export const PROGRAMS: Program[] = [
     name: 'Hilton Honors',
     kind: 'hotel',
     brands: ['hilton', 'conrad', 'waldorf', 'doubletree', 'hampton', 'curio', 'canopy', 'tapestry', 'lxr', 'embassy suites'],
-    tiers: ['Silver', 'Gold', 'Diamond'],
+    tiers: ['Silver', 'Gold', 'Diamond', 'Diamond Reserve'],
   },
   {
     id: 'hyatt',
@@ -259,11 +259,11 @@ export const MEMBERSHIPS: Membership[] = [
   { id: 'clear', name: 'CLEAR Plus', perks: [] },
 ];
 
-/** Alliance members by IATA code, for "you're Star Alliance Gold on this TAP flight". */
+/** Alliance members by IATA code (checked December 2026: ITA joined Star in 2026, Hawaiian oneworld in 2026, SAS SkyTeam in 2024), for "you're Star Alliance Gold on this TAP flight". */
 export const ALLIANCE_OF: Record<string, Alliance> = {
-  ...Object.fromEntries('UA NH TP LH LX OS SN AC NZ SQ TK ET TG OZ CA BR SA LO A3 MS AV CM ZH'.split(' ').map((c) => [c, 'star'])),
-  ...Object.fromEntries('AA BA QF JL CX AS IB AY QR MH RJ UL AT FJ WY'.split(' ').map((c) => [c, 'oneworld'])),
-  ...Object.fromEntries('DL AF KL KE AM VS AZ CI MU SV UX RO KQ ME GA VN AR'.split(' ').map((c) => [c, 'skyteam'])),
+  ...Object.fromEntries('UA NH TP LH LX OS SN AC NZ SQ TK ET TG OZ CA BR SA LO A3 MS AV CM ZH AI AZ'.split(' ').map((c) => [c, 'star'])),
+  ...Object.fromEntries('AA BA QF JL CX AS HA IB AY QR MH RJ UL AT FJ WY'.split(' ').map((c) => [c, 'oneworld'])),
+  ...Object.fromEntries('DL AF KL KE AM VS CI MU SV UX RO KQ ME GA VN AR SK'.split(' ').map((c) => [c, 'skyteam'])),
 } as Record<string, Alliance>;
 
 export const ALLIANCE_NAMES: Record<Alliance, string> = { star: 'Star Alliance', oneworld: 'oneworld', skyteam: 'SkyTeam' };

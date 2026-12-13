@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { addItem, createTrip, PlanLimitError } from '@/lib/api';
+import { adminCover, curatedCover } from '@/lib/city-photos';
 import { usePlacePhoto } from '@/lib/place-photos';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import { selectCurrentUser, useStore, type NewItem } from '@/lib/store';
@@ -80,7 +81,10 @@ export function DealCard({
   const first = usePlacePhoto(place ? '' : photoOf);
   const second = usePlacePhoto(place ? '' : (photoFallback ?? ''));
   const own = usePlacePhotoFor(place);
-  const photo = place ? own : (first ?? (photoFallback ? second : null));
+  // A city's own cover (an admin's pick or our hand-picked landmark) beats a looked-up photo, so San Francisco shows the Golden Gate.
+  const cityKey = place ? '' : photoOf.trim().toLowerCase();
+  const cover = cityKey ? (adminCover(cityKey) ?? curatedCover(cityKey)) : null;
+  const photo = place ? own : (cover?.url ?? first ?? (photoFallback ? second : null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,7 +109,6 @@ export function DealCard({
       <Linked href={href}>
         <View>
           <Photo id={id} url={photo?.url} icon={icon} height={190} standIn={place ? standInFor(place.category, place.subtype, place.title) : undefined} />
-          {heart ? <HeartButton thing={heart} /> : null}
           {off >= 10 ? <OffBadge off={off} /> : null}
         </View>
       </Linked>
@@ -142,6 +145,7 @@ export function DealCard({
         {extra}
       </View>
       <View style={styles.actions}>
+        {heart ? <HeartButton thing={heart} look="stat" /> : null}
         {book ? (
           <Pressable onPress={book.onPress} hitSlop={8} accessibilityRole="link">
             <ThemedText type="small" themeColor="textSecondary">

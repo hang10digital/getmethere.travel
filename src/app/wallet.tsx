@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Link, Redirect } from 'expo-router';
+import { Link, Redirect, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -9,6 +9,8 @@ import { BalanceField, CardTile, MarkLogo, MarkTile, StatusBadge, StatusCard } f
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadWallet, saveWallet } from '@/lib/api';
+import { programPage } from '@/lib/hotel-brands';
+import { rewardsById, rewardsHref } from '@/lib/rewards';
 import { selectAuthReady, selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import {
   ALLIANCE_NAMES,
@@ -116,6 +118,22 @@ export default function WalletScreen() {
               ))}
             </View>
             {balanceField(p.id)}
+            <View style={styles.tileLinks}>
+              {rewardsById(p.id) ? (
+                <Link href={rewardsHref(p.id)}>
+                  <ThemedText type="small" style={{ color: Accent }}>
+                    How {rewardsById(p.id)!.name} works →
+                  </ThemedText>
+                </Link>
+              ) : null}
+              {programPage(p) ? (
+                <Link href={programPage(p)!.href as Href}>
+                  <ThemedText type="small" style={{ color: Accent }}>
+                    About {programPage(p)!.name} →
+                  </ThemedText>
+                </Link>
+              ) : null}
+            </View>
           </>
         ) : null}
       </MarkTile>
@@ -130,6 +148,11 @@ export default function WalletScreen() {
           Add what you carry and we&apos;ll show the lounges you can use on each flight, and your status on hotel deals. Only you can see
           this. We never ask for card or account numbers.
         </ThemedText>
+        <Link href="/rewards">
+          <ThemedText type="small" style={{ color: Accent }}>
+            Guides to rewards programs →
+          </ThemedText>
+        </Link>
       </View>
 
       <WalletHero wallet={wallet} />
@@ -153,6 +176,13 @@ export default function WalletScreen() {
                   <ThemedText type="smallBold">{c.name}</ThemedText>
                 </View>
                 {balanceField(c.id)}
+                {rewardsById(c.id) ? (
+                  <Link href={rewardsHref(c.id)}>
+                    <ThemedText type="small" style={{ color: Accent }}>
+                      Where these points go →
+                    </ThemedText>
+                  </Link>
+                ) : null}
               </View>
             ))}
           </View>
@@ -271,7 +301,13 @@ function WalletHero({ wallet }: { wallet: Wallet }) {
               {statuses.length > 0 ? (
                 <View style={styles.badges}>
                   {statuses.map(({ p, tier }) => (
-                    <StatusCard key={p.id} mark={programMark(p)} program={p.name} tier={tier} metal={tierMetal(p.tiers, tier)} />
+                    programPage(p) ? (
+                      <Link key={p.id} href={programPage(p)!.href as Href} accessibilityLabel={`About ${programPage(p)!.name}`}>
+                        <StatusCard mark={programMark(p)} program={p.name} tier={tier} metal={tierMetal(p.tiers, tier)} />
+                      </Link>
+                    ) : (
+                      <StatusCard key={p.id} mark={programMark(p)} program={p.name} tier={tier} metal={tierMetal(p.tiers, tier)} />
+                    )
                   ))}
                 </View>
               ) : null}
@@ -319,6 +355,7 @@ function Section({ title, hint, onMore, children }: { title: string; hint?: stri
 }
 
 const styles = StyleSheet.create({
+  tileLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'flex-start' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'center' },

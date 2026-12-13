@@ -11,6 +11,7 @@ export type CuratedCover = { file: string; path: string; artist: string; license
 
 export const CITY_COVERS: Record<string, CuratedCover> = {
   'san diego': { file: "Hotel Del Coronado Drone Picture Turf Lawn.jpg", path: '9/96', artist: "Armandoartist", license: 'CC BY-SA 4.0' },
+  'san francisco': { file: "The Bridge (August 2013).jpg", path: '0/01', artist: "Frank Schulenburg", license: 'CC BY-SA 3.0' },
   paris: { file: "Eiffel tower from trocadero.jpg", path: '5/53', artist: "NonOmnisMoriar", license: 'CC BY-SA 3.0' },
   tokyo: { file: "Tokyo Tower at night (1).jpg", path: 'e/e8', artist: "Melv_L - MACASR", license: 'CC BY-SA 2.0' },
   london: { file: "Tower Bridge at Dawn.jpg", path: '5/59', artist: "Fuzzypiggy", license: 'CC BY-SA 3.0' },

@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { airportHref } from '@/lib/airport-guide';
 import { accessTo, AIRPORTS, airportByCode, LOUNGES, loungeDetails, loungesFor } from '@/lib/lounges';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { walletSize } from '@/lib/wallet';
@@ -65,9 +66,23 @@ export default function LoungesScreen() {
         ))}
       </LoungeShelf>
 
-      <ThemedText type="smallBold" style={{ fontSize: 18, lineHeight: 24 }}>
-        Browse by airport
-      </ThemedText>
+      <View style={styles.bar}>
+        <ThemedText type="smallBold" style={{ fontSize: 18, lineHeight: 24 }}>
+          Browse by airport
+        </ThemedText>
+        <View style={{ flexDirection: 'row', gap: Spacing.three }}>
+          <Link href={airportHref(code)}>
+            <ThemedText type="small" style={{ color: Accent }}>
+              About {code} →
+            </ThemedText>
+          </Link>
+          <Link href="/airports">
+            <ThemedText type="small" style={{ color: Accent }}>
+              All airports →
+            </ThemedText>
+          </Link>
+        </View>
+      </View>
       <FilterBar
         count={shown.length}
         noun={['lounge', 'lounges']}
