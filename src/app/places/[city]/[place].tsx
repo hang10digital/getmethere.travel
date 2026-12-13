@@ -27,7 +27,7 @@ import { placeTickets, stayBooking } from '@/lib/place-booking';
 import { hotelStatus } from '@/lib/deals';
 import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
-import { hotelBrandHref, hotelBrandOf } from '@/lib/hotel-brands';
+import { hotelBrandHref, hotelBrandOf, subBrandHref, subBrandOf } from '@/lib/hotel-brands';
 import { rewardsById, rewardsHref } from '@/lib/rewards';
 import { isListedPlace } from '@/lib/travel-place';
 import { deletePlaceRating, loadPlace, rememberPlace, savePlaceInfo, savePlacePhoto, votePlace, type PlaceToRemember } from '@/lib/api';
@@ -514,7 +514,9 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
   if (category === 'stay') {
     if (osm?.stars) rows.push(['Class', `${'★'.repeat(osm.stars)} ${osm.stars}-star`]);
     const group = hotelBrandOf(name);
-    if (group) rows.push(['Brand', `${group.name} →`, hotelBrandHref(group.id)]);
+    const brand = subBrandOf(name, group);
+    if (brand) rows.push(['Brand', `${brand.name} →`, subBrandHref(brand)]);
+    if (group && brand?.name !== group.name) rows.push([brand ? 'Part of' : 'Brand', `${group.name} →`, hotelBrandHref(group.id)]);
     const chain = hotelStatus(wallet, name);
     if (chain) {
       const guide = rewardsById(chain.program.id);
