@@ -176,6 +176,7 @@ export default function FlightsScreen() {
             .slice(0, 2)
             .map((c) => ({ href: airlineHref(c), label: `About ${airlineInfo(c)!.name}` })),
           { href: '/airlines', label: 'All airlines' },
+          { href: '/rewards/awards', label: 'Fly with points' },
           { href: '/rewards', label: 'Rewards programs' },
         ]}
       />

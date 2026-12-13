@@ -48,6 +48,9 @@ export function fullName(r: RewardsProgram): string {
   if (r.id === 'delta') return 'Delta SkyMiles';
   if (r.id === 'united') return 'United MileagePlus';
   if (r.id === 'american') return 'American AAdvantage';
+  if (r.id === 'virgin-atlantic') return 'Virgin Atlantic Flying Club';
+  if (r.id === 'southwest') return 'Southwest Rapid Rewards';
+  if (r.id === 'jetblue') return 'JetBlue TrueBlue';
   return r.name;
 }
 

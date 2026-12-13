@@ -11,6 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { airlineHref, airlineInfo } from '@/lib/airline-guide';
 import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
 import { cardsOf, fullName, partnerOf, rewardsById, rewardsMark, transfersInto, type RewardsProgram } from '@/lib/rewards';
+import { centsLabel, pointValue } from '@/lib/points';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { currenciesOf, statusIn, type Wallet } from '@/lib/wallet';
 import { tierMetal } from '@/lib/wallet-art';
@@ -75,6 +76,8 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
       <ThemedText style={brandStyles.summary}>{r.summary}</ThemedText>
 
       <Yours r={r} wallet={wallet} />
+
+      <ValueLine r={r} />
 
       <CitySection title="How you earn">
         <Bullets lines={r.earn} />
@@ -154,6 +157,26 @@ function Yours({ r, wallet }: { r: RewardsProgram; wallet: Wallet | null }) {
   );
 }
 
+/** Our value for a point here, with a way into the calculators for this program. */
+function ValueLine({ r }: { r: RewardsProgram }) {
+  const cents = pointValue(r.id);
+  if (cents === undefined) return null;
+  return (
+    <View style={styles.value}>
+      <ThemedText>
+        {`We value ${r.unit === 'Miles' || r.unit === 'Avios' ? r.unit : r.unit.toLowerCase()} here at about `}
+        <ThemedText style={{ fontWeight: '700' }}>{centsLabel(cents)}</ThemedText>
+        {' each, used well.'}
+      </ThemedText>
+      <Link href={{ pathname: '/rewards/tools', params: { program: r.id } }}>
+        <ThemedText type="small" style={{ color: Accent }}>
+          Is your award worth it? →
+        </ThemedText>
+      </Link>
+    </View>
+  );
+}
+
 /** Card programs: where the points go. Airline and hotel programs: which card points move in. */
 function Transfers({ r }: { r: RewardsProgram }) {
   if (r.kind === 'card') {
@@ -200,6 +223,7 @@ function Related({ r }: { r: RewardsProgram }) {
     const b = brandOfProgram(r.id);
     if (b) links.push({ href: hotelBrandHref(b.id), label: `${b.name} hotels` });
   }
+  links.push({ href: '/rewards/awards', label: 'Points deals' });
   links.push({ href: '/wallet', label: 'Your wallet' });
   return <QuietLinks links={links} />;
 }
@@ -224,4 +248,5 @@ const styles = StyleSheet.create({
   tier: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two, height: '100%' },
   tierHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   bullet: { flexDirection: 'row', gap: Spacing.two },
+  value: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: Spacing.three, rowGap: 4 },
 });
