@@ -57,6 +57,21 @@ export function TripOverview({
     stats.push({ value: d.value, label: d.unit });
   }
   if (budget) stats.push({ value: budget, label: 'priced so far' });
+  // Keep the grid balanced: when the count is odd, add the next figure this trip has (flights, stays, then people).
+  const flights = items.filter((i) => i.category === 'travel' && i.subtype === 'flight').length;
+  const stays = items.filter((i) => i.category === 'stay').length;
+  const people = (trip.members ?? []).length;
+  const extras: Stat[] = [];
+  if (flights) extras.push({ value: String(flights), label: flights === 1 ? 'flight' : 'flights' });
+  if (stays) extras.push({ value: String(stays), label: stays === 1 ? 'stay' : 'stays' });
+  if (people > 1) extras.push({ value: String(people), label: 'travellers' });
+  const cols = compact ? 3 : 2;
+  for (const e of extras) {
+    if (stats.length % cols === 0) break;
+    stats.push(e);
+  }
+  // Still uneven (a very small trip): pad with an empty cell so the last row keeps its columns.
+  const pad = (cols - (stats.length % cols)) % cols;
 
   const when =
     countdown === null ? null : countdown > 1 ? `Starts in ${countdown} days` : countdown === 1 ? 'Starts tomorrow' : countdown === 0 ? 'Starts today' : null;
@@ -92,6 +107,9 @@ export function TripOverview({
                 {s.label}
               </ThemedText>
             </View>
+          ))}
+          {Array.from({ length: stats.length ? pad : 0 }, (_, i) => (
+            <View key={`pad${i}`} style={[styles.stat, compact ? styles.statCompact : styles.statWide]} />
           ))}
         </View>
       )}

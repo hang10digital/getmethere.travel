@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { Avatar } from '@/components/avatar';
 import { FollowButton } from '@/components/follow-button';
 import { CityCard, Photo } from '@/components/place-card';
+import { Shelf as ArrowShelf } from '@/components/shelf';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
 import { TripCover } from '@/components/trip-cover';
@@ -136,11 +137,11 @@ export default function HomeScreen() {
   const profileGaps = !dreams.length || !home || !styles_.length;
 
   const peopleToFollow = suggestions.length > 0 && (
-    <PeopleRow title={followed.length ? 'More travellers to follow' : 'Travellers to follow'} note="Their trips will show up here">
+    <ArrowShelf title={followed.length ? 'More travellers to follow' : 'Travellers to follow'} hint="Their trips will show up here">
       {suggestions.map(({ person, why }) => (
         <PersonCard key={person.id} person={person} why={why} onError={setFollowError} />
       ))}
-    </PeopleRow>
+    </ArrowShelf>
   );
 
   return (
@@ -270,7 +271,7 @@ function PersonCard({ person, why, onError }: { person: User; why: string; onErr
   return (
     <View style={[s.person, { backgroundColor: theme.backgroundElement }]}>
       <Link href={`/people/${person.id}`} asChild>
-        <Pressable style={{ alignItems: 'center', gap: Spacing.one }}>
+        <Pressable style={{ alignItems: 'center', gap: Spacing.one, width: '100%' }}>
           <Avatar user={person} size={64} />
           <ThemedText type="smallBold" numberOfLines={1}>
             {person.name}
@@ -281,7 +282,7 @@ function PersonCard({ person, why, onError }: { person: User; why: string; onErr
         </Pressable>
       </Link>
       <View style={{ alignItems: 'center' }}>
-        <FollowButton userId={person.id} onError={onError} />
+        <FollowButton userId={person.id} onError={onError} variant="quiet" />
       </View>
     </View>
   );
@@ -449,5 +450,5 @@ const s = StyleSheet.create({
   shelfTitle: { fontSize: 18 },
   shelf: { gap: Spacing.three },
   friend: { width: 96, alignItems: 'center', gap: 2 },
-  person: { width: 200, borderRadius: 18, padding: Spacing.three, gap: Spacing.two },
+  person: { width: '100%', borderRadius: 18, paddingHorizontal: Spacing.three, paddingVertical: Spacing.four, gap: Spacing.three, alignItems: 'center' },
 });
