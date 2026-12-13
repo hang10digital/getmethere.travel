@@ -61,7 +61,10 @@ function safeDecode(s: string) {
   }
 }
 
-export const thingsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/things-to-do` as const;
+/** See & do, the city's sights and places to go (Eat & drink and Experiences have their own pages). */
+export const thingsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/see-and-do` as const;
+export const eatHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/eat-and-drink` as const;
+export const experiencesHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/experiences` as const;
 export const dayTripsHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/day-trips` as const;
 export const daysHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/days` as const;
 export const staysHref = (c: Pick<City, 'key'>) => `/places/${citySlug(c.key)}/stays` as const;

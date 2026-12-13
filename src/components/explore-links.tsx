@@ -18,6 +18,6 @@ export function useInfoHref(item: ItineraryItem): Href | null {
   if (hasPlacePage(item)) return itemPlaceHref(item);
   if (!key || !known.has(key)) return null;
   // A loose idea ("Dinner in Old Town") goes to the city's things to do (ideas aren't listed publicly).
-  if (item.category === 'activity') return { pathname: '/places/[city]/things-to-do', params: { city: citySlug(key) } };
+  if (item.category === 'activity') return { pathname: '/places/[city]/see-and-do', params: { city: citySlug(key) } };
   return cityHref({ key });
 }
