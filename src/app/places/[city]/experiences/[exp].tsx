@@ -2,7 +2,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CardStats } from '@/components/card-stats';
+import { HeroFacts } from '@/components/hero-facts';
 import { CityMissing, CitySection, experienceHref, experiencesHref, useCity } from '@/components/city-ui';
 import { experienceIcon } from '@/components/ideas-ui';
 import { CardGrid, cityHref, Photo, PlaceCard } from '@/components/place-card';
@@ -82,13 +82,13 @@ export default function ExperienceScreen() {
       <View>
         <Photo id={`${city.key}|${group.key}`} icon={experienceIcon(group)} height={300} standIn={group.standIn} now />
         <View style={styles.heroText} pointerEvents="none">
-          <ThemedText style={styles.kicker}>Experience in {city.name}</ThemedText>
           <ThemedText style={styles.heroTitle}>{group.name}</ThemedText>
         </View>
       </View>
 
+      <HeroFacts kicker={`Experience in ${city.name}`} trips={exp?.trips.length ?? 0} time={group.time} />
+
       <View style={{ gap: Spacing.three, maxWidth: 820 }}>
-        <CardStats stats={{ trips: exp?.trips.length ?? 0 }} time={group.time} />
         <ThemedText style={styles.summary}>{runBy}</ThemedText>
         <View style={styles.actions}>
           <SaveToTrip place={{ title: group.name, category: 'activity', subtype, location: city.name }} />

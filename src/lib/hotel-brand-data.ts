@@ -113,7 +113,7 @@ export const HOTEL_BRANDS: HotelBrandRow[] = [
     name: 'Marriott',
     loyalty: 'Marriott Bonvoy',
     program: 'marriott',
-    brands: ['The Ritz-Carlton', 'St. Regis', 'W Hotels', 'EDITION', 'JW Marriott', 'The Luxury Collection', 'Westin', 'Sheraton', 'Le Méridien', 'Autograph Collection', 'Renaissance', 'Courtyard', 'Aloft', 'Moxy', 'Fairfield'],
+    brands: ['The Ritz-Carlton', 'St. Regis', 'W Hotels', 'EDITION', 'JW Marriott', 'The Luxury Collection', 'Westin', 'Sheraton', 'Le Méridien', 'Autograph Collection', 'Renaissance', 'Marriott Hotels', 'Courtyard', 'Aloft', 'Moxy', 'Fairfield'],
     summary: "The world's biggest hotel company, with more than 9,000 hotels across 30-odd brands, from Ritz-Carlton and St. Regis down to Courtyard and Fairfield.",
     match: [/^w /, w('marriott|ritz-carlton|ritz carlton|st\\. regis|st regis|w hotel|westin|sheraton|le m[ée]ridien|edition hotel|the [a-z ]+ edition|autograph collection|luxury collection|renaissance|courtyard|aloft|moxy|fairfield inn|springhill suites|residence inn|four points|gaylord|element by westin|ac hotel|citizenm|bulgari hotel')],
   },

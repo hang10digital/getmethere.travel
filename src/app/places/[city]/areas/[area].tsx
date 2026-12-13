@@ -1,11 +1,11 @@
 import { Link, useLocalSearchParams } from 'expo-router';
+import { HeroFacts } from '@/components/hero-facts';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { AdminEditButton, useAdmin } from '@/components/admin-edit';
 import { Comments, VoteArrows } from '@/components/reviews';
 import { AreaEditor, areaHeart, useAreaVotes, AreaPhoto, AreaTags, areaHref, areasHref } from '@/components/area-ui';
-import { HeartButton } from '@/components/heart-button';
 import { CityMissing, CitySection, staysHref, useCity } from '@/components/city-ui';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { CardGrid, cityHref, placeHeart, placeHref, PlaceCard } from '@/components/place-card';
@@ -82,20 +82,16 @@ export default function AreaScreen() {
 
       <View>
         <AreaPhoto area={area} cityName={city.name} height={300} credit />
-        <HeartButton thing={areaHeart(area, city.name)} showCount />
         <View style={styles.heroText}>
-          <ThemedText style={styles.kicker}>Neighbourhood in {city.name}</ThemedText>
           <ThemedText style={styles.heroTitle}>{area.name}</ThemedText>
-          <View style={{ marginVertical: 4 }}>
-            <VoteArrows votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} onSave={votes.save} onRemove={votes.remove} onPhoto />
-          </View>
-          {area.trips.length ? (
-            <ThemedText style={styles.kicker}>
-              In {area.trips.length} {area.trips.length === 1 ? 'trip' : 'trips'} by travellers
-            </ThemedText>
-          ) : null}
         </View>
       </View>
+      <HeroFacts
+        kicker={`Neighbourhood in ${city.name}`}
+        votes={<VoteArrows votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} onSave={votes.save} onRemove={votes.remove} />}
+        trips={area.trips.length}
+        save={areaHeart(area, city.name)}
+      />
 
       <View style={{ gap: Spacing.three, maxWidth: 820 }}>
         {area.hidden ? (

@@ -444,7 +444,6 @@ function ListEntry({
           <View style={[styles.rank, ranked ? styles.rankBig : null]}>
             <ThemedText style={[styles.rankText, ranked ? { fontSize: 20, lineHeight: 24 } : null]}>{n}</ThemedText>
           </View>
-          <HeartButton thing={heart} />
         </Pressable>
       </Link>
       <View style={{ flex: 1, minWidth: 220, gap: Spacing.two }}>
@@ -464,7 +463,7 @@ function ListEntry({
           ) : null}
           {facts?.cost ? <Tag text={facts.cost} /> : null}
         </View>
-        <CardStats stats={stats} />
+        <CardStats stats={stats} save={heart} />
         {item.note ? (
           <View style={[styles.note, { borderColor: Accent }]}>
             <ThemedText style={{ fontSize: 16, lineHeight: 24 }}>{item.note}</ThemedText>

@@ -20,6 +20,7 @@ import type { FlightDeal } from '@/lib/deals';
 import { loadFareDeals } from '@/lib/fares';
 import { journey } from '@/lib/flight-times';
 import { selectMyWallet, useStore } from '@/lib/store';
+import { rewardsForAirline, rewardsHref } from '@/lib/rewards';
 import { ALLIANCE_NAMES, allianceStatus, statusIn } from '@/lib/wallet';
 
 /**
@@ -129,7 +130,15 @@ function Loyalty({ a }: { a: AirlineInfo }) {
   if (a.alliance) lines.push(`${a.name} is in ${ALLIANCE_NAMES[a.alliance]}, so you can earn and use miles with its partners.`);
   else if (!a.loyalty) return null;
   const title = a.loyalty ? `Loyalty program: ${a.loyalty}` : ALLIANCE_NAMES[a.alliance!];
-  return <LoyaltyBox title={title} lines={lines} walletLabel={a.program && !mine ? 'Add it to your wallet' : mine ? 'See your wallet' : undefined} />;
+  const guide = rewardsForAirline(a.code);
+  return (
+    <LoyaltyBox
+      title={title}
+      lines={lines}
+      walletLabel={a.program && !mine ? 'Add it to your wallet' : mine ? 'See your wallet' : undefined}
+      guide={guide ? { href: rewardsHref(guide.id), label: `How ${guide.name} works` } : undefined}
+    />
+  );
 }
 
 /**

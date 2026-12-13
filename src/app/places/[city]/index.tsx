@@ -1,4 +1,5 @@
 import { Link } from 'expo-router';
+import { HeroFacts } from '@/components/hero-facts';
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -35,7 +36,8 @@ import { PersonRow } from '@/components/person-row';
 import { ThingCard } from '@/components/city-ui';
 import type { Href } from 'expo-router';
 import { useCityCover } from '@/lib/city-photos';
-import { HeartButton } from '@/components/heart-button';
+import { Comments, VoteArrows } from '@/components/reviews';
+import { useContentVotes } from '@/hooks/use-content-votes';
 import { cityHeartKey } from '@/lib/hearts';
 import { CityAirports } from '@/components/city-airports';
 
@@ -46,6 +48,7 @@ export default function CityScreen() {
   const { lists } = useCityLists(city?.key);
   const cover = useCityCover(city);
   const [editingPhoto, setEditingPhoto] = useState(false);
+  const votes = useContentVotes('city', city ? cityHeartKey(city.key) : '');
 
   if (!city) {
     return (
@@ -84,16 +87,18 @@ export default function CityScreen() {
 
       <View>
         <Photo id={city.key} url={cover?.url} icon="📍" height={300} />
-        <HeartButton thing={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }} showCount />
         <View style={styles.heroText}>
-          {city.country ? <ThemedText style={styles.kicker}>{city.country}</ThemedText> : null}
           <ThemedText style={styles.heroTitle}>{city.name}</ThemedText>
-          <ThemedText style={styles.kicker}>
-            From {city.trips.length} {city.trips.length === 1 ? 'trip' : 'trips'} by travellers
-          </ThemedText>
         </View>
       </View>
       <CityCoverCredit cover={cover} />
+      <HeroFacts
+        kicker={city.country}
+        votes={<VoteArrows votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} onSave={votes.save} onRemove={votes.remove} />}
+        trips={city.trips.length}
+        things={things.total}
+        save={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }}
+      />
       <BookLinks
         source="city"
         style={{ marginTop: -Spacing.two }}
@@ -213,6 +218,12 @@ export default function CityScreen() {
       )}
 
       <PeopleSection city={city} />
+
+      <CitySection title={`What travellers say about ${city.name}`} note="Vote it up or down and leave a tip for the next person.">
+        <View style={{ maxWidth: 720 }}>
+          <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="city" onSave={votes.save} onRemove={votes.remove} />
+        </View>
+      </CitySection>
 
       <CitySection
         title={`Trips through ${city.name}`}

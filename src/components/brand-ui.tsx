@@ -41,7 +41,7 @@ export function PillRow({ children }: { children: React.ReactNode }) {
  * The loyalty box: the program's name, then a line about the reader (their status, or how status
  * elsewhere counts here), and a quiet link to the wallet.
  */
-export function LoyaltyBox({ title, lines, walletLabel }: { title: string; lines: string[]; walletLabel?: string }) {
+export function LoyaltyBox({ title, lines, walletLabel, guide }: { title: string; lines: string[]; walletLabel?: string; guide?: { href: Href; label: string } }) {
   return (
     <View style={[styles.box, { backgroundColor: AccentTint }]}>
       <ThemedText type="smallBold" style={{ color: '#0B3B35' }}>
@@ -52,12 +52,23 @@ export function LoyaltyBox({ title, lines, walletLabel }: { title: string; lines
           {l}
         </ThemedText>
       ))}
-      {walletLabel ? (
-        <Link href="/wallet">
-          <ThemedText type="smallBold" style={{ color: '#0B3B35', textDecorationLine: 'underline' }}>
-            {walletLabel}
-          </ThemedText>
-        </Link>
+      {walletLabel || guide ? (
+        <View style={[styles.row, { gap: Spacing.three }]}>
+          {guide ? (
+            <Link href={guide.href}>
+              <ThemedText type="smallBold" style={{ color: '#0B3B35', textDecorationLine: 'underline' }}>
+                {guide.label}
+              </ThemedText>
+            </Link>
+          ) : null}
+          {walletLabel ? (
+            <Link href="/wallet">
+              <ThemedText type="smallBold" style={{ color: '#0B3B35', textDecorationLine: 'underline' }}>
+                {walletLabel}
+              </ThemedText>
+            </Link>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );

@@ -1,22 +1,36 @@
 import { Link, router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatRange } from '@/lib/dates';
+import { BUDGETS, type TripFacts } from '@/lib/explore';
 import { selectUser, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 
+import { HoverHint } from './hover-hint';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 import { TripCover } from './trip-cover';
 
 /**
- * A trip as a big photo with its title over it, and one quiet line underneath.
- * `actions` sit at the right of that line (e.g. like and copy); `note` replaces the default stats.
+ * A trip as a big photo with only its title over it, then two quiet lines: who made it (`note` replaces
+ * this) with `actions` (e.g. save and copy) at the right, and small icons for when it is, how long, and
+ * how often it's been copied. Each icon has a hover label.
  */
-export function TripCard({ trip, actions, note }: { trip: Trip; actions?: React.ReactNode; note?: string }) {
+export function TripCard({
+  trip,
+  actions,
+  note,
+  facts,
+}: {
+  trip: Trip;
+  actions?: React.ReactNode;
+  note?: string;
+  /** Where it goes and its budget, when the page has worked them out (explore.ts tripFacts). */
+  facts?: Pick<TripFacts, 'places' | 'budget'>;
+}) {
   const owner = useStore(selectUser(trip.ownerId), trip.ownerId);
   return (
     <View style={styles.card}>
@@ -24,9 +38,6 @@ export function TripCard({ trip, actions, note }: { trip: Trip; actions?: React.
         <Pressable>
           <TripCover trip={trip} height={260}>
             <View style={styles.overlay}>
-              <ThemedText style={styles.dates}>
-                {trip.startDate && trip.endDate ? formatRange(trip.startDate, trip.endDate) : 'Dates not set yet'}
-              </ThemedText>
               <ThemedText style={styles.title}>{trip.title}</ThemedText>
             </View>
           </TripCover>
@@ -40,21 +51,66 @@ export function TripCard({ trip, actions, note }: { trip: Trip; actions?: React.
               <ThemedText type="small" themeColor="text" onPress={() => router.push(`/people/${trip.ownerId}`)}>
                 {owner?.name ?? 'someone'}
               </ThemedText>
-              {` · ${trip.copies} copies`}
             </>
           )}
         </ThemedText>
         {actions ? <View style={styles.actions}>{actions}</View> : null}
       </View>
+      <View style={styles.meta}>
+        <TripStats trip={trip} facts={facts} />
+      </View>
     </View>
   );
 }
 
-/** A small, quiet text button for card actions. */
-export function CardAction({ label, onPress, active, icon, a11y }: { label: string; onPress: () => void; active?: boolean; icon?: LineIconName; a11y?: string }) {
+/** "Sep 22–28, 2027", or "Sep 30 – Oct 4, 2027" across months. */
+function shortRange(start: string, end: string): string {
+  const s = new Date(`${start}T00:00:00Z`);
+  const e = new Date(`${end}T00:00:00Z`);
+  const month = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+  const sameYear = s.getUTCFullYear() === e.getUTCFullYear();
+  if (sameYear && s.getUTCMonth() === e.getUTCMonth()) return `${month(s)} ${s.getUTCDate()}–${e.getUTCDate()}, ${e.getUTCFullYear()}`;
+  return `${month(s)} ${s.getUTCDate()}${sameYear ? '' : `, ${s.getUTCFullYear()}`} – ${month(e)} ${e.getUTCDate()}, ${e.getUTCFullYear()}`;
+}
+
+/** Whole days a trip spans, counting both ends. */
+function tripDays(start: string, end: string): number {
+  return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) + 1;
+}
+
+/** When, how long, how many places, budget and how often copied, as small icons with hover labels. Each hides when unknown or zero. */
+function TripStats({ trip, facts }: { trip: Trip; facts?: Pick<TripFacts, 'places' | 'budget'> }) {
+  const theme = useTheme();
+  const dated = !!(trip.startDate && trip.endDate);
+  const days = dated ? tripDays(trip.startDate!, trip.endDate!) : 0;
+  const places = facts?.places ?? [];
+  const budget = BUDGETS.find((b) => b.value === facts?.budget);
+  const chip = (icon: LineIconName, label: string, text: string) => (
+    <HoverHint label={label} style={styles.chip}>
+      <LineIcon name={icon} color={theme.textSecondary} size={14} />
+      <ThemedText type="small" themeColor="textSecondary" style={styles.num} numberOfLines={1}>
+        {text}
+      </ThemedText>
+    </HoverHint>
+  );
+  return (
+    <View style={styles.stats}>
+      {dated
+        ? chip('calendar', formatRange(trip.startDate!, trip.endDate!), shortRange(trip.startDate!, trip.endDate!))
+        : chip('calendar', 'Dates not set yet', 'No dates')}
+      {days > 0 ? chip('clock', `${days} ${days === 1 ? 'day' : 'days'}`, `${days} ${days === 1 ? 'day' : 'days'}`) : null}
+      {places.length ? chip('pin', places.length > 4 ? `${places.length} places: ${places.slice(0, 4).join(', ')} and more` : `${places.length} ${places.length === 1 ? 'place' : 'places'}: ${places.join(', ')}`, `${places.length}`) : null}
+      {budget ? chip('wallet', `Budget: ${budget.label} · ${budget.hint.toLowerCase()}`, budget.label) : null}
+      {trip.copies > 0 ? chip('copy', `Copied ${trip.copies} ${trip.copies === 1 ? 'time' : 'times'}`, `${trip.copies}`) : null}
+    </View>
+  );
+}
+
+/** A small, quiet text button for card actions. Give no `label` for an icon-only button: `a11y` is then its hover label too. */
+export function CardAction({ label, onPress, active, icon, a11y }: { label?: string; onPress: () => void; active?: boolean; icon?: LineIconName; a11y?: string }) {
   const theme = useTheme();
   const color = active ? Accent : theme.textSecondary;
-  return (
+  const button = (
     <Pressable
       onPress={onPress}
       hitSlop={8}
@@ -63,10 +119,20 @@ export function CardAction({ label, onPress, active, icon, a11y }: { label: stri
       accessibilityLabel={a11y}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       {icon ? <LineIcon name={icon} color={color} fill={active ? color : undefined} size={15} /> : null}
-      <ThemedText type="small" style={{ color }}>
-        {label}
-      </ThemedText>
+      {label ? (
+        <ThemedText type="small" style={{ color }}>
+          {label}
+        </ThemedText>
+      ) : null}
     </Pressable>
+  );
+  // Hover only matters on web; on phones a wrapping label would hide the button from screen readers.
+  return a11y && Platform.OS === 'web' ? (
+    <HoverHint label={a11y} align="right">
+      {button}
+    </HoverHint>
+  ) : (
+    button
   );
 }
 
@@ -80,10 +146,12 @@ export function TripGrid({ children }: { children: React.ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  card: { flex: 1, gap: Spacing.two },
+  card: { flex: 1, gap: Spacing.one },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
-  dates: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.95 },
   title: { color: '#ffffff', fontSize: 24, lineHeight: 30, fontWeight: '800' },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, paddingHorizontal: 2 },
+  stats: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: 4, flexShrink: 1, minWidth: 0 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  num: { fontSize: 13, fontWeight: '600' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
 });

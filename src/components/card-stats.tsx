@@ -2,9 +2,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { ThingStats } from '@/lib/hearts';
+import type { Heartable, ThingStats } from '@/lib/hearts';
 import type { TimeOfDay } from '@/lib/discover';
 
+import { HeartButton } from './heart-button';
 import { LineIcon, type LineIconName } from './line-icon';
 import { HoverHint } from './hover-hint';
 import { ThemedText } from './themed-text';
@@ -25,13 +26,27 @@ const TIME_WORDS: Record<TimeOfDay, string> = {
   'full day': 'Give it a full day',
 };
 
-export function CardStats({ stats, time, children }: { stats: Partial<CardNumbers> | undefined; time?: TimeOfDay; children?: React.ReactNode }) {
+export function CardStats({
+  stats,
+  time,
+  things = 0,
+  save,
+  children,
+}: {
+  /** Makes the bookmark a save button for this thing, always shown (0 too); its count comes from the store. */
+  save?: Heartable;
+  stats: Partial<CardNumbers> | undefined;
+  time?: TimeOfDay;
+  /** A city's things to do. */
+  things?: number;
+  children?: React.ReactNode;
+}) {
   const theme = useTheme();
   const ups = stats?.ups ?? 0;
   const votes = ups + (stats?.downs ?? 0);
   const hearts = stats?.hearts ?? 0;
   const trips = stats?.trips ?? 0;
-  if (!votes && !hearts && !trips && !time && !children) return null;
+  if (!votes && !hearts && !trips && !things && !time && !save && !children) return null;
   const percent = votes ? Math.round((ups / votes) * 100) : 0;
   const chip = (icon: LineIconName, label: string, text: React.ReactNode, color: string = theme.textSecondary, fill?: string) => (
     <HoverHint label={label} style={styles.chip}>
@@ -56,7 +71,9 @@ export function CardStats({ stats, time, children }: { stats: Partial<CardNumber
             Accent,
           )
         : null}
-      {hearts
+      {save ? (
+        <HeartButton thing={save} look="stat" />
+      ) : hearts
         ? chip(
             'bookmark',
             `Saved by ${hearts} ${hearts === 1 ? 'traveller' : 'travellers'}`,
@@ -71,6 +88,15 @@ export function CardStats({ stats, time, children }: { stats: Partial<CardNumber
             `In ${trips} ${trips === 1 ? "traveller's trip" : "travellers' trips"}`,
             <ThemedText type="small" themeColor="textSecondary" style={styles.num}>
               {trips}
+            </ThemedText>,
+          )
+        : null}
+      {things
+        ? chip(
+            'pin',
+            `${things} ${things === 1 ? 'thing' : 'things'} to do`,
+            <ThemedText type="small" themeColor="textSecondary" style={styles.num}>
+              {things}
             </ThemedText>,
           )
         : null}

@@ -183,10 +183,10 @@ function PublicTrip({ trip, facts }: { trip: Trip; facts?: TripFacts }) {
     <View style={{ flex: 1, gap: Spacing.one }}>
       <TripCard
         trip={trip}
+        facts={facts}
         note={[
           owner ? `by ${owner.name.split(' ')[0]}` : '',
           facts?.from ? `from ${facts.from}` : '',
-          facts?.days ? `${facts.days} days` : '',
         ]
           .filter(Boolean)
           .join(' · ')}
@@ -199,7 +199,7 @@ function PublicTrip({ trip, facts }: { trip: Trip; facts?: TripFacts }) {
               active={liked}
               onPress={() => (user ? toggleLike(trip.id).catch((e: Error) => setError(e.message)) : requireSignIn())}
             />
-            <CardAction label="Copy" onPress={onCopy} />
+            <CardAction icon="copyPlus" a11y="Copy this trip and make it yours" onPress={onCopy} />
           </>
         }
       />

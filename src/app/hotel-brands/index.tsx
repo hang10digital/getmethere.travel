@@ -26,6 +26,11 @@ export default function HotelBrandsScreen() {
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="title">Hotel brands</ThemedText>
         <ThemedText themeColor="textSecondary">The big hotel groups: their brands, loyalty programs and the hotels travellers stayed at.</ThemedText>
+        <Link href="/rewards">
+          <ThemedText type="small" style={{ color: Accent }}>
+            How hotel rewards programs work →
+          </ThemedText>
+        </Link>
       </View>
       <SearchBox value={query} onChange={setQuery} placeholder="Group, brand or program, e.g. Ritz-Carlton, Bonvoy" />
       {shown.length ? (

@@ -24,6 +24,7 @@ export function useThingStats(kind: Heartable['kind'], key: string) {
  * The data is still the hearts table, so the code keeps the name.)
  * - `photo`: a small white bookmark in a soft dark circle, for the corner of a photo card.
  * - `text`: a bookmark and its count in a line of text, for a page's header.
+ * - `stat`: a small bookmark and its count (0 too) in a card's icon row under the photo (CardStats `save`).
  * Sits happily inside a card link: tapping it doesn't open the card.
  */
 export function HeartButton({
@@ -34,7 +35,7 @@ export function HeartButton({
   withLabel,
 }: {
   thing: Heartable;
-  look?: 'photo' | 'text';
+  look?: 'photo' | 'text' | 'stat';
   showCount?: boolean;
   light?: boolean;
   /** Text look: "Save" / "Saved" beside the bookmark. */
@@ -63,6 +64,32 @@ export function HeartButton({
 
   const label = hearted ? `Remove ${thing.name} from Saved` : `Save ${thing.name} to My travel`;
   const count = showCount && stats?.hearts ? ` ${stats.hearts}` : '';
+
+  if (look === 'stat') {
+    const color = hearted ? Accent : theme.textSecondary;
+    const hint = error ?? (hearted ? 'Saved · tap to remove' : `Save · saved by ${stats?.hearts ?? 0} ${stats?.hearts === 1 ? 'traveller' : 'travellers'}`);
+    return (
+      <Pressable
+        onPress={press}
+        onHoverIn={() => setHover(true)}
+        onHoverOut={() => setHover(false)}
+        hitSlop={8}
+        style={({ pressed }) => [styles.stat, (hover || error) && { zIndex: 20 }, pressed && { opacity: 0.6 }]}
+        accessibilityRole="button"
+        accessibilityState={{ selected: hearted }}
+        accessibilityLabel={error ?? label}>
+        <LineIcon name="bookmark" color={color} fill={hearted ? color : undefined} size={14} />
+        <ThemedText type="small" style={[styles.statCount, { color }]}>
+          {stats?.hearts ?? 0}
+        </ThemedText>
+        {error || hover ? (
+          <View style={[styles.statHint, !error && { width: 'max-content' as never }]} pointerEvents="none">
+            <ThemedText style={styles.photoErrorText}>{hint}</ThemedText>
+          </View>
+        ) : null}
+      </Pressable>
+    );
+  }
 
   if (look === 'text') {
     const color = hearted ? Accent : light ? '#ffffff' : theme.text;
@@ -131,5 +158,8 @@ const styles = StyleSheet.create({
   // Saving failed: say why under the button (it clears on the next tap).
   photoError: { position: 'absolute', top: 40, right: 0, width: 220, maxWidth: 220, backgroundColor: 'rgba(20,20,20,0.92)', borderRadius: 8, padding: 8 },
   photoErrorText: { color: '#ffffff', fontSize: 12, lineHeight: 16 },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statCount: { fontSize: 13, fontWeight: '600' },
+  statHint: { position: 'absolute', bottom: '100%', marginBottom: 6, left: 0, width: 220, maxWidth: 220, backgroundColor: 'rgba(20,20,20,0.92)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 },
   photoCount: { color: '#ffffff', fontSize: 13, lineHeight: 18, fontWeight: '700' },
 });

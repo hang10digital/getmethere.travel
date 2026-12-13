@@ -11,7 +11,7 @@ import { AddToList, InLists, ListsWithPlace } from '@/components/list-ui';
 import { AddPlacePhoto } from '@/components/add-place-photo';
 import { cityHref, Photo, standInFor } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
-import { HeartButton, useThingStats } from '@/components/heart-button';
+import { useThingStats } from '@/components/heart-button';
 import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
 import { PersonRow } from '@/components/person-row';
 import { SaveToTrip } from '@/components/save-to-trip';
@@ -27,7 +27,8 @@ import { placeTickets, stayBooking } from '@/lib/place-booking';
 import { hotelStatus } from '@/lib/deals';
 import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
-import { hotelBrandHref, hotelBrandOf } from '@/lib/hotel-brands';
+import { hotelBrandHref, hotelBrandOf, subBrandHref, subBrandOf } from '@/lib/hotel-brands';
+import { rewardsById, rewardsHref } from '@/lib/rewards';
 import { isListedPlace } from '@/lib/travel-place';
 import { deletePlaceRating, loadPlace, rememberPlace, savePlaceInfo, savePlacePhoto, votePlace, type PlaceToRemember } from '@/lib/api';
 import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place } from '@/lib/discover';
@@ -38,6 +39,8 @@ import { metresBetween } from '@/lib/geocode';
 import { cleanWebsite } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
 import { canUpgrade, goodLeadPhoto, ownArticleFits, stayFits, usePlacePhotoFor, wikimediaUrl } from '@/lib/stored-place-photos';
+import { uniquePhotos } from '@/lib/place-photos';
+import { HeroFacts } from '@/components/hero-facts';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
 import type { Category, Trip } from '@/lib/types';
 
@@ -150,7 +153,8 @@ export default function PlaceScreen() {
   if (ownLead) photos.push(ownLead);
   if (!place?.photoUrl && storedPhoto && !chosen) photos.push(storedPhoto);
   if (wikiPhoto && !ownLead) photos.push(wikiPhoto);
-  const [hero, ...more] = photos;
+  // The same picture can come from two of these (a stored copy of the Wikipedia lead at another size).
+  const [hero, ...more] = uniquePhotos(photos);
   // Store the better photo, so cards and the next visitor get it too (signed-in visitors only).
   const upgradeUrl = ownLead && storedPhoto && toRemember && isListedPlace(toRemember.placeKey, toRemember.name) ? ownLead.url : null;
   useEffect(() => {
@@ -222,36 +226,20 @@ export default function PlaceScreen() {
       <View>
         <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} standIn={category ? standInFor(category, subtype, name) : undefined} />
         <View style={styles.heroText}>
-          <ThemedText style={styles.kicker}>{[typeLabel, town].filter(Boolean).join(' · ')}</ThemedText>
           <ThemedText style={styles.heroTitle}>{name}</ThemedText>
-          {save ? (
-            <View style={{ marginVertical: 4 }}>
-              <VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} onPhoto />
-            </View>
-          ) : null}
-          {n > 0 || hearts > 0 ? (
-            <ThemedText style={styles.kicker}>
-              {[
-                hearts > 0 ? `Saved by ${hearts}` : '',
-                n > 0 ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
-              ]
-                .filter(Boolean)
-                .join('  ·  ')}
-            </ThemedText>
-          ) : null}
-          {place?.doing?.length ? (
-            <ThemedText style={styles.kicker} numberOfLines={1}>
-              Travellers come for {joinWords(place.doing.slice(0, 3).map((d) => d.toLowerCase()))}
-            </ThemedText>
-          ) : null}
         </View>
-        {category && CATS.includes(category) ? (
-          <HeartButton thing={{ kind: 'place', key: placeKey, name, category, subtype, location: town, photoUrl: hero?.url }} />
-        ) : null}
       </View>
       {hero?.credit ? <Credit photo={hero} /> : null}
+      <HeroFacts
+        kicker={[typeLabel, town, place?.doing?.length ? `Travellers come for ${joinWords(place.doing.slice(0, 3).map((d) => d.toLowerCase()))}` : '']
+          .filter(Boolean)
+          .join(' · ')}
+        votes={save ? <VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} /> : null}
+        trips={n}
+        save={category && CATS.includes(category) ? { kind: 'place', key: placeKey, name, category, subtype, location: town, photoUrl: hero?.url } : undefined}
+      />
       {inArea || category ? (
-        <View style={{ gap: 4, marginTop: hero?.credit ? 0 : -Spacing.two }}>
+        <View style={{ gap: 4 }}>
           {inArea ? (
             <ThemedText type="small" themeColor="textSecondary">
               In{' '}
@@ -513,9 +501,15 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
   if (category === 'stay') {
     if (osm?.stars) rows.push(['Class', `${'★'.repeat(osm.stars)} ${osm.stars}-star`]);
     const group = hotelBrandOf(name);
-    if (group) rows.push(['Brand', `${group.name} →`, hotelBrandHref(group.id)]);
+    const brand = subBrandOf(name, group);
+    if (brand) rows.push(['Brand', `${brand.name} →`, subBrandHref(brand)]);
+    if (group && brand?.name !== group.name) rows.push([brand ? 'Part of' : 'Brand', `${group.name} →`, hotelBrandHref(group.id)]);
     const chain = hotelStatus(wallet, name);
-    if (chain) rows.push(['Loyalty', chain.status ? `${chain.program.name}: your ${chain.status === 'member' ? 'membership' : `${chain.status} status`} earns points here` : `Earns ${chain.program.name} points`]);
+    if (chain) {
+      const guide = rewardsById(chain.program.id);
+      const text = chain.status ? `${chain.program.name}: your ${chain.status === 'member' ? 'membership' : `${chain.status} status`} earns points here` : `Earns ${chain.program.name} points`;
+      rows.push(['Loyalty', guide ? `${text} →` : text, guide ? rewardsHref(guide.id) : undefined]);
+    }
     const level = priceLevel({ title: name, subtype });
     if (level) rows.push(['Price guide', `${priceLabel(level)} · ${PRICE_LEVELS[level - 1].hint.toLowerCase()} (rough guide)`]);
     if (osm?.rooms) rows.push(['Rooms', String(osm.rooms)]);

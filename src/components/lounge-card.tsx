@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { airportByCode, type Lounge } from '@/lib/lounges';
 import { usePlacePhoto } from '@/lib/place-photos';
 
-import { HeartButton, useThingStats } from './heart-button';
+import { useThingStats } from './heart-button';
 import { CardStats } from './card-stats';
 import { ThemedText } from './themed-text';
 
@@ -43,8 +43,8 @@ export function LoungePhoto({ lounge, url, height }: { lounge: Lounge; url?: str
 }
 
 /**
- * A lounge card, kept quiet: the photo with only a heart on it, then the name and one short line
- * (airport and terminal). `note` adds a small grey word to that line, such as "Home".
+ * A lounge card, kept quiet: the photo, then the name, one short line (airport and terminal) and its
+ * icon row with the save button. `note` adds a small grey word to that line, such as "Home".
  */
 export function LoungeCard({ lounge, note }: { lounge: Lounge; note?: string }) {
   const photo = useLoungePhoto(lounge);
@@ -54,7 +54,6 @@ export function LoungeCard({ lounge, note }: { lounge: Lounge; note?: string }) 
       <Pressable style={styles.card}>
         <View>
           <LoungePhoto lounge={lounge} url={photo?.url} height={170} />
-          <HeartButton thing={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${lounge.airport} · ${lounge.terminal}`, photoUrl: photo?.url }} />
         </View>
         <View style={{ gap: 2 }}>
           <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16 }}>
@@ -63,7 +62,7 @@ export function LoungeCard({ lounge, note }: { lounge: Lounge; note?: string }) 
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
             {[`${lounge.airport} · ${lounge.terminal}`, note].filter(Boolean).join(' · ')}
           </ThemedText>
-          <CardStats stats={stats} />
+          <CardStats stats={stats} save={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${lounge.airport} · ${lounge.terminal}`, photoUrl: photo?.url }} />
         </View>
       </Pressable>
     </Link>
