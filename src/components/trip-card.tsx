@@ -24,8 +24,11 @@ export function TripCard({
   actions,
   note,
   facts,
+  onCopy,
 }: {
   trip: Trip;
+  /** Makes the copy count, beside `actions`, the copy button (always shown, 0 too). */
+  onCopy?: () => void;
   actions?: React.ReactNode;
   note?: string;
   /** Where it goes and its budget, when the page has worked them out (explore.ts tripFacts). */
@@ -54,10 +57,22 @@ export function TripCard({
             </>
           )}
         </ThemedText>
-        {actions ? <View style={styles.actions}>{actions}</View> : null}
+        {actions || onCopy ? (
+          <View style={styles.actions}>
+            {actions}
+            {onCopy ? (
+              <CardAction
+                icon="copy"
+                label={`${trip.copies}`}
+                a11y={`Copy this trip and make it yours · copied ${trip.copies} ${trip.copies === 1 ? 'time' : 'times'}`}
+                onPress={onCopy}
+              />
+            ) : null}
+          </View>
+        ) : null}
       </View>
       <View style={styles.meta}>
-        <TripStats trip={trip} facts={facts} />
+        <TripStats trip={trip} facts={facts} copyButton={!!onCopy} />
       </View>
     </View>
   );
@@ -79,15 +94,15 @@ function tripDays(start: string, end: string): number {
 }
 
 /** When, how long, how many places, budget and how often copied, as small icons with hover labels. Each hides when unknown or zero. */
-function TripStats({ trip, facts }: { trip: Trip; facts?: Pick<TripFacts, 'places' | 'budget'> }) {
+function TripStats({ trip, facts, copyButton }: { trip: Trip; facts?: Pick<TripFacts, 'places' | 'budget'>; copyButton?: boolean }) {
   const theme = useTheme();
   const dated = !!(trip.startDate && trip.endDate);
   const days = dated ? tripDays(trip.startDate!, trip.endDate!) : 0;
   const places = facts?.places ?? [];
   const budget = BUDGETS.find((b) => b.value === facts?.budget);
-  const chip = (icon: LineIconName, label: string, text: string) => (
+  const chip = (icon: LineIconName | null, label: string, text: string) => (
     <HoverHint label={label} style={styles.chip}>
-      <LineIcon name={icon} color={theme.textSecondary} size={14} />
+      {icon ? <LineIcon name={icon} color={theme.textSecondary} size={14} /> : null}
       <ThemedText type="small" themeColor="textSecondary" style={styles.num} numberOfLines={1}>
         {text}
       </ThemedText>
@@ -100,8 +115,10 @@ function TripStats({ trip, facts }: { trip: Trip; facts?: Pick<TripFacts, 'place
         : chip('calendar', 'Dates not set yet', 'No dates')}
       {days > 0 ? chip('clock', `${days} ${days === 1 ? 'day' : 'days'}`, `${days} ${days === 1 ? 'day' : 'days'}`) : null}
       {places.length ? chip('pin', places.length > 4 ? `${places.length} places: ${places.slice(0, 4).join(', ')} and more` : `${places.length} ${places.length === 1 ? 'place' : 'places'}: ${places.join(', ')}`, `${places.length}`) : null}
-      {budget ? chip('wallet', `Budget: ${budget.label} · ${budget.hint.toLowerCase()}`, budget.label) : null}
-      {trip.copies > 0 ? chip('copy', `Copied ${trip.copies} ${trip.copies === 1 ? 'time' : 'times'}`, `${trip.copies}`) : null}
+      {budget ? chip(null, `Budget: ${budget.label} · ${budget.hint.toLowerCase()}`, budget.label) : null}
+      {copyButton ? null : trip.copies > 0 ? (
+        chip('copy', `Copied ${trip.copies} ${trip.copies === 1 ? 'time' : 'times'}`, `${trip.copies}`)
+      ) : null}
     </View>
   );
 }
@@ -150,7 +167,8 @@ const styles = StyleSheet.create({
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   title: { color: '#ffffff', fontSize: 24, lineHeight: 30, fontWeight: '800' },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, paddingHorizontal: 2 },
-  stats: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: 4, flexShrink: 1, minWidth: 0 },
+  // One line, never wrapping: small gaps so dates, days, places, budget and copies fit a three-across card.
+  stats: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 10, flexShrink: 1, minWidth: 0 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   num: { fontSize: 13, fontWeight: '600' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
