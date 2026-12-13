@@ -187,6 +187,97 @@ const CATALOG: Record<string, CityCatalog> = {
       { id: 'p1121316', title: 'Tokyo Bay: Yakatabune Dinner Cruise', url: `${TQ}tokyo-attractions-c72181/tickets-for-tokyo-bay-yakatabune-cruise-live-show-meal-p1121316/`, kind: 'cruise', provider: 'Tiqets' },
     ],
   },
+  // Lisbon: checked on Tiqets 2026-12-13, every product on sale that day.
+  'lisbon': {
+    cityKeys: ['lisbon', 'sintra', 'cascais'],
+    products: [
+      // Matched to places or experiences travellers have.
+      { id: 'p1012358', title: 'Jerónimos Monastery: Entry Ticket', url: `${TQ}lisbon-attractions-c76528/tickets-for-jeronimos-monastery-entry-p1012358/`, kind: 'entry', provider: 'Tiqets', places: ['jeronimos-monastery'] },
+      { id: 'p1013486', title: 'Belém Tower + Jerónimos Monastery', url: `${TQ}lisbon-attractions-c76528/the-belem-bundle-p1013486/`, kind: 'entry', provider: 'Tiqets', places: ['jeronimos-monastery-and-belem-tower'] },
+      { id: 'p1025946', title: 'Sintra, Pena Palace & Quinta da Regaleira: Day Trip', url: `${TQ}lisbon-attractions-c76528/tickets-for-sintra-pena-palace-and-quinta-da-regaleira-guided-tour-from-lisbon-p1025946/`, kind: 'tour', provider: 'Tiqets', places: ['day-trip-to-sintra-and-pena-palace'] },
+      { id: 'p1116513', title: 'Lisbon: Live Fado Show with Port Wine', url: `${TQ}lisbon-attractions-c76528/tickets-for-lisbon-live-fado-show-with-port-wine-p1116513/`, kind: 'show', provider: 'Tiqets', experience: /\bfado\b/i },
+      // More to book in Lisbon.
+      { id: 'p1012361', title: 'Belém Tower: Entry Ticket', url: `${TQ}lisbon-attractions-c76528/tickets-for-belem-tower-p1012361/`, kind: 'entry', provider: 'Tiqets' },
+      { id: 'p975260', title: 'Oceanário de Lisboa: Entry Ticket', url: `${TQ}lisbon-attractions-c76528/tickets-for-oceanario-de-lisboa-p975260/`, kind: 'entry', provider: 'Oceanário de Lisboa' },
+      { id: 'p1125357', title: 'São Jorge Castle: Entry + Audio Guide', url: `${TQ}lisbon-attractions-c76528/tickets-for-sao-jorge-castle-entry-ticket-audio-guide-p1125357/`, kind: 'entry', provider: 'Tiqets' },
+      { id: 'p1106027', title: 'Quinta da Regaleira: Entry + Audio Guide', url: `${TQ}sintra-attractions-c76496/tickets-for-quinta-da-regaleira-entry-digital-audio-guide-p1106027/`, kind: 'entry', provider: 'Tiqets' },
+      { id: 'p974847', title: 'Lisboa Card: 51 Attractions + Transport', url: `${TQ}lisbon-attractions-c76528/tickets-for-lisbon-card-p974847/`, kind: 'pass', provider: 'Lisboa Card' },
+      { id: 'p1099561', title: 'Tagus River Sunset Cruise with Drinks', url: `${TQ}lisbon-attractions-c76528/tickets-for-lisbon-tagus-river-sunset-cruise-with-drinks-p1099561/`, kind: 'cruise', provider: 'Tiqets' },
+      { id: 'p1125213', title: 'Tagus River Dinner Cruise + Fado Show', url: `${TQ}lisbon-attractions-c76528/tickets-for-lisbon-tagus-river-dinner-cruise-fado-show-p1125213/`, kind: 'cruise', provider: 'Tiqets' },
+      { id: 'p1114883', title: 'Lisbon: Hop-on Hop-off Bus Tour', url: `${TQ}lisbon-attractions-c76528/tickets-for-classic-hop-on-hop-off-bus-tour-audio-guide-p1114883/`, kind: 'tour', provider: 'Tiqets' },
+      { id: 'p1118193', title: 'Lisbon: Tram 28 Route by Tuk Tuk', url: `${TQ}lisbon-attractions-c76528/tickets-for-lisbon-guided-tram-28-route-tuk-tuk-tour-p1118193/`, kind: 'tour', provider: 'Tiqets' },
+    ],
+  },
+  // Amsterdam: checked on Tiqets 2026-12-13, every product on sale that day.
+  'amsterdam': {
+    cityKeys: ['amsterdam', 'lisse'],
+    products: [
+      // Matched to places or experiences travellers have.
+      { id: 'p974079', title: 'Van Gogh Museum: Entry Ticket', url: `${TQ}amsterdam-attractions-c75061/tickets-for-van-gogh-museum-p974079/`, kind: 'entry', provider: 'Van Gogh Museum', places: ['van-gogh-museum'] },
+      { id: 'p1135171', title: 'Rijksmuseum: Entry Ticket', url: `${TQ}amsterdam-attractions-c75061/tickets-for-rijksmuseum-entry-ticket-p1135171/`, kind: 'entry', provider: 'Rijksmuseum', places: ['rijksmuseum'] },
+      { id: 'p1073901', title: 'Rijksmuseum & Van Gogh Museum: Guided Tour', url: `${TQ}amsterdam-attractions-c75061/tickets-for-rijksmuseum-van-gogh-museum-semi-private-guided-tour-in-english-p1073901/`, kind: 'tour', provider: 'Tiqets', places: ['rijksmuseum-and-van-gogh-museum'] },
+      { id: 'p706076', title: 'NEMO Science Museum: Entry Ticket', url: `${TQ}amsterdam-attractions-c75061/tickets-for-nemo-science-museum-p706076/`, kind: 'entry', provider: 'NEMO', places: ['nemo-science-museum'] },
+      { id: 'p1111417', title: 'Keukenhof: Entry + Bus from Amsterdam', url: `${TQ}lisse-attractions-c260931/tickets-for-keukenhof-entry-ticket-bus-transport-p1111417/`, kind: 'entry', provider: 'Tiqets', places: ['keukenhof-tulip-gardens'] },
+      { id: 'p1135497', title: 'Amsterdam: 1-Hour Canal Cruise', url: `${TQ}amsterdam-attractions-c75061/tickets-for-traditional-1-hour-canal-cruise-p1135497/`, kind: 'cruise', provider: 'Tiqets', places: ['canal-cruise', 'canal-boat-cruise'] },
+      { id: 'p1104097', title: 'A\'DAM Lookout: Entry + 1 Drink', url: `${TQ}amsterdam-attractions-c75061/tickets-for-adam-lookout-entry-1-drink-p1104097/`, kind: 'entry', provider: 'A\'DAM Lookout', places: ['ferry-to-amsterdam-noord-and-the-a-dam-lookout'] },
+      // More to book in Amsterdam.
+      { id: 'p703726', title: 'Heineken Experience: Entry Ticket', url: `${TQ}amsterdam-attractions-c75061/tickets-for-heineken-experience-p703726/`, kind: 'entry', provider: 'Heineken Experience' },
+      { id: 'p974351', title: 'Zaanse Schans: Tour from Amsterdam + Cheese Tasting', url: `${TQ}amsterdam-attractions-c75061/tickets-for-zaanse-schans-guided-or-self-guided-tour-from-amsterdam-dutch-cheese-tasting-p974351/`, kind: 'tour', provider: 'Tiqets' },
+      { id: 'p974431', title: 'Moco Museum: Entry + Audio Guide', url: `${TQ}amsterdam-attractions-c75061/tickets-for-moco-museum-amsterdam-entry-p974431/`, kind: 'entry', provider: 'Moco Museum' },
+      { id: 'p974600', title: 'Royal Palace Amsterdam: Entry + Audio Guide', url: `${TQ}amsterdam-attractions-c75061/tickets-for-royal-palace-amsterdam-fast-track-audio-guide-p974600/`, kind: 'entry', provider: 'Royal Palace' },
+      { id: 'p706037', title: 'ARTIS Royal Zoo: Entry Ticket', url: `${TQ}amsterdam-attractions-c75061/tickets-for-artis-amsterdam-royal-zoo-entry-p706037/`, kind: 'entry', provider: 'ARTIS' },
+      { id: 'p1093731', title: 'Amsterdam: Bike Rental', url: `${TQ}amsterdam-attractions-c75061/tickets-for-amsterdam-bike-rental-p1093731/`, kind: 'tour', provider: 'Tiqets' },
+      { id: 'p1116652', title: 'Evening Canal Cruise with Drinks & Cheese', url: `${TQ}amsterdam-attractions-c75061/tickets-for-amsterdam-evening-canal-cruise-with-drinks-cheese-p1116652/`, kind: 'cruise', provider: 'Tiqets' },
+    ],
+  },
+  // Barcelona: checked on Tiqets 2026-12-13, every product on sale that day.
+  'barcelona': {
+    cityKeys: ['barcelona'],
+    products: [
+      // Matched to places or experiences travellers have.
+      { id: 'p1111400', title: 'Sagrada Familia: Fast Track Ticket', url: `${TQ}barcelona-attractions-c66342/tickets-for-sagrada-familia-entry-ticket-p1111400/`, kind: 'entry', provider: 'Tiqets', places: ['sagrada-familia'] },
+      { id: 'p1111514', title: 'Park Güell: Entry + Audio Guide', url: `${TQ}barcelona-attractions-c66342/tickets-for-park-guell-entry-ticket-audio-guide-p1111514/`, kind: 'entry', provider: 'Tiqets', places: ['park-guell'] },
+      { id: 'p1111363', title: 'Casa Batlló: Entry Ticket', url: `${TQ}barcelona-attractions-c66342/tickets-for-casa-batllo-entry-ticket-p1111363/`, kind: 'entry', provider: 'Casa Batlló', places: ['casa-batllo-and-the-eixample'] },
+      // More to book in Barcelona.
+      { id: 'p973460', title: 'Casa Milà - La Pedrera: Entry + Audio Guide', url: `${TQ}barcelona-attractions-c66342/tickets-for-la-pedrera-essential-p973460/`, kind: 'entry', provider: 'La Pedrera' },
+      { id: 'p1141201', title: 'FC Barcelona Museum: Immersive Tour', url: `${TQ}barcelona-attractions-c66342/tickets-for-fc-barcelona-museum-barca-immersive-tour-entry-ticket-audio-guide-p1141201/`, kind: 'entry', provider: 'FC Barcelona' },
+      { id: 'p1122803', title: 'Montserrat: Guided Tour from Barcelona', url: `${TQ}barcelona-attractions-c66342/tickets-for-montserrat-guided-tour-from-barcelona-p1122803/`, kind: 'tour', provider: 'Tiqets' },
+      { id: 'p974325', title: 'Barcelona Bus Turístic: Hop-on Hop-off', url: `${TQ}barcelona-attractions-c66342/tickets-for-hop-on-hop-off-bus-barcelona-p974325/`, kind: 'tour', provider: 'Barcelona Bus Turístic' },
+    ],
+  },
+  // Copenhagen: checked on Tiqets 2026-12-13, every product on sale that day.
+  'copenhagen': {
+    cityKeys: ['copenhagen'],
+    products: [
+      // Matched to places or experiences travellers have.
+      { id: 'p1121827', title: 'Tivoli Gardens: Entry Ticket', url: `${TQ}copenhagen-attractions-c113/tickets-for-tivoli-gardens-entry-ticket-p1121827/`, kind: 'entry', provider: 'Tivoli', places: ['tivoli-gardens'] },
+      { id: 'p1123553', title: 'Rosenborg Castle: Guided Visit + Canal Tour', url: `${TQ}copenhagen-attractions-c113/tickets-for-rosenborg-castle-guided-visit-canal-tour-p1123553/`, kind: 'tour', provider: 'Tiqets', places: ['rosenborg-castle'] },
+      { id: 'p1086332', title: 'Copenhagen: Classic Canal Tour', url: `${TQ}copenhagen-attractions-c113/tickets-for-copenhagen-stromma-canal-tour-p1086332/`, kind: 'cruise', provider: 'Stromma', places: ['canal-tour-from-nyhavn'] },
+      // More to book in Copenhagen.
+      { id: 'p991370', title: 'Kronborg Castle: Entry Ticket', url: `${TQ}helsingr-attractions-c65326/tickets-for-kronborg-castle-p991370/`, kind: 'entry', provider: 'Kronborg Castle' },
+      { id: 'p1123626', title: 'Christiansborg Palace: Guided Tour', url: `${TQ}copenhagen-attractions-c113/tickets-for-christiansborg-palace-guided-tour-p1123626/`, kind: 'tour', provider: 'Tiqets' },
+      { id: 'p1068607', title: 'Copenhagen Card DISCOVER', url: `${TQ}copenhagen-attractions-c113/tickets-for-copenhagen-card-discover-p1068607/`, kind: 'pass', provider: 'Copenhagen Card' },
+      { id: 'p975081', title: 'Copenhagen: Hop-on Hop-off Bus', url: `${TQ}copenhagen-attractions-c113/tickets-for-hop-on-hop-off-bus-copenhagen-p975081/`, kind: 'tour', provider: 'Red Sightseeing' },
+    ],
+  },
+  // Sydney: checked on Tiqets 2026-12-13, every product on sale that day.
+  'sydney': {
+    cityKeys: ['sydney', 'blue mountains'],
+    products: [
+      // Matched to places or experiences travellers have.
+      { id: 'p1013942', title: 'Sydney Opera House: Backstage Tour + Breakfast', url: `${TQ}sydney-attractions-c60400/tickets-for-sydney-opera-house-backstage-tour-with-breakfast-p1013942/`, kind: 'tour', provider: 'Sydney Opera House', places: ['sydney-opera-house-tour'] },
+      { id: 'p1062880', title: 'Taronga Zoo Sydney: Entry Ticket', url: `${TQ}sydney-attractions-c60400/tickets-for-taronga-zoo-sydney-p1062880/`, kind: 'entry', provider: 'Taronga Zoo', places: ['taronga-zoo'] },
+      // More to book in Sydney.
+      { id: 'p1039839', title: 'Sydney Harbour: Sightseeing Cruise', url: `${TQ}sydney-attractions-c60400/tickets-for-sydney-harbour-sightseeing-cruise-p1039839/`, kind: 'cruise', provider: 'Tiqets' },
+      { id: 'p1015736', title: 'Sydney Harbour: Discovery Cruise + Lunch', url: `${TQ}sydney-attractions-c60400/tickets-for-sydney-harbour-discovery-cruise-with-bbq-lunch-p1015736/`, kind: 'cruise', provider: 'Tiqets' },
+      { id: 'p1126343', title: 'Blue Mountains: Half-Day Tour + Scenic World', url: `${TQ}sydney-attractions-c60400/tickets-for-blue-mountains-half-day-tour-from-sydney-scenic-world-rides-p1126343/`, kind: 'tour', provider: 'Tiqets' },
+      { id: 'p977113', title: 'SEA LIFE Sydney Aquarium: Entry Ticket', url: `${TQ}sydney-attractions-c60400/tickets-for-sea-life-sydney-aquarium-p977113/`, kind: 'entry', provider: 'SEA LIFE' },
+      { id: 'p977179', title: 'Sydney Tower Eye: Entry Ticket', url: `${TQ}sydney-attractions-c60400/tickets-for-sydney-tower-eye-p977179/`, kind: 'entry', provider: 'Sydney Tower Eye' },
+    ],
+  },
+  // Mexico City: checked 2026-12-13. Every Tiqets product there (Frida Kahlo, Anthropology Museum,
+  // Chapultepec, Xochimilco, lucha libre, Teotihuacán) was "Temporarily unavailable", so nothing is listed.
+  'mexico city': { cityKeys: ['mexico city'], products: [] },
 };
 
 /** The catalog a city key falls under ("la jolla" → San Diego's), if any. */
