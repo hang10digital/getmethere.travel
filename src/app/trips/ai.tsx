@@ -28,7 +28,7 @@ import {
   type TripDetails,
   type TripDraft,
 } from '@/lib/ai-trip';
-import { AiTripDetails } from '@/components/ai-trip-details';
+import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { ItemRow } from '@/components/item-row';
 import { ItemSheet, PhotoDay } from '@/components/itinerary-views';
 import { TripCover } from '@/components/trip-cover';
@@ -45,6 +45,8 @@ const EXAMPLES = [
   'Family week in Costa Rica with two kids, beaches and wildlife',
 ];
 
+type Pane = 'describe' | 'details' | 'recent';
+
 export default function PlanWithAiScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
@@ -60,6 +62,7 @@ export default function PlanWithAiScreen() {
   const [details, setDetails] = useState<TripDetails>(() => initialDetails(user ?? {}));
   const [openItem, setOpenItem] = useState<ItineraryItem | null>(null);
   const [recent, setRecent] = useState<SavedDraft[]>([]);
+  const [pane, setPane] = useState<Pane>('describe');
   const where = draft ? (mainPlace(draft) ?? '') : '';
   const { ideas: covers } = useCoverIdeas(where);
   const coverUrl = covers[0]?.url;
@@ -90,15 +93,20 @@ export default function PlanWithAiScreen() {
   const allowed = credits ? credits.total >= AI_MIN_CREDITS : AI_PLANS.includes(user.plan);
 
   const run = async () => {
-    if (prompt.trim().length < 5) return setError('Tell me a bit about the trip first: where, how long, what you like.');
+    // Places set in Trip details are enough to start from.
+    const ask = prompt.trim().length >= 5 ? prompt.trim() : details.destinations.length ? `A trip to ${details.destinations.join(', ')}` : '';
+    if (!ask) {
+      setPane('describe');
+      return setError('Tell me a bit about the trip first: where, how long, what you like.');
+    }
     setBusy('drafting');
     setError(null);
     setDraft(null);
     try {
       rememberDetails(details);
-      const d = await draftTrip(prompt.trim(), details);
+      const d = await draftTrip(ask, details);
       setDraft(d);
-      if (d.id) setRecent((r) => [{ id: d.id!, prompt: prompt.trim(), details, draft: d, createdAt: new Date().toISOString() }, ...r].slice(0, 20));
+      if (d.id) setRecent((r) => [{ id: d.id!, prompt: ask, details, draft: d, createdAt: new Date().toISOString() }, ...r].slice(0, 20));
       const left = d.credits?.left;
       if (credits && typeof left === 'number') {
         const fromMonthly = Math.min(credits.monthlyLeft, credits.total - left);
@@ -149,6 +157,8 @@ export default function PlanWithAiScreen() {
     );
   }
 
+  const detailsText = detailsSummary(details);
+  const detailCount = detailsText ? detailsText.split(' · ').length : 0;
   const items = draft ? draftItems(draft, user.id) : [];
   const days = [...new Set(items.map((i) => i.day).filter((d): d is string => !!d))].sort();
   const ideas = items.filter((i) => !i.day);
@@ -162,35 +172,110 @@ export default function PlanWithAiScreen() {
       </ThemedText>
       {credits ? <CreditsLine credits={credits} used={draft?.credits?.used} /> : null}
 
-      <View style={{ gap: Spacing.one }}>
-        <View style={styles.head}>
-          <ThemedText type="smallBold">Your trip</ThemedText>
-          <CharCount value={prompt} max={AI_PROMPT_MAX} />
-        </View>
-        <TextInput
-          value={prompt}
-          onChangeText={setPrompt}
-          multiline
-          maxLength={AI_PROMPT_MAX}
-          placeholder="10 days in Japan in April, leaving from LA. We love food and hiking, not too rushed."
-          placeholderTextColor={theme.textSecondary}
-          style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
-          accessibilityLabel="Describe your trip"
-        />
-        {!prompt ? (
-          <Row>
-            {EXAMPLES.map((e) => (
-              <Chip key={e} label={e} onPress={() => setPrompt(e)} />
-            ))}
-          </Row>
-        ) : null}
+      <View style={[styles.tabs, { borderColor: theme.backgroundSelected }]}>
+        {(
+          [
+            ['describe', 'Describe your trip'],
+            ['details', detailCount ? `Trip details · ${detailCount}` : 'Trip details'],
+            ...(recent.length ? [['recent', `Recent drafts · ${recent.length}`]] : []),
+          ] as [Pane, string][]
+        ).map(([value, label]) => (
+          <Pressable
+            key={value}
+            onPress={() => setPane(value)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: pane === value }}
+            style={[styles.tab, pane === value && { borderBottomColor: Accent }]}>
+            <ThemedText type="small" style={{ fontWeight: '700', color: pane === value ? Accent : theme.textSecondary }}>
+              {label}
+            </ThemedText>
+          </Pressable>
+        ))}
       </View>
 
-      <AiTripDetails key={draft ? 'drafted' : 'new'} value={details} onChange={setDetails} defaultOpen={!draft} />
+      {pane === 'describe' ? (
+          <View style={{ gap: Spacing.one }}>
+            <View style={styles.head}>
+              <ThemedText type="smallBold">Your trip</ThemedText>
+              <CharCount value={prompt} max={AI_PROMPT_MAX} />
+            </View>
+            <TextInput
+              value={prompt}
+              onChangeText={setPrompt}
+              multiline
+              maxLength={AI_PROMPT_MAX}
+              placeholder="10 days in Japan in April, leaving from LA. We love food and hiking, not too rushed."
+              placeholderTextColor={theme.textSecondary}
+              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+              accessibilityLabel="Describe your trip"
+            />
+            {!prompt ? (
+              <Row>
+                {EXAMPLES.map((e) => (
+                  <Chip key={e} label={e} onPress={() => setPrompt(e)} />
+                ))}
+              </Row>
+            ) : null}
+          </View>
+      ) : null}
+
+      {pane === 'details' ? <AiTripDetails value={details} onChange={setDetails} /> : null}
+
+      {pane === 'recent' ? (
+            <View style={{ gap: Spacing.two }}>
+              {recent.map((r) => (
+                <Card key={r.id} style={{ gap: Spacing.one }}>
+                  <View style={styles.head}>
+                    <Pressable
+                      style={{ flexShrink: 1 }}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setDraft(r.draft);
+                        setPrompt(r.prompt);
+                        if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails({ ...details, ...r.details });
+                        setError(null);
+                      }}
+                    >
+                      <ThemedText type="smallBold">{r.draft.title}</ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                        {r.prompt}
+                      </ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {formatDay(r.createdAt.slice(0, 10))} · {r.draft.items.length} plans
+                      </ThemedText>
+                    </Pressable>
+                    <Pressable
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove draft ${r.draft.title}`}
+                      onPress={() => {
+                        setRecent((all) => all.filter((x) => x.id !== r.id));
+                        void deleteDraft(r.id);
+                      }}
+                    >
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Remove
+                      </ThemedText>
+                    </Pressable>
+                  </View>
+                </Card>
+              ))}
+              <ThemedText type="small" themeColor="textSecondary">
+                Only you see these. We keep your last 20 drafts for 90 days.
+              </ThemedText>
+            </View>
+      ) : null}
 
       <ErrorText message={error} />
       <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
         <Button label={busy === 'drafting' ? 'Planning...' : draft ? 'Try again' : 'Draft my trip'} onPress={run} disabled={!!busy} variant={draft ? 'secondary' : 'primary'} />
+        {!busy && detailsText ? (
+          <Pressable onPress={() => setPane('details')} style={{ flexShrink: 1 }} accessibilityRole="button" accessibilityLabel="Edit trip details">
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+              Using: {detailsText} · <ThemedText type="small" style={{ color: Accent }}>Edit</ThemedText>
+            </ThemedText>
+          </Pressable>
+        ) : null}
         {busy === 'drafting' ? (
           <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
             <ActivityIndicator color={Accent} />
@@ -248,52 +333,6 @@ export default function PlanWithAiScreen() {
         </ItemSheet>
       ) : null}
 
-      {!draft && !busy && recent.length ? (
-        <View style={{ gap: Spacing.two }}>
-          <ThemedText type="smallBold">Recent drafts</ThemedText>
-          {recent.map((r) => (
-            <Card key={r.id} style={{ gap: Spacing.one }}>
-              <View style={styles.head}>
-                <Pressable
-                  style={{ flexShrink: 1 }}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setDraft(r.draft);
-                    setPrompt(r.prompt);
-                    if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails({ ...details, ...r.details });
-                    setError(null);
-                  }}
-                >
-                  <ThemedText type="smallBold">{r.draft.title}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-                    {r.prompt}
-                  </ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {formatDay(r.createdAt.slice(0, 10))} · {r.draft.items.length} plans
-                  </ThemedText>
-                </Pressable>
-                <Pressable
-                  hitSlop={6}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove draft ${r.draft.title}`}
-                  onPress={() => {
-                    setRecent((all) => all.filter((x) => x.id !== r.id));
-                    void deleteDraft(r.id);
-                  }}
-                >
-                  <ThemedText type="small" themeColor="textSecondary">
-                    Remove
-                  </ThemedText>
-                </Pressable>
-              </View>
-            </Card>
-          ))}
-          <ThemedText type="small" themeColor="textSecondary">
-            Only you see these. We keep your last 20 drafts for 90 days.
-          </ThemedText>
-        </View>
-      ) : null}
-
       {!draft && !busy ? (
         <ThemedText type="small" themeColor="textSecondary">
           Prefer to start from scratch? <Link href="/trips/new" style={{ color: Accent }}>Make a blank trip</Link>
@@ -319,6 +358,8 @@ function CreditsLine({ credits, used }: { credits: AiCredits; used?: number }) {
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   input: { minHeight: 110, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 16, textAlignVertical: 'top' },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, borderBottomWidth: 1 },
+  tab: { paddingVertical: Spacing.two, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
   heroWhere: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.95 },
   heroTitle: { color: '#ffffff', fontSize: 28, lineHeight: 34, fontWeight: '800' },
