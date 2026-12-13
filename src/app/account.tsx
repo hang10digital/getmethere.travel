@@ -47,6 +47,7 @@ export default function AccountScreen() {
             <CardAction label="Travel friends" onPress={() => router.push('/friends')} />
             <CardAction label="Find travellers" onPress={() => router.push('/people')} />
             <CardAction label="View as others see it" onPress={() => router.push(`/people/${user.id}`)} />
+            <CardAction label="Help & support" onPress={() => router.push('/support')} />
           </>
         }
       />
