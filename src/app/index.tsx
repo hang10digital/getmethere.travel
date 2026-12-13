@@ -197,7 +197,7 @@ function PublicTrip({ trip, facts }: { trip: Trip; facts?: TripFacts }) {
             <CardAction
               icon="bookmark"
               label={`${trip.likes}`}
-              a11y={liked ? 'Remove this trip from Saved' : 'Save this trip to My travel'}
+              a11y={liked ? `Saved · tap to remove · ${trip.likes} saved` : `Save this trip to My travel · saved by ${trip.likes} ${trip.likes === 1 ? 'traveller' : 'travellers'}`}
               active={liked}
               onPress={() => (user ? toggleLike(trip.id).catch((e: Error) => setError(e.message)) : requireSignIn())}
             />
