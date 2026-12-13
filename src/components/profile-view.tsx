@@ -370,7 +370,7 @@ function TravelSection({ summary, own, first }: { summary: TravelSummary; own?: 
     .sort((a, b) => a!.name.localeCompare(b!.name));
   return (
     <Section title={own ? 'Your travels' : `${first}’s travels`} more={own ? { label: 'Edit countries', href: '/profile/edit' } : undefined}>
-      <WorldMap visited={s.countries} />
+      <WorldMap visited={s.countries} pins={s.pins} countryTrips={s.countryTrips} />
       {names.length ? (
         <ThemedText style={styles.flags} accessibilityLabel={names.map((c) => c!.name).join(', ')}>
           {names.map((c) => flag(c!.code)).join(' ')}

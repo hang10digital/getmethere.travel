@@ -4,6 +4,7 @@ import { AIRPORT_COORDS } from './airport-coords-data';
 import { COUNTRIES, countryByCode, countryByName } from './countries';
 import { tripFacts } from './explore';
 import { airportByCode, findAirport, itemLegs } from './flight-times';
+import { placeOf } from './geo';
 import type { Continent } from './places';
 import { citiesFromTrips } from './profile';
 import type { ItineraryItem, Trip, User } from './types';
@@ -117,6 +118,33 @@ function top<T>(values: T[]): { value: T; count: number } | null {
   return best;
 }
 
+/** A city someone has been to, for a pin on their map: where it is and the trips that went there. */
+export type CityPin = { key: string; name: string; country: string; lat: number; lng: number; trips: { id: string; title: string }[] };
+
+/**
+ * The cities these trips went to, with coordinates from the city's airport (so it's all offline). Towns
+ * without an airport we know (Positano) have no coordinates and get no pin.
+ */
+function cityPins(past: Trip[], itemsOf: (t: Trip) => ItineraryItem[]): CityPin[] {
+  const pins = new Map<string, CityPin>();
+  for (const t of past) {
+    const facts = tripFacts(t, itemsOf(t));
+    for (const text of facts.places) {
+      const place = placeOf(text);
+      if (!place || (place.kind !== 'city' && place.kind !== 'airport')) continue;
+      // A trip abroad doesn't count the home country (the drive to LAX isn't a visit to Los Angeles).
+      if (facts.countries.length && place.country && !facts.countries.includes(place.country)) continue;
+      const key = place.keys.find((k) => k.startsWith('c:'));
+      const at = place.keys.filter((k) => k.startsWith('a:')).map((k) => airportCoords(k.slice(2))).find((c) => !!c);
+      if (!key || !at) continue;
+      const pin = pins.get(key) ?? { key, name: place.name, country: key.split(':')[1], lat: at[0], lng: at[1], trips: [] };
+      if (!pin.trips.some((x) => x.id === t.id)) pin.trips.push({ id: t.id, title: t.title });
+      pins.set(key, pin);
+    }
+  }
+  return [...pins.values()];
+}
+
 export type FunFact = { key: string; label: string; value: string; sub?: string; tripId?: string };
 
 export type TravelSummary = {
@@ -133,6 +161,10 @@ export type TravelSummary = {
   cities: number;
   places: number;
   facts: FunFact[];
+  /** Cities visited on ended trips, for pins on the map. */
+  pins: CityPin[];
+  /** The ended trips that went to each country, by ISO code. */
+  countryTrips: Record<string, { id: string; title: string }[]>;
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -235,5 +267,7 @@ export function travelSummary(user: User, trips: Trip[], items: ItineraryItem[],
     cities: citiesFromTrips(past, pastItems, on).length,
     places: placeKeys.size,
     facts,
+    pins: cityPins(past, itemsOf),
+    countryTrips: Object.fromEntries([...tripCountries].map(([c, ts]) => [c, ts.map((t) => ({ id: t.id, title: t.title }))])),
   };
 }
