@@ -75,46 +75,65 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
       .filter(Boolean)
       .join(' · ');
 
+  const nameLines = (
+    <>
+      <ThemedText type="subtitle" style={styles.name}>
+        {user.name}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {[user.username ? `@${user.username}` : '', home ? `📍 ${home}` : ''].filter(Boolean).join('   ')}
+      </ThemedText>
+      {user.bio ? <ThemedText style={styles.bio}>{user.bio}</ThemedText> : own ? <Prompt text="Add a short bio" /> : null}
+      {user.instagram ? (
+        <ThemedText
+          type="small"
+          style={{ color: Accent }}
+          onPress={() => Linking.openURL(`https://instagram.com/${user.instagram}`)}
+          accessibilityRole="link">
+          Instagram @{user.instagram}
+        </ThemedText>
+      ) : null}
+      {styles_.length ? (
+        <View style={[styles.wrap, { marginTop: Spacing.two }]}>
+          {styles_.map((s) => (
+            <View key={s} style={[styles.pill, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText type="small">{s}</ThemedText>
+            </View>
+          ))}
+        </View>
+      ) : own ? (
+        <Prompt text="Pick your travel style" />
+      ) : null}
+    </>
+  );
+
   return (
     <View style={styles.page}>
       <View>
         <Banner trips={shownTrips} cover={user.profileCoverUrl} seed={user.id} narrow={narrow} />
-        <View style={[styles.identity, { marginTop: -avatarSize / 2 }]}>
-          <View style={[styles.avatarRing, { borderColor: theme.background, borderRadius: avatarSize }]}>
-            <Avatar user={user} size={avatarSize} />
-          </View>
-          {actions && !narrow ? <View style={[styles.actions, { paddingTop: avatarSize / 2 + Spacing.two }]}>{actions}</View> : null}
-        </View>
-        <View style={styles.nameBlock}>
-          <ThemedText type="subtitle" style={styles.name}>
-            {user.name}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {[user.username ? `@${user.username}` : '', home ? `📍 ${home}` : ''].filter(Boolean).join('   ')}
-          </ThemedText>
-          {user.bio ? <ThemedText style={styles.bio}>{user.bio}</ThemedText> : own ? <Prompt text="Add a short bio" /> : null}
-          {user.instagram ? (
-            <ThemedText
-              type="small"
-              style={{ color: Accent }}
-              onPress={() => Linking.openURL(`https://instagram.com/${user.instagram}`)}
-              accessibilityRole="link">
-              Instagram @{user.instagram}
-            </ThemedText>
-          ) : null}
-          {styles_.length ? (
-            <View style={[styles.wrap, { marginTop: Spacing.two }]}>
-              {styles_.map((s) => (
-                <View key={s} style={[styles.pill, { backgroundColor: theme.backgroundElement }]}>
-                  <ThemedText type="small">{s}</ThemedText>
-                </View>
-              ))}
+        {narrow ? (
+          <>
+            <View style={[styles.identity, { marginTop: -avatarSize / 2 }]}>
+              <View style={[styles.avatarRing, { borderColor: theme.background, borderRadius: avatarSize }]}>
+                <Avatar user={user} size={avatarSize} />
+              </View>
             </View>
-          ) : own ? (
-            <Prompt text="Pick your travel style" />
-          ) : null}
-          {actions && narrow ? <View style={[styles.actions, styles.actionsNarrow]}>{actions}</View> : null}
-        </View>
+            <View style={styles.nameBlock}>
+              {nameLines}
+              {actions ? <View style={[styles.actions, styles.actionsNarrow]}>{actions}</View> : null}
+            </View>
+          </>
+        ) : (
+          // Wide screens: name and bio sit beside the avatar with the actions on the right, so there's no
+          // empty band under the cover.
+          <View style={[styles.identity, { marginTop: -avatarSize / 2 }]}>
+            <View style={[styles.avatarRing, { borderColor: theme.background, borderRadius: avatarSize }]}>
+              <Avatar user={user} size={avatarSize} />
+            </View>
+            <View style={[styles.nameBlock, styles.nameBeside, { paddingTop: avatarSize / 2 + Spacing.two }]}>{nameLines}</View>
+            {actions ? <View style={[styles.actions, { paddingTop: avatarSize / 2 + Spacing.three }]}>{actions}</View> : null}
+          </View>
+        )}
       </View>
 
       <View style={[styles.stats, { borderColor: theme.backgroundSelected }]}>
@@ -498,6 +517,7 @@ const styles = StyleSheet.create({
   avatarRing: { borderWidth: 4, alignSelf: 'flex-start' },
   actions: { flexDirection: 'row', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.one, flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 1 },
   nameBlock: { gap: Spacing.one, marginTop: Spacing.two, paddingHorizontal: Spacing.two },
+  nameBeside: { flex: 1, marginTop: 0, paddingHorizontal: Spacing.four, minWidth: 0 },
   name: { lineHeight: 40 },
   bio: { maxWidth: 560, marginTop: Spacing.one },
   stats: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: Spacing.three },

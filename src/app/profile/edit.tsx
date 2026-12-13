@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'rea
 import { AirportField } from '@/components/airport-field';
 import { Avatar } from '@/components/avatar';
 import { AvatarLibrary } from '@/components/avatar-library';
+import { DreamField } from '@/components/dream-field';
 import { cityAirportCodes, HomeCityField, homeCityPlace } from '@/components/home-city-field';
 import { ThemedText } from '@/components/themed-text';
 import { CardAction } from '@/components/trip-card';
@@ -86,7 +87,6 @@ function Editor({ user }: { user: User }) {
   const [coverUrl, setCoverUrl] = useState(user.profileCoverUrl ?? '');
   const [styles_, setStyles] = useState<string[]>(user.travelStyles ?? []);
   const [dreams, setDreams] = useState<string[]>(user.dreamDestinations ?? []);
-  const [dreamDraft, setDreamDraft] = useState('');
   const [visited, setVisited] = useState<string[]>(user.countriesVisited ?? []);
   const [countryQuery, setCountryQuery] = useState('');
   const [uploading, setUploading] = useState<'avatar' | 'cover' | null>(null);
@@ -114,10 +114,9 @@ function Editor({ user }: { user: User }) {
 
   const toggleStyle = (s: string) =>
     setStyles((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : cur.length >= MAX_STYLES ? cur : [...cur, s]));
-  const addDream = () => {
-    const d = dreamDraft.trim();
+  const addDream = (label: string) => {
+    const d = label.trim().slice(0, LIMITS.dream);
     if (d && !dreams.some((x) => x.toLowerCase() === d.toLowerCase()) && dreams.length < MAX_DREAMS) setDreams([...dreams, d]);
-    setDreamDraft('');
   };
   const addCountry = (code: string) => {
     setVisited((cur) => (cur.includes(code) ? cur : [...cur, code]));
@@ -125,9 +124,10 @@ function Editor({ user }: { user: User }) {
   };
   const pickCity = (text: string, place?: ReturnType<typeof homeCityPlace>) => {
     setHomeCity(text);
-    // Picking a city fills in its main airport when you haven't chosen one yet.
+    // Picking a city switches the airport to the city's main one, unless yours is already in that city.
+    // You can still pick any other airport afterwards (people in Santa Barbara often fly from LAX).
     const codes = cityAirportCodes(place).filter((c) => airportByCode(c));
-    if (place && codes.length && !airportByCode(airport)) setAirport(codes[0]);
+    if (place && codes.length && !codes.includes(airport.trim().toUpperCase())) setAirport(codes[0]);
   };
 
   const upload = async (kind: 'avatar' | 'cover') => {
@@ -227,7 +227,13 @@ function Editor({ user }: { user: User }) {
         <Row style={{ alignItems: 'flex-start' }}>
           <HomeCityField value={homeCity} onChange={pickCity} />
           <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 200, gap: Spacing.one }}>
-            <AirportField label="Home airport" value={airport} onChange={(v) => setAirport(v)} placeholder="Search by city, name or code" />
+            <AirportField
+              label="Home airport"
+              value={airport}
+              onChange={(v) => setAirport(v)}
+              placeholder="Search by city, name or code"
+              style={{ flexBasis: 'auto', flexGrow: 0 }}
+            />
             {cityAirports.length > 1 || (cityAirports.length === 1 && airport.toUpperCase() !== cityAirports[0]) ? (
               <View style={[styles.wrap, { alignItems: 'baseline' }]}>
                 <ThemedText type="small" themeColor="textSecondary">
@@ -263,7 +269,10 @@ function Editor({ user }: { user: User }) {
           />
         </View>
         <View style={[styles.block, { maxWidth: 360 }]}>
-          <ThemedText type="smallBold">Instagram</ThemedText>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <ThemedText type="smallBold">Instagram</ThemedText>
+            <CharCount value={instagram} max={LIMITS.instagram} />
+          </Row>
           <View style={[styles.prefixBox, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <ThemedText themeColor="textSecondary">@</ThemedText>
             <TextInput
@@ -324,20 +333,8 @@ function Editor({ user }: { user: User }) {
         </View>
       </Section>
 
-      <Section title="Dream destinations">
-        <Row style={{ alignItems: 'center' }}>
-          <TextInput
-            value={dreamDraft}
-            onChangeText={setDreamDraft}
-            onSubmitEditing={addDream}
-            maxLength={LIMITS.dream}
-            placeholder="e.g. Patagonia, Kyoto in spring, Northern lights"
-            placeholderTextColor={theme.textSecondary}
-            returnKeyType="done"
-            style={[inputStyle, { flex: 1, minWidth: 200 }]}
-          />
-          <Button label="Add" variant="secondary" onPress={addDream} disabled={!dreamDraft.trim()} />
-        </Row>
+      <Section title="Dream destinations" hint={`Up to ${MAX_DREAMS}. Search our places so they match city pages and trips.`}>
+        <DreamField taken={dreams} onAdd={addDream} disabled={dreams.length >= MAX_DREAMS} />
         {dreams.length ? (
           <View style={styles.wrap}>
             {dreams.map((d) => (

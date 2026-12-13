@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -17,11 +17,13 @@ export function AirportField({
   value,
   onChange,
   placeholder,
+  style,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
+  style?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
@@ -31,7 +33,7 @@ export function AirportField({
   const hints = useMemo(() => (focused && !picked ? searchAirports(value) : []), [focused, picked, value]);
 
   return (
-    <View style={styles.field}>
+    <View style={[styles.field, style]}>
       <ThemedText type="smallBold">{label}</ThemedText>
       <TextInput
         value={value}

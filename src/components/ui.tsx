@@ -127,12 +127,17 @@ export function Button({
   );
 }
 
-/** "180/200", shown only once the text is near its limit. Red at the limit. */
+/** "12/200": always shown, quiet grey, darker near the limit and red at it. */
 export function CharCount({ value, max }: { value: string | undefined; max: number | undefined }) {
+  const theme = useTheme();
   const n = value?.length ?? 0;
-  if (!max || !nearLimit(n, max)) return null;
+  if (!max) return null;
   return (
-    <ThemedText type="small" themeColor="textSecondary" style={n >= max ? { color: '#D93F3F' } : undefined} accessibilityLiveRegion="polite">
+    <ThemedText
+      type="small"
+      style={{ color: n >= max ? '#D93F3F' : nearLimit(n, max) ? theme.text : theme.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] }}
+      accessibilityLabel={`${n} of ${max} characters`}
+      accessibilityLiveRegion="polite">
       {n}/{max}
     </ThemedText>
   );
