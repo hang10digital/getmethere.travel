@@ -16,7 +16,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 
-import { AI_PLANS, aiModel, runClaude, communityPicks, fallbackOptions, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, minDraftCredits, placesIn, reply, rest, rpc, signedInUser, type Balance, type ChatTurn, type TripDraft } from './_ai';
+import { AI_PLANS, aiModel, friendLine, runClaude, communityPicks, fallbackOptions, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, minDraftCredits, placesIn, reply, rest, rpc, signedInUser, type Balance, type ChatTurn, type TripDraft } from './_ai';
 
 const SCHEMA = {
   type: 'object',
@@ -75,6 +75,8 @@ export async function POST(request: Request): Promise<Response> {
   const today = typeof body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const home = [user.homeCity, user.homeAirport].filter(Boolean).join(', ');
   const details = detailLines(body.details, home);
+  const friends = await friendLine(user, body.details).catch(() => '');
+  if (friends) details.push(friends);
   const set = body.details && typeof body.details === 'object' ? (body.details as { destinations?: unknown }).destinations : undefined;
   const wanted = Array.isArray(set) && set.length ? set.filter((x): x is string => typeof x === 'string') : placesIn(prompt);
   const picks = await communityPicks(user, wanted);

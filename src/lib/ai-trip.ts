@@ -29,6 +29,8 @@ export type TripDetails = {
   destinations: string[];
   /** Specific places or things they want to do or see (from our catalog, or typed). */
   mustDo: string[];
+  /** Travel friends coming along (user ids): the planner takes their travel styles into account. */
+  friends: string[];
   /** Flight preferences: '' = any. */
   stops: '' | 'nonstop' | 'one';
   cabin: '' | 'economy' | 'premium' | 'business' | 'first';
@@ -96,7 +98,7 @@ export function nextMonths(from = new Date()): { value: string; label: string }[
 
 /** Details saved before When and How long existed (a start date and days only) in today's shape. */
 export function withDetails(base: TripDetails, saved: Partial<TripDetails>): TripDetails {
-  const d = { ...base, ...saved };
+  const d = { ...base, ...saved, friends: Array.isArray(saved.friends) ? saved.friends : [] };
   if (!('when' in saved)) d.when = saved.startDate ? 'date' : base.when;
   if (!('length' in saved)) d.length = saved.days ? 'exact' : base.length;
   return d;
@@ -147,6 +149,7 @@ export function profileDetails(profile: { homeAirport?: string; travelStyles?: s
     styles: profile.travelStyles ?? [],
     destinations: [],
     mustDo: [],
+    friends: [],
     stops: '',
     cabin: '',
     airline: '',

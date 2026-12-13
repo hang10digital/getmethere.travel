@@ -294,6 +294,7 @@ export const selectAllLoungeReviews = (s: State) => s.loungeReviews;
 export const selectAuthReady = (s: State) => s.authReady;
 export const selectCurrentUser = (s: State) => s.users.find((u) => u.id === s.currentUserId) ?? null;
 export const selectUser = (id: string) => (s: State) => s.users.find((u) => u.id === id) ?? null;
+export const selectUsers = (s: State) => s.users;
 export const selectPublicTrips = (s: State) =>
   s.trips.filter((t) => t.visibility === 'public').sort((a, b) => b.likes + b.copies * 3 - (a.likes + a.copies * 3));
 export const selectMyTrips = (s: State) =>

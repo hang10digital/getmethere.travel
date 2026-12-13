@@ -30,7 +30,7 @@ import {
 import { changeCredits, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { ItemRow } from '@/components/item-row';
-import { ItemSheet, PhotoDay } from '@/components/itinerary-views';
+import { CompactRow, ItemSheet, PhotoDay } from '@/components/itinerary-views';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { rateAi } from '@/lib/ai-feedback';
 import { AiFeedbackBar } from '@/components/ai-feedback-bar';
@@ -427,6 +427,13 @@ export default function PlanWithAiScreen() {
   );
 }
 
+type DraftLayout = 'cards' | 'photos' | 'list';
+const LAYOUTS: { value: DraftLayout; label: string }[] = [
+  { value: 'cards', label: 'Cards' },
+  { value: 'photos', label: 'Photos' },
+  { value: 'list', label: 'List' },
+];
+
 /** The draft: cover, days of photo tiles, and the chat that changes it (beside it on wide screens). */
 function DraftView({
   draft,
@@ -456,8 +463,25 @@ function DraftView({
   // One photo per plan, no repeats (the cover counts), as on the trip page.
   const photos = useTripPhotos(items, coverUrl);
   const byTime = (a: ItineraryItem, b: ItineraryItem) => (a.time || '99').localeCompare(b.time || '99');
+  // Cards by default (the trip page's expandable rows): compact for long trips. Photos and List on demand.
+  const [view, setView] = useState<DraftLayout>('cards');
+  const show = (group: ItineraryItem[]) => {
+    if (view === 'photos') return <PhotoDay items={group} onOpen={onOpen} highlight={changed} />;
+    const ring = (i: ItineraryItem, node: React.ReactNode) => (
+      <View key={i.id} style={changed.has(i.id) ? styles.changed : undefined}>
+        {node}
+      </View>
+    );
+    if (view === 'list') return <View>{group.map((i) => ring(i, <CompactRow item={i} onPress={() => onOpen(i)} />))}</View>;
+    return <View style={{ gap: Spacing.two }}>{group.map((i) => ring(i, <ItemRow item={i} />))}</View>;
+  };
   const plan = (
     <View style={{ gap: Spacing.four, flex: wide ? 1 : undefined, minWidth: 0 }}>
+      <Row>
+        {LAYOUTS.map((l) => (
+          <Chip key={l.value} label={l.label} selected={view === l.value} onPress={() => setView(l.value)} />
+        ))}
+      </Row>
       {days.map((day, n) => (
         <View key={day} style={{ gap: Spacing.two }}>
           <ThemedText type="smallBold" style={{ fontSize: 16 }}>
@@ -466,7 +490,7 @@ function DraftView({
               {formatDay(day)}
             </ThemedText>
           </ThemedText>
-          <PhotoDay items={items.filter((i) => i.day === day).sort(byTime)} onOpen={onOpen} highlight={changed} />
+          {show(items.filter((i) => i.day === day).sort(byTime))}
         </View>
       ))}
       {ideas.length ? (
@@ -474,10 +498,9 @@ function DraftView({
           <ThemedText type="smallBold" style={{ fontSize: 16 }}>
             Ideas
           </ThemedText>
-          <PhotoDay items={ideas} onOpen={onOpen} highlight={changed} />
+          {show(ideas)}
         </View>
       ) : null}
-      <View style={{ alignSelf: 'flex-start' }}>{save}</View>
     </View>
   );
   return (
@@ -657,6 +680,7 @@ const styles = StyleSheet.create({
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
   heroWhere: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.95 },
   chatCol: { width: 360, gap: Spacing.three },
+  changed: { borderWidth: 2, borderColor: Accent, borderRadius: 14, padding: 2 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, columnGap: Spacing.five, rowGap: Spacing.two },
   stat: { minWidth: 70 },
   statValue: { fontSize: 22, lineHeight: 28, fontWeight: '800' },
