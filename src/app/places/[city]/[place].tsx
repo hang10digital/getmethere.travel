@@ -11,7 +11,7 @@ import { AddToList, InLists, ListsWithPlace } from '@/components/list-ui';
 import { AddPlacePhoto } from '@/components/add-place-photo';
 import { cityHref, Photo, standInFor } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
-import { HeartButton, useThingStats } from '@/components/heart-button';
+import { useThingStats } from '@/components/heart-button';
 import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
 import { PersonRow } from '@/components/person-row';
 import { SaveToTrip } from '@/components/save-to-trip';
@@ -39,6 +39,8 @@ import { metresBetween } from '@/lib/geocode';
 import { cleanWebsite } from '@/lib/google-places';
 import { usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
 import { canUpgrade, goodLeadPhoto, ownArticleFits, stayFits, usePlacePhotoFor, wikimediaUrl } from '@/lib/stored-place-photos';
+import { uniquePhotos } from '@/lib/place-photos';
+import { HeroFacts } from '@/components/hero-facts';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
 import type { Category, Trip } from '@/lib/types';
 
@@ -151,7 +153,8 @@ export default function PlaceScreen() {
   if (ownLead) photos.push(ownLead);
   if (!place?.photoUrl && storedPhoto && !chosen) photos.push(storedPhoto);
   if (wikiPhoto && !ownLead) photos.push(wikiPhoto);
-  const [hero, ...more] = photos;
+  // The same picture can come from two of these (a stored copy of the Wikipedia lead at another size).
+  const [hero, ...more] = uniquePhotos(photos);
   // Store the better photo, so cards and the next visitor get it too (signed-in visitors only).
   const upgradeUrl = ownLead && storedPhoto && toRemember && isListedPlace(toRemember.placeKey, toRemember.name) ? ownLead.url : null;
   useEffect(() => {
@@ -223,36 +226,20 @@ export default function PlaceScreen() {
       <View>
         <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} standIn={category ? standInFor(category, subtype, name) : undefined} />
         <View style={styles.heroText}>
-          <ThemedText style={styles.kicker}>{[typeLabel, town].filter(Boolean).join(' · ')}</ThemedText>
           <ThemedText style={styles.heroTitle}>{name}</ThemedText>
-          {save ? (
-            <View style={{ marginVertical: 4 }}>
-              <VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} onPhoto />
-            </View>
-          ) : null}
-          {n > 0 || hearts > 0 ? (
-            <ThemedText style={styles.kicker}>
-              {[
-                hearts > 0 ? `Saved by ${hearts}` : '',
-                n > 0 ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
-              ]
-                .filter(Boolean)
-                .join('  ·  ')}
-            </ThemedText>
-          ) : null}
-          {place?.doing?.length ? (
-            <ThemedText style={styles.kicker} numberOfLines={1}>
-              Travellers come for {joinWords(place.doing.slice(0, 3).map((d) => d.toLowerCase()))}
-            </ThemedText>
-          ) : null}
         </View>
-        {category && CATS.includes(category) ? (
-          <HeartButton thing={{ kind: 'place', key: placeKey, name, category, subtype, location: town, photoUrl: hero?.url }} />
-        ) : null}
       </View>
       {hero?.credit ? <Credit photo={hero} /> : null}
+      <HeroFacts
+        kicker={[typeLabel, town, place?.doing?.length ? `Travellers come for ${joinWords(place.doing.slice(0, 3).map((d) => d.toLowerCase()))}` : '']
+          .filter(Boolean)
+          .join(' · ')}
+        votes={save ? <VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} /> : null}
+        trips={n}
+        save={category && CATS.includes(category) ? { kind: 'place', key: placeKey, name, category, subtype, location: town, photoUrl: hero?.url } : undefined}
+      />
       {inArea || category ? (
-        <View style={{ gap: 4, marginTop: hero?.credit ? 0 : -Spacing.two }}>
+        <View style={{ gap: 4 }}>
           {inArea ? (
             <ThemedText type="small" themeColor="textSecondary">
               In{' '}

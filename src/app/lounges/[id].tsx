@@ -4,7 +4,8 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { AdminEditButton, LoungeEditor } from '@/components/admin-edit';
 
-import { HeartButton, useThingStats } from '@/components/heart-button';
+import { useThingStats } from '@/components/heart-button';
+import { HeroFacts } from '@/components/hero-facts';
 import { LoungePhoto, useLoungePhoto } from '@/components/lounge-card';
 import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
 import { SaveToTrip } from '@/components/save-to-trip';
@@ -83,10 +84,7 @@ export default function LoungeScreen() {
       </View>
       {editing ? <LoungeEditor lounge={lounge} autoPhoto={freePhoto?.url} onClose={() => setEditing(false)} /> : null}
 
-      <View>
-        <LoungePhoto lounge={lounge} url={photo?.url} height={320} />
-        <HeartButton thing={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${airport.code} · ${lounge.terminal}`, photoUrl: freePhoto?.url }} />
-      </View>
+      <LoungePhoto lounge={lounge} url={photo?.url} height={320} />
       {photo?.credit ? (
         <Pressable onPress={() => photo.link && Linking.openURL(photo.link)} disabled={!photo.link} style={{ marginTop: -Spacing.three }}>
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
@@ -115,17 +113,13 @@ export default function LoungeScreen() {
         <ThemedText type="title" style={styles.title}>
           {lounge.name}
         </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {[
-            lounge.terminal,
-            stats?.hearts ? `Saved by ${stats.hearts}` : '',
-            stats?.trips ? `In ${stats.trips} ${stats.trips === 1 ? 'trip' : 'trips'}` : '',
-          ]
-            .filter(Boolean)
-            .join('  ·  ')}
-        </ThemedText>
         <View style={{ marginTop: Spacing.two }}>
-          <VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} />
+          <HeroFacts
+            kicker={lounge.terminal}
+            votes={<VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} />}
+            trips={stats?.trips ?? 0}
+            save={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${airport.code} · ${lounge.terminal}`, photoUrl: freePhoto?.url }}
+          />
         </View>
       </View>
 

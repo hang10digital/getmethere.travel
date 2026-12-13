@@ -1,9 +1,9 @@
 import { Link, useLocalSearchParams } from 'expo-router';
+import { HeroFacts } from '@/components/hero-facts';
 import { useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CityMissing, dayHeart, DayPreview, daysHref, StopThumb, useCity } from '@/components/city-ui';
-import { HeartButton } from '@/components/heart-button';
 import { DayMap, type DayPin } from '@/components/day-map';
 import { cityHref } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
@@ -84,14 +84,11 @@ export default function SampleDayScreen() {
           {photos.length ? photos.map((s) => <StopThumb key={s.item.id} stop={s} height={260} radius={0} />) : <View style={{ flex: 1, backgroundColor: theme.backgroundElement }} />}
         </View>
         <View style={styles.shade} pointerEvents="none" />
-        <HeartButton thing={dayHeart(day)} showCount />
         <View style={styles.heroText} pointerEvents="none">
-          <ThemedText style={styles.kicker}>
-            {[formatDay(day.day), `${stops.length} stops`, dayPace(stops.length)].join(' · ')}
-          </ThemedText>
           <ThemedText style={styles.heroTitle}>{day.title}</ThemedText>
         </View>
       </View>
+      <HeroFacts kicker={[formatDay(day.day), `${stops.length} stops`, dayPace(stops.length)].join(' · ')} save={dayHeart(day)} />
 
       <View style={styles.bar}>
         <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>

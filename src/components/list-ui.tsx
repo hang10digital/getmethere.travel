@@ -19,7 +19,7 @@ import {
 import type { Heartable } from '@/lib/hearts';
 import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 
-import { HeartButton, useThingStats } from './heart-button';
+import { CardStats } from './card-stats';
 import { PlacePhoto, placeHeart } from './place-card';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -66,7 +66,6 @@ export function ListCard({ list, showOwner = true }: { list: TravelList; showOwn
   const theme = useTheme();
   const owner = useStore(selectUser(list.ownerId), list.ownerId);
   const first = list.items.slice(0, 3);
-  const saves = useThingStats('list', list.visibility === 'public' ? list.id : '')?.hearts ?? 0;
   return (
     <Link href={listHref(list.id)} asChild>
       <Pressable style={StyleSheet.flatten([styles.card, { borderColor: theme.backgroundSelected }])}>
@@ -82,14 +81,13 @@ export function ListCard({ list, showOwner = true }: { list: TravelList; showOwn
               <ThemedText style={{ fontSize: 28, lineHeight: 34 }}>📝</ThemedText>
             </View>
           )}
-          {list.visibility === 'public' ? <HeartButton thing={listHeart(list)} /> : null}
         </View>
         <View style={{ gap: 2, padding: Spacing.three }}>
           <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }} numberOfLines={2}>
             {list.title}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {[showOwner && owner ? `By ${owner.name.split(' ')[0]}` : '', placesCount(list), saves ? `${saves} saved` : '', list.visibility === 'private' ? 'Only you' : '']
+            {[showOwner && owner ? `By ${owner.name.split(' ')[0]}` : '', placesCount(list), list.visibility === 'private' ? 'Only you' : '']
               .filter(Boolean)
               .join(' · ')}
           </ThemedText>
@@ -102,6 +100,11 @@ export function ListCard({ list, showOwner = true }: { list: TravelList; showOwn
               {list.items.map((i) => i.name).join(' · ')}
             </ThemedText>
           )}
+          {list.visibility === 'public' ? (
+            <View style={{ marginTop: Spacing.one }}>
+              <CardStats stats={undefined} save={listHeart(list)} />
+            </View>
+          ) : null}
         </View>
       </Pressable>
     </Link>

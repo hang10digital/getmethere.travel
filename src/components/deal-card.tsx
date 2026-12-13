@@ -109,7 +109,6 @@ export function DealCard({
       <Linked href={href}>
         <View>
           <Photo id={id} url={photo?.url} icon={icon} height={190} standIn={place ? standInFor(place.category, place.subtype, place.title) : undefined} />
-          {heart ? <HeartButton thing={heart} /> : null}
           {off >= 10 ? <OffBadge off={off} /> : null}
         </View>
       </Linked>
@@ -146,6 +145,7 @@ export function DealCard({
         {extra}
       </View>
       <View style={styles.actions}>
+        {heart ? <HeartButton thing={heart} look="stat" /> : null}
         {book ? (
           <Pressable onPress={book.onPress} hitSlop={8} accessibilityRole="link">
             <ThemedText type="small" themeColor="textSecondary">

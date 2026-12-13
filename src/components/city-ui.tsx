@@ -22,7 +22,6 @@ import { BookLinks } from './book-links';
 import { cityHref, PlacePhoto, THING_PHOTO, placeHeart, placeHref, placeLink, usePlaceNumbers } from './place-card';
 import { CardStats } from './card-stats';
 import { LineIcon, type LineIconName } from './line-icon';
-import { HeartButton } from './heart-button';
 import { dayHeartKey, type Heartable } from '@/lib/hearts';
 import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
@@ -440,7 +439,6 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
       <Link href={placeHref(place)} asChild>
         <Pressable style={narrow ? styles.rowPhotoFull : styles.rowPhoto}>
           <PlacePhoto place={place} id={place.key} height={narrow ? 180 : 128} />
-          <HeartButton thing={placeHeart(place)} />
         </Pressable>
       </Link>
       <View style={styles.rowBody}>
@@ -452,7 +450,7 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
         <ThemedText type="small" themeColor="textSecondary">
           {meta}
         </ThemedText>
-        <CardStats stats={numbers} />
+        <CardStats stats={numbers} save={placeHeart(place)} />
         {how.length > 0 && (
           <ThemedText type="small" themeColor="textSecondary">
             Getting there: {how.join(', ').toLowerCase()}
@@ -513,7 +511,6 @@ export function ThingCard({
               {place.title}
             </ThemedText>
           </View>
-          <HeartButton thing={placeHeart(place)} />
         </Pressable>
       </Link>
       {kicker || meta ? (
@@ -521,7 +518,7 @@ export function ThingCard({
           {[kicker, meta].filter(Boolean).join(' · ')}
         </ThemedText>
       ) : null}
-      <CardStats stats={numbers} time={place.timeOfDay}>
+      <CardStats stats={numbers} time={place.timeOfDay} save={placeHeart(place)}>
         {cost ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13, fontWeight: '600' }} accessibilityLabel={`Cost ${cost}`}>
             {cost}
@@ -582,7 +579,6 @@ export function DayPreview({ day }: { day: SampleDay }) {
           ) : (
             <View style={[styles.stripPhoto, { backgroundColor: theme.backgroundElement }]} />
           )}
-          <HeartButton thing={dayHeart(day)} />
         </View>
         <View style={{ gap: 2, padding: Spacing.three }}>
           <ThemedText type="smallBold" numberOfLines={1}>
@@ -594,6 +590,9 @@ export function DayPreview({ day }: { day: SampleDay }) {
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
             {stops.map((s) => s.name).join(' → ')}
           </ThemedText>
+          <View style={{ marginTop: Spacing.one }}>
+            <CardStats stats={undefined} save={dayHeart(day)} />
+          </View>
         </View>
       </Pressable>
     </Link>

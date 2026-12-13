@@ -202,7 +202,7 @@ export default function HomeScreen() {
       {dreamTrips.length > 0 && (
         <Shelf title="To your dream destinations" note={dreams.join(' · ')}>
           {dreamTrips.map(({ trip, dream }) => (
-            <TripCard key={trip.id} trip={trip} note={dream} />
+            <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={dream} />
           ))}
         </Shelf>
       )}
@@ -210,7 +210,7 @@ export default function HomeScreen() {
       {fromHome && homeTrips.length > 0 && (
         <Shelf title={fromHome.title}>
           {homeTrips.map((trip) => (
-            <TripCard key={trip.id} trip={trip} note={tripNote(facts.get(trip.id))} />
+            <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={tripNote(facts.get(trip.id))} />
           ))}
         </Shelf>
       )}
@@ -218,7 +218,7 @@ export default function HomeScreen() {
       {mayLike.length > 0 && (
         <Shelf title="Trips you may like" more={{ href: '/', label: 'Discover' }}>
           {mayLike.map(({ trip, why }) => (
-            <TripCard key={trip.id} trip={trip} note={why} />
+            <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={why} />
           ))}
         </Shelf>
       )}

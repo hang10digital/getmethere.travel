@@ -7,7 +7,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { AREA_TAGS, areaContentKey, type AreaEdit, type AreaTag, type CityArea } from '@/lib/areas';
 import { AREA_SEEDS } from '@/lib/areas-data';
 import { areaHeartKey, type Heartable } from '@/lib/hearts';
-import { HeartButton, useThingStats } from './heart-button';
+import { useThingStats } from './heart-button';
 import { CardStats, type CardNumbers } from './card-stats';
 import { citySlug, slug } from '@/lib/discover';
 import { useContentVotes } from '@/hooks/use-content-votes';
@@ -111,9 +111,8 @@ export function NeighbourhoodCard({ area, cityName, full }: { area: CityArea; ci
               {area.name}
             </ThemedText>
           </View>
-          <HeartButton thing={areaHeart(area, cityName)} />
         </View>
-        <CardStats stats={numbers} />
+        <CardStats stats={numbers} save={areaHeart(area, cityName)} />
         <ThemedText type="small" numberOfLines={full ? undefined : 3}>
           {area.blurb ?? areaFallbackLine(area)}
         </ThemedText>
