@@ -7,9 +7,11 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, ErrorText, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, loadAssistant, type AssistantMessage } from '@/lib/ai-assistant';
+import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, loadAssistant, type AssistantMessage, type PlanChange } from '@/lib/ai-assistant';
 import { AiPlanError, draftInput, draftItems, formatCredits, getAiCredits, type AiCredits, type DraftItem } from '@/lib/ai-trip';
-import { addItem } from '@/lib/api';
+import { addItem, deleteItem, updateItem } from '@/lib/api';
+import { itemInput } from '@/lib/reorder';
+import { formatTime } from '@/lib/prefs';
 import { useAiSettings } from '@/lib/ai-settings';
 import { formatDay } from '@/lib/dates';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
@@ -42,6 +44,9 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
   // Suggestions added in this visit, by message id and index, so the card says "Added" right away.
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<string | null>(null);
+  // Changes applied in this visit, with what's needed to undo them.
+  const [applied, setApplied] = useState<Record<string, { undo: () => Promise<unknown> }>>({});
+  const [applying, setApplying] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -60,7 +65,7 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
     setBusy(true);
     setError(null);
     setText('');
-    const pending: AssistantMessage = { id: 'pending', role: 'user', content: m, suggestions: [], userId: user.id, createdAt: new Date().toISOString() };
+    const pending: AssistantMessage = { id: 'pending', role: 'user', content: m, suggestions: [], changes: [], userId: user.id, createdAt: new Date().toISOString() };
     setMessages((all) => [...(all ?? []), pending]);
     try {
       const res = await askAssistant(trip.id, m, user.id);
@@ -92,6 +97,66 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
       setAdding(null);
     }
   };
+
+  const shiftDay = (day: string | undefined, from: string | null, to: string | null) => {
+    if (!day || !from || !to) return day;
+    const d = new Date(Date.parse(day) + (Date.parse(to) - Date.parse(from)));
+    return d.toISOString().slice(0, 10);
+  };
+
+  /** Applies one change and remembers how to undo it. */
+  const applyOne = async (key: string, c: PlanChange) => {
+    const item = items.find((i) => i.id === c.itemId);
+    if (!item) return;
+    const before = itemInput(item);
+    if (c.action === 'remove') {
+      await deleteItem(trip.id, item.id);
+      setApplied((a) => ({ ...a, [key]: { undo: () => addItem(trip.id, before) } }));
+    } else {
+      const endDay = shiftDay(item.details.endDay, item.day ?? null, c.day);
+      await updateItem(trip.id, item.id, { ...before, day: c.day, time: c.time, details: { ...before.details, ...(endDay ? { endDay } : {}) } });
+      setApplied((a) => ({ ...a, [key]: { undo: () => updateItem(trip.id, item.id, before) } }));
+    }
+  };
+
+  const apply = async (pending: [string, PlanChange][]) => {
+    setApplying(pending.length > 1 ? 'all' : pending[0][0]);
+    setError(null);
+    try {
+      for (const [key, c] of pending) await applyOne(key, c);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setApplying(null);
+    }
+  };
+
+  const undo = async (key: string) => {
+    const a = applied[key];
+    if (!a) return;
+    setApplying(key);
+    try {
+      await a.undo();
+      setApplied((all) => {
+        const next = { ...all };
+        delete next[key];
+        return next;
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setApplying(null);
+    }
+  };
+
+  /** Done already: applied here, or the trip already looks like the change (applied by someone else). */
+  const isDone = (key: string, c: PlanChange) => {
+    if (applied[key]) return true;
+    const item = items.find((i) => i.id === c.itemId);
+    if (!item) return c.action === 'remove';
+    return c.action === 'move' && (item.day ?? null) === c.day && (item.time?.slice(0, 5) ?? null) === c.time;
+  };
+  const when = (day: string | null, time: string | null) => [day ? formatDay(day) : 'no day', time ? formatTime(time) : ''].filter(Boolean).join(' ');
 
   const clear = async () => {
     await clearAssistant(trip.id);
@@ -158,6 +223,66 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
                           </Pressable>
                         )}
                       </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+            {m.changes.length ? (
+              <View style={[styles.changes, { borderColor: theme.backgroundSelected }]}>
+                <View style={styles.addRow}>
+                  <ThemedText type="smallBold">Suggested changes</ThemedText>
+                  {(() => {
+                    const pending = m.changes.map((c, n) => [`${m.id}~${n}`, c] as [string, PlanChange]).filter(([k, c]) => !isDone(k, c) && items.some((i) => i.id === c.itemId));
+                    return pending.length > 1 ? (
+                      <Pressable onPress={() => apply(pending)} disabled={!!applying} hitSlop={6} accessibilityRole="button">
+                        <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                          {applying === 'all' ? 'Applying…' : `Apply all ${pending.length}`}
+                        </ThemedText>
+                      </Pressable>
+                    ) : null;
+                  })()}
+                </View>
+                {m.changes.map((c, n) => {
+                  const key = `${m.id}~${n}`;
+                  const done = isDone(key, c);
+                  const gone = !done && !items.some((i) => i.id === c.itemId);
+                  return (
+                    <View key={key} style={[styles.change, { borderColor: theme.backgroundSelected }]}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <ThemedText type="small">
+                          <ThemedText type="smallBold">{c.action === 'remove' ? 'Remove ' : 'Move '}</ThemedText>
+                          {c.title}
+                        </ThemedText>
+                        <ThemedText type="small" themeColor="textSecondary">
+                          {c.action === 'move' ? `${when(c.fromDay, c.fromTime)} → ${when(c.day, c.time)}` : when(c.fromDay, c.fromTime)}
+                          {c.reason ? ` · ${c.reason}` : ''}
+                        </ThemedText>
+                      </View>
+                      {gone ? (
+                        <ThemedText type="small" themeColor="textSecondary">
+                          No longer on the trip
+                        </ThemedText>
+                      ) : done ? (
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                            ✓ Done
+                          </ThemedText>
+                          {applied[key] ? (
+                            <Pressable onPress={() => undo(key)} disabled={!!applying} hitSlop={6} accessibilityRole="button">
+                              <ThemedText type="small" themeColor="textSecondary">
+                                {applying === key ? 'Undoing…' : 'Undo'}
+                              </ThemedText>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      ) : (
+                        <Pressable onPress={() => apply([[key, c]])} disabled={!!applying} style={[styles.applyBtn, { borderColor: Accent }]} accessibilityRole="button" accessibilityLabel={`Apply: ${c.action} ${c.title}`}>
+                          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                            {applying === key ? '…' : 'Apply'}
+                          </ThemedText>
+                        </Pressable>
+                      )}
                     </View>
                   );
                 })}
@@ -235,6 +360,9 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.three },
   bubble: { maxWidth: '85%', borderRadius: 16, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
+  changes: { alignSelf: 'stretch', borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
+  change: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.two, borderTopWidth: StyleSheet.hairlineWidth },
+  applyBtn: { borderWidth: 1.5, borderRadius: 999, paddingVertical: 4, paddingHorizontal: Spacing.three },
   addRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.one },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two, borderWidth: 1, borderRadius: 14, padding: Spacing.two },
   input: { flex: 1, minHeight: 44, maxHeight: 160, fontSize: 16, padding: Spacing.one },

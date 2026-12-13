@@ -2,6 +2,7 @@ import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, TextInput, View } from 'react-native';
 
+import { AiUserCredits } from '@/components/admin-ai-usage';
 import { Action, AdminNav, DailyBars, ListRow, Stat, StatGrid, Tag } from '@/components/admin-ui';
 import { Avatar } from '@/components/avatar';
 import { Pill } from '@/components/explore-ui';
@@ -165,6 +166,8 @@ export default function AdminUserScreen() {
           ))}
         </Row>
       </Card>
+
+      <AiUserCredits userId={user.id} />
 
       <Card>
         <ThemedText type="smallBold">Account</ThemedText>

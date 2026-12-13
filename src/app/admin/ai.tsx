@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { AiUsage } from '@/components/admin-ai-usage';
 import { AdminNav } from '@/components/admin-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ErrorText, Screen } from '@/components/ui';
@@ -54,6 +55,8 @@ export default function AdminAi() {
         title="AI"
         intro="The model behind the AI planner and trip assistant, and what AI credits cost. 1 credit = 1/100 of a cent of what Claude costs us, so these numbers set your margin."
       />
+
+      <AiUsage />
 
       <Section title="Model">
         <View style={styles.row}>

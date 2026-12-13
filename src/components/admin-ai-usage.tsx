@@ -1,0 +1,174 @@
+import { Link } from 'expo-router';
+import { useState } from 'react';
+import { TextInput, View } from 'react-native';
+
+import { Action, DailyBars, ListRow, Stat, StatGrid } from '@/components/admin-ui';
+import { Pill } from '@/components/explore-ui';
+import { ThemedText } from '@/components/themed-text';
+import { Card, ErrorText, Row } from '@/components/ui';
+import { Accent, Spacing } from '@/constants/theme';
+import { useLoad } from '@/hooks/use-load';
+import { useTheme } from '@/hooks/use-theme';
+import { grantAiCredits, loadAiReport, loadAiUser, type AiReport, type AiUser } from '@/lib/admin';
+import { formatCredits } from '@/lib/ai-trip';
+
+const usd = (credits: number) => `$${(credits / 10000).toFixed(credits < 100000 ? 2 : 0)}`;
+const RANGES = [
+  { id: '7', label: '7 days', days: 7 },
+  { id: '30', label: '30 days', days: 30 },
+  { id: '90', label: '90 days', days: 90 },
+  { id: 'all', label: 'All time', days: 3650 },
+] as const;
+
+/** Admin → AI usage: what AI cost us, who uses it, and credits handed out. Revenue fills in once payments are connected. */
+export function AiUsage() {
+  const [range, setRange] = useState<(typeof RANGES)[number]['id']>('30');
+  const [report, setReport] = useState<AiReport | null>(null);
+  const days = RANGES.find((r) => r.id === range)!.days;
+  const { error, loading } = useLoad(() => {
+    const end = new Date(Date.now() + 60_000);
+    return loadAiReport(new Date(end.getTime() - days * 864e5), end).then(setReport);
+  }, `ai-report:${range}`);
+
+  return (
+    <Card style={{ gap: Spacing.three }}>
+      <View style={{ gap: 2 }}>
+        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          Usage and cost
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Cost is what Claude charged us (credits ÷ 10,000). Revenue from credit packs shows here once payments are connected.
+        </ThemedText>
+      </View>
+      <Row>
+        {RANGES.map((r) => (
+          <Pill key={r.id} label={r.label} selected={range === r.id} onPress={() => setRange(r.id)} />
+        ))}
+      </Row>
+      <ErrorText message={error} />
+      {report && !loading ? (
+        <>
+          <StatGrid>
+            <Stat label="Claude cost" value={usd(report.credits_spent)} note={`${formatCredits(report.credits_spent)} credits`} />
+            <Stat label="Trip drafts" value={report.drafts} note={report.drafts ? `avg ${formatCredits(Math.round(report.draft_credits / report.drafts))} credits` : undefined} />
+            <Stat label="Assistant questions" value={report.questions} note={report.questions ? `avg ${formatCredits(Math.round(report.question_credits / report.questions))} credits` : undefined} />
+            <Stat label="People using AI" value={report.active_users} />
+            <Stat label="Revenue (packs)" value={usd(0)} note={report.purchased ? `${formatCredits(report.purchased)} credits sold` : 'payments not connected'} />
+            <Stat label="Credits given" value={formatCredits(report.trial_given + report.admin_given)} note={`trials ${formatCredits(report.trial_given)} · grants ${formatCredits(report.admin_given)}`} />
+            <Stat label="Unused balances" value={formatCredits(report.balance_outstanding)} note={`up to ${usd(report.balance_outstanding)} if all used`} />
+          </StatGrid>
+          {report.daily.length ? <DailyBars data={report.daily.map((d) => ({ day: d.day, value: d.credits }))} label="credits spent" /> : null}
+          {report.top_users.length ? (
+            <View>
+              <ThemedText type="smallBold">Top users</ThemedText>
+              {report.top_users.map((u, n) => (
+                <ListRow key={u.user_id} last={n === report.top_users.length - 1}>
+                  <Link href={`/admin/users/${u.user_id}`} style={{ flex: 1 }}>
+                    <ThemedText type="small">
+                      {u.name ?? 'Unknown'}{' '}
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {u.plan ?? ''}
+                      </ThemedText>
+                    </ThemedText>
+                  </Link>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {u.drafts} drafts · {u.questions} questions · {formatCredits(u.credits)} credits · {usd(u.credits)}
+                  </ThemedText>
+                </ListRow>
+              ))}
+            </View>
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              No AI use in this period yet.
+            </ThemedText>
+          )}
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
+/** A user's AI credits on their admin page: balance, recent moves, and giving credits. */
+export function AiUserCredits({ userId }: { userId: string }) {
+  const theme = useTheme();
+  const [data, setData] = useState<AiUser | null>(null);
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const { error } = useLoad(() => loadAiUser(userId).then(setData), `ai-user:${userId}:${version}`);
+  const [grantError, setGrantError] = useState<string | null>(null);
+
+  const grant = async () => {
+    const n = Math.round(Number(amount));
+    if (!n) return setGrantError('Enter a number of credits (negative to take some away).');
+    setBusy(true);
+    setGrantError(null);
+    try {
+      await grantAiCredits(userId, n, note.trim() || 'Admin grant');
+      setDone(`${n > 0 ? 'Gave' : 'Took'} ${formatCredits(Math.abs(n))} credits.`);
+      setAmount('');
+      setNote('');
+      setVersion((v) => v + 1);
+    } catch (e) {
+      setGrantError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const b = data?.balance;
+  return (
+    <Card style={{ gap: Spacing.two }}>
+      <ThemedText type="smallBold">AI credits</ThemedText>
+      <ErrorText message={error} />
+      {data ? (
+        <>
+          <ThemedText type="small" themeColor="textSecondary">
+            {b
+              ? `${formatCredits(b.monthly_left + b.extra)} left (${formatCredits(b.monthly_left)} of ${formatCredits(b.month_allowance)} monthly + ${formatCredits(b.extra)} extra)`
+              : 'Hasn’t opened the AI planner yet.'}{' '}
+            · used {formatCredits(data.spent_30d)} in 30 days ({usd(data.spent_30d)}) · {formatCredits(data.spent_all)} all time ({usd(data.spent_all)})
+          </ThemedText>
+          {data.log.slice(0, 8).map((l, n) => (
+            <ThemedText key={n} type="small" themeColor="textSecondary">
+              <ThemedText type="small" style={{ color: l.delta > 0 ? Accent : undefined }}>
+                {l.delta > 0 ? '+' : ''}
+                {formatCredits(l.delta)}
+              </ThemedText>{' '}
+              · {l.note ?? l.reason} · {new Date(l.at).toLocaleDateString()}
+            </ThemedText>
+          ))}
+        </>
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'center' }}>
+        <TextInput
+          value={amount}
+          onChangeText={(t) => setAmount(t.replace(/[^\d-]/g, ''))}
+          placeholder="Credits, e.g. 5000"
+          placeholderTextColor={theme.textSecondary}
+          inputMode="numeric"
+          accessibilityLabel="Credits to give"
+          style={{ borderWidth: 1, borderRadius: 8, borderColor: theme.backgroundSelected, color: theme.text, paddingHorizontal: Spacing.two, paddingVertical: 6, width: 150 }}
+        />
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          maxLength={200}
+          placeholder="Note (e.g. support comp)"
+          placeholderTextColor={theme.textSecondary}
+          accessibilityLabel="Note for the credit grant"
+          style={{ borderWidth: 1, borderRadius: 8, borderColor: theme.backgroundSelected, color: theme.text, paddingHorizontal: Spacing.two, paddingVertical: 6, flexGrow: 1, minWidth: 180 }}
+        />
+        <Action label={busy ? 'Saving…' : 'Give credits'} onPress={grant} />
+      </View>
+      <ErrorText message={grantError} />
+      {done ? (
+        <ThemedText type="small" style={{ color: Accent }}>
+          {done}
+        </ThemedText>
+      ) : null}
+    </Card>
+  );
+}
