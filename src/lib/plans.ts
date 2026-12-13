@@ -16,7 +16,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 0,
     tripLimit: 50,
     audience: 'Trying it out',
-    features: ['Up to 50 trips', 'Plan with friends', 'Post trips publicly', 'Browse and copy trips'],
+    features: ['Up to 50 trips', 'Plan with friends', 'Post trips publicly', 'Browse and copy trips', '25 AI credits to try the AI planner'],
   },
   {
     id: 'traveller',
@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 250,
     audience: 'Frequent travellers',
-    features: ['Everything in Traveller', 'AI trip drafts', 'Offline access', 'Live flight status'],
+    features: ['Everything in Traveller', '65 AI credits a month (about 3 trip drafts)', 'Offline access', 'Live flight status'],
   },
   {
     id: 'planner',
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 99,
     tripLimit: 250,
     audience: 'Travel planners and agents',
-    features: ['Everything in Explorer', 'Plan trips for clients', 'Share with clients who have no account', 'Planner badge'],
+    features: ['Everything in Explorer', '165 AI credits a month (about 8 trip drafts)', 'Plan trips for clients', 'Share with clients who have no account', 'Planner badge'],
   },
 ];
 

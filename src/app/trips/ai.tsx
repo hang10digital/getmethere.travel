@@ -1,14 +1,36 @@
 import { Link, Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, CharCount, ErrorText, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { AI_PLANS, AI_PROMPT_MAX, AiPlanError, draftTrip, saveDraft, type DraftItem, type TripDraft } from '@/lib/ai-trip';
+import {
+  AI_DRAFT_ESTIMATE,
+  AI_MIN_CREDITS,
+  AI_MONTHLY,
+  AI_PLANS,
+  AI_PROMPT_MAX,
+  AiPlanError,
+  draftTrip,
+  getAiCredits,
+  draftItems,
+  initialDetails,
+  mainPlace,
+  rememberDetails,
+  saveDraft,
+  type AiCredits,
+  type TripDetails,
+  type TripDraft,
+} from '@/lib/ai-trip';
+import { AiTripDetails } from '@/components/ai-trip-details';
+import { ItemRow } from '@/components/item-row';
+import { ItemSheet, PhotoDay } from '@/components/itinerary-views';
+import { TripCover } from '@/components/trip-cover';
+import { useCoverIdeas } from '@/lib/cover-ideas';
+import type { ItineraryItem } from '@/lib/types';
 import { formatDay } from '@/lib/dates';
-import { subtypeOf } from '@/lib/item-types';
 import { PlanLimitError } from '@/lib/api';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
@@ -19,8 +41,6 @@ const EXAMPLES = [
   'Family week in Costa Rica with two kids, beaches and wildlife',
 ];
 
-const placeLine = (i: DraftItem) => (i.category === 'travel' ? [i.from, i.to].filter(Boolean).join(' → ') : i.location);
-
 export default function PlanWithAiScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
@@ -30,10 +50,30 @@ export default function PlanWithAiScreen() {
   const [busy, setBusy] = useState<'drafting' | 'saving' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [upgrade, setUpgrade] = useState(false);
+  // undefined while loading; null when credits aren't set up (then the plan decides).
+  const [credits, setCredits] = useState<AiCredits | null | undefined>(undefined);
+  const plan = user?.plan;
+  const [details, setDetails] = useState<TripDetails>(() => initialDetails(user ?? {}));
+  const [openItem, setOpenItem] = useState<ItineraryItem | null>(null);
+  const where = draft ? (mainPlace(draft) ?? '') : '';
+  const { ideas: covers } = useCoverIdeas(where);
+  const coverUrl = covers[0]?.url;
+
+  useEffect(() => {
+    if (!plan) return;
+    let live = true;
+    getAiCredits(plan)
+      .then((c) => live && setCredits(c))
+      .catch(() => live && setCredits(null));
+    return () => {
+      live = false;
+    };
+  }, [plan]);
 
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in?next=/trips/ai" />;
-  const allowed = AI_PLANS.includes(user.plan);
+  if (credits === undefined) return null;
+  const allowed = credits ? credits.total >= AI_MIN_CREDITS : AI_PLANS.includes(user.plan);
 
   const run = async () => {
     if (prompt.trim().length < 5) return setError('Tell me a bit about the trip first: where, how long, what you like.');
@@ -41,7 +81,14 @@ export default function PlanWithAiScreen() {
     setError(null);
     setDraft(null);
     try {
-      setDraft(await draftTrip(prompt.trim()));
+      rememberDetails(details);
+      const d = await draftTrip(prompt.trim(), details);
+      setDraft(d);
+      const left = d.credits?.left;
+      if (credits && typeof left === 'number') {
+        const fromMonthly = Math.min(credits.monthlyLeft, credits.total - left);
+        setCredits({ ...credits, monthlyLeft: credits.monthlyLeft - fromMonthly, extra: left - (credits.monthlyLeft - fromMonthly), total: left });
+      }
     } catch (e) {
       setError((e as Error).message);
       setUpgrade(e instanceof AiPlanError && e.upgrade);
@@ -55,7 +102,7 @@ export default function PlanWithAiScreen() {
     setBusy('saving');
     setError(null);
     try {
-      const id = await saveDraft(draft);
+      const id = await saveDraft(draft, coverUrl);
       router.replace(`/trips/${id}`);
     } catch (e) {
       if (e instanceof PlanLimitError) router.replace('/pricing');
@@ -66,23 +113,31 @@ export default function PlanWithAiScreen() {
   };
 
   if (!allowed || upgrade) {
+    const monthly = AI_MONTHLY[user.plan];
     return (
       <Screen>
         <ThemedText type="subtitle">✨ Plan a trip with AI</ThemedText>
         <Card style={{ gap: Spacing.two }}>
           <ThemedText>Describe a trip in a sentence and get a full day-by-day plan with flights, places to stay and things to do, ready to edit.</ThemedText>
-          <ThemedText themeColor="textSecondary">AI trip drafts come with the Explorer and Planner plans.</ThemedText>
+          <ThemedText themeColor="textSecondary">
+            {credits
+              ? monthly
+                ? `You've used this month's AI credits. Your ${monthly} credits refill on the 1st, or top up any time.`
+                : `You're out of AI credits. Explorer comes with ${AI_MONTHLY.explorer} credits a month and Planner with ${AI_MONTHLY.planner}, or top up any time.`
+              : 'AI trip drafts come with the Explorer and Planner plans.'}
+          </ThemedText>
           <View style={{ alignSelf: 'flex-start' }}>
-            <Button label="See plans" onPress={() => router.push('/pricing')} />
+            <Button label="See plans and credits" onPress={() => router.push('/pricing')} />
           </View>
         </Card>
       </Screen>
     );
   }
 
-  const days = draft ? [...new Set(draft.items.map((i) => i.day).filter(Boolean))].sort() : [];
-  const ideas = draft ? draft.items.filter((i) => !i.day) : [];
-  const byTime = (a: DraftItem, b: DraftItem) => (a.time || '99').localeCompare(b.time || '99');
+  const items = draft ? draftItems(draft, user.id) : [];
+  const days = [...new Set(items.map((i) => i.day).filter((d): d is string => !!d))].sort();
+  const ideas = items.filter((i) => !i.day);
+  const byTime = (a: ItineraryItem, b: ItineraryItem) => (a.time || '99').localeCompare(b.time || '99');
 
   return (
     <Screen>
@@ -90,6 +145,7 @@ export default function PlanWithAiScreen() {
       <ThemedText themeColor="textSecondary">
         Say where, roughly when and what you love. You get a full plan to edit, and nothing is saved until you say so.
       </ThemedText>
+      {credits ? <CreditsLine credits={credits} used={draft?.credits?.used} /> : null}
 
       <View style={{ gap: Spacing.one }}>
         <View style={styles.head}>
@@ -115,6 +171,8 @@ export default function PlanWithAiScreen() {
         ) : null}
       </View>
 
+      <AiTripDetails key={draft ? 'drafted' : 'new'} value={details} onChange={setDetails} defaultOpen={!draft} />
+
       <ErrorText message={error} />
       <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
         <Button label={busy === 'drafting' ? 'Planning...' : draft ? 'Try again' : 'Draft my trip'} onPress={run} disabled={!!busy} variant={draft ? 'secondary' : 'primary'} />
@@ -130,16 +188,17 @@ export default function PlanWithAiScreen() {
 
       {draft ? (
         <View style={{ gap: Spacing.four }}>
-          <View style={{ gap: Spacing.one }}>
-            <ThemedText type="subtitle" style={{ fontSize: 26 }}>
-              {draft.title}
-            </ThemedText>
-            {draft.summary ? <ThemedText themeColor="textSecondary">{draft.summary}</ThemedText> : null}
-            <ThemedText type="small" themeColor="textSecondary">
-              {days.length ? `${formatDay(days[0])} to ${formatDay(days[days.length - 1])} · ` : ''}
-              {draft.items.length} plans
-            </ThemedText>
-          </View>
+          <TripCover trip={{ id: 'draft', coverUrl, coverEmoji: '✨' }} height={260}>
+            <View style={styles.heroText}>
+              {where ? <ThemedText style={styles.heroWhere}>📍 {where}</ThemedText> : null}
+              <ThemedText style={styles.heroTitle}>{draft.title}</ThemedText>
+              <ThemedText style={styles.heroWhere}>
+                {days.length ? `${formatDay(days[0])} to ${formatDay(days[days.length - 1])} · ` : ''}
+                {items.length} plans
+              </ThemedText>
+            </View>
+          </TripCover>
+          {draft.summary ? <ThemedText themeColor="textSecondary">{draft.summary}</ThemedText> : null}
           <View style={{ alignSelf: 'flex-start' }}>
             <Button label={busy === 'saving' ? 'Saving...' : 'Save as my trip'} onPress={save} disabled={!!busy} />
           </View>
@@ -151,12 +210,7 @@ export default function PlanWithAiScreen() {
                   {formatDay(day)}
                 </ThemedText>
               </ThemedText>
-              {draft.items
-                .filter((i) => i.day === day)
-                .sort(byTime)
-                .map((i, k) => (
-                  <DraftRow key={k} item={i} />
-                ))}
+              <PhotoDay items={items.filter((i) => i.day === day).sort(byTime)} onOpen={setOpenItem} />
             </View>
           ))}
           {ideas.length ? (
@@ -164,15 +218,19 @@ export default function PlanWithAiScreen() {
               <ThemedText type="smallBold" style={{ fontSize: 16 }}>
                 Ideas
               </ThemedText>
-              {ideas.map((i, k) => (
-                <DraftRow key={k} item={i} />
-              ))}
+              <PhotoDay items={ideas} onOpen={setOpenItem} />
             </View>
           ) : null}
           <View style={{ alignSelf: 'flex-start' }}>
             <Button label={busy === 'saving' ? 'Saving...' : 'Save as my trip'} onPress={save} disabled={!!busy} />
           </View>
         </View>
+      ) : null}
+
+      {openItem ? (
+        <ItemSheet onClose={() => setOpenItem(null)}>
+          <ItemRow item={openItem} defaultOpen />
+        </ItemSheet>
       ) : null}
 
       {!draft && !busy ? (
@@ -184,33 +242,23 @@ export default function PlanWithAiScreen() {
   );
 }
 
-function DraftRow({ item }: { item: DraftItem }) {
-  const theme = useTheme();
-  const sub = subtypeOf(item.category, item.subtype);
-  const when =
-    item.category === 'stay' && item.endDay
-      ? `until ${formatDay(item.endDay)}`
-      : [item.time, item.endTime].filter(Boolean).join(' – ');
+function CreditsLine({ credits, used }: { credits: AiCredits; used?: number }) {
   return (
-    <View style={[styles.row, { borderColor: theme.backgroundSelected }]}>
-      <ThemedText style={{ fontSize: 22 }}>{sub.icon}</ThemedText>
-      <View style={{ flex: 1, gap: 2 }}>
-        <ThemedText type="smallBold">{item.title}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {[placeLine(item), when].filter(Boolean).join(' · ')}
-        </ThemedText>
-        {item.notes ? (
-          <ThemedText type="small" themeColor="textSecondary" style={{ fontStyle: 'italic' }}>
-            {item.notes}
-          </ThemedText>
-        ) : null}
-      </View>
-    </View>
+    <ThemedText type="small" themeColor="textSecondary">
+      ✨ <ThemedText type="smallBold">{credits.total} AI credits</ThemedText>
+      {used ? ` · this draft used ${used}` : ` · a trip draft uses about ${AI_DRAFT_ESTIMATE}`}
+      {credits.monthlyAllowance ? ` · ${credits.monthlyAllowance} more on the 1st` : ''} ·{' '}
+      <Link href="/pricing" style={{ color: Accent }}>
+        Get more
+      </Link>
+    </ThemedText>
   );
 }
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   input: { minHeight: 110, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 16, textAlignVertical: 'top' },
-  row: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start', borderWidth: 1, borderRadius: 12, padding: Spacing.three },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
+  heroWhere: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.95 },
+  heroTitle: { color: '#ffffff', fontSize: 28, lineHeight: 34, fontWeight: '800' },
 });
