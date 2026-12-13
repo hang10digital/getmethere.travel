@@ -558,6 +558,77 @@ export async function rememberPlace(p: PlaceToRemember) {
   }
 }
 
+/** A place from our own catalog, as the type-ahead shows it. */
+export type CatalogPlace = {
+  placeKey: string;
+  name: string;
+  category: 'stay' | 'activity';
+  subtype?: string;
+  location?: string;
+  googlePlaceId?: string;
+  saves: number;
+  ups: number;
+  downs: number;
+  trips: number;
+};
+
+type CatalogRow = {
+  city_key: string;
+  slug: string;
+  name: string;
+  category: 'stay' | 'activity';
+  subtype: string | null;
+  location: string | null;
+  google_place_id: string | null;
+  saves?: number;
+  ups?: number;
+  downs?: number;
+  trips?: number;
+};
+
+/**
+ * Places in our own catalog whose name matches what's typed, best first: in the plan's town (`near`)
+ * first, then anywhere. Uses search_places() (place-search.sql: indexed, fast with millions of rows);
+ * until that's run, a plain name match without counts. Never throws: no results instead.
+ */
+export async function searchCatalog(typed: string, opts: { category?: 'stay' | 'activity'; near?: string; limit?: number } = {}): Promise<CatalogPlace[]> {
+  const q = typed.trim();
+  if (!supabase || q.length < 2) return [];
+  const toPlace = (r: CatalogRow): CatalogPlace => ({
+    placeKey: `${r.city_key}/${r.slug}`,
+    name: r.name,
+    category: r.category,
+    subtype: r.subtype ?? undefined,
+    location: r.location ?? undefined,
+    googlePlaceId: r.google_place_id ?? undefined,
+    saves: r.saves ?? 0,
+    ups: r.ups ?? 0,
+    downs: r.downs ?? 0,
+    trips: r.trips ?? 0,
+  });
+  try {
+    const { data, error } = await db().rpc('search_places', {
+      p_q: q,
+      p_category: opts.category ?? null,
+      p_city: opts.near?.trim() || null,
+      p_limit: opts.limit ?? 6,
+    });
+    if (!error) return ((data ?? []) as CatalogRow[]).map(toPlace);
+    if (q.length < 3) return [];
+    // place-search.sql not run yet: a simple name match.
+    let query = db()
+      .from('places')
+      .select('city_key, slug, name, category, subtype, location, google_place_id')
+      .ilike('name', `%${q.replace(/[%_\\]/g, '')}%`)
+      .limit(opts.limit ?? 6);
+    if (opts.category) query = query.eq('category', opts.category);
+    const res = await query;
+    return ((res.data ?? []) as CatalogRow[]).map(toPlace);
+  } catch {
+    return [];
+  }
+}
+
 /** Loads every stored place photo (places.photo_url). Quietly empty until place-photos.sql has been run. */
 export async function loadPlacePhotos() {
   const out: Record<string, store.PlacePhoto> = {};
