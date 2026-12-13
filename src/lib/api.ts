@@ -2138,3 +2138,42 @@ export async function deleteContentVote(kind: VoteKind, key: string) {
   if (supabase) fail((await db().from('content_votes').delete().eq('kind', kind).eq('key', key).eq('user_id', user.id)).error);
   requestThingStats(kind, key, true);
 }
+
+/** Public trips by id, in that order (cached or fetched). */
+export const tripsByIds = (ids: string[]): Promise<Trip[]> => loadTripsById(ids);
+
+/** Quotes a value for a PostgREST or() filter. */
+const orValue = (s: string) => `"${s.replace(/["\\]/g, '')}"`;
+
+/**
+ * Flight items in public trips that look like they're on this airline: the flight number starts with
+ * its code, or the airline's name starts with its first word. Callers check each one properly.
+ */
+export async function publicFlightsOn(code: string, name: string): Promise<ItineraryItem[]> {
+  if (!isSupabaseConfigured) return [];
+  const first = name.split(/\s+/)[0] ?? code;
+  const { data, error } = await db()
+    .from('itinerary_items')
+    .select(`${ITEM_SELECT}, trips!inner(visibility)`)
+    .eq('category', 'travel')
+    .eq('subtype', 'flight')
+    .eq('trips.visibility', 'public')
+    .or(`details->>flightNumber.ilike.${orValue(`${code}%`)},details->>airline.ilike.${orValue(`${first}%`)}`)
+    .limit(1000);
+  fail(error);
+  return ((data ?? []) as ItemRow[]).map(toItem);
+}
+
+/** Stay items in public trips whose name has one of these words. Callers check each one properly. */
+export async function publicStaysNamed(words: string[]): Promise<ItineraryItem[]> {
+  if (!isSupabaseConfigured || !words.length) return [];
+  const { data, error } = await db()
+    .from('itinerary_items')
+    .select(`${ITEM_SELECT}, trips!inner(visibility)`)
+    .eq('category', 'stay')
+    .eq('trips.visibility', 'public')
+    .or(words.map((w) => `title.ilike.${orValue(`%${w}%`)}`).join(','))
+    .limit(1000);
+  fail(error);
+  return ((data ?? []) as ItemRow[]).map(toItem);
+}
