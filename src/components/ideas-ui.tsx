@@ -105,8 +105,10 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
         <Pressable accessibilityRole="link" accessibilityLabel={`${group.name} in ${city.name}`}>
           <Photo id={`${city.key}|${group.key}`} icon={SECTION_ICON[group.section]} height={200} standIn={group.standIn} now />
           <View style={styles.tileText} pointerEvents="none">
-            <ThemedText style={styles.kicker}>{kicker}</ThemedText>
-            <ThemedText style={styles.tileTitle} numberOfLines={2}>
+            <ThemedText style={styles.kicker} numberOfLines={1}>
+              {kicker}
+            </ThemedText>
+            <ThemedText style={styles.tileTitle} numberOfLines={1}>
               {group.name}
             </ThemedText>
           </View>
@@ -221,8 +223,12 @@ export function AreaCard({ area, city, href, cityArea, photo = false }: { area: 
     <View>
       {cityArea ? <AreaPhoto area={cityArea} cityName={city.name} height={150} /> : <Photo id={area.key} icon="🏘️" height={150} standIn="neighbourhoods" now />}
       <View style={styles.tileText} pointerEvents="none">
-        <ThemedText style={styles.kicker}>{href ? 'Neighbourhood guide →' : `Ideas from ${trips(area.trips.length)}`}</ThemedText>
-        <ThemedText style={styles.tileTitle}>{name}</ThemedText>
+        <ThemedText style={styles.kicker} numberOfLines={1}>
+          {href ? 'Neighbourhood guide →' : `Ideas from ${trips(area.trips.length)}`}
+        </ThemedText>
+        <ThemedText style={styles.tileTitle} numberOfLines={1}>
+          {name}
+        </ThemedText>
       </View>
     </View>
   );

@@ -284,15 +284,13 @@ function PhotoTileView({
         ) : null}
       </View>
       <View style={styles.tileText}>
-        <ThemedText style={styles.tileTime}>{[time, sub.label].filter(Boolean).join('  ·  ')}</ThemedText>
-        <ThemedText style={styles.tileTitle} numberOfLines={2}>
+        {/* Two lines at most on a photo: the title, then time, type and place on one line. */}
+        <ThemedText style={styles.tileTitle} numberOfLines={1}>
           {item.title}
         </ThemedText>
-        {facts.length ? (
-          <ThemedText style={styles.tilePlace} numberOfLines={1}>
-            {facts.join(' · ')}
-          </ThemedText>
-        ) : null}
+        <ThemedText style={styles.tileTime} numberOfLines={1}>
+          {[time, sub.label, ...facts].filter(Boolean).join('  ·  ')}
+        </ThemedText>
         <WhoFaces item={item} light />
       </View>
     </Pressable>
@@ -534,7 +532,6 @@ const styles = StyleSheet.create({
   tileText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
   tileTime: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.95 },
   tileTitle: { color: '#ffffff', fontSize: 20, lineHeight: 25, fontWeight: '800' },
-  tilePlace: { color: '#ffffff', fontSize: 13, opacity: 0.9 },
   strip: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.three },
   flightStrip: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two, borderStyle: 'solid' },
   flightHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

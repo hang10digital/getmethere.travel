@@ -41,7 +41,9 @@ export function TripCard({
         <Pressable>
           <TripCover trip={trip} height={260}>
             <View style={styles.overlay}>
-              <ThemedText style={styles.title}>{trip.title}</ThemedText>
+              <ThemedText style={styles.title} numberOfLines={2}>
+                {trip.title}
+              </ThemedText>
             </View>
           </TripCover>
         </Pressable>
@@ -117,14 +119,14 @@ function TripStats({ trip, facts, copyButton }: { trip: Trip; facts?: Pick<TripF
         : chip('calendar', 'Dates not set yet', 'No dates')}
       {/* Everything else at the right end, so the dates read first. */}
       <View style={styles.statsRight}>
+        {days > 0 ? chip('clock', `${days} ${days === 1 ? 'day' : 'days'}`, `${days} ${days === 1 ? 'day' : 'days'}`) : null}
         {style ? (
           <HoverHint label={others.length ? `${style} trip · also ${others.join(', ').toLowerCase()}` : `${style} trip`} style={styles.chip}>
             <ThemedText style={styles.styleIcon}>{STYLE_ICONS[style]}</ThemedText>
           </HoverHint>
         ) : null}
-        {days > 0 ? chip('clock', `${days} ${days === 1 ? 'day' : 'days'}`, `${days} ${days === 1 ? 'day' : 'days'}`) : null}
-        {places.length ? chip('pin', places.length > 4 ? `${places.length} places: ${places.slice(0, 4).join(', ')} and more` : `${places.length} ${places.length === 1 ? 'place' : 'places'}: ${places.join(', ')}`, `${places.length}`) : null}
         {budget ? chip(null, `Budget: ${budget.label} · ${budget.hint.toLowerCase()}`, budget.label) : null}
+        {places.length ? chip('pin', places.length > 4 ? `${places.length} places: ${places.slice(0, 4).join(', ')} and more` : `${places.length} ${places.length === 1 ? 'place' : 'places'}: ${places.join(', ')}`, `${places.length}`) : null}
         {copyButton ? null : trip.copies > 0 ? (
           chip('copy', `Copied ${trip.copies} ${trip.copies === 1 ? 'time' : 'times'}`, `${trip.copies}`)
         ) : null}

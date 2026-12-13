@@ -227,8 +227,14 @@ export function CityCard({ city, note }: { city: CitySummary; note?: string }) {
         <View>
           <Photo id={city.key} url={cover?.url} icon="📍" height={220} />
           <View style={styles.overlay}>
-            {city.country ? <ThemedText style={styles.kicker}>{city.country}</ThemedText> : null}
-            <ThemedText style={styles.cityTitle}>{city.name}</ThemedText>
+            {city.country ? (
+              <ThemedText style={styles.kicker} numberOfLines={1}>
+                {city.country}
+              </ThemedText>
+            ) : null}
+            <ThemedText style={styles.cityTitle} numberOfLines={city.country ? 1 : 2}>
+              {city.name}
+            </ThemedText>
           </View>
         </View>
         <CardStats

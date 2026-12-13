@@ -275,7 +275,9 @@ export default function PlaceScreen() {
       <View>
         <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} standIn={category ? standInFor(category, subtype, name) : undefined} />
         <View style={styles.heroText}>
-          <ThemedText style={styles.heroTitle}>{name}</ThemedText>
+          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+            {name}
+          </ThemedText>
         </View>
       </View>
       {hero?.credit ? <Credit photo={hero} /> : null}

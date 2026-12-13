@@ -87,7 +87,9 @@ export default function CityScreen() {
       <View>
         <Photo id={city.key} url={cover?.url} icon="📍" height={300} />
         <View style={styles.heroText}>
-          <ThemedText style={styles.heroTitle}>{city.name}</ThemedText>
+          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+            {city.name}
+          </ThemedText>
         </View>
       </View>
       <CityCoverCredit cover={cover} />
