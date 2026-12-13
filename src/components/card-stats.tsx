@@ -15,7 +15,9 @@ export type CardNumbers = Pick<ThingStats, 'ups' | 'downs' | 'hearts' | 'trips'>
 /**
  * A card's numbers as small icons instead of a sentence: how travellers voted (an up arrow, the share of
  * ups and the number of votes), saves, trips that include it, and the best time to go (icon only).
- * Each hides at zero; hovering (web) or a screen reader gets the words.
+ * Every icon a card has shows even at zero, so rows look the same across cards (Mark, 2026-12-13): the
+ * bookmark always, trips when the card counts them, places/things when given. Hovering (web) or a
+ * screen reader gets the words.
  */
 /** Best time to go, as a quiet icon: sunrise, sun, moon, or a clock for a full day. */
 const TIME_ICON: Record<TimeOfDay, LineIconName> = { morning: 'sunrise', afternoon: 'sun', evening: 'moon', 'full day': 'clock' };
@@ -32,10 +34,10 @@ const VOTABLE: Heartable['kind'][] = ['place', 'lounge', 'city', 'area', 'experi
 export function CardStats({
   stats,
   time,
-  things = 0,
+  things,
   save,
   votable = !!save && VOTABLE.includes(save.kind),
-  places = 0,
+  places,
   cost,
   children,
 }: {
@@ -58,7 +60,7 @@ export function CardStats({
   const votes = ups + (stats?.downs ?? 0);
   const hearts = stats?.hearts ?? 0;
   const trips = stats?.trips ?? 0;
-  if (!votes && !votable && !hearts && !trips && !things && !places && !cost && !time && !save && !children) return null;
+  const countsTrips = stats?.trips !== undefined;
   const percent = votes ? Math.round((ups / votes) * 100) : 0;
   const chip = (icon: LineIconName, label: string, text: React.ReactNode, color: string = theme.textSecondary, fill?: string) => (
     <HoverHint label={label} style={styles.chip}>
@@ -93,16 +95,16 @@ export function CardStats({
           : null}
       {save ? (
         <HeartButton thing={save} look="stat" />
-      ) : hearts
-        ? chip(
-            'bookmark',
-            `Saved by ${hearts} ${hearts === 1 ? 'traveller' : 'travellers'}`,
-            <ThemedText type="small" themeColor="textSecondary" style={styles.num}>
-              {hearts}
-            </ThemedText>,
-          )
-        : null}
-      {trips
+      ) : (
+        chip(
+          'bookmark',
+          `Saved by ${hearts} ${hearts === 1 ? 'traveller' : 'travellers'}`,
+          <ThemedText type="small" themeColor="textSecondary" style={styles.num}>
+            {hearts}
+          </ThemedText>,
+        )
+      )}
+      {trips || countsTrips
         ? chip(
             'luggage',
             `In ${trips} ${trips === 1 ? "traveller's trip" : "travellers' trips"}`,
@@ -111,7 +113,7 @@ export function CardStats({
             </ThemedText>,
           )
         : null}
-      {places
+      {places !== undefined
         ? chip(
             'pin',
             `${places} ${places === 1 ? 'place' : 'places'}`,
@@ -120,7 +122,7 @@ export function CardStats({
             </ThemedText>,
           )
         : null}
-      {things
+      {things !== undefined
         ? chip(
             'pin',
             `${things} ${things === 1 ? 'thing' : 'things'} to do`,

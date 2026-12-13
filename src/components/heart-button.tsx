@@ -8,6 +8,7 @@ import { requestThingStats, toggleHeart } from '@/lib/api';
 import type { Heartable } from '@/lib/hearts';
 import { selectCurrentUser, selectHearted, selectThingStats, useStore } from '@/lib/store';
 
+import { HoverHint } from './hover-hint';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { offerTripSave } from './trip-save';
@@ -67,28 +68,29 @@ export function HeartButton({
 
   if (look === 'stat') {
     const color = hearted ? Accent : theme.textSecondary;
-    const hint = error ?? (hearted ? 'Saved · tap to remove' : `Save · saved by ${stats?.hearts ?? 0} ${stats?.hearts === 1 ? 'traveller' : 'travellers'}`);
-    return (
+    const n = stats?.hearts ?? 0;
+    const hint = hearted ? `Saved to My travel · tap to remove · ${n} saved` : `Save to My travel · saved by ${n} ${n === 1 ? 'traveller' : 'travellers'}`;
+    const button = (
       <Pressable
         onPress={press}
-        onHoverIn={() => setHover(true)}
-        onHoverOut={() => setHover(false)}
         hitSlop={8}
-        style={({ pressed }) => [styles.stat, (hover || error) && { zIndex: 20 }, pressed && { opacity: 0.6 }]}
+        style={({ pressed }) => [styles.stat, error && { zIndex: 20 }, pressed && { opacity: 0.6 }]}
         accessibilityRole="button"
         accessibilityState={{ selected: hearted }}
         accessibilityLabel={error ?? label}>
         <LineIcon name="bookmark" color={color} fill={hearted ? color : undefined} size={14} />
         <ThemedText type="small" style={[styles.statCount, { color }]}>
-          {stats?.hearts ?? 0}
+          {n}
         </ThemedText>
-        {error || hover ? (
-          <View style={[styles.statHint, !error && { width: 'max-content' as never }]} pointerEvents="none">
-            <ThemedText style={styles.photoErrorText}>{hint}</ThemedText>
+        {error ? (
+          <View style={styles.statHint} pointerEvents="none">
+            <ThemedText style={styles.photoErrorText}>{error}</ThemedText>
           </View>
         ) : null}
       </Pressable>
     );
+    // The hover label sits on top of everything (HoverHint draws it on the page itself).
+    return error ? button : <HoverHint label={hint}>{button}</HoverHint>;
   }
 
   if (look === 'text') {

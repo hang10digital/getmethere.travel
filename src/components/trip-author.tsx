@@ -10,6 +10,7 @@ import type { Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
 import { FollowButton } from './follow-button';
+import { HoverHint } from './hover-hint';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 
@@ -68,6 +69,7 @@ export function TripAuthorBar({
         <View />
       )}
       <View style={styles.actions}>
+        <HoverHint label={liked ? `Saved · tap to remove · ${trip.likes} saved` : `Save this trip to My travel · saved by ${trip.likes} ${trip.likes === 1 ? 'traveller' : 'travellers'}`} align="right">
         <Pressable
           onPress={signedIn(() => toggleLike(trip.id))}
           disabled={busy}
@@ -81,6 +83,7 @@ export function TripAuthorBar({
             {trip.likes}
           </ThemedText>
         </Pressable>
+        </HoverHint>
         {onCopy ? (
           <Pressable
             onPress={onCopy}

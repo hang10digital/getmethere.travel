@@ -1,30 +1,10 @@
 import { useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
 import { adminCover, curatedCover, type CityCover, type CityCoverEdit } from '@/lib/city-photos';
 import { resetContent, saveContent } from '@/lib/site-content';
 
 import { EditSheet, PhotoField } from './admin-edit';
-import { ThemedText } from './themed-text';
 import { Button, ErrorText, Field, Row } from './ui';
-
-/** "Photo: Eiffel Tower · Jane Doe, CC BY-SA 4.0", linking to the photo's page. */
-export function CityCoverCredit({ cover }: { cover: CityCover | null }) {
-  if (!cover?.credit) return null;
-  const text = (
-    <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }} numberOfLines={1}>
-      Photo: {cover.credit}
-    </ThemedText>
-  );
-  return cover.link ? (
-    <Pressable onPress={() => Linking.openURL(cover.link!)} style={{ marginTop: -Spacing.two }}>
-      {text}
-    </Pressable>
-  ) : (
-    <View style={{ marginTop: -Spacing.two }}>{text}</View>
-  );
-}
 
 /**
  * Admin: change a city's cover photo, for everyone (site_content, kind 'city'). Clearing it goes back to
