@@ -26,6 +26,26 @@ const STARTERS = [
   'Is this too packed?',
 ];
 
+/** When the latest answer has no follow-ups (older chats, after a reload): ideas they haven't asked yet. */
+const MORE = [
+  ...STARTERS,
+  'Any hidden gems nearby?',
+  'Plan a rainy day backup',
+  'How do we get between places?',
+  'Best breakfast spots near our stay?',
+  'What should we book ahead?',
+  'Add a special experience',
+];
+
+/** The 2–3 prompts under the chat: the latest answer's follow-ups, else ideas not asked yet. */
+function nextPrompts(messages: AssistantMessage[]): string[] {
+  if (!messages.length) return STARTERS;
+  const last = messages[messages.length - 1];
+  if (last.role === 'assistant' && last.followups?.length) return last.followups.slice(0, 3);
+  const asked = new Set(messages.filter((m) => m.role === 'user').map((m) => m.content.trim().toLowerCase()));
+  return MORE.filter((p) => !asked.has(p.toLowerCase())).slice(0, 3);
+}
+
 const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
@@ -315,9 +335,9 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
         </View>
       ) : (
         <>
-          {!messages?.length && !busy ? (
+          {!busy ? (
             <Row>
-              {STARTERS.map((s) => (
+              {nextPrompts(messages ?? []).map((s) => (
                 <Chip key={s} label={s} onPress={() => send(s)} />
               ))}
             </Row>

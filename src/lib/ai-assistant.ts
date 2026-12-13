@@ -10,6 +10,8 @@ export type AssistantMessage = {
   suggestions: DraftItem[];
   /** Fixes to plans already on the trip, applied with one tap. */
   changes: PlanChange[];
+  /** Next questions to tap (latest answer only; not saved). */
+  followups?: string[];
   /** Who asked (user messages only). */
   userId: string | null;
   createdAt: string;
@@ -72,7 +74,7 @@ export async function askAssistant(tripId: string, message: string, userId: stri
     error?: string;
     upgrade?: boolean;
     question?: { id?: number; createdAt?: string };
-    answer?: { id?: number; createdAt?: string; reply?: string; suggestions?: DraftItem[]; changes?: PlanChange[] };
+    answer?: { id?: number; createdAt?: string; reply?: string; suggestions?: DraftItem[]; changes?: PlanChange[]; followups?: string[] };
     credits?: { used: number; left: number };
   };
   if (!res.ok || !body.answer?.reply) throw new AiPlanError(body.error ?? 'The assistant hit a problem. Please try again.', !!body.upgrade);
@@ -85,6 +87,7 @@ export async function askAssistant(tripId: string, message: string, userId: stri
       content: body.answer.reply,
       suggestions: body.answer.suggestions ?? [],
       changes: body.answer.changes ?? [],
+      followups: body.answer.followups ?? [],
       userId: null,
       createdAt: body.answer.createdAt ?? now,
     },

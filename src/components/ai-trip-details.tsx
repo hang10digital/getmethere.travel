@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { AirportField } from '@/components/airport-field';
+import { DateField } from '@/components/date-field';
 import { DreamField } from '@/components/dream-field';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { BUDGETS, PACES, TRIP_TYPES, type TripDetails } from '@/lib/ai-trip';
+import { BUDGETS, CABINS, LENGTHS, STOPS, nextMonths, PACES, SEASONS, TRIP_TYPES, WHENS, whenSummary, type TripDetails } from '@/lib/ai-trip';
 import { MAX_STYLES, TRAVEL_STYLES } from '@/lib/profile';
 import { searchCatalog, type CatalogPlace } from '@/lib/api';
 
@@ -22,7 +23,10 @@ export function detailsSummary(d: TripDetails) {
     TRIP_TYPES.find((t) => t.value === d.tripType)?.label,
     BUDGETS.find((b) => b.value === d.budget)?.label,
     d.pace !== 'balanced' && PACES.find((p) => p.value === d.pace)?.label,
-    d.days ? `${d.days} days` : '',
+    whenSummary(d),
+    STOPS.find((x) => x.value && x.value === d.stops)?.label.toLowerCase(),
+    CABINS.find((x) => x.value === d.cabin)?.label,
+    d.airline?.trim(),
     d.styles.slice(0, 3).join(', '),
   ]
     .filter(Boolean)
@@ -39,6 +43,7 @@ export function AiTripDetails({ value, onChange }: { value: TripDetails; onChang
   const set = <K extends keyof TripDetails>(key: K, v: TripDetails[K]) => onChange({ ...value, [key]: v });
   const toggle = <K extends 'tripType' | 'budget'>(key: K, v: TripDetails[K]) => set(key, (value[key] === v ? '' : v) as TripDetails[K]);
   const styleOn = (s: string) => value.styles.includes(s);
+  const [months] = useState(() => nextMonths());
   const line = (label: string, hint: string | undefined, body: React.ReactNode, last = false) => (
     <View style={[styles.line, wide && styles.lineWide, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.backgroundSelected }]}>
       <View style={wide ? styles.labelWide : undefined}>
@@ -81,26 +86,86 @@ export function AiTripDetails({ value, onChange }: { value: TripDetails; onChang
         </>,
       )}
       {line(
-        'When and who',
+        'When',
+        undefined,
+        <>
+          <Row>
+            {WHENS.map((w) => (
+              <Chip key={w.value || 'any'} label={w.label} selected={value.when === w.value} onPress={() => set('when', w.value)} />
+            ))}
+          </Row>
+          {value.when === 'date' ? (
+            <View style={{ maxWidth: 220 }}>
+              <DateField label="Leaving on" value={value.startDate} onChange={(v) => set('startDate', v.slice(0, 10))} />
+            </View>
+          ) : value.when === 'month' ? (
+            <Row>
+              {months.map((m) => (
+                <Chip key={m.value} label={m.label} selected={value.month === m.value} onPress={() => set('month', value.month === m.value ? '' : m.value)} />
+              ))}
+            </Row>
+          ) : value.when === 'season' ? (
+            <Row>
+              {SEASONS.map((x) => (
+                <Chip key={x.value} label={x.label} selected={value.season === x.value} onPress={() => set('season', value.season === x.value ? '' : x.value)} />
+              ))}
+            </Row>
+          ) : null}
+        </>,
+      )}
+      {line(
+        'How long',
+        undefined,
+        <>
+          <Row>
+            {LENGTHS.map((l) => (
+              <Chip
+                key={l.value || 'flexible'}
+                label={l.label}
+                selected={value.length === l.value}
+                onPress={() => onChange({ ...value, length: l.value, days: l.value === 'exact' ? value.days || 7 : value.days })}
+              />
+            ))}
+          </Row>
+          {value.length === 'exact' ? <Stepper label="Days" value={value.days} min={1} max={30} onChange={(n) => set('days', n)} /> : null}
+        </>,
+      )}
+      {line(
+        'From and who',
         undefined,
         <View style={styles.cols}>
           <AirportField label="Leaving from" value={value.from} onChange={(v) => set('from', v)} placeholder="SAN, San Diego..." style={{ flexGrow: 1, flexBasis: 200, maxWidth: 320 }} />
-          <View style={{ gap: Spacing.one }}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Start date
-            </ThemedText>
-            <TextInput
-              value={value.startDate}
-              onChangeText={(v) => set('startDate', v.replace(/[^\d-]/g, '').slice(0, 10))}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={theme.textSecondary}
-              accessibilityLabel="Start date"
-              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, width: 150 }]}
-            />
-          </View>
-          <Stepper label="Days" value={value.days} min={0} max={30} zeroLabel="Any" onChange={(n) => set('days', n)} />
           <Stepper label="Adults" value={value.adults} min={1} max={20} onChange={(n) => set('adults', n)} />
           <Stepper label="Kids" value={value.kids} min={0} max={20} onChange={(n) => set('kids', n)} />
+        </View>,
+      )}
+      {line(
+        'Flights',
+        undefined,
+        <View style={styles.cols}>
+          <Mini label="Stops">
+            {STOPS.map((x) => (
+              <Chip key={x.value || 'any'} label={x.label} selected={value.stops === x.value} onPress={() => set('stops', x.value)} />
+            ))}
+          </Mini>
+          <Mini label="Cabin">
+            {CABINS.map((x) => (
+              <Chip key={x.value} label={x.label} selected={value.cabin === x.value} onPress={() => set('cabin', value.cabin === x.value ? '' : x.value)} />
+            ))}
+          </Mini>
+          <View style={{ gap: Spacing.one }}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Airline or alliance
+            </ThemedText>
+            <TextInput
+              value={value.airline}
+              onChangeText={(v) => set('airline', v.slice(0, 60))}
+              placeholder="e.g. United, Star Alliance"
+              placeholderTextColor={theme.textSecondary}
+              accessibilityLabel="Preferred airline or alliance"
+              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, width: 220 }]}
+            />
+          </View>
         </View>,
       )}
       {line(

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Accent, coverGradient, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -362,12 +362,23 @@ export function PhotoDay({
   items,
   onOpen,
   onSchedule,
+  highlight,
 }: {
   items: ItineraryItem[];
   onOpen: (item: ItineraryItem) => void;
   /** On the Ideas tab, for planners: each idea gets a "Move to itinerary" button. */
   onSchedule?: (item: ItineraryItem) => void;
+  /** Item ids to outline (e.g. what the AI just changed). */
+  highlight?: Set<string>;
 }) {
+  const ring = (i: ItineraryItem, node: ReactNode) =>
+    highlight?.has(i.id) ? (
+      <View key={i.id} style={styles.changed}>
+        {node}
+      </View>
+    ) : (
+      node
+    );
   // Photo tiles sit side by side on wide screens; travel strips run full width between them, keeping the day's order.
   const runs: ItineraryItem[][] = [];
   for (const i of items) {
@@ -379,11 +390,11 @@ export function PhotoDay({
     <View style={styles.grid}>
       {runs.map((run) =>
         run[0].category === 'travel' ? (
-          <TransitStrip key={run[0].id} item={run[0]} onPress={() => onOpen(run[0])} />
+          ring(run[0], <TransitStrip key={run[0].id} item={run[0]} onPress={() => onOpen(run[0])} />)
         ) : (
           <Grid key={run[0].id} minWidth={320} max={3} rowGap={Spacing.three}>
             {run.map((i) => (
-              <PhotoTile key={i.id} item={i} onPress={() => onOpen(i)} onSchedule={onSchedule ? () => onSchedule(i) : undefined} />
+              ring(i, <PhotoTile key={i.id} item={i} onPress={() => onOpen(i)} onSchedule={onSchedule ? () => onSchedule(i) : undefined} />)
             ))}
           </Grid>
         ),
@@ -508,6 +519,7 @@ export function ItemSheet({ children, onClose }: { children: React.ReactNode; on
 }
 
 const styles = StyleSheet.create({
+  changed: { borderWidth: 2, borderColor: Accent, borderRadius: 16, padding: 2 },
   switch: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
   switchItem: { paddingVertical: Spacing.one },
   filterWrap: { position: 'relative', zIndex: 20 },

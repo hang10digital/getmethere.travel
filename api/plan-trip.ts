@@ -16,16 +16,18 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 
-import { AI_PLANS, aiModel, communityPicks, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, minDraftCredits, placesIn, reply, rest, rpc, signedInUser, type Balance, type DraftItem, type TripDraft } from './_ai';
+import { AI_PLANS, aiModel, communityPicks, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, minDraftCredits, placesIn, reply, rest, rpc, signedInUser, type Balance, type ChatTurn, type TripDraft } from './_ai';
 
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['title', 'summary', 'items'],
+  required: ['title', 'summary', 'items', 'reply', 'followups'],
   properties: {
     title: { type: 'string' },
     summary: { type: 'string' },
     items: { type: 'array', items: ITEM_SCHEMA },
+    reply: { type: 'string' },
+    followups: { type: 'array', items: { type: 'string' } },
   },
 };
 
@@ -39,7 +41,14 @@ Planning rules:
 - 2-4 activities a day, geographically sensible, with free time. Include food.
 - Put good extras that don't fit a day in as ideas: day "" (at most 5).
 - If no dates are given, pick sensible dates in the future (in the month they named, else about 2 months out).
-- title: short and fun, e.g. "Ten days of Tokyo and Kyoto". summary: one sentence describing the trip.`;
+- title: short and fun, e.g. "Ten days of Tokyo and Kyoto". summary: one sentence describing the trip.
+- reply: a short chat message to them (1-3 sentences, plain text). For a new draft, say what you planned and offer to change it. When they ask for a change to the current draft, say what you changed.
+- followups: 3 short changes they might tap to ask for next, in their voice, under 45 characters each and specific to this trip, e.g. "Swap day 3 for a beach day", "Cheaper hotel in Kyoto", "Add a cooking class".
+
+Changing a draft: when a <current_draft> is given, return the whole updated trip. Change only what they asked for (and what that change forces, like a stay's dates); keep every other plan exactly as it is, same title, day and time. What they ask for now wins over the trip details and the original description.`;
+
+const MAX_CHAT = 16;
+const MAX_TURN = 1000;
 
 export async function POST(request: Request): Promise<Response> {
   if (!process.env.ANTHROPIC_API_KEY) return reply({ error: 'The AI trip planner isn’t switched on yet.' }, 503);
@@ -55,7 +64,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   if (!metered && !AI_PLANS.includes(user.plan)) return reply({ error: 'AI trip drafts come with the Explorer and Planner plans.', upgrade: true }, 403);
 
-  let body: { prompt?: unknown; today?: unknown; details?: unknown };
+  let body: { prompt?: unknown; today?: unknown; details?: unknown; revise?: { draft?: Partial<TripDraft>; message?: unknown } };
   try {
     body = await request.json();
   } catch {
@@ -70,6 +79,20 @@ export async function POST(request: Request): Promise<Response> {
   const wanted = Array.isArray(set) && set.length ? set.filter((x): x is string => typeof x === 'string') : placesIn(prompt);
   const picks = await communityPicks(user, wanted);
 
+  // Refining an earlier draft: the draft as it stands, the chat so far and what they want changed.
+  const current = body.revise?.draft;
+  const ask = typeof body.revise?.message === 'string' ? body.revise.message.trim().slice(0, MAX_TURN) : '';
+  if (body.revise && (!ask || !Array.isArray(current?.items))) return reply({ error: 'Say what you’d like to change.' }, 400);
+  const chat: ChatTurn[] = (Array.isArray(current?.chat) ? current.chat : [])
+    .filter((t): t is ChatTurn => !!t && (t.role === 'user' || t.role === 'assistant') && typeof t.content === 'string')
+    .map((t) => ({ role: t.role, content: t.content.slice(0, MAX_TURN) }))
+    .slice(-MAX_CHAT);
+  const revising = current && ask
+    ? `\n\n<current_draft>\n${JSON.stringify({ title: current.title ?? '', summary: current.summary ?? '', items: (current.items ?? []).slice(0, 120) })}\n</current_draft>${
+        chat.length ? `\n\n<chat_so_far>\n${chat.map((t) => `${t.role === 'user' ? 'Them' : 'You'}: ${t.content}`).join('\n')}\n</chat_so_far>` : ''
+      }\n\nWhat they want changed now:\n${ask}`
+    : '';
+
   const client = new Anthropic();
   try {
     const message = await client.beta.messages
@@ -83,7 +106,7 @@ export async function POST(request: Request): Promise<Response> {
         messages: [
           {
             role: 'user',
-            content: `Today is ${today}.\n\nTheir trip:\n${prompt}${details.length ? `\n\nTrip details they set (follow these; where they conflict with the description above, the description wins):\n- ${details.join('\n- ')}` : ''}${picks ? `\n\n${picks}` : ''}`,
+            content: `Today is ${today}.\n\nTheir trip:\n${prompt}${details.length ? `\n\nTrip details they set (follow these; where they conflict with the description above, the description wins):\n- ${details.join('\n- ')}` : ''}${picks ? `\n\n${picks}` : ''}${revising}`,
           },
         ],
       })
@@ -91,14 +114,26 @@ export async function POST(request: Request): Promise<Response> {
     if (message.stop_reason === 'refusal') return reply({ error: 'I couldn’t plan that one. Try describing the trip differently.' }, 422);
     if (message.stop_reason === 'max_tokens') return reply({ error: 'That trip is too long to draft in one go. Try a shorter one.' }, 422);
     const out = message.content.find((b) => b.type === 'text');
-    const draft = JSON.parse(out && out.type === 'text' ? out.text : '{}') as TripDraft;
-    if (!draft.items?.length) return reply({ error: 'The draft came back empty. Please try again.' }, 502);
+    const parsed = JSON.parse(out && out.type === 'text' ? out.text : '{}') as TripDraft & { reply?: string; followups?: unknown[] };
+    if (!parsed.items?.length) return reply({ error: 'The draft came back empty. Please try again.' }, 502);
+    const said = (parsed.reply ?? '').trim().slice(0, MAX_TURN) || (revising ? 'Done. Have a look.' : 'Here’s a first plan. Tell me what to change.');
+    const followups = (parsed.followups ?? [])
+      .filter((f): f is string => typeof f === 'string')
+      .map((f) => f.trim().slice(0, 80))
+      .filter(Boolean)
+      .slice(0, 3);
+    const draft: TripDraft = {
+      title: parsed.title,
+      summary: parsed.summary,
+      items: parsed.items,
+      chat: [...(revising ? [...chat, { role: 'user' as const, content: ask }] : []), { role: 'assistant' as const, content: said }].slice(-MAX_CHAT),
+    };
     await linkPlaces(user, draft).catch(() => undefined);
     const used = creditsFor(message.usage, message.model);
-    const left = metered ? await rpc<number>(user, 'ai_credits_spend', { amount: used, note: `Trip draft: ${draft.title}` }) : null;
+    const left = metered ? await rpc<number>(user, 'ai_credits_spend', { amount: used, note: `${revising ? 'Draft change' : 'Trip draft'}: ${draft.title}` }) : null;
     // Kept for the "Recent drafts" list (ai-assistant.sql); skipped quietly until that SQL has run.
     const [saved] = (await rest<{ id: string }[]>(user, 'ai_drafts?select=id', { prompt, details: body.details ?? {}, draft })) ?? [];
-    return reply({ ...draft, id: saved?.id, credits: { used, left: left ?? (metered ? Math.max(available - used, 0) : null) } });
+    return reply({ ...draft, followups, id: saved?.id, credits: { used, left: left ?? (metered ? Math.max(available - used, 0) : null) } });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return reply({ error: 'Lots of trips being planned right now. Try again in a minute.' }, 429);
     if (e instanceof Anthropic.AuthenticationError) return reply({ error: 'The AI trip planner isn’t set up correctly yet.' }, 503);
