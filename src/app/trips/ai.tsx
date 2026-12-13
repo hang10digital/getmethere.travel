@@ -7,10 +7,8 @@ import { Button, Card, Chip, CharCount, ErrorText, Row, Screen } from '@/compone
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
-  AI_DRAFT_ESTIMATE,
   formatCredits,
-  AI_MIN_CREDITS,
-  AI_MONTHLY,
+  minDraftCredits,
   AI_PLANS,
   AI_PROMPT_MAX,
   AiPlanError,
@@ -28,6 +26,7 @@ import {
   type TripDetails,
   type TripDraft,
 } from '@/lib/ai-trip';
+import { draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { ItemRow } from '@/components/item-row';
 import { ItemSheet, PhotoDay } from '@/components/itinerary-views';
@@ -59,6 +58,7 @@ export default function PlanWithAiScreen() {
   // undefined while loading; null when credits aren't set up (then the plan decides).
   const [credits, setCredits] = useState<AiCredits | null | undefined>(undefined);
   const plan = user?.plan;
+  const settings = useAiSettings();
   const [details, setDetails] = useState<TripDetails>(() => initialDetails(user ?? {}));
   const [openItem, setOpenItem] = useState<ItineraryItem | null>(null);
   const [recent, setRecent] = useState<SavedDraft[]>([]);
@@ -90,7 +90,7 @@ export default function PlanWithAiScreen() {
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in?next=/trips/ai" />;
   if (credits === undefined) return null;
-  const allowed = credits ? credits.total >= AI_MIN_CREDITS : AI_PLANS.includes(user.plan);
+  const allowed = credits ? credits.total >= minDraftCredits(settings) : AI_PLANS.includes(user.plan);
 
   const run = async () => {
     // Places set in Trip details are enough to start from.
@@ -136,7 +136,7 @@ export default function PlanWithAiScreen() {
   };
 
   if (!allowed || upgrade) {
-    const monthly = AI_MONTHLY[user.plan];
+    const monthly = settings.monthly[user.plan];
     return (
       <Screen>
         <ThemedText type="subtitle">✨ Plan a trip with AI</ThemedText>
@@ -170,7 +170,7 @@ export default function PlanWithAiScreen() {
       <ThemedText themeColor="textSecondary">
         Say where, roughly when and what you love. You get a full plan to edit, and nothing is saved until you say so.
       </ThemedText>
-      {credits ? <CreditsLine credits={credits} used={draft?.credits?.used} /> : null}
+      {credits ? <CreditsLine credits={credits} used={draft?.credits?.used} perDraft={draftCredits(settings)} /> : null}
 
       <View style={[styles.tabs, { borderColor: theme.backgroundSelected }]}>
         {(
@@ -342,11 +342,11 @@ export default function PlanWithAiScreen() {
   );
 }
 
-function CreditsLine({ credits, used }: { credits: AiCredits; used?: number }) {
+function CreditsLine({ credits, used, perDraft }: { credits: AiCredits; used?: number; perDraft: number }) {
   return (
     <ThemedText type="small" themeColor="textSecondary">
       ✨ <ThemedText type="smallBold">{formatCredits(credits.total)} AI credits</ThemedText>
-      {used ? ` · this draft used ${formatCredits(used)}` : ` · a trip draft uses about ${AI_DRAFT_ESTIMATE}`}
+      {used ? ` · this draft used ${formatCredits(used)}` : ` · a trip draft uses about ${formatCredits(perDraft)}`}
       {credits.monthlyAllowance ? ` · ${formatCredits(credits.monthlyAllowance)} more on the 1st` : ''} ·{' '}
       <Link href="/pricing" style={{ color: Accent }}>
         Get more

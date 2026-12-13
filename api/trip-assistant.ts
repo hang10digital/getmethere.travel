@@ -15,7 +15,7 @@ import {
   ITEM_RULES,
   ITEM_SCHEMA,
   linkPlaces,
-  MODEL,
+  aiModel,
   reply,
   rest,
   rpc,
@@ -24,8 +24,8 @@ import {
   type DraftItem,
 } from './_ai';
 
-/** Credits needed to ask (an answer uses about 300-800). */
-const MIN_CREDITS = 300;
+/** Credits needed to ask (an answer uses about 150-400 on Sonnet, 300-800 on Opus). */
+const MIN_CREDITS = 200;
 const MAX_MESSAGE = 1000;
 const HISTORY = 12;
 const MAX_ITEMS = 250;
@@ -140,7 +140,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const answer = await client.beta.messages
       .stream({
-        model: MODEL,
+        model: await aiModel(user),
         max_tokens: 16000,
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
@@ -158,7 +158,7 @@ export async function POST(request: Request): Promise<Response> {
     const result = { reply: (parsed.reply ?? '').trim() || 'Sorry, I lost my train of thought. Try again?', suggestions: (parsed.suggestions ?? []).slice(0, 6) };
     await linkPlaces(user, { items: result.suggestions }).catch(() => undefined);
 
-    const used = creditsFor(answer.usage);
+    const used = creditsFor(answer.usage, answer.model);
     const left = await rpc<number>(user, 'ai_credits_spend', { amount: used, note: `Trip assistant: ${trip.title}` });
     const [saved] =
       (await rest<{ id: number; created_at: string }[]>(user, 'trip_ai_messages?select=id,created_at', {

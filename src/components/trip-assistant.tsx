@@ -8,13 +8,14 @@ import { Button, Chip, ErrorText, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, loadAssistant, type AssistantMessage } from '@/lib/ai-assistant';
-import { AI_MONTHLY, AiPlanError, draftInput, draftItems, formatCredits, getAiCredits, type AiCredits, type DraftItem } from '@/lib/ai-trip';
+import { AiPlanError, draftInput, draftItems, formatCredits, getAiCredits, type AiCredits, type DraftItem } from '@/lib/ai-trip';
 import { addItem } from '@/lib/api';
+import { useAiSettings } from '@/lib/ai-settings';
 import { formatDay } from '@/lib/dates';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 
 /** Credits needed to ask (keep in step with MIN_CREDITS in api/trip-assistant.ts). */
-const MIN_CREDITS = 300;
+const MIN_CREDITS = 200;
 
 const STARTERS = [
   'What am I missing?',
@@ -31,6 +32,7 @@ const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().
  */
 export function TripAssistant({ trip, items, user, people }: { trip: Trip; items: ItineraryItem[]; user: User; people: User[] }) {
   const theme = useTheme();
+  const settings = useAiSettings();
   const [messages, setMessages] = useState<AssistantMessage[] | null>(null);
   const [credits, setCredits] = useState<AiCredits | null | undefined>(undefined);
   const [text, setText] = useState('');
@@ -179,7 +181,7 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
       {outOfCredits ? (
         <View style={{ gap: Spacing.two }}>
           <ThemedText themeColor="textSecondary">
-            {AI_MONTHLY[user.plan]
+            {settings.monthly[user.plan]
               ? `You've used this month's AI credits. They refill on the 1st, or add a credit pack any time.`
               : `You're out of AI credits. Paid plans come with credits every month, or add a credit pack any time.`}
           </ThemedText>
@@ -218,7 +220,7 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
           </View>
           {credits ? (
             <ThemedText type="small" themeColor="textSecondary">
-              ✨ {formatCredits(credits.total)} AI credits · a question uses about 300–800 ·{' '}
+              ✨ {formatCredits(credits.total)} AI credits · a question uses about 150–800 ·{' '}
               <Link href="/pricing" style={{ color: Accent }}>
                 Get more
               </Link>
