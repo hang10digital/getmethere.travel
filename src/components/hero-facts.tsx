@@ -19,8 +19,11 @@ export function HeroFacts({
   trips = 0,
   things = 0,
   time,
+  aside,
   children,
 }: {
+  /** Sits at the right end of the row (a city's airports). */
+  aside?: React.ReactNode;
   kicker?: React.ReactNode;
   /** The page's VoteArrows (off-photo look). */
   votes?: React.ReactNode;
@@ -39,8 +42,9 @@ export function HeroFacts({
       ) : null}
       <View style={styles.row}>
         {votes}
-        <CardStats stats={{ trips }} things={things} time={time} save={save} />
+        <CardStats stats={{ trips }} things={things} time={time} save={save} votable={false} />
         {children}
+        {aside ? <View style={styles.aside}>{aside}</View> : null}
       </View>
     </View>
   );
@@ -49,4 +53,5 @@ export function HeroFacts({
 const styles = StyleSheet.create({
   wrap: { gap: 6, marginTop: -Spacing.two },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two },
+  aside: { marginLeft: 'auto' },
 });

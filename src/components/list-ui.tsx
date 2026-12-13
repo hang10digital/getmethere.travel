@@ -11,7 +11,6 @@ import {
   loadCityLists,
   loadListsWithPlace,
   loadUserLists,
-  placesCount,
   useLists,
   type ListItem,
   type TravelList,
@@ -87,7 +86,7 @@ export function ListCard({ list, showOwner = true }: { list: TravelList; showOwn
             {list.title}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {[showOwner && owner ? `By ${owner.name.split(' ')[0]}` : '', placesCount(list), list.visibility === 'private' ? 'Only you' : '']
+            {[showOwner && owner ? `By ${owner.name.split(' ')[0]}` : '', list.visibility === 'private' ? 'Only you' : '']
               .filter(Boolean)
               .join(' · ')}
           </ThemedText>
@@ -100,11 +99,9 @@ export function ListCard({ list, showOwner = true }: { list: TravelList; showOwn
               {list.items.map((i) => i.name).join(' · ')}
             </ThemedText>
           )}
-          {list.visibility === 'public' ? (
-            <View style={{ marginTop: Spacing.one }}>
-              <CardStats stats={undefined} save={listHeart(list)} />
-            </View>
-          ) : null}
+          <View style={{ marginTop: Spacing.one }}>
+            <CardStats stats={undefined} places={list.items.length} save={list.visibility === 'public' ? listHeart(list) : undefined} />
+          </View>
         </View>
       </Pressable>
     </Link>

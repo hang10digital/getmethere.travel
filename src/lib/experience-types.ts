@@ -1,4 +1,5 @@
 import type { Experience } from './discover';
+import { COST_OPTIONS, guessCost, type CostBand } from './thing-filters';
 import { ticketForExperience, type TicketKind, type TicketProduct } from './ticket-catalog';
 
 /**
@@ -124,4 +125,16 @@ export function operatorsOf(g: ExpGroup): string[] {
     const k = n.toLowerCase().replace(/\s*&\s*events$/, '');
     return !seen.has(k) && !!seen.add(k);
   });
+}
+
+const SECTION_COST: Record<ExpSection, CostBand> = { water: 2, tours: 2, food: 2, outdoors: 2, passes: 3 };
+
+/**
+ * What an experience usually costs, as a price level: a guess from its name (a hot air balloon is $$$),
+ * else from its kind (cruises, tours and tastings $$, city passes $$$). An estimate, said so on hover.
+ */
+export function experienceCost(g: Pick<ExpGroup, 'name' | 'section'>): { label: string; hint: string } {
+  const band = guessCost({ title: g.name, subtype: 'tour' }) ?? SECTION_COST[g.section];
+  const o = COST_OPTIONS.find((c) => c.value === band)!;
+  return { label: o.label, hint: band === 0 ? 'Usually free' : `Usually ${o.hint.toLowerCase()} a person (estimate)` };
 }

@@ -19,7 +19,7 @@ import { loungeById } from '@/lib/lounges';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectLikedTrips, selectMyHearts, useStore } from '@/lib/store';
 
-type Group = 'all' | 'trips' | 'cities' | 'areas' | 'lists' | 'days' | 'hotels' | 'places' | 'lounges';
+type Group = 'all' | 'trips' | 'cities' | 'areas' | 'lists' | 'days' | 'experiences' | 'hotels' | 'places' | 'lounges';
 
 /**
  * My Travel → Saved: everything you've saved, by kind: trips, cities, neighbourhoods, lists, days,
@@ -42,6 +42,7 @@ export function LikedThings() {
   const areas = hearts.filter((h) => h.kind === 'area');
   const lists = hearts.filter((h) => h.kind === 'list');
   const days = hearts.filter((h) => h.kind === 'day');
+  const experiences = hearts.filter((h) => h.kind === 'experience');
   const groups: { value: Group; label: string; count: number }[] = [
     { value: 'all', label: 'All', count: trips.length + hearts.length },
     { value: 'trips', label: 'Trips', count: trips.length },
@@ -49,6 +50,7 @@ export function LikedThings() {
     { value: 'areas', label: 'Neighbourhoods', count: areas.length },
     { value: 'lists', label: 'Lists', count: lists.length },
     { value: 'days', label: 'Days', count: days.length },
+    { value: 'experiences', label: 'Experiences', count: experiences.length },
     { value: 'hotels', label: 'Hotels', count: hotels.length },
     { value: 'places', label: 'Places', count: places.length },
     { value: 'lounges', label: 'Lounges', count: lounges.length },
@@ -80,7 +82,7 @@ export function LikedThings() {
       {empty && (
         <View style={{ gap: Spacing.two }}>
           <ThemedText type="small" themeColor="textSecondary">
-            Tap the bookmark on a trip, city, neighbourhood, list, day, hotel, place or lounge to keep it here.{' '}
+            Tap the bookmark on a trip, city, neighbourhood, list, day, experience, hotel, place or lounge to keep it here.{' '}
             <Link href="/">
               <ThemedText type="small" style={{ color: Accent }}>
                 Explore trips →
@@ -131,6 +133,15 @@ export function LikedThings() {
           <CardGrid>
             {days.map((h) => (
               <SavedCard key={h.key} heart={h} icon="🗓️" standIn="tours" />
+            ))}
+          </CardGrid>
+        </Section>
+      )}
+      {show('experiences', experiences.length) && (
+        <Section title="Saved experiences" hint="Tours, cruises and lessons to book.">
+          <CardGrid>
+            {experiences.map((h) => (
+              <SavedCard key={h.key} heart={h} icon="🎟️" standIn="tours" />
             ))}
           </CardGrid>
         </Section>
@@ -190,7 +201,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: string; standIn: string }) {
   const found = usePlacePhotoFor(h.photoUrl || h.kind === 'list' || h.kind === 'day' ? null : { title: h.name, location: h.kind === 'city' ? '' : h.location, category: 'activity', subtype: 'tour' });
   const stats = useThingStats(h.kind, h.key);
-  const kindLabel = { city: 'City', area: 'Neighbourhood', list: 'List', day: 'Day out' }[h.kind as string] ?? '';
+  const kindLabel = { city: 'City', area: 'Neighbourhood', list: 'List', day: 'Day out', experience: 'Experience' }[h.kind as string] ?? '';
   const meta = [kindLabel, h.kind === 'city' ? h.location : h.location && `in ${h.location}`].filter(Boolean).join(' · ');
   return (
     <Link href={heartHref(h) as Href} asChild>
