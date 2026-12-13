@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'rea
 
 import { AirportField } from '@/components/airport-field';
 import { DateField } from '@/components/date-field';
+import { SelectField } from '@/components/select-field';
 import { DreamField } from '@/components/dream-field';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, Row } from '@/components/ui';
@@ -88,30 +89,24 @@ export function AiTripDetails({ value, onChange }: { value: TripDetails; onChang
       {line(
         'When',
         undefined,
-        <>
-          <Row>
-            {WHENS.map((w) => (
-              <Chip key={w.value || 'any'} label={w.label} selected={value.when === w.value} onPress={() => set('when', w.value)} />
-            ))}
-          </Row>
+        <View style={styles.cols}>
+          <SelectField label="Going" value={value.when} options={WHENS} onChange={(w) => set('when', w)} width={170} />
           {value.when === 'date' ? (
-            <View style={{ maxWidth: 220 }}>
+            <View style={{ flexDirection: 'row', width: 220 }}>
               <DateField label="Leaving on" value={value.startDate} onChange={(v) => set('startDate', v.slice(0, 10))} />
             </View>
           ) : value.when === 'month' ? (
-            <Row>
-              {months.map((m) => (
-                <Chip key={m.value} label={m.label} selected={value.month === m.value} onPress={() => set('month', value.month === m.value ? '' : m.value)} />
-              ))}
-            </Row>
+            <SelectField label="Month" value={value.month} options={[{ value: '', label: 'Pick a month' }, ...months]} onChange={(m) => set('month', m)} width={170} />
           ) : value.when === 'season' ? (
-            <Row>
-              {SEASONS.map((x) => (
-                <Chip key={x.value} label={x.label} selected={value.season === x.value} onPress={() => set('season', value.season === x.value ? '' : x.value)} />
-              ))}
-            </Row>
+            <SelectField
+              label="Season"
+              value={value.season}
+              options={[{ value: '' as const, label: 'Pick a season' }, ...SEASONS]}
+              onChange={(x) => set('season', x)}
+              width={170}
+            />
           ) : null}
-        </>,
+        </View>,
       )}
       {line(
         'How long',

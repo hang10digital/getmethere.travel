@@ -1,5 +1,3 @@
-import { Platform } from 'react-native';
-
 import { addItem, createTrip } from './api';
 import { clip, LIMITS } from './limits';
 import { aiSettings, draftCredits, type AiSettings } from './ai-settings';
@@ -73,9 +71,9 @@ export const LENGTHS: { value: TripDetails['length']; label: string }[] = [
 
 export const WHENS: { value: TripDetails['when']; label: string }[] = [
   { value: '', label: 'Any time' },
-  { value: 'date', label: 'Pick a date' },
-  { value: 'month', label: 'A month' },
-  { value: 'season', label: 'A season' },
+  { value: 'date', label: 'On a date' },
+  { value: 'month', label: 'In a month' },
+  { value: 'season', label: 'In a season' },
 ];
 
 export const SEASONS: { value: Exclude<TripDetails['season'], ''>; label: string }[] = [
@@ -137,11 +135,9 @@ export const PACES: { value: TripDetails['pace']; label: string }[] = [
   { value: 'packed', label: 'See it all' },
 ];
 
-const DETAILS_KEY = 'getmethere-ai-details';
-
-/** Last details used in this browser, with the profile's home airport and styles as the starting point. */
-export function initialDetails(profile: { homeAirport?: string; travelStyles?: string[] }): TripDetails {
-  const base: TripDetails = {
+/** Trip details from the traveller's profile alone (home airport and styles): where every new chat starts. */
+export function profileDetails(profile: { homeAirport?: string; travelStyles?: string[] }): TripDetails {
+  return {
     from: profile.homeAirport ?? '',
     adults: 1,
     kids: 0,
@@ -160,20 +156,7 @@ export function initialDetails(profile: { homeAirport?: string; travelStyles?: s
     season: '',
     length: '',
     days: 0,
-  };
-  if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return base;
-  try {
-    const saved = JSON.parse(localStorage.getItem(DETAILS_KEY) ?? 'null') as Partial<TripDetails> | null;
-    // Dates, places and must-dos are per trip, so they don't carry over.
-    return saved ? { ...base, ...saved, when: '', startDate: '', month: '', season: '', length: '', days: 0, destinations: [], mustDo: [] } : base;
-  } catch {
-    return base;
-  }
-}
-
-export function rememberDetails(details: TripDetails) {
-  if (Platform.OS === 'web' && typeof localStorage !== 'undefined') localStorage.setItem(DETAILS_KEY, JSON.stringify(details));
-}
+  };}
 
 /**
  * monthlyLeft = all plan credits left (last month's rollover + this month's). rollover is the part that

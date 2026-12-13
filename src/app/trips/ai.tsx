@@ -20,9 +20,8 @@ import {
   type SavedDraft,
   getAiCredits,
   draftItems,
-  initialDetails,
+  profileDetails,
   mainPlace,
-  rememberDetails,
   saveDraft,
   type AiCredits,
   type TripDetails,
@@ -65,7 +64,7 @@ export default function PlanWithAiScreen() {
   const [credits, setCredits] = useState<AiCredits | null | undefined>(undefined);
   const plan = user?.plan;
   const settings = useAiSettings();
-  const [details, setDetails] = useState<TripDetails>(() => initialDetails(user ?? {}));
+  const [details, setDetails] = useState<TripDetails>(() => profileDetails(user ?? {}));
   const [openItem, setOpenItem] = useState<ItineraryItem | null>(null);
   const [recent, setRecent] = useState<SavedDraft[]>([]);
   const [pane, setPane] = useState<Pane>('describe');
@@ -109,7 +108,6 @@ export default function PlanWithAiScreen() {
     setError(null);
     setDraft(null);
     try {
-      rememberDetails(details);
       const d = await draftTrip(ask, details);
       setDraft(d);
       if (d.id) setRecent((r) => [{ id: d.id!, prompt: ask, details, draft: d, createdAt: new Date().toISOString() }, ...r].slice(0, 20));
@@ -171,8 +169,10 @@ export default function PlanWithAiScreen() {
     setError(null);
   };
 
+  // A new chat starts from the profile again: each draft keeps its own details (family trip, solo trip...).
   const newChat = () => {
     setDraft(null);
+    setDetails(profileDetails(user));
     setPrompt('');
     setChatText('');
     setChanged(new Set());
