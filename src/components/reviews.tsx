@@ -10,7 +10,7 @@ import { selectUser, useStore } from '@/lib/store';
 import { Avatar } from './avatar';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
-import { ErrorText } from './ui';
+import { CharCount, ErrorText } from './ui';
 import { LIMITS } from '@/lib/limits';
 
 /**
@@ -179,6 +179,9 @@ export function CommentBox({ mine, what = 'place', onSave, onRemove }: { mine?: 
         placeholderTextColor={theme.textSecondary}
         style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
       />
+      <View style={{ alignItems: 'flex-end', marginTop: -Spacing.one }}>
+        <CharCount value={note} max={LIMITS.tip} />
+      </View>
       <View style={styles.row}>
         <Pressable
           onPress={() => (text ? void run(() => onSave(vote, text)) : undefined)}

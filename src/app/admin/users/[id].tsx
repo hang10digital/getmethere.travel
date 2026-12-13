@@ -6,7 +6,7 @@ import { Action, AdminNav, ListRow, Stat, StatGrid, Tag } from '@/components/adm
 import { Avatar } from '@/components/avatar';
 import { Pill } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Card, ErrorText, Row, Screen } from '@/components/ui';
+import { Card, CharCount, ErrorText, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -162,6 +162,9 @@ export default function AdminUserScreen() {
                 fontSize: 14,
               }}
             />
+            <View style={{ alignItems: 'flex-end' }}>
+              <CharCount value={reason} max={LIMITS.adminReason} />
+            </View>
           </>
         )}
         <Row style={{ gap: Spacing.four }}>

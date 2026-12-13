@@ -9,6 +9,7 @@ import { cleanHandle, HANDLE_MAX, handleProblem, profilePath } from '@/lib/profi
 import { siteUrl } from '@/lib/share';
 
 import { ThemedText } from './themed-text';
+import { CharCount } from './ui';
 
 export type UsernameStatus = 'empty' | 'invalid' | 'checking' | 'taken' | 'ok';
 
@@ -82,7 +83,10 @@ export function UsernameField({
 
   return (
     <View style={styles.field}>
-      <ThemedText type="smallBold">Username</ThemedText>
+      <View style={styles.head}>
+        <ThemedText type="smallBold">Username</ThemedText>
+        <CharCount value={value} max={HANDLE_MAX} />
+      </View>
       <View style={[styles.box, { borderColor: bad ? RED : theme.backgroundSelected, backgroundColor: theme.background }]}>
         <ThemedText themeColor="textSecondary">@</ThemedText>
         <TextInput
@@ -119,5 +123,6 @@ const styles = StyleSheet.create({
   field: { gap: Spacing.one, maxWidth: 420 },
   box: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, gap: 2 },
   input: { flex: 1, paddingVertical: Spacing.two, fontSize: 16, outlineStyle: 'none' } as object,
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   under: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 18 },
 });
