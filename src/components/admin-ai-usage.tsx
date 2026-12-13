@@ -10,6 +10,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { grantAiCredits, loadAiReport, loadAiUser, type AiReport, type AiUser } from '@/lib/admin';
+import { loadAiFeedback } from '@/lib/ai-feedback';
 import { formatCredits } from '@/lib/ai-trip';
 
 const usd = (credits: number) => `$${(credits / 10000).toFixed(credits < 100000 ? 2 : 0)}`;
@@ -84,7 +85,62 @@ export function AiUsage() {
           )}
         </>
       ) : null}
+      <AiFeedbackList days={days} />
     </Card>
+  );
+}
+
+const KIND_LABEL = { draft: 'Trip draft', change: 'Draft change', assistant: 'Assistant' } as const;
+const MODEL_LABEL = (m: string | null) => (m ? m.replace('claude-', '').replace(/-(\d)-(\d)$/, ' $1.$2') : '');
+
+/** 👍 / 👎 on AI answers for the range, and the latest thumbs-down with what was asked and why. */
+function AiFeedbackList({ days }: { days: number }) {
+  const [data, setData] = useState<Awaited<ReturnType<typeof loadAiFeedback>> | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
+  const { error } = useLoad(() => loadAiFeedback(new Date(Date.now() - days * 864e5)).then(setData), `ai-feedback:${days}`);
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="smallBold">Answer ratings</ThemedText>
+      <ErrorText message={error} />
+      {data ? (
+        <>
+          <ThemedText type="small" themeColor="textSecondary">
+            👍 {data.up} · 👎 {data.down}
+            {data.up + data.down ? ` · ${Math.round((data.up / (data.up + data.down)) * 100)}% good` : ''} · {data.retries} Try again
+          </ThemedText>
+          {data.recent.map((f, n) => (
+            <ListRow key={f.id} last={n === data.recent.length - 1}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <ThemedText type="small">
+                  👎 {KIND_LABEL[f.kind]}
+                  {f.regenerated ? ' · tried again' : ''} ·{' '}
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {[MODEL_LABEL(f.model), new Date(f.createdAt).toLocaleDateString()].filter(Boolean).join(' · ')}
+                  </ThemedText>
+                </ThemedText>
+                {f.prompt ? (
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={open === f.id ? undefined : 2}>
+                    Asked: {f.prompt}
+                  </ThemedText>
+                ) : null}
+                {f.reason ? <ThemedText type="small">“{f.reason}”</ThemedText> : null}
+                {open === f.id ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {JSON.stringify(f.answer, null, 1).slice(0, 3000)}
+                  </ThemedText>
+                ) : null}
+              </View>
+              <Action label={open === f.id ? 'Hide' : 'Answer'} onPress={() => setOpen(open === f.id ? null : f.id)} />
+            </ListRow>
+          ))}
+          {!data.recent.length ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              No thumbs-down in this period.
+            </ThemedText>
+          ) : null}
+        </>
+      ) : null}
+    </View>
   );
 }
 

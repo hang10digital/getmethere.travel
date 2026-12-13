@@ -216,6 +216,8 @@ export type TripDraft = {
   items: DraftItem[];
   /** The chat that shaped this draft, oldest first (saved with it). */
   chat?: { role: 'user' | 'assistant'; content: string }[];
+  /** The model that wrote it (for feedback). */
+  model?: string;
   /** Changes to tap and ask for next (latest answer only). */
   followups?: string[];
   /** Its id in ai_drafts (Recent drafts), when saved there. */
@@ -265,6 +267,7 @@ export async function draftTrip(prompt: string, details?: TripDetails, revise?: 
     items: body.items,
     chat: body.chat ?? [],
     followups: body.followups ?? [],
+    model: body.model,
     id: body.id,
     credits: body.credits,
   };

@@ -130,7 +130,7 @@ export async function POST(request: Request): Promise<Response> {
     const left = metered ? await rpc<number>(user, 'ai_credits_spend', { amount: used, note: `${revising ? 'Draft change' : 'Trip draft'}: ${draft.title}` }) : null;
     // Kept for the "Recent drafts" list (ai-assistant.sql); skipped quietly until that SQL has run.
     const [saved] = (await rest<{ id: string }[]>(user, 'ai_drafts?select=id', { prompt, details: body.details ?? {}, draft })) ?? [];
-    return reply({ ...draft, followups, id: saved?.id, credits: { used, left: left ?? (metered ? Math.max(available - used, 0) : null) } });
+    return reply({ ...draft, followups, model: message.model, id: saved?.id, credits: { used, left: left ?? (metered ? Math.max(available - used, 0) : null) } });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return reply({ error: 'Lots of trips being planned right now. Try again in a minute.' }, 429);
     if (e instanceof Anthropic.AuthenticationError) return reply({ error: 'The AI trip planner isn’t set up correctly yet.' }, 503);

@@ -130,7 +130,7 @@ export async function POST(request: Request): Promise<Response> {
   const user = await signedInUser(token);
   if (!user) return reply({ error: 'Sign in to use the trip assistant.' }, 401);
 
-  let body: { tripId?: unknown; message?: unknown; today?: unknown };
+  let body: { tripId?: unknown; message?: unknown; today?: unknown; regenerate?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -165,16 +165,24 @@ export async function POST(request: Request): Promise<Response> {
   const trip = trips?.[0];
   if (!trip) return reply({ error: 'Trip not found.' }, 404);
 
-  const asked = await rest<{ id: number; created_at: string }[]>(user, 'trip_ai_messages?select=id,created_at', {
-    trip_id: tripId,
-    user_id: user.id,
-    role: 'user',
-    content: message,
-  });
+  // Try again: the question is already saved, so ask it afresh without the answer they didn't like.
+  const regenerate = body.regenerate === true;
+  const asked = regenerate
+    ? []
+    : await rest<{ id: number; created_at: string }[]>(user, 'trip_ai_messages?select=id,created_at', {
+        trip_id: tripId,
+        user_id: user.id,
+        role: 'user',
+        content: message,
+      });
   if (!asked) return reply({ error: 'The trip assistant isn’t set up yet.' }, 503);
 
   // Earlier turns, oldest first, starting with one of theirs (the API wants user first).
   const earlier = (history ?? []).reverse();
+  if (regenerate) {
+    if (earlier[earlier.length - 1]?.role === 'assistant') earlier.pop();
+    if (earlier[earlier.length - 1]?.role === 'user' && earlier[earlier.length - 1].content === message) earlier.pop();
+  }
   while (earlier[0]?.role === 'assistant') earlier.shift();
   const context = [
     `Today is ${today}.`,
@@ -230,7 +238,7 @@ export async function POST(request: Request): Promise<Response> {
       [];
     return reply({
       question: { id: asked[0]?.id, createdAt: asked[0]?.created_at },
-      answer: { id: saved?.id, createdAt: saved?.created_at, ...result },
+      answer: { id: saved?.id, createdAt: saved?.created_at, model: answer.model, ...result },
       credits: { used, left: left ?? Math.max(available - used, 0) },
     });
   } catch (e) {
