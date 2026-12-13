@@ -1,8 +1,8 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { brandStyles, LoyaltyBox, PillRow, PlainPill } from '@/components/brand-ui';
+import { BrandLogo, brandStyles, LoyaltyBox } from '@/components/brand-ui';
 import { CitySection } from '@/components/city-ui';
 import { DealCard } from '@/components/deal-card';
 import { FilterRow, Pill } from '@/components/explore-ui';
@@ -16,7 +16,7 @@ import { openPartner } from '@/lib/affiliate';
 import { publicStaysNamed, tripsByIds } from '@/lib/api';
 import { SAMPLE_HOTEL_DEALS } from '@/lib/deals';
 import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
-import { hotelBrandById, hotelBrandOf, searchWords, type HotelBrand } from '@/lib/hotel-brands';
+import { brandLogo, groupLogo, hotelBrandById, hotelBrandOf, searchWords, type HotelBrand } from '@/lib/hotel-brands';
 import { stayBooking } from '@/lib/place-booking';
 import { selectMyWallet, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
@@ -95,6 +95,7 @@ function BrandPage({ b }: { b: HotelBrand }) {
       </Link>
 
       <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
+        <BrandLogo {...groupLogo(b)} name={b.name} width={132} height={84} />
         <View style={{ gap: 4, flexShrink: 1 }}>
           <ThemedText type="title" style={brandStyles.name}>
             {b.name}
@@ -110,11 +111,16 @@ function BrandPage({ b }: { b: HotelBrand }) {
           <ThemedText type="smallBold" themeColor="textSecondary">
             Its brands
           </ThemedText>
-          <PillRow>
+          <View style={styles.brands}>
             {b.brands.map((n) => (
-              <PlainPill key={n} label={n} />
+              <View key={n} style={styles.brand}>
+                <BrandLogo {...brandLogo(b, n)} name={n} width={120} height={64} />
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ textAlign: 'center' }}>
+                  {n}
+                </ThemedText>
+              </View>
             ))}
-          </PillRow>
+          </View>
         </View>
       ) : null}
 
@@ -202,3 +208,8 @@ function BrandHotelCard({ h }: { h: Hotel }) {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  brands: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  brand: { width: 120, gap: 6 },
+});
