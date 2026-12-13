@@ -6,6 +6,8 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { AREA_TAGS, areaContentKey, type AreaEdit, type AreaTag, type CityArea } from '@/lib/areas';
 import { AREA_SEEDS } from '@/lib/areas-data';
+import { areaHeartKey, type Heartable } from '@/lib/hearts';
+import { HeartButton } from './heart-button';
 import { citySlug, slug } from '@/lib/discover';
 import { contentEdits, resetContent, saveContent } from '@/lib/site-content';
 
@@ -18,6 +20,15 @@ import { useStockPhoto } from '@/lib/stock-photos';
 
 export const areaHref = (a: Pick<CityArea, 'cityKey' | 'key'>) => `/places/${citySlug(a.cityKey)}/areas/${a.key}` as const;
 export const areasHref = (cityKey: string) => `/places/${citySlug(cityKey)}/areas` as const;
+
+/** What a heart on a neighbourhood keeps (key "<city key>|<area slug>"). */
+export const areaHeart = (a: Pick<CityArea, 'cityKey' | 'key' | 'name' | 'photoUrl'>, cityName: string): Heartable => ({
+  kind: 'area',
+  key: areaHeartKey(a.cityKey, a.key),
+  name: a.name,
+  location: cityName,
+  photoUrl: a.photoUrl,
+});
 
 /** The name to look a photo up by: "Downtown & Gaslamp" is better found as "Gaslamp Quarter". */
 const photoName = (a: CityArea) => (a.name.includes('&') ? (a.aliases[0] ?? a.name.split('&')[0].trim()) : a.name);
@@ -90,6 +101,7 @@ export function NeighbourhoodCard({ area, cityName, full }: { area: CityArea; ci
               {area.name}
             </ThemedText>
           </View>
+          <HeartButton thing={areaHeart(area, cityName)} />
         </View>
         <ThemedText type="small" numberOfLines={full ? undefined : 3}>
           {area.blurb ?? areaFallbackLine(area)}

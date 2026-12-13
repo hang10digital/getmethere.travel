@@ -22,6 +22,7 @@ import { BookLinks } from './book-links';
 import { cityHref, PlacePhoto, placeHeart, placeHref, placeLink, usePlaceNumbers } from './place-card';
 import { CardStats } from './card-stats';
 import { HeartButton } from './heart-button';
+import { dayHeartKey, type Heartable } from '@/lib/hearts';
 import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { ErrorText } from './ui';
@@ -523,6 +524,7 @@ export function DayPreview({ day }: { day: SampleDay }) {
           ) : (
             <View style={[styles.stripPhoto, { backgroundColor: theme.backgroundElement }]} />
           )}
+          <HeartButton thing={dayHeart(day)} />
         </View>
         <View style={{ gap: 2, padding: Spacing.three }}>
           <ThemedText type="smallBold" numberOfLines={1}>
@@ -539,6 +541,15 @@ export function DayPreview({ day }: { day: SampleDay }) {
     </Link>
   );
 }
+
+/** What a heart on a sample day keeps (key "<city key>|<day id>"). */
+export const dayHeart = (day: SampleDay): Heartable => ({
+  kind: 'day',
+  key: dayHeartKey(day.cityKey, day.id),
+  name: day.title,
+  location: cityNameOf(day),
+  photoUrl: day.photoUrl?.startsWith('https://') ? day.photoUrl : day.items.find((i) => i.details.photoUrl?.startsWith('https://'))?.details.photoUrl,
+});
 
 /** The city a sample day is in, by name, for reading its items' titles ("Tacos in Mission Hills"). */
 const cityNameOf = (day: SampleDay) => day.trip.destination?.split(',')[0].trim() || day.cityKey;

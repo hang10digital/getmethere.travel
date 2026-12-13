@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { MostLoved } from '@/components/admin-most-loved';
 import { AdminNav, BarList, DailyBars, Stat, StatGrid } from '@/components/admin-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Card, ErrorText, Screen } from '@/components/ui';
@@ -54,6 +55,7 @@ export default function AdminOverview() {
               </ThemedText>
             ) : null}
           </Card>
+          <MostLoved />
         </>
       )}
     </Screen>

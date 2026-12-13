@@ -13,7 +13,7 @@ import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explo
 import { searchParams } from './explore-search-params';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
-import { thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
+import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
 import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Rsvp, Trip, TripComment, TripRole, User, Visibility } from './types';
@@ -1583,12 +1583,15 @@ export async function toggleHeart(thing: Heartable) {
     if (/relation|schema cache|does not exist/i.test(error.message)) {
       throw new Error('Hearts need a database update first: run hearts.sql in the Supabase SQL Editor.');
     }
+    if (/hearts_kind_check|hearts_key_check/i.test(error.message)) {
+      throw new Error('Hearts on cities, lists and days need a database update first: run hearts-everywhere.sql.');
+    }
     throw new Error(error.message);
   }
 }
 
 // Cards ask for their own numbers; asks in the same moment go to the database as one call per kind.
-const statsQueue: Record<HeartKind, Set<string>> = { place: new Set(), lounge: new Set() };
+const statsQueue = Object.fromEntries(HEART_KINDS.map((k) => [k, new Set<string>()])) as Record<HeartKind, Set<string>>;
 const statsAsked = new Set<string>();
 let statsTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -1604,8 +1607,9 @@ export function requestThingStats(kind: HeartKind, key: string, fresh = false) {
 
 async function flushThingStats() {
   statsTimer = null;
-  for (const kind of ['place', 'lounge'] as const) {
+  for (const kind of HEART_KINDS) {
     const keys = [...statsQueue[kind]];
+    if (!keys.length) continue;
     statsQueue[kind].clear();
     for (let i = 0; i < keys.length; i += 300) {
       const batch = keys.slice(i, i + 300);
@@ -1618,6 +1622,25 @@ async function flushThingStats() {
       store.cacheThingStats(out);
     }
   }
+}
+
+// ---------- Popularity (hearts-everywhere.sql) ----------
+
+export type PopularKind = HeartKind | 'trip';
+export type PopularThing = { key: string; name: string; hearts: number; trips: number; ups: number; downs: number; copies: number; score: number };
+
+/**
+ * The most loved things of one kind, best first: hearts, trips, copies and votes rolled into one score
+ * (weights in hearts-everywhere.sql). Empty until that SQL has been run, and in demo mode.
+ */
+export async function loadPopular(kind: PopularKind, limit = 20): Promise<PopularThing[]> {
+  if (!supabase) return [];
+  const { data, error } = await db().rpc('popular_things', { p_kind: kind, p_limit: limit });
+  if (error) {
+    if (/popular_things|schema cache|does not exist/i.test(error.message)) throw new Error('Run hearts-everywhere.sql to see what people love most.');
+    throw new Error(error.message);
+  }
+  return ((data ?? []) as PopularThing[]).map((r) => ({ ...r, name: r.name ?? r.key }));
 }
 
 // ---------- Helpers ----------

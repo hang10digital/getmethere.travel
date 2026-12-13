@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -11,7 +11,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadLikedTrips } from '@/lib/api';
-import type { Heart } from '@/lib/hearts';
+import { heartHref, type Heart } from '@/lib/hearts';
 import { CardStats } from './card-stats';
 import { subtypeOf } from '@/lib/item-types';
 import { citySlug } from '@/lib/discover';
@@ -19,11 +19,11 @@ import { loungeById } from '@/lib/lounges';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectLikedTrips, selectMyHearts, useStore } from '@/lib/store';
 
-type Group = 'all' | 'trips' | 'hotels' | 'places' | 'lounges';
+type Group = 'all' | 'trips' | 'cities' | 'areas' | 'lists' | 'days' | 'hotels' | 'places' | 'lounges';
 
 /**
- * My Travel → Liked: everything you've hearted, by kind: trips, hotels, places (things to do) and
- * lounges, with plain-word filters.
+ * My Travel → Liked: everything you've hearted, by kind: trips, cities, neighbourhoods, lists, days,
+ * hotels, places (things to do) and lounges, with plain-word filters.
  */
 export function LikedThings() {
   const theme = useTheme();
@@ -38,9 +38,17 @@ export function LikedThings() {
   const hotels = hearts.filter((h) => h.kind === 'place' && h.category === 'stay');
   const places = hearts.filter((h) => h.kind === 'place' && h.category !== 'stay');
   const lounges = hearts.filter((h) => h.kind === 'lounge');
+  const cities = hearts.filter((h) => h.kind === 'city');
+  const areas = hearts.filter((h) => h.kind === 'area');
+  const lists = hearts.filter((h) => h.kind === 'list');
+  const days = hearts.filter((h) => h.kind === 'day');
   const groups: { value: Group; label: string; count: number }[] = [
     { value: 'all', label: 'All', count: trips.length + hearts.length },
     { value: 'trips', label: 'Trips', count: trips.length },
+    { value: 'cities', label: 'Cities', count: cities.length },
+    { value: 'areas', label: 'Neighbourhoods', count: areas.length },
+    { value: 'lists', label: 'Lists', count: lists.length },
+    { value: 'days', label: 'Days', count: days.length },
     { value: 'hotels', label: 'Hotels', count: hotels.length },
     { value: 'places', label: 'Places', count: places.length },
     { value: 'lounges', label: 'Lounges', count: lounges.length },
@@ -72,7 +80,7 @@ export function LikedThings() {
       {empty && (
         <View style={{ gap: Spacing.two }}>
           <ThemedText type="small" themeColor="textSecondary">
-            Tap ♡ on a trip, hotel, place or lounge to keep it here.{' '}
+            Tap ♡ on a trip, city, neighbourhood, list, day, hotel, place or lounge to keep it here.{' '}
             <Link href="/">
               <ThemedText type="small" style={{ color: Accent }}>
                 Explore trips →
@@ -89,6 +97,42 @@ export function LikedThings() {
               <TripCard key={t.id} trip={t} />
             ))}
           </TripGrid>
+        </Section>
+      )}
+      {show('cities', cities.length) && (
+        <Section title="Liked cities">
+          <CardGrid>
+            {cities.map((h) => (
+              <SavedCard key={h.key} heart={h} icon="📍" standIn="landmarks" />
+            ))}
+          </CardGrid>
+        </Section>
+      )}
+      {show('areas', areas.length) && (
+        <Section title="Liked neighbourhoods">
+          <CardGrid>
+            {areas.map((h) => (
+              <SavedCard key={h.key} heart={h} icon="🏘️" standIn="neighbourhoods" />
+            ))}
+          </CardGrid>
+        </Section>
+      )}
+      {show('lists', lists.length) && (
+        <Section title="Liked lists" hint="Travellers' lists and guides.">
+          <CardGrid>
+            {lists.map((h) => (
+              <SavedCard key={h.key} heart={h} icon="📝" standIn="landmarks" />
+            ))}
+          </CardGrid>
+        </Section>
+      )}
+      {show('days', days.length) && (
+        <Section title="Liked days" hint="Days out other travellers have had, to borrow for your own trip.">
+          <CardGrid>
+            {days.map((h) => (
+              <SavedCard key={h.key} heart={h} icon="🗓️" standIn="tours" />
+            ))}
+          </CardGrid>
         </Section>
       )}
       {show('hotels', hotels.length) && (
@@ -136,6 +180,36 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
       ) : null}
       {children}
     </View>
+  );
+}
+
+/**
+ * A hearted city, neighbourhood, list or day: the photo kept with the heart (or one found for its name),
+ * its name and where it is, with its heart count. Opens its page.
+ */
+function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: string; standIn: string }) {
+  const found = usePlacePhotoFor(h.photoUrl || h.kind === 'list' || h.kind === 'day' ? null : { title: h.name, location: h.kind === 'city' ? '' : h.location, category: 'activity', subtype: 'tour' });
+  const stats = useThingStats(h.kind, h.key);
+  const kindLabel = { city: 'City', area: 'Neighbourhood', list: 'List', day: 'Day out' }[h.kind as string] ?? '';
+  const meta = [kindLabel, h.kind === 'city' ? h.location : h.location && `in ${h.location}`].filter(Boolean).join(' · ');
+  return (
+    <Link href={heartHref(h) as Href} asChild>
+      <Pressable style={styles.card}>
+        <View>
+          <Photo id={h.key} url={h.photoUrl ?? found?.url} icon={icon} height={180} standIn={standIn} />
+          <View style={styles.overlay}>
+            <ThemedText style={styles.title} numberOfLines={2}>
+              {h.name}
+            </ThemedText>
+          </View>
+          <HeartButton thing={h} />
+        </View>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {meta}
+          {stats?.hearts ? ` · ♥ ${stats.hearts}` : ''}
+        </ThemedText>
+      </Pressable>
+    </Link>
   );
 }
 

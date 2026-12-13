@@ -18,7 +18,7 @@ import { kindOf } from '@/lib/thing-kinds';
 import type { CitySummary } from '@/lib/explore-index';
 
 import { HeartButton, useThingStats } from './heart-button';
-import { voteBadge } from '@/lib/hearts';
+import { cityHeartKey, voteBadge } from '@/lib/hearts';
 import { CardStats, type CardNumbers } from './card-stats';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -229,6 +229,7 @@ export function CityCard({ city, note }: { city: CitySummary; note?: string }) {
             {city.country ? <ThemedText style={styles.kicker}>{city.country}</ThemedText> : null}
             <ThemedText style={styles.cityTitle}>{city.name}</ThemedText>
           </View>
+          <HeartButton thing={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }} />
         </View>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {note ?? `${tripCount} ${tripCount === 1 ? 'trip' : 'trips'} · ${things} ${things === 1 ? 'thing' : 'things'} to do`}

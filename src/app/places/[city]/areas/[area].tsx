@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { AdminEditButton, useAdmin } from '@/components/admin-edit';
-import { AreaEditor, AreaPhoto, AreaTags, areaHref, areasHref } from '@/components/area-ui';
+import { AreaEditor, areaHeart, AreaPhoto, AreaTags, areaHref, areasHref } from '@/components/area-ui';
+import { HeartButton } from '@/components/heart-button';
 import { CityMissing, CitySection, staysHref, useCity } from '@/components/city-ui';
 import { AreaCard } from '@/components/ideas-ui';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
@@ -79,6 +80,7 @@ export default function AreaScreen() {
 
       <View>
         <AreaPhoto area={area} cityName={city.name} height={300} credit />
+        <HeartButton thing={areaHeart(area, city.name)} showCount />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>Neighbourhood in {city.name}</ThemedText>
           <ThemedText style={styles.heroTitle}>{area.name}</ThemedText>

@@ -7,7 +7,7 @@ import { Avatar } from '@/components/avatar';
 import { SearchBox } from '@/components/explore-ui';
 import { HeartButton, useThingStats } from '@/components/heart-button';
 import { CardStats } from '@/components/card-stats';
-import { ListCard, placeAsItem, useCityLists } from '@/components/list-ui';
+import { ListCard, listHeart, placeAsItem, useCityLists } from '@/components/list-ui';
 import { PlacePhoto, placeHeart } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { StaysMap, type MapPin } from '@/components/stays-map';
@@ -266,7 +266,9 @@ function ListView({ list, city, cityName, mine, onEdit }: { list: TravelList; ci
             <ThemedText type="small" themeColor="textSecondary">
               🔒 Only you can see it
             </ThemedText>
-          ) : null}
+          ) : (
+            <HeartButton thing={listHeart(list, cityName)} look="text" />
+          )}
           {mine ? (
             <Pressable onPress={onEdit} accessibilityRole="button" hitSlop={6} style={[styles.pill, { borderColor: theme.backgroundSelected }]}>
               <ThemedText type="small" style={{ fontWeight: '600' }}>
