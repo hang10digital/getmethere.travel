@@ -3,6 +3,7 @@ import { airlineLogoUrl } from '@/lib/airlines';
 import { formatDay } from '@/lib/dates';
 import { cityOf, flightDealItems, money, percentOff, type FlightDeal } from '@/lib/deals';
 import { regionNameOf, resolvePlace } from '@/lib/geo';
+import { fareKey, type TripSaveable } from '@/lib/trip-resources';
 
 import { DealCard } from './deal-card';
 
@@ -30,8 +31,20 @@ export function FlightDealCard({ deal: d, dream }: { deal: FlightDeal; dream: bo
       }
       tripTitle={`${cityOf(d)} trip`}
       items={flightDealItems(d)}
+      save={flightSave(d)}
     />
   );
+}
+
+/** A fare to save to a trip: a snapshot of it now, since live prices change. */
+export function flightSave(d: FlightDeal): TripSaveable {
+  return {
+    kind: 'flight',
+    key: fareKey(d),
+    name: `${d.fromCity} → ${cityOf(d)}`,
+    location: cityOf(d),
+    fare: { ...d, seenAt: new Date().toISOString() },
+  };
 }
 
 /** A second name to find a photo by, for cities whose bare name is ambiguous: "Austin, Texas". */

@@ -7,9 +7,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { addItem, createTrip, loadMyTrips, PlanLimitError } from '@/lib/api';
 import { daysUntil } from '@/lib/dates';
 import { slug } from '@/lib/discover';
-import type { Heartable } from '@/lib/hearts';
 import { canEditTrip, selectCurrentUser, selectMyTrips, useStore, type State } from '@/lib/store';
-import { addTripResource, isResourceKind, RESOURCE_LABEL, tripsWith, type ResourceKind } from '@/lib/trip-resources';
+import { addTripResource, isResourceKind, RESOURCE_LABEL, tripsWith, type ResourceKind, type TripSaveable } from '@/lib/trip-resources';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
 import { ItemSheet } from './itinerary-views';
@@ -26,9 +25,9 @@ import { ThemedText } from './themed-text';
 
 // ---------- The bar after a save ----------
 
-type Offer = { thing: Heartable; at: number } | null;
+type Offer = { thing: TripSaveable; at: number } | null;
 let offer: Offer = null;
-let picking: Heartable | null = null;
+let picking: TripSaveable | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((fn) => fn());
 const subscribe = (fn: () => void) => {
@@ -37,17 +36,17 @@ const subscribe = (fn: () => void) => {
 };
 
 /** Things that can go into a trip from a Save bookmark: places (as ideas) and guides, areas, cities, days. */
-const tripSaveable = (t: Heartable) => t.kind === 'place' || isResourceKind(t.kind);
+const tripSaveable = (t: TripSaveable) => t.kind === 'place' || isResourceKind(t.kind);
 
 /** Called by the Save bookmark after something is saved: offers to put it in a trip too. */
-export function offerTripSave(thing: Heartable) {
+export function offerTripSave(thing: TripSaveable) {
   if (!tripSaveable(thing)) return;
   offer = { thing, at: Date.now() };
   emit();
 }
 
 /** Opens the trip picker for a thing straight away. */
-export function pickTripFor(thing: Heartable) {
+export function pickTripFor(thing: TripSaveable) {
   offer = null;
   picking = thing;
   emit();
@@ -109,7 +108,7 @@ export function TripSaveHost() {
 // ---------- The link on pages ----------
 
 /** "Save to a trip" for a guide, neighbourhood or day page's header. */
-export function SaveToTripLink({ thing, label = 'Save to a trip' }: { thing: Heartable; label?: string }) {
+export function SaveToTripLink({ thing, label = 'Save to a trip' }: { thing: TripSaveable; label?: string }) {
   const theme = useTheme();
   const user = useStore(selectCurrentUser);
   return (
@@ -144,7 +143,7 @@ export function rankTrips(trips: Trip[], items: ItineraryItem[], where: string |
   return [...live].sort((a, b) => Number(goesThere(b)) - Number(goesThere(a)) || soon(a) - soon(b));
 }
 
-function TripPicker({ thing, onClose }: { thing: Heartable; onClose: () => void }) {
+function TripPicker({ thing, onClose }: { thing: TripSaveable; onClose: () => void }) {
   const theme = useTheme();
   const user = useStore(selectCurrentUser);
   const allTrips = useStore(selectMyTrips);

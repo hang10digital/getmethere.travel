@@ -21,6 +21,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { LIMITS } from '@/lib/limits';
 import { daysBetween, daysUntil, formatDay, formatRange } from '@/lib/dates';
 import { scheduleOn } from '@/lib/suggest-day';
+import { flightDealItems } from '@/lib/deals';
 import { DayPicker } from '@/components/day-picker';
 import { TripResources } from '@/components/trip-resources-ui';
 import { removeTripResource, sampleDaySource, useTripResources, type TripResource } from '@/lib/trip-resources';
@@ -137,7 +138,7 @@ export default function TripScreen() {
   // Copying a saved sample day onto a day: its stops once loaded, then what was added (for Undo).
   const [copyLoading, setCopyLoading] = useState<string | null>(null);
   const [copyingDay, setCopyingDay] = useState<{ resource: TripResource; stops: ItineraryItem[] } | null>(null);
-  const [copied, setCopied] = useState<{ ids: string[]; day: string } | null>(null);
+  const [copied, setCopied] = useState<{ ids: string[]; day: string; what?: string } | null>(null);
   useEffect(() => {
     if (!moved && !copied) return;
     const t = setTimeout(() => {
@@ -254,6 +255,17 @@ export default function TripScreen() {
       }
       setMoved(null);
       setCopied({ ids, day });
+    });
+  };
+  // A saved fare: its flights (out, and back for a round trip) onto the itinerary on the fare's dates.
+  const addFareFlights = (r: TripResource) => {
+    if (!r.fare) return;
+    const fare = r.fare;
+    run(async () => {
+      const ids: string[] = [];
+      for (const item of flightDealItems(fare)) ids.push(await addItem(trip.id, item));
+      setMoved(null);
+      setCopied({ ids, day: fare.depart, what: ids.length > 1 ? 'Added the flights, out on' : 'Added the flight on' });
     });
   };
   const undoCopy = () => {
@@ -505,7 +517,7 @@ export default function TripScreen() {
 
   // The note after moving an idea or copying a sample day, with Undo.
   const toast = copied
-    ? { what: `Copied ${copied.ids.length} ${copied.ids.length === 1 ? 'stop' : 'stops'} to`, day: copied.day, undo: undoCopy }
+    ? { what: copied.what ?? `Copied ${copied.ids.length} ${copied.ids.length === 1 ? 'stop' : 'stops'} to`, day: copied.day, undo: undoCopy }
     : moved
       ? { what: 'Moved to', day: moved.day, undo: undoMove }
       : null;
@@ -753,6 +765,7 @@ export default function TripScreen() {
                 editable={editable && !editing}
                 copying={copyLoading}
                 onCopyDay={startCopyDay}
+                onAddFlights={addFareFlights}
                 onRemove={(r) => run(() => removeTripResource(r))}
               />
             </View>

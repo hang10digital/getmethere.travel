@@ -25,7 +25,7 @@ import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 
 /** A list's place as something PlacePhoto can find a photo for. */
-const photoSubject = (i: ListItem) => ({
+export const photoSubject = (i: ListItem) => ({
   title: i.name,
   location: i.location,
   category: i.category ?? 'activity',
