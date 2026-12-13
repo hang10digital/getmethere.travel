@@ -6,7 +6,8 @@ import { QuietLinks } from '@/components/brand-ui';
 import { SampleNote } from '@/components/deal-card';
 import { airlineHref, airlineInfo, hasAirlinePage } from '@/lib/airline-guide';
 import { FlightDealCard } from '@/components/flight-deal-card';
-import { ExploreTabs, FilterBar, MultiSelect } from '@/components/explore-ui';
+import { FilterBar, MultiSelect } from '@/components/explore-ui';
+import { FlightTabs } from '@/components/flight-tabs';
 import { CardGrid } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
@@ -26,6 +27,7 @@ import {
 } from '@/lib/deals';
 import { MONTH_ORDER } from '@/lib/explore';
 import { originCode, useLiveFares } from '@/lib/fares';
+import { useFromField, useHomeFrom } from '@/lib/flight-home';
 import { resolvePlace } from '@/lib/geo';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
@@ -56,15 +58,16 @@ const PRICE_BANDS = [
 ];
 
 /**
- * Explore → Flights: cheap fares. Real ones come from Travelpayouts, from the airport or city in From,
- * else the traveller's home airport, else the airport nearest them. To filters them: airport codes,
+ * Explore → Flights → Deals (the default tab, since cash fares earn a commission): cheap fares. Real ones come from Travelpayouts, from the airport or city in From,
+ * which starts on the traveller's home airport, else the airport nearest them. To filters them: airport codes,
  * cities, countries and continents. Until the server has a Travelpayouts token, sample deals show
  * instead, with From working on them like Explore Trips.
  */
 export default function FlightsScreen() {
   const user = useStore(selectCurrentUser);
   const params = useLocalSearchParams<{ from?: string }>();
-  const [from, setFrom] = useState(params.from ?? '');
+  const [from, setFrom] = useFromField(params.from);
+  const homeFrom = useHomeFrom();
   const [to, setTo] = useState('');
   const [month, setMonth] = useState<string[]>([]);
   const [stops, setStops] = useState<StopsPick[]>([]);
@@ -127,9 +130,10 @@ export default function FlightsScreen() {
     }
   }
   const activeCount = [month, stops, cabin, price, airline].filter((v) => v.length).length;
-  const filtered = !!(from.trim() || to.trim() || activeCount);
+  // From on the home airport is the starting point, not a filter.
+  const filtered = !!((from.trim() && from !== homeFrom) || to.trim() || activeCount);
   const clear = () => {
-    setFrom('');
+    setFrom(homeFrom);
     setTo('');
     setMonth([]);
     setStops([]);
@@ -140,8 +144,8 @@ export default function FlightsScreen() {
 
   return (
     <Screen>
-      <ExploreTabs
-        active="flights"
+      <FlightTabs
+        active="deals"
         intro={live ? 'Cheap fares travellers found in the last few days. Book one, or turn it into a trip.' : "Good fares we've found. Tap one to turn it into a trip."}
       />
 
@@ -151,13 +155,16 @@ export default function FlightsScreen() {
           <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" known={fromKnown} idle={homeHint} />
           <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or continent" continents known={toKnown} />
         </View>
-        <Link href={{ pathname: '/flights/search', params: searchParams(from, to) }} asChild>
-          <Pressable hitSlop={6} style={{ alignSelf: 'flex-start' }}>
-            <ThemedText type="smallBold" style={{ color: Accent }}>
-              {originCode(from) && originCode(to) ? `Search every flight from ${originCode(from)} to ${originCode(to)} →` : 'Search every flight on a route and date →'}
-            </ThemedText>
-          </Pressable>
-        </Link>
+        {/* Both ends are airports: offer the full search for that route. Otherwise the Search tab does it. */}
+        {originCode(from) && originCode(to) ? (
+          <Link href={{ pathname: '/flights/search', params: searchParams(from, to) }} asChild>
+            <Pressable hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+              <ThemedText type="small" style={{ color: Accent }}>
+                {`Search every flight from ${originCode(from)} to ${originCode(to)} →`}
+              </ThemedText>
+            </Pressable>
+          </Link>
+        ) : null}
       </View>
       <FilterBar count={results.length} noun={['deal', 'deals']} onClear={filtered ? clear : undefined} sorts={sorts} sort={by} onSort={setSort}>
         <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
@@ -175,9 +182,6 @@ export default function FlightsScreen() {
             .filter((c): c is string => !!c && hasAirlinePage(c))
             .slice(0, 2)
             .map((c) => ({ href: airlineHref(c), label: `About ${airlineInfo(c)!.name}` })),
-          { href: '/airlines', label: 'All airlines' },
-          { href: '/rewards/awards', label: 'Fly with points' },
-          { href: '/rewards', label: 'Rewards programs' },
         ]}
       />
 
@@ -200,7 +204,7 @@ export default function FlightsScreen() {
       {results.length === 0 && !(live && (fares.loading || !fares.origin)) && <ThemedText themeColor="textSecondary">No deals match. Try another airport or fewer filters.</ThemedText>}
       <CardGrid>
         {results.map((d) => (
-          <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} />
+          <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} points />
         ))}
       </CardGrid>
     </Screen>

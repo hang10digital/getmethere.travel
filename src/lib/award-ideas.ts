@@ -20,6 +20,11 @@ export type AwardIdea = {
   price?: string;
   why: string;
   tip?: string;
+  /**
+   * Where a cash fare from the US has to go for this idea to be worth a mention on its deal card: place
+   * keys from geo.ts (k:Europe, n:JP). Only for the clear-cut long-haul ideas.
+   */
+  goes?: string[];
 };
 
 export const AWARD_IDEAS: AwardIdea[] = [
@@ -29,6 +34,7 @@ export const AWARD_IDEAS: AwardIdea[] = [
     route: 'US → Europe',
     cabin: 'Business',
     program: 'aeroplan',
+    goes: ['k:Europe'],
     price: 'From about 60,000 points one way',
     why: 'Aeroplan prices partner awards by distance, not demand, and most partners carry no fuel surcharges. Lufthansa, Swiss, Austrian and TAP all book here.',
     tip: 'Add a stopover on the way for a few thousand points more.',
@@ -39,6 +45,7 @@ export const AWARD_IDEAS: AwardIdea[] = [
     route: 'US → Japan',
     cabin: 'Business',
     program: 'american',
+    goes: ['n:JP'],
     price: 'About 60,000 miles one way',
     why: 'AAdvantage prices partner awards with a fixed chart, and JAL releases business class seats to partners more than most airlines.',
     tip: 'Citi ThankYou points move to AAdvantage 1:1, and so do Bilt points.',
@@ -49,6 +56,7 @@ export const AWARD_IDEAS: AwardIdea[] = [
     route: 'US → Middle East and beyond',
     cabin: 'Business',
     program: 'british-airways',
+    goes: ['n:QA'],
     price: 'From about 70,000 Avios one way to Doha',
     why: 'Qatar’s Qsuites is one of the best business class seats in the sky, and Avios from any big US bank can book it through Qatar Privilege Club.',
     tip: 'Move points to BA, then over to Qatar Privilege Club, and book on Qatar’s site.',
@@ -136,6 +144,15 @@ export const AWARD_TOOLS: AwardTool[] = [
     url: withRef('https://roame.travel', process.env.EXPO_PUBLIC_ROAME_LINK),
   },
 ];
+
+/** The award idea that fits a cash fare (US → Europe, Japan or Doha), for a quiet "also on points" note. */
+export function awardIdeaFor(fromKeys: string[] | undefined, toKeys: string[] | undefined): AwardIdea | undefined {
+  if (!fromKeys?.includes('n:US') || !toKeys?.length) return;
+  return AWARD_IDEAS.find((i) => i.price && i.goes?.some((k) => toKeys.includes(k)));
+}
+
+/** The ideas for flights: everything but the hotel ones. */
+export const FLIGHT_IDEAS = AWARD_IDEAS.filter((i) => i.cabin !== 'Hotel');
 
 export function openExternal(url: string) {
   if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
