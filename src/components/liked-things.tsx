@@ -1,196 +1,102 @@
 import { Link, type Href } from 'expo-router';
-import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useThingStats } from './heart-button';
 import { LoungeCard } from './lounge-card';
-import { CardGrid, Photo, standInFor } from './place-card';
+import { Photo, standInFor } from './place-card';
 import { ThemedText } from './themed-text';
-import { TripCard, TripGrid } from './trip-card';
+import { TripCard } from './trip-card';
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
-import { useTheme } from '@/hooks/use-theme';
 import { loadLikedTrips } from '@/lib/api';
 import { heartHref, type Heart } from '@/lib/hearts';
 import { CardStats } from './card-stats';
 import { subtypeOf } from '@/lib/item-types';
 import { citySlug } from '@/lib/discover';
-import { loungeById } from '@/lib/lounges';
+import { airportByCode, loungeById } from '@/lib/lounges';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectLikedTrips, selectMyHearts, useStore } from '@/lib/store';
 
-type Group = 'all' | 'trips' | 'cities' | 'areas' | 'lists' | 'days' | 'experiences' | 'hotels' | 'places' | 'lounges';
+/** One thing on My travel: a card plus what search and the sorts read. */
+export type Entry = {
+  id: string;
+  name: string;
+  /** City, country or airport: what "search by place" matches and "Place" sorts by. */
+  where: string;
+  /** Trips: start date (or '' when none). */
+  date?: string;
+  /** When it was made or saved (ISO), for "Recently added". */
+  added?: string;
+  node: ReactNode;
+};
+
+/** A kind of thing on My travel: the pill's label, the shelf's title and hint, and its entries. */
+export type TravelGroup = { value: string; label: string; title: string; hint?: string; entries: Entry[] };
 
 /**
- * My Travel → Saved: everything you've saved, by kind: trips, cities, neighbourhoods, lists, days,
- * hotels, places (things to do) and lounges, with plain-word filters.
+ * Everything you've saved, by kind (trips, cities, neighbourhoods, lists, days, experiences, hotels,
+ * places, lounges), newest save first. Kinds with nothing saved are left out.
  */
-export function LikedThings() {
-  const theme = useTheme();
+export function useSavedShelves(): TravelGroup[] {
   const user = useStore(selectCurrentUser);
   const hearts = useStore(selectMyHearts);
   const trips = useStore(selectLikedTrips);
   const likedCount = useStore((s) => s.likedTripIds.length);
   useLoad(loadLikedTrips, `${user?.id ?? ''}:${likedCount}`);
-  const [group, setGroup] = useState<Group>('all');
 
-
-  const hotels = hearts.filter((h) => h.kind === 'place' && h.category === 'stay');
-  const places = hearts.filter((h) => h.kind === 'place' && h.category !== 'stay');
-  const lounges = hearts.filter((h) => h.kind === 'lounge');
-  const cities = hearts.filter((h) => h.kind === 'city');
-  const areas = hearts.filter((h) => h.kind === 'area');
-  const lists = hearts.filter((h) => h.kind === 'list');
-  const days = hearts.filter((h) => h.kind === 'day');
-  const experiences = hearts.filter((h) => h.kind === 'experience');
-  const groups: { value: Group; label: string; count: number }[] = [
-    { value: 'all', label: 'All', count: trips.length + hearts.length },
-    { value: 'trips', label: 'Trips', count: trips.length },
-    { value: 'cities', label: 'Cities', count: cities.length },
-    { value: 'areas', label: 'Neighbourhoods', count: areas.length },
-    { value: 'lists', label: 'Lists', count: lists.length },
-    { value: 'days', label: 'Days', count: days.length },
-    { value: 'experiences', label: 'Experiences', count: experiences.length },
-    { value: 'hotels', label: 'Hotels', count: hotels.length },
-    { value: 'places', label: 'Places', count: places.length },
-    { value: 'lounges', label: 'Lounges', count: lounges.length },
+  const of = (pick: (h: Heart) => boolean) => hearts.filter(pick);
+  const cityOf = (h: Heart) => (h.kind === 'place' ? h.key.slice(0, h.key.lastIndexOf('/')) : h.key.split('|')[0]);
+  const heartEntry = (h: Heart, node: ReactNode): Entry => ({
+    id: `${h.kind}:${h.key}`,
+    name: h.name,
+    where: [h.location, h.kind === 'list' ? '' : cityOf(h)].filter(Boolean).join(' '),
+    added: h.createdAt,
+    node,
+  });
+  const card = (icon: string, standIn: string) => (h: Heart) => heartEntry(h, <SavedCard key={h.key} heart={h} icon={icon} standIn={standIn} />);
+  const place = (h: Heart) => heartEntry(h, <SavedPlaceCard key={h.key} heart={h} />);
+  const shelves: TravelGroup[] = [
+    {
+      value: 'trips',
+      label: 'Trips',
+      title: 'Saved trips',
+      hint: 'From other travellers.',
+      entries: trips.map((t) => ({ id: `trip:${t.id}`, name: t.title, where: t.destination ?? '', date: t.startDate ?? '', node: <TripCard key={t.id} trip={t} /> })),
+    },
+    { value: 'cities', label: 'Cities', title: 'Saved cities', entries: of((h) => h.kind === 'city').map(card('📍', 'landmarks')) },
+    { value: 'areas', label: 'Neighbourhoods', title: 'Saved neighbourhoods', entries: of((h) => h.kind === 'area').map(card('🏘️', 'neighbourhoods')) },
+    { value: 'lists', label: 'Lists', title: 'Saved lists', hint: "Travellers' lists and guides.", entries: of((h) => h.kind === 'list').map(card('📝', 'landmarks')) },
+    { value: 'days', label: 'Days', title: 'Saved days', hint: 'Days out other travellers have had, to borrow for your own trip.', entries: of((h) => h.kind === 'day').map(card('🗓️', 'tours')) },
+    { value: 'experiences', label: 'Experiences', title: 'Saved experiences', hint: 'Tours, cruises and lessons to book.', entries: of((h) => h.kind === 'experience').map(card('🎟️', 'tours')) },
+    { value: 'hotels', label: 'Hotels', title: 'Saved hotels', entries: of((h) => h.kind === 'place' && h.category === 'stay').map(place) },
+    { value: 'places', label: 'Places', title: 'Saved places', hint: 'Sights, food and things to do.', entries: of((h) => h.kind === 'place' && h.category !== 'stay').map(place) },
+    {
+      value: 'lounges',
+      label: 'Lounges',
+      title: 'Saved lounges',
+      entries: of((h) => h.kind === 'lounge').flatMap((h) => {
+        const lounge = loungeById(h.key);
+        if (!lounge) return [];
+        const where = `${lounge.airport} ${lounge.terminal} ${airportByCode(lounge.airport)?.city ?? ''}`;
+        return [{ ...heartEntry(h, <LoungeCard key={h.key} lounge={lounge} />), where }];
+      }),
+    },
   ];
-  const show = (g: Group, n: number) => n > 0 && (group === 'all' || group === g);
-  const empty = trips.length + hearts.length === 0;
-
-  return (
-    <View style={{ gap: Spacing.three }}>
-      <View style={styles.head}>
-        <ThemedText type="subtitle" style={styles.h2}>
-          Saved
-        </ThemedText>
-        {!empty && (
-          <View style={styles.groups}>
-            {groups
-              .filter((g) => g.value === 'all' || g.count > 0)
-              .map((g) => (
-                <Pressable key={g.value} onPress={() => setGroup(g.value)} hitSlop={6} accessibilityRole="button" accessibilityState={{ selected: group === g.value }}>
-                  <ThemedText type="small" style={group === g.value ? { color: Accent, fontWeight: '700' } : { color: theme.textSecondary }}>
-                    {g.label} {g.count}
-                  </ThemedText>
-                </Pressable>
-              ))}
-          </View>
-        )}
-      </View>
-
-      {empty && (
-        <View style={{ gap: Spacing.two }}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Tap the bookmark on a trip, city, neighbourhood, list, day, experience, hotel, place or lounge to keep it here.{' '}
-            <Link href="/">
-              <ThemedText type="small" style={{ color: Accent }}>
-                Explore trips →
-              </ThemedText>
-            </Link>
-          </ThemedText>
-        </View>
-      )}
-
-      {show('trips', trips.length) && (
-        <Section title="Saved trips" hint="From other travellers.">
-          <TripGrid>
-            {trips.map((t) => (
-              <TripCard key={t.id} trip={t} />
-            ))}
-          </TripGrid>
-        </Section>
-      )}
-      {show('cities', cities.length) && (
-        <Section title="Saved cities">
-          <CardGrid>
-            {cities.map((h) => (
-              <SavedCard key={h.key} heart={h} icon="📍" standIn="landmarks" />
-            ))}
-          </CardGrid>
-        </Section>
-      )}
-      {show('areas', areas.length) && (
-        <Section title="Saved neighbourhoods">
-          <CardGrid>
-            {areas.map((h) => (
-              <SavedCard key={h.key} heart={h} icon="🏘️" standIn="neighbourhoods" />
-            ))}
-          </CardGrid>
-        </Section>
-      )}
-      {show('lists', lists.length) && (
-        <Section title="Saved lists" hint="Travellers' lists and guides.">
-          <CardGrid>
-            {lists.map((h) => (
-              <SavedCard key={h.key} heart={h} icon="📝" standIn="landmarks" />
-            ))}
-          </CardGrid>
-        </Section>
-      )}
-      {show('days', days.length) && (
-        <Section title="Saved days" hint="Days out other travellers have had, to borrow for your own trip.">
-          <CardGrid>
-            {days.map((h) => (
-              <SavedCard key={h.key} heart={h} icon="🗓️" standIn="tours" />
-            ))}
-          </CardGrid>
-        </Section>
-      )}
-      {show('experiences', experiences.length) && (
-        <Section title="Saved experiences" hint="Tours, cruises and lessons to book.">
-          <CardGrid>
-            {experiences.map((h) => (
-              <SavedCard key={h.key} heart={h} icon="🎟️" standIn="tours" />
-            ))}
-          </CardGrid>
-        </Section>
-      )}
-      {show('hotels', hotels.length) && (
-        <Section title="Saved hotels">
-          <CardGrid>
-            {hotels.map((h) => (
-              <SavedPlaceCard key={h.key} heart={h} />
-            ))}
-          </CardGrid>
-        </Section>
-      )}
-      {show('places', places.length) && (
-        <Section title="Saved places" hint="Sights, food and things to do.">
-          <CardGrid>
-            {places.map((h) => (
-              <SavedPlaceCard key={h.key} heart={h} />
-            ))}
-          </CardGrid>
-        </Section>
-      )}
-      {show('lounges', lounges.length) && (
-        <Section title="Saved lounges">
-          <CardGrid>
-            {lounges.map((h) => {
-              const lounge = loungeById(h.key);
-              return lounge ? <LoungeCard key={h.key} lounge={lounge} /> : null;
-            })}
-          </CardGrid>
-        </Section>
-      )}
-    </View>
-  );
+  return shelves.filter((x) => x.entries.length > 0);
 }
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+/** What My travel → Saved says when nothing is saved yet. */
+export function NothingSaved() {
   return (
-    <View style={{ gap: Spacing.two, marginTop: Spacing.two }}>
-      <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }}>
-        {title}
-      </ThemedText>
-      {hint ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          {hint}
+    <ThemedText type="small" themeColor="textSecondary">
+      Tap the bookmark on a trip, city, neighbourhood, list, day, experience, hotel, place or lounge to keep it here.{' '}
+      <Link href="/">
+        <ThemedText type="small" style={{ color: Accent }}>
+          Explore trips →
         </ThemedText>
-      ) : null}
-      {children}
-    </View>
+      </Link>
+    </ThemedText>
   );
 }
 
@@ -256,9 +162,6 @@ function SavedPlaceCard({ heart: h }: { heart: Heart }) {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.three, marginTop: Spacing.two },
-  h2: { fontSize: 22, lineHeight: 28 },
-  groups: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four },
   card: { gap: Spacing.two },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
   title: { color: '#ffffff', fontSize: 18, lineHeight: 23, fontWeight: '700' },

@@ -18,7 +18,7 @@ const TABS: { value: ExploreTab; label: string; href: '/' | '/cities' | '/flight
 export const EXPLORE_PATHS = TABS.map((t) => t.href).filter((h) => h !== '/');
 
 /** The Trips / Cities / Flights / Hotels / Lounges switch at the top of Explore. Each is its own page. */
-export function ExploreTabs({ active, intro }: { active: ExploreTab; intro: string }) {
+export function ExploreTabs({ active, intro, sub }: { active: ExploreTab; intro: string; sub?: React.ReactNode }) {
   const { width } = useWindowDimensions();
   const small = width < 600 ? styles.smallTab : undefined;
   return (
@@ -34,6 +34,7 @@ export function ExploreTabs({ active, intro }: { active: ExploreTab; intro: stri
           </Link>
         ))}
       </View>
+      {sub}
       <ThemedText themeColor="textSecondary">{intro}</ThemedText>
     </View>
   );

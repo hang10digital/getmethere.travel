@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 
-/** Saved is now the Liked part of My Travel. Old links land there. */
+/** Saved is now the Saved tab of My travel. Old links land there. */
 export default function SavedScreen() {
-  return <Redirect href="/trips" />;
+  return <Redirect href={{ pathname: '/trips', params: { tab: 'saved' } }} />;
 }

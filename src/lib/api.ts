@@ -17,7 +17,7 @@ import type { NewItem } from './store';
 import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
-import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Rsvp, Trip, TripComment, TripRole, User, Visibility } from './types';
+import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, ProfileVisibility, Rsvp, Trip, TripComment, TripRole, User, Visibility } from './types';
 
 export { PlanLimitError } from './store';
 
@@ -36,11 +36,20 @@ type ProfileRow = {
   travel_styles?: string[] | null;
   dream_destinations?: string[] | null;
   countries_visited?: string[] | null;
+  username?: string | null;
+  profile_visibility?: ProfileVisibility | null;
+  show_upcoming_trips?: boolean | null;
 };
 /** What trip cards need about an owner. */
 const PROFILE_BASIC = 'id, name, home_city, plan, avatar_url, travel_styles';
 /** Everything a profile page shows (needs profile-details.sql). */
-const PROFILE_FULL = `${PROFILE_BASIC}, bio, home_airport, dream_destinations, countries_visited`;
+const PROFILE_DETAILS = `${PROFILE_BASIC}, bio, home_airport, dream_destinations, countries_visited`;
+/** Plus the share handle and privacy settings (needs public-profiles.sql). */
+const PROFILE_FULL = `${PROFILE_DETAILS}, username, profile_visibility, show_upcoming_trips`;
+/** True once a read shows public-profiles.sql hasn't run, so later reads skip straight to the older columns. */
+let noPublicProfileColumns = false;
+const profileColumns = () => (noPublicProfileColumns ? PROFILE_DETAILS : PROFILE_FULL);
+const missingColumn = (e: { message: string } | null) => !!e && /column|schema cache/i.test(e.message);
 type TripRow = {
   id: string;
   owner_id: string;
@@ -89,13 +98,20 @@ const toUser = (p: ProfileRow, email = ''): User => ({
   travelStyles: p.travel_styles ?? undefined,
   dreamDestinations: p.dream_destinations ?? undefined,
   countriesVisited: p.countries_visited ?? undefined,
+  username: p.username === undefined ? undefined : (p.username ?? ''),
+  profileVisibility: p.profile_visibility ?? undefined,
+  showUpcomingTrips: p.show_upcoming_trips ?? undefined,
 });
 
 /** Reads a profile, falling back to the basic columns if profile-details.sql hasn't been run yet. */
 async function fetchProfiles(ids: string[]): Promise<ProfileRow[]> {
   if (!ids.length) return [];
-  const full = await db().from('profiles').select(PROFILE_FULL).in('id', ids);
-  if (!full.error) return (full.data ?? []) as ProfileRow[];
+  const full = await db().from('profiles').select(profileColumns()).in('id', ids);
+  if (!full.error) return (full.data ?? []) as unknown as ProfileRow[];
+  if (missingColumn(full.error) && !noPublicProfileColumns) {
+    noPublicProfileColumns = true;
+    return fetchProfiles(ids);
+  }
   const basic = await db().from('profiles').select(PROFILE_BASIC).in('id', ids);
   fail(basic.error);
   return (basic.data ?? []) as ProfileRow[];
@@ -258,11 +274,19 @@ export async function updateProfile(patch: ProfilePatch) {
       travel_styles: patch.travelStyles,
       dream_destinations: patch.dreamDestinations?.map((d) => clip(d, LIMITS.dream)),
       countries_visited: patch.countriesVisited,
+      username: patch.username === undefined ? undefined : patch.username || null,
+      profile_visibility: patch.profileVisibility,
+      show_upcoming_trips: patch.showUpcomingTrips,
     })
     .eq('id', user.id)
-    .select(PROFILE_FULL)
+    .select(profileColumns())
     .single<ProfileRow>();
-  if (error && /column|schema cache/i.test(error.message)) {
+  if (error && /username|profile_visibility|show_upcoming/i.test(error.message) && missingColumn(error)) {
+    throw new Error('Share links and profile privacy need a database update first: run public-profiles.sql in the Supabase SQL Editor.');
+  }
+  if (error && /profiles_username_key|duplicate key/i.test(error.message)) throw new Error('Someone already has that handle. Try another.');
+  if (error && /profiles_username/i.test(error.message)) throw new Error('That handle can’t be used. Try another.');
+  if (missingColumn(error)) {
     throw new Error('Profiles need a database update first: run profile-details.sql in the Supabase SQL Editor.');
   }
   fail(error);
@@ -861,19 +885,65 @@ export async function deletePlaceRating(placeKey: string) {
   requestThingStats('place', placeKey, true);
 }
 
-/** Loads someone's profile and their public trips (all their trips, if it's you). Returns false if not found. */
+/**
+ * Loads someone's profile and the public trips they're on: ones they made and ones they joined.
+ * Returns false if not found.
+ */
 export async function loadProfile(userId: string): Promise<boolean> {
   if (!supabase) return !!store.selectUser(userId)(storeSnapshot());
   const me = store.selectCurrentUser(storeSnapshot());
-  const [rows, trips] = await Promise.all([
+  const [rows, trips, joined] = await Promise.all([
     fetchProfiles([userId]),
     db().from('trips').select(TRIP_SELECT).eq('owner_id', userId).eq('visibility', 'public').order('created_at', { ascending: false }),
+    db().from('trip_members').select('trip_id').eq('user_id', userId),
   ]);
   fail(trips.error);
   if (!rows[0]) return false;
   store.cacheUsers([toUser(rows[0], me?.id === userId ? me.email : '')]);
   cacheTripRows((trips.data ?? []) as TripRow[]);
+  // Members of other people's trips are only readable for trips you can see, so this finds public ones.
+  const joinedIds = (joined.data ?? []).map((r) => r.trip_id as string);
+  if (joinedIds.length) {
+    const { data } = await db().from('trips').select(TRIP_SELECT).in('id', joinedIds.slice(0, 200)).eq('visibility', 'public');
+    cacheTripRows((data ?? []) as TripRow[]);
+  }
   return true;
+}
+
+/** Finds who has a handle (for /u/<handle> links). Null when nobody does. */
+export async function findUserByHandle(handle: string): Promise<string | null> {
+  const h = handle.trim().replace(/^@/, '').toLowerCase();
+  if (!h) return null;
+  if (!supabase) return storeSnapshot().users.find((u) => u.username === h)?.id ?? null;
+  if (noPublicProfileColumns) return null;
+  const { data, error } = await db().from('profiles').select('id').eq('username', h).maybeSingle();
+  if (missingColumn(error)) {
+    noPublicProfileColumns = true;
+    return null;
+  }
+  return (data?.id as string | undefined) ?? null;
+}
+
+/** True when nobody else has this handle yet. */
+export async function handleAvailable(handle: string): Promise<boolean> {
+  const id = await findUserByHandle(handle);
+  return !id || id === store.selectCurrentUser(storeSnapshot())?.id;
+}
+
+/**
+ * Someone's travel friends, for their profile. The database only answers when their profile settings
+ * let you see it (profile_friends in public-profiles.sql). Empty before that SQL has run.
+ */
+export async function loadProfileFriends(userId: string): Promise<string[]> {
+  if (!supabase) {
+    return store.friendLists(store.selectFriendships(storeSnapshot()), userId).friends;
+  }
+  const { data, error } = await db().rpc('profile_friends', { uid: userId });
+  if (error) return [];
+  const ids = ((data ?? []) as (string | { profile_friends: string })[]).map((r) => (typeof r === 'string' ? r : r.profile_friends));
+  const missing = ids.filter((id) => !store.selectUser(id)(storeSnapshot()));
+  if (missing.length) store.cacheUsers((await fetchProfiles(missing)).map((r) => toUser(r)));
+  return ids;
 }
 
 // ---------- Following ----------
@@ -934,7 +1004,7 @@ export async function loadAllFollows() {
 /** Travellers to browse on the people page: everyone with a profile, most recent first. */
 export async function loadAllPeople() {
   if (!supabase) return;
-  const full = await db().from('profiles').select(PROFILE_FULL).order('created_at', { ascending: false }).limit(300);
+  const full = await db().from('profiles').select(PROFILE_DETAILS).order('created_at', { ascending: false }).limit(300);
   const rows = full.error
     ? await db().from('profiles').select(PROFILE_BASIC).order('created_at', { ascending: false }).limit(300)
     : full;

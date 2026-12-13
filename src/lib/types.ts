@@ -16,11 +16,37 @@ export type User = {
   dreamDestinations?: string[];
   /** ISO country codes, e.g. ["JP", "PT"]. */
   countriesVisited?: string[];
+  /** Short handle for the share link getmethere.travel/u/<username> (public-profiles.sql). */
+  username?: string;
+  /** Who can see the profile page. Undefined until public-profiles.sql has run. */
+  profileVisibility?: ProfileVisibility;
+  /** Show trips that haven't happened yet on the profile (they say when you're away). Default true. */
+  showUpcomingTrips?: boolean;
 };
+
+/**
+ * public: anyone with the link, signed in or not, with a link preview for social media.
+ * travellers: anyone signed in to getmethere.travel (the default).
+ * private: only you and your travel friends.
+ */
+export type ProfileVisibility = 'public' | 'travellers' | 'private';
 
 /** The parts of a profile people edit themselves. */
 export type ProfilePatch = Partial<
-  Pick<User, 'name' | 'homeCity' | 'avatarUrl' | 'bio' | 'homeAirport' | 'travelStyles' | 'dreamDestinations' | 'countriesVisited'>
+  Pick<
+    User,
+    | 'name'
+    | 'homeCity'
+    | 'avatarUrl'
+    | 'bio'
+    | 'homeAirport'
+    | 'travelStyles'
+    | 'dreamDestinations'
+    | 'countriesVisited'
+    | 'username'
+    | 'profileVisibility'
+    | 'showUpcomingTrips'
+  >
 >;
 
 export type Category = 'travel' | 'stay' | 'activity' | 'other';

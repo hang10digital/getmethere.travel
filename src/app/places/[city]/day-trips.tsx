@@ -1,31 +1,70 @@
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { CityMissing, cityStyles, PlaceRow, SubpageHead, useCity } from '@/components/city-ui';
-import { FilterRow, Pill } from '@/components/explore-ui';
+import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
+import { FilterBar, MultiSelect } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Screen } from '@/components/ui';
+import { Grid, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { filterPlaces, GETTING_THERE, gettingThere, INTERESTS, type Place } from '@/lib/discover';
+import { filterPlaces, GETTING_THERE, gettingThere, placeKeyOf, type Place } from '@/lib/discover';
 import { geocode, type LatLng } from '@/lib/geocode';
-import { formatDistanceValue, formatShortDistance } from '@/lib/prefs';
+import { placeTickets, ticketRank } from '@/lib/place-booking';
+import { getPrefs, usePrefs } from '@/lib/prefs';
+import { kindOf } from '@/lib/thing-kinds';
 
-type Sort = 'added' | 'near' | 'az';
+type Sort = 'picked' | 'added' | 'near' | 'az';
 const SORTS: { value: Sort; label: string }[] = [
-  { value: 'added', label: 'Most added' },
+  { value: 'picked', label: 'Recommended' },
+  { value: 'added', label: 'In most trips' },
   { value: 'near', label: 'Nearest' },
   { value: 'az', label: 'A to Z' },
 ];
 
+/** Round distance bands in the reader's unit: under 30 mi / 30–60 mi / 60+ mi, or 50 / 100 km. */
 type Far = 'near' | 'mid' | 'far';
-const DISTANCES: { value: Far; label: string; max: number }[] = [
-  { value: 'near', label: '', max: 60 },
-  { value: 'mid', label: '', max: 150 },
-  { value: 'far', label: 'Further', max: Infinity },
-];
-const distanceLabel = (d: { value: Far; label: string }) =>
-  d.value === 'near' ? `Under ${formatShortDistance(60)}` : d.value === 'mid' ? `${formatDistanceValue(60).value} to ${formatShortDistance(150)}` : d.label;
-const farOf = (km: number): Far => DISTANCES.find((d) => km < d.max)!.value;
+const BANDS = { mi: [30, 60], km: [50, 100] } as const;
+const MI = 1.609344;
+function bandsKm() {
+  const unit = getPrefs().distance;
+  const [a, b] = BANDS[unit];
+  const k = unit === 'mi' ? MI : 1;
+  return { unit, a, b, aKm: a * k, bKm: b * k };
+}
+function farOf(km: number): Far {
+  const { aKm, bKm } = bandsKm();
+  return km < aKm ? 'near' : km < bKm ? 'mid' : 'far';
+}
+function farLabel(f: Far) {
+  const { unit, a, b } = bandsKm();
+  return f === 'near' ? `Under ${a} ${unit}` : f === 'mid' ? `${a}–${b} ${unit}` : `${b}+ ${unit}`;
+}
+
+/** What kind of day out: the same kinds as See & do, with wine country named (wineries aren't a sight). */
+function dayKind(p: Place): string {
+  if (/\b(winer(y|ies)|vineyards?|wine country|wine tasting)\b/i.test(`${p.title} ${p.tips.map((t) => t.text).join(' ')}`)) return 'Wine country';
+  const k = kindOf(p);
+  return k.value === 'tours' ? 'Day out' : k.label;
+}
+
+/**
+ * How long to give it: a hike, beach, viewpoint or garden close by is half a day; zoos, theme parks,
+ * wine country and anything over an hour's drive take the day.
+ */
+type Length = 'half' | 'full';
+function lengthOf(p: Place, km: number | undefined): Length {
+  if (km !== undefined && km >= 80) return 'full';
+  return ['hikes', 'beaches', 'views', 'parks'].includes(kindOf(p).value) && dayKind(p) !== 'Wine country' ? 'half' : 'full';
+}
+const LENGTH_LABEL: Record<Length, string> = { half: 'Half day', full: 'Full day' };
+
+/** A rough drive: the straight line plus a quarter for the roads, at highway speed (about a minute a km). */
+function driveTime(km: number) {
+  const min = Math.max(10, Math.round((km * 1.25 * 60) / 75 / 5) * 5);
+  if (min < 60) return `${min} min drive`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${h} h${m ? ` ${m} min` : ''} drive`;
+}
 
 function kmBetween(a: LatLng, b: LatLng) {
   const rad = Math.PI / 180;
@@ -62,13 +101,21 @@ function useDistances(cityName: string | undefined, places: Place[]) {
   return km;
 }
 
-/** Every day out from a city, with filters for what it is, how people get there, and how far. */
+const ticketsOf = (p: Place) => placeTickets({ placeKey: placeKeyOf(p.title, p.location) });
+
+/**
+ * Every day out from a city, laid out like See & do: one filter bar (kind, distance, how long, getting
+ * there) with a sort menu, then a grid of photo cards. Each card says what it is, where, how long to give
+ * it and the drive; ones you can book tickets for come first.
+ */
 export default function DayTripsScreen() {
+  usePrefs(); // Distances follow the reader's miles/km.
   const { city, loading, error } = useCity();
-  const [interest, setInterest] = useState<string>();
-  const [how, setHow] = useState<string>();
-  const [far, setFar] = useState<Far>();
-  const [sort, setSort] = useState<Sort>('added');
+  const [kinds, setKinds] = useState<string[]>([]);
+  const [fars, setFars] = useState<Far[]>([]);
+  const [lengths, setLengths] = useState<Length[]>([]);
+  const [ways, setWays] = useState<string[]>([]);
+  const [sort, setSort] = useState<Sort>('picked');
   const km = useDistances(city?.name, city?.dayTrips ?? []);
 
   if (!city) {
@@ -80,68 +127,75 @@ export default function DayTripsScreen() {
   }
 
   const all = city.dayTrips;
-  const interests = INTERESTS.filter((i) => all.some((p) => i.subtypes.includes(p.subtype)));
-  const ways = GETTING_THERE.map((g) => g.label).filter((w) => all.some((p) => gettingThere(p).includes(w)));
-  const known = Object.keys(km).length > 0;
-  const distances = DISTANCES.filter((d) => all.some((p) => km[p.location] !== undefined && farOf(km[p.location]) === d.value));
+  const kmOf = (p: Place) => km[p.location];
+  const count = <V,>(of: (p: Place) => V | undefined, v: V) => all.filter((p) => of(p) === v).length;
+  const hint = (n: number) => `${n} ${n === 1 ? 'day trip' : 'day trips'}`;
 
-  let trips = filterPlaces(all, interest, sort === 'az' ? 'az' : 'added').filter(
-    (p) => (!how || gettingThere(p).includes(how)) && (!far || (km[p.location] !== undefined && farOf(km[p.location]) === far)),
+  const kindOptions = [...new Set(all.map(dayKind))].map((k) => ({ value: k, label: k, hint: hint(count(dayKind, k)) })).sort((a, b) => count(dayKind, b.value) - count(dayKind, a.value));
+  const farOfPlace = (p: Place) => (kmOf(p) !== undefined ? farOf(kmOf(p)!) : undefined);
+  const farOptions = (['near', 'mid', 'far'] as Far[]).filter((f) => count(farOfPlace, f) > 0).map((f) => ({ value: f, label: farLabel(f), hint: hint(count(farOfPlace, f)) }));
+  const lengthOfPlace = (p: Place) => lengthOf(p, kmOf(p));
+  const lengthOptions = (['half', 'full'] as Length[]).filter((l) => count(lengthOfPlace, l) > 0).map((l) => ({ value: l, label: LENGTH_LABEL[l], hint: hint(count(lengthOfPlace, l)) }));
+  const wayOptions = GETTING_THERE.map((g) => g.label)
+    .filter((w) => all.some((p) => gettingThere(p).includes(w)))
+    .map((w) => ({ value: w, label: w === 'Tour' ? 'On a tour' : `By ${w.toLowerCase()}`, hint: hint(all.filter((p) => gettingThere(p).includes(w)).length) }));
+
+  let trips = filterPlaces(all, undefined, sort === 'az' ? 'az' : 'added').filter(
+    (p) =>
+      (!kinds.length || kinds.includes(dayKind(p))) &&
+      (!fars.length || fars.includes(farOfPlace(p)!)) &&
+      (!lengths.length || lengths.includes(lengthOfPlace(p))) &&
+      (!ways.length || ways.some((w) => gettingThere(p).includes(w))),
   );
-  if (sort === 'near') trips = [...trips].sort((a, b) => (km[a.location] ?? 9999) - (km[b.location] ?? 9999));
+  if (sort === 'near') trips = [...trips].sort((a, b) => (kmOf(a) ?? 9999) - (kmOf(b) ?? 9999));
+  if (sort === 'picked') trips = [...trips].sort((a, b) => ticketRank(ticketsOf(b)) - ticketRank(ticketsOf(a)));
+  const filtered = kinds.length + fars.length + lengths.length + ways.length > 0;
+  const clear = () => {
+    setKinds([]);
+    setFars([]);
+    setLengths([]);
+    setWays([]);
+  };
 
   return (
     <Screen>
-      <SubpageHead
-        city={city}
-        title={`Day trips from ${city.name}`}
-        note={`Places travellers went for the day while staying in ${city.name}.`}
-      />
+      <SubpageHead city={city} title={`Day trips from ${city.name}`} note={`Places travellers went for the day while staying in ${city.name}.`} />
 
-      <View style={{ gap: Spacing.three }}>
-        {interests.length > 1 && (
-          <FilterRow>
-            <Pill label="Any kind" selected={!interest} onPress={() => setInterest(undefined)} />
-            {interests.map((i) => (
-              <Pill key={i.label} label={i.label} selected={interest === i.label} onPress={() => setInterest(interest === i.label ? undefined : i.label)} />
-            ))}
-          </FilterRow>
-        )}
-        {ways.length > 0 && (
-          <FilterRow>
-            <Pill label="Any way there" selected={!how} onPress={() => setHow(undefined)} />
-            {ways.map((w) => (
-              <Pill key={w} label={w === 'Tour' ? 'On a tour' : `By ${w.toLowerCase()}`} selected={how === w} onPress={() => setHow(how === w ? undefined : w)} />
-            ))}
-          </FilterRow>
-        )}
-        {distances.length > 1 && (
-          <FilterRow>
-            <Pill label="Any distance" selected={!far} onPress={() => setFar(undefined)} />
-            {distances.map((d) => (
-              <Pill key={d.value} label={distanceLabel(d)} selected={far === d.value} onPress={() => setFar(far === d.value ? undefined : d.value)} />
-            ))}
-          </FilterRow>
-        )}
-        <View style={cityStyles.sorts}>
-          {SORTS.filter((o) => o.value !== 'near' || known).map((o) => (
-            <Pressable key={o.value} onPress={() => setSort(o.value)} hitSlop={6}>
-              <ThemedText type="small" themeColor={sort === o.value ? 'text' : 'textSecondary'} style={sort === o.value ? { fontWeight: '600' } : undefined}>
-                {o.label}
-              </ThemedText>
-            </Pressable>
-          ))}
-        </View>
+      <View style={{ zIndex: 5 }}>
+        <FilterBar
+          count={trips.length}
+          noun={['day trip', 'day trips']}
+          onClear={filtered ? clear : undefined}
+          sorts={SORTS.filter((o) => o.value !== 'near' || Object.keys(km).length > 0)}
+          sort={sort}
+          onSort={setSort}>
+          {kindOptions.length > 1 ? <MultiSelect label="Kind" values={kinds} options={kindOptions} onChange={setKinds} /> : null}
+          {farOptions.length > 1 ? <MultiSelect label="Distance" values={fars} options={farOptions} onChange={setFars} /> : null}
+          {lengthOptions.length > 1 ? <MultiSelect label="How long" values={lengths} options={lengthOptions} onChange={setLengths} /> : null}
+          {wayOptions.length > 1 ? <MultiSelect label="Getting there" values={ways} options={wayOptions} onChange={setWays} /> : null}
+        </FilterBar>
       </View>
 
       {trips.length === 0 ? (
         <ThemedText themeColor="textSecondary">No day trips like that yet.</ThemedText>
       ) : (
-        <View style={{ gap: Spacing.three }}>
-          {trips.map((p) => (
-            <PlaceRow key={p.key} place={p} extra={km[p.location] !== undefined ? `About ${formatShortDistance(km[p.location])} away` : undefined} />
-          ))}
-        </View>
+        <Grid minWidth={260} max={3} rowGap={Spacing.four}>
+          {trips.map((p) => {
+            const d = kmOf(p);
+            const length = lengthOfPlace(p);
+            const t = ticketsOf(p);
+            return (
+              <ThingCard
+                key={p.key}
+                // The icon row's clock says "Give it a full day"; a half day shows no clock.
+                place={{ ...p, timeOfDay: length === 'full' ? 'full day' : undefined }}
+                kicker={[dayKind(p), p.location].join(' · ')}
+                meta={[LENGTH_LABEL[length], d !== undefined ? driveTime(d) : undefined].filter(Boolean).join(' · ')}
+                book={t ? { label: t.label, url: t.url, source: 'city' } : undefined}
+              />
+            );
+          })}
+        </Grid>
       )}
     </Screen>
   );

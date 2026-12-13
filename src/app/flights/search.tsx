@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { ExploreTabs, FilterBar, MultiSelect } from '@/components/explore-ui';
+import { FilterBar, MultiSelect } from '@/components/explore-ui';
+import { FlightTabs } from '@/components/flight-tabs';
 import { PlaceField } from '@/components/place-field';
 import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
@@ -16,9 +17,9 @@ import { formatDay } from '@/lib/dates';
 import { money } from '@/lib/deals';
 import { originCode } from '@/lib/fares';
 import { openAirlineSite, useFlightSearch, type RouteSearch, type SearchFlight, type SearchLeg } from '@/lib/flight-search';
+import { useFromField } from '@/lib/flight-home';
 import { formatDuration } from '@/lib/flight-times';
 import { formatTime, usePrefs } from '@/lib/prefs';
-import { selectCurrentUser, useStore } from '@/lib/store';
 
 type Sort = 'cheapest' | 'fastest' | 'earliest';
 const SORTS: { value: Sort; label: string }[] = [
@@ -48,15 +49,14 @@ const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00
 const today = () => new Date().toISOString().slice(0, 10);
 
 /**
- * Explore → Flights → Search every flight: like Google Flights, every flight on a route and date, not
+ * Explore → Flights → Search: like Google Flights, every flight on a route and date, not
  * just deals. We don't sell tickets: Book opens Aviasales for the same dates (we earn a commission),
  * and Airline site opens the airline's page for that flight. The search lives in the URL, so a search
  * can be shared or reloaded (/flights/search?from=SAN&to=ATL&depart=2027-01-15&return=2027-01-22).
  */
 export default function FlightSearchScreen() {
-  const user = useStore(selectCurrentUser);
   const params = useLocalSearchParams<{ from?: string; to?: string; depart?: string; return?: string }>();
-  const [from, setFrom] = useState(params.from ?? user?.homeAirport ?? user?.homeCity ?? '');
+  const [from, setFrom] = useFromField(params.from);
   const [to, setTo] = useState(params.to ?? '');
   const [roundTrip, setRoundTrip] = useState(params.depart ? !!params.return : true);
   const [depart, setDepart] = useState(params.depart ?? addDays(today(), 21));
@@ -109,18 +109,12 @@ export default function FlightSearchScreen() {
 
   return (
     <Screen>
-      <ExploreTabs active="flights" intro="Every flight on a route and date, not just deals. Pick one and book it with the airline or Aviasales." />
+      <FlightTabs active="search" intro="Every flight on a route and date, not just deals. Pick one and book it with the airline or Aviasales." />
 
       <View style={{ gap: Spacing.three, zIndex: 20 }}>
         <View style={styles.row}>
           <Chip label="Round trip" selected={roundTrip} onPress={() => setRoundTrip(true)} />
           <Chip label="One way" selected={!roundTrip} onPress={() => setRoundTrip(false)} />
-          <View style={{ flex: 1 }} />
-          <Pressable onPress={() => router.push('/flights')} hitSlop={8}>
-            <ThemedText type="small" style={{ color: Accent }}>
-              Cheap fares from anywhere →
-            </ThemedText>
-          </Pressable>
         </View>
         <View style={[styles.fields, { zIndex: 10 }]}>
           <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" />

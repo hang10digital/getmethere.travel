@@ -1,15 +1,18 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Link } from 'expo-router';
-import type { ReactNode } from 'react';
+import { Link, router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Accent, coverGradient, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, coverGradient, Spacing } from '@/constants/theme';
+import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
+import { loadItemsFor, loadProfileFriends } from '@/lib/api';
 import { COUNTRIES, countryByCode, flag } from '@/lib/countries';
+import { daysUntil, formatRange } from '@/lib/dates';
 import type { Continent } from '@/lib/places';
 import { usePlacePhoto } from '@/lib/place-photos';
-import { travelStats } from '@/lib/profile';
+import { citiesFromTrips, countdown, profilePath, travelStats, tripsByTime } from '@/lib/profile';
 import { followGraph, selectFollowEdges, useStore, type State } from '@/lib/store';
 import type { Trip, User } from '@/lib/types';
 
@@ -18,46 +21,63 @@ import { ListCard, useUserLists } from './list-ui';
 import { CardGrid } from './place-card';
 import { ThemedText } from './themed-text';
 import { TripCard, TripGrid } from './trip-card';
+import { TripCover } from './trip-cover';
+import { Grid } from './ui';
 
 const CONTINENT_ORDER: Continent[] = ['Europe', 'Asia', 'North America', 'South America', 'Africa', 'Oceania', 'Antarctica'];
 const COUNTRIES_IN = Object.fromEntries(
   CONTINENT_ORDER.map((c) => [c, COUNTRIES.filter((x) => x.continent === c).length]),
 ) as Record<Continent, number>;
 
-const VISIBILITY: Record<Trip['visibility'], string> = { public: 'Public', unlisted: 'Unlisted', private: 'Private' };
+const VISIBILITY: Record<Trip['visibility'], string> = { public: 'Public', unlisted: 'Link only', private: 'Private' };
+/** Past trips shown before "Show all". */
+const PAST_SHOWN = 6;
 
 /**
- * A traveller's profile: a cover photo from their trips, their photo and home base, stats and
- * followers, travel style, dream destinations as photos, countries by continent, and their trips.
- * `own` shows every trip with its visibility, and prompts to fill in empty sections.
+ * A traveller's profile, made to be shared: a photo banner from their trips, who they are, their numbers
+ * (countries, cities, trips, followers), where they are now and what's next, where they've been, their
+ * lists, travel friends, countries by continent and dream destinations.
+ *
+ * `own` is your own profile: every trip you're on (private ones marked), and prompts to fill empty sections.
+ * Others see public trips only, and upcoming ones only if the person allows it (showUpcomingTrips).
  */
 export function ProfileView({ user, trips, own, actions }: { user: User; trips: Trip[]; own?: boolean; actions?: ReactNode }) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const edges = useStore(selectFollowEdges);
   const graph = followGraph(edges, user.id);
-  const friends = useStore((s: State) => s.users.filter((u) => graph.friends.includes(u.id)), graph.friends.join(','));
+  const tripIds = trips.map((t) => t.id).join(',');
+  const items = useStore((s: State) => s.items.filter((i) => tripIds.includes(i.tripId)), tripIds);
+  useLoad(() => loadItemsFor(trips.map((t) => t.id)), tripIds);
+  const [friendIds, setFriendIds] = useState<string[]>([]);
+  useLoad(() => loadProfileFriends(user.id).then(setFriendIds), user.id);
+  const friends = useStore((s: State) => s.users.filter((u) => friendIds.includes(u.id)), friendIds.join(','));
+  const [showAllPast, setShowAllPast] = useState(false);
+
+  const showUpcoming = own || user.showUpcomingTrips !== false;
+  const byTime = tripsByTime(trips);
+  const upcoming = showUpcoming ? byTime.upcoming : [];
+  const now = showUpcoming ? byTime.now : [];
+  const cities = citiesFromTrips(trips, items);
   const { countries, continents } = travelStats(user);
   const styles_ = user.travelStyles ?? [];
   const dreams = user.dreamDestinations ?? [];
   const visited = (user.countriesVisited ?? []).map(countryByCode).filter((c) => !!c).map((c) => c!);
   const home = [user.homeCity, user.homeAirport ? `flies from ${user.homeAirport}` : ''].filter(Boolean).join(' · ');
-  const publicTrips = trips.filter((t) => t.visibility === 'public');
-  const cover = [...trips].filter((t) => t.coverUrl).sort((a, b) => b.likes - a.likes)[0];
+  const shownTrips = [...now, ...upcoming, ...byTime.past, ...byTime.undated];
   const narrow = width < 600;
-  const avatarSize = narrow ? 96 : 124;
+  const avatarSize = narrow ? 96 : 132;
   const peopleHref = (tab: string) => `/people/${user.id}/follows?tab=${tab}` as const;
+  const first = user.name.split(' ')[0];
+  const note = (t: Trip) =>
+    [own && t.visibility !== 'public' ? VISIBILITY[t.visibility] : '', t.ownerId !== user.id ? 'Joined' : '', t.likes ? `${t.likes} likes` : '']
+      .filter(Boolean)
+      .join(' · ');
 
   return (
     <View style={styles.page}>
       <View>
-        <View style={[styles.banner, { height: narrow ? 170 : 240 }]}>
-          <LinearGradient colors={coverGradient(user.id)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-          {cover?.coverUrl ? (
-            <Image source={{ uri: cover.coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
-          ) : null}
-          <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
-        </View>
+        <Banner trips={shownTrips} seed={user.id} narrow={narrow} />
         <View style={[styles.identity, { marginTop: -avatarSize / 2 }]}>
           <View style={[styles.avatarRing, { borderColor: theme.background, borderRadius: avatarSize }]}>
             <Avatar user={user} size={avatarSize} />
@@ -68,73 +88,103 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
           <ThemedText type="subtitle" style={styles.name}>
             {user.name}
           </ThemedText>
-          {home ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              📍 {home}
-            </ThemedText>
-          ) : null}
+          <ThemedText type="small" themeColor="textSecondary">
+            {[user.username ? `@${user.username}` : '', home ? `📍 ${home}` : ''].filter(Boolean).join('   ')}
+          </ThemedText>
           {user.bio ? <ThemedText style={styles.bio}>{user.bio}</ThemedText> : own ? <Prompt text="Add a short bio" /> : null}
-          {actions && narrow ? <View style={[styles.actions, styles.actionsNarrow]}>{actions}</View> : null}
-        </View>
-      </View>
-
-      <View style={[styles.stats, { borderColor: theme.backgroundSelected }]}>
-        <Stat n={countries} label={countries === 1 ? 'Country' : 'Countries'} />
-        <Stat n={continents} label={continents === 1 ? 'Continent' : 'Continents'} />
-        <Stat n={publicTrips.length} label={publicTrips.length === 1 ? 'Trip' : 'Trips'} />
-        <Stat n={graph.followers.length} label={graph.followers.length === 1 ? 'Follower' : 'Followers'} href={peopleHref('followers')} />
-        <Stat n={graph.following.length} label="Following" href={peopleHref('following')} />
-      </View>
-
-      {friends.length > 0 && (
-        <Link href={peopleHref('friends')} asChild>
-          <Pressable style={styles.friends}>
-            <View style={styles.stack}>
-              {friends.slice(0, 5).map((f, i) => (
-                <View key={f.id} style={[styles.stacked, { marginLeft: i ? -10 : 0, borderColor: theme.background }]}>
-                  <Avatar user={f} size={32} />
-                </View>
-              ))}
-            </View>
-            <ThemedText type="small" themeColor="textSecondary">
-              Follow each other ·{' '}
-              {friends
-                .slice(0, 2)
-                .map((f) => f.name.split(' ')[0])
-                .join(', ')}
-              {friends.length > 2 ? ' and more' : ''}
-            </ThemedText>
-          </Pressable>
-        </Link>
-      )}
-
-      {(styles_.length > 0 || own) && (
-        <Section title="Travel style">
           {styles_.length ? (
-            <View style={styles.wrap}>
+            <View style={[styles.wrap, { marginTop: Spacing.two }]}>
               {styles_.map((s) => (
                 <View key={s} style={[styles.pill, { backgroundColor: theme.backgroundElement }]}>
                   <ThemedText type="small">{s}</ThemedText>
                 </View>
               ))}
             </View>
-          ) : (
+          ) : own ? (
             <Prompt text="Pick your travel style" />
+          ) : null}
+          {actions && narrow ? <View style={[styles.actions, styles.actionsNarrow]}>{actions}</View> : null}
+        </View>
+      </View>
+
+      <View style={[styles.stats, { borderColor: theme.backgroundSelected }]}>
+        <Stat n={countries} label={countries === 1 ? 'Country' : 'Countries'} sub={continents ? `${continents} ${continents === 1 ? 'continent' : 'continents'}` : undefined} />
+        {cities.length > 0 ? <Stat n={cities.length} label={cities.length === 1 ? 'City' : 'Cities'} /> : null}
+        <Stat n={shownTrips.length} label={shownTrips.length === 1 ? 'Trip' : 'Trips'} />
+        <Stat n={graph.followers.length} label={graph.followers.length === 1 ? 'Follower' : 'Followers'} href={peopleHref('followers')} />
+        <Stat n={graph.following.length} label="Following" href={peopleHref('following')} />
+      </View>
+
+      {now.map((t) => (
+        <NowCard key={t.id} trip={t} who={own ? 'You’re' : `${first}’s`} />
+      ))}
+
+      {upcoming.length > 0 && (
+        <Section title="Up next">
+          <TripGrid>
+            {upcoming.map((t) => {
+              const d = daysUntil(t.startDate!);
+              return <TripCard key={t.id} trip={t} note={[d !== null ? `Leaves ${countdown(d)}` : '', note(t)].filter(Boolean).join(' · ')} />;
+            })}
+          </TripGrid>
+        </Section>
+      )}
+
+      {byTime.past.length > 0 && (
+        <Section title={own ? 'Where you’ve been' : `Where ${first}’s been`}>
+          <TripGrid>
+            {(showAllPast ? byTime.past : byTime.past.slice(0, PAST_SHOWN)).map((t) => (
+              <TripCard key={t.id} trip={t} note={note(t) || undefined} />
+            ))}
+          </TripGrid>
+          {byTime.past.length > PAST_SHOWN && (
+            <Pressable onPress={() => setShowAllPast((v) => !v)} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+              <ThemedText type="small" style={{ color: Accent }}>
+                {showAllPast ? 'Show fewer' : `Show all ${byTime.past.length} trips`}
+              </ThemedText>
+            </Pressable>
           )}
         </Section>
       )}
 
-      {(dreams.length > 0 || own) && (
-        <Section title="Dream destinations">
-          {dreams.length ? (
-            <View style={styles.wrap}>
-              {dreams.map((d) => (
-                <DreamTile key={d} place={d} width={narrow ? '48%' : '31.5%'} />
-              ))}
-            </View>
-          ) : (
-            <Prompt text="Add places you dream of going" />
-          )}
+      {byTime.undated.length > 0 && (
+        <Section title={own ? 'Still dreaming up' : 'Planning'}>
+          <TripGrid>
+            {byTime.undated.map((t) => (
+              <TripCard key={t.id} trip={t} note={note(t) || undefined} />
+            ))}
+          </TripGrid>
+        </Section>
+      )}
+
+      {shownTrips.length === 0 && own ? (
+        <Section title="Your trips">
+          <Link href="/trips/new" asChild>
+            <Pressable style={{ alignSelf: 'flex-start' }}>
+              <ThemedText type="small" style={{ color: Accent }}>
+                + Plan your first trip
+              </ThemedText>
+            </Pressable>
+          </Link>
+        </Section>
+      ) : null}
+
+      <UserLists userId={user.id} own={own} />
+
+      {friends.length > 0 && (
+        <Section title={own ? 'Your travel friends' : `${first}’s travel friends`} more={own ? { label: 'Manage', href: '/friends' } : undefined}>
+          <Grid minWidth={92} max={8} gap={Spacing.two} rowGap={Spacing.three}>
+            {friends.slice(0, 16).map((f) => (
+              <Link key={f.id} href={profilePath(f)} asChild>
+                <Pressable style={styles.friend}>
+                  <Avatar user={f} size={64} />
+                  <ThemedText type="small" numberOfLines={1} style={{ textAlign: 'center' }}>
+                    {f.name.split(' ')[0]}
+                  </ThemedText>
+                </Pressable>
+              </Link>
+            ))}
+          </Grid>
         </Section>
       )}
 
@@ -174,47 +224,123 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
         </Section>
       )}
 
-      {trips.length > 0 ? (
-        <Section title={own ? 'Your trips' : 'Trips'}>
-          <TripGrid>
-            {trips.map((t) => (
-              <TripCard
-                key={t.id}
-                trip={t}
-                note={[own ? VISIBILITY[t.visibility] : '', t.likes ? `${t.likes} likes` : '', t.copies ? `${t.copies} copies` : '']
-                  .filter(Boolean)
-                  .join(' · ')}
-              />
-            ))}
-          </TripGrid>
+      {(dreams.length > 0 || own) && (
+        <Section title="Dream destinations">
+          {dreams.length ? (
+            <View style={styles.wrap}>
+              {dreams.map((d) => (
+                <DreamTile key={d} place={d} width={narrow ? '48%' : '31.5%'} />
+              ))}
+            </View>
+          ) : (
+            <Prompt text="Add places you dream of going" />
+          )}
         </Section>
-      ) : own ? (
-        <Section title="Your trips">
-          <Link href="/trips/new" asChild>
-            <Pressable style={{ alignSelf: 'flex-start' }}>
-              <ThemedText type="small" style={{ color: Accent }}>
-                + Plan your first trip
-              </ThemedText>
-            </Pressable>
-          </Link>
-        </Section>
-      ) : null}
-
-      <UserLists userId={user.id} own={own} />
+      )}
     </View>
   );
 }
 
-function Stat({ n, label, href }: { n: number; label: string; href?: `/people/${string}` }) {
+/**
+ * The profile header when you can't see the rest: their picture and name, and why the rest is hidden
+ * (sign in, or travel friends only).
+ */
+export function ProfileTeaser({ user, signedIn, actions }: { user: User; signedIn: boolean; actions?: ReactNode }) {
+  const theme = useTheme();
+  const first = user.name.split(' ')[0];
+  return (
+    <View style={[styles.teaser, { backgroundColor: theme.backgroundElement }]}>
+      <Avatar user={user} size={112} />
+      <ThemedText type="subtitle" style={[styles.name, { textAlign: 'center' }]}>
+        {user.name}
+      </ThemedText>
+      {user.username ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          @{user.username}
+        </ThemedText>
+      ) : null}
+      <ThemedText themeColor="textSecondary" style={{ textAlign: 'center', maxWidth: 420 }}>
+        {signedIn
+          ? `${first} shares their trips, lists and travel map with travel friends only.`
+          : `Sign in to see ${first}’s trips, lists and travel map.`}
+      </ThemedText>
+      {signedIn ? (
+        actions ? <View style={styles.teaserActions}>{actions}</View> : null
+      ) : (
+        <Pressable onPress={() => router.push('/sign-in')} style={styles.signIn} accessibilityRole="button">
+          <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
+            Sign in or join free
+          </ThemedText>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Up to three trip photos side by side (one on phones), or a colour wash when there are none. */
+function Banner({ trips, seed, narrow }: { trips: Trip[]; seed: string; narrow: boolean }) {
+  const photos = [...trips].filter((t) => t.coverUrl).sort((a, b) => b.likes - a.likes);
+  const shown = photos.slice(0, narrow ? 1 : 3);
+  const height = narrow ? 180 : 280;
+  return (
+    <View style={[styles.banner, { height }]}>
+      <LinearGradient colors={coverGradient(seed)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      {shown.length > 0 ? (
+        <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', gap: 3 }]}>
+          <Image source={{ uri: shown[0].coverUrl }} style={{ flex: 2 }} contentFit="cover" transition={200} />
+          {shown.length > 1 ? (
+            <View style={{ flex: 1, gap: 3 }}>
+              {shown.slice(1).map((t) => (
+                <Image key={t.id} source={{ uri: t.coverUrl }} style={{ flex: 1 }} contentFit="cover" transition={200} />
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.3)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
+    </View>
+  );
+}
+
+/** "Mark's in Lisbon right now": a trip happening today, big. */
+function NowCard({ trip, who }: { trip: Trip; who: string }) {
+  return (
+    <Link href={`/trips/${trip.id}`} asChild>
+      <Pressable>
+        <TripCover trip={trip} height={200}>
+          <View style={styles.nowOverlay}>
+            <View style={styles.nowBadge}>
+              <View style={styles.liveDot} />
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                {who} travelling now
+              </ThemedText>
+            </View>
+            <ThemedText style={styles.nowTitle}>{trip.title}</ThemedText>
+            {trip.startDate && trip.endDate ? (
+              <ThemedText style={styles.nowDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText>
+            ) : null}
+          </View>
+        </TripCover>
+      </Pressable>
+    </Link>
+  );
+}
+
+function Stat({ n, label, sub, href }: { n: number; label: string; sub?: string; href?: `/people/${string}` }) {
   const body = (
     <View style={styles.stat}>
       <ThemedText style={styles.statNum}>{n}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel} numberOfLines={1}>
         {label}
       </ThemedText>
+      {sub ? (
+        <ThemedText type="small" themeColor="textSecondary" style={styles.statSub} numberOfLines={1}>
+          {sub}
+        </ThemedText>
+      ) : null}
     </View>
   );
-  if (!href) return body;
+  if (!href) return <View style={{ flex: 1 }}>{body}</View>;
   return (
     <Link href={href} asChild>
       <Pressable accessibilityRole="link" style={{ flex: 1 }}>
@@ -259,12 +385,23 @@ function UserLists({ userId, own }: { userId: string; own?: boolean }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, more }: { title: string; children: ReactNode; more?: { label: string; href: '/friends' } }) {
   return (
     <View style={styles.section}>
-      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-        {title}
-      </ThemedText>
+      <View style={styles.sectionHead}>
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
+          {title}
+        </ThemedText>
+        {more ? (
+          <Link href={more.href} asChild>
+            <Pressable hitSlop={6}>
+              <ThemedText type="small" style={{ color: Accent }}>
+                {more.label}
+              </ThemedText>
+            </Pressable>
+          </Link>
+        ) : null}
+      </View>
       {children}
     </View>
   );
@@ -293,21 +430,29 @@ const styles = StyleSheet.create({
   name: { lineHeight: 40 },
   bio: { maxWidth: 560, marginTop: Spacing.one },
   stats: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: Spacing.three },
-  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  stat: { alignItems: 'center', gap: 2 },
   statLabel: { fontSize: 13 },
+  statSub: { fontSize: 11, lineHeight: 14 },
   actionsNarrow: { justifyContent: 'flex-start', marginTop: Spacing.two },
-  statNum: { fontSize: 24, lineHeight: 30, fontWeight: '700' },
-  friends: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginTop: -Spacing.two },
-  stack: { flexDirection: 'row' },
-  stacked: { borderWidth: 2, borderRadius: 999 },
+  statNum: { fontSize: 26, lineHeight: 32, fontWeight: '700' },
   section: { gap: Spacing.two + 4 },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { textTransform: 'uppercase', letterSpacing: 1, fontSize: 12 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two + 4 },
-  pill: { paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: 999 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  pill: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 999 },
+  friend: { alignItems: 'center', gap: Spacing.one },
   dream: { height: 150, borderRadius: 16, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#1d2a30' },
   dreamName: { color: '#ffffff', fontSize: 17, lineHeight: 22, fontWeight: '700', padding: Spacing.three },
   continentHead: { flexDirection: 'row', justifyContent: 'space-between' },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 3, backgroundColor: Accent },
   flags: { fontSize: 22, lineHeight: 30 },
+  nowOverlay: { flex: 1, justifyContent: 'flex-end', padding: Spacing.four, gap: Spacing.one },
+  nowBadge: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, alignSelf: 'flex-start', backgroundColor: AccentTint, borderRadius: 999, paddingVertical: 4, paddingHorizontal: Spacing.three },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Accent },
+  nowTitle: { color: '#ffffff', fontSize: 26, lineHeight: 32, fontWeight: '700' },
+  nowDates: { color: '#ffffff', opacity: 0.9 },
+  teaser: { alignItems: 'center', gap: Spacing.two, padding: Spacing.six, borderRadius: 20 },
+  teaserActions: { flexDirection: 'row', gap: Spacing.four, marginTop: Spacing.two },
+  signIn: { backgroundColor: Accent, paddingVertical: Spacing.two, paddingHorizontal: Spacing.four, borderRadius: 999, marginTop: Spacing.two },
 });
