@@ -83,6 +83,7 @@ export default function HotelsScreen() {
             .filter((b): b is NonNullable<typeof b> => !!b)
             .map((b) => ({ href: hotelBrandHref(b.id), label: `About ${b.name}` })),
           { href: '/hotel-brands', label: 'All hotel brands' },
+          { href: '/rewards', label: 'Rewards programs' },
         ]}
       />
 

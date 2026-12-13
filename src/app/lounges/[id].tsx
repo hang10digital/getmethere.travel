@@ -31,6 +31,8 @@ import {
 import { selectCurrentUser, selectLoungeReviews, selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, allianceStatus, levelRank, NETWORK_NAMES, walletSize, type Network, type Wallet } from '@/lib/wallet';
 import { allianceMetal, membershipMark, type Mark } from '@/lib/wallet-art';
+import { QuietLinks } from '@/components/brand-ui';
+import { rewardsForAirline, rewardsForCards, rewardsHref } from '@/lib/rewards';
 
 /** A lounge's own page: photo, whether you're in, hours, what's there, who gets in, Google's reviews and travellers' tips. */
 export default function LoungeScreen() {
@@ -198,6 +200,7 @@ export default function LoungeScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           Guest rules, visit limits and hours change often. Check with the lounge or your card before you go.
         </ThemedText>
+        <QuietLinks links={loungeGuides(lounge).map((r) => ({ href: rewardsHref(r.id), label: `How ${r.name} works` }))} />
       </Section>
 
       <Section title="Good to know">
@@ -243,6 +246,13 @@ export default function LoungeScreen() {
 
     </Screen>
   );
+}
+
+/** The rewards programs behind the ways in: the cards' points and the lounge airline's program. */
+function loungeGuides(lounge: Parameters<typeof loungeWays>[0]) {
+  const cards = loungeWays(lounge).flatMap((w) => (w.kind === 'network' ? w.cards.map((c) => c.card.id) : []));
+  const own = rewardsForAirline(loungeAirline(lounge)?.code);
+  return [...(own ? [own] : []), ...rewardsForCards(cards).filter((r) => r.id !== own?.id)].slice(0, 4);
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

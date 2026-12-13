@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { FilterRow, Pill, SearchBox } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { airlineGuideCodes, airlineHref, airlineInfo, allianceLabel, type AirlineInfo } from '@/lib/airline-guide';
 import { airlineLogoUrl } from '@/lib/airlines';
@@ -40,6 +40,11 @@ export default function AirlinesScreen() {
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="title">Airlines</ThemedText>
         <ThemedText themeColor="textSecondary">The airlines travellers fly most: their hubs, loyalty programs, lounges and cheap fares.</ThemedText>
+        <Link href="/rewards">
+          <ThemedText type="small" style={{ color: Accent }}>
+            How airline rewards programs work →
+          </ThemedText>
+        </Link>
       </View>
       <SearchBox value={query} onChange={setQuery} placeholder="Airline, code, country or hub, e.g. Qantas, UA, LHR" />
       <FilterRow>

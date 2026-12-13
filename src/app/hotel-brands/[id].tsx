@@ -20,6 +20,7 @@ import { brandLogo, groupLogo, hotelBrandById, hotelBrandOf, searchWords, type H
 import { stayBooking } from '@/lib/place-booking';
 import { selectMyWallet, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
+import { rewardsById, rewardsHref } from '@/lib/rewards';
 import { statusIn } from '@/lib/wallet';
 
 /**
@@ -180,7 +181,15 @@ function Loyalty({ b }: { b: HotelBrand }) {
     : b.programInfo
       ? [`Stays at its hotels earn ${b.loyalty} points.`]
       : [`Stays at its hotels earn ${b.loyalty} points or perks.`];
-  return <LoyaltyBox title={`Loyalty program: ${b.loyalty}`} lines={lines} walletLabel={b.programInfo ? (mine ? 'See your wallet' : 'Add it to your wallet') : undefined} />;
+  const guide = rewardsById(b.program);
+  return (
+    <LoyaltyBox
+      title={`Loyalty program: ${b.loyalty}`}
+      lines={lines}
+      walletLabel={b.programInfo ? (mine ? 'See your wallet' : 'Add it to your wallet') : undefined}
+      guide={guide ? { href: rewardsHref(guide.id), label: `How ${guide.name} works` } : undefined}
+    />
+  );
 }
 
 function BrandHotelCard({ h }: { h: Hotel }) {

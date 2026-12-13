@@ -28,6 +28,7 @@ import { hotelStatus } from '@/lib/deals';
 import { PRICE_LEVELS, priceLabel, priceLevel, stayStyle } from '@/lib/stays';
 import { hotelProgramOf } from '@/lib/wallet';
 import { hotelBrandHref, hotelBrandOf } from '@/lib/hotel-brands';
+import { rewardsById, rewardsHref } from '@/lib/rewards';
 import { isListedPlace } from '@/lib/travel-place';
 import { deletePlaceRating, loadPlace, rememberPlace, savePlaceInfo, savePlacePhoto, votePlace, type PlaceToRemember } from '@/lib/api';
 import { cityKeyFromParam, cityKeyOf, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type Place } from '@/lib/discover';
@@ -515,7 +516,11 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
     const group = hotelBrandOf(name);
     if (group) rows.push(['Brand', `${group.name} →`, hotelBrandHref(group.id)]);
     const chain = hotelStatus(wallet, name);
-    if (chain) rows.push(['Loyalty', chain.status ? `${chain.program.name}: your ${chain.status === 'member' ? 'membership' : `${chain.status} status`} earns points here` : `Earns ${chain.program.name} points`]);
+    if (chain) {
+      const guide = rewardsById(chain.program.id);
+      const text = chain.status ? `${chain.program.name}: your ${chain.status === 'member' ? 'membership' : `${chain.status} status`} earns points here` : `Earns ${chain.program.name} points`;
+      rows.push(['Loyalty', guide ? `${text} →` : text, guide ? rewardsHref(guide.id) : undefined]);
+    }
     const level = priceLevel({ title: name, subtype });
     if (level) rows.push(['Price guide', `${priceLabel(level)} · ${PRICE_LEVELS[level - 1].hint.toLowerCase()} (rough guide)`]);
     if (osm?.rooms) rows.push(['Rooms', String(osm.rooms)]);
