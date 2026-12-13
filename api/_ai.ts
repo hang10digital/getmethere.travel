@@ -178,6 +178,14 @@ const PACE: Record<string, string> = {
 const str = (v: unknown, max = 80) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const int = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : 0);
 
+const SEASON: Record<string, string> = { spring: 'spring (March to May)', summer: 'summer (June to August)', fall: 'fall (September to November)', winter: 'winter (December to February)' };
+const LENGTH: Record<string, string> = {
+  weekend: 'a weekend, 2 or 3 days (e.g. Friday to Sunday)',
+  short: 'short, 3 to 5 days',
+  week: 'about a week, 6 to 8 days',
+  long: 'long, 2 weeks or more (14 to 21 days)',
+};
+
 /** The traveller's Trip details as lines for the prompt. Only what they set; never trusted as instructions. */
 export function detailLines(raw: unknown, home: string): string[] {
   const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -197,10 +205,22 @@ export function detailLines(raw: unknown, home: string): string[] {
   if (places.length) lines.push(`Must go to: ${places.join('; ')}. Build the trip around these (in a sensible order) and include every one.`);
   const mustDo = list(d.mustDo, 12);
   if (mustDo.length) lines.push(`Must do or see: ${mustDo.join('; ')}. Include every one as its own plan, on a fitting day, using these exact names.`);
+  // When: an exact date, a month or a season (older clients send only startDate).
+  const when = str(d.when, 10);
   const start = str(d.startDate, 10);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(start)) lines.push(`Day 1 (the day they leave home) is ${start}.`);
+  const month = str(d.month, 7);
+  const season = str(d.season, 10);
+  if ((when === 'date' || !when) && /^\d{4}-\d{2}-\d{2}$/.test(start)) lines.push(`Day 1 (the day they leave home) is ${start}.`);
+  else if (when === 'month' && /^\d{4}-\d{2}$/.test(month))
+    lines.push(`They want to go in ${month} (YYYY-MM). Pick sensible dates in that month, starting on a day that suits the trip (a Friday or Saturday for a weekend).`);
+  else if (when === 'season' && SEASON[season])
+    lines.push(`They want to go in ${SEASON[season]} (the next one coming up, northern-hemisphere seasons unless the destination says otherwise). Pick sensible dates.`);
+  // How long: a rough length, or exact days (older clients send only days).
+  const length = str(d.length, 10);
   const days = int(d.days, 0, 30);
-  if (days) lines.push(`The whole trip is exactly ${days} days door to door, counting travel days: the last day (${days}) is the day they get home.`);
+  if ((length === 'exact' || !length) && days)
+    lines.push(`The whole trip is exactly ${days} days door to door, counting travel days: the last day (${days}) is the day they get home.`);
+  else if (LENGTH[length]) lines.push(`Trip length: ${LENGTH[length]}, door to door including travel days. Pick the best length in that range for where they're going.`);
   return lines;
 }
 

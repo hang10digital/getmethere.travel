@@ -13,6 +13,7 @@ import {
   AI_PROMPT_MAX,
   AiPlanError,
   afterSpend,
+  withDetails,
   deleteDraft,
   draftTrip,
   recentDrafts,
@@ -232,7 +233,7 @@ export default function PlanWithAiScreen() {
                       onPress={() => {
                         setDraft(r.draft);
                         setPrompt(r.prompt);
-                        if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails({ ...details, ...r.details });
+                        if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails(withDetails(details, r.details));
                         setError(null);
                       }}
                     >

@@ -31,11 +31,75 @@ export type TripDetails = {
   destinations: string[];
   /** Specific places or things they want to do or see (from our catalog, or typed). */
   mustDo: string[];
-  /** YYYY-MM-DD, or '' to let the AI pick. */
+  /** How they say when: any time, an exact start date, a month, or a season. */
+  when: '' | 'date' | 'month' | 'season';
+  /** YYYY-MM-DD (when = 'date'). */
   startDate: string;
-  /** Days, or 0 to let the AI (or the prompt) decide. */
+  /** YYYY-MM (when = 'month'). */
+  month: string;
+  /** when = 'season'. */
+  season: '' | 'spring' | 'summer' | 'fall' | 'winter';
+  /** Rough length, or 'exact' to use days. '' = flexible (the AI or the prompt decides). */
+  length: '' | 'weekend' | 'short' | 'week' | 'long' | 'exact';
+  /** Exact days door to door (length = 'exact'). */
   days: number;
 };
+
+export const LENGTHS: { value: TripDetails['length']; label: string }[] = [
+  { value: '', label: 'Flexible' },
+  { value: 'weekend', label: 'Weekend' },
+  { value: 'short', label: 'Short · 3–5 days' },
+  { value: 'week', label: 'A week' },
+  { value: 'long', label: 'Long · 2+ weeks' },
+  { value: 'exact', label: 'Exact days' },
+];
+
+export const WHENS: { value: TripDetails['when']; label: string }[] = [
+  { value: '', label: 'Any time' },
+  { value: 'date', label: 'Pick a date' },
+  { value: 'month', label: 'A month' },
+  { value: 'season', label: 'A season' },
+];
+
+export const SEASONS: { value: Exclude<TripDetails['season'], ''>; label: string }[] = [
+  { value: 'spring', label: 'Spring' },
+  { value: 'summer', label: 'Summer' },
+  { value: 'fall', label: 'Fall' },
+  { value: 'winter', label: 'Winter' },
+];
+
+/** The next 12 months from this one, as YYYY-MM with a short label ("Jan 2027"). */
+export function nextMonths(from = new Date()): { value: string; label: string }[] {
+  return Array.from({ length: 12 }, (_, n) => {
+    const d = new Date(from.getFullYear(), from.getMonth() + n, 1);
+    return {
+      value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+      label: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+    };
+  });
+}
+
+/** Details saved before When and How long existed (a start date and days only) in today's shape. */
+export function withDetails(base: TripDetails, saved: Partial<TripDetails>): TripDetails {
+  const d = { ...base, ...saved };
+  if (!('when' in saved)) d.when = saved.startDate ? 'date' : base.when;
+  if (!('length' in saved)) d.length = saved.days ? 'exact' : base.length;
+  return d;
+}
+
+/** Short words for the when and how long choices, e.g. "Mar 2027 · a week". '' when both are open. */
+export function whenSummary(d: TripDetails): string {
+  const when =
+    d.when === 'date' && d.startDate
+      ? `from ${d.startDate}`
+      : d.when === 'month' && d.month
+        ? (nextMonths().find((m) => m.value === d.month)?.label ?? d.month)
+        : d.when === 'season' && d.season
+          ? (SEASONS.find((s) => s.value === d.season)?.label ?? '')
+          : '';
+  const length = d.length === 'exact' ? (d.days ? `${d.days} days` : '') : d.length ? LENGTHS.find((l) => l.value === d.length)!.label.split(' · ')[0].toLowerCase() : '';
+  return [when, length].filter(Boolean).join(' · ');
+}
 
 export const TRIP_TYPES: { value: TripDetails['tripType']; label: string }[] = [
   { value: 'solo', label: 'Solo' },
@@ -70,14 +134,18 @@ export function initialDetails(profile: { homeAirport?: string; travelStyles?: s
     styles: profile.travelStyles ?? [],
     destinations: [],
     mustDo: [],
+    when: '',
     startDate: '',
+    month: '',
+    season: '',
+    length: '',
     days: 0,
   };
   if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return base;
   try {
     const saved = JSON.parse(localStorage.getItem(DETAILS_KEY) ?? 'null') as Partial<TripDetails> | null;
     // Dates, places and must-dos are per trip, so they don't carry over.
-    return saved ? { ...base, ...saved, startDate: '', days: 0, destinations: [], mustDo: [] } : base;
+    return saved ? { ...base, ...saved, when: '', startDate: '', month: '', season: '', length: '', days: 0, destinations: [], mustDo: [] } : base;
   } catch {
     return base;
   }
