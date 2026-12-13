@@ -24,7 +24,7 @@ type Sort = 'stayed' | 'top' | 'loved' | 'cheap' | 'fancy' | 'az';
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'stayed', label: 'Most stayed' },
   { value: 'top', label: 'Top rated' },
-  { value: 'loved', label: 'Most hearted' },
+  { value: 'loved', label: 'Most saved' },
   { value: 'cheap', label: 'Price: low to high' },
   { value: 'fancy', label: 'Price: high to low' },
   { value: 'az', label: 'A to Z' },

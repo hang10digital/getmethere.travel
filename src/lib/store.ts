@@ -303,7 +303,7 @@ export const selectTrip = (id: string) => (s: State) => s.trips.find((t) => t.id
 export const selectItems = (tripId: string) => (s: State) => s.items.filter((i) => i.tripId === tripId);
 export const selectLiked = (tripId: string) => (s: State) => s.likedTripIds.includes(tripId);
 const NO_HEARTS: Heart[] = [];
-/** Places and lounges the signed-in person has hearted, newest first. */
+/** Everything the signed-in person has hearted (not trips), newest first. */
 export const selectMyHearts = (s: State) => {
   if (!s.currentUserId || !s.hearts?.length) return NO_HEARTS;
   return s.hearts.filter((h) => h.userId === s.currentUserId).reverse();
@@ -318,6 +318,7 @@ export const selectHearted = (kind: HeartKind, key: string) => (s: State) =>
 export const selectThingStats = (kind: HeartKind, key: string) => (s: State): ThingStats | undefined => {
   if (isSupabaseConfigured) return s.thingStats?.[thingId(kind, key)];
   const hearts = (s.hearts ?? []).filter((h) => h.kind === kind && h.key === key).length;
+  if (kind !== 'place' && kind !== 'lounge') return { hearts, trips: 0, ratings: 0, ups: 0, downs: 0 };
   const inTrip =
     kind === 'lounge'
       ? (i: ItineraryItem) => i.details.loungeId === key

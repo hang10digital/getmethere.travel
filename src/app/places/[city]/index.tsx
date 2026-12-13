@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { areasHref, NeighbourhoodCard } from '@/components/area-ui';
@@ -8,13 +8,14 @@ import { BookLinks } from '@/components/book-links';
 import { CityCoverCredit, CityCoverEditor } from '@/components/city-cover';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { HotelPriceMap } from '@/components/hotel-price-map';
-import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, listsHref, MONTH_LETTERS, type PlanStat, staysHref, thingsHref, tripsHref, useCity } from '@/components/city-ui';
+import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, listsHref, MONTH_LETTERS, type PlanStat, staysHref, thingsHref, eatHref, experiencesHref, tripsHref, useCity } from '@/components/city-ui';
+import { ExperienceTile } from '@/components/ideas-ui';
 import { FilterRow, Pill } from '@/components/explore-ui';
 import { CardGrid, Photo, PlaceCard } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
-import { Screen } from '@/components/ui';
+import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { audioToursUrl, cityStaysUrl, ticketsUrl } from '@/lib/affiliate';
@@ -26,12 +27,16 @@ import { cityStays } from '@/lib/stays';
 import { useCityAreas } from '@/lib/areas';
 import { cityKeyOf } from '@/lib/discover';
 import { costLabel, costOf } from '@/lib/thing-filters';
+import { experienceGroups } from '@/lib/experience-types';
+import { moreTickets } from '@/lib/ticket-catalog';
 import { CUISINES, cuisinesOf, GROUPS, isEating, kindLine, KINDS, kindOf, type KindGroup } from '@/lib/thing-kinds';
 import { selectUser, useStore } from '@/lib/store';
 import { PersonRow } from '@/components/person-row';
 import { ThingCard } from '@/components/city-ui';
 import type { Href } from 'expo-router';
 import { useCityCover } from '@/lib/city-photos';
+import { HeartButton } from '@/components/heart-button';
+import { cityHeartKey } from '@/lib/hearts';
 import { CityAirports } from '@/components/city-airports';
 
 export default function CityScreen() {
@@ -50,7 +55,7 @@ export default function CityScreen() {
     );
   }
 
-  const things = city.places.length;
+  const things = thingCounts(city);
   const hotels = cityStays(city);
   const stats = ([
     { value: nightsRange(city.nights) ?? '', label: 'Typical stay', bars: city.nights.length >= 4 ? nightBars(city.nights) : undefined },
@@ -59,7 +64,7 @@ export default function CityScreen() {
       label: 'Busiest months',
       bars: city.trips.length >= 4 ? { counts: city.monthCounts, labels: MONTH_LETTERS, on: topThree(city.monthCounts), name: 'Trips by month' } : undefined,
     },
-    { value: String(things), label: 'Things to do', href: thingsHref(city), split: thingSplit(city) },
+    { value: String(things.total), label: 'Things to do', href: thingsHref(city), split: thingSplit(things) },
     city.dayTrips.length
       ? { value: String(city.dayTrips.length), label: city.dayTrips.length === 1 ? 'Day trip out' : 'Day trips out', href: dayTripsHref(city), note: dayTripNote(city) }
       : null,
@@ -79,6 +84,7 @@ export default function CityScreen() {
 
       <View>
         <Photo id={city.key} url={cover?.url} icon="📍" height={300} />
+        <HeartButton thing={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }} showCount />
         <View style={styles.heroText}>
           {city.country ? <ThemedText style={styles.kicker}>{city.country}</ThemedText> : null}
           <ThemedText style={styles.heroTitle}>{city.name}</ThemedText>
@@ -117,22 +123,40 @@ export default function CityScreen() {
         </CitySection>
       )}
 
-      {things + city.experiences.length + city.ideas.length > 0 && (
+      {things.see > 0 && (
         <CitySection
-          title={`Things to do in ${city.name}`}
-          note="Ones you can book tickets for first, then by how many trips include them."
-          more={things > PREVIEW ? { href: thingsHref(city), label: `View all ${things}` } : { href: thingsHref(city), label: 'Filter' }}>
+          title={`See & do in ${city.name}`}
+          note="Sights, beaches, museums and places to go. Ones you can book tickets for first, then by how many trips include them."
+          more={{ href: thingsHref(city), label: things.see > PREVIEW ? `View all ${things.see}` : 'Filter' }}>
           <KindChips city={city} group="do" />
           <CardGrid>
-            {[...city.places].filter((p) => !isEating(kindOf(p))).sort((a, b) => ticketRank(ticketsOfPlace(b)) - ticketRank(ticketsOfPlace(a))).slice(0, PREVIEW).map((p) => (
-              <PlaceCard key={p.key} place={p} />
-            ))}
+            {city.places
+              .filter((p) => !p.operator && !isEating(kindOf(p)))
+              .sort((a, b) => ticketRank(ticketsOfPlace(b)) - ticketRank(ticketsOfPlace(a)))
+              .slice(0, PREVIEW)
+              .map((p) => (
+                <PlaceCard key={p.key} place={p} />
+              ))}
           </CardGrid>
-          <MoreKinds city={city} />
         </CitySection>
       )}
 
       <EatSection city={city} />
+
+      <ExperiencesSection city={city} />
+
+      {city.dayTrips.length > 0 && (
+        <CitySection
+          title={`Day trips from ${city.name}`}
+          more={{ href: dayTripsHref(city), label: city.dayTrips.length > 3 ? `View all ${city.dayTrips.length}` : 'More detail' }}>
+          <CardGrid>
+            {city.dayTrips.slice(0, 3).map((p) => (
+              <PlaceCard key={p.key} place={p} />
+            ))}
+          </CardGrid>
+        </CitySection>
+      )}
+
 
       <CitySection
         title="Lists by travellers"
@@ -157,18 +181,6 @@ export default function CityScreen() {
           </ThemedText>
         )}
       </CitySection>
-
-      {city.dayTrips.length > 0 && (
-        <CitySection
-          title={`Day trips from ${city.name}`}
-          more={{ href: dayTripsHref(city), label: city.dayTrips.length > 3 ? `View all ${city.dayTrips.length}` : 'More detail' }}>
-          <CardGrid>
-            {city.dayTrips.slice(0, 3).map((p) => (
-              <PlaceCard key={p.key} place={p} />
-            ))}
-          </CardGrid>
-        </CitySection>
-      )}
 
       <CitySection
         title={`Where to stay in ${city.name}`}
@@ -289,38 +301,26 @@ const styles = StyleSheet.create({
 /** A thing to do's tickets link, with any admin fix applied (for ordering the preview). */
 const ticketsOfPlace = (p: Place) => placeTickets({ placeKey: placeKeyOf(p.title, p.location) });
 
-/** "Also 12 experiences, like Whale watching, and 23 loose ideas, like Dinner in Old Town." */
-function MoreKinds({ city }: { city: City }) {
-  const ideas = city.ideas.reduce((n, a) => n + a.ideas.length, 0);
-  const firstIdea = city.ideas.find((a) => a.name)?.ideas[0];
-  const ideaArea = city.ideas.find((a) => a.name);
-  const links = [
-    city.experiences.length
-      ? { view: 'experiences', text: `${city.experiences.length} ${city.experiences.length === 1 ? 'experience' : 'experiences'}, like ${city.experiences[0].name.toLowerCase()}` }
-      : null,
-    ideas
-      ? { view: 'ideas', text: `${ideas} loose ${ideas === 1 ? 'idea' : 'ideas'}${firstIdea && ideaArea ? `, like ${firstIdea.title.toLowerCase()} in ${ideaArea.name}` : ''}` }
-      : null,
-  ].filter((x): x is { view: string; text: string } => !!x);
-  if (!links.length) return null;
+/**
+ * Experiences: tours, cruises and lessons you book with someone who runs them, travellers' and partners'
+ * as one list (near-duplicates as options on one card). View all opens the Experiences page.
+ */
+function ExperiencesSection({ city }: { city: City }) {
+  const groups = useMemo(() => experienceGroups(city.experiences, moreTickets(city.key), city.key), [city]);
+  if (!groups.length) return null;
   return (
-    <ThemedText type="small" themeColor="textSecondary">
-      Also{' '}
-      {links.map((l, n) => (
-        <ThemedText key={l.view} type="small" themeColor="textSecondary">
-          {n > 0 ? ' and ' : ''}
-          <Link href={{ pathname: '/places/[city]/things-to-do', params: { city: citySlug(city.key), view: l.view } }}>
-            <ThemedText type="smallBold" style={{ color: Accent }}>
-              {l.text}
-            </ThemedText>
-          </Link>
-        </ThemedText>
-      ))}
-      .
-    </ThemedText>
+    <CitySection
+      title={`Experiences in ${city.name}`}
+      note="Tours, cruises and lessons you book with someone who runs them. The ones travellers did come first."
+      more={{ href: experiencesHref(city), label: groups.length > PREVIEW ? `View all ${groups.length}` : 'More detail' }}>
+      <Grid minWidth={260} max={3} rowGap={Spacing.four}>
+        {groups.slice(0, PREVIEW).map((g) => (
+          <ExperienceTile key={g.key} group={g} city={city} />
+        ))}
+      </Grid>
+    </CitySection>
   );
 }
-
 
 /**
  * The kinds of thing in one group ("Beaches 13", "Museums & galleries 6"), most first, each opening
@@ -359,13 +359,13 @@ function KindChips({ city, group, selected, onSelect }: { city: City; group: Kin
             {label}
           </Pressable>
         ) : (
-          <Link key={k.value} href={{ pathname: '/places/[city]/things-to-do', params: { city: citySlug(city.key), group, kind: k.value } }} asChild>
+          <Link key={k.value} href={{ pathname: group === 'eat' ? '/places/[city]/eat-and-drink' : '/places/[city]/see-and-do', params: { city: citySlug(city.key), kind: k.value } }} asChild>
             <Pressable style={chip(false)}>{label}</Pressable>
           </Link>
         );
       })}
       {!onSelect && otherCount ? (
-        <Link href={{ pathname: '/places/[city]/things-to-do', params: { city: citySlug(city.key), group: other.value } }} asChild>
+        <Link href={other.value === 'eat' ? eatHref(city) : thingsHref(city)} asChild>
           <Pressable style={chip(false)}>
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
               {other.label} {otherCount} →
@@ -379,7 +379,7 @@ function KindChips({ city, group, selected, onSelect }: { city: City; group: Kin
 
 /**
  * Where to eat and drink: restaurants, tacos, cafés, bars and breweries from travellers' trips, with a
- * kind filter right here and a cuisine line on each card. View all opens Things to do on Eat & drink.
+ * kind filter right here and a cuisine line on each card. View all opens the Eat & drink page.
  */
 function EatSection({ city }: { city: City }) {
   const [kind, setKind] = useState<string>();
@@ -389,9 +389,9 @@ function EatSection({ city }: { city: City }) {
   const cuisines = CUISINES.filter((c) => eats.some((p) => cuisinesOf(p).includes(c.value)));
   return (
     <CitySection
-      title={`Where to eat and drink in ${city.name}`}
+      title={`Eat & drink in ${city.name}`}
       note="Restaurants, taco stands, cafés and bars travellers went back to, with what they ordered."
-      more={{ href: { pathname: '/places/[city]/things-to-do', params: { city: citySlug(city.key), group: 'eat', ...(kind ? { kind } : {}) } } as Href, label: `View all ${eats.length}` }}>
+      more={{ href: { pathname: '/places/[city]/eat-and-drink', params: { city: citySlug(city.key), ...(kind ? { kind } : {}) } } as Href, label: `View all ${eats.length}` }}>
       <KindChips city={city} group="eat" selected={kind} onSelect={setKind} />
       <CardGrid>
         {shown.map((p) => (
@@ -404,7 +404,7 @@ function EatSection({ city }: { city: City }) {
           {cuisines.map((c, n) => (
             <ThemedText key={c.value} type="small">
               {n > 0 ? ' · ' : ''}
-              <Link href={{ pathname: '/places/[city]/things-to-do', params: { city: citySlug(city.key), group: 'eat', cuisine: c.value } }}>
+              <Link href={{ pathname: '/places/[city]/eat-and-drink', params: { city: citySlug(city.key), cuisine: c.value } }}>
                 <ThemedText type="smallBold" style={{ color: Accent }}>
                   {c.label}
                 </ThemedText>
@@ -488,9 +488,24 @@ const topThree = (counts: number[]) => {
 };
 
 /** Things to do split into eating and drinking, and everything else. */
-function thingSplit(city: City): PlanStat['split'] {
-  const eat = city.places.filter((p) => isEating(kindOf(p))).length;
-  return eat && eat < city.places.length ? [{ label: 'to eat & drink', n: eat }, { label: 'to see & do', n: city.places.length - eat }] : undefined;
+/**
+ * Things to do as the Things to do page splits them: places to eat & drink, places to see & do (operators
+ * such as a surf school count as experiences there), and experiences (tours, cruises, lessons).
+ */
+function thingCounts(city: City) {
+  const places = city.places.filter((p) => !p.operator);
+  const eat = places.filter((p) => isEating(kindOf(p))).length;
+  const experiences = experienceGroups(city.experiences, moreTickets(city.key), city.key).length;
+  return { eat, see: places.length - eat, experiences, total: places.length + experiences };
+}
+
+function thingSplit(c: ReturnType<typeof thingCounts>): PlanStat['split'] {
+  const parts = [
+    { label: 'eat & drink', n: c.eat },
+    { label: 'see & do', n: c.see },
+    { label: 'experiences', n: c.experiences },
+  ].filter((p) => p.n > 0);
+  return parts.length > 1 ? parts : undefined;
 }
 
 /** "Carlsbad Flower Fields, Temecula Valley wineries and 3 more" */

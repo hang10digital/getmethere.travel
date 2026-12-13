@@ -232,7 +232,7 @@ export default function PlaceScreen() {
           {n > 0 || hearts > 0 ? (
             <ThemedText style={styles.kicker}>
               {[
-                hearts > 0 ? `♥ ${hearts} ${hearts === 1 ? 'heart' : 'hearts'}` : '',
+                hearts > 0 ? `Saved by ${hearts}` : '',
                 n > 0 ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
               ]
                 .filter(Boolean)
@@ -497,7 +497,7 @@ function glance(o: {
     out.push(`${o.name} is ${/^[aeiou]/i.test(kind) ? 'an' : 'a'} ${kind}${where ? ` in ${where}` : ''}${o.dayTrip ? `, done as a day trip from ${o.dayTrip}` : ''}.`);
     if (o.time) out.push(`Travellers ${o.time === 'Full day' ? 'give it a full day' : `usually go ${o.time.replace(/^Usually /, 'in ').replace(/^in an? /, 'in the ')}`}.`);
   }
-  if (o.trips) out.push(`It's in ${o.trips} ${o.trips === 1 ? 'trip' : 'trips'} on getmethere${o.hearts ? ` and ${o.hearts} ${o.hearts === 1 ? 'traveller has' : 'travellers have'} hearted it` : ''}.`);
+  if (o.trips) out.push(`It's in ${o.trips} ${o.trips === 1 ? 'trip' : 'trips'} on getmethere${o.hearts ? ` and ${o.hearts} ${o.hearts === 1 ? 'traveller has' : 'travellers have'} saved it` : ''}.`);
   else out.push('No one has added it to a trip yet. Be the first.');
   return out.join(' ');
 }

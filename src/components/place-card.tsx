@@ -18,7 +18,7 @@ import { kindOf } from '@/lib/thing-kinds';
 import type { CitySummary } from '@/lib/explore-index';
 
 import { HeartButton, useThingStats } from './heart-button';
-import { voteBadge } from '@/lib/hearts';
+import { cityHeartKey, voteBadge } from '@/lib/hearts';
 import { CardStats, type CardNumbers } from './card-stats';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -164,7 +164,7 @@ export function usePlaceMeta(place: Place) {
   const n = Math.max(place.trips.length, stats?.trips ?? 0);
   return [
     voteBadge(stats),
-    stats?.hearts ? `♥ ${stats.hearts}` : '',
+    stats?.hearts ? `${stats.hearts} saved` : '',
     n ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : '',
   ].filter(Boolean);
 }
@@ -174,6 +174,9 @@ export const cardTickets = (place: Pick<Place, 'category' | 'subtype' | 'title' 
   place.category === 'activity'
     ? placeTickets({ placeKey: placeKeyOf(place.title, place.location) })
     : null;
+
+/** The photo height of every three-column image card (Things to do, Where to eat, city page). */
+export const THING_PHOTO = 180;
 
 /**
  * A thing to do: photo with its name over it, and its hearts and trips underneath. Places that
@@ -186,7 +189,7 @@ export function PlaceCard({ place, showCity }: { place: Place; showCity?: string
     <View style={styles.card}>
       <Link href={placeLink(place)} asChild>
         <Pressable>
-          <PlacePhoto place={place} id={place.key} height={180} />
+          <PlacePhoto place={place} id={place.key} height={THING_PHOTO} />
           <View style={styles.overlay}>
             <ThemedText style={styles.placeTitle} numberOfLines={2}>
               {place.title}
@@ -229,6 +232,7 @@ export function CityCard({ city, note }: { city: CitySummary; note?: string }) {
             {city.country ? <ThemedText style={styles.kicker}>{city.country}</ThemedText> : null}
             <ThemedText style={styles.cityTitle}>{city.name}</ThemedText>
           </View>
+          <HeartButton thing={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }} />
         </View>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {note ?? `${tripCount} ${tripCount === 1 ? 'trip' : 'trips'} · ${things} ${things === 1 ? 'thing' : 'things'} to do`}
@@ -248,7 +252,7 @@ export function CardGrid({ children, wide = 3 }: { children: React.ReactNode; wi
 }
 
 const styles = StyleSheet.create({
-  metaRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.three },
+  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   photo: { overflow: 'hidden', borderRadius: 18, backgroundColor: '#1d2a30' },
   stockTag: { position: 'absolute', top: 8, left: 8, maxWidth: '80%', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   stockText: { color: '#fff', fontSize: 10, lineHeight: 14 },
