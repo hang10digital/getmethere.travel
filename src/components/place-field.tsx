@@ -97,7 +97,7 @@ export function PlaceField({
 const styles = StyleSheet.create({
   wrap: { flex: 1, minWidth: 220, zIndex: 10 },
   box: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 2 },
-  label: { width: 36 },
+  label: { minWidth: 36, flexShrink: 0 },
   input: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 2, outlineStyle: 'none' } as object,
   list: { position: 'absolute', top: '100%', left: Spacing.three, right: Spacing.three, marginTop: 4, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.one, zIndex: 20 },
   option: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },

@@ -1,13 +1,18 @@
+import { Link } from 'expo-router';
 import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { QuietLinks } from '@/components/brand-ui';
 import { DealCard, SampleNote } from '@/components/deal-card';
 import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
-import { ExploreTabs, FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
+import { HotelTabs } from '@/components/hotel-tabs';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
-import { Accent } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { townOf, useHomeCity } from '@/lib/hotel-search';
 import { openPartner } from '@/lib/affiliate';
 import { stayBooking } from '@/lib/place-booking';
 import { hotelDealItems, hotelStatus, isDream, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
@@ -66,7 +71,8 @@ export default function HotelsScreen() {
 
   return (
     <Screen>
-      <ExploreTabs active="hotels" intro="Hotels worth a trip, with your status on the chains you belong to. Each city's full list, with live prices, is on its page." />
+      <HotelTabs active="deals" intro="Hotels worth a trip, with your status on the chains you belong to. Search for prices on your dates, or see each city's full list on its page." />
+      <HomeStrip />
 
       <SearchBox value={query} onChange={setQuery} placeholder="Search a city, country or hotel" />
       <FilterBar count={results.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
@@ -97,6 +103,50 @@ export default function HotelsScreen() {
     </Screen>
   );
 }
+
+/** Hotels at home first: the home city's full list and a price search for it, from the profile. */
+function HomeStrip() {
+  const theme = useTheme();
+  const home = useHomeCity();
+  const cityKeys = useKnownCities(home ? [cityKeyOf(home) ?? ''] : []);
+  const town = townOf(home);
+  const key = cityKeyOf(home) ?? '';
+  if (!home) return null;
+  return (
+    <View style={[styles.strip, { backgroundColor: theme.backgroundElement }]}>
+      <View style={{ flex: 1, minWidth: 220, gap: 2 }}>
+        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          Staying in {town}?
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Prices for your dates, or every hotel travellers stayed at.
+        </ThemedText>
+      </View>
+      <View style={styles.stripLinks}>
+        <Link href={{ pathname: '/hotels/search', params: { where: home } }} asChild>
+          <Pressable style={StyleSheet.flatten([styles.pill, { backgroundColor: Accent }])}>
+            <ThemedText type="smallBold" style={{ color: '#fff' }}>
+              Hotel prices in {town}
+            </ThemedText>
+          </Pressable>
+        </Link>
+        {cityKeys.has(key) ? (
+          <Link href={`/places/${citySlug(key)}/stays`} asChild>
+            <Pressable style={StyleSheet.flatten([styles.pill, { borderColor: theme.backgroundSelected, borderWidth: 1 }])}>
+              <ThemedText type="small">All hotels in {town}</ThemedText>
+            </Pressable>
+          </Link>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  strip: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, borderRadius: 14, padding: Spacing.three },
+  stripLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  pill: { borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+});
 
 function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: HotelDeal; wallet: Wallet | null; dream: boolean; hasCityPage: boolean }) {
   const chain = hotelStatus(wallet, d.name);

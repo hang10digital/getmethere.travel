@@ -1,0 +1,107 @@
+/**
+ * Hotels in a place with live prices, from our /api/hotel-search (Stay22's Direct Travel API, when the
+ * server has STAY22_API_KEY). We never take bookings: each hotel opens the booking site through Stay22
+ * with our ID, so Stay22 and the site are the merchant and we earn a commission.
+ */
+import { useEffect, useRef, useState } from 'react';
+
+import { apiBase } from './affiliate';
+import { selectCurrentUser, useStore } from './store';
+
+export type HotelOffer = { supplier: string; total: number; link: string };
+export type HotelResult = {
+  id: string;
+  name: string;
+  url: string;
+  photo?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  stars?: number;
+  rating?: number;
+  reviews?: number;
+  freeCancellation?: boolean;
+  total?: number;
+  nightly?: number;
+  offers: HotelOffer[];
+};
+export type HotelAnswer = {
+  /** False until the server has a Stay22 API key: then the page shows Stay22's price map instead. */
+  configured: boolean;
+  where: string;
+  checkin?: string;
+  checkout?: string;
+  nights?: number;
+  currency: string;
+  hotels: HotelResult[];
+  total?: number;
+  error?: string;
+};
+export type StaySearch = { where: string; checkin: string; checkout: string; adults: number };
+
+const memo = new Map<string, Promise<HotelAnswer>>();
+
+function load(s: StaySearch): Promise<HotelAnswer> {
+  const q = new URLSearchParams({ where: s.where, checkin: s.checkin, checkout: s.checkout, adults: String(s.adults) });
+  const key = q.toString();
+  let p = memo.get(key);
+  if (!p) {
+    p = fetch(`${apiBase()}/api/hotel-search?${key}`)
+      .then(async (r) => (await r.json().catch(() => ({ configured: false, error: `status ${r.status}` }))) as HotelAnswer)
+      .then((a) => ({ ...a, hotels: a.hotels ?? [], currency: a.currency ?? 'USD', where: a.where ?? s.where }))
+      .catch((e) => ({ configured: false, where: s.where, currency: 'USD', hotels: [], error: (e as Error).message }) as HotelAnswer);
+    memo.set(key, p);
+    p.then((a) => a.error && !a.hotels.length && memo.delete(key));
+  }
+  return p;
+}
+
+/** Hotels for a search, or nothing before one is asked for. */
+export function useHotelSearch(s: StaySearch | null): { loading: boolean; answer?: HotelAnswer } {
+  const key = s ? `${s.where}|${s.checkin}|${s.checkout}|${s.adults}` : '';
+  const [got, setGot] = useState<{ key: string; answer: HotelAnswer } | null>(null);
+  useEffect(() => {
+    if (!s) return;
+    let live = true;
+    load(s).then((answer) => live && setGot({ key, answer }));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  if (!s) return { loading: false };
+  return got?.key === key ? { loading: false, answer: got.answer } : { loading: true };
+}
+
+/** "San Diego (SAN)" → "San Diego": a hotel search is about the town, not the airport code. */
+export const placeText = (v: string) => v.replace(/\s*\([A-Za-z]{3}\)\s*$/, '').trim();
+
+/** The traveller's home city from their profile ("San Diego, California"), or empty. */
+export function useHomeCity(): string {
+  const user = useStore(selectCurrentUser);
+  return user?.homeCity?.trim() ?? '';
+}
+
+/** Just the town of the home city: "San Diego". */
+export const townOf = (city: string) => city.split(',')[0].trim();
+
+/**
+ * A Where field that starts on the link's ?where=, else the traveller's home city. The profile can load
+ * a moment after the page, so home fills in then, unless they've already typed or cleared the field.
+ */
+export function useWhereField(param?: string): [string, (v: string) => void] {
+  const home = useHomeCity();
+  const [where, setWhere] = useState(param ?? home);
+  const touched = useRef(param !== undefined || !!home);
+  useEffect(() => {
+    if (!touched.current && home) {
+      touched.current = true;
+      setWhere(home);
+    }
+  }, [home]);
+  const set = (v: string) => {
+    touched.current = true;
+    setWhere(v);
+  };
+  return [where, set];
+}
