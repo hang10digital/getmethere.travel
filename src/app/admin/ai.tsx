@@ -7,7 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { AI_MODELS, DEFAULT_AI_SETTINGS, DRAFT_CREDITS, packMargin, saveAiSettings, useAiSettings, type AiSettings } from '@/lib/ai-settings';
+import { AI_MODELS, ASK_CREDITS, DEFAULT_AI_SETTINGS, DRAFT_CREDITS, packMargin, saveAiSettings, useAiSettings, type AiModelId, type AiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
 import { PLANS } from '@/lib/plans';
 
@@ -53,34 +53,17 @@ export default function AdminAi() {
     <Screen>
       <AdminNav
         title="AI"
-        intro="The model behind the AI planner and trip assistant, and what AI credits cost. 1 credit = 1/100 of a cent of what Claude costs us, so these numbers set your margin."
+        intro="The models behind the AI planner and trip assistant, and what AI credits cost. 1 credit = 1/100 of a cent of what Claude costs us, so these numbers set your margin."
       />
 
       <AiUsage />
 
-      <Section title="Model">
-        <View style={styles.row}>
-          {AI_MODELS.map((m) => {
-            const on = s.model === m.id;
-            return (
-              <Pressable
-                key={m.id}
-                onPress={() => setS({ ...s, model: m.id })}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                style={[styles.choice, { borderColor: on ? Accent : theme.backgroundSelected }]}>
-                <ThemedText type="smallBold" style={on ? { color: Accent } : undefined}>
-                  {on ? '● ' : '○ '}
-                  {m.label}
-                  {m.id === DEFAULT_AI_SETTINGS.model ? ' (default)' : ''}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {m.note} A draft uses about {formatCredits(DRAFT_CREDITS[m.id])} credits.
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
+      <Section title="Model for trip drafts" hint="Writes a whole new trip from what they describe.">
+        <ModelPicker value={s.model} onChange={(m) => setS({ ...s, model: m })} fallback={DEFAULT_AI_SETTINGS.model} what="draft" />
+      </Section>
+
+      <Section title="Model for the assistant and changes" hint="The trip assistant, changing a draft by chat, and the follow-up prompts.">
+        <ModelPicker value={s.assistantModel} onChange={(m) => setS({ ...s, assistantModel: m })} fallback={DEFAULT_AI_SETTINGS.assistantModel} what="ask" />
       </Section>
 
       <Section title="Credits in plans" hint="Given on the 1st; unused credits roll over one month. Most it can cost = every credit used, all year.">
@@ -168,6 +151,37 @@ export default function AdminAi() {
         Credits in plans and the trial need ai-settings.sql in Supabase to take effect on accounts; the model, packs and prices work straight away.
       </ThemedText>
     </Screen>
+  );
+}
+
+function ModelPicker({ value, onChange, fallback, what }: { value: AiModelId; onChange: (m: AiModelId) => void; fallback: AiModelId; what: 'draft' | 'ask' }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.row}>
+      {AI_MODELS.map((m) => {
+        const on = value === m.id;
+        return (
+          <Pressable
+            key={m.id}
+            onPress={() => onChange(m.id)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            style={[styles.choice, { borderColor: on ? Accent : theme.backgroundSelected }]}>
+            <ThemedText type="smallBold" style={on ? { color: Accent } : undefined}>
+              {on ? '● ' : '○ '}
+              {m.label}
+              {m.id === fallback ? ' (default)' : ''}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {m.note}{' '}
+              {what === 'draft'
+                ? `A draft uses about ${formatCredits(DRAFT_CREDITS[m.id])} credits.`
+                : `An answer uses about ${ASK_CREDITS[m.id].map(formatCredits).join('–')}, a draft change about ${formatCredits(Math.round(DRAFT_CREDITS[m.id] * 1.1))}.`}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 

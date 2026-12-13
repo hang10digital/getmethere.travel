@@ -17,6 +17,9 @@ import {
   ITEM_SCHEMA,
   linkPlaces,
   aiModel,
+  runClaude,
+  fallbackOptions,
+  minAskCredits,
   reply,
   rest,
   rpc,
@@ -25,8 +28,6 @@ import {
   type DraftItem,
 } from './_ai';
 
-/** Credits needed to ask (an answer uses about 150-400 on Sonnet, 300-800 on Opus). */
-const MIN_CREDITS = 200;
 const MAX_MESSAGE = 1000;
 const HISTORY = 12;
 const MAX_ITEMS = 250;
@@ -144,10 +145,10 @@ export async function POST(request: Request): Promise<Response> {
     return reply({ error: 'Only people planning this trip can use its assistant.' }, 403);
   }
 
-  const [balance] = (await rpc<Balance[]>(user, 'ai_credits_get')) ?? [];
+  const [[balance], model] = await Promise.all([rpc<Balance[]>(user, 'ai_credits_get').then((b) => b ?? []), aiModel(user, 'assistant')]);
   if (!balance) return reply({ error: 'The trip assistant isn’t set up yet.' }, 503);
   const available = balance.monthly_left + balance.extra;
-  if (available < MIN_CREDITS) return reply({ error: 'You’re out of AI credits for now.', upgrade: true, credits: { left: available } }, 402);
+  if (available < minAskCredits(model)) return reply({ error: 'You’re out of AI credits for now.', upgrade: true, credits: { left: available } }, 402);
 
   const enc = encodeURIComponent(tripId);
   const [trips, items, history] = await Promise.all([
@@ -192,20 +193,17 @@ export async function POST(request: Request): Promise<Response> {
 
   const client = new Anthropic();
   try {
-    const answer = await client.beta.messages
-      .stream({
-        model: await aiModel(user),
+    const answer = await runClaude(client, {
+        model,
         max_tokens: 16000,
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
+        ...fallbackOptions(model),
         output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
         system: SYSTEM,
         messages: [
           ...earlier.map((m) => ({ role: m.role, content: m.content })),
           { role: 'user' as const, content: `<trip>\n${context}\n</trip>\n${picks ? `\n${picks}\n` : ''}\n${message}` },
         ],
-      })
-      .finalMessage();
+      });
     if (answer.stop_reason === 'refusal') return reply({ error: 'I can’t help with that one. Try asking differently.' }, 422);
     const out = answer.content.find((b) => b.type === 'text');
     const parsed = JSON.parse(out && out.type === 'text' ? out.text : '{}') as { reply?: string; suggestions?: DraftItem[]; changes?: RawChange[]; followups?: unknown[] };

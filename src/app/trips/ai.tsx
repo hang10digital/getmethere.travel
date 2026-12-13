@@ -28,7 +28,7 @@ import {
   type TripDetails,
   type TripDraft,
 } from '@/lib/ai-trip';
-import { draftCredits, useAiSettings } from '@/lib/ai-settings';
+import { changeCredits, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { ItemRow } from '@/components/item-row';
 import { ItemSheet, PhotoDay } from '@/components/itinerary-views';
@@ -160,6 +160,17 @@ export default function PlanWithAiScreen() {
     }
   };
 
+  // Pick a saved draft back up: its plan, its chat and the details it was made with.
+  const resume = (r: SavedDraft) => {
+    if (busy) return;
+    setDraft({ ...r.draft, id: r.id });
+    setPrompt(r.prompt);
+    if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails(withDetails(details, r.details));
+    setChatText('');
+    setChanged(new Set());
+    setError(null);
+  };
+
   const newChat = () => {
     setDraft(null);
     setPrompt('');
@@ -277,12 +288,7 @@ export default function PlanWithAiScreen() {
                     <Pressable
                       style={{ flexShrink: 1 }}
                       accessibilityRole="button"
-                      onPress={() => {
-                        setDraft(r.draft);
-                        setPrompt(r.prompt);
-                        if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails(withDetails(details, r.details));
-                        setError(null);
-                      }}
+                      onPress={() => resume(r)}
                     >
                       <ThemedText type="smallBold">{r.draft.title}</ThemedText>
                       <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
@@ -335,6 +341,19 @@ export default function PlanWithAiScreen() {
         ) : null}
       </View>
 
+      {draft && recent.length > 1 ? (
+        <View style={{ gap: Spacing.one }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Your drafts
+          </ThemedText>
+          <Row>
+            {recent.slice(0, 8).map((r) => (
+              <Chip key={r.id} label={r.draft.title.length > 32 ? `${r.draft.title.slice(0, 30)}…` : r.draft.title} selected={r.id === draft.id} onPress={() => resume(r)} />
+            ))}
+          </Row>
+        </View>
+      ) : null}
+
       {draft ? (
         <DraftView
           draft={draft}
@@ -354,7 +373,7 @@ export default function PlanWithAiScreen() {
               onText={setChatText}
               onSend={refine}
               busy={busy === 'refining'}
-              perChange={draftCredits(settings)}
+              perChange={changeCredits(settings)}
             />
           }
         />

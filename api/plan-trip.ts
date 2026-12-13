@@ -16,7 +16,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 
-import { AI_PLANS, aiModel, communityPicks, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, minDraftCredits, placesIn, reply, rest, rpc, signedInUser, type Balance, type ChatTurn, type TripDraft } from './_ai';
+import { AI_PLANS, aiModel, runClaude, communityPicks, fallbackOptions, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, minDraftCredits, placesIn, reply, rest, rpc, signedInUser, type Balance, type ChatTurn, type TripDraft } from './_ai';
 
 const SCHEMA = {
   type: 'object',
@@ -56,20 +56,20 @@ export async function POST(request: Request): Promise<Response> {
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   const user = await signedInUser(token);
   if (!user) return reply({ error: 'Sign in to plan a trip with AI.' }, 401);
-  const [[balance], model] = await Promise.all([rpc<Balance[]>(user, 'ai_credits_get').then((b) => b ?? []), aiModel(user)]);
-  const metered = !!balance;
-  const available = balance ? balance.monthly_left + balance.extra : 0;
-  if (metered && available < minDraftCredits(model)) {
-    return reply({ error: 'You’re out of AI credits for now.', upgrade: true, credits: { left: available } }, 402);
-  }
-  if (!metered && !AI_PLANS.includes(user.plan)) return reply({ error: 'AI trip drafts come with the Explorer and Planner plans.', upgrade: true }, 403);
-
   let body: { prompt?: unknown; today?: unknown; details?: unknown; revise?: { draft?: Partial<TripDraft>; message?: unknown } };
   try {
     body = await request.json();
   } catch {
     return reply({ error: 'Bad request.' }, 400);
   }
+  // A whole new draft uses the drafts model; a change to a draft uses the (cheaper) assistant model.
+  const [[balance], model] = await Promise.all([rpc<Balance[]>(user, 'ai_credits_get').then((b) => b ?? []), aiModel(user, body.revise ? 'assistant' : 'draft')]);
+  const metered = !!balance;
+  const available = balance ? balance.monthly_left + balance.extra : 0;
+  if (metered && available < minDraftCredits(model)) {
+    return reply({ error: 'You’re out of AI credits for now.', upgrade: true, credits: { left: available } }, 402);
+  }
+  if (!metered && !AI_PLANS.includes(user.plan)) return reply({ error: 'AI trip drafts come with the Explorer and Planner plans.', upgrade: true }, 403);
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, MAX_PROMPT) : '';
   if (prompt.length < 5) return reply({ error: 'Tell me a bit about the trip first.' }, 400);
   const today = typeof body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
@@ -95,12 +95,10 @@ export async function POST(request: Request): Promise<Response> {
 
   const client = new Anthropic();
   try {
-    const message = await client.beta.messages
-      .stream({
+    const message = await runClaude(client, {
         model,
         max_tokens: 32000,
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
+        ...fallbackOptions(model),
         output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
         system: SYSTEM,
         messages: [
@@ -109,8 +107,7 @@ export async function POST(request: Request): Promise<Response> {
             content: `Today is ${today}.\n\nTheir trip:\n${prompt}${details.length ? `\n\nTrip details they set (follow these; where they conflict with the description above, the description wins):\n- ${details.join('\n- ')}` : ''}${picks ? `\n\n${picks}` : ''}${revising}`,
           },
         ],
-      })
-      .finalMessage();
+      });
     if (message.stop_reason === 'refusal') return reply({ error: 'I couldn’t plan that one. Try describing the trip differently.' }, 422);
     if (message.stop_reason === 'max_tokens') return reply({ error: 'That trip is too long to draft in one go. Try a shorter one.' }, 422);
     const out = message.content.find((b) => b.type === 'text');

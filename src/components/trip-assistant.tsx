@@ -12,12 +12,10 @@ import { AiPlanError, afterSpend, draftInput, draftItems, formatCredits, getAiCr
 import { addItem, deleteItem, updateItem } from '@/lib/api';
 import { itemInput } from '@/lib/reorder';
 import { formatTime } from '@/lib/prefs';
-import { useAiSettings } from '@/lib/ai-settings';
+import { ASK_CREDITS, minAskCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatDay } from '@/lib/dates';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 
-/** Credits needed to ask (keep in step with MIN_CREDITS in api/trip-assistant.ts). */
-const MIN_CREDITS = 200;
 
 const STARTERS = [
   'What am I missing?',
@@ -182,7 +180,7 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
     setMessages([]);
   };
 
-  const outOfCredits = upgrade || (credits ? credits.total < MIN_CREDITS : false);
+  const outOfCredits = upgrade || (credits ? credits.total < minAskCredits(settings) : false);
   const nameOf = (id: string | null) => (id === user.id ? 'You' : (people.find((p) => p.id === id)?.name.split(' ')[0] ?? 'Someone'));
 
   return (
@@ -364,7 +362,7 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
           </View>
           {credits ? (
             <ThemedText type="small" themeColor="textSecondary">
-              ✨ {formatCredits(credits.total)} AI credits · a question uses about 150–800 ·{' '}
+              ✨ {formatCredits(credits.total)} AI credits · a question uses about {ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} ·{' '}
               <Link href="/pricing" style={{ color: Accent }}>
                 Get more
               </Link>

@@ -3,6 +3,8 @@
  * Shared by the AI endpoints (api/plan-trip.ts, api/trip-assistant.ts): who's asking, AI credits, the item
  * format Claude writes plans in, and linking plans to places in our catalog. Files starting with _ aren't routes.
  */
+import Anthropic from '@anthropic-ai/sdk';
+
 import { supabaseConfig } from './_profile';
 
 const text = { type: 'string' };
@@ -50,23 +52,38 @@ export const reply = (body: unknown, status = 200) =>
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
 
-/** The model when an admin hasn't picked one (Admin → AI). */
+/** The models when an admin hasn't picked them (Admin → AI): Sonnet for whole trip drafts, Haiku for the
+ * trip assistant and quick changes to a draft. Keep in step with DEFAULT_AI_SETTINGS in src/lib/ai-settings.ts. */
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_ASSISTANT_MODEL = 'claude-haiku-5-5';
+/** What the model is used for: a whole new draft, or the assistant and draft changes. */
+export type AiUse = 'draft' | 'assistant';
 export const AI_PLANS = ['explorer', 'planner'];
 /** Prices in US dollars per million tokens. Unknown models are charged at the Opus price. */
 const PRICES: Record<string, { input: number; output: number; cacheWrite: number; cacheRead: number }> = {
   'claude-sonnet-5-5': { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
   'claude-opus-5-5': { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+  // Haiku 5.5 is priced by prompt length: these are for prompts up to 100K tokens; longer ones cost 5x (creditsFor).
+  'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 },
 };
-/** Credits needed to start a draft: half a typical draft (Sonnet ~1,000, Opus ~2,000). Keep in step with src/lib/ai-trip.ts. */
-export const minDraftCredits = (model: string) => (model === 'claude-opus-5-5' ? 1000 : 500);
+/** Credits needed to start a draft: about half a typical draft on that model. Keep in step with src/lib/ai-settings.ts. */
+export const minDraftCredits = (model: string) => (model === 'claude-opus-5-5' ? 1000 : model === 'claude-haiku-5-5' ? 50 : 500);
+/** Credits needed to ask the assistant: a typical answer on that model. */
+export const minAskCredits = (model: string) => (model === 'claude-opus-5-5' ? 400 : model === 'claude-haiku-5-5' ? 20 : 200);
 
-/** The model an admin picked in Admin → AI (site_content setting 'ai'), else the default. */
-export async function aiModel(me: Me): Promise<string> {
-  const rows = await rest<{ data: { model?: unknown } }[]>(me, 'site_content?select=data&kind=eq.setting&key=eq.ai');
-  const m = rows?.[0]?.data?.model;
-  return typeof m === 'string' && m in PRICES ? m : DEFAULT_MODEL;
+/** The model an admin picked in Admin → AI (site_content setting 'ai') for drafts or the assistant, else the default. */
+export async function aiModel(me: Me, use: AiUse = 'draft'): Promise<string> {
+  const rows = await rest<{ data: { model?: unknown; assistantModel?: unknown } }[]>(me, 'site_content?select=data&kind=eq.setting&key=eq.ai');
+  const m = use === 'draft' ? rows?.[0]?.data?.model : rows?.[0]?.data?.assistantModel;
+  return typeof m === 'string' && m in PRICES ? m : use === 'draft' ? DEFAULT_MODEL : DEFAULT_ASSISTANT_MODEL;
 }
+
+/**
+ * Request options for refusals: server-side fallbacks on Sonnet and Opus. Haiku has no server-side fallback,
+ * so it goes without (a refusal then just comes back as a refusal).
+ */
+export const fallbackOptions = (model: string) =>
+  model === 'claude-haiku-5-5' ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const };
 export const MAX_PROMPT = 1000;
 
 
@@ -148,7 +165,11 @@ export function creditsFor(
   model: string,
 ) {
   // The model that actually answered (a server-side fallback can switch it).
-  const PRICE = PRICES[model] ?? PRICES['claude-opus-5-5'];
+  const base = PRICES[model] ?? PRICES['claude-opus-5-5'];
+  // Haiku 5.5 charges 5x on prompts over 100K tokens (cache reads and writes count towards the length).
+  const prompt = usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
+  const x = model === 'claude-haiku-5-5' && prompt > 100_000 ? 5 : 1;
+  const PRICE = { input: base.input * x, output: base.output * x, cacheWrite: base.cacheWrite * x, cacheRead: base.cacheRead * x };
   const dollars =
     (usage.input_tokens * PRICE.input +
       usage.output_tokens * PRICE.output +
@@ -314,4 +335,19 @@ export async function communityPicks(me: Me, places: string[], limit = 30): Prom
 Places travellers on getmethere.travel love here, best first (★ = this traveller saved it themselves). When one fits the trip, prefer it over a similar place you'd pick yourself, and use its exact name so it links to our page. Include the ★ ones where they fit. Skip any that don't suit the trip; these are suggestions, not requirements.
 ${lines.join('\n')}
 </community_picks>`;
+}
+
+type StreamParams = Parameters<Anthropic['beta']['messages']['stream']>[0];
+
+/**
+ * Runs a request to the end. If Haiku turns the request down as invalid (an option it doesn't take), it
+ * runs once more on Sonnet with refusal fallbacks, so a model setting can never break the feature.
+ */
+export async function runClaude(client: Anthropic, params: StreamParams) {
+  try {
+    return await client.beta.messages.stream(params).finalMessage();
+  } catch (e) {
+    if (!(e instanceof Anthropic.BadRequestError) || params.model !== 'claude-haiku-5-5') throw e;
+    return client.beta.messages.stream({ ...params, model: DEFAULT_MODEL, ...fallbackOptions(DEFAULT_MODEL) }).finalMessage();
+  }
 }

@@ -10,13 +10,17 @@ import type { PlanId } from './types';
 export const AI_MODELS = [
   { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', note: 'Fast and good value. About $0.10 a trip draft.', input: 2, output: 10 },
   { id: 'claude-opus-5-5', label: 'Opus 5.5', note: 'Most capable, about twice the cost. About $0.20 a trip draft.', input: 4, output: 20 },
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5', note: 'Cheapest by far (1/20 of Sonnet). Quick and good for questions and small changes.', input: 0.1, output: 0.5 },
 ] as const;
 export type AiModelId = (typeof AI_MODELS)[number]['id'];
 
 export type AiPack = { price: number; credits: number };
 
 export type AiSettings = {
+  /** Whole new trip drafts. */
   model: AiModelId;
+  /** The trip assistant, changes to a draft by chat, and follow-up prompts. */
+  assistantModel: AiModelId;
   /** Credits each plan gets on the 1st of every month. */
   monthly: Record<PlanId, number>;
   /** One-time welcome credits for every new account. */
@@ -29,11 +33,12 @@ export type AiSettings = {
 
 /**
  * Credits are cost-based: 1 credit = 1/100 of a US cent of what Claude costs us. With Sonnet 5.5 a trip draft
- * uses about 1,000 and an assistant answer about 150-400. Pack sizes keep the AI cost at most 28% of the price
+ * uses about 1,000; on Haiku 5.5 (the assistant default) an answer uses about 10-40 and a draft change about 60. Pack sizes keep the AI cost at most 28% of the price
  * on Opus (60% margin after Apple's 30%); on Sonnet the same packs leave about 80% after Apple.
  */
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   model: 'claude-sonnet-5-5',
+  assistantModel: 'claude-haiku-5-5',
   monthly: { free: 0, traveller: 1500, explorer: 4000, planner: 10000 },
   trial: 2500,
   packs: [
@@ -46,7 +51,15 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
 };
 
 /** About how many credits a trip draft uses on each model (measured from real drafts; tune as usage data comes in). */
-export const DRAFT_CREDITS: Record<AiModelId, number> = { 'claude-sonnet-5-5': 1000, 'claude-opus-5-5': 2000 };
+export const DRAFT_CREDITS: Record<AiModelId, number> = { 'claude-sonnet-5-5': 1000, 'claude-opus-5-5': 2000, 'claude-haiku-5-5': 60 };
+/** About how many credits an assistant answer uses on each model (low to high). */
+export const ASK_CREDITS: Record<AiModelId, [number, number]> = {
+  'claude-sonnet-5-5': [150, 400],
+  'claude-opus-5-5': [300, 800],
+  'claude-haiku-5-5': [10, 40],
+};
+/** Credits needed to ask the assistant (keep in step with minAskCredits in api/_ai.ts). */
+export const minAskCredits = (s: AiSettings) => ({ 'claude-sonnet-5-5': 200, 'claude-opus-5-5': 400, 'claude-haiku-5-5': 20 })[s.assistantModel];
 
 const num = (v: unknown, fallback: number, max = 10_000_000) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(Math.round(v * 100) / 100, max) : fallback);
 
@@ -58,6 +71,7 @@ export function aiSettings(): AiSettings {
   const packs = Array.isArray(raw.packs) ? raw.packs.filter((p) => p && num(p.price, 0) > 0 && num(p.credits, 0) > 0).slice(0, 6) : d.packs;
   return {
     model: AI_MODELS.some((m) => m.id === raw.model) ? (raw.model as AiModelId) : d.model,
+    assistantModel: AI_MODELS.some((m) => m.id === raw.assistantModel) ? (raw.assistantModel as AiModelId) : d.assistantModel,
     monthly: {
       free: num(monthly.free, d.monthly.free),
       traveller: num(monthly.traveller, d.monthly.traveller),
@@ -77,6 +91,8 @@ export function useAiSettings(): AiSettings {
 }
 
 export const draftCredits = (s: AiSettings) => DRAFT_CREDITS[s.model];
+/** A change to a draft by chat: the whole trip again, on the assistant model. */
+export const changeCredits = (s: AiSettings) => Math.round(DRAFT_CREDITS[s.assistantModel] * 1.1);
 
 export async function saveAiSettings(s: AiSettings) {
   await saveContent('setting', 'ai', s as unknown as Record<string, unknown>, 'AI settings');
