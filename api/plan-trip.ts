@@ -16,7 +16,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 
-import { AI_PLANS, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, MIN_CREDITS, MODEL, reply, rest, rpc, signedInUser, type Balance, type DraftItem, type TripDraft } from './_ai';
+import { AI_PLANS, aiModel, communityPicks, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, minDraftCredits, placesIn, reply, rest, rpc, signedInUser, type Balance, type DraftItem, type TripDraft } from './_ai';
 
 const SCHEMA = {
   type: 'object',
@@ -47,10 +47,10 @@ export async function POST(request: Request): Promise<Response> {
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   const user = await signedInUser(token);
   if (!user) return reply({ error: 'Sign in to plan a trip with AI.' }, 401);
-  const [balance] = (await rpc<Balance[]>(user, 'ai_credits_get')) ?? [];
+  const [[balance], model] = await Promise.all([rpc<Balance[]>(user, 'ai_credits_get').then((b) => b ?? []), aiModel(user)]);
   const metered = !!balance;
   const available = balance ? balance.monthly_left + balance.extra : 0;
-  if (metered && available < MIN_CREDITS) {
+  if (metered && available < minDraftCredits(model)) {
     return reply({ error: 'You’re out of AI credits for now.', upgrade: true, credits: { left: available } }, 402);
   }
   if (!metered && !AI_PLANS.includes(user.plan)) return reply({ error: 'AI trip drafts come with the Explorer and Planner plans.', upgrade: true }, 403);
@@ -66,12 +66,15 @@ export async function POST(request: Request): Promise<Response> {
   const today = typeof body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const home = [user.homeCity, user.homeAirport].filter(Boolean).join(', ');
   const details = detailLines(body.details, home);
+  const set = body.details && typeof body.details === 'object' ? (body.details as { destinations?: unknown }).destinations : undefined;
+  const wanted = Array.isArray(set) && set.length ? set.filter((x): x is string => typeof x === 'string') : placesIn(prompt);
+  const picks = await communityPicks(user, wanted);
 
   const client = new Anthropic();
   try {
     const message = await client.beta.messages
       .stream({
-        model: MODEL,
+        model,
         max_tokens: 32000,
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
@@ -80,7 +83,7 @@ export async function POST(request: Request): Promise<Response> {
         messages: [
           {
             role: 'user',
-            content: `Today is ${today}.\n\nTheir trip:\n${prompt}${details.length ? `\n\nTrip details they set (follow these; where they conflict with the description above, the description wins):\n- ${details.join('\n- ')}` : ''}`,
+            content: `Today is ${today}.\n\nTheir trip:\n${prompt}${details.length ? `\n\nTrip details they set (follow these; where they conflict with the description above, the description wins):\n- ${details.join('\n- ')}` : ''}${picks ? `\n\n${picks}` : ''}`,
           },
         ],
       })
@@ -91,7 +94,7 @@ export async function POST(request: Request): Promise<Response> {
     const draft = JSON.parse(out && out.type === 'text' ? out.text : '{}') as TripDraft;
     if (!draft.items?.length) return reply({ error: 'The draft came back empty. Please try again.' }, 502);
     await linkPlaces(user, draft).catch(() => undefined);
-    const used = creditsFor(message.usage);
+    const used = creditsFor(message.usage, message.model);
     const left = metered ? await rpc<number>(user, 'ai_credits_spend', { amount: used, note: `Trip draft: ${draft.title}` }) : null;
     // Kept for the "Recent drafts" list (ai-assistant.sql); skipped quietly until that SQL has run.
     const [saved] = (await rest<{ id: string }[]>(user, 'ai_drafts?select=id', { prompt, details: body.details ?? {}, draft })) ?? [];

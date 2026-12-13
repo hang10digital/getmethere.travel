@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import { addItem, createTrip } from './api';
 import { clip, LIMITS } from './limits';
+import { aiSettings, draftCredits, type AiSettings } from './ai-settings';
 import { supabase } from './supabase';
 import type { Category, ItemDetails, ItineraryItem, PlanId } from './types';
 
@@ -9,29 +10,8 @@ import type { Category, ItemDetails, ItineraryItem, PlanId } from './types';
 export const AI_PLANS: PlanId[] = ['explorer', 'planner'];
 export const AI_PROMPT_MAX = 1000;
 
-/**
- * AI credits: 1 credit = 1/100 of a US cent of what Claude costs us; a trip draft uses about 2,000.
- * Plans include a few on purpose; packs are the upsell. Every price leaves a 60% margin after Apple's 30%.
- * Monthly allowance per plan: keep in step with ai_monthly_allowance in the ai_credits SQL.
- */
-export const AI_MONTHLY: Record<PlanId, number> = { free: 0, traveller: 1500, explorer: 4000, planner: 10000 };
-export const AI_TRIAL_CREDITS = 2500;
-/** Credits needed to start a draft (keep in step with MIN_CREDITS in api/plan-trip.ts). */
-export const AI_MIN_CREDITS = 1000;
-export const AI_DRAFT_ESTIMATE = '2,000';
-export const AI_CREDITS_PER_DRAFT = 2000;
-/**
- * Credit packs. Sized so that after Apple's 30% the AI cost is at most 28% of the price (a 60% margin on what
- * we receive); on the web, with card fees instead, the margin is about 65%. Not on sale until payments are connected.
- */
-export const AI_TOPUPS = [
-  { price: 5, credits: 12000 },
-  { price: 10, credits: 25000 },
-  { price: 20, credits: 52000 },
-  { price: 50, credits: 135000 },
-];
-/** Custom amounts (web only: Apple's in-app purchases have fixed prices). */
-export const AI_CUSTOM = { creditsPerDollar: 2400, minDollars: 5, maxDollars: 500 };
+/** Credits needed to start a draft: half a typical draft on the model in use (keep in step with api/_ai.ts). */
+export const minDraftCredits = (s: AiSettings) => Math.round(draftCredits(s) / 2);
 
 /** "12,000" */
 export const formatCredits = (n: number) => n.toLocaleString('en-US');
@@ -113,8 +93,9 @@ export type AiCredits = { monthlyLeft: number; extra: number; monthlyAllowance: 
 export async function getAiCredits(plan: PlanId): Promise<AiCredits | null> {
   if (!supabase) {
     // Demo: what a fresh account on this plan would have.
-    const monthly = AI_MONTHLY[plan];
-    return { monthlyLeft: monthly, extra: AI_TRIAL_CREDITS, monthlyAllowance: monthly, total: monthly + AI_TRIAL_CREDITS };
+    const { monthly: all, trial } = aiSettings();
+    const monthly = all[plan];
+    return { monthlyLeft: monthly, extra: trial, monthlyAllowance: monthly, total: monthly + trial };
   }
   const { data, error } = await supabase.rpc('ai_credits_get');
   const row = (data as { monthly_left: number; extra: number; monthly_allowance: number }[] | null)?.[0];

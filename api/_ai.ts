@@ -50,12 +50,23 @@ export const reply = (body: unknown, status = 200) =>
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
 
-export const MODEL = 'claude-opus-5-5';
+/** The model when an admin hasn't picked one (Admin → AI). */
+export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 export const AI_PLANS = ['explorer', 'planner'];
-/** Credits needed to start a draft (a draft uses about 2,000). Keep in step with src/lib/ai-trip.ts. */
-export const MIN_CREDITS = 1000;
-/** Claude Opus 5.5 prices in US dollars per million tokens. */
-export const PRICE = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 };
+/** Prices in US dollars per million tokens. Unknown models are charged at the Opus price. */
+const PRICES: Record<string, { input: number; output: number; cacheWrite: number; cacheRead: number }> = {
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
+  'claude-opus-5-5': { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+};
+/** Credits needed to start a draft: half a typical draft (Sonnet ~1,000, Opus ~2,000). Keep in step with src/lib/ai-trip.ts. */
+export const minDraftCredits = (model: string) => (model === 'claude-opus-5-5' ? 1000 : 500);
+
+/** The model an admin picked in Admin → AI (site_content setting 'ai'), else the default. */
+export async function aiModel(me: Me): Promise<string> {
+  const rows = await rest<{ data: { model?: unknown } }[]>(me, 'site_content?select=data&kind=eq.setting&key=eq.ai');
+  const m = rows?.[0]?.data?.model;
+  return typeof m === 'string' && m in PRICES ? m : DEFAULT_MODEL;
+}
 export const MAX_PROMPT = 1000;
 
 
@@ -129,7 +140,12 @@ export async function rest<T>(me: Me, path: string, body?: unknown): Promise<T |
 export type Balance = { monthly_left: number; extra: number; monthly_allowance: number };
 
 /** What the draft cost us, in credits (1/100 of a US cent each), rounded up. */
-export function creditsFor(usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null }) {
+export function creditsFor(
+  usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null },
+  model: string,
+) {
+  // The model that actually answered (a server-side fallback can switch it).
+  const PRICE = PRICES[model] ?? PRICES['claude-opus-5-5'];
   const dollars =
     (usage.input_tokens * PRICE.input +
       usage.output_tokens * PRICE.output +
@@ -227,3 +243,42 @@ export async function linkPlaces(me: Me, draft: { items: DraftItem[] }) {
   );
 }
 
+
+type Pick = { name: string; category: string; subtype: string | null; location: string | null; hearts: number; trips: number; ups: number; downs: number; mine: boolean };
+
+const NOT_PLACES = new Set(
+  'January February March April May June July August September October November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday Christmas Easter Spring Summer Autumn Fall Winter Weekend Week Days Trip Long Family Two Three Four Five Seven Days Plan'.split(' '),
+);
+
+/** Place names in a description ("10 days in Japan, Kyoto and Osaka" -> Japan, Kyoto, Osaka): capitalised words that aren't dates. */
+export function placesIn(text: string): string[] {
+  const words = text.match(/\b[A-Z][a-zA-ZÀ-ſ'-]{3,}(?:\s+[A-Z][a-zA-ZÀ-ſ'-]+)?/g) ?? [];
+  return [...new Set(words.map((w) => w.trim()).filter((w) => !NOT_PLACES.has(w.split(/\s+/)[0])))].slice(0, 8);
+}
+
+/**
+ * What our travellers love in these places (ai-picks.sql): catalog places ranked by saves, trips and votes,
+ * with the traveller's own saves first. Public totals only. A short block for the prompt, or '' when there's
+ * nothing (or the SQL hasn't run). About 30 lines, so it adds only a few credits.
+ */
+export async function communityPicks(me: Me, places: string[], limit = 30): Promise<string> {
+  if (!places.length) return '';
+  const picks = (await rpc<Pick[]>(me, 'ai_city_picks', { p_cities: places.slice(0, 8), p_limit: limit })) ?? [];
+  if (!picks.length) return '';
+  const lines = picks.map((p) =>
+    [
+      `${p.mine ? '★ ' : ''}${p.name}`,
+      `${p.category}/${p.subtype ?? 'other'}`,
+      p.location ?? '',
+      p.hearts ? `${p.hearts} saves` : '',
+      p.trips ? `in ${p.trips} trips` : '',
+      p.ups || p.downs ? `${p.ups}👍 ${p.downs}👎` : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
+  return `<community_picks>
+Places travellers on getmethere.travel love here, best first (★ = this traveller saved it themselves). When one fits the trip, prefer it over a similar place you'd pick yourself, and use its exact name so it links to our page. Include the ★ ones where they fit. Skip any that don't suit the trip; these are suggestions, not requirements.
+${lines.join('\n')}
+</community_picks>`;
+}

@@ -8,6 +8,8 @@ export type AssistantMessage = {
   content: string;
   /** Plans the assistant suggested, in the planner's item shape. */
   suggestions: DraftItem[];
+  /** Fixes to plans already on the trip, applied with one tap. */
+  changes: PlanChange[];
   /** Who asked (user messages only). */
   userId: string | null;
   createdAt: string;
@@ -15,19 +17,31 @@ export type AssistantMessage = {
 
 export const ASSISTANT_MESSAGE_MAX = 1000;
 
+/** A change the assistant suggests to a plan already on the trip (api/trip-assistant.ts). */
+export type PlanChange = {
+  itemId: string;
+  title: string;
+  action: 'move' | 'remove';
+  fromDay: string | null;
+  fromTime: string | null;
+  day: string | null;
+  time: string | null;
+  reason: string;
+};
+
 /** The trip's assistant conversation, oldest first. Empty when the table isn't set up yet or in demo mode. */
 export async function loadAssistant(tripId: string): Promise<AssistantMessage[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase
-    .from('trip_ai_messages')
-    .select('id,role,content,suggestions,user_id,created_at')
-    .eq('trip_id', tripId)
-    .order('created_at', { ascending: false })
-    .limit(60);
+  const read = (cols: string) =>
+    supabase!.from('trip_ai_messages').select(cols).eq('trip_id', tripId).order('created_at', { ascending: false }).limit(60);
+  // The changes column comes with ai-report.sql; read without it until that's run.
+  let { data, error } = await read('id,role,content,suggestions,changes,user_id,created_at');
+  if (error) ({ data, error } = await read('id,role,content,suggestions,user_id,created_at'));
   if (error || !data) return [];
-  return (data as { id: number; role: 'user' | 'assistant'; content: string; suggestions: DraftItem[] | null; user_id: string | null; created_at: string }[])
+  type Row = { id: number; role: 'user' | 'assistant'; content: string; suggestions: DraftItem[] | null; changes?: PlanChange[] | null; user_id: string | null; created_at: string };
+  return (data as unknown as Row[])
     .reverse()
-    .map((m) => ({ id: String(m.id), role: m.role, content: m.content, suggestions: m.suggestions ?? [], userId: m.user_id, createdAt: m.created_at }));
+    .map((m) => ({ id: String(m.id), role: m.role, content: m.content, suggestions: m.suggestions ?? [], changes: m.changes ?? [], userId: m.user_id, createdAt: m.created_at }));
 }
 
 /** Clears the trip's assistant conversation for everyone planning it. */
@@ -58,18 +72,19 @@ export async function askAssistant(tripId: string, message: string, userId: stri
     error?: string;
     upgrade?: boolean;
     question?: { id?: number; createdAt?: string };
-    answer?: { id?: number; createdAt?: string; reply?: string; suggestions?: DraftItem[] };
+    answer?: { id?: number; createdAt?: string; reply?: string; suggestions?: DraftItem[]; changes?: PlanChange[] };
     credits?: { used: number; left: number };
   };
   if (!res.ok || !body.answer?.reply) throw new AiPlanError(body.error ?? 'The assistant hit a problem. Please try again.', !!body.upgrade);
   const now = new Date().toISOString();
   return {
-    question: { id: String(body.question?.id ?? `q-${now}`), role: 'user', content: message, suggestions: [], userId, createdAt: body.question?.createdAt ?? now },
+    question: { id: String(body.question?.id ?? `q-${now}`), role: 'user', content: message, suggestions: [], changes: [], userId, createdAt: body.question?.createdAt ?? now },
     answer: {
       id: String(body.answer.id ?? `a-${now}`),
       role: 'assistant',
       content: body.answer.reply,
       suggestions: body.answer.suggestions ?? [],
+      changes: body.answer.changes ?? [],
       userId: null,
       createdAt: body.answer.createdAt ?? now,
     },

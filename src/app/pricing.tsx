@@ -4,13 +4,22 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { AI_CREDITS_PER_DRAFT, AI_CUSTOM, AI_DRAFT_ESTIMATE, AI_TOPUPS, formatCredits } from '@/lib/ai-trip';
+import { formatCredits } from '@/lib/ai-trip';
+import { draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { PLANS } from '@/lib/plans';
 import { canSwitchPlanInApp, setPlan } from '@/lib/api';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
 export default function PricingScreen() {
   const user = useStore(selectCurrentUser);
+  const ai = useAiSettings();
+  const perDraft = draftCredits(ai);
+  const drafts = (n: number) => Math.floor(n / perDraft);
+  // The AI line on each plan comes from the admin's AI settings.
+  const aiLine = (id: keyof typeof ai.monthly) =>
+    id === 'free'
+      ? `${formatCredits(ai.trial)} AI credits to try the AI planner`
+      : `${formatCredits(ai.monthly[id])} AI credits a month${drafts(ai.monthly[id]) ? ` (about ${drafts(ai.monthly[id])} trip draft${drafts(ai.monthly[id]) === 1 ? '' : 's'})` : ''}`;
   return (
     <Screen>
       <ThemedText type="subtitle">Plans</ThemedText>
@@ -32,7 +41,7 @@ export default function PricingScreen() {
               <ThemedText type="small" themeColor="textSecondary">
                 {p.pricePerYear === 0 ? 'forever' : 'per year'} · {p.audience}
               </ThemedText>
-              {p.features.map((f) => (
+              {[...p.features.filter((f) => !/AI credits/.test(f)), aiLine(p.id)].map((f) => (
                 <ThemedText key={f} type="small">
                   • {f}
                 </ThemedText>
@@ -57,26 +66,26 @@ export default function PricingScreen() {
           ✨ AI credits
         </ThemedText>
         <ThemedText themeColor="textSecondary">
-          The AI trip planner runs on credits. A full trip draft uses about {AI_DRAFT_ESTIMATE}. Paid plans come with
+          The AI trip planner runs on credits. A full trip draft uses about {formatCredits(perDraft)}. Paid plans come with
           some credits every month (they refill on the 1st), and anyone can add a pack. Pack credits never expire.
         </ThemedText>
         <View style={styles.grid}>
-          {AI_TOPUPS.map((t) => (
+          {ai.packs.map((t) => (
             <Card key={t.price} style={styles.card}>
               <ThemedText type="smallBold" style={{ fontSize: 18 }}>
                 {formatCredits(t.credits)} credits
               </ThemedText>
               <ThemedText type="subtitle">${t.price}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                about {Math.floor(t.credits / AI_CREDITS_PER_DRAFT)} trip drafts
+                about {drafts(t.credits)} trip drafts
               </ThemedText>
               <Button label="Coming soon" disabled onPress={() => undefined} />
             </Card>
           ))}
         </View>
         <ThemedText type="small" themeColor="textSecondary">
-          Or choose your own amount on the website: {formatCredits(AI_CUSTOM.creditsPerDollar)} credits for every $1, from $
-          {AI_CUSTOM.minDollars}.
+          Or choose your own amount on the website: {formatCredits(ai.custom.creditsPerDollar)} credits for every $1, from $
+          {ai.custom.minDollars}.
         </ThemedText>
       </View>
     </Screen>

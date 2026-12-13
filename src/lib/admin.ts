@@ -282,3 +282,29 @@ export function accountAge(iso: string): string {
   if (months < 24) return `${months} months`;
   return `${Math.floor(months / 12)} yr ${months % 12} mo`;
 }
+
+/** AI usage for a date range (ai-report.sql). 1 credit = 1/100 cent of Claude cost, so credits_spent / 10,000 = dollars. */
+export type AiReport = {
+  credits_spent: number;
+  drafts: number;
+  questions: number;
+  draft_credits: number;
+  question_credits: number;
+  active_users: number;
+  trial_given: number;
+  admin_given: number;
+  purchased: number;
+  balance_outstanding: number;
+  daily: { day: string; credits: number }[];
+  top_users: { user_id: string; name: string | null; plan: string | null; credits: number; drafts: number; questions: number }[];
+};
+export const loadAiReport = (start: Date, end: Date) => rpc<AiReport>('admin_ai_report', { p_start: start.toISOString(), p_end: end.toISOString() });
+
+export type AiUser = {
+  balance: { monthly_left: number; extra: number; month_allowance: number; month: string } | null;
+  spent_30d: number;
+  spent_all: number;
+  log: { delta: number; reason: string; note: string | null; at: string }[];
+};
+export const loadAiUser = (id: string) => rpc<AiUser>('admin_ai_user', { target: id });
+export const grantAiCredits = (id: string, amount: number, note: string) => rpc<void>('admin_grant_ai_credits', { target: id, amount, note });
