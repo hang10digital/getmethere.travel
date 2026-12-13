@@ -3,6 +3,7 @@
  * the group (hotel-brand-data.ts). Bundled data only, so a visit costs nothing.
  */
 import { airlineHref, airlineInfo } from './airline-guide';
+import { BRAND_LOGOS, GROUP_COLORS, GROUP_LOGOS } from './hotel-brand-logos';
 import { HOTEL_BRANDS, type HotelBrandRow } from './hotel-brand-data';
 import { programById, type Program } from './wallet';
 
@@ -56,3 +57,9 @@ export function programPage(p: Program): { href: string; name: string } | null {
   const b = brandOfProgram(p.id);
   return b ? { href: hotelBrandHref(b.id), name: b.name } : null;
 }
+
+/** The group's logo and colour, for BrandLogo. */
+export const groupLogo = (b: HotelBrand) => ({ uri: GROUP_LOGOS[b.id], color: GROUP_COLORS[b.id] });
+
+/** One of the group's brands' logos (falls back to the group's colour for a monogram). */
+export const brandLogo = (b: HotelBrand, brand: string) => ({ uri: BRAND_LOGOS[brand], color: GROUP_COLORS[b.id] });
