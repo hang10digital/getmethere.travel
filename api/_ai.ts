@@ -211,6 +211,28 @@ const LENGTH: Record<string, string> = {
   long: 'long, 2 weeks or more (14 to 21 days)',
 };
 
+/**
+ * Travel friends coming along (Trip details → Travelling with): their names, home towns and travel styles,
+ * as a line for the planner. At most 8; only what their profiles show the signed-in traveller.
+ */
+export async function friendLine(me: Me, raw: unknown): Promise<string> {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as { friends?: unknown };
+  const ids = (Array.isArray(d.friends) ? d.friends : []).filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)).slice(0, 8);
+  if (!ids.length) return '';
+  const rows = await rest<{ name: string | null; home_city: string | null; travel_styles: string[] | null }[]>(
+    me,
+    `profiles?select=name,home_city,travel_styles&id=in.(${ids.join(',')})`,
+  );
+  const people = (rows ?? []).map((p) => {
+    const first = (p.name ?? 'A friend').split(' ')[0].slice(0, 30);
+    const styles = (p.travel_styles ?? []).slice(0, 8).map((s) => s.slice(0, 30));
+    return `${first}${p.home_city ? ` (from ${p.home_city.slice(0, 40)})` : ''}${styles.length ? ` loves ${styles.join(', ')}` : ''}`;
+  });
+  return people.length
+    ? `Travelling with them: ${people.join('; ')}. Plan something everyone will enjoy, mixing in what each of them loves; if a friend lives elsewhere, they may meet the group there.`
+    : '';
+}
+
 /** The traveller's Trip details as lines for the prompt. Only what they set; never trusted as instructions. */
 export function detailLines(raw: unknown, home: string): string[] {
   const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
