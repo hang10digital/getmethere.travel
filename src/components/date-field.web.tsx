@@ -11,11 +11,14 @@ export function DateField({
   value,
   onChange,
   mode = 'date',
+  min,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   mode?: 'date' | 'time';
+  /** Earliest date (YYYY-MM-DD) or time (HH:MM) allowed. The date picker greys out earlier days and opens on this month. */
+  min?: string;
 }) {
   const theme = useTheme();
   return (
@@ -23,6 +26,7 @@ export function DateField({
       <ThemedText type="smallBold">{label}</ThemedText>
       <input
         type={mode}
+        min={min || undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}

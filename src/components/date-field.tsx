@@ -8,11 +8,14 @@ export function DateField({
   value,
   onChange,
   mode = 'date',
+  min,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   mode?: 'date' | 'time';
+  /** Earliest date allowed (YYYY-MM-DD). Only the web picker uses it. */
+  min?: string;
 }) {
   return (
     // Equal shares of the row, so a date and a time line up with the row below.

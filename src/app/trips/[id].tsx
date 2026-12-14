@@ -9,7 +9,7 @@ import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow, type PlanVotes } from '@/components/item-row';
 import { IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
-import { PlanActions } from '@/components/plan-actions';
+import { PlanManage, PlanMoves } from '@/components/plan-actions';
 import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
@@ -259,6 +259,8 @@ export default function TripScreen() {
   const votesFor = (item: ItineraryItem): PlanVotes | undefined => {
     if (!onTrip || tripVotes.missingTable) return undefined;
     const on = tripVotes.votes.filter((v) => v.itemId === item.id);
+    // Votes are for a group deciding together: on a trip with only you on it they'd mean nothing.
+    if (people.length < 2 && !on.length) return undefined;
     const who = (vote: 1 | -1) =>
       on.filter((v) => v.vote === vote).map((v) => usersById.find((u) => u.id === v.userId)).filter((u): u is User => !!u);
     return { up: who(1), down: who(-1), mine: on.find((v) => v.userId === user?.id)?.vote ?? 0 };
@@ -384,7 +386,7 @@ export default function TripScreen() {
     // Contributors can change or remove the ideas they added themselves, and nothing else.
     if (!editable) {
       if (!contributor || item.day || item.createdBy !== user?.id) return undefined;
-      return <PlanActions title={item.title} onEdit={then(() => setEditingId(item.id))} onDelete={then(() => run(() => deleteItem(trip.id, item.id)))} />;
+      return { manage: <PlanManage title={item.title} onEdit={then(() => setEditingId(item.id))} onDelete={then(() => run(() => deleteItem(trip.id, item.id)))} /> };
     }
     const dayIndex = item.day ? days.indexOf(item.day) : -1;
     const dayList = item.day ? items.filter((i) => i.day === item.day).sort(byTime) : [];
@@ -394,10 +396,11 @@ export default function TripScreen() {
       if (input) applyMove([{ item, input }], 'Moved to', input.day ?? undefined);
     };
     const set = setOf(item, items);
-    return (
-      <PlanActions
+    return {
+      manage: <PlanManage title={item.title} onEdit={then(() => setEditingId(item.id))} onDelete={then(() => run(() => deleteItem(trip.id, item.id)))} />,
+      actions: (
+      <PlanMoves
         title={item.title}
-        onEdit={then(() => setEditingId(item.id))}
         onAddOption={item.day && !item.details.picked ? then(() => openAdd(item.day, item.time ?? undefined, false, item)) : undefined}
         onPickOption={set && !item.details.picked ? then(() => pickOption(item, set, true)) : undefined}
         onUnpickOption={set && item.details.picked ? then(() => pickOption(item, set, false)) : undefined}
@@ -407,9 +410,9 @@ export default function TripScreen() {
         onEarlier={pos > 0 ? then(() => applyMove(moveWithinDay(item, -1, dayList), 'Moved earlier on')) : undefined}
         onLater={pos >= 0 && pos < dayList.length - 1 ? then(() => applyMove(moveWithinDay(item, 1, dayList), 'Moved later on')) : undefined}
         onToIdeas={item.day ? then(() => applyMove([{ item, input: toIdea(item) }], 'Moved to Ideas')) : undefined}
-        onDelete={then(() => run(() => deleteItem(trip.id, item.id)))}
       />
-    );
+      ),
+    };
   };
 
   const renderItem = (item: ItineraryItem, opts: { open?: boolean; badge?: string } = {}) => (
@@ -424,7 +427,7 @@ export default function TripScreen() {
       onComment={onTrip ? () => commentOn(item.id) : undefined}
       votes={votesFor(item)}
       onVote={voteOn(item)}
-      actions={actionsFor(item)}
+      {...actionsFor(item)}
       onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
     />
   );
@@ -855,6 +858,7 @@ export default function TripScreen() {
           <ItemRow
             item={openItem}
             defaultOpen
+            locked
             attachments={filesFor(openItem.id)}
             cost={costFor(openItem.id)}
             comments={commentsOn(openItem.id)}
@@ -868,7 +872,7 @@ export default function TripScreen() {
             }
             votes={votesFor(openItem)}
             onVote={voteOn(openItem)}
-            actions={actionsFor(openItem, closeSheet)}
+            {...actionsFor(openItem, closeSheet)}
             onSchedule={
               schedule && !openItem.day
                 ? () => {

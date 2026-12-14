@@ -80,12 +80,16 @@ export async function suggestPlaces(input: string, sessionToken: string): Promis
  * The town a picked suggestion is in, to fill the item's "Where". Asks for address parts only
  * (Essentials), which also closes the typing session at the lowest price.
  */
-export async function pickedPlace(placeId: string, sessionToken: string): Promise<{ town?: string }> {
+export async function pickedPlace(placeId: string, sessionToken: string): Promise<{ town?: string; address?: string }> {
   type Part = { longText: string; types: string[] };
-  const data = await call<{ addressComponents?: Part[] }>(`places/${encodeURIComponent(placeId)}?sessionToken=${encodeURIComponent(sessionToken)}`, 'id,addressComponents');
+  // formattedAddress is in the same (Essentials) tier as addressComponents, so this is still one call.
+  const data = await call<{ addressComponents?: Part[]; formattedAddress?: string }>(
+    `places/${encodeURIComponent(placeId)}?sessionToken=${encodeURIComponent(sessionToken)}`,
+    'id,addressComponents,formattedAddress',
+  );
   const parts = data?.addressComponents ?? [];
   const of = (type: string) => parts.find((p) => p.types.includes(type))?.longText;
-  return { town: of('locality') ?? of('postal_town') ?? of('administrative_area_level_2') ?? of('administrative_area_level_1') };
+  return { address: data?.formattedAddress, town: of('locality') ?? of('postal_town') ?? of('administrative_area_level_2') ?? of('administrative_area_level_1') };
 }
 
 export type GooglePhoto = { url: string; author?: string; authorLink?: string };
