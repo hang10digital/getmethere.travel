@@ -34,56 +34,67 @@ export const discoverCarsUrl = 'https://www.discovercars.com/';
 /** walk = desks and cars in or beside the terminal; train = airport train to a rental center; shuttle = bus. */
 export type CarAccess = 'walk' | 'train' | 'shuttle';
 
-export type AirportCars = { access: CarAccess; note: string };
+export type AirportCars = {
+  access: CarAccess;
+  note: string;
+  /** Companies with desks at the airport or its rental car center. */
+  companies: string[];
+  /** Companies off the airport that pick you up (or a short note about them). */
+  offsite: string[];
+};
 
-/** code | walk/train/shuttle | one line. */
+/**
+ * code | walk/train/shuttle | one line | companies at the airport's rental center | off-airport companies.
+ * Company lists were checked against the airports' own pages (or a dated guide that quotes them) in
+ * December 2026, for the 15 airports that have them; the rest leave those fields empty.
+ */
 const AIRPORT_CARS = `
-ATL|train|The SkyTrain runs from the domestic terminal to the Rental Car Center, where all the main companies are.
-DFW|shuttle|Blue-and-white buses run from every terminal to the Rental Car Center, about 10 minutes away.
-DEN|shuttle|Each company runs its own shuttle from Level 5 of the terminal to its lot.
-LAX|shuttle|Rental cars are off-airport. Follow the signs on the arrivals level for the rental car pick-up.
-ORD|train|The free ATS train runs to the Multi-Modal Facility, where every company's desk and cars are.
-JFK|train|Take the AirTrain to Federal Circle, where the rental companies pick up.
-MCO|walk|Desks are on the ground level of each terminal and the cars are in the garages next door.
-LAS|shuttle|Buses from both terminals run to the Rent-A-Car Center, about 10 minutes away.
-CLT|walk|Desks and cars are in the hourly parking deck, a short walk from baggage claim.
-MIA|train|The MIA Mover train runs from the terminal to the Rental Car Center.
-SEA|shuttle|Buses run from both ends of the terminal to the rental car facility, about 5 minutes away.
-SFO|train|AirTrain (Blue line) runs from every terminal to the Rental Car Center.
-EWR|train|Take the AirTrain to Station P3 for the rental car companies.
-PHX|shuttle|Buses run from every terminal to the Rental Car Center, about 10 minutes away.
-IAH|shuttle|Buses run from every terminal to the Rental Car Center.
-BOS|shuttle|Blue-and-white buses run from every terminal to the Rental Car Center.
-FLL|walk|The Rental Car Center is next to Terminals 1 to 3; Terminal 4 has a shuttle.
-MSP|walk|From Terminal 1 the rental counters are a walk away in the parking ramps; Terminal 2 has its own.
-DTW|shuttle|Each company runs a shuttle from the terminals to its lot.
-LGA|shuttle|Each company runs a shuttle from the arrivals level to its lot.
-PHL|shuttle|Each company runs a shuttle from the baggage claim areas to its lot.
-SLC|walk|Desks and cars are in the garage across from the terminal.
-BWI|shuttle|Buses run from the lower level to the Rental Car Facility.
-DCA|walk|Desks and cars are in the parking garage next to the terminal.
-IAD|shuttle|Each company runs a shuttle from the lower level to its lot.
-SAN|shuttle|A free shuttle runs from both terminals to the Rental Car Center, about 5 minutes away.
-TPA|train|The SkyConnect train runs from the main terminal to the Rental Car Center.
-AUS|walk|Desks and cars are in the garage next to the terminal.
-BNA|walk|Desks and cars are in the garage next to the terminal.
-HNL|walk|The rental car center is across the road from the terminals.
-PDX|walk|Desks and cars are in the garage across from the terminal.
-MDW|shuttle|Each company runs a shuttle to its lot.
-DAL|walk|Desks and cars are in the garage next to the terminal.
-YYZ|walk|Desks and cars are in the parking garages beside Terminals 1 and 3.
-YVR|walk|Desks and cars are in the parkade across from the terminal.
-YUL|walk|Desks are in the terminal and the cars are in the parking garage next door.
-LHR|shuttle|Desks are in each terminal and buses run to the companies' lots near the airport.
-LGW|walk|Desks are in both terminals and the cars are in nearby car parks.
-CDG|walk|Desks are in the terminals and the cars are in the car parks beside them.
-AMS|walk|Desks are in Schiphol Plaza and the cars are in the car park outside.
-FRA|walk|Desks are in both terminals and the cars are in the car parks beside them.
-MUC|walk|Desks are in the central area between the terminals, with cars in the car park next to it.
-MAD|walk|Desks are in the arrivals halls and the cars are in the car parks beside the terminals.
-BCN|walk|Desks are in both terminals and the cars are in the car parks beside them.
-FCO|walk|Desks and cars are in the multi-storey car park across from the terminals.
-KEF|shuttle|Most companies are a short shuttle ride from the terminal; a few are in the car park.
+ATL|train|Take the SkyTrain from the west end of the domestic terminal to the Rental Car Center, about 5 minutes.|ACE, Alamo, Avis, Budget, Dollar, Enterprise, Fox, Hertz, National, Payless, Sixt, Thrifty|
+DFW|shuttle|Rental Car shuttles leave the lower level of every terminal for the Rental Car Center, about 10 minutes away.|ACE, Alamo, Avis, Budget, Dollar, Enterprise, Fox, Hertz, National, Payless, Sixt, Thrifty|
+DEN|shuttle|Rental car shuttles leave Level 5, Island 4 of the terminal for each company's lot along Peña Boulevard.|Alamo, Avis, Budget, Dollar, Enterprise, Fox, Hertz, National, Payless, Sixt, Thrifty|
+LAX|shuttle|Courtesy buses leave the lower arrivals level (purple "Rental Car Shuttles" signs) for the consolidated rental car center.|Alamo, Avis, Budget, Dollar, Enterprise, Europcar, Fox, Hertz, National, Payless, Sixt, Thrifty, Zipcar|ACE, Airport Van Rentals, Allied, Midway, Priceless
+ORD|train|The free ATS train runs to the Multi-Modal Facility, where the rental desks and cars are.|Alamo, Avis, Budget, Dollar, Enterprise, Fox, Hertz, National, Payless, Sixt, Thrifty|ACE, Routes
+JFK|train|Take the AirTrain (free between terminals) to Federal Circle, where the rental companies are.|Alamo, Avis, Budget, Dollar, Enterprise, Hertz, National, Payless, Sixt, Thrifty|
+MCO|walk|Desks are on Level 1 of Terminals A, B and C, with the cars in the garages next door.|Alamo, Avis, Budget, Dollar, Enterprise, Hertz, National, Payless, Sixt, Thrifty|
+LAS|shuttle|Rental Car Shuttles run to the Rent-A-Car Center: from Terminal 1 outside doors 10 and 11, from Terminal 3 at either end of Level Zero.|Alamo, Avis, Budget, Dollar, Enterprise, Hertz, National, Payless, Sixt, Thrifty|
+CLT|walk|Desks and cars are in the hourly parking deck, a short walk from baggage claim.||
+MIA|train|The MIA Mover runs from the third level of the terminal to the Rental Car Center in about 4 minutes.|ACE, Alamo, Avis, Budget, Carnival, Dollar, Enterprise, Hertz, National, Payless, Royal, Sixt, Thrifty|Fox and 11 more
+SEA|shuttle|Shuttles leave from the north and south ends of the terminal for the rental car facility, about 5 minutes away.|Alamo, Avis, Budget, Dollar, Enterprise, Fox, Hertz, National, Payless, Rent-A-Wreck, Sixt, Thrifty|
+SFO|train|Take AirTrain (Blue line) from any terminal to the Rental Car Center.|Alamo, Avis, Budget, Dollar, Enterprise, Hertz, National, Sixt, Thrifty|
+EWR|train|Take the AirTrain to Station P3 for the rental car companies.||
+PHX|shuttle|The Rental Car Center is just south of the airport; follow the signs to the rental car shuttle.|Alamo, Avis, Budget, Dollar, Enterprise, Fox, Hertz, National, Payless, Sixt, Thrifty|Aombre, City Car and Truck Rentals, Drive, Easirent, NÜ, Routes, Surprice
+IAH|shuttle|Buses run from every terminal to the Rental Car Center.||
+BOS|shuttle|Blue-and-white shuttles leave the lower level of every terminal for the Rental Car Center, about every 5 minutes.|Alamo, Avis, Budget, Dollar, Enterprise, Hertz, National, Payless, Sixt, Thrifty|
+FLL|walk|The Rental Car Center is next to Terminals 1 to 3; Terminal 4 has a shuttle.||
+MSP|walk|From Terminal 1 the rental counters are a walk away in the parking ramps; Terminal 2 has its own.||
+DTW|shuttle|Each company runs a shuttle from the terminals to its lot.||
+LGA|shuttle|Each company runs a shuttle from the arrivals level to its lot.||
+PHL|shuttle|Each company runs a shuttle from the baggage claim areas to its lot.||
+SLC|walk|Desks and cars are in the garage across from the terminal.||
+BWI|shuttle|Buses run from the lower level to the Rental Car Facility.||
+DCA|walk|Desks and cars are in the parking garage next to the terminal.||
+IAD|shuttle|Each company runs a shuttle from the lower level to its lot.||
+SAN|shuttle|A free shuttle runs around the clock from both terminals to the Rental Car Center, about 5 minutes away.|Alamo, Avis, Budget, Dollar, Enterprise, Fox, Hertz, National, Payless, Sixt, Thrifty, Zipcar|U-Save
+TPA|train|The SkyConnect train runs from the main terminal to the Rental Car Center.||
+AUS|walk|Desks and cars are in the garage next to the terminal.||
+BNA|walk|Desks and cars are in the garage next to the terminal.||
+HNL|walk|From Terminal 2 (baggage claims 19 to 31) walk across to the rental car center; from Terminal 1, Terminal 3 and international arrivals take the shuttle.|Alamo, Avis, Budget, Dollar, Enterprise, Hertz, National, Payless, Sixt, Thrifty|
+PDX|walk|Desks and cars are in the garage across from the terminal.||
+MDW|shuttle|Each company runs a shuttle to its lot.||
+DAL|walk|Desks and cars are in the garage next to the terminal.||
+YYZ|walk|Desks and cars are in the parking garages beside Terminals 1 and 3.||
+YVR|walk|Desks and cars are in the parkade across from the terminal.||
+YUL|walk|Desks are in the terminal and the cars are in the parking garage next door.||
+LHR|shuttle|Desks are in each terminal and buses run to the companies' lots near the airport.||
+LGW|walk|Desks are in both terminals and the cars are in nearby car parks.||
+CDG|walk|Desks are in the terminals and the cars are in the car parks beside them.||
+AMS|walk|Desks are in Schiphol Plaza and the cars are in the car park outside.||
+FRA|walk|Desks are in both terminals and the cars are in the car parks beside them.||
+MUC|walk|Desks are in the central area between the terminals, with cars in the car park next to it.||
+MAD|walk|Desks are in the arrivals halls and the cars are in the car parks beside the terminals.||
+BCN|walk|Desks are in both terminals and the cars are in the car parks beside them.||
+FCO|walk|Desks and cars are in the multi-storey car park across from the terminals.||
+KEF|shuttle|Most companies are a short shuttle ride from the terminal; a few are in the car park.||
 `;
 
 let airportCars: Map<string, AirportCars> | null = null;
@@ -93,8 +104,9 @@ export function carsAtAirport(code: string | undefined): AirportCars | undefined
   if (!airportCars) {
     airportCars = new Map();
     for (const line of AIRPORT_CARS.split('\n')) {
-      const [c, access, note] = line.split('|').map((s) => s.trim());
-      if (c && note) airportCars.set(c, { access: access as CarAccess, note });
+      const [c, access, note, companies = '', offsite = ''] = line.split('|').map((s) => s.trim());
+      const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
+      if (c && note) airportCars.set(c, { access: access as CarAccess, note, companies: list(companies), offsite: list(offsite) });
     }
   }
   return code ? airportCars.get(code.toUpperCase()) : undefined;
