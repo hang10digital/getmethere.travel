@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Button, Card, Chip, Screen } from '@/components/ui';
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { formatCredits } from '@/lib/ai-trip';
 import { draftCredits, useAiSettings } from '@/lib/ai-settings';
-import { PLANS } from '@/lib/plans';
+import { COMPARE, PLANS, type CompareValue } from '@/lib/plans';
+import type { PlanId } from '@/lib/types';
 import { canSwitchPlanInApp, setPlan } from '@/lib/api';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
@@ -24,7 +27,8 @@ export default function PricingScreen() {
     <Screen>
       <ThemedText type="subtitle">Plans</ThemedText>
       <ThemedText themeColor="textSecondary">
-        Start free with up to 50 trips. Paid plans are billed yearly.{' '}
+        Planning, sharing, search and points tools are free. Paid plans add more trips, monthly AI credits and booking
+        emails that file themselves. Billed yearly.{' '}
         {canSwitchPlanInApp
           ? 'Payments are not connected yet, so choosing a plan here just switches it in the demo.'
           : 'Paid plans open soon.'}
@@ -33,23 +37,25 @@ export default function PricingScreen() {
         {PLANS.map((p) => {
           const current = user?.plan === p.id;
           return (
-            <Card key={p.id} style={styles.card}>
+            <Card key={p.id} style={[styles.card, current && { borderWidth: 2, borderColor: Accent }]}>
               <ThemedText type="smallBold" style={{ fontSize: 18 }}>
                 {p.name}
               </ThemedText>
-              <ThemedText type="subtitle">{p.pricePerYear === 0 ? 'Free' : `$${p.pricePerYear}`}</ThemedText>
+              <ThemedText type="subtitle">{p.pricePerYear === 0 ? '$0' : `$${p.pricePerYear}`}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 {p.pricePerYear === 0 ? 'forever' : 'per year'} · {p.audience}
               </ThemedText>
-              {[...p.features.filter((f) => !/AI credits/.test(f)), aiLine(p.id)].map((f) => (
-                <ThemedText key={f} type="small">
-                  • {f}
-                </ThemedText>
-              ))}
+              <View style={{ gap: Spacing.one, flexGrow: 1 }}>
+                {[...p.features.filter((f) => !f.startsWith('Soon:')), aiLine(p.id), ...p.features.filter((f) => f.startsWith('Soon:'))].map((f) => (
+                  <ThemedText key={f} type="small" themeColor={f.startsWith('Soon:') ? 'textSecondary' : undefined}>
+                    • {f}
+                  </ThemedText>
+                ))}
+              </View>
               <Button
-                label={current ? 'Current plan' : canSwitchPlanInApp ? 'Choose' : 'Coming soon'}
+                label={current ? 'Current plan' : !user && p.id === 'free' ? 'Start free' : canSwitchPlanInApp ? 'Choose' : 'Coming soon'}
                 variant={current ? 'secondary' : 'primary'}
-                disabled={current || (!!user && !canSwitchPlanInApp)}
+                disabled={current || (!!user && !canSwitchPlanInApp) || (!user && p.id !== 'free' && !canSwitchPlanInApp)}
                 onPress={() => {
                   if (!user) return router.push('/sign-in');
                   setPlan(p.id);
@@ -60,6 +66,8 @@ export default function PricingScreen() {
           );
         })}
       </View>
+
+      <CompareTable aiCell={(id) => (id === 'free' ? `${formatCredits(ai.trial)} to try` : `${formatCredits(ai.monthly[id])} a month`)} />
 
       <View style={{ gap: Spacing.two, marginTop: Spacing.four }}>
         <ThemedText type="subtitle" style={{ fontSize: 24 }}>
@@ -93,7 +101,77 @@ export default function PricingScreen() {
   );
 }
 
+/**
+ * Every feature by plan. Wide screens show all four plans; on a phone it's Free beside one paid plan,
+ * picked with chips, so the columns stay readable.
+ */
+function CompareTable({ aiCell }: { aiCell: (id: PlanId) => string }) {
+  const theme = useTheme();
+  const narrow = useWindowDimensions().width < 720;
+  const [paidPick, setPaidPick] = useState<PlanId>('traveller');
+  const shown = narrow ? PLANS.filter((p) => p.id === 'free' || p.id === paidPick) : PLANS;
+  const cell = (v: CompareValue, label: string, id: PlanId) => {
+    if (label === 'AI credits') return <ThemedText type="small">{aiCell(id)}</ThemedText>;
+    if (v === true) return <ThemedText type="smallBold" style={{ color: Accent }} accessibilityLabel="Included">✓</ThemedText>;
+    if (v === false) return <ThemedText type="small" themeColor="textSecondary" accessibilityLabel="Not included">–</ThemedText>;
+    return <ThemedText type="small" themeColor={v === 'Soon' ? 'textSecondary' : undefined}>{v}</ThemedText>;
+  };
+  return (
+    <View style={{ gap: Spacing.three, marginTop: Spacing.four }}>
+      <ThemedText type="subtitle" style={{ fontSize: 24 }}>
+        Compare plans
+      </ThemedText>
+      {narrow && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
+          {PLANS.filter((p) => p.id !== 'free').map((p) => (
+            <Chip key={p.id} label={`Free vs ${p.name}`} selected={paidPick === p.id} onPress={() => setPaidPick(p.id)} />
+          ))}
+        </View>
+      )}
+      <View style={[styles.row, styles.headRow, { borderColor: theme.backgroundSelected }]}>
+        <View style={styles.label} />
+        {shown.map((p) => (
+          <View key={p.id} style={styles.col}>
+            <ThemedText type="smallBold">{p.name}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {p.pricePerYear === 0 ? '$0' : `$${p.pricePerYear}/yr`}
+            </ThemedText>
+          </View>
+        ))}
+      </View>
+      {COMPARE.map((section) => (
+        <View key={section.title}>
+          <ThemedText type="smallBold" style={{ paddingVertical: Spacing.two }}>
+            {section.title}
+          </ThemedText>
+          {section.rows.map((row) => (
+            <View key={row.label} style={[styles.row, { borderColor: theme.backgroundElement }]}>
+              <View style={styles.label}>
+                <ThemedText type="small">{row.label}</ThemedText>
+                {row.hint ? (
+                  <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
+                    {row.hint}
+                  </ThemedText>
+                ) : null}
+              </View>
+              {shown.map((p) => (
+                <View key={p.id} style={styles.col}>
+                  {cell(row.values[p.id], row.label, p.id)}
+                </View>
+              ))}
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
+  headRow: { borderBottomWidth: 2 },
+  label: { flex: 2.4, gap: 2 },
+  col: { flex: 1, alignItems: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  card: { flexGrow: 1, flexBasis: 170 },
+  card: { flexGrow: 1, flexBasis: 200, gap: Spacing.two },
 });
