@@ -19,17 +19,17 @@ export const PLANS: Plan[] = [
     id: 'free',
     name: 'Free',
     pricePerYear: 0,
-    tripLimit: 50,
+    tripLimit: 10,
     audience: 'Everything to plan a trip',
-    features: ['Up to 50 trips', 'Itinerary, ideas, budget, tickets and PDF', 'Plan with friends', 'Flight and hotel search, points tools', 'Travel map and badges'],
+    features: ['Up to 10 trips', 'Itinerary, ideas, budget, tickets and PDF', 'Plan with friends', 'Flight and hotel search, points tools', 'Travel map and badges'],
   },
   {
     id: 'traveller',
     name: 'Traveller',
     pricePerYear: 19,
-    tripLimit: 250,
+    tripLimit: 100,
     audience: 'Regular travellers',
-    features: ['Everything in Free', 'Up to 250 trips', 'Forward booking emails into your trips'],
+    features: ['Everything in Free', 'Up to 100 trips', 'Forward booking emails into your trips'],
   },
   {
     id: 'explorer',
@@ -37,7 +37,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 250,
     audience: 'Frequent travellers',
-    features: ['Everything in Traveller', 'Soon: offline trips and live flight status'],
+    features: ['Everything in Traveller', 'Up to 250 trips', 'Soon: offline trips and live flight status'],
   },
   {
     id: 'planner',
@@ -65,7 +65,7 @@ export const COMPARE: CompareSection[] = [
   {
     title: 'Plan your trips',
     rows: [
-      { label: 'Trips you own', hint: 'Trips you were invited to never count.', values: { free: '50', traveller: '250', explorer: '250', planner: '1,000' } },
+      { label: 'Trips you own', hint: 'Trips you were invited to never count.', values: { free: '10', traveller: '100', explorer: '250', planner: '1,000' } },
       { label: 'Itinerary: day by day, calendar and Today view', values: all() },
       { label: 'Flights, stays and transport with times, codes and layovers', values: all() },
       { label: 'Ideas with filters, then move them onto a day in one tap', values: all() },

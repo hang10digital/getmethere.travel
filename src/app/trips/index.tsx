@@ -166,7 +166,7 @@ export default function MyTravelScreen() {
             disabled={!canCreate && plan.id !== 'free'} />
         </Row>
       </Row>
-      {plan.tripLimit !== null && owned >= plan.tripLimit - 5 && (
+      {plan.tripLimit !== null && owned >= plan.tripLimit - Math.min(5, Math.ceil(plan.tripLimit * 0.2)) && (
         <ThemedText type="small" themeColor="textSecondary">
           {owned} of {plan.tripLimit} trips used.{' '}
           {!canCreate && (plan.id === 'free' ? 'Upgrade for more room.' : 'Delete an old trip to add another, or get in touch if you need more.')}
