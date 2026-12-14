@@ -88,6 +88,7 @@ function Editor({ user }: { user: User }) {
   const [styles_, setStyles] = useState<string[]>(user.travelStyles ?? []);
   const [dreams, setDreams] = useState<string[]>(user.dreamDestinations ?? []);
   const [visited, setVisited] = useState<string[]>(user.countriesVisited ?? []);
+  const [hiddenCountries, setHiddenCountries] = useState<string[]>(user.countriesHidden ?? []);
   const [countryQuery, setCountryQuery] = useState('');
   const [uploading, setUploading] = useState<'avatar' | 'cover' | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
@@ -95,8 +96,12 @@ function Editor({ user }: { user: User }) {
   const [error, setError] = useState<string | null>(null);
   const onUsernameStatus = useCallback((s: UsernameStatus) => setUsernameStatus(s), []);
 
-  const fromTrips = countriesFromTrips(myTrips, myItems).filter((c) => !visited.includes(c));
-  const matches = searchCountries(countryQuery).filter((c) => !visited.includes(c.code));
+  // Countries from trips that have ended count on their own; ones added by hand are kept in visited.
+  const detected = countriesFromTrips(myTrips, myItems);
+  const fromTrips = detected.filter((c) => !hiddenCountries.includes(c));
+  const byHand = visited.filter((c) => !fromTrips.includes(c));
+  const hiddenShown = detected.filter((c) => hiddenCountries.includes(c));
+  const matches = searchCountries(countryQuery).filter((c) => !visited.includes(c.code) && !fromTrips.includes(c.code));
   const city = homeCityPlace(homeCity);
   const cityAirports = cityAirportCodes(city).filter((c) => airportByCode(c));
   const tripCovers = useMemo(() => [...new Set(myTrips.map((t) => t.coverUrl).filter((u): u is string => !!u))].slice(0, 8), [myTrips]);
@@ -120,6 +125,7 @@ function Editor({ user }: { user: User }) {
   };
   const addCountry = (code: string) => {
     setVisited((cur) => (cur.includes(code) ? cur : [...cur, code]));
+    setHiddenCountries((cur) => cur.filter((c) => c !== code));
     setCountryQuery('');
   };
   const pickCity = (text: string, place?: ReturnType<typeof homeCityPlace>) => {
@@ -173,7 +179,8 @@ function Editor({ user }: { user: User }) {
         profileCoverUrl: coverUrl,
         travelStyles: styles_,
         dreamDestinations: dreams,
-        countriesVisited: visited,
+        countriesVisited: visited.filter((c) => !hiddenCountries.includes(c)),
+        countriesHidden: hiddenCountries,
       });
       router.replace('/account');
     } catch (e) {
@@ -345,23 +352,50 @@ function Editor({ user }: { user: User }) {
       </Section>
 
       <Section title="Countries you’ve been to">
+        <ThemedText type="small" themeColor="textSecondary">
+          Countries from trips that have ended fill in on their own. Add any others by hand. If one from a trip isn’t
+          right, tap it to hide it: it won’t count on your map, numbers or badges.
+        </ThemedText>
         {fromTrips.length > 0 && (
           <>
-            <ThemedText type="small" themeColor="textSecondary">
-              From your trips:
+            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.countryHead}>
+              From your trips
             </ThemedText>
             <View style={styles.wrap}>
               {fromTrips.map((code) => (
-                <Chip key={code} label={`+ ${flag(code)} ${countryByCode(code)?.name ?? code}`} onPress={() => addCountry(code)} />
+                <Chip
+                  key={code}
+                  label={`${flag(code)} ${countryByCode(code)?.name ?? code}  ×`}
+                  selected
+                  onPress={() => {
+                    setHiddenCountries((cur) => [...cur, code]);
+                    setVisited((cur) => cur.filter((x) => x !== code));
+                  }}
+                />
               ))}
             </View>
           </>
         )}
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.countryHead}>
+          Added by you
+        </ThemedText>
+        {byHand.length ? (
+          <View style={styles.wrap}>
+            {byHand.map((code) => (
+              <Chip
+                key={code}
+                label={`${flag(code)} ${countryByCode(code)?.name ?? code}  ×`}
+                selected
+                onPress={() => setVisited(visited.filter((x) => x !== code))}
+              />
+            ))}
+          </View>
+        ) : null}
         <TextInput
           value={countryQuery}
           onChangeText={setCountryQuery}
           onSubmitEditing={() => matches[0] && addCountry(matches[0].code)}
-          placeholder="Search countries"
+          placeholder="Search countries to add"
           placeholderTextColor={theme.textSecondary}
           style={inputStyle}
         />
@@ -372,18 +406,22 @@ function Editor({ user }: { user: User }) {
             ))}
           </View>
         )}
-        {visited.length ? (
-          <View style={styles.wrap}>
-            {visited.map((code) => (
-              <Chip
-                key={code}
-                label={`${flag(code)} ${countryByCode(code)?.name ?? code}  ×`}
-                selected
-                onPress={() => setVisited(visited.filter((x) => x !== code))}
-              />
-            ))}
-          </View>
-        ) : null}
+        {hiddenShown.length > 0 && (
+          <>
+            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.countryHead}>
+              Hidden (not counted)
+            </ThemedText>
+            <View style={styles.wrap}>
+              {hiddenShown.map((code) => (
+                <Chip
+                  key={code}
+                  label={`↺ ${flag(code)} ${countryByCode(code)?.name ?? code}`}
+                  onPress={() => setHiddenCountries((cur) => cur.filter((x) => x !== code))}
+                />
+              ))}
+            </View>
+          </>
+        )}
       </Section>
 
       <ErrorText message={error} />
@@ -538,6 +576,7 @@ function ProfilePreview({ user }: { user: PreviewUser }) {
 }
 
 const styles = StyleSheet.create({
+  countryHead: { textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11, marginTop: Spacing.one },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: Spacing.two },
   columns: { flexDirection: 'row', gap: Spacing.six, alignItems: 'flex-start' },
   form: { flex: 1, gap: Spacing.four, minWidth: 0 },

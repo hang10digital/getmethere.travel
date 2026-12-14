@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -40,6 +40,25 @@ const GLYPHS: Record<BadgeIcon, string> = {
   building: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
   pin: '<path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
   star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+  train: '<path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"/><path d="m9 15-1-1"/><path d="m15 15 1-1"/><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"/><path d="m8 19-2 3"/><path d="m16 19 2 3"/>',
+  ship: '<path d="M12 10.189V14"/><path d="M12 2v3"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-8.188-3.639a2 2 0 0 0-1.624 0L3 14a11.6 11.6 0 0 0 2.81 7.76"/><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1s1.2 1 2.5 1c2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
+  bus: '<path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>',
+  car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
+  footprints: '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/>',
+  tent: '<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>',
+  bed: '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  island: '<path d="M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4"/><path d="M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3"/><path d="M5.89 9.71c-2.15 2.15-2.3 5.47-.35 7.43l4.24-4.25.7-.7.71-.71 2.12-2.12c-1.95-1.96-5.27-1.8-7.42.35"/><path d="M11 15.5c.5 2.5-.17 4.5-1 6.5h4c2-5.5-.5-12-1-14"/>',
+  arrowUp: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  arrowDown: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  museum: '<path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M12 2 20 7H4z"/>',
+  utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+  waves: '<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
   mountain: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
 };
 
@@ -82,7 +101,7 @@ export function BadgeMedal({ icon, metal, size = 56 }: { icon: BadgeIcon; metal:
 /** "Mar 2025", for when a badge was earned. */
 export function earnedLabel(b: Badge): string {
   if (!b.earned) return '';
-  if (!b.earnedOn) return 'From your countries';
+  if (!b.earnedOn) return b.group === 'community' ? 'Earned' : 'From your countries';
   const d = new Date(`${b.earnedOn}T00:00:00Z`);
   return `Earned ${d.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}`;
 }
@@ -203,19 +222,60 @@ export function TrackCard({ track }: { track: BadgeTrack }) {
  * The profile's badges: how many earned, the best of each track, and on your own profile the ones you're
  * closest to. "See all" opens the full page.
  */
-export function ProfileBadges({ report, href, own, almost, limit = 8 }: { report: BadgeReport; href: string; own?: boolean; almost: BadgeTrack[]; limit?: number }) {
+export function ProfileBadges({ report, href, own, almost }: { report: BadgeReport; href: string; own?: boolean; almost: BadgeTrack[] }) {
+  const theme = useTheme();
   const best = showcase(report);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const [width, setWidth] = useState(0);
+  const [x, setX] = useState(0);
+  const step = CHIP + Spacing.two;
+  const total = best.length * step - Spacing.two;
+  const overflows = width > 0 && total > width + 4;
+  const page = (dir: 1 | -1) =>
+    scroller.current?.scrollTo({ x: Math.max(0, x + dir * Math.max(step, Math.floor(width / step) * step)), animated: true });
   return (
     <View style={styles.profile}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {report.earned.length.toLocaleString('en-US')} of {report.total.toLocaleString('en-US')} badges earned
-      </ThemedText>
+      <View style={styles.rowHead}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {report.earned.length.toLocaleString('en-US')} of {report.total.toLocaleString('en-US')} badges earned
+        </ThemedText>
+        {overflows ? (
+          <View style={styles.arrows}>
+            {([-1, 1] as const).map((dir) => {
+              const on = dir < 0 ? x > 4 : x + width < total - 4;
+              return (
+                <Pressable
+                  key={dir}
+                  onPress={() => page(dir)}
+                  disabled={!on}
+                  accessibilityRole="button"
+                  accessibilityLabel={dir < 0 ? 'Previous badges' : 'More badges'}
+                  style={[styles.arrow, { borderColor: theme.backgroundSelected, opacity: on ? 1 : 0.35 }]}>
+                  <ThemedText style={{ fontSize: 18, lineHeight: 20 }}>{dir < 0 ? '‹' : '›'}</ThemedText>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+      </View>
       {best.length ? (
-        <Grid minWidth={104} max={8} min={3} gap={Spacing.two} rowGap={Spacing.three}>
-          {best.slice(0, limit).map((b) => (
-            <BadgeChip key={b.key} badge={b} />
+        // Every track's best level in one sideways row: swipe on phones, ‹ › on a computer.
+        <ScrollView
+          ref={scroller}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}
+          scrollEventThrottle={32}
+          snapToInterval={step}
+          decelerationRate="fast"
+          contentContainerStyle={styles.badgeRow}>
+          {best.map((b) => (
+            <View key={b.key} style={{ width: CHIP }}>
+              <BadgeChip badge={b} />
+            </View>
           ))}
-        </Grid>
+        </ScrollView>
       ) : null}
       {own && almost.length ? (
         <View style={styles.almost}>
@@ -251,7 +311,14 @@ export function ProfileBadges({ report, href, own, almost, limit = 8 }: { report
   );
 }
 
+/** Width of one badge in the profile's row. */
+const CHIP = 112;
+
 const styles = StyleSheet.create({
+  rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.three },
+  arrows: { flexDirection: 'row', gap: Spacing.two },
+  arrow: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  badgeRow: { gap: Spacing.two, paddingBottom: Spacing.one },
   chip: { alignItems: 'center', gap: 2 },
   chipName: { textAlign: 'center', fontSize: 13, lineHeight: 17, marginTop: Spacing.one },
   chipSub: { textAlign: 'center', fontSize: 11, lineHeight: 14 },

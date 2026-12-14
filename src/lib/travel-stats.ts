@@ -184,11 +184,13 @@ export function travelSummary(user: User, trips: Trip[], items: ItineraryItem[],
 
   // Countries: the ones they ticked on their profile, plus the ones their ended trips went to.
   const codes = new Set((user.countriesVisited ?? []).filter((c) => countryByCode(c)).map((c) => c.toUpperCase()));
+  // Countries found on trips that the traveller marked as wrong (a layover, a bad guess) don't count.
+  const hidden = new Set((user.countriesHidden ?? []).map((c) => c.toUpperCase()));
   const tripCountries = new Map<string, Trip[]>();
   for (const t of past) {
     for (const name of tripFacts(t, itemsOf(t)).countries) {
       const c = countryByName(name);
-      if (!c) continue;
+      if (!c || hidden.has(c.code)) continue;
       codes.add(c.code);
       tripCountries.set(c.code, [...(tripCountries.get(c.code) ?? []), t]);
     }
@@ -269,7 +271,7 @@ export function travelSummary(user: User, trips: Trip[], items: ItineraryItem[],
     cities: citiesFromTrips(past, pastItems, on).length,
     places: placeKeys.size,
     facts,
-    pins: cityPins(past, itemsOf),
+    pins: cityPins(past, itemsOf).filter((p) => !hidden.has(p.country.toUpperCase())),
     countryTrips: Object.fromEntries([...tripCountries].map(([c, ts]) => [c, ts.map((t) => ({ id: t.id, title: t.title }))])),
   };
 }

@@ -16,6 +16,8 @@ export type User = {
   dreamDestinations?: string[];
   /** ISO country codes, e.g. ["JP", "PT"]. */
   countriesVisited?: string[];
+  /** Countries found on past trips that the traveller says are wrong: they don't count anywhere. */
+  countriesHidden?: string[];
   /** Short handle for the share link getmethere.travel/u/<username> (public-profiles.sql). */
   username?: string;
   /** Who can see the profile page. Undefined until public-profiles.sql has run. */
@@ -50,6 +52,7 @@ export type ProfilePatch = Partial<
     | 'travelStyles'
     | 'dreamDestinations'
     | 'countriesVisited'
+    | 'countriesHidden'
     | 'username'
     | 'profileVisibility'
     | 'showUpcomingTrips'
