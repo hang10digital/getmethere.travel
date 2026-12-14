@@ -15,7 +15,7 @@ import { useLoad } from '@/hooks/use-load';
 import { daysBetween, formatRange } from '@/lib/dates';
 import { itemTime, tripPlaces } from '@/lib/item-types';
 import { usePageTitle } from '@/lib/nav-trail';
-import { addClientFeedback, type ClientFeedback, type ClientTrip, loadClientTrip, websiteHref, websiteLabel } from '@/lib/pro';
+import { addClientFeedback, type ClientFeedback, type ClientTrip, formatPhone, loadClientTrip, phoneHref, websiteHref, websiteLabel } from '@/lib/pro';
 import type { ItineraryItem } from '@/lib/types';
 
 /**
@@ -244,7 +244,7 @@ function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f
           {planner.contactEmail ? (
             <ContactLink label={planner.contactEmail} onPress={() => Linking.openURL(`mailto:${planner.contactEmail}?subject=${encodeURIComponent(trip.title)}`)} />
           ) : null}
-          {planner.phone ? <ContactLink label={planner.phone} onPress={() => Linking.openURL(`tel:${planner.phone!.replace(/[^\d+]/g, '')}`)} /> : null}
+          {planner.phone ? <ContactLink label={formatPhone(planner.phone) ?? planner.phone} onPress={() => Linking.openURL(phoneHref(planner.phone) ?? `tel:${planner.phone}`)} /> : null}
           {planner.website ? <ContactLink label={websiteLabel(planner.website)!} onPress={() => Linking.openURL(websiteHref(planner.website)!)} /> : null}
         </View>
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>

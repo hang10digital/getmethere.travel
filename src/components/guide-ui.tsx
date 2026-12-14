@@ -15,7 +15,7 @@ import { contentEdits, resetContent, saveContent, useContentVersion } from '@/li
 import { cityStays } from '@/lib/stays';
 
 import { EditSheet, useAdmin } from './admin-edit';
-import { FeaturedSpot } from './business-ui';
+import { useFeatured, withFeatured } from './featured';
 import { daysHref, eatHref, staysHref, thingsHref } from './city-ui';
 import { HeartButton } from './heart-button';
 import { LineIcon, type LineIconName } from './line-icon';
@@ -113,6 +113,10 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
   const wide = useWindowDimensions().width >= 1000;
   const cityGuide = !ownArea;
   const shown = new Set<string>();
+  // City guides give the 3rd card of their stay, eat and see rows to a featured business (see featured.tsx).
+  const featuredStay = useFeatured(cityGuide ? city.key : undefined, 'stay');
+  const featuredEat = useFeatured(cityGuide ? city.key : undefined, 'eat');
+  const featuredDo = useFeatured(cityGuide ? city.key : undefined, 'do');
   const updated = updatedLabel(guide.updated);
   const facts = glanceFacts(glance, cityGuide ? city : undefined);
   const contents = sections.filter((s) => s.heading);
@@ -130,14 +134,13 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
     const pool = kind === 'stay' ? stays : kind === 'eat' ? eats : [];
     const fill = named.length < 4 ? pool.filter((p) => !shown.has(p.key) && !named.some((n) => n.key === p.key)).slice(0, 4 - named.length) : [];
     const cards = evenOut([...named, ...fill].slice(0, MAX_CARDS));
-    cards.forEach((p) => shown.add(p.key));
-    const caption = fill.length
-      ? kind === 'stay'
-        ? 'Hotels travellers stayed at'
-        : named.length
-          ? 'Named above, and where travellers went back to'
-          : 'Where travellers went back to'
-      : '';
+    const featuredHere = !cityGuide ? [] : kind === 'stay' ? featuredStay : kind === 'eat' ? featuredEat : kind === 'do' ? featuredDo : [];
+    const slotted = withFeatured(cards, featuredHere.filter((f) => !shown.has(f.key.slice(f.key.indexOf('/') + 1))), {
+      all: kind === 'stay' ? stays : kind === 'eat' ? eats : sees,
+      keepLength: true,
+    });
+    slotted.forEach(({ place }) => shown.add(place.key));
+    const caption = fill.length ? (kind === 'stay' ? 'Hotels travellers stayed at' : named.length ? 'Named above, and where travellers went back to' : 'Where travellers went back to') : '';
     const more =
       !cityGuide || !kind
         ? null
@@ -200,14 +203,11 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
               </ThemedText>
             ) : null}
             <CardGrid wide={2}>
-              {cards.map((p) => (
-                <PlaceCard key={p.key} place={p} />
+              {slotted.map(({ place: p, featured }) => (
+                <PlaceCard key={p.key} place={p} featured={featured} />
               ))}
             </CardGrid>
           </View>
-        ) : null}
-        {cityGuide && (kind === 'stay' || kind === 'eat' || kind === 'do') ? (
-          <FeaturedSpot city={city.key} section={kind} exclude={cards.map((p) => `${p.cityKey}/${p.key}`)} />
         ) : null}
         {more ? (
           <Link href={more.href as Href}>

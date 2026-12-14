@@ -5,7 +5,7 @@ import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-
 import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { placeHeart, placeHref } from '@/components/place-card';
 import { StaysMap, type MapPin } from '@/components/stays-map';
-import { FeaturedSpot } from '@/components/business-ui';
+import { useFeatured, withFeatured } from '@/components/featured';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -65,6 +65,7 @@ export default function StaysScreen() {
   const [tab, setTab] = useState<'ours' | 'live'>('ours');
   const stats = useStatsFor(stays);
   const where = usePlaceCoords(useMemo(() => stays.map((p) => ({ key: p.key, name: p.title, town: p.location })), [stays]));
+  const featuredStay = useFeatured(city?.key, 'stay');
 
   if (!city) {
     return (
@@ -135,8 +136,8 @@ export default function StaysScreen() {
       </View>
     ) : (
       <Grid minWidth={230} max={wide ? 2 : 3} rowGap={Spacing.four}>
-        {results.map((p) => {
-          const f = facts.get(p.key)!;
+        {withFeatured(results, featuredStay, { all: stays, only: filtered ? results : undefined }).map(({ place: p, featured }) => {
+          const f = facts.get(p.key) ?? { price: priceLevel(p), brand: brandOf(p.title), style: stayStyle(p), area: undefined, hearts: 0 };
           const kicker = [p.pick ? 'Our pick' : null, f.style !== 'Other' ? f.style : null, f.price ? priceLabel(f.price) : null].filter(Boolean).join(' · ');
           const meta = [
             f.area,
@@ -150,6 +151,7 @@ export default function StaysScreen() {
             <ThingCard
               key={p.key}
               place={p}
+              featured={featured}
               kicker={kicker || undefined}
               meta={meta}
               highlight={hover === p.key}
@@ -160,7 +162,6 @@ export default function StaysScreen() {
         })}
       </Grid>
     );
-  const featured = <FeaturedSpot city={city.key} section="stay" />;
 
   return (
     <Screen>
@@ -246,7 +247,6 @@ export default function StaysScreen() {
       ) : (
         list
       )}
-      {featured}
         </>
       )}
     </Screen>

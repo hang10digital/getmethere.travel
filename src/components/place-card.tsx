@@ -20,6 +20,7 @@ import type { CitySummary } from '@/lib/explore-index';
 import { useThingStats } from './heart-button';
 import { cityHeartKey, voteBadge } from '@/lib/hearts';
 import { CardStats, type CardNumbers } from './card-stats';
+import { FeaturedBadge, useFeaturedView } from './featured';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 
@@ -184,14 +185,16 @@ export const THING_PHOTO = 180;
  * A thing to do: photo with its name over it, and its hearts and trips underneath. Places that
  * sell tickets get a quiet tickets link beside the numbers (a partner link, so it earns a commission).
  */
-export function PlaceCard({ place, showCity }: { place: Place; showCity?: string }) {
+export function PlaceCard({ place, showCity, featured }: { place: Place; showCity?: string; featured?: boolean }) {
   const numbers = usePlaceNumbers(place);
   const tickets = cardTickets(place);
+  const onFeaturedTap = useFeaturedView(place, featured);
   return (
     <View style={styles.card}>
-      <Link href={placeLink(place)} asChild>
+      <Link href={placeLink(place)} asChild onPress={onFeaturedTap}>
         <Pressable>
           <PlacePhoto place={place} id={place.key} height={THING_PHOTO} />
+          {featured ? <FeaturedBadge /> : null}
           <View style={styles.overlay}>
             <ThemedText style={styles.placeTitle} numberOfLines={2}>
               {place.title}

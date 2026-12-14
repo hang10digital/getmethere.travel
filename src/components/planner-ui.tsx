@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { coverGradient, Spacing } from '@/constants/theme';
+import { Accent, coverGradient, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { curatedCover } from '@/lib/city-photos';
 import { PRICE_LEVELS, type PlannerCard as Planner } from '@/lib/pro';
@@ -132,6 +132,7 @@ export function Tags({ items, small }: { items: string[]; small?: boolean }) {
 
 const styles = StyleSheet.create({
   cover: { overflow: 'hidden', width: '100%' },
+  findCard: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, borderRadius: 18, padding: Spacing.four },
   face: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   logo: { borderRadius: 10, borderWidth: 1, overflow: 'hidden', padding: 4, backgroundColor: '#ffffff' },
   card: { borderWidth: 1, borderRadius: 20, overflow: 'hidden', height: '100%' },
@@ -141,3 +142,35 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one + 2, marginTop: 2 },
   tag: { borderRadius: 999, paddingHorizontal: Spacing.two + 2, paddingVertical: 3 },
 });
+
+/**
+ * The way into the planner directory now that it isn't a Discover tab: a quiet banner ("Rather have a
+ * person plan it?") at the foot of Trips, and a one-line link on the AI planner.
+ */
+export function FindPlannerLink({ compact }: { compact?: boolean }) {
+  const theme = useTheme();
+  if (compact)
+    return (
+      <Pressable onPress={() => router.push('/planners')} accessibilityRole="link" hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Rather have a person plan it? <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>Find a travel planner →</ThemedText>
+        </ThemedText>
+      </Pressable>
+    );
+  return (
+    <Pressable onPress={() => router.push('/planners')} accessibilityRole="link" style={[styles.findCard, { backgroundColor: theme.backgroundElement }]}>
+      <ThemedText style={{ fontSize: 34 }}>🧭</ThemedText>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+          Rather have a person plan it?
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Independent travel planners build your trip with you. You react with 👍 and 👎 through a private link, no account needed.
+        </ThemedText>
+      </View>
+      <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+        Find a travel planner →
+      </ThemedText>
+    </Pressable>
+  );
+}

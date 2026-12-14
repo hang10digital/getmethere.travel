@@ -8,18 +8,17 @@ import { useTheme } from '@/hooks/use-theme';
 import { ThemedText } from './themed-text';
 import { HScroll } from '@/components/hscroll';
 
-export type ExploreTab = 'trips' | 'cities' | 'flights' | 'hotels' | 'lounges' | 'planners';
-const TABS: { value: ExploreTab; label: string; href: '/' | '/cities' | '/flights' | '/hotels' | '/lounges' | '/planners' }[] = [
+export type ExploreTab = 'trips' | 'cities' | 'flights' | 'hotels' | 'lounges';
+const TABS: { value: ExploreTab; label: string; href: '/' | '/cities' | '/flights' | '/hotels' | '/lounges' }[] = [
   { value: 'trips', label: 'Trips', href: '/' },
   { value: 'cities', label: 'Cities', href: '/cities' },
   { value: 'flights', label: 'Flights', href: '/flights' },
   { value: 'hotels', label: 'Hotels', href: '/hotels' },
   { value: 'lounges', label: 'Lounges', href: '/lounges' },
-  { value: 'planners', label: 'Planners', href: '/planners' },
 ];
 export const EXPLORE_PATHS = TABS.map((t) => t.href).filter((h) => h !== '/');
 
-/** The Trips / Cities / Flights / Hotels / Lounges / Planners switch at the top of Explore. Each is its own page. */
+/** The Trips / Cities / Flights / Hotels / Lounges switch at the top of Explore. Each is its own page. */
 export function ExploreTabs({ active, intro, sub }: { active: ExploreTab; intro: string; sub?: React.ReactNode }) {
   const { width } = useWindowDimensions();
   const small = width < 600 ? styles.smallTab : undefined;
@@ -42,7 +41,7 @@ export function ExploreTabs({ active, intro, sub }: { active: ExploreTab; intro:
   );
 }
 
-export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+export function SearchBox({ value, onChange, placeholder, compact }: { value: string; onChange: (v: string) => void; placeholder: string; /** A slimmer box for page headers. */ compact?: boolean }) {
   const theme = useTheme();
   return (
     <TextInput
@@ -50,7 +49,7 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
       onChangeText={onChange}
       placeholder={placeholder}
       placeholderTextColor={theme.textSecondary}
-      style={[styles.search, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
+      style={[styles.search, compact && styles.searchCompact, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
     />
   );
 }
@@ -314,6 +313,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one, alignItems: 'baseline' },
   smallTab: { fontSize: 17, lineHeight: 24 },
   off: { opacity: 0.55 },
+  searchCompact: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, fontSize: 15 },
   search: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 4, fontSize: 16 },
   row: { flexDirection: 'row', gap: Spacing.two },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },

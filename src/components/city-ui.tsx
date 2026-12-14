@@ -21,6 +21,7 @@ import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { BookLinks } from './book-links';
 import { cityHref, PlacePhoto, THING_PHOTO, placeHeart, placeHref, placeLink, usePlaceNumbers } from './place-card';
 import { CardStats } from './card-stats';
+import { FeaturedBadge, useFeaturedView } from './featured';
 import { LineIcon, type LineIconName } from './line-icon';
 import { dayHeartKey, type Heartable } from '@/lib/hearts';
 import { SaveToTrip } from './save-to-trip';
@@ -481,6 +482,7 @@ export function ThingCard({
   book,
   cost,
   photoHeight = THING_PHOTO,
+  featured,
 }: {
   place: Place;
   kicker?: string;
@@ -494,18 +496,22 @@ export function ThingCard({
   cost?: string;
   /** Photo height; every three-column card uses THING_PHOTO. */
   photoHeight?: number;
+  /** A paid Featured slot (featured.tsx): the same card with a badge on the photo. */
+  featured?: boolean;
 }) {
   const numbers = usePlaceNumbers(place);
   const tip = place.tips[0];
+  const onFeaturedTap = useFeaturedView(place, featured);
   return (
     <View
       style={[styles.thing, highlight && { transform: [{ translateY: -2 }] }]}
       {...({ onMouseEnter: () => onHover?.(true), onMouseLeave: () => onHover?.(false) } as object)}>
-      <Link href={placeLink(place)} asChild>
+      <Link href={placeLink(place)} asChild onPress={onFeaturedTap}>
         <Pressable>
           <View style={highlight ? { borderRadius: 18, boxShadow: `0 0 0 3px ${Accent}` } as object : undefined}>
             <PlacePhoto place={place} id={place.key} height={photoHeight} />
           </View>
+          {featured ? <FeaturedBadge /> : null}
           <View style={[styles.thingText, { height: photoHeight }]}>
             <ThemedText style={styles.thingTitle} numberOfLines={2}>
               {place.title}

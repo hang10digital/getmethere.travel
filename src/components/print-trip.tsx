@@ -9,7 +9,7 @@ import { membersOf, RSVP_LABEL } from '@/lib/group';
 import { osmDetails } from '@/lib/place-info';
 import { printHtml } from '@/lib/print-html';
 import { siteUrl } from '@/lib/share';
-import { isPro, loadMyPlannerProfile, websiteLabel } from '@/lib/pro';
+import { formatPhone, isPro, loadMyPlannerProfile, websiteLabel } from '@/lib/pro';
 import { type PrintBrand, type PrintFile, type PrintOptions, type PrintPlace, tripPrintHtml } from '@/lib/trip-print';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 
@@ -47,7 +47,7 @@ async function plannerBrand(trip: Trip, people: User[]): Promise<PrintBrand | un
   if (!owner || !isPro(owner.plan)) return undefined;
   const pp = await withTimeout(loadMyPlannerProfile(owner.id), 4000);
   if (!pp?.businessName) return undefined;
-  return { name: pp.businessName, logoUrl: pp.logoUrl, contact: [pp.contactEmail, pp.phone, websiteLabel(pp.website)].filter((x): x is string => !!x) };
+  return { name: pp.businessName, logoUrl: pp.logoUrl, contact: [pp.contactEmail, formatPhone(pp.phone), websiteLabel(pp.website)].filter((x): x is string => !!x) };
 }
 
 /**
