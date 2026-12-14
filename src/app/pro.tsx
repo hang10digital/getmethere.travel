@@ -19,12 +19,14 @@ import {
   isPro,
   joinPhone,
   LANGUAGE_CHOICES,
+  loadClients,
   loadInquiries,
   loadMyPlannerProfile,
   markInquiriesSeen,
   type PlannerInquiry,
   type PlannerProfile,
   PRICE_LEVELS,
+  saveClient,
   savePlannerProfile,
   SPECIALTIES,
   splitPhone,
@@ -371,6 +373,20 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
           </View>
         </View>
 
+        <Card>
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+                Your clients
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Everyone you plan for, with their trips and whether they&apos;ve seen and approved them.
+              </ThemedText>
+            </View>
+            <Button label="Open clients" variant="secondary" onPress={() => router.push('/clients' as never)} />
+          </View>
+        </Card>
+
         <TripRequests userId={user.id} />
 
         <View style={[styles.tip, { backgroundColor: AccentTint }]}>
@@ -405,8 +421,21 @@ function TripRequests({ userId }: { userId: string }) {
       live = false;
     };
   }, [userId]);
+  const [error, setError] = useState<string | null>(null);
+  // A request becomes a client (or finds the one with that email) and a new trip for them.
+  const planFor = async (q: PlannerInquiry) => {
+    setError(null);
+    try {
+      const had = (await loadClients()).find((c) => c.email && c.email === q.email.trim().toLowerCase());
+      const client = had ?? (await saveClient({ name: q.name, email: q.email, note: [q.dates, q.travellers, q.budget].filter(Boolean).join(' · ') || undefined }));
+      router.push(`/trips/new?client=${client.id}${q.destination ? `&to=${encodeURIComponent(q.destination)}` : ''}` as never);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   return (
     <Card>
+      <ErrorText message={error} />
       <ThemedText type="smallBold" style={{ fontSize: 17 }}>
         Trip requests{list?.length ? ` (${list.length})` : ''}
       </ThemedText>
@@ -438,14 +467,20 @@ function TripRequests({ userId }: { userId: string }) {
               {[q.dates, q.travellers, q.budget].filter(Boolean).join(' · ')}
             </ThemedText>
             {q.message ? <ThemedText type="small">{q.message}</ThemedText> : null}
-            <Pressable
-              onPress={() => Linking.openURL(`mailto:${q.email}?subject=${encodeURIComponent(`Your trip${q.destination ? ` to ${q.destination}` : ''}`)}`)}
-              hitSlop={6}
-              style={{ alignSelf: 'flex-start' }}>
-              <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
-                Reply to {q.email}
-              </ThemedText>
-            </Pressable>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four, alignItems: 'center' }}>
+              <Pressable
+                onPress={() => Linking.openURL(`mailto:${q.email}?subject=${encodeURIComponent(`Your trip${q.destination ? ` to ${q.destination}` : ''}`)}`)}
+                hitSlop={6}>
+                <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+                  Reply to {q.email}
+                </ThemedText>
+              </Pressable>
+              <Pressable onPress={() => void planFor(q)} hitSlop={6} accessibilityRole="button">
+                <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+                  Start a trip for {q.name.split(' ')[0]}
+                </ThemedText>
+              </Pressable>
+            </View>
           </View>
         ))
       )}

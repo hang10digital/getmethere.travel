@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { FilterBar, MultiSelect, ShowMore, usePaging } from '@/components/explore-ui';
+import { FlightSearchEmpty, rememberSearch } from '@/components/flight-search-empty';
 import { FlightTabs } from '@/components/flight-tabs';
 import { openTripPicker } from '@/components/trip-picker';
 import { FlightSearchForm, TripOptions, type SearchFormValue } from '@/components/flight-search-form';
@@ -157,6 +158,7 @@ export default function FlightSearchScreen() {
     if (!v.depart || v.depart < today()) return setProblem('Pick a departure date from today on.');
     if (v.roundTrip && (!v.ret || v.ret < v.depart)) return setProblem('The return date is before the departure date.');
     setProblem(null);
+    rememberSearch(a, b);
     setStops([]);
     setAirline([]);
     setTimes([]);
@@ -358,7 +360,20 @@ export default function FlightSearchScreen() {
         </>
       ) : (
         // Before a search, the trip options sit where the filters will be.
-        <View style={styles.optionsRow}>{options}</View>
+        <>
+          <View style={styles.optionsRow}>{options}</View>
+          <FlightSearchEmpty
+            from={from}
+            onPick={(code) => {
+              change({ to: code });
+              search({ to: code });
+            }}
+            onRoute={(a, b) => {
+              change({ from: a, to: b });
+              search({ from: a, to: b });
+            }}
+          />
+        </>
       )}
     </Screen>
   );

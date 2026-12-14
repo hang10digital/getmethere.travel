@@ -401,8 +401,9 @@ export type NewTrip = {
   plannedStart?: string;
   plannedEnd?: string;
   roughMonth?: string;
+  clientId?: string;
 };
-export type TripPatch = Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl' | 'isTemplate' | 'archived' | 'stage' | 'plannedStart' | 'plannedEnd' | 'roughMonth'>>;
+export type TripPatch = Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl' | 'isTemplate' | 'archived' | 'stage' | 'plannedStart' | 'plannedEnd' | 'roughMonth' | 'clientId'>>;
 
 export function createTrip(input: NewTrip): Trip {
   const user = requireUser();
@@ -421,6 +422,7 @@ export function createTrip(input: NewTrip): Trip {
     plannedStart: input.plannedStart,
     plannedEnd: input.plannedStart ? (input.plannedEnd ?? input.plannedStart) : undefined,
     roughMonth: input.plannedStart ? undefined : input.roughMonth,
+    clientId: input.clientId,
     startDate: input.plannedStart ?? null,
     endDate: input.plannedStart ? (input.plannedEnd ?? input.plannedStart) : null,
     likes: 0,

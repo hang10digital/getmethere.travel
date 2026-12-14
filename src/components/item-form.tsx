@@ -61,7 +61,15 @@ export function ItemForm({
   tripId,
   placement,
   contributor,
+  heading: headingText,
+  defaultCategory,
+  defaultSubtype,
 }: {
+  /** A new plan's title bar, instead of the usual one (e.g. "Another option instead of ..."). */
+  heading?: string;
+  /** A new plan's starting type, e.g. another option for a hotel starts as a hotel. */
+  defaultCategory?: Category;
+  defaultSubtype?: string;
   /**
    * The person is a contributor on the trip: they add and change ideas only (no day), with no price or
    * tickets, which are for planners.
@@ -96,8 +104,8 @@ export function ItemForm({
 }) {
   const theme = useTheme();
   const start = initial ?? preset;
-  const [category, setCategory] = useState<Category | null>(start?.category ?? null);
-  const [subtype, setSubtype] = useState(start?.subtype ?? '');
+  const [category, setCategory] = useState<Category | null>(start?.category ?? defaultCategory ?? null);
+  const [subtype, setSubtype] = useState(start?.subtype ?? defaultSubtype ?? '');
   const d = start?.details ?? {};
   // With connecting flights, the first flight is edited in the main fields and the rest below it.
   const firstLeg = d.legs && d.legs.length > 1 ? d.legs[0] : null;
@@ -321,6 +329,9 @@ export function ItemForm({
           placeName: category === 'activity' && venue?.name.trim() ? venue.name.trim() : undefined,
           idea: category === 'activity' && keepIdea && !venue ? true : undefined,
           who: who.length && group.length > 1 && who.length < group.length ? who : undefined,
+          // Options to choose from: editing a plan keeps it in its set (and its pick).
+          choice: d.choice,
+          picked: d.picked,
         },
       }, amount === null ? null : { amount, currency: cur, perPerson });
       if (!initial && files.length && typeof savedId === 'string') await upload(savedId);
@@ -354,7 +365,7 @@ export function ItemForm({
 
   const heading = (
     <ThemedText type="smallBold" style={{ fontSize: 18 }}>
-      {initial ? 'Edit' : 'Add to your trip'}
+      {initial ? 'Edit' : (headingText ?? 'Add to your trip')}
     </ThemedText>
   );
 

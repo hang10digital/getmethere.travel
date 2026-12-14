@@ -27,6 +27,8 @@ import { pickAndUploadPhoto } from '@/lib/photos';
 import { friendLists, selectAuthReady, selectCurrentUser, selectFriendships, useStore, type State } from '@/lib/store';
 import type { TripRole, User, Visibility } from '@/lib/types';
 import { HScroll } from '@/components/hscroll';
+import { ClientPicker } from '@/components/client-ui';
+import { isPro } from '@/lib/pro';
 
 const EMOJIS = ['✈️', '🏝️', '🏔️', '🗺️', '🏙️', '🚗', '🎒', '🌋'];
 const VISIBILITY: { value: Visibility; label: string }[] = [
@@ -44,7 +46,9 @@ export default function NewTripScreen() {
   const theme = useTheme();
   const wide = useWindowDimensions().width >= 960;
   // ?to=San%20Diego (from a guide's "Start a trip") fills in the destination and a title.
-  const { to } = useLocalSearchParams<{ to?: string }>();
+  // ?client=<id> (Clients page, a trip request) starts it for one of a planner's clients.
+  const { to, client } = useLocalSearchParams<{ to?: string; client?: string }>();
+  const [clientId, setClientId] = useState<string | undefined>(client || undefined);
   // The name follows where and when ("Portugal in June") until you type your own.
   const [typedTitle, setTypedTitle] = useState<string | null>(null);
   const [when, setWhen] = useState<TripWhen>(NO_WHEN);
@@ -106,6 +110,7 @@ export default function NewTripScreen() {
         plannedStart: dates.plannedStart,
         plannedEnd: dates.plannedEnd,
         roughMonth: dates.roughMonth,
+        clientId: isPro(user.plan) ? clientId : undefined,
       });
       // People are added as invited; they answer Going, Maybe or Can't make it.
       const friends = friendLists(friendships, user.id).friends;
@@ -155,6 +160,12 @@ export default function NewTripScreen() {
   const form = (
     <View style={{ gap: Spacing.five }}>
       <Field label="Trip name" value={title} onChangeText={setTypedTitle} placeholder="Summer in Portugal" autoFocus onSubmitEditing={submit} maxLength={LIMITS.tripTitle} />
+
+      {isPro(user.plan) ? (
+        <Section label="For a client?" hint="Optional. The trip shows up with them on your Clients page, and their link is named for them.">
+          <ClientPicker value={clientId} onChange={(c) => setClientId(c?.id)} />
+        </Section>
+      ) : null}
 
       <Section label="Where to?" hint="The main place you're going. It picks your cover photo and a name; stops fill in as you add plans.">
         <View style={{ zIndex: 30 }}>

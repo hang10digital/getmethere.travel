@@ -1,6 +1,6 @@
 import { type CountryCode, getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js';
 
-import { getState } from './store';
+import { getState, updateItem as demoUpdateItem } from './store';
 import { supabase } from './supabase';
 import type { Category, ItemDetails, ItineraryItem, PlanId } from './types';
 
@@ -448,7 +448,21 @@ export async function loadPlannerPage(userId: string): Promise<PlannerPage | nul
 
 // ---- Client links (for the trip's planners) -------------------------------------------------------------
 
-export type ClientLink = { code: string; tripId: string; clientName: string; createdAt: string; revoked: boolean; opens: number; openedAt?: string };
+export type ClientLink = {
+  code: string;
+  tripId: string;
+  clientName: string;
+  createdAt: string;
+  revoked: boolean;
+  opens: number;
+  /** Last opened by the client (the planner's own previews don't count). */
+  openedAt?: string;
+  /** planner-clients.sql: when the planner copied or shared it, first opened, and approved. */
+  sentAt?: string;
+  firstOpenedAt?: string;
+  approvedAt?: string;
+  approvedName?: string;
+};
 export type ClientFeedback = {
   id: string;
   code: string;
@@ -462,9 +476,23 @@ export type ClientFeedback = {
   shareOk?: boolean;
   /** The planner shows it on their profile (only when shareOk). */
   featured?: boolean;
+  /** planner-clients.sql: 'pick' = picked this option, 'approve' = approved the itinerary. */
+  kind?: 'pick' | 'approve';
 };
 
-type LinkRow = { code: string; trip_id: string; client_name: string; created_at: string; revoked_at: string | null; opens: number; opened_at: string | null };
+type LinkRow = {
+  code: string;
+  trip_id: string;
+  client_name: string;
+  created_at: string;
+  revoked_at: string | null;
+  opens: number;
+  opened_at: string | null;
+  sent_at?: string | null;
+  first_opened_at?: string | null;
+  approved_at?: string | null;
+  approved_name?: string | null;
+};
 type FeedbackRow = {
   id: string;
   link_code?: string;
@@ -476,6 +504,7 @@ type FeedbackRow = {
   seen_at?: string | null;
   share_ok?: boolean;
   featured?: boolean;
+  kind?: 'pick' | 'approve' | null;
 };
 const toLink = (r: LinkRow): ClientLink => ({
   code: r.code,
@@ -485,6 +514,10 @@ const toLink = (r: LinkRow): ClientLink => ({
   revoked: !!r.revoked_at,
   opens: r.opens,
   openedAt: r.opened_at ?? undefined,
+  sentAt: r.sent_at ?? undefined,
+  firstOpenedAt: r.first_opened_at ?? r.opened_at ?? undefined,
+  approvedAt: r.approved_at ?? undefined,
+  approvedName: r.approved_name ?? undefined,
 });
 const toFeedback = (r: FeedbackRow, code = r.link_code ?? ''): ClientFeedback => ({
   id: r.id,
@@ -497,6 +530,7 @@ const toFeedback = (r: FeedbackRow, code = r.link_code ?? ''): ClientFeedback =>
   seen: !!r.seen_at,
   shareOk: !!r.share_ok,
   featured: !!r.featured,
+  kind: r.kind ?? undefined,
 });
 
 export const clientPath = (code: string) => `/c/${code}`;
@@ -578,6 +612,9 @@ export type ClientBranding = {
 export type ClientTrip = {
   code: string;
   clientName: string;
+  /** The client approved the itinerary (planner-clients.sql), and the name they gave. */
+  approvedAt?: string;
+  approvedName?: string;
   trip: { id: string; title: string; coverUrl?: string; coverEmoji: string; destination?: string; startDate: string | null; endDate: string | null };
   items: ItineraryItem[];
   planner: ClientBranding;
@@ -591,14 +628,20 @@ export async function loadClientTrip(code: string): Promise<ClientTrip | null> {
     const s = getState();
     const t = l && s.trips.find((x) => x.id === l.tripId);
     if (!l || !t) return null;
-    l.opens += 1;
-    l.openedAt = new Date().toISOString();
+    // The planner previewing their own link doesn't count as the client seeing it.
+    if (s.currentUserId !== t.ownerId) {
+      l.opens += 1;
+      l.openedAt = new Date().toISOString();
+      l.firstOpenedAt ??= l.openedAt;
+    }
     const owner = s.users.find((u) => u.id === t.ownerId);
     const pro = isPro(owner?.plan);
     const pp = demoProfiles.get(t.ownerId);
     return {
       code,
       clientName: l.clientName,
+      approvedAt: l.approvedAt,
+      approvedName: l.approvedName,
       trip: { id: t.id, title: t.title, coverUrl: t.coverUrl, coverEmoji: t.coverEmoji, destination: t.destination, startDate: t.startDate, endDate: t.endDate },
       items: s.items.filter((i) => i.tripId === t.id),
       planner: {
@@ -622,6 +665,8 @@ export async function loadClientTrip(code: string): Promise<ClientTrip | null> {
   type Data = {
     code: string;
     client_name: string;
+    approved_at?: string | null;
+    approved_name?: string | null;
     trip: { id: string; title: string; cover_url: string | null; cover_emoji: string; destination: string | null; start_date: string | null; end_date: string | null };
     items: { id: string; category: Category; subtype: string; day: string | null; sort_time: string | null; title: string; details: ItemDetails }[];
     planner: {
@@ -642,6 +687,8 @@ export async function loadClientTrip(code: string): Promise<ClientTrip | null> {
   return {
     code: d.code,
     clientName: d.client_name,
+    approvedAt: d.approved_at ?? undefined,
+    approvedName: d.approved_name ?? undefined,
     trip: {
       id: d.trip.id,
       title: d.trip.title,
@@ -708,6 +755,190 @@ export async function addClientFeedback(
   let { error } = await supabase.rpc('client_feedback_add', input.share ? { ...args, share: true } : args);
   if (error && input.share && /function|share/.test(error.message)) ({ error } = await supabase.rpc('client_feedback_add', args));
   fail(error);
+}
+
+// ---- Sent / seen / approved, options, approval (planner-clients.sql) -------------------------------------
+
+const NEEDS_CLIENTS_SQL = 'This needs a database update first: run planner-clients.sql.';
+const failClients = (e: { message: string } | null) => {
+  if (!e) return;
+  if (/planner_clients|client_id|sent_at|approved_at|client_pick_option|client_approve|kind|schema cache|does not exist/.test(e.message)) throw new Error(NEEDS_CLIENTS_SQL);
+  fail(e);
+};
+
+export type LinkStatus = { key: 'off' | 'new' | 'sent' | 'seen' | 'approved'; label: string; detail?: string };
+
+const shortAgo = (iso: string) => {
+  const mins = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (mins < 2) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+};
+
+/** Where a client link stands: not sent yet, sent, seen (and when last), approved. */
+export function linkStatus(l: ClientLink): LinkStatus {
+  if (l.revoked) return { key: 'off', label: 'Switched off' };
+  if (l.approvedAt) return { key: 'approved', label: 'Approved', detail: `${l.approvedName ? `by ${l.approvedName} ` : ''}${shortAgo(l.approvedAt)}` };
+  if (l.openedAt) return { key: 'seen', label: 'Seen', detail: `last viewed ${shortAgo(l.openedAt)}${l.opens > 1 ? ` · opened ${l.opens} times` : ''}` };
+  if (l.sentAt) return { key: 'sent', label: 'Sent', detail: `${shortAgo(l.sentAt)}, not opened yet` };
+  return { key: 'new', label: 'Not sent yet', detail: 'Copy or share the link to send it' };
+}
+
+/** The link that says most about a trip: approved first, then the most recently seen, sent, made. */
+export function bestLink(links: ClientLink[]): ClientLink | undefined {
+  const rank = { approved: 4, seen: 3, sent: 2, new: 1, off: 0 } as const;
+  return [...links].sort((a, b) => {
+    const r = rank[linkStatus(b).key] - rank[linkStatus(a).key];
+    if (r) return r;
+    return (b.openedAt ?? b.sentAt ?? b.createdAt).localeCompare(a.openedAt ?? a.sentAt ?? a.createdAt);
+  })[0];
+}
+
+/** The planner copied or shared the link: it's been sent. Only the first time counts. */
+export async function markLinkSent(code: string): Promise<void> {
+  if (!supabase) {
+    const l = demoLinks.find((x) => x.code === code);
+    if (l && !l.sentAt) l.sentAt = new Date().toISOString();
+    return;
+  }
+  const { error } = await supabase.from('client_links').update({ sent_at: new Date().toISOString() }).eq('code', code).is('sent_at', null);
+  // Before planner-clients.sql there's nowhere to keep it; sending still works.
+  if (error && !/sent_at|schema cache/.test(error.message)) fail(error);
+}
+
+/** After changing an approved trip: ask the client to look again (clears the approval). */
+export async function clearApproval(code: string): Promise<void> {
+  if (!supabase) {
+    const l = demoLinks.find((x) => x.code === code);
+    if (l) {
+      l.approvedAt = undefined;
+      l.approvedName = undefined;
+      l.feedback = l.feedback.filter((f) => f.kind !== 'approve');
+    }
+    return;
+  }
+  const { error } = await supabase.from('client_links').update({ approved_at: null, approved_name: null }).eq('code', code);
+  failClients(error);
+}
+
+/** The client picks one of a set of options (pick false takes the pick back). */
+export async function pickClientOption(code: string, item: ItineraryItem, set: ItineraryItem[], author: string, pick = true): Promise<void> {
+  if (!supabase) {
+    const l = demoLinks.find((x) => x.code === code && !x.revoked);
+    if (!l) throw new Error('This link has been switched off.');
+    for (const i of set) {
+      const picked = pick && i.id === item.id;
+      if (!!i.details.picked === picked) continue;
+      const { id: _id, tripId: _t, createdBy: _c, ...rest } = i;
+      demoUpdateItem(i.id, { ...rest, details: { ...i.details, picked: picked || undefined } });
+    }
+    const ids = set.map((i) => i.id);
+    l.feedback = l.feedback.filter((f) => !(f.kind === 'pick' && f.itemId && ids.includes(f.itemId)) && !(pick && f.itemId === item.id && !f.comment));
+    if (pick)
+      l.feedback.unshift({ id: Math.random().toString(36).slice(2), code, itemId: item.id, vote: 1, comment: null, authorName: author.trim() || null, createdAt: new Date().toISOString(), kind: 'pick' });
+    return;
+  }
+  const { error } = await supabase.rpc('client_pick_option', { code, item: item.id, author: author.trim() || null, pick });
+  failClients(error);
+}
+
+/** The client approves the itinerary (or takes the approval back). */
+export async function approveClientTrip(code: string, author: string, approve = true): Promise<void> {
+  if (!supabase) {
+    const l = demoLinks.find((x) => x.code === code && !x.revoked);
+    if (!l) throw new Error('This link has been switched off.');
+    l.approvedAt = approve ? new Date().toISOString() : undefined;
+    l.approvedName = approve ? author.trim() || undefined : undefined;
+    l.feedback = l.feedback.filter((f) => f.kind !== 'approve');
+    if (approve)
+      l.feedback.unshift({ id: Math.random().toString(36).slice(2), code, itemId: null, vote: null, comment: 'Approved the itinerary', authorName: author.trim() || null, createdAt: l.approvedAt!, kind: 'approve' });
+    return;
+  }
+  const { error } = await supabase.rpc('client_approve', { code, author: author.trim() || null, approve });
+  failClients(error);
+}
+
+// ---- Clients (planner-clients.sql) ----------------------------------------------------------------------
+
+/** Someone a planner plans trips for. They don't need an account; only the planner sees this. */
+export type PlannerClient = { id: string; name: string; email?: string; phone?: string; note?: string; createdAt: string };
+export type ClientInput = Omit<PlannerClient, 'id' | 'createdAt'>;
+
+type ClientRow = { id: string; name: string; email: string | null; phone: string | null; note: string | null; created_at: string };
+const toClient = (r: ClientRow): PlannerClient => ({
+  id: r.id,
+  name: r.name,
+  email: r.email ?? undefined,
+  phone: r.phone ?? undefined,
+  note: r.note ?? undefined,
+  createdAt: r.created_at,
+});
+const cleanClient = (c: ClientInput) => ({
+  name: c.name.trim().slice(0, 80),
+  email: c.email?.trim().toLowerCase().slice(0, 200) || null,
+  phone: c.phone?.trim().slice(0, 40) || null,
+  note: c.note?.trim().slice(0, 1000) || null,
+});
+
+const demoClients: PlannerClient[] = [];
+
+export async function loadClients(): Promise<PlannerClient[]> {
+  if (!supabase) return [...demoClients].sort((a, b) => a.name.localeCompare(b.name));
+  const { data, error } = await supabase.from('planner_clients').select('*').order('name');
+  failClients(error);
+  return (data as ClientRow[]).map(toClient);
+}
+
+export async function saveClient(input: ClientInput, id?: string): Promise<PlannerClient> {
+  const row = cleanClient(input);
+  if (!row.name) throw new Error("Add the client's name.");
+  if (!supabase) {
+    const had = id ? demoClients.find((c) => c.id === id) : undefined;
+    const next: PlannerClient = { id: had?.id ?? `cl-${Math.random().toString(36).slice(2, 9)}`, createdAt: had?.createdAt ?? new Date().toISOString(), name: row.name, email: row.email ?? undefined, phone: row.phone ?? undefined, note: row.note ?? undefined };
+    if (had) Object.assign(had, next);
+    else demoClients.push(next);
+    return next;
+  }
+  const q = id ? supabase.from('planner_clients').update(row).eq('id', id) : supabase.from('planner_clients').insert(row);
+  const { data, error } = await q.select('*').single<ClientRow>();
+  if (error && /row-level security/.test(error.message)) throw new Error('Clients are part of the Professional plan.');
+  failClients(error);
+  return toClient(data!);
+}
+
+/** Removes a client. Their trips stay; they just aren't marked as theirs any more. */
+export async function deleteClient(id: string): Promise<void> {
+  if (!supabase) {
+    const n = demoClients.findIndex((c) => c.id === id);
+    if (n >= 0) demoClients.splice(n, 1);
+    return;
+  }
+  const { error } = await supabase.from('planner_clients').delete().eq('id', id);
+  failClients(error);
+}
+
+/** Client links and unread feedback for a set of trips, for the Clients pages. */
+export async function loadClientActivity(tripIds: string[]): Promise<{ links: ClientLink[]; unread: Record<string, number> }> {
+  if (!tripIds.length) return { links: [], unread: {} };
+  if (!supabase) {
+    const links = demoLinks.filter((l) => tripIds.includes(l.tripId));
+    const unread: Record<string, number> = {};
+    for (const l of links) unread[l.tripId] = (unread[l.tripId] ?? 0) + l.feedback.filter((f) => !f.seen).length;
+    return { links: links.map(({ feedback: _f, ...l }) => l), unread };
+  }
+  const [links, fresh] = await Promise.all([
+    supabase.from('client_links').select('*').in('trip_id', tripIds),
+    supabase.from('client_feedback').select('trip_id').in('trip_id', tripIds).is('seen_at', null).limit(2000),
+  ]);
+  fail(links.error);
+  fail(fresh.error);
+  const unread: Record<string, number> = {};
+  for (const r of (fresh.data ?? []) as { trip_id: string }[]) unread[r.trip_id] = (unread[r.trip_id] ?? 0) + 1;
+  return { links: (links.data as LinkRow[]).map(toLink), unread };
 }
 
 // ---- "Plan my trip" requests ------------------------------------------------------------------------

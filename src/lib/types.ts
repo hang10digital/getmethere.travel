@@ -137,6 +137,13 @@ export type ItemDetails = {
   idea?: boolean;
   /** The airport lounge this item is (src/lib/lounges.ts id), when it was added from a lounge page. */
   loungeId?: string;
+  /**
+   * Options to choose from (src/lib/options.ts): plans offered as alternatives for the same slot share this
+   * group id, and the client (or planner) picks one.
+   */
+  choice?: string;
+  /** The option that was picked in its set. */
+  picked?: boolean;
 };
 
 export type ItineraryItem = {
@@ -195,6 +202,8 @@ export type Trip = {
   plannedEnd?: string;
   /** A rough month for a trip without dates yet, "2027-06" (trip-stages.sql). Shown as "~Jun 2027". */
   roughMonth?: string;
+  /** Pro planners: the client this trip is for (planner_clients, planner-clients.sql). */
+  clientId?: string;
 };
 
 /** A traveller's rating of an airport lounge (1 to 5) with an optional short note. One per person per lounge. */

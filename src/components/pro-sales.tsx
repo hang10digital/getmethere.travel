@@ -69,7 +69,9 @@ export function ProSales({ user }: { user: User | null }) {
 
       <View style={styles.highlights}>
         <Highlight icon="🔗" title="Client links" basis={220} text="A private link to each trip. Your client needs no account, and you can switch it off any time." />
-        <Highlight icon="👍" title="Client feedback" basis={220} text="Clients tap 👍 or 👎 and comment on each plan. You see it all in the trip’s Clients tab." />
+        <Highlight icon="👍" title="Client feedback" basis={220} text="Clients tap 👍 or 👎, comment on each plan, pick between options you offer and approve the trip." />
+        <Highlight icon="👥" title="Clients" basis={220} text="Each client with their trips, and whether they’ve seen and approved them. No CRM to manage." />
+        <Highlight icon="📱" title="On the trip" basis={220} text="During the trip their link opens on today’s plans, with times, booking numbers and directions." />
         <Highlight icon="🏷️" title="Your branding" basis={220} text="Your business name, logo and contact on client links and the printed PDF." />
         <Highlight icon="🧭" title="Get found" basis={220} text="A photo-led profile in Find a travel planner, with client reviews and trip requests." />
       </View>
