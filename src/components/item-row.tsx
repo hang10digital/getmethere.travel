@@ -178,9 +178,10 @@ export function ItemRow({
               </ThemedText>
             </View>
           ) : (
-            // Type-led: a quiet label says what kind of plan it is. Journeys (no photo) get their icon, like flights.
+            // Type-led: a quiet label with the kind's icon (🏨 a stay, 🚗 a drive, 🍽️ dinner), as flights have,
+            // so a hotel never reads as one more activity.
             <View style={styles.flightHead}>
-              {item.category === 'travel' ? <ItemIcon item={item} size={14} /> : null}
+              <ItemIcon item={item} size={14} />
               <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
                 {lounge ? 'Lounge' : (otherTravelLabel(item) ?? sub.label)}
               </ThemedText>

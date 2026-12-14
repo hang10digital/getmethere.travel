@@ -17,7 +17,8 @@ import type { ItineraryItem } from './types';
 
 export type AutoPhoto = { url: string; credit: string; link: string };
 
-const CACHE_KEY = 'getmethere-place-photos-v1';
+// v2: town photos found before they had to be real places ("mammoth" gave the animal) are dropped.
+const CACHE_KEY = 'getmethere-place-photos-v2';
 const memory = new Map<string, AutoPhoto | null>();
 const pending = new Map<string, Promise<AutoPhoto | null>>();
 
@@ -40,6 +41,17 @@ function persist() {
   }
 }
 
+/**
+ * Whether a found article can stand for a search: it must share a word with it, and a town's article
+ * must be pinned on the map (`unpinned` turns it down). Exported for tests.
+ */
+export function placeArticleFits(search: string, articleTitle: string, unpinned = false): boolean {
+  if (unpinned) return false;
+  const want = words(search);
+  const got = new Set(words(articleTitle));
+  return !want.length || want.some((w) => got.has(w));
+}
+
 /** Words too generic to prove a search result is about this item. */
 const GENERIC = new Set(
   'the a an and of in at on to for with from day trip tour walk hike lunch dinner breakfast drinks bar bars hotel hostel stay night nights visit boat ride cruise class market sunset sunrise beach view apartment flat villa house room camping campsite campground'.split(
@@ -54,20 +66,21 @@ const words = (s: string) =>
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length >= 4 && !GENERIC.has(w));
 
+/**
+ * The lead photo of the top Wikipedia article for a search. `mustMatch`: the article's title must share a
+ * word with it. Without it the search is a town's name, so the article must also be pinned on the map:
+ * a bare "mammoth" (typed for Mammoth Lakes) finds the animal, which has no pin, and is turned down.
+ */
 async function wikiImage(search: string, mustMatch?: string): Promise<AutoPhoto | null> {
   const url =
     'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1' +
-    `&gsrsearch=${encodeURIComponent(search)}&prop=pageimages&piprop=thumbnail&pithumbsize=900`;
+    `&gsrsearch=${encodeURIComponent(search)}&prop=pageimages|coordinates&piprop=thumbnail&pithumbsize=900`;
   const res = await fetch(url);
   if (!res.ok) return null;
-  const data = (await res.json()) as { query?: { pages?: Record<string, { title: string; thumbnail?: { source: string } }> } };
+  const data = (await res.json()) as { query?: { pages?: Record<string, { title: string; thumbnail?: { source: string }; coordinates?: unknown[] }> } };
   const page = data.query?.pages ? Object.values(data.query.pages)[0] : undefined;
   if (!page?.thumbnail?.source) return null;
-  if (mustMatch) {
-    const want = words(mustMatch);
-    const got = new Set(words(page.title));
-    if (want.length && !want.some((w) => got.has(w))) return null;
-  }
+  if (!placeArticleFits(mustMatch ?? search, page.title, !mustMatch && !page.coordinates?.length)) return null;
   // Skip maps, flags and logos, which make poor travel photos.
   if (/\.(svg|png)/i.test(page.thumbnail.source) && /map|flag|logo|locator|coat/i.test(page.thumbnail.source)) return null;
   return {
@@ -334,7 +347,6 @@ const googleOwnPhoto = (item: ItineraryItem): Promise<AutoPhoto | null> => {
       return photo;
     });
 };
-const townPhoto = (place: string) => cached(`place:${place}`, () => wikiImage(place));
 
 const known = (key: string): AutoPhoto | null | undefined => (memory.has(key) ? (memory.get(key) ?? null) : undefined);
 
@@ -347,7 +359,8 @@ export const TripPhotosProvider = TripPhotosContext.Provider;
 /**
  * Picks one photo per stay and activity so no picture shows twice on a trip (the cover counts too).
  * In trip order, each item takes its own photo, else a stored or Wikipedia photo of the place itself,
- * else a live Google photo of it (when there's a key), else its town's photo, skipping any picture already used. An item left with nothing shows as a compact card.
+ * else a live Google photo of it (when there's a key), skipping any picture already used. Never the
+ * town's photo: it would pass for the place. An item left with nothing shows without one (or a stock photo).
  */
 export function useTripPhotos(items: ItineraryItem[], coverUrl?: string): TripPhotos {
   const [, bump] = useState(0);
@@ -363,8 +376,6 @@ export function useTripPhotos(items: ItineraryItem[], coverUrl?: string): TripPh
       // Hotels ask Google first (their own listing photo, as on their cards and page).
       if (googleFirst(i.category) && !i.details.photoUrl) jobs.push(ownPhoto(i), googleOwnPhoto(i));
       else jobs.push(ownPhoto(i).then((p) => (p || i.details.photoUrl ? null : googleOwnPhoto(i))));
-      const place = placeOf(i);
-      if (place) jobs.push(townPhoto(place));
     }
     void Promise.all(jobs).then(() => live && bump((n) => n + 1));
     return () => {
@@ -378,21 +389,22 @@ export function useTripPhotos(items: ItineraryItem[], coverUrl?: string): TripPh
   const out: TripPhotos = new Map();
   let waiting = false;
   for (const i of eligible) {
-    const place = placeOf(i);
-    const own = known(ownKey(i));
+    const own = i.details.photoUrl ? null : known(ownKey(i));
     const stayFirst = googleFirst(i.category) && !i.details.photoUrl;
     const google =
       (own && !stayFirst) || i.details.photoUrl ? null : googleMemory.has(googleKey(i)) ? (googleMemory.get(googleKey(i)) ?? null) : undefined;
-    const town = place ? known(`place:${place}`) : null;
-    // Wait for earlier items first, so a town photo always goes to the first item there.
-    if (waiting || own === undefined || google === undefined || town === undefined) {
+    // Wait for earlier items first, so when two plans share a photo the first one gets it.
+    if (waiting || own === undefined || google === undefined) {
       waiting = true;
       continue;
     }
+    // Only photos of the plan's own place: never its town's. A town photo on "Group ski lesson" or a hotel
+    // reads as that place (the Mammoth Lakes village looked like the hotel). Plans left with nothing get a
+    // stock photo of their kind, marked as one, in the Photos view (see PhotoTile).
     // For hotels: a photo an admin picked, then Google's, then a free one.
     const order = stayFirst
-      ? [own && isHandPicked(own.url) ? own.url : undefined, google?.url, own?.url, town?.url]
-      : [i.details.photoUrl, own?.url, google?.url, town?.url];
+      ? [own && isHandPicked(own.url) ? own.url : undefined, google?.url, own?.url]
+      : [i.details.photoUrl, own?.url, google?.url];
     const pick = order.find((u): u is string => !!u && !used.has(photoKey(u))) ?? null;
     if (pick) used.add(photoKey(pick));
     out.set(i.id, pick);
