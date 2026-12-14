@@ -2,7 +2,7 @@ import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { brandStyles, LinkPill, LoyaltyBox, PillRow, PlainPill, QuietLinks } from '@/components/brand-ui';
-import { ArticleColumns, articleStyles, Callout, PointList, TextCards, ToolsEnd, type ArticleSection, type GlanceFact, type ToolLink } from '@/components/article-ui';
+import { ArticleColumns, articleStyles, Callout, Compare, Faq, IconCards, InfoTable, PointList, Rich, StatBox, Steps, TextCards, ToolsEnd, type ArticleSection, type GlanceFact, type ToolLink } from '@/components/article-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { CardTile, MarkLogo, StatusBadge } from '@/components/wallet-ui';
@@ -11,7 +11,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { airlineHref, airlineInfo } from '@/lib/airline-guide';
 import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
 import { cardsOf, fullName, partnerOf, rewardsById, rewardsMark, transfersInto, type RewardsProgram } from '@/lib/rewards';
-import { centsLabel, pointValue, STATUS_GOALS } from '@/lib/points';
+import { centsLabel, dollars, pointValue, STATUS_GOALS } from '@/lib/points';
+import { beginnerFor } from '@/lib/rewards-beginner';
 import { learnById } from '@/lib/rewards-learn';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, currenciesOf, statusIn, type Wallet } from '@/lib/wallet';
@@ -48,6 +49,7 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
 
   const into = r.kind === 'card' ? [] : transfersInto(r.id);
   const cents = pointValue(r.id);
+  const unitLower = r.unit === 'Miles' || r.unit === 'Avios' ? r.unit : r.unit.toLowerCase();
   const alliance = (r.airlines ?? []).map((c) => airlineInfo(c)?.alliance).find(Boolean);
   const glance: GlanceFact[] = [
     { icon: 'wallet', label: 'Points are called', value: r.unit === 'Miles' || r.unit === 'Avios' ? r.unit : r.unit[0].toUpperCase() + r.unit.slice(1) },
@@ -59,9 +61,44 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
     { icon: 'check', label: 'Checked', value: r.checked },
   ];
 
-  const sections: ArticleSection[] = [
-    { id: 'earn', heading: 'How you earn', body: <PointList items={r.earn} icon="plus" /> },
-  ];
+  const b = beginnerFor(r.id);
+  const sections: ArticleSection[] = [];
+  if (b) {
+    sections.push({
+      id: 'what-points-get-you',
+      heading: r.kind === 'card' ? 'What the points are worth' : r.kind === 'hotel' ? 'What a free night costs' : 'What points get you',
+      body: (
+        <View style={{ gap: Spacing.three }}>
+          <Rich text={b.pricing} />
+          {b.examples?.length ? <InfoTable head={[r.kind === 'hotel' ? 'Hotel category' : 'Trip', 'Points']} rows={b.examples.map((e) => [e.trip, `**${e.price}**`])} note={b.examplesNote} /> : null}
+          {cents !== undefined ? (
+            <StatBox
+              big={`≈ ${dollars((50000 * cents) / 100)}`}
+              small={`What 50,000 ${unitLower} get you, used well`}
+              note={`Our own estimate of ${centsLabel(cents)} each. Cash back or gift cards usually get less.`}
+            />
+          ) : null}
+        </View>
+      ),
+    });
+  }
+  sections.push({
+    id: 'earn',
+    heading: 'How you earn',
+    body: (
+      <View style={{ gap: Spacing.three }}>
+        <PointList items={r.earn} icon="plus" />
+        {b?.earnFast.length ? (
+          <>
+            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.subhead}>
+              Quickest ways to build a balance
+            </ThemedText>
+            <TextCards items={b.earnFast} icon="up" />
+          </>
+        ) : null}
+      </View>
+    ),
+  });
   if (r.tiers?.length) {
     sections.push({
       id: 'status',
@@ -94,12 +131,48 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
       ),
     });
   }
-  const moves = <Transfers r={r} />;
-  if ((r.kind === 'card' && r.transfers?.length) || into.length) {
-    sections.push({ id: 'transfers', heading: r.kind === 'card' ? 'Where points go' : 'Moving points in', body: moves });
+  const hasMoves = (r.kind === 'card' && !!r.transfers?.length) || into.length > 0;
+  if (b || hasMoves) {
+    sections.push({
+      id: 'partners',
+      heading: r.kind === 'card' ? 'Where points go' : 'Partners',
+      body: (
+        <View style={{ gap: Spacing.three }}>
+          {b ? <Rich text={b.partners} /> : null}
+          {hasMoves ? <Transfers r={r} /> : null}
+        </View>
+      ),
+    });
+  }
+  if (b) {
+    sections.push({
+      id: 'how-to-book',
+      heading: r.kind === 'card' ? 'How to use your points' : r.kind === 'hotel' ? 'How to book a free night' : 'How to book an award',
+      body: (
+        <View style={{ gap: Spacing.three }}>
+          <Steps items={b.book.map((t, i) => ({ title: STEP_TITLES[r.kind][i] ?? `Step ${i + 1}`, text: t }))} />
+          <Callout kind="note" title={r.kind === 'card' ? 'Fees' : 'What you pay on top'} text={b.fees} />
+        </View>
+      ),
+    });
+    sections.push({
+      id: 'changes-and-family',
+      heading: r.kind === 'card' ? 'Rules and sharing' : 'Changes, cancelling and family',
+      body: (
+        <IconCards
+          items={[
+            { icon: 'calendar', title: r.kind === 'card' ? 'Transfers' : 'Changes and cancelling', text: b.changes },
+            { icon: 'users', title: 'Family and sharing', text: b.family },
+          ]}
+        />
+      ),
+    });
   }
   sections.push({ id: 'uses', heading: 'Good uses', body: <TextCards items={r.uses} /> });
-  if (r.goodToKnow.length) sections.push({ id: 'good-to-know', heading: 'Good to know', body: <PointList items={r.goodToKnow} icon="info" /> });
+  // The beginner sections already cover expiry and family sharing, so those lines aren't repeated.
+  const goodToKnow = b ? r.goodToKnow.filter((l) => !/expire|family sharing|household|pool/i.test(l)) : r.goodToKnow;
+  if (goodToKnow.length) sections.push({ id: 'good-to-know', heading: 'Good to know', body: <PointList items={goodToKnow} icon="info" /> });
+  if (b?.faq.length) sections.push({ id: 'faq', heading: 'Questions people ask', body: <Faq items={b.faq} /> });
 
   const tools: ToolLink[] = [
     ...(cents !== undefined ? [{ href: `/rewards/tools?program=${r.id}`, icon: 'sliders' as const, title: 'Is it worth it?', note: `Check what your ${r.unit.toLowerCase()} get you on an award.` }] : []),
@@ -155,6 +228,12 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
         intro={
           <View style={{ gap: Spacing.three }}>
             <ThemedText style={articleStyles.dek}>{r.summary}</ThemedText>
+            {b ? (
+              <View style={{ gap: Spacing.three }}>
+                <Callout kind="tip" label="Best for" title="" text={b.bestFor} />
+                <Compare good={{ title: 'Why people like it', items: b.pros }} poor={{ title: 'Watch out for', items: b.cons }} />
+              </View>
+            ) : null}
             <Yours r={r} wallet={wallet} />
           </View>
         }
@@ -176,6 +255,12 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
     </Screen>
   );
 }
+
+const STEP_TITLES: Record<RewardsProgram['kind'], string[]> = {
+  airline: ['Join and log in', 'Search with points', 'Check and book', 'Keep it with your trip'],
+  hotel: ['Join and log in', 'Search with points', 'Pick and book', 'Keep it with your trip'],
+  card: ['Find the award', 'Link your account', 'Move the points', 'Book it'],
+};
 
 const SHORT_CARD: Record<string, string> = { 'amex-mr': 'Amex', 'chase-ur': 'Chase', 'capital-one-miles': 'Capital One', 'citi-ty': 'Citi', 'bilt-points': 'Bilt' };
 
@@ -256,5 +341,6 @@ const styles = StyleSheet.create({
   cards: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
   tier: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two, height: '100%' },
   tierHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  subhead: { fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase', marginTop: Spacing.two },
   meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: 4, marginTop: -Spacing.one },
 });
