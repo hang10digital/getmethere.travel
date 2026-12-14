@@ -61,6 +61,8 @@ export default function PlanWithAiScreen() {
   // The version before the last change by chat, so Try again can redo that change.
   const [prev, setPrev] = useState<TripDraft | null>(null);
   const [chatText, setChatText] = useState('');
+  // Once there is a draft the brief folds into one line, so the chat is where you carry on.
+  const [briefOpen, setBriefOpen] = useState(false);
   const wide = useWindowDimensions().width >= 1000;
   const [error, setError] = useState<string | null>(null);
   const [upgrade, setUpgrade] = useState(false);
@@ -109,6 +111,7 @@ export default function PlanWithAiScreen() {
       return setError('Tell me a bit about the trip first: where, how long, what you like.');
     }
     setBusy('drafting');
+    setBriefOpen(false);
     setError(null);
     setDraft(null);
     setPrev(null);
@@ -192,6 +195,7 @@ export default function PlanWithAiScreen() {
   const resume = (r: SavedDraft) => {
     if (busy) return;
     setDraft({ ...r.draft, id: r.id });
+    setBriefOpen(false);
     setPrev(null);
     setPrompt(r.prompt);
     if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails(withDetails(details, r.details));
@@ -203,6 +207,7 @@ export default function PlanWithAiScreen() {
   // A new chat starts from the profile again: each draft keeps its own details (family trip, solo trip...).
   const newChat = () => {
     setDraft(null);
+    setBriefOpen(false);
     setPrev(null);
     setDetails(profileDetails(user));
     setPrompt('');
@@ -263,6 +268,27 @@ export default function PlanWithAiScreen() {
       </ThemedText>
       {credits ? <CreditsLine credits={credits} used={draft?.credits?.used} perDraft={draftCredits(settings)} /> : null}
 
+      {draft && !briefOpen ? (
+        <Card style={{ gap: Spacing.one }}>
+          <View style={styles.head}>
+            <ThemedText type="smallBold">Your brief</ThemedText>
+            <Pressable onPress={() => { setBriefOpen(true); setPane('describe'); }} accessibilityRole="button" accessibilityLabel="Edit brief" hitSlop={6}>
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>Edit brief</ThemedText>
+            </Pressable>
+          </View>
+          <ThemedText type="small" numberOfLines={2}>{prompt.trim() || `A trip to ${details.destinations.join(', ')}`}</ThemedText>
+          {detailsText ? (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>Using: {detailsText}</ThemedText>
+          ) : null}
+          <ThemedText type="small" themeColor="textSecondary">
+            To change this plan, use the chat. Edit the brief only to start the plan over.
+          </ThemedText>
+          <View style={{ flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.one }}>
+            <Button label="New chat" onPress={newChat} disabled={!!busy} variant="secondary" />
+          </View>
+        </Card>
+      ) : (
+      <>
       <View style={[styles.tabs, { borderColor: theme.backgroundSelected }]}>
         {(
           [
@@ -352,10 +378,9 @@ export default function PlanWithAiScreen() {
             </View>
       ) : null}
 
-      <ErrorText message={error} />
-      <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
-        <Button label={busy === 'drafting' ? 'Planning...' : draft ? 'Redraft' : 'Draft my trip'} onPress={run} disabled={!!busy} variant={draft ? 'secondary' : 'primary'} />
-        {draft ? <Button label="New chat" onPress={newChat} disabled={!!busy} variant="secondary" /> : null}
+      <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Button label={busy === 'drafting' ? 'Planning...' : draft ? `Redraft whole trip · ~${draftCredits(settings).toLocaleString()} credits` : 'Draft my trip'} onPress={run} disabled={!!busy} variant={draft ? 'secondary' : 'primary'} />
+        {draft ? <Button label="Cancel" onPress={() => setBriefOpen(false)} disabled={!!busy} variant="secondary" /> : null}
         {!busy && detailsText ? (
           <Pressable onPress={() => setPane('details')} style={{ flexShrink: 1 }} accessibilityRole="button" accessibilityLabel="Edit trip details">
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
@@ -372,6 +397,10 @@ export default function PlanWithAiScreen() {
           </View>
         ) : null}
       </View>
+
+      </>
+      )}
+      <ErrorText message={error} />
 
       {draft && recent.length > 1 ? (
         <View style={{ gap: Spacing.one }}>
