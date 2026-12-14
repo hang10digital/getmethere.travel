@@ -8,18 +8,17 @@ import { useTheme } from '@/hooks/use-theme';
 import { ThemedText } from './themed-text';
 import { HScroll } from '@/components/hscroll';
 
-export type ExploreTab = 'trips' | 'cities' | 'flights' | 'hotels' | 'lounges' | 'planners';
-const TABS: { value: ExploreTab; label: string; href: '/' | '/cities' | '/flights' | '/hotels' | '/lounges' | '/planners' }[] = [
+export type ExploreTab = 'trips' | 'cities' | 'flights' | 'hotels' | 'lounges';
+const TABS: { value: ExploreTab; label: string; href: '/' | '/cities' | '/flights' | '/hotels' | '/lounges' }[] = [
   { value: 'trips', label: 'Trips', href: '/' },
   { value: 'cities', label: 'Cities', href: '/cities' },
   { value: 'flights', label: 'Flights', href: '/flights' },
   { value: 'hotels', label: 'Hotels', href: '/hotels' },
   { value: 'lounges', label: 'Lounges', href: '/lounges' },
-  { value: 'planners', label: 'Planners', href: '/planners' },
 ];
 export const EXPLORE_PATHS = TABS.map((t) => t.href).filter((h) => h !== '/');
 
-/** The Trips / Cities / Flights / Hotels / Lounges / Planners switch at the top of Explore. Each is its own page. */
+/** The Trips / Cities / Flights / Hotels / Lounges switch at the top of Explore. Each is its own page. */
 export function ExploreTabs({ active, intro, sub }: { active: ExploreTab; intro: string; sub?: React.ReactNode }) {
   const { width } = useWindowDimensions();
   const small = width < 600 ? styles.smallTab : undefined;
