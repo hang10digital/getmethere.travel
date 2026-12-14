@@ -192,8 +192,9 @@ function PlanCard({
       style={[
         styles.card,
         { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
-        highlight && { borderColor: Accent, borderWidth: 2, backgroundColor: tint('0A') },
-        current && { borderColor: Accent, borderWidth: 2 },
+        // A 2px border would push the content down 1px: take it back from the padding so every card lines up.
+        highlight && { borderColor: Accent, borderWidth: 2, padding: Spacing.four - 1, backgroundColor: tint('0A') },
+        current && { borderColor: Accent, borderWidth: 2, padding: Spacing.four - 1 },
       ]}>
       <View style={styles.cardTop}>
         <ThemedText type="smallBold" style={{ fontSize: 18 }}>
@@ -201,7 +202,7 @@ function PlanCard({
         </ThemedText>
         {current ? <Tag label="Current" solid /> : recommended ? <Tag label="Recommended" solid /> : null}
       </View>
-      <ThemedText type="small" themeColor="textSecondary">
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
         {p.audience}
       </ThemedText>
       <View style={styles.priceRow}>
@@ -210,8 +211,8 @@ function PlanCard({
           {free ? 'forever' : '/ year'}
         </ThemedText>
       </View>
-      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -Spacing.two }}>
-        {free ? 'No card needed' : `About $${(p.pricePerYear / 12).toFixed(2)} a month, billed yearly`}
+      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -Spacing.two }} numberOfLines={1}>
+        {free ? 'No card needed' : `About $${(p.pricePerYear / 12).toFixed(2)}/mo, billed yearly`}
       </ThemedText>
 
       <Pressable
@@ -416,7 +417,7 @@ const styles = StyleSheet.create({
   tag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, alignSelf: 'center' },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, marginTop: Spacing.four },
   card: { flexGrow: 1, flexBasis: 230, borderWidth: 1, borderRadius: 20, padding: Spacing.four, gap: Spacing.three },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, minHeight: 26 },
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
   price: { fontSize: 44, lineHeight: 50, fontWeight: '700', letterSpacing: -1 },
   cta: { borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
