@@ -4,7 +4,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, useWindo
 
 import { FindPlannerLink } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Chip, ErrorText, Row, Screen, Segmented } from '@/components/ui';
+import { Button, Chip, ErrorText, Row, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -39,6 +39,7 @@ import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { rateAi } from '@/lib/ai-feedback';
 import { AiFeedbackBar } from '@/components/ai-feedback-bar';
 import { TripCover } from '@/components/trip-cover';
+import { TopUpCredits } from '@/components/top-up-credits';
 import { useCoverIdeas } from '@/lib/cover-ideas';
 import type { ItineraryItem } from '@/lib/types';
 import { daysBetween, formatDay } from '@/lib/dates';
@@ -241,19 +242,8 @@ export default function PlanWithAiScreen() {
     return (
       <Screen>
         <ThemedText type="subtitle">✨ Plan a trip with AI</ThemedText>
-        <Card style={{ gap: Spacing.two }}>
-          <ThemedText>Describe a trip in a sentence and get a full day-by-day plan with flights, places to stay and things to do, ready to edit.</ThemedText>
-          <ThemedText themeColor="textSecondary">
-            {credits
-              ? monthly
-                ? `You've used this month's AI credits. You get ${formatCredits(monthly)} more on the 1st, or add a credit pack any time.`
-                : `You're out of AI credits. Paid plans come with credits every month, or add a credit pack any time.`
-              : 'AI trip drafts come with the Explorer and Jetsetter plans.'}
-          </ThemedText>
-          <View style={{ alignSelf: 'flex-start' }}>
-            <Button label="See plans and credits" onPress={() => router.push('/pricing')} />
-          </View>
-        </Card>
+        <ThemedText themeColor="textSecondary">Describe a trip in a sentence and get a full day-by-day plan with flights, places to stay and things to do, ready to edit.</ThemedText>
+        <TopUpCredits monthly={monthly} what="draft your next trip" />
         <FindPlannerLink compact />
       </Screen>
     );

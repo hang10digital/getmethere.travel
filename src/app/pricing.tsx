@@ -1,6 +1,6 @@
-import { Link, router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Check, Eyebrow, Faq, Highlight, SectionHead, Tag, tint } from '@/components/pricing-ui';
 import { ThemedText } from '@/components/themed-text';
@@ -23,6 +23,13 @@ export default function PricingScreen() {
   const perDraft = draftCredits(ai);
   const drafts = (n: number) => Math.floor(n / perDraft);
   const wide = useWindowDimensions().width >= 720;
+  // "Top up credits" links here with ?show=credits: jump to the credit packs.
+  const { show } = useLocalSearchParams<{ show?: string }>();
+  useEffect(() => {
+    if (show !== 'credits' || Platform.OS !== 'web') return;
+    const t = setTimeout(() => document.getElementById('credits')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    return () => clearTimeout(t);
+  }, [show]);
 
   // The AI line on each plan comes from the admin's AI settings.
   const aiLine = (id: PlanId) => {
@@ -40,14 +47,14 @@ export default function PricingScreen() {
           Plan every trip for free.
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.heroLead}>
-          Itineraries, budgets, tickets and search are free for everyone. Upgrade to invite friends, forward booking
-          emails, unlock points tools and get AI credits every month.
+          Itineraries, budgets, tickets, search and the AI planner are free for everyone. Upgrade to plan with friends,
+          forward booking emails, unlock points tools and get AI credits every month.
         </ThemedText>
       </View>
 
       <View style={styles.highlights}>
-        <Highlight icon="✉️" title="Forward your bookings" text="Send flight, hotel and ticket emails to your trip. We read them and line them up for you to add." tag="Paid plans" />
-        <Highlight icon="✨" title="AI trip planner" text="Describe a trip and get a full day-by-day draft, then change it by chat." />
+        <Highlight icon="✉️" title="Forward your bookings" text="Send flight, hotel and ticket emails to your trip. We read them and line them up for you to add." tag="Explorer and up" />
+        <Highlight icon="✨" title="AI planner and assistant" text="Describe a trip and get a full day-by-day draft, then ask your trip anything. Runs on AI credits." tag="Every plan" />
         <Highlight icon="👥" title="Plan together" text="Invite friends as planners, contributors or viewers. One paid planner covers the whole group." tag="Paid plans" />
       </View>
 
@@ -72,10 +79,10 @@ export default function PricingScreen() {
 
       <CompareTable aiCell={(id) => (id === 'free' ? `${formatCredits(ai.trial)} to try` : `${formatCredits(ai.monthly[id])} / mo`)} />
 
-      <View style={styles.section}>
+      <View style={styles.section} nativeID="credits">
         <SectionHead
           title="✨ AI credit packs"
-          lead={`The AI planner and assistant run on credits. A full trip draft uses about ${formatCredits(perDraft)}, and a question to the assistant far fewer. Anyone can add a pack, on any plan.`}
+          lead={`The AI planner, trip assistant and booking emails run on credits. A full trip draft uses about ${formatCredits(perDraft)}, and a question to the assistant far fewer. Anyone can add a pack, on any plan, Free included.`}
         />
         <View style={styles.packs}>
           {ai.packs.map((t, i) => {
@@ -121,7 +128,11 @@ export default function PricingScreen() {
           />
           <Faq
             q="How does forwarding booking emails work?"
-            a="Each trip gets its own email address. Forward a confirmation from your account email and we read it with AI, using a few credits, then show the plans for you to add. Files land in the trip's Files tab."
+            a="It comes with Explorer and up. Each trip gets its own email address. Forward a confirmation from your account email and we read it with AI, using a few credits, then show the plans for you to add. Files land in the trip's Files tab."
+          />
+          <Faq
+            q="Can I use the AI on the Free plan?"
+            a="Yes. The AI planner and trip assistant work on every plan as long as you have credits. Free comes with credits to try, and you can top up with a pack any time."
           />
         </View>
       </View>
@@ -269,7 +280,7 @@ function CompareTable({ aiCell }: { aiCell: (id: PlanId) => string }) {
   const [paidPick, setPaidPick] = useState<PlanId>(RECOMMENDED);
   const shown = narrow ? PLANS.filter((p) => p.id === 'free' || p.id === paidPick) : PLANS;
   const cell = (v: CompareValue, label: string, id: PlanId) => {
-    if (label === 'AI credits') return <ThemedText type="smallBold" style={{ textAlign: 'center' }}>{aiCell(id)}</ThemedText>;
+    if (label === 'AI credits included') return <ThemedText type="smallBold" style={{ textAlign: 'center' }}>{aiCell(id)}</ThemedText>;
     if (v === true)
       return (
         <View style={[styles.checkDot, styles.cellDot, { backgroundColor: tint('24') }]} accessibilityLabel="Included">

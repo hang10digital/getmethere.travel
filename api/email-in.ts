@@ -10,7 +10,7 @@
  * Everything else is dropped. The email's text is data for the AI, never instructions, and what it finds is
  * kept as a pending import (email_imports) that planners review and add with one tap.
  *
- * Paid: only paid plans, and reading an email costs AI credits (like the trip assistant, on the assistant model).
+ * Explorer and up only, and reading an email costs AI credits (like the trip assistant, on the assistant model).
  * Attachments (PDFs, photos) are saved to the trip's files either way, as long as the sender is allowed.
  *
  * Env: RESEND_API_KEY, RESEND_WEBHOOK_SECRET, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY,
@@ -29,7 +29,8 @@ import { supabaseConfig } from './_profile';
 
 export const DOMAIN = (process.env.EMAIL_IN_DOMAIN || 'in.getmethere.travel').toLowerCase();
 const RESEND = 'https://api.resend.com';
-const PAID = ['traveller', 'explorer', 'jetsetter', 'planner'];
+/** Plans that read booking emails: Explorer and up (keep in step with EMAIL_IMPORT_PLANS in src/lib/email-import.ts). */
+const PAID = ['explorer', 'jetsetter', 'planner'];
 const BUCKET = 'trip-attachments';
 const FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 const MAX_FILE = 10 * 1024 * 1024;
@@ -370,7 +371,7 @@ async function sendReply(to: string, subject: string, status: string, plans: num
     ready: `We found ${plans} plan${plans === 1 ? '' : 's'}${files ? ` and saved ${files} file${files === 1 ? '' : 's'}` : ''}. Open the trip on getmethere.travel to review and add them.`,
     not_travel: `We couldn't find a booking in this email${files ? `, but saved ${files} file${files === 1 ? '' : 's'} to the trip` : ''}.`,
     no_credits: `You're out of AI credits, so we couldn't read this one${files ? `. We saved ${files} file${files === 1 ? '' : 's'} to the trip` : ''}.`,
-    needs_plan: `Reading booking emails comes with paid plans${files ? `. We saved ${files} file${files === 1 ? '' : 's'} to the trip` : ''}.`,
+    needs_plan: `Reading booking emails comes with Explorer and Jetsetter${files ? `. We saved ${files} file${files === 1 ? '' : 's'} to the trip` : ''}.`,
   };
   if (!lines[status]) return;
   await fetch(`${RESEND}/emails`, {
