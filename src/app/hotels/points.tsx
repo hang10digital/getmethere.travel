@@ -21,6 +21,8 @@ import { centsLabel, pointsLabel } from '@/lib/points';
 import { rewardsById, rewardsPrograms, transfersInto, type RewardsProgram } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { currenciesOf, statusIn } from '@/lib/wallet';
+import { PointsUpsell } from '@/components/upgrade-card';
+import { usePointsAccess } from '@/lib/plan-gates';
 
 const HOTEL_IDEAS = AWARD_IDEAS.filter((i) => i.cabin === 'Hotel');
 
@@ -29,7 +31,7 @@ const HOTEL_IDEAS = AWARD_IDEAS.filter((i) => i.cabin === 'Hotel');
  * with what each point gets compared with its usual worth; the tricks that stretch hotel points; the
  * hotel programs, yours first; and the card points that move into them.
  */
-export default function HotelPointsScreen() {
+function HotelPointsScreenBody() {
   const theme = useTheme();
   const wallet = useStore(selectMyWallet);
   const home = useHomeCity();
@@ -159,3 +161,15 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   hub: { borderRadius: 14, padding: Spacing.three, gap: 4, height: '100%' },
 });
+
+/** Points tools come with Explorer and Planner (src/lib/plan-gates.ts); everyone else sees what they'd get. */
+export default function HotelPointsScreen() {
+  const access = usePointsAccess();
+  if (access) return <HotelPointsScreenBody />;
+  return (
+    <Screen>
+      <HotelTabs active="points" intro="Stay on points instead of cash: where hotel points go furthest, the tricks that stretch them, and the programs behind them." />
+      {access === false ? <PointsUpsell /> : null}
+    </Screen>
+  );
+}

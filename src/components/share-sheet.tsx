@@ -4,9 +4,10 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Accent, AccentTint, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { addTripPeople, getInviteCode, getInviteRole, inviteByEmail, removeMember, requestFriend, setInviteRole, setMemberRole, setRsvp, updateTrip } from '@/lib/api';
+import { addTripPeople, getInviteCode, tripCanInvite, getInviteRole, inviteByEmail, removeMember, requestFriend, setInviteRole, setMemberRole, setRsvp, updateTrip } from '@/lib/api';
 import { groupSummary, isPlannerOf, memberOf, membersOf, ROLE_LABEL, RSVP_CHOICES, RSVP_LABEL, sortMembers } from '@/lib/group';
 import { openInviteEmail } from '@/lib/invite-email';
+import { UpgradeCard } from './upgrade-card';
 import { canNativeShare, copyText, nativeShare, siteUrl } from '@/lib/share';
 import { friendLists, selectCurrentUser, selectFriendships, useStore } from '@/lib/store';
 import type { Trip, TripRole, User, Visibility } from '@/lib/types';
@@ -88,16 +89,23 @@ export function ShareSheet({
   const [linkRole, setLinkRole] = useState<TripRole | null>(null);
   const [changing, setChanging] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Adding people needs someone planning the trip to be on a paid plan (null while checking).
+  const [canInvite, setCanInvite] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (!visible || code || !planner) return;
+    if (!visible || !planner) return;
+    tripCanInvite(trip.id).then(setCanInvite).catch(() => setCanInvite(true));
+  }, [visible, planner, trip.id]);
+
+  useEffect(() => {
+    if (!visible || code || !planner || !canInvite) return;
     getInviteCode(trip.id)
       .then(setCode)
       .catch((e: Error) => setError(e.message));
     getInviteRole(trip.id)
       .then(setLinkRole)
       .catch(() => setLinkRole('planner'));
-  }, [visible, code, trip.id, planner]);
+  }, [visible, code, trip.id, planner, canInvite]);
 
   const inviteUrl = code ? siteUrl(`/join/${code}`) : '';
   const viewUrl = siteUrl(`/trips/${trip.id}`);
@@ -232,7 +240,17 @@ export function ShareSheet({
             </View>
           ) : null}
 
-          {planner ? (
+          {planner && canInvite === false ? (
+            <UpgradeCard
+              compact
+              icon="👥"
+              plans="Paid plans"
+              title="Invite friends with a paid plan"
+              text="Adding people and invite links come with every paid plan. One paid planner is enough for the whole group, and friends on Free can still join and plan."
+            />
+          ) : null}
+
+          {planner && canInvite ? (
             adding ? (
               <View style={{ gap: Spacing.three, zIndex: 20 }}>
                 <ThemedText type="smallBold">Add people</ThemedText>
@@ -256,7 +274,7 @@ export function ShareSheet({
             )
           ) : null}
 
-          {planner ? (
+          {planner && canInvite ? (
             <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
               <ThemedText type="smallBold">Invite link</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">

@@ -7,12 +7,15 @@ import { Avatar } from '@/components/avatar';
 import { PeoplePicker } from '@/components/people-picker';
 import { PlaceField } from '@/components/place-field';
 import { RolePicker } from '@/components/role-picker';
+import { UpgradeCard } from '@/components/upgrade-card';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
 import { Button, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { LIMITS } from '@/lib/limits';
+import { useIsAdmin } from '@/lib/admin';
+import { canInviteOnPlan } from '@/lib/plans';
 import { addTripPeople, createTrip, inviteByEmail, PlanLimitError, requestFriend } from '@/lib/api';
 import { useCoverIdeas } from '@/lib/cover-ideas';
 import { setPendingEmailInvite } from '@/lib/invite-email';
@@ -48,6 +51,7 @@ export default function NewTripScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { ideas, looking } = useCoverIdeas(destination);
+  const admin = useIsAdmin(user?.id);
 
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
@@ -172,11 +176,23 @@ export default function NewTripScreen() {
         ) : null}
       </Section>
 
-      <Section label="Who's coming?" hint="Tap travel friends to add them. They get an invite and answer Going, Maybe or Can't make it.">
-        <PeoplePicker selected={people} onChange={setPeople} emails={emails} onEmailsChange={setEmails} />
-        {people.length || emails.length ? (
-          <RolePicker value={role} onChange={setRole} note="You can change this for each person later." />
-        ) : null}
+      <Section label="Who's coming?" hint={canInviteOnPlan(user.plan) || admin ? "Tap travel friends to add them. They get an invite and answer Going, Maybe or Can't make it." : undefined}>
+        {canInviteOnPlan(user.plan) || admin ? (
+          <>
+            <PeoplePicker selected={people} onChange={setPeople} emails={emails} onEmailsChange={setEmails} />
+            {people.length || emails.length ? (
+              <RolePicker value={role} onChange={setRole} note="You can change this for each person later." />
+            ) : null}
+          </>
+        ) : (
+          <UpgradeCard
+            compact
+            icon="👥"
+            plans="Paid plans"
+            title="Invite friends with a paid plan"
+            text="Adding people comes with every paid plan. One paid planner is enough for the whole group, and friends on Free can still join trips they're invited to."
+          />
+        )}
       </Section>
 
       <Section label="Who can see it">

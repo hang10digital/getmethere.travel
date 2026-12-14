@@ -27,9 +27,8 @@ export default function PricingScreen() {
 
   // The AI line on each plan comes from the admin's AI settings.
   const aiLine = (id: PlanId) => {
-    if (id === 'free') return `${formatCredits(ai.trial)} AI credits to try the AI planner`;
-    const n = drafts(ai.monthly[id]);
-    return `${formatCredits(ai.monthly[id])} AI credits a month${n ? ` (about ${n} trip draft${n === 1 ? '' : 's'})` : ''}`;
+    if (id === 'free') return `${formatCredits(ai.trial)} AI credits to try`;
+    return `${formatCredits(ai.monthly[id])} AI credits a month`;
   };
 
   return (
@@ -44,15 +43,15 @@ export default function PricingScreen() {
           Plan every trip for free.
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.heroLead}>
-          Itineraries, friends, tickets, search and points tools are free for everyone. Upgrade for more trips, monthly AI
-          credits and booking emails that file themselves.
+          Itineraries, budgets, tickets and search are free for everyone. Upgrade to invite friends, forward booking
+          emails, use points tools and get AI credits every month.
         </ThemedText>
       </View>
 
       <View style={styles.highlights}>
         <Highlight icon="✉️" title="Forward your bookings" text="Send flight, hotel and ticket emails to your trip. We read them and line them up for you to add." paid />
         <Highlight icon="✨" title="AI trip planner" text="Describe a trip and get a full day-by-day draft, then change it by chat." />
-        <Highlight icon="👥" title="Plan together, free" text="Invite friends as planners, contributors or viewers, and vote on every plan." />
+        <Highlight icon="👥" title="Plan together" text="Invite friends as planners, contributors or viewers. One paid planner covers the whole group." paid />
       </View>
 
       <View style={styles.cards}>
@@ -108,7 +107,8 @@ export default function PricingScreen() {
         <SectionHead title="Questions" />
         <View style={styles.faq}>
           <Faq q="Do trips I'm invited to count toward my limit?" a="No. Only trips you own count. Join as many friends' trips as you like." />
-          <Faq q="Do my friends need a paid plan to plan with me?" a="No. Travel friends, invites, roles, votes and comments are free for everyone on the trip." />
+          <Faq q="Does everyone on a trip need a paid plan?" a="No. One paid planner can invite the whole group. Friends on Free can join, plan, vote and comment." />
+          <Faq q="Are the points guides free?" a="Yes. Program guides and how-tos are free for everyone. The wallet, points deals and calculators come with Explorer and Planner." />
           <Faq
             q="What happens to AI credits I don't use?"
             a="Plan credits roll over for one month. Your plan's credits are always used first, and credits from packs never expire."

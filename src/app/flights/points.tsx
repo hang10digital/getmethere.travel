@@ -16,6 +16,8 @@ import { useHomeCode } from '@/lib/flight-home';
 import { samplePointsDeals } from '@/lib/points-deals';
 import { LEARN } from '@/lib/rewards-learn';
 import { rewardsForAirline, rewardsPrograms, type RewardsProgram } from '@/lib/rewards';
+import { PointsUpsell } from '@/components/upgrade-card';
+import { usePointsAccess } from '@/lib/plan-gates';
 
 /**
  * Explore → Flights → Points: flying on points rather than cash. Points deals lead, as cards like the
@@ -23,7 +25,7 @@ import { rewardsForAirline, rewardsPrograms, type RewardsProgram } from '@/lib/r
  * that find real seats, the trips where points go furthest (compact, each opening its program's guide),
  * the programs at the home airport, how-tos, and every airline and card program. Hotel points stay on /rewards.
  */
-export default function FlightPointsScreen() {
+function FlightPointsScreenBody() {
   const home = useHomeCode();
   const airport = home ? airportInfo(home) : undefined;
   const deals = samplePointsDeals(home);
@@ -100,3 +102,15 @@ export default function FlightPointsScreen() {
 const styles = StyleSheet.create({
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
 });
+
+/** Points tools come with Explorer and Planner (src/lib/plan-gates.ts); everyone else sees what they'd get. */
+export default function FlightPointsScreen() {
+  const access = usePointsAccess();
+  if (access) return <FlightPointsScreenBody />;
+  return (
+    <Screen>
+      <FlightTabs active="points" intro="Fly on points instead of cash: award deals, the tools that find seats, and the programs behind them." />
+      {access === false ? <PointsUpsell /> : null}
+    </Screen>
+  );
+}

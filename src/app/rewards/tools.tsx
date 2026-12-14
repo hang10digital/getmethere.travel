@@ -25,13 +25,15 @@ import {
 } from '@/lib/points';
 import { fullName, partnerOf, rewardsById, rewardsMark, rewardsPrograms, type RewardsProgram } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
+import { PointsUpsell } from '@/components/upgrade-card';
+import { usePointsAccess } from '@/lib/plan-gates';
 
 /**
  * Points tools: four small calculators (is this redemption worth it, what transfers give you, what your
  * points are worth, how far you are from status) and our table of point values. All on bundled data.
  * `?program=<rewards id>` preselects a program, from a guide page.
  */
-export default function PointsToolsScreen() {
+function PointsToolsScreenBody() {
   const { program } = useLocalSearchParams<{ program?: string }>();
   const start = rewardsById(program);
   return (
@@ -307,3 +309,15 @@ const styles = StyleSheet.create({
   tick: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1 },
   tierRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: 2 },
 });
+
+/** Points tools come with Explorer and Planner (src/lib/plan-gates.ts); everyone else sees what they'd get. */
+export default function PointsToolsScreen() {
+  const access = usePointsAccess();
+  if (access) return <PointsToolsScreenBody />;
+  return (
+    <Screen>
+      <ThemedText type="title">Points tools</ThemedText>
+      {access === false ? <PointsUpsell /> : null}
+    </Screen>
+  );
+}
