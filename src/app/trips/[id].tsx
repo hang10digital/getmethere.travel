@@ -196,6 +196,8 @@ export default function TripScreen() {
   const wide = useWindowDimensions().width >= 1000;
   const theme = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
+  // List view: days folded by tap on their header. Until someone folds or opens one, days already past are folded.
+  const [folded, setFolded] = useState<Set<string> | null>(null);
   const [adding, setAdding] = useState(false);
   // How the Ideas tab is filtered and sorted (a long list needs organising).
   const [ideaFilters, setIdeaFilters] = useState<IdeaFilters>(NO_IDEA_FILTERS);
@@ -250,6 +252,7 @@ export default function TripScreen() {
   const dayLabel = hasDays && tab === 'itinerary' ? (isTripOngoing(trip) ? 'Today' : 'Day by day') : undefined;
   const isOwner = user?.id === trip.ownerId;
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
+  const foldedDays = folded ?? new Set(days.filter((d) => d < localToday()));
   // Group trips: "Just my plans" hides what only other people in the group are doing.
   const isGroup = trip.memberIds.length > 0;
   const hasSplitPlans = items.some((i) => i.details.who?.length);
@@ -492,24 +495,19 @@ export default function TripScreen() {
   // One group of items (a day, or the ideas) in the chosen layout.
   const renderGroup = (group: ItineraryItem[]) => {
     if (view === 'photos') return <PhotoDay items={group} onOpen={(i) => setOpenId(i.id)} onSchedule={schedule} />;
+    // List rows open the plan in the same pop-up as Photos, so the list keeps its shape.
     if (view === 'list') {
       return (
         <View>
-          {group.map((i) =>
-            i.id === openId ? (
-              <View key={i.id} style={{ marginVertical: Spacing.two }}>
-                {renderItem(i, { open: true })}
-              </View>
-            ) : (
-              <CompactRow key={i.id} item={i} onPress={() => setOpenId(i.id)} onSchedule={schedule ? () => schedule(i) : undefined} />
-            ),
-          )}
+          {group.map((i) => (
+            <CompactRow key={i.id} item={i} onPress={() => setOpenId(i.id)} onSchedule={schedule ? () => schedule(i) : undefined} />
+          ))}
         </View>
       );
     }
     return group.map((i) => renderItem(i));
   };
-  const openItem = items.find((i) => i.id === (sheetId ?? (view === 'photos' ? openId : null)));
+  const openItem = items.find((i) => i.id === (sheetId ?? (view === 'photos' || view === 'list' ? openId : null)));
   const closeSheet = () => {
     setOpenId(null);
     setSheetId(null);
@@ -826,6 +824,16 @@ export default function TripScreen() {
                   </ThemedText>
                 </Pressable>
               ) : null}
+              {tab === 'itinerary' && view === 'list' && days.length > 1 ? (
+                <Pressable
+                  onPress={() => setFolded(foldedDays.size ? new Set() : new Set(days))}
+                  hitSlop={8}
+                  accessibilityRole="button">
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {foldedDays.size ? 'Expand all' : 'Collapse all'}
+                  </ThemedText>
+                </Pressable>
+              ) : null}
               <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} />
               {tab === 'itinerary' && !ownLayout ? <TypeFilter items={items.filter((i) => i.day)} value={filter} onChange={setFilter} /> : null}
             </View>
@@ -952,13 +960,25 @@ export default function TripScreen() {
             const nights = spans.evening;
             const empty = dayItems.length === 0 && checkouts.length === 0 && nights.length === 0;
             if (filter !== 'all' && empty) return null;
+            const fold = view === 'list' ? foldedDays.has(day) : undefined;
             return (
-              <View key={day} style={[styles.daySection, index > 0 && { marginTop: Spacing.four }]}>
+              <View key={day} style={[styles.daySection, index > 0 && { marginTop: view === 'list' ? 0 : Spacing.four }]}>
                 <DayHeader
                   index={index}
                   day={day}
                   places={dayPlaces(dayItems, nights)}
                   count={dayItems.length}
+                  folded={fold}
+                  onToggle={
+                    fold === undefined
+                      ? undefined
+                      : () => {
+                          const next = new Set(foldedDays);
+                          if (next.has(day)) next.delete(day);
+                          else next.add(day);
+                          setFolded(next);
+                        }
+                  }
                   action={
                     editable ? (
                       <View style={styles.dayActions}>
@@ -981,11 +1001,11 @@ export default function TripScreen() {
                     ) : undefined
                   }
                 />
-                {markerRows(checkouts)}
-                {dayItems.length > 0 ? renderDay(dayItems) : null}
+                {fold ? null : markerRows(checkouts)}
+                {!fold && dayItems.length > 0 ? renderDay(dayItems) : null}
                 {/* Where you sleep, at the end of each night of a stay (the check-in day shows the stay itself). */}
-                {markerRows(nights)}
-                {empty ? (
+                {fold ? null : markerRows(nights)}
+                {empty && !fold ? (
                   <ThemedText type="small" themeColor="textSecondary">
                     Free day. Nothing planned yet.
                   </ThemedText>

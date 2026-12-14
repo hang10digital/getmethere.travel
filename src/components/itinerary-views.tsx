@@ -9,13 +9,12 @@ import { itemFacts, itemWhen, type SpanMarker } from '@/lib/essentials';
 import { journey, routeLabel } from '@/lib/flight-times';
 import { subtypeOf } from '@/lib/item-types';
 import { useItemPhoto, useTripPhotoChoice } from '@/lib/place-photos';
-import { useStandInPool, type StockPhoto } from '@/lib/stock-photos';
+import { standInFor, useStandInPool, type StockPhoto } from '@/lib/stock-photos';
 import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon, itemEmoji, planLabel } from './item-icon';
 import { MoveToItinerary } from './move-to-itinerary';
-import { standInFor } from './place-card';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -554,11 +553,16 @@ export function DayHeader({
   places,
   count,
   action,
+  folded,
+  onToggle,
 }: {
   index: number;
   day: string;
   places: string[];
   count: number;
+  /** List view: the day's plans are folded away. With onToggle, tapping the header folds or opens it. */
+  folded?: boolean;
+  onToggle?: () => void;
   /** Shown at the right of the header instead of the plan count, e.g. "+ Add" in edit mode. */
   action?: React.ReactNode;
 }) {
@@ -568,7 +572,12 @@ export function DayHeader({
   const weekday = date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
   return (
     // A tinted band with a dark date tile: the one solid shape on the page, so days stand apart when scanning.
-    <View style={[styles.dayHead, { backgroundColor: theme.backgroundElement }]}>
+    <Pressable
+      onPress={onToggle}
+      disabled={!onToggle}
+      accessibilityRole={onToggle ? 'button' : undefined}
+      accessibilityState={onToggle ? { expanded: !folded } : undefined}
+      style={[styles.dayHead, { backgroundColor: theme.backgroundElement }]}>
       <View style={[styles.dateTile, { backgroundColor: theme.text }]}>
         <ThemedText style={[styles.dateMonth, { color: theme.background, opacity: 0.75 }]}>{month}</ThemedText>
         <ThemedText style={[styles.dateNum, { color: theme.background }]}>{date.getUTCDate()}</ThemedText>
@@ -585,6 +594,11 @@ export function DayHeader({
               {count === 1 ? '1 plan' : `${count} plans`}
             </ThemedText>
           ) : null)}
+          {onToggle ? (
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+              {folded ? '▸' : '▾'}
+            </ThemedText>
+          ) : null}
         </View>
         {places.length ? (
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
@@ -592,7 +606,7 @@ export function DayHeader({
           </ThemedText>
         ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
