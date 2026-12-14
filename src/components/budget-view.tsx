@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -23,6 +24,7 @@ import {
   useRates,
 } from '@/lib/budget';
 import { formatDay } from '@/lib/dates';
+import { planById } from '@/lib/plans';
 import { categoryOf, itemTime } from '@/lib/item-types';
 import { shortName } from '@/lib/profile';
 import type { Category, ItineraryItem, Trip, User } from '@/lib/types';
@@ -52,6 +54,7 @@ export function BudgetView({
   userId,
   missingTables,
   missingSettleUp,
+  groupTools,
   onOpen,
   onError,
 }: {
@@ -67,6 +70,11 @@ export function BudgetView({
   userId: string | null;
   missingTables?: boolean;
   missingSettleUp?: boolean;
+  /**
+   * The group tools (Per person, who paid, settle up, guests with someone): paid, unlocked when anyone
+   * planning the trip is on a paid plan. Null while that's being checked.
+   */
+  groupTools: boolean | null;
   onOpen: (item: ItineraryItem) => void;
   onError: (message: string | null) => void;
 }) {
@@ -79,7 +87,8 @@ export function BudgetView({
   const sum = summarize(items, costs, currency, people, memberIds, rates);
   const [targetDraft, setTargetDraft] = useState<string | null>(null);
   const isGroup = people.travellers > 1;
-  const canSettle = people.named.length > 1;
+  const together = people.named.length > 1;
+  const canSettle = together && groupTools === true;
   const userOf = (id: string) => group.find((u) => u.id === id);
   const nameOf = (id: string) => {
     const u = userOf(id);
@@ -203,7 +212,8 @@ export function BudgetView({
       ) : null}
 
       {/* Each person's share. */}
-      {isGroup && sum.plans.length ? (
+      {together && sum.plans.length && groupTools === false ? <GroupUpsell /> : null}
+      {isGroup && sum.plans.length && (groupTools === true || (!together && groupTools !== null)) ? (
         <Section title="Per person" hint={sum.uneven ? 'Each share counts only the plans that person is on.' : 'Everyone is on every priced plan, so shares are equal.'}>
           {sum.shares.map((s) => (
             <ShareRow
@@ -263,7 +273,16 @@ export function BudgetView({
         <View style={styles.setting}>
           <ThemedText type="smallBold">{people.named.length > 1 ? 'Guests not on Getmethere' : 'Travellers'}</ThemedText>
           <View style={styles.stepper}>
-            {people.named.length > 1 ? (
+            {together && groupTools === false ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {people.guests ? `${people.guests} ${people.guests === 1 ? 'guest' : 'guests'} on this trip. ` : ''}Adding a partner, kids or friends
+                who aren’t on Getmethere, each covered by their person, comes with group budgeting on a{' '}
+                <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }} onPress={() => router.push('/pricing')}>
+                  paid plan
+                </ThemedText>
+                .
+              </ThemedText>
+            ) : together ? (
               <GuestList people={people} userId={userId} nameOf={nameOf} onChange={setGuests} />
             ) : (
               <>
@@ -297,6 +316,37 @@ export function BudgetView({
           />
         </View>
       </View>
+    </View>
+  );
+}
+
+/** On a group trip without a paid planner: what the group tools do, and where to get them. */
+function GroupUpsell() {
+  const theme = useTheme();
+  return (
+    <View style={[styles.upsell, { backgroundColor: AccentTint, borderColor: Accent }]}>
+      <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+        Split costs with your group
+      </ThemedText>
+      <View style={{ gap: 2 }}>
+        {[
+          'Each person’s share, counting only the plans they’re on',
+          'Who paid what, and the fewest payments to settle up',
+          'Guests not on Getmethere, covered by their person',
+        ].map((t) => (
+          <ThemedText key={t} type="small" style={{ color: theme.text }}>
+            ✓ {t}
+          </ThemedText>
+        ))}
+      </View>
+      <ThemedText type="small" themeColor="textSecondary">
+        Unlocks when anyone planning this trip is on a paid plan, from ${planById('traveller').pricePerYear} a year. One paid planner covers the whole group.
+      </ThemedText>
+      <Pressable onPress={() => router.push('/pricing')} style={[styles.upsellButton, { backgroundColor: Accent }]} accessibilityRole="button">
+        <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
+          See plans
+        </ThemedText>
+      </Pressable>
     </View>
   );
 }
@@ -729,6 +779,8 @@ function Step({ label, more, onPress }: { label: string; more: boolean; onPress:
 }
 
 const styles = StyleSheet.create({
+  upsell: { borderRadius: 16, borderWidth: 1, padding: Spacing.three, gap: Spacing.two },
+  upsellButton: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
   notice: { borderRadius: 12, padding: Spacing.three },
   hero: { borderRadius: 18, padding: Spacing.four, gap: 2 },
   kicker: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },

@@ -12,7 +12,7 @@ export type Plan = {
 /**
  * The plan cards on /pricing. Keep these to what each plan really changes in the code today:
  * the trip cap (enforce_trip_limit), AI credits (Admin → AI, added on the page) and email import
- * (EMAIL_IMPORT_PLANS / api/email-in.ts), invites (paid-invites.sql), points tools (POINTS_PLANS) and the pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
+ * (EMAIL_IMPORT_PLANS / api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools (POINTS_PLANS) and the pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
  */
 export const PLANS: Plan[] = [
   {
@@ -29,7 +29,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 100,
     audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 100 trips', 'Invite friends to trips', 'Email bookings into trips', '250 MB of files per trip', 'Soon: offline trips'],
+    features: ['Everything in Free', 'Up to 100 trips', 'Invite friends to trips', 'Split costs and settle up', 'Email bookings into trips', '250 MB of files per trip', 'Soon: offline trips'],
   },
   {
     id: 'explorer',
@@ -70,7 +70,7 @@ export const COMPARE: CompareSection[] = [
       { label: 'Itinerary: day by day, calendar and Today view', values: all() },
       { label: 'Flights, stays and transport with times, codes and layovers', values: all() },
       { label: 'Ideas with filters, then move them onto a day in one tap', values: all() },
-      { label: 'Budget: prices on every plan and the trip total', values: all() },
+      { label: 'Budget: prices on every plan, the trip total and your share', values: all() },
       { label: 'Files: tickets, boarding passes and bookings', hint: 'Private to the people planning the trip.', values: all() },
       { label: 'File space per trip', values: { free: '50 MB', traveller: '250 MB', explorer: '1 GB', planner: '2 GB' } },
       { label: 'Print or save the trip as a PDF', values: all() },
@@ -83,6 +83,7 @@ export const COMPARE: CompareSection[] = [
       { label: 'Travel friends', values: all() },
       { label: "Join trips you're invited to", values: all() },
       { label: 'Invite people to your trips', hint: 'One paid planner is enough for the whole group.', values: paid() },
+      { label: 'Group budget: each person’s share, who paid and settle up', hint: 'Guests not on Getmethere, covered by their person. One paid planner unlocks it for the whole group.', values: paid() },
       { label: 'Roles: Viewer, Contributor or Planner', values: all() },
       { label: '👍 / 👎 votes and comments on plans', values: all() },
       { label: 'Share a trip publicly, or copy one', values: all() },
