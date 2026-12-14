@@ -1,7 +1,8 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { Action } from '@/components/admin-ui';
 import { ReplyBox, StatusTag, SupportThread } from '@/components/support-ui';
 import { ThemedText } from '@/components/themed-text';
@@ -26,13 +27,7 @@ export default function SupportTicketScreen() {
 
   return (
     <Screen>
-      <Link href="/support" asChild>
-        <Pressable hitSlop={8}>
-          <ThemedText type="small" themeColor="textSecondary">
-            ← Help & support
-          </ThemedText>
-        </Pressable>
-      </Link>
+      <BackLink parent={{ label: 'Help & support', href: '/support' }} title={t?.subject} />
       <ErrorText message={error} />
       {!t ? (
         loading ? null : (

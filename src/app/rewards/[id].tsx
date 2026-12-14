@@ -1,6 +1,7 @@
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { brandStyles, LinkPill, LoyaltyBox, PillRow, PlainPill, QuietLinks } from '@/components/brand-ui';
 import { ArticleColumns, articleStyles, Callout, Compare, Faq, IconCards, InfoTable, PointList, Rich, StatBox, Steps, TextCards, ToolsEnd, type ArticleSection, type GlanceFact, type ToolLink } from '@/components/article-ui';
 import { ThemedText } from '@/components/themed-text';
@@ -194,11 +195,7 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
 
   return (
     <Screen>
-      <Link href="/rewards">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← All rewards programs
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'All rewards programs', href: '/rewards' }} title={r.name} />
 
       <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
         <MarkLogo mark={rewardsMark(r)} size={64} />

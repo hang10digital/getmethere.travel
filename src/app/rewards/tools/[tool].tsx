@@ -1,6 +1,7 @@
-import { Link, Redirect, useLocalSearchParams, type Href } from 'expo-router';
+import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { ArticleColumns, articleStyles, GlanceBox, PointList, Rich, Steps, ToolsEnd, type ArticleSection } from '@/components/article-ui';
 import { CitySection } from '@/components/city-ui';
 import { LearnTiles } from '@/components/learn-tiles';
@@ -44,11 +45,7 @@ export default function PointsToolScreen() {
 
   return (
     <Screen>
-      <Link href="/rewards/tools">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← Points tools
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'Points tools', href: '/rewards/tools' }} title={tool.title} />
       <View style={styles.head}>
         <View style={[styles.disc, width < 600 && styles.discSmall, { backgroundColor: theme.backgroundElement }]}>
           <LineIcon name={tool.icon} color={Accent} size={width < 600 ? 20 : 26} />

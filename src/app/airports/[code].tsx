@@ -3,6 +3,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { CitySection } from '@/components/city-ui';
 import { FlightDealCard } from '@/components/flight-deal-card';
 import { LoungeCard, LoungeShelf } from '@/components/lounge-card';
@@ -63,11 +64,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
 
   return (
     <Screen>
-      <Link href="/airports">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← All airports
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'All airports', href: '/airports' }} title={a.name} />
 
       <View style={[styles.hero, { backgroundColor: theme.backgroundElement }]}>
         <ThemedText style={[styles.code, { color: Accent }]}>{a.code}</ThemedText>

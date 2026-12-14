@@ -1,6 +1,7 @@
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { CitySection } from '@/components/city-ui';
 import { LearnTiles } from '@/components/learn-tiles';
 import { LineIcon } from '@/components/line-icon';
@@ -29,11 +30,7 @@ export default function PointsToolsHub() {
   const guides = ['basics', 'worth', 'transfers'].map(learnById).filter((g): g is LearnGuide => g !== null);
   return (
     <Screen>
-      <Link href="/rewards">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← Rewards
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'Rewards', href: '/rewards' }} />
       <View style={{ gap: Spacing.one, maxWidth: 720 }}>
         <ThemedText type="title">Points tools</ThemedText>
         <ThemedText themeColor="textSecondary">Quick answers before you book with points or move them. Each tool has its own page, with how to use it and the guides that go with it.</ThemedText>

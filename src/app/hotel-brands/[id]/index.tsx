@@ -1,6 +1,7 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { BrandHotels, BrandLoyalty } from '@/components/brand-hotels';
 import { BrandLogo, brandStyles } from '@/components/brand-ui';
 import { ThemedText } from '@/components/themed-text';
@@ -37,11 +38,7 @@ function BrandPage({ b }: { b: HotelBrand }) {
 
   return (
     <Screen>
-      <Link href="/hotel-brands">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← All hotel brands
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'All hotel brands', href: '/hotel-brands' }} title={b.name} />
 
       <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
         <BrandLogo {...groupLogo(b)} name={b.name} width={132} height={84} />
