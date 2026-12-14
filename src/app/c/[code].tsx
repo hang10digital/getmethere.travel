@@ -55,6 +55,8 @@ function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  // The client lets the planner quote their note as a review (pro planners only).
+  const [share, setShare] = useState(true);
 
   const dated = items.filter((i) => i.day);
   const options = items.filter((i) => !i.day);
@@ -64,7 +66,7 @@ function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f
   for (const list of byDay.values()) list.sort((a, b) => itemTime(a).localeCompare(itemTime(b)));
   const tripNotes = data.feedback.filter((f) => !f.itemId && f.comment);
 
-  const send = async (itemId: string | null, input: { vote?: 1 | -1 | 0; comment?: string }) => {
+  const send = async (itemId: string | null, input: { vote?: 1 | -1 | 0; comment?: string; share?: boolean }) => {
     setError(null);
     try {
       await addClientFeedback(data.code, { itemId, ...input, authorName: author });
@@ -201,12 +203,26 @@ function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f
           placeholderTextColor={theme.textSecondary}
           style={[styles.noteInput, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
         />
+        {planner.pro ? (
+          <Pressable
+            onPress={() => setShare(!share)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: share }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+            <View style={[styles.check, { borderColor: share ? Accent : theme.textSecondary, backgroundColor: share ? Accent : 'transparent' }]}>
+              {share ? <ThemedText style={{ color: '#fff', fontSize: 12, lineHeight: 14, fontWeight: '800' }}>✓</ThemedText> : null}
+            </View>
+            <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
+              {brand} can quote this as a review on their profile
+            </ThemedText>
+          </Pressable>
+        ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
           <Button
             label="Send note"
             disabled={!note.trim()}
             onPress={() =>
-              void send(null, { comment: note }).then((ok) => {
+              void send(null, { comment: note, share: planner.pro && share }).then((ok) => {
                 if (ok) {
                   setNote('');
                   setSent(true);
@@ -359,5 +375,6 @@ const styles = StyleSheet.create({
   feedbackRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   vote: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two + 2, paddingVertical: 4 },
   contact: { borderTopWidth: 1, paddingTop: Spacing.three, gap: Spacing.two, marginTop: Spacing.three },
+  check: { width: 18, height: 18, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   contactLinks: { flexDirection: 'row', gap: Spacing.four, flexWrap: 'wrap' },
 });

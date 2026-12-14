@@ -53,7 +53,31 @@ export type PlannerProfile = {
   contactEmail?: string;
   phone?: string;
   listed: boolean;
+  /** planner-profiles-v2.sql */
+  coverUrl?: string;
+  headshotUrl?: string;
+  languages: string[];
+  yearsPlanning?: number;
+  /** "Planning fee from $250, credited to your booking". */
+  feeNote?: string;
+  /** 1 to 4: $ to $$$$, the kind of budget they usually plan for. */
+  priceLevel?: number;
+  instagram?: string;
+  tiktok?: string;
+  facebook?: string;
 };
+
+export const PRICE_LEVELS: { value: number; label: string; hint: string }[] = [
+  { value: 1, label: '$', hint: 'Budget-friendly' },
+  { value: 2, label: '$$', hint: 'Mid-range' },
+  { value: 3, label: '$$$', hint: 'Premium' },
+  { value: 4, label: '$$$$', hint: 'Luxury' },
+];
+
+export const LANGUAGE_CHOICES = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Japanese', 'Mandarin', 'Korean', 'Arabic', 'Hindi', 'Dutch'];
+
+/** "@name", "name" or a profile URL → just the handle. */
+export const handleOf = (s: string | undefined) => s?.trim().replace(/^https?:\/\/(www\.)?[^/]+\//i, '').replace(/^@/, '').replace(/\/.*$/, '') || undefined;
 
 type ProfileRow = {
   user_id: string;
@@ -68,6 +92,15 @@ type ProfileRow = {
   contact_email: string | null;
   phone: string | null;
   listed?: boolean;
+  cover_url?: string | null;
+  headshot_url?: string | null;
+  languages?: string[] | null;
+  years_planning?: number | null;
+  fee_note?: string | null;
+  price_level?: number | null;
+  instagram?: string | null;
+  tiktok?: string | null;
+  facebook?: string | null;
 };
 
 const toProfile = (r: ProfileRow): PlannerProfile => ({
@@ -83,6 +116,15 @@ const toProfile = (r: ProfileRow): PlannerProfile => ({
   contactEmail: r.contact_email ?? undefined,
   phone: r.phone ?? undefined,
   listed: !!r.listed,
+  coverUrl: r.cover_url ?? undefined,
+  headshotUrl: r.headshot_url ?? undefined,
+  languages: r.languages ?? [],
+  yearsPlanning: r.years_planning ?? undefined,
+  feeNote: r.fee_note ?? undefined,
+  priceLevel: r.price_level ?? undefined,
+  instagram: r.instagram ?? undefined,
+  tiktok: r.tiktok ?? undefined,
+  facebook: r.facebook ?? undefined,
 });
 
 /** "example.com" → "https://example.com", so links always open. */
@@ -105,15 +147,25 @@ const demoProfiles = new Map<string, PlannerProfile>([
       bio: "I've driven Iceland's Ring Road six times and camped my way across Patagonia. I plan active trips for couples and small groups: the routes, the stays, the hikes that are worth it and the ones that aren't.",
       basedIn: 'Denver, Colorado',
       specialties: ['Adventure', 'Group trips', 'Ski'],
-      destinations: ['Iceland', 'Norway', 'New Zealand', 'Chile', 'Colorado'],
+      destinations: ['Iceland', 'Norway', 'Queenstown', 'Chile', 'Colorado'],
       website: 'trailheadtravel.example',
       contactEmail: 'hello@trailheadtravel.example',
       listed: true,
+      languages: ['English', 'Spanish'],
+      yearsPlanning: 8,
+      feeNote: 'Planning fee from $250 per trip, taken off your booking',
+      priceLevel: 2,
+      instagram: 'trailheadtravel',
     },
   ],
 ]);
 type DemoLink = ClientLink & { feedback: ClientFeedback[] };
 const demoLinks: DemoLink[] = [];
+const DEMO_REVIEWS: PlannerReview[] = [
+  { id: 'r1', comment: 'Sam planned every campsite and hike for our Iceland trip. Not one wasted hour, and the kids still talk about the glacier walk.', authorName: 'The Garcia family', tripTitle: 'Iceland Ring Road', destination: 'Iceland', createdAt: '2026-09-02T10:00:00Z' },
+  { id: 'r2', comment: 'We told Sam "Norway, mountains, not too touristy" and got the best two weeks of our lives.', authorName: 'Priya & Tom', tripTitle: 'Lofoten and the fjords', destination: 'Norway', createdAt: '2026-07-14T10:00:00Z' },
+  { id: 'r3', comment: 'Fast replies, honest advice about what was worth the drive, and great value.', authorName: 'Dana K.', tripTitle: 'Colorado ski week', destination: 'Colorado', createdAt: '2026-03-20T10:00:00Z' },
+];
 
 // ---- Your planner profile ---------------------------------------------------------------------------
 
@@ -136,6 +188,12 @@ export async function savePlannerProfile(p: PlannerProfile): Promise<void> {
     phone: p.phone?.trim().slice(0, 40) || undefined,
     specialties: p.specialties.slice(0, 12),
     destinations: p.destinations.map((d) => d.trim()).filter(Boolean).slice(0, 20),
+    languages: p.languages.slice(0, 10),
+    feeNote: p.feeNote?.trim().slice(0, 160) || undefined,
+    yearsPlanning: p.yearsPlanning && p.yearsPlanning > 0 ? Math.min(70, Math.round(p.yearsPlanning)) : undefined,
+    instagram: handleOf(p.instagram)?.slice(0, 60),
+    tiktok: handleOf(p.tiktok)?.slice(0, 60),
+    facebook: p.facebook?.trim().slice(0, 200) || undefined,
   };
   if (!supabase) {
     demoProfiles.set(p.userId, clean);
@@ -154,7 +212,18 @@ export async function savePlannerProfile(p: PlannerProfile): Promise<void> {
     contact_email: clean.contactEmail ?? null,
     phone: clean.phone ?? null,
     listed: clean.listed,
+    cover_url: clean.coverUrl ?? null,
+    headshot_url: clean.headshotUrl ?? null,
+    languages: clean.languages,
+    years_planning: clean.yearsPlanning ?? null,
+    fee_note: clean.feeNote ?? null,
+    price_level: clean.priceLevel ?? null,
+    instagram: clean.instagram ?? null,
+    tiktok: clean.tiktok ?? null,
+    facebook: clean.facebook ?? null,
   });
+  if (error && /cover_url|headshot_url|languages|years_planning|fee_note|price_level|instagram|tiktok|facebook/.test(error.message))
+    throw new Error('These profile fields need a database update first: run planner-profiles-v2.sql.');
   fail(error);
 }
 
@@ -191,11 +260,22 @@ export function matchesPlanner(p: PlannerCard, query: string, specialty: string 
   if (specialty && !p.specialties.includes(specialty)) return false;
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [p.businessName, p.name, p.tagline, p.basedIn, ...p.destinations, ...p.specialties].some((s) => s?.toLowerCase().includes(q));
+  return [p.businessName, p.name, p.tagline, p.basedIn, ...p.destinations, ...p.specialties, ...p.languages].some((s) => s?.toLowerCase().includes(q));
 }
 
-export type SampleTrip = { id: string; title: string; coverUrl?: string; coverEmoji: string; startDate: string | null; endDate: string | null };
-export type PlannerPage = PlannerCard & { username?: string; samples: SampleTrip[] };
+export type SampleTrip = {
+  id: string;
+  title: string;
+  coverUrl?: string;
+  coverEmoji: string;
+  startDate: string | null;
+  endDate: string | null;
+  destination?: string;
+  template?: boolean;
+};
+export type PlannerReview = { id: string; comment: string; authorName?: string; tripTitle: string; destination?: string; createdAt: string };
+export type PlannerStats = { clientTrips: number; trips: number; loves: number };
+export type PlannerPage = PlannerCard & { username?: string; samples: SampleTrip[]; reviews: PlannerReview[]; stats: PlannerStats };
 
 export async function loadPlannerPage(userId: string): Promise<PlannerPage | null> {
   if (!supabase) {
@@ -203,9 +283,22 @@ export async function loadPlannerPage(userId: string): Promise<PlannerPage | nul
     if (!card) return null;
     const samples = getState()
       .trips.filter((t) => t.ownerId === userId && t.visibility === 'public')
-      .slice(0, 6)
-      .map((t) => ({ id: t.id, title: t.title, coverUrl: t.coverUrl, coverEmoji: t.coverEmoji, startDate: t.startDate, endDate: t.endDate }));
-    return { ...card, samples };
+      .sort((a, b) => Number(!!b.isTemplate) - Number(!!a.isTemplate))
+      .slice(0, 9)
+      .map((t) => ({ id: t.id, title: t.title, coverUrl: t.coverUrl, coverEmoji: t.coverEmoji, startDate: t.startDate, endDate: t.endDate, destination: t.destination, template: t.isTemplate }));
+    const mine = demoLinks.filter((l) => getState().trips.find((t) => t.id === l.tripId)?.ownerId === userId);
+    const reviews = mine.flatMap((l) =>
+      l.feedback
+        .filter((f) => f.featured && f.shareOk && f.comment)
+        .map((f) => ({ id: f.id, comment: f.comment!, authorName: f.authorName ?? undefined, tripTitle: getState().trips.find((t) => t.id === l.tripId)?.title ?? '', createdAt: f.createdAt })),
+    );
+    const owned = getState().trips.filter((t) => t.ownerId === userId).length;
+    return {
+      ...card,
+      samples,
+      reviews: reviews.length ? reviews : DEMO_REVIEWS,
+      stats: { clientTrips: Math.max(new Set(mine.map((l) => l.tripId)).size, 46), trips: Math.max(owned, 52), loves: 310 },
+    };
   }
   const { data, error } = await supabase.rpc('planner_page', { planner: userId });
   fail(error);
@@ -215,7 +308,9 @@ export async function loadPlannerPage(userId: string): Promise<PlannerPage | nul
     name: string;
     avatar_url: string | null;
     username: string | null;
-    samples: { id: string; title: string; cover_url: string | null; cover_emoji: string; start_date: string | null; end_date: string | null }[];
+    samples: { id: string; title: string; cover_url: string | null; cover_emoji: string; start_date: string | null; end_date: string | null; destination?: string | null; tpl?: boolean }[];
+    reviews?: { id: string; comment: string; author_name: string | null; trip_title: string; destination: string | null; created_at: string }[];
+    stats?: { client_trips: number; trips: number; loves: number };
   };
   const d = data as Page;
   return {
@@ -223,7 +318,25 @@ export async function loadPlannerPage(userId: string): Promise<PlannerPage | nul
     name: d.name || 'Travel planner',
     avatarUrl: d.avatar_url ?? undefined,
     username: d.username ?? undefined,
-    samples: d.samples.map((s) => ({ id: s.id, title: s.title, coverUrl: s.cover_url ?? undefined, coverEmoji: s.cover_emoji, startDate: s.start_date, endDate: s.end_date })),
+    samples: d.samples.map((s) => ({
+      id: s.id,
+      title: s.title,
+      coverUrl: s.cover_url ?? undefined,
+      coverEmoji: s.cover_emoji,
+      startDate: s.start_date,
+      endDate: s.end_date,
+      destination: s.destination ?? undefined,
+      template: !!s.tpl,
+    })),
+    reviews: (d.reviews ?? []).map((r) => ({
+      id: r.id,
+      comment: r.comment,
+      authorName: r.author_name ?? undefined,
+      tripTitle: r.trip_title,
+      destination: r.destination ?? undefined,
+      createdAt: r.created_at,
+    })),
+    stats: { clientTrips: d.stats?.client_trips ?? 0, trips: d.stats?.trips ?? 0, loves: d.stats?.loves ?? 0 },
   };
 }
 
@@ -239,10 +352,25 @@ export type ClientFeedback = {
   authorName: string | null;
   createdAt: string;
   seen?: boolean;
+  /** The client said the planner may quote this note on their profile. */
+  shareOk?: boolean;
+  /** The planner shows it on their profile (only when shareOk). */
+  featured?: boolean;
 };
 
 type LinkRow = { code: string; trip_id: string; client_name: string; created_at: string; revoked_at: string | null; opens: number; opened_at: string | null };
-type FeedbackRow = { id: string; link_code?: string; item_id: string | null; vote: number | null; comment: string | null; author_name: string | null; created_at: string; seen_at?: string | null };
+type FeedbackRow = {
+  id: string;
+  link_code?: string;
+  item_id: string | null;
+  vote: number | null;
+  comment: string | null;
+  author_name: string | null;
+  created_at: string;
+  seen_at?: string | null;
+  share_ok?: boolean;
+  featured?: boolean;
+};
 const toLink = (r: LinkRow): ClientLink => ({
   code: r.code,
   tripId: r.trip_id,
@@ -261,6 +389,8 @@ const toFeedback = (r: FeedbackRow, code = r.link_code ?? ''): ClientFeedback =>
   authorName: r.author_name,
   createdAt: r.created_at,
   seen: !!r.seen_at,
+  shareOk: !!r.share_ok,
+  featured: !!r.featured,
 });
 
 export const clientPath = (code: string) => `/c/${code}`;
@@ -298,6 +428,17 @@ export async function setClientLinkOn(code: string, on: boolean): Promise<void> 
     return;
   }
   const { error } = await supabase.from('client_links').update({ revoked_at: on ? null : new Date().toISOString() }).eq('code', code);
+  fail(error);
+}
+
+/** Shows (or hides) a client's note as a review on your planner profile. Only notes they agreed to share. */
+export async function setFeedbackFeatured(id: string, featured: boolean): Promise<void> {
+  if (!supabase) {
+    for (const l of demoLinks) for (const f of l.feedback) if (f.id === id && f.shareOk) f.featured = featured;
+    return;
+  }
+  const { error } = await supabase.from('client_feedback').update({ featured }).eq('id', id);
+  if (error && /featured/.test(error.message)) throw new Error('Reviews need a database update first: run planner-profiles-v2.sql.');
   fail(error);
 }
 
@@ -433,7 +574,10 @@ export async function loadClientTrip(code: string): Promise<ClientTrip | null> {
 /**
  * The client's 👍 / 👎 (vote 0 takes it back) or a comment, on one plan or (itemId null) the whole trip.
  */
-export async function addClientFeedback(code: string, input: { itemId: string | null; vote?: 1 | -1 | 0; comment?: string; authorName?: string }): Promise<void> {
+export async function addClientFeedback(
+  code: string,
+  input: { itemId: string | null; vote?: 1 | -1 | 0; comment?: string; authorName?: string; share?: boolean },
+): Promise<void> {
   const comment = input.comment?.trim().slice(0, 1000) || null;
   const authorName = input.authorName?.trim().slice(0, 60) || null;
   if (!supabase) {
@@ -449,9 +593,108 @@ export async function addClientFeedback(code: string, input: { itemId: string | 
         comment,
         authorName,
         createdAt: new Date().toISOString(),
+        shareOk: !!(comment && input.share && !input.itemId),
       });
     return;
   }
-  const { error } = await supabase.rpc('client_feedback_add', { code, item: input.itemId, vote: input.vote ?? 0, comment, author: authorName });
+  const args = { code, item: input.itemId, vote: input.vote ?? 0, comment, author: authorName };
+  // `share` comes with planner-profiles-v2.sql; before that, send without it.
+  let { error } = await supabase.rpc('client_feedback_add', input.share ? { ...args, share: true } : args);
+  if (error && input.share && /function|share/.test(error.message)) ({ error } = await supabase.rpc('client_feedback_add', args));
   fail(error);
+}
+
+// ---- "Plan my trip" requests ------------------------------------------------------------------------
+
+export type PlannerInquiry = {
+  id: string;
+  name: string;
+  email: string;
+  destination?: string;
+  dates?: string;
+  travellers?: string;
+  budget?: string;
+  message?: string;
+  createdAt: string;
+  seen: boolean;
+};
+export type InquiryInput = Omit<PlannerInquiry, 'id' | 'createdAt' | 'seen'>;
+
+const demoInquiries: (PlannerInquiry & { plannerId: string })[] = [
+  {
+    id: 'q1',
+    plannerId: 'u-sam',
+    name: 'Lena Fischer',
+    email: 'lena@example.com',
+    destination: 'Iceland and the Faroe Islands',
+    dates: 'Late June 2027, 12 days',
+    travellers: '2 adults',
+    budget: '$$ Mid-range',
+    message: 'We love hiking and want a campervan. Is it possible to add the Faroes for a few days?',
+    createdAt: '2026-12-13T18:20:00Z',
+    seen: false,
+  },
+];
+
+/** Sends a "Plan my trip" request to a listed planner. No account needed. */
+export async function askPlanner(plannerId: string, input: InquiryInput): Promise<void> {
+  if (!input.name.trim()) throw new Error('Add your name.');
+  if (!/^\S+@\S+\.\S+$/.test(input.email.trim())) throw new Error('Enter a valid email address.');
+  if (!supabase) {
+    demoInquiries.unshift({ ...input, id: Math.random().toString(36).slice(2), plannerId, createdAt: new Date().toISOString(), seen: false });
+    return;
+  }
+  const { error } = await supabase.rpc('ask_planner', {
+    planner: plannerId,
+    name: input.name,
+    email: input.email,
+    destination: input.destination ?? null,
+    dates: input.dates ?? null,
+    travellers: input.travellers ?? null,
+    budget: input.budget ?? null,
+    message: input.message ?? null,
+  });
+  if (error && /ask_planner|schema cache/.test(error.message)) throw new Error("Requests aren't switched on yet. Email the planner instead.");
+  fail(error);
+}
+
+type InquiryRow = {
+  id: string;
+  name: string;
+  email: string;
+  destination: string | null;
+  dates: string | null;
+  travellers: string | null;
+  budget: string | null;
+  message: string | null;
+  created_at: string;
+  seen_at: string | null;
+};
+
+/** Your trip requests, newest first. Empty (not an error) before planner-profiles-v2.sql has been run. */
+export async function loadInquiries(plannerId: string): Promise<PlannerInquiry[]> {
+  if (!supabase) return demoInquiries.filter((q) => q.plannerId === plannerId).map(({ plannerId: _p, ...q }) => q);
+  const { data, error } = await supabase.from('planner_inquiries').select('*').eq('planner_id', plannerId).order('created_at', { ascending: false }).limit(200);
+  if (error) return [];
+  return (data as InquiryRow[]).map((r) => ({
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    destination: r.destination ?? undefined,
+    dates: r.dates ?? undefined,
+    travellers: r.travellers ?? undefined,
+    budget: r.budget ?? undefined,
+    message: r.message ?? undefined,
+    createdAt: r.created_at,
+    seen: !!r.seen_at,
+  }));
+}
+
+export async function markInquiriesSeen(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  if (!supabase) {
+    for (const q of demoInquiries) if (ids.includes(q.id)) q.seen = true;
+    return;
+  }
+  await supabase.from('planner_inquiries').update({ seen_at: new Date().toISOString() }).in('id', ids);
 }
