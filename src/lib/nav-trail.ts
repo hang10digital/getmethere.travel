@@ -28,6 +28,7 @@ export function usePageTitle(title: string | undefined) {
 const STATIC: Record<string, string> = {
   '/': 'Home',
   '/home': 'Home',
+  '/discover': 'Discover',
   '/cities': 'All cities',
   '/saved': 'Saved',
   '/trips': 'My travel',

@@ -7,7 +7,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { countryByCode, flag } from '@/lib/countries';
 import { formatDay } from '@/lib/dates';
 import { copyText } from '@/lib/share';
-import { maskNumber, passportWarning, type TravelDocs } from '@/lib/travel-docs';
+import { maskNumber, passportWarning, SEAT_PREFS, type TravelDocs } from '@/lib/travel-docs';
 import { saveTravelDocs, useDocsAccess, useTravelDocs } from '@/lib/travel-docs-api';
 
 import { ThemedText } from './themed-text';
@@ -187,6 +187,24 @@ export function PassportNotice({ end, countries, docs }: { end: string | null; c
         </Link>
       </View>
     </View>
+  );
+}
+
+/** On one of your flights: your seat and meal picks as a reminder. Only you see it; it reads your own travel documents. */
+export function SeatMealReminder() {
+  const { docs } = useTravelDocs();
+  const seat = docs.seat && docs.seat !== 'any' ? SEAT_PREFS.find((s) => s.value === docs.seat)?.label : undefined;
+  if (!seat && !docs.meal) return null;
+  return (
+    <ThemedText type="small" themeColor="textSecondary">
+      Your {[seat ? `seat: ${seat}` : '', docs.meal ? `Meal: ${docs.meal}` : ''].filter(Boolean).join(' · ')}. Only you see this. Ask for it with the airline. (
+      <Link href="/documents">
+        <ThemedText type="small" style={{ color: Accent }}>
+          Edit
+        </ThemedText>
+      </Link>
+      )
+    </ThemedText>
   );
 }
 
