@@ -65,6 +65,8 @@ import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from
 import { TripChat } from '@/components/trip-chat';
 import { TripAssistant } from '@/components/trip-assistant';
 import { TripEvents } from '@/components/trip-events';
+import { PassportNotice } from '@/components/travel-docs-ui';
+import { tripCountries, tripDestinations } from '@/lib/trip-stats';
 import { CheckAction, TripCheckCard, useIgnoredIssues, useTripCheck } from '@/components/trip-check';
 import { hotelSearchUrl } from '@/lib/affiliate';
 import { EmailImports, EmailInboxCard } from '@/components/email-import';
@@ -749,6 +751,9 @@ export default function TripScreen() {
             emailImports.setImports((list) => (next ? list.map((i) => (i.id === importId ? next : i)) : list.filter((i) => i.id !== importId)))
           }
         />
+      ) : null}
+      {tab === 'itinerary' && onTrip && !trip.archived && trip.endDate && trip.endDate >= today ? (
+        <PassportNotice end={trip.endDate} countries={tripCountries(tripDestinations(items))} />
       ) : null}
       {tab === 'itinerary' && editable && user && !trip.archived && (trip.endDate ?? '9999') >= today ? (
         <TripCheckCard
