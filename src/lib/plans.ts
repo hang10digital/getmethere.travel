@@ -20,7 +20,7 @@ export const PLANS: Plan[] = [
     name: 'Free',
     pricePerYear: 0,
     tripLimit: 50,
-    audience: 'Everything you need to plan a trip',
+    audience: 'Everything to plan a trip',
     features: ['Up to 50 trips', 'Itinerary, ideas, budget, tickets and PDF', 'Plan with friends', 'Flight and hotel search, points tools', 'Travel map and badges'],
   },
   {
