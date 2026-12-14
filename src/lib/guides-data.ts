@@ -97,7 +97,14 @@ It's a full day, and a car or rideshares make it easier. With less time, keep th
     title: 'The Gaslamp and downtown San Diego guide',
     updated: '2026-12',
     dek: 'Victorian blocks of restaurants and rooftop bars, the ballpark and the bay, all a short walk apart. The easiest base for a first visit without a car, and the place to be when the sun goes down.',
-    body: `## The vibe and who it suits
+    body: `## At a glance
+- **Best for**: Nightlife, first visits
+- **Busiest**: Thu–Sat nights
+- **Getting around**: On foot + trolley
+- **To the airport**: About 10 min by car
+- **Watch for**: Comic-Con week in July
+
+## The vibe and who it suits
 The Gaslamp Quarter is downtown San Diego's historic heart: about sixteen blocks along 4th, 5th and 6th Avenues, from Broadway down to the convention center, lined with more than ninety Victorian-era buildings. By day it's a pleasant place to wander, look up at the old facades and have a long lunch. At night, especially Thursday to Saturday, it turns into the city's busiest nightlife district, with rooftop bars, clubs and crowds on 5th Avenue.
 
 Around it, the rest of downtown has its own character. **East Village** to the east is newer and more residential, built up around [[Petco Park]], home of the Padres. The **Marina District** and **Embarcadero** run along the bay, with waterfront parks, Seaport Village and the cruise terminals. **Core-Columbia** to the north is the office and civic centre.
@@ -155,7 +162,14 @@ Everything here is within a short walk or a short ferry ride, so you can leave t
     title: 'The Little Italy San Diego guide',
     updated: '2026-12',
     dek: 'A compact grid of restaurants, coffee bars and breweries between downtown and the airport, with a big street market twice a week and the bay at the bottom of the hill.',
-    body: `## The vibe and who it suits
+    body: `## At a glance
+- **Best for**: Restaurants and cafés
+- **Market**: Saturday Mercato
+- **Getting around**: On foot
+- **To downtown**: 15 min walk
+- **To the airport**: A short rideshare
+
+## The vibe and who it suits
 Little Italy sits just north of downtown, between the freeway and the bay. It was the home of San Diego's Italian fishing families, who worked the tuna fleet that made the city famous in the early twentieth century. Today it's mostly new apartment buildings around a handful of old streets, and it has the city's densest collection of restaurants, cafés and bars.
 
 India Street and Kettner Boulevard are the main streets, and the neon Little Italy sign over India Street is the neighbourhood's landmark. It's walkable, tidy and lively in the evening without the late-night edge of the Gaslamp.
@@ -201,7 +215,14 @@ If you're not here on a Saturday, the Wednesday market is smaller but still wort
     title: 'The La Jolla guide',
     updated: '2026-12',
     dek: 'Sea lions on the rocks, sea caves to kayak into and clifftop walks above clear water, with an upscale village on top. San Diego at its most beautiful, and its most expensive.',
-    body: `## The vibe and who it suits
+    body: `## At a glance
+- **Best for**: Coast and sea lions
+- **From downtown**: 20–30 min drive
+- **Getting around**: Car, then on foot
+- **Parking**: Arrive before 10
+- **Seal pups**: Mid-Dec to mid-May
+
+## The vibe and who it suits
 La Jolla is a seaside community about fifteen miles north of downtown, inside the city of San Diego but with the feel of a separate resort town. The village sits on a headland above a rocky, cove-cut coast. Its streets are full of galleries, boutiques and restaurants, and the waterfront below is one of the best stretches of coast in Southern California.
 
 The wildlife is the big draw. Sea lions haul out on the rocks around the cove and harbor seals use the beach at the Children's Pool, all a few steps from the footpath. The water off the cove is a protected underwater park, which keeps it clear and full of fish.
@@ -251,7 +272,14 @@ Water days depend on the swell and the tide, so check conditions the day before 
     title: 'The North Park guide',
     updated: '2026-12',
     dek: 'Craft breweries, independent restaurants, vintage shops and a weekly market, in a walkable neighbourhood of 1920s bungalows next to Balboa Park. Where San Diegans go out.',
-    body: `## The vibe and who it suits
+    body: `## At a glance
+- **Best for**: Breweries and food
+- **Market**: Thursdays
+- **Getting around**: On foot + bus
+- **From downtown**: About 10 min drive
+- **Next door**: [[Balboa Park]]
+
+## The vibe and who it suits
 North Park is the neighbourhood San Diegans point to when they want to show visitors where they actually eat and drink. It grew up in the early twentieth century as a streetcar suburb, and its streets are lined with Craftsman bungalows and Spanish-style cottages. Its main streets, **30th Street** and **University Avenue**, are packed with independent restaurants, breweries, coffee roasters, cocktail bars and vintage shops.
 
 The big neon North Park sign over University Avenue at 30th Street marks the centre. The Observatory North Park, a restored 1929 theatre on University Avenue, hosts touring bands.
@@ -299,7 +327,14 @@ Balboa Park museums often close one weekday, so check before you plan the midday
     title: 'The Pacific Beach guide',
     updated: '2026-12',
     dek: 'A busy, young beach town with a boardwalk for bikes and skates, surf schools, tacos and bars that fill up at sunset. San Diego\'s social beach, with calm Mission Bay on its back side.',
-    body: `## The vibe and who it suits
+    body: `## At a glance
+- **Best for**: Beach and nightlife
+- **Busiest**: Summer weekends
+- **Getting around**: Boardwalk by bike
+- **From downtown**: 15–20 min drive
+- **Next door**: [[Mission Beach]]
+
+## The vibe and who it suits
 Pacific Beach, known to everyone as **PB**, is the city's liveliest beach neighbourhood. It has a long sandy beach and a busy boardwalk on the ocean side, and the quieter shores of Mission Bay behind it. **Garnet Avenue**, the main street, runs inland from [[Crystal Pier]] with surf shops, taco stands, bars and brunch spots.
 
 The crowd is young and social: students, surfers, groups of friends and plenty of visitors. Days are about the beach and the boardwalk; nights are about the bars on Garnet and Mission Boulevard.

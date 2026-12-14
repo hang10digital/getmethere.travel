@@ -1,14 +1,16 @@
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { localCities } from '@/lib/api';
+import type { CityArea } from '@/lib/areas';
 import { cityKeyOf, citySlug, type City } from '@/lib/discover';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 
+import { areaPageHref } from './area-ui';
 import { ThemedText } from './themed-text';
 
 /**
@@ -97,24 +99,15 @@ export function useCityCommunity(city: Pick<City, 'key'>): CityCommunityStats | 
 
 const fmt = (n: number) => n.toLocaleString();
 
-/**
- * "San Diego on getmethere": a small strip of our own numbers (been, planning, locals, rank), each shown
- * only when it clears the floor. Nothing at all when none do.
- */
-export function CityCommunity({ city }: { city: Pick<City, 'key' | 'name'> }) {
+type Stat = { value: string; label: string };
+
+function StatsStrip({ title, items, link }: { title: string; items: Stat[]; link?: { href: Href | string; label: string } }) {
   const theme = useTheme();
-  const stats = useCityCommunity(city);
-  if (!stats) return null;
-  const items: { value: string; label: string }[] = [];
-  if (stats.visited != null) items.push({ value: fmt(stats.visited), label: `getmethere travellers have been` });
-  if (stats.planning != null) items.push({ value: fmt(stats.planning), label: `are planning a trip here` });
-  if (stats.locals != null) items.push({ value: fmt(stats.locals), label: `members call ${city.name} home` });
-  if (stats.rank != null) items.push({ value: `#${stats.rank}`, label: `most visited city on getmethere` });
   if (!items.length) return null;
   return (
     <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.title}>
-        {city.name} on getmethere
+        {title}
       </ThemedText>
       <View style={styles.row}>
         {items.map((it) => (
@@ -126,15 +119,69 @@ export function CityCommunity({ city }: { city: Pick<City, 'key' | 'name'> }) {
           </View>
         ))}
       </View>
-      {stats.visited != null ? (
-        <Link href={`/places/${citySlug(city.key)}/people`}>
+      {link ? (
+        <Link href={link.href as Href}>
           <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
-            See who&apos;s been →
+            {link.label} →
           </ThemedText>
         </Link>
       ) : null}
     </View>
   );
+}
+
+/**
+ * "San Diego on getmethere": a small strip of our own numbers (been, planning, locals, rank), each shown
+ * only when it clears the floor. Nothing at all when none do.
+ */
+export function CityCommunity({ city }: { city: Pick<City, 'key' | 'name'> }) {
+  const stats = useCityCommunity(city);
+  if (!stats) return null;
+  const items: Stat[] = [];
+  if (stats.visited != null) items.push({ value: fmt(stats.visited), label: 'getmethere travellers have been' });
+  if (stats.planning != null) items.push({ value: fmt(stats.planning), label: 'are planning a trip here' });
+  if (stats.locals != null) items.push({ value: fmt(stats.locals), label: `members call ${city.name} home` });
+  if (stats.rank != null) items.push({ value: `#${stats.rank}`, label: 'most visited city on getmethere' });
+  return (
+    <StatsStrip
+      title={`${city.name} on getmethere`}
+      items={items}
+      link={stats.visited != null ? { href: `/places/${citySlug(city.key)}/people`, label: "See who's been" } : undefined}
+    />
+  );
+}
+
+/**
+ * People on a set of public trips who have been (the trip has ended) and who are going (it hasn't started):
+ * owners and everyone on the trip.
+ */
+function peopleOn(trips: CityArea['trips'], today: string) {
+  const been = new Set<string>();
+  const going = new Set<string>();
+  for (const t of trips) {
+    if (!t.startDate) continue;
+    for (const p of [t.ownerId, ...t.memberIds]) {
+      if ((t.endDate ?? t.startDate) < today) been.add(p);
+      else if (t.startDate > today) going.add(p);
+    }
+  }
+  return { been: been.size, going: going.size };
+}
+
+/**
+ * The same strip for a neighbourhood, from the public trips that spent time there (the city's people
+ * page lists them anyway): been, planning, and its rank among the city's neighbourhoods. Same floor.
+ */
+export function AreaCommunity({ area, areas, cityName }: { area: CityArea; areas: CityArea[]; cityName: string }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const counts = areas.filter((a) => !a.hidden).map((a) => ({ key: a.key, ...peopleOn(a.trips, today) }));
+  const mine = counts.find((c) => c.key === area.key) ?? peopleOn(area.trips, today);
+  const items: Stat[] = [];
+  if (mine.been >= COMMUNITY_FLOOR) items.push({ value: fmt(mine.been), label: `getmethere travellers have spent time here` });
+  if (mine.going >= COMMUNITY_FLOOR) items.push({ value: fmt(mine.going), label: 'are planning to go' });
+  const rank = 1 + counts.filter((c) => c.been > mine.been).length;
+  if (mine.been >= COMMUNITY_FLOOR && rank <= 10) items.push({ value: `#${rank}`, label: `most visited neighbourhood in ${cityName}` });
+  return <StatsStrip title={`${area.name} on getmethere`} items={items} link={items.length ? { href: areaPageHref(area, 'trips'), label: 'See their trips' } : undefined} />;
 }
 
 const styles = StyleSheet.create({

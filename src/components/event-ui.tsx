@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Accent, Spacing } from '@/constants/theme';
 import { citySlug } from '@/lib/discover';
 import { MONTH_ORDER } from '@/lib/explore';
+import { areaNamed, type CityArea } from '@/lib/areas';
 import { eventHeartKey, type Heartable } from '@/lib/hearts';
 import {
   costLabel,
@@ -15,6 +16,7 @@ import {
   rangeLabel,
   isOn,
   inMonth,
+  bySoonest,
   todayIso,
   MONTHS_SHORT,
   useCityEvents,
@@ -164,6 +166,26 @@ export function GuideEvents({ cityKey, cityName }: { cityKey: string; cityName: 
         {picks.map(({ month, event: e, occurrence, more }) => (
           <MonthEvent key={e.id} month={month} event={e} occurrence={occurrence} more={more} cityKey={cityKey} cityName={cityName} />
         ))}
+      </Shelf>
+    </View>
+  );
+}
+
+/**
+ * A neighbourhood guide's events: every event on our list held in that neighbourhood, soonest first, in the
+ * same small cards as the city guide's month row. Nothing when it has fewer than two.
+ */
+export function AreaEvents({ city, area, areas }: { city: { key: string; name: string }; area: CityArea; areas: CityArea[] }) {
+  const { events } = useCityEvents(city.key);
+  const here = bySoonest(events.filter((e) => areaNamed(areas, e.area)?.key === area.key));
+  if (here.length < 2) return null;
+  return (
+    <View style={guideStyles.guide}>
+      <Shelf title={`Events in ${area.name}`} hint="Coming up, soonest first" itemWidth={196} more={{ href: eventsHref(city.key), label: `All events in ${city.name}` }}>
+        {here.map((e) => {
+          const o = nextOccurrence(e);
+          return <MonthEvent key={e.id} month={o ? Number(o.start.slice(5, 7)) : 1} event={e} occurrence={o} more={0} cityKey={city.key} cityName={city.name} />;
+        })}
       </Shelf>
     </View>
   );
