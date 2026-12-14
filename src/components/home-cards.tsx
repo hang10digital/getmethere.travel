@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
 import { cityKeyOf, type City } from '@/lib/discover';
 import { useCityCover } from '@/lib/city-photos';
-import { daysBetween } from '@/lib/dates';
 import { BUDGETS, mainStyle, STYLE_ICONS, tripFacts, type TripFacts } from '@/lib/explore';
 import { rsvpCounts } from '@/lib/group';
 import { subtypeOf } from '@/lib/item-types';
@@ -42,24 +41,29 @@ function Chip({ icon, label, text }: { icon: LineIconName | null; label: string;
 }
 
 /** The quiet icon row under a trip on Home: dates, days, places, who's going, flights, stays, budget. */
-export function TripIconRow({ trip, items }: { trip: Trip; items: ItineraryItem[] }) {
+export function TripIconRow({ trip, items, part = 'all' }: { trip: Trip; items: ItineraryItem[]; part?: 'when' | 'rest' | 'all' | 'rest-days' }) {
   const mine = items.filter((i) => i.tripId === trip.id);
   const facts: TripFacts = tripFacts(trip, mine);
   const dated = !!(trip.startDate && trip.endDate);
-  const days = dated ? daysBetween(trip.startDate!, trip.endDate!).length : 0;
+  const days = dated ? Math.round((Date.parse(`${trip.endDate}T00:00:00Z`) - Date.parse(`${trip.startDate}T00:00:00Z`)) / 86400000) + 1 : 0;
   const people = Math.max(1, rsvpCounts(trip).going);
   const flights = mine.filter((i) => i.category === 'travel' && i.subtype === 'flight').length;
   const stays = mine.filter((i) => i.category === 'stay').length;
   const budget = BUDGETS.find((b) => b.value === facts.budget);
   const style = mainStyle(facts.styles);
-  return (
-    <View style={styles.row}>
+  const when = (
+    <>
       {dated ? (
         <Chip icon="calendar" label={`${trip.startDate} to ${trip.endDate}`} text={shortDates(trip.startDate!, trip.endDate!)} />
       ) : (
         <Chip icon="calendar" label="Dates not set yet" text="No dates" />
       )}
       {days > 0 ? <Chip icon="clock" label={plural(days, 'day')} text={plural(days, 'day')} /> : null}
+    </>
+  );
+  const rest = (
+    <>
+      {part === 'rest-days' && days > 0 ? <Chip icon="clock" label={plural(days, 'day')} text={plural(days, 'day')} /> : null}
       {facts.places.length ? (
         <Chip
           icon="pin"
@@ -76,6 +80,12 @@ export function TripIconRow({ trip, items }: { trip: Trip; items: ItineraryItem[
         </HoverHint>
       ) : null}
       {budget ? <Chip icon={null} label={`Budget: ${budget.label} · ${budget.hint.toLowerCase()}`} text={budget.label} /> : null}
+    </>
+  );
+  return (
+    <View style={styles.row}>
+      {part !== 'rest' && part !== 'rest-days' ? when : null}
+      {part !== 'when' ? rest : null}
     </View>
   );
 }
@@ -88,9 +98,6 @@ export function IdeaIconRow({ item, trip }: { item: ItineraryItem; trip: Trip })
     <View style={styles.row}>
       <HoverHint label={type.label} style={styles.chip}>
         <ThemedText style={styles.styleIcon}>{type.icon}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.num} numberOfLines={1}>
-          {type.label}
-        </ThemedText>
       </HoverHint>
       {where ? <Chip icon="pin" label={`In ${where}`} text={where} /> : null}
       <Chip icon="luggage" label={`In your trip "${trip.title}"`} text={trip.title} />
@@ -120,8 +127,8 @@ export function HomeTripCover({ trip, items, height, children }: { trip: Trip; i
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 12, minWidth: 0, flexShrink: 1, overflow: 'hidden' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 },
   num: { fontSize: 13, fontWeight: '600' },
   styleIcon: { fontSize: 13, lineHeight: 18, filter: 'grayscale(1)', opacity: 0.75 } as object,
 });

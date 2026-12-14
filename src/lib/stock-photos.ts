@@ -76,6 +76,9 @@ export const STAND_IN: Record<string, string[]> = {
   rental: ['bright apartment interior', 'vacation rental living room'],
   camping: ['campsite tent', 'camping under stars'],
   lounge: ['airport lounge', 'airport lounge seating'],
+  // Getting there
+  flight: ['airplane wing window view', 'airplane in sky', 'airport terminal departures'],
+  train: ['train travel scenic', 'railway station platform'],
   // See & do (src/lib/thing-kinds.ts)
   beaches: ['beach coastline', 'sandy beach waves', 'ocean pier'],
   museums: ['museum gallery interior', 'art museum visitors', 'science museum exhibit'],
