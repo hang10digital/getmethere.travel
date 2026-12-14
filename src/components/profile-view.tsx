@@ -367,6 +367,7 @@ function TravelSection({ summary, own, first }: { summary: TravelSummary; own?: 
   const tiles: { n: string; of?: string; label: string }[] = [
     { n: fmt(s.unCountries), of: `/${UN_COUNTRIES}`, label: s.unCountries === 1 ? 'country' : 'countries' },
     { n: fmt(s.continents.length), of: `/${ALL_CONTINENTS}`, label: s.continents.length === 1 ? 'continent' : 'continents' },
+    ...(s.usStates ? [{ n: fmt(s.usStates), of: '/50', label: s.usStates === 1 ? 'US state' : 'US states' }] : []),
     ...(s.km >= 1 ? [{ n: flown.value, label: `${flown.unit} flown` }] : []),
     ...(s.flights ? [{ n: fmt(s.flights), label: s.flights === 1 ? 'flight' : 'flights' }] : []),
     ...(s.nights ? [{ n: fmt(s.nights), label: s.nights === 1 ? 'night away' : 'nights away' }] : []),

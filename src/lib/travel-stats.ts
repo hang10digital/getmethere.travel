@@ -121,7 +121,19 @@ function top<T>(values: T[]): { value: T; count: number } | null {
 }
 
 /** A city someone has been to, for a pin on their map: where it is and the trips that went there. */
-export type CityPin = { key: string; name: string; country: string; lat: number; lng: number; trips: { id: string; title: string }[] };
+export type CityPin = {
+  key: string;
+  name: string;
+  country: string;
+  /** The state or province it's in, as an ISO 3166-2 code ("US-CA"), when we know it. */
+  region?: string;
+  lat: number;
+  lng: number;
+  trips: { id: string; title: string }[];
+};
+
+/** Old region codes in the airport list that ISO has since changed. */
+const REGION_ALIASES: Record<string, string> = { 'DE-BR': 'DE-BB' };
 
 /**
  * The cities these trips went to, with coordinates from the city's airport (so it's all offline). Towns
@@ -139,7 +151,8 @@ function cityPins(past: Trip[], itemsOf: (t: Trip) => ItineraryItem[]): CityPin[
       const key = place.keys.find((k) => k.startsWith('c:'));
       const at = place.keys.filter((k) => k.startsWith('a:')).map((k) => airportCoords(k.slice(2))).find((c) => !!c);
       if (!key || !at) continue;
-      const pin = pins.get(key) ?? { key, name: place.name, country: key.split(':')[1], lat: at[0], lng: at[1], trips: [] };
+      const region = place.keys.find((k) => k.startsWith('r:'))?.slice(2);
+      const pin = pins.get(key) ?? { key, name: place.name, country: key.split(':')[1], region: region && (REGION_ALIASES[region] ?? region), lat: at[0], lng: at[1], trips: [] };
       if (!pin.trips.some((x) => x.id === t.id)) pin.trips.push({ id: t.id, title: t.title });
       pins.set(key, pin);
     }
@@ -165,6 +178,8 @@ export type TravelSummary = {
   facts: FunFact[];
   /** Cities visited on ended trips, for pins on the map. */
   pins: CityPin[];
+  /** US states visited (the 50, not DC), from the cities pinned. */
+  usStates: number;
   /** The ended trips that went to each country, by ISO code. */
   countryTrips: Record<string, { id: string; title: string }[]>;
 };
@@ -260,6 +275,8 @@ export function travelSummary(user: User, trips: Trip[], items: ItineraryItem[],
     });
   }
 
+  const pins = cityPins(past, itemsOf).filter((p) => !hidden.has(p.country.toUpperCase()));
+
   return {
     past,
     countries,
@@ -271,7 +288,8 @@ export function travelSummary(user: User, trips: Trip[], items: ItineraryItem[],
     cities: citiesFromTrips(past, pastItems, on).length,
     places: placeKeys.size,
     facts,
-    pins: cityPins(past, itemsOf).filter((p) => !hidden.has(p.country.toUpperCase())),
+    pins,
+    usStates: new Set(pins.filter((p) => p.region?.startsWith('US-') && p.region !== 'US-DC').map((p) => p.region)).size,
     countryTrips: Object.fromEntries([...tripCountries].map(([c, ts]) => [c, ts.map((t) => ({ id: t.id, title: t.title }))])),
   };
 }
