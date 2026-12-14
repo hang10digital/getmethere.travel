@@ -84,8 +84,11 @@ export function ItemRow({
   manage,
   votes,
   onVote,
+  footer,
 }: {
   item: ItineraryItem;
+  /** A row at the bottom of the card, open or closed (a poll option's vote and pick). */
+  footer?: ReactNode;
   /** Who on the trip gave this plan 👍 or 👎, and your own vote. Left out when votes aren't shown. */
   votes?: PlanVotes;
   /** Casts or takes back your vote (planners and contributors). Without it the votes are read-only. */
@@ -329,6 +332,7 @@ export function ItemRow({
           ) : null}
         </View>
       )}
+      {footer}
     </View>
   );
 }

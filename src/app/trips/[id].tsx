@@ -432,7 +432,7 @@ export default function TripScreen() {
       if (input) applyMove([{ item, input }], 'Moved to', input.day ?? undefined);
     };
     const set = setOf(item, items);
-    // Making options (Add an option, Compare with…) is a group tool: one paid planner on the trip unlocks it.
+    // Making options (Add an option, Start a poll with…) is a group tool: one paid planner on the trip unlocks it.
     const gated = (f: () => void) => (canMakeOptions ? f : () => setPollsUpsell(true));
     return {
       manage: <PlanManage title={item.title} onEdit={then(() => setEditingId(item.id))} onDelete={then(() => run(() => deleteItem(trip.id, item.id)))} />,
@@ -441,7 +441,7 @@ export default function TripScreen() {
         title={item.title}
         onAddOption={!item.details.picked ? then(gated(() => openAdd(item.day, item.time ?? undefined, !item.day, item))) : undefined}
         onCompare={!item.details.picked ? then(gated(() => setComparingId(item.id))) : undefined}
-        onPickOption={set && !item.details.picked ? then(() => pickOption(item, set, true)) : undefined}
+        inPoll={!!set}
         onUnpickOption={set && item.details.picked ? then(() => pickOption(item, set, false)) : undefined}
         onLeaveOptions={set ? then(() => run(() => updateItem(trip.id, item.id, asInput(item, { choice: undefined, picked: undefined })))) : undefined}
         onDayBefore={dayIndex > 0 ? then(() => byDay(-1)) : undefined}
@@ -454,7 +454,8 @@ export default function TripScreen() {
     };
   };
 
-  const renderItem = (item: ItineraryItem, opts: { open?: boolean; badge?: string } = {}) => (
+  // `poll`: an option in a poll shows its vote in its own footer instead of the 👍/👎 buttons.
+  const renderItem = (item: ItineraryItem, opts: { open?: boolean; badge?: string; footer?: React.ReactNode } = {}) => (
     <ItemRow
       key={item.id}
       item={item}
@@ -464,8 +465,9 @@ export default function TripScreen() {
       cost={costFor(item.id)}
       comments={commentsOn(item.id)}
       onComment={onTrip ? () => commentOn(item.id) : undefined}
-      votes={votesFor(item)}
-      onVote={voteOn(item)}
+      votes={opts.footer ? undefined : votesFor(item)}
+      onVote={opts.footer ? undefined : voteOn(item)}
+      footer={opts.footer}
       {...actionsFor(item)}
       onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
     />
@@ -487,7 +489,7 @@ export default function TripScreen() {
       pick ? `Picked ${item.title}${item.day ? ' for' : ''}` : 'All options are back',
       pick ? (item.day ?? undefined) : undefined,
     );
-  // Compare with…: the other plan joins this one's set (or they start one). An idea moves to this plan's day
+  // Start a poll with…: the other plan joins this one's set (or they start one). An idea moves to this plan's day
   // and time, so the options sit together where the choice is.
   const comparing = items.find((i) => i.id === comparingId);
   const compareCandidates = comparing
@@ -509,13 +511,20 @@ export default function TripScreen() {
     trip.clientId && editable
       ? 'Your client picks one from their link, or open one to pick it yourself.'
       : editable
-        ? 'Everyone votes 👍 or 👎. Pick one when you’re ready.'
+        ? 'Everyone gets one vote. Pick one when you’re ready.'
         : canSuggest
-          ? `Vote on each. A planner picks one${where === 'day' ? ' on the day' : ''}.`
+          ? `Vote for the one you’d like. A planner picks${where === 'day' ? ' on the day' : ''}.`
           : undefined;
-  const scoreOf = (i: ItineraryItem) => {
-    const v = votesFor(i);
-    return v ? v.up.length - v.down.length : 0;
+  // In a poll a vote is a 👍 on one option; 👎s don't count. One vote each: voting for another option moves it.
+  const scoreOf = (i: ItineraryItem) => votesFor(i)?.up.length ?? 0;
+  const votePoll = (item: ItineraryItem, set: ItineraryItem[]) => {
+    if (!user || !canSuggest || tripVotes.missingTable) return undefined;
+    return () =>
+      run(async () => {
+        const mine = votesFor(item)?.mine === 1;
+        for (const o of set) if (o.id !== item.id && votesFor(o)?.mine) await setTripVote(trip.id, o.id, user.id, null);
+        await setTripVote(trip.id, item.id, user.id, mine ? null : 1);
+      });
   };
   const renderOptions = (set: ItineraryItem[], where: 'day' | 'ideas', key: string) => {
     const lead = leaderOf(set, scoreOf);
@@ -526,10 +535,20 @@ export default function TripScreen() {
         title={trip.clientId ? undefined : `Which one? · ${set.length} options`}
         note={optionsNote(where)}>
         {set.map((i, n) => (
-          <View key={i.id}>
-            {renderItem(i, { badge: i.id === lead ? `Option ${n + 1} · Group favourite` : `Option ${n + 1}` })}
-            <OptionFooter title={i.title} votes={votesFor(i)} onVote={voteOn(i)} onPick={editable ? () => pickOption(i, set, true) : undefined} />
-          </View>
+          <Fragment key={i.id}>
+            {renderItem(i, {
+              badge: i.id === lead ? `Option ${n + 1} · Group favourite` : `Option ${n + 1}`,
+              footer: (
+                <OptionFooter
+                  title={i.title}
+                  voters={votesFor(i)?.up}
+                  mine={votesFor(i)?.mine === 1}
+                  onVote={votePoll(i, set)}
+                  onPick={editable ? () => pickOption(i, set, true) : undefined}
+                />
+              ),
+            })}
+          </Fragment>
         ))}
       </OptionsBox>
     );

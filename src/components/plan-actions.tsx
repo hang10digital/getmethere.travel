@@ -25,6 +25,8 @@ export type PlanActionHandlers = {
   onLeaveOptions?: () => void;
   /** Put this plan up against another one (an idea, or another plan that day): they become options. */
   onCompare?: () => void;
+  /** The plan is already one of a poll's options (Pick this one lives on its card, not here). */
+  inPoll?: boolean;
 };
 
 /**
@@ -85,7 +87,7 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
     {
       key: 'unpick',
       icon: 'sliders',
-      label: 'Offer all options again',
+      label: 'Reopen the poll',
       a11y: `Take back the pick of ${title}`,
       onPress: a.onUnpickOption,
     },
@@ -99,14 +101,14 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
     {
       key: 'compare',
       icon: 'sliders',
-      label: 'Compare with…',
-      a11y: `Compare ${title} with another plan or idea`,
+      label: a.inPoll ? 'Add an idea to the poll' : 'Start a poll with…',
+      a11y: `Start a poll: ${title} or another plan or idea`,
       onPress: a.onCompare,
     },
     {
       key: 'leave',
       icon: 'x',
-      label: 'Not an option',
+      label: 'Remove from poll',
       a11y: `Take ${title} out of the options`,
       onPress: a.onLeaveOptions,
     },

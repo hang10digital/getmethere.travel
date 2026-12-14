@@ -60,8 +60,8 @@ export function CompareSheet({
   const shown = candidates.filter((c) => !q.trim() || c.title.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <TitledSheet
-      title={`Compare with ${item.title}`}
-      intro="Pick a plan or idea. The two become options: everyone on the trip votes 👍 or 👎 on each, then a planner picks one."
+      title={`${item.title}, or…`}
+      intro="Pick a plan or idea to put up against it. The two become a poll: everyone on the trip votes for one, then a planner picks."
       onClose={onClose}>
       {candidates.length > 6 ? (
         <TextInput
@@ -84,7 +84,7 @@ export function CompareSheet({
               key={c.id}
               onPress={() => onPick(c)}
               accessibilityRole="button"
-              accessibilityLabel={`Compare with ${c.title}`}
+              accessibilityLabel={`Poll against ${c.title}`}
               style={({ pressed }) => [styles.row, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
               <ItemIcon item={c} size={18} />
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -112,7 +112,7 @@ export function PollsUpsell({ onClose }: { onClose: () => void }) {
       <View style={[styles.upsell, { backgroundColor: AccentTint, borderColor: Accent }]}>
         {[
           'Put two or three hotels, dinners or day trips side by side',
-          'Everyone on the trip votes 👍 or 👎 on each',
+          'Everyone on the trip votes for the one they’d like',
           'A planner picks one; the rest fold away',
         ].map((t) => (
           <ThemedText key={t} type="small" style={{ color: theme.text }}>

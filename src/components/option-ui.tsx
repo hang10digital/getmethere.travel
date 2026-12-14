@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { shortName } from '@/lib/profile';
+import type { User } from '@/lib/types';
 
-import { type PlanVotes, VoteButtons } from './item-row';
+import { Avatar } from './avatar';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
-import { Button } from './ui';
 
 /**
  * A set of options: two or three alternatives for the same slot, framed together so it's clear only one
@@ -34,29 +35,65 @@ export function OptionsBox({ count, title, note, children }: { count: number; ti
 }
 
 /**
- * Under each option in a group poll: 👍/👎 right there (no need to open the plan), who voted, and a
- * planner's "Pick this one".
+ * The bottom row of each option in a group poll: one Vote chip (you get one vote per poll; voting for
+ * another option moves it), who voted for it, and a planner's quiet "Pick this one".
  */
 export function OptionFooter({
   title,
-  votes,
+  voters,
+  mine,
   onVote,
   onPick,
 }: {
   title: string;
-  votes?: PlanVotes;
-  onVote?: (vote: 1 | -1 | null) => void;
+  /** Who voted for this option. Undefined when votes aren't shown (a trip with one person on it). */
+  voters?: User[];
+  mine?: boolean;
+  onVote?: () => void;
   onPick?: () => void;
 }) {
-  const names = votes ? [votes.up.length ? `👍 ${votes.up.map(shortName).join(', ')}` : '', votes.down.length ? `👎 ${votes.down.map(shortName).join(', ')}` : ''].filter(Boolean).join('  ') : '';
-  if (!votes && !onPick) return null;
+  const theme = useTheme();
+  if (!voters && !onPick) return null;
+  const n = voters?.length ?? 0;
   return (
-    <View style={styles.footer}>
-      {votes ? <VoteButtons votes={votes} onVote={onVote} title={title} label={null} /> : null}
-      <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1, minWidth: 80 }} numberOfLines={2}>
-        {names || (votes && onVote ? 'Your vote?' : '')}
-      </ThemedText>
-      {onPick ? <Button label="Pick this one" icon="✓" variant="secondary" size="sm" onPress={onPick} accessibilityLabel={`Pick ${title}`} /> : null}
+    <View style={[styles.footer, { borderTopColor: theme.backgroundSelected }]}>
+      {voters && onVote ? (
+        <Pressable
+          onPress={onVote}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityState={{ selected: !!mine }}
+          accessibilityLabel={mine ? `Take back your vote for ${title}` : `Vote for ${title}`}
+          style={({ pressed }) => [
+            styles.vote,
+            { borderColor: mine ? Accent : theme.backgroundSelected, backgroundColor: mine ? AccentTint : 'transparent' },
+            pressed && { backgroundColor: theme.backgroundElement },
+          ]}>
+          <LineIcon name="check" color={mine ? Accent : theme.textSecondary} size={13} />
+          <ThemedText type="small" style={{ fontWeight: '700', color: mine ? Accent : theme.textSecondary }}>
+            {mine ? 'Your vote' : 'Vote'}
+          </ThemedText>
+        </Pressable>
+      ) : null}
+      {voters ? (
+        <View style={styles.voters}>
+          {voters.slice(0, 4).map((u) => (
+            <Avatar key={u.id} user={u} size={18} />
+          ))}
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {n ? `${n} ${n === 1 ? 'vote' : 'votes'} · ${voters.map(shortName).join(', ')}` : 'No votes yet'}
+          </ThemedText>
+        </View>
+      ) : (
+        <View style={{ flex: 1 }} />
+      )}
+      {onPick ? (
+        <Pressable onPress={onPick} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Pick ${title}`}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+            Pick this one
+          </ThemedText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -64,5 +101,7 @@ export function OptionFooter({
 const styles = StyleSheet.create({
   box: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 16, padding: Spacing.two, gap: Spacing.two },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap', paddingHorizontal: Spacing.one },
-  footer: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two, paddingHorizontal: Spacing.two, marginTop: -Spacing.one },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderTopWidth: 1, paddingTop: Spacing.two },
+  vote: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two + 2, paddingVertical: 4 },
+  voters: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
 });
