@@ -12,8 +12,8 @@ import { ThemedText } from './themed-text';
 import { openTripPicker, TripPickerHost } from './trip-picker';
 
 /**
- * Save to a trip: keeps a guide, neighbourhood, city or sample day with a trip you're planning (the top
- * of its Ideas tab), or puts a place in as an idea. Offered two ways:
+ * Save to a trip: keeps a guide, neighbourhood, city or sample day with a trip you're planning (its
+ * Resources tab), or puts a place in as an idea. Offered two ways:
  * - right after you tap a Save bookmark, as a quiet bar at the bottom of the screen ("Saved · Add to a
  *   trip"), so saving for later and saving for a trip are one gesture apart;
  * - as a "Save to a trip" link on guide, neighbourhood and day pages (SaveToTripLink).

@@ -32,10 +32,21 @@ import { ThemedText } from './themed-text';
 import { TripCover } from './trip-cover';
 import { HScroll } from '@/components/hscroll';
 
+/** Section titles on the Resources tab, one per kind. */
+const SECTION_TITLE: Record<TripResource['kind'], string> = {
+  flight: 'Flight fares',
+  trip: 'Other travellers\u2019 trips',
+  guide: 'Travel guides',
+  list: 'Guides',
+  area: 'Neighbourhoods',
+  day: 'Sample days',
+  city: 'Cities',
+};
+
 /**
- * Saved for this trip: the guides, neighbourhoods, sample days and cities the people planning a trip
- * keep with it, as one row of small photo cards at the top of its Ideas tab. Each opens its page.
- * Planners can take one off (×), and copy a sample day's stops onto a day of the trip.
+ * Saved for this trip: the guides, neighbourhoods, sample days, cities, fares and other trips the
+ * people planning a trip keep with it, on its Resources tab: one row of small photo cards per kind.
+ * Each opens in a sheet. Planners can take one off (×), and copy a sample day's stops onto a day.
  */
 export function TripResources({
   resources,
@@ -65,10 +76,12 @@ export function TripResources({
       <View style={[styles.empty, { borderColor: theme.backgroundSelected }]}>
         <LineIcon name="bookmark" color={theme.textSecondary} size={16} />
         <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-          Keep guides, neighbourhoods, sample days, flight fares and other travellers&apos; trips with this trip: tap Save or + on one, then pick this trip.
+          Keep guides, neighbourhoods, sample days, flight fares and other travellers&apos; trips with this trip: tap Save or + on one, then pick this trip. They land here; places and experiences go to Ideas.
         </ThemedText>
       </View>
-    ) : null;
+    ) : (
+      <ThemedText themeColor="textSecondary">Nothing saved for this trip yet.</ThemedText>
+    );
   }
 
   // Flights first, then guides, neighbourhoods, days and cities; newest first within each.
@@ -80,82 +93,90 @@ export function TripResources({
     return p ? shortName(p) : undefined;
   };
 
-  return (
-    <View style={{ gap: Spacing.two }}>
-      <View style={styles.head}>
-        <ThemedText type="smallBold">Saved for this trip</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {resources.length}
-        </ThemedText>
+  const card = (r: TripResource) => {
+    const by = nameOf(r.addedBy);
+    return (
+      <View key={`${r.kind}:${r.key}`} style={styles.card}>
+        {r.kind === 'flight' && r.fare ? (
+          <FareBody resource={r} fare={r.fare} by={by} />
+        ) : (
+          <OpenCard resource={r} onOpen={onOpen}>
+              <View style={[styles.photo, { backgroundColor: theme.backgroundElement }]}>
+                <ResourcePhoto resource={r} />
+              </View>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.kind}>
+                {RESOURCE_LABEL[r.kind]}
+                {r.location && r.kind !== 'city' ? ` · ${r.location}` : ''}
+              </ThemedText>
+              <ThemedText type="smallBold" numberOfLines={2}>
+                {r.name}
+              </ThemedText>
+              {by ? (
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                  Saved by {by}
+                </ThemedText>
+              ) : null}
+          </OpenCard>
+        )}
+        {editable ? (
+          <Pressable
+            onPress={() => onRemove(r)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={`Take ${r.name} off this trip`}
+            style={styles.remove}>
+            <LineIcon name="x" color="#ffffff" size={14} />
+          </Pressable>
+        ) : null}
+        {editable && r.kind === 'day' ? (
+          <Pressable onPress={() => onCopyDay(r)} hitSlop={6} accessibilityRole="button" style={styles.copy} disabled={copying === r.key}>
+            <LineIcon name="calendarPlus" color={theme.text} size={15} />
+            <ThemedText type="small" style={{ fontWeight: '600' }}>
+              {copying === r.key ? 'Loading its stops…' : 'Add whole day'}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+        {r.kind === 'flight' && r.fare ? (
+          <View style={styles.fareActions}>
+            <Pressable
+              onPress={() => openPartner(r.fare!.link ?? flightSearchUrl(r.fare!.from, r.fare!.to, r.fare!.depart, r.fare!.return || undefined), 'flights')}
+              hitSlop={6}
+              accessibilityRole="link">
+              <ThemedText type="small" style={{ fontWeight: '600' }}>
+                Check price ↗
+              </ThemedText>
+            </Pressable>
+            {editable ? (
+              <Pressable onPress={() => onAddFlights(r)} hitSlop={6} accessibilityRole="button" style={styles.copy}>
+                <LineIcon name="calendarPlus" color={theme.text} size={15} />
+                <ThemedText type="small" style={{ fontWeight: '600' }}>
+                  Add to itinerary
+                </ThemedText>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </View>
-      <HScroll contentContainerStyle={{ gap: Spacing.three, paddingBottom: Spacing.one }}>
-        {sorted.map((r) => {
-          const by = nameOf(r.addedBy);
-          return (
-            <View key={`${r.kind}:${r.key}`} style={styles.card}>
-              {r.kind === 'flight' && r.fare ? (
-                <FareBody resource={r} fare={r.fare} by={by} />
-              ) : (
-                <OpenCard resource={r} onOpen={onOpen}>
-                    <View style={[styles.photo, { backgroundColor: theme.backgroundElement }]}>
-                      <ResourcePhoto resource={r} />
-                    </View>
-                    <ThemedText type="small" themeColor="textSecondary" style={styles.kind}>
-                      {RESOURCE_LABEL[r.kind]}
-                      {r.location && r.kind !== 'city' ? ` · ${r.location}` : ''}
-                    </ThemedText>
-                    <ThemedText type="smallBold" numberOfLines={2}>
-                      {r.name}
-                    </ThemedText>
-                    {by ? (
-                      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                        Saved by {by}
-                      </ThemedText>
-                    ) : null}
-                </OpenCard>
-              )}
-              {editable ? (
-                <Pressable
-                  onPress={() => onRemove(r)}
-                  hitSlop={6}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Take ${r.name} off this trip`}
-                  style={styles.remove}>
-                  <LineIcon name="x" color="#ffffff" size={14} />
-                </Pressable>
-              ) : null}
-              {editable && r.kind === 'day' ? (
-                <Pressable onPress={() => onCopyDay(r)} hitSlop={6} accessibilityRole="button" style={styles.copy} disabled={copying === r.key}>
-                  <LineIcon name="calendarPlus" color={theme.text} size={15} />
-                  <ThemedText type="small" style={{ fontWeight: '600' }}>
-                    {copying === r.key ? 'Loading its stops…' : 'Add whole day'}
-                  </ThemedText>
-                </Pressable>
-              ) : null}
-              {r.kind === 'flight' && r.fare ? (
-                <View style={styles.fareActions}>
-                  <Pressable
-                    onPress={() => openPartner(r.fare!.link ?? flightSearchUrl(r.fare!.from, r.fare!.to, r.fare!.depart, r.fare!.return || undefined), 'flights')}
-                    hitSlop={6}
-                    accessibilityRole="link">
-                    <ThemedText type="small" style={{ fontWeight: '600' }}>
-                      Check price ↗
-                    </ThemedText>
-                  </Pressable>
-                  {editable ? (
-                    <Pressable onPress={() => onAddFlights(r)} hitSlop={6} accessibilityRole="button" style={styles.copy}>
-                      <LineIcon name="calendarPlus" color={theme.text} size={15} />
-                      <ThemedText type="small" style={{ fontWeight: '600' }}>
-                        Add to itinerary
-                      </ThemedText>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ) : null}
+    );
+  };
+
+  const kinds = RESOURCE_KINDS.filter((k) => sorted.some((r) => r.kind === k));
+  return (
+    <View style={{ gap: Spacing.four }}>
+      {kinds.map((k) => {
+        const group = sorted.filter((r) => r.kind === k);
+        return (
+          <View key={k} style={{ gap: Spacing.two }}>
+            <View style={styles.head}>
+              <ThemedText type="smallBold">{SECTION_TITLE[k]}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {group.length}
+              </ThemedText>
             </View>
-          );
-        })}
-      </HScroll>
+            <HScroll contentContainerStyle={{ gap: Spacing.three, paddingBottom: Spacing.one }}>{group.map(card)}</HScroll>
+          </View>
+        );
+      })}
     </View>
   );
 }

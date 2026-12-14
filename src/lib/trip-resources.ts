@@ -1,7 +1,7 @@
 /**
  * Saved for this trip: guides (lists), neighbourhoods, cities, sample days, flight fares and other
  * travellers' trips kept with a trip while
- * it's being planned (trip-resources.sql). They sit at the top of the trip's Ideas tab. Places and
+ * it's being planned (trip-resources.sql). They sit on the trip's Resources tab. Places and
  * experiences go into the trip as ideas instead (SaveToTrip), so they never land here.
  *
  * Only people on the trip see them; planners add and remove them. Same kind/key as hearts, so a saved

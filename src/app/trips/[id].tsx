@@ -35,6 +35,7 @@ import { flightDealItems } from '@/lib/deals';
 import { DayPicker } from '@/components/day-picker';
 import { ResourceSheet } from '@/components/resource-sheet';
 import { TripResources } from '@/components/trip-resources-ui';
+import { CLIENTS_ON_TRIPS } from '@/lib/pro';
 import { removeTripResource, sampleDaySource, useTripResources, type TripResource } from '@/lib/trip-resources';
 import { NotFoundView } from '@/components/not-found-view';
 import { TravelLoading } from '@/components/travel-loading';
@@ -84,11 +85,11 @@ import { setTripVote, useTripVotes } from '@/lib/trip-votes';
 import { carPlanFrom, type CarPrompt } from '@/lib/rental-cars';
 import type { ItineraryItem, User } from '@/lib/types';
 
-type Tab = 'itinerary' | 'ideas' | 'chat' | 'assistant' | 'files' | 'budget' | 'clients' | 'settings';
+type Tab = 'itinerary' | 'ideas' | 'resources' | 'chat' | 'assistant' | 'files' | 'budget' | 'clients' | 'settings';
 type Filter = TypeFilterValue;
 
 export default function TripScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
   const trip = useStore(selectTrip(id), id);
   usePageTitle(trip?.title);
   const items = useStore(selectItems(id), id);
@@ -232,7 +233,8 @@ export default function TripScreen() {
   }
 
   const editable = canEditTrip(trip, user?.id ?? null);
-  const tab: Tab = chosenTab ?? 'itinerary';
+  // ?tab=ideas or ?tab=resources opens that tab (the "Added to …" note after adding something links there).
+  const tab: Tab = chosenTab ?? (tabParam === 'ideas' || (tabParam === 'resources' && onTrip) ? tabParam : 'itinerary');
   // During the trip, open straight to today's plan unless they picked a view before.
   const hasDays = !!trip.startDate;
   const itineraryView = (savedView === 'day' && !hasDays ? null : savedView) ?? (isTripOngoing(trip) ? 'day' : defaultView === 'day' && !hasDays ? 'photos' : defaultView);
@@ -648,15 +650,17 @@ export default function TripScreen() {
 
   const tabs: { value: Tab; label: string }[] = [
     { value: 'itinerary', label: 'Itinerary' },
-    { value: 'ideas', label: ideaCount + resources.length ? `Ideas (${ideaCount + resources.length})` : 'Ideas' },
+    // Ideas: things to put on a day. Resources: what you read while planning (guides, areas, sample days, fares, trips).
+    { value: 'ideas', label: ideaCount ? `Ideas (${ideaCount})` : 'Ideas' },
+    ...(onTrip ? [{ value: 'resources' as Tab, label: resources.length ? `Resources (${resources.length})` : 'Resources' }] : []),
     ...(onTrip ? [{ value: 'chat' as Tab, label: unreadMentions ? `Chat · @${unreadMentions}` : unread ? `Chat · ${unread}` : 'Chat' }] : []),
     ...(editable && user ? [{ value: 'assistant' as Tab, label: '✨ Assistant' }] : []),
     ...(editable
       ? [
           { value: 'files' as Tab, label: attachments.length ? `Files (${attachments.length})` : 'Files' },
           { value: 'budget' as Tab, label: 'Budget' },
-          // Pro planners share trips with clients; other owners see what the Planner plan adds.
-          ...(isOwner && user ? [{ value: 'clients' as Tab, label: 'Clients' }] : []),
+          // Pro planners share trips with clients; other owners see what the Planner plan adds. Hidden for now (CLIENTS_ON_TRIPS).
+          ...(CLIENTS_ON_TRIPS && isOwner && user ? [{ value: 'clients' as Tab, label: 'Clients' }] : []),
           { value: 'settings' as Tab, label: 'Trip settings' },
         ]
       : []),
@@ -990,20 +994,6 @@ export default function TripScreen() {
 
       {tab === 'ideas' && (
         <View style={{ gap: Spacing.two }}>
-          {onTrip ? (
-            <View style={{ marginBottom: Spacing.three }}>
-              <TripResources
-                resources={resources}
-                people={people}
-                editable={editable}
-                copying={copyLoading}
-                onCopyDay={startCopyDay}
-                onAddFlights={addFareFlights}
-                onRemove={(r) => run(() => removeTripResource(r))}
-                onOpen={setOpenResource}
-              />
-            </View>
-          ) : null}
           {allIdeas.length === 0 ? (
             <ThemedText themeColor="textSecondary">
               {editable
@@ -1023,6 +1013,21 @@ export default function TripScreen() {
               ))}
             </>
           )}
+        </View>
+      )}
+
+      {tab === 'resources' && onTrip && (
+        <View style={{ gap: Spacing.two }}>
+          <TripResources
+            resources={resources}
+            people={people}
+            editable={editable}
+            copying={copyLoading}
+            onCopyDay={startCopyDay}
+            onAddFlights={addFareFlights}
+            onRemove={(r) => run(() => removeTripResource(r))}
+            onOpen={setOpenResource}
+          />
           {/* Quiet suggestions live here, not on the itinerary: a car where you land, and big events on while you're there. */}
           {!trip.archived && (trip.endDate ?? '9999') >= today ? (
             <View style={{ gap: Spacing.two, marginTop: Spacing.four }}>
@@ -1059,7 +1064,7 @@ export default function TripScreen() {
         />
       )}
 
-      {tab === 'clients' && isOwner && user ? <ClientPanel trip={trip} items={items} user={user} /> : null}
+      {tab === 'clients' && CLIENTS_ON_TRIPS && isOwner && user ? <ClientPanel trip={trip} items={items} user={user} /> : null}
 
       {tab === 'settings' && editable && (
         <>
