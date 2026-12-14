@@ -60,7 +60,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   const now = showUpcoming ? byTime.now : [];
   const summary = travelSummary(user, trips, items, formatShortDistance);
   const { lists: userLists } = useUserLists(user.id);
-  const badges = badgeReport(user, trips, items, formatShortDistance, socialOf(user.id, trips, graph.followers.length, userLists));
+  const badges = badgeReport(user, trips, items, formatShortDistance, socialOf(user.id, trips, graph.followers.length, userLists, items));
   const countries = summary.unCountries;
   const continents = summary.continents.length;
   const styles_ = user.travelStyles ?? [];
