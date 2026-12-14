@@ -26,42 +26,51 @@ import { ItemIcon, planLabel } from './item-icon';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage, itemPlaceHref } from './place-card';
+import { CONFIRMATION_LIMIT, EditableRow, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, WhenEditor, WhoPicker, withChanges } from './plan-inline-edit';
 
 import { Avatar } from './avatar';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { formatTime } from '@/lib/prefs';
 
+/** Which part of a plan a detail row shows, for changing it in place. */
+type RowKey = 'start' | 'end' | 'confirmation' | 'price';
+type DetailRow = { label: string; value: string; key?: RowKey };
+
 /**
- * Label/value rows for the expanded card. Empty values are left out, and so is anything the card's
- * header already says (the place, the route, the number of nights).
+ * Label/value rows for the expanded card. Empty values are left out (unless `keepEmpty` names them, for
+ * someone who can fill them in), and so is anything the card's header already says (the place, the
+ * route, the number of nights).
  */
-function detailRows(item: ItineraryItem, flight: boolean, cost?: ItemCost, extra: [string, string | undefined][] = []): [string, string][] {
+function detailRows(item: ItineraryItem, flight: boolean, cost?: ItemCost, extra: [string, string | undefined][] = [], keepEmpty: RowKey[] = []): DetailRow[] {
   const d = item.details;
   const when = (day?: string | null, time?: string | null) =>
     [day ? formatDay(day) : '', formatTime(time)].filter(Boolean).join(' at ');
-  const rows: [string, string | undefined][] = [...extra];
+  const rows: { label: string; value?: string; key?: RowKey }[] = extra.map(([label, value]) => ({ label, value }));
+  const pair = (a: string, av: string, b: string, bv: string) =>
+    rows.push({ label: a, value: av, key: 'start' }, { label: b, value: bv, key: 'end' });
   if (flight) {
     // The timeline above shows the route, times and flight numbers.
   } else if (item.category === 'travel') {
-    rows.push(['Departs', when(item.day, item.time)], ['Arrives', when(d.endDay ?? item.day, d.endTime)]);
+    pair('Departs', when(item.day, item.time), 'Arrives', when(d.endDay ?? item.day, d.endTime));
   } else if (item.category === 'other' && item.subtype === 'car-rental') {
-    rows.push(
-      ['Pick up', [when(item.day, item.time), d.location].filter(Boolean).join(' · ')],
-      ['Drop off', [d.endDay ? when(d.endDay, d.endTime) : formatTime(d.endTime), d.dropoff].filter(Boolean).join(' · ')],
+    pair(
+      'Pick up',
+      [when(item.day, item.time), d.location].filter(Boolean).join(' · '),
+      'Drop off',
+      [d.endDay ? when(d.endDay, d.endTime) : formatTime(d.endTime), d.dropoff].filter(Boolean).join(' · '),
     );
   } else if (item.category === 'stay') {
-    rows.push(['Check in', when(item.day, item.time)], ['Check out', d.endDay ? when(d.endDay, d.endTime) : '']);
+    pair('Check in', when(item.day, item.time), 'Check out', d.endDay ? when(d.endDay, d.endTime) : '');
   } else {
     const multiDay = !!d.endDay && d.endDay !== item.day;
-    rows.push(
-      [multiDay || d.endTime ? 'Starts' : 'When', when(item.day, item.time)],
-      ['Ends', multiDay ? when(d.endDay, d.endTime) : formatTime(d.endTime)],
-    );
+    pair(multiDay || d.endTime ? 'Starts' : 'When', when(item.day, item.time), 'Ends', multiDay ? when(d.endDay, d.endTime) : formatTime(d.endTime));
   }
-  rows.push(['Confirmation #', d.confirmation]);
-  if (cost) rows.push(['Price', costLabel(cost)]);
-  return rows.filter((r): r is [string, string] => !!r[1]);
+  rows.push({ label: 'Confirmation #', value: d.confirmation, key: 'confirmation' });
+  rows.push({ label: 'Price', value: cost ? costLabel(cost) : undefined, key: 'price' });
+  return rows
+    .filter((r) => !!r.value || (!!r.key && keepEmpty.includes(r.key)))
+    .map((r) => ({ label: r.label, value: r.value ?? '', key: r.key }));
 }
 
 /** "SAN · Terminal 2": where a lounge is, for the card's header. */
@@ -84,8 +93,11 @@ export function ItemRow({
   manage,
   votes,
   onVote,
+  edit,
 }: {
   item: ItineraryItem;
+  /** Change dates, times, people, price, notes and confirmation # right on the opened plan (people who can edit it). */
+  edit?: InlineEdit;
   /** Who on the trip gave this plan 👍 or 👎, and your own vote. Left out when votes aren't shown. */
   votes?: PlanVotes;
   /** Casts or takes back your vote (planners and contributors). Without it the votes are read-only. */
@@ -138,6 +150,74 @@ export function ItemRow({
   const mapQuery = (item.category !== 'travel' && d.address) || [item.category === 'travel' ? '' : item.title, mapPlace].filter(Boolean).join(', ');
   const j = item.category === 'travel' && item.subtype === 'flight' ? journey(item) : null;
   const { width } = useWindowDimensions();
+  // The one detail line being changed in place, if any.
+  const [field, setField] = useState<RowKey | 'notes' | null>(null);
+  const canWhen = !!edit?.when && !!item.day && !j;
+  const editable = (key?: RowKey) =>
+    !!edit && !!key && (key === 'confirmation' || (key === 'price' && !!edit.savePrice) || ((key === 'start' || key === 'end') && canWhen));
+  // Lines worth offering even when empty, to someone who can fill them in.
+  const keepEmpty: RowKey[] = edit
+    ? [
+        ...(item.category !== 'activity' || d.confirmation ? (['confirmation'] as const) : []),
+        ...(edit.savePrice ? (['price'] as const) : []),
+        ...(canWhen && (item.category === 'stay' || item.category === 'travel' || item.time) ? (['end'] as const) : []),
+      ]
+    : [];
+  const close = () => setField(null);
+  const editorFor = (key: RowKey, label: string) => {
+    if (!edit) return null;
+    if (key === 'start')
+      return (
+        <WhenEditor
+          day={item.day ?? ''}
+          time={item.time ?? ''}
+          dayLabel="Date"
+          timeLabel="Time"
+          showDay
+          commit={(day, t) => edit.save(moveStart(item, day, t), `${label === 'When' || label === 'Starts' ? (day === item.day ? 'Time' : 'Date') : label} changed`)}
+          close={close}
+        />
+      );
+    if (key === 'end') {
+      const spans = item.category === 'stay' || item.category === 'travel' || item.subtype === 'car-rental' || (!!d.endDay && d.endDay !== item.day);
+      return (
+        <WhenEditor
+          day={d.endDay ?? item.day ?? ''}
+          time={d.endTime ?? ''}
+          dayLabel="Date"
+          timeLabel="Time"
+          showDay={spans}
+          commit={(day, t) => {
+            const next = moveEnd(item, spans ? day : item.day ?? '', t);
+            if (typeof next === 'string') return next;
+            edit.save(next, `${label} changed`);
+          }}
+          close={close}
+        />
+      );
+    }
+    if (key === 'confirmation')
+      return (
+        <TextEditor
+          value={d.confirmation ?? ''}
+          maxLength={CONFIRMATION_LIMIT}
+          placeholder="ABC123"
+          commit={(v) => edit.save(withChanges(item, {}, { confirmation: v || undefined }), v ? 'Confirmation # saved' : 'Confirmation # taken off')}
+          close={close}
+        />
+      );
+    if (key === 'price' && edit.savePrice) {
+      const savePrice = edit.savePrice;
+      return <PriceEditor cost={cost} currency={edit.currency} commit={(p) => savePrice(p, p ? 'Price saved' : 'Price taken off')} close={close} />;
+    }
+    return null;
+  };
+  const placeholderFor: Record<RowKey, string> = {
+    start: 'Add a date',
+    end: item.category === 'stay' ? 'Add check-out' : 'Add an end time',
+    confirmation: 'Add one',
+    price: 'Add a price',
+  };
   // Flights give their width to the route; the destination photo shows once the card is open.
   const showThumb = !!photo && !open && (!j || width >= 640);
   // One grey line of essentials instead of icons and coloured pills: when, where, price, booked, comments.
@@ -239,17 +319,35 @@ export function ItemRow({
             </View>
           ) : null}
           {j ? <SeatMealReminder /> : null}
-          {detailRows(item, !!j, cost, loungeRows).map(([label, value]) => (
-            <View key={label} style={styles.detailRow}>
-              <ThemedText type="small" themeColor="textSecondary" style={styles.detailLabel}>
-                {label}
-              </ThemedText>
-              <ThemedText type="small" style={styles.detailValue} selectable>
-                {value}
-              </ThemedText>
-            </View>
-          ))}
-          {d.notes ? (
+          {detailRows(item, !!j, cost, loungeRows, keepEmpty).map(({ label, value, key }) =>
+            editable(key) ? (
+              <EditableRow key={label} label={label} value={value} placeholder={placeholderFor[key!]} open={field === key} onOpen={() => setField(key!)}>
+                {editorFor(key!, label)}
+              </EditableRow>
+            ) : (
+              <View key={label} style={styles.detailRow}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.detailLabel}>
+                  {label}
+                </ThemedText>
+                <ThemedText type="small" style={styles.detailValue} selectable>
+                  {value}
+                </ThemedText>
+              </View>
+            ),
+          )}
+          {edit?.people && edit.people.length > 1 ? <WhoPicker item={item} people={edit.people} save={edit.save} /> : null}
+          {edit ? (
+            <EditableRow label="Notes" value={d.notes} placeholder="Add notes" open={field === 'notes'} onOpen={() => setField('notes')}>
+              <TextEditor
+                value={d.notes ?? ''}
+                multiline
+                maxLength={NOTE_LIMIT}
+                placeholder="Anything to remember"
+                commit={(v) => edit.save(withChanges(item, {}, { notes: v || undefined }), v ? 'Notes saved' : 'Notes taken off')}
+                close={close}
+              />
+            </EditableRow>
+          ) : d.notes ? (
             <View style={[styles.notes, { backgroundColor: theme.backgroundElement }]}>
               <ThemedText type="small" themeColor="textSecondary">
                 Notes

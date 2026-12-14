@@ -7,6 +7,7 @@ import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow, type PlanVotes } from '@/components/item-row';
+import type { InlineEdit, PriceDraft } from '@/components/plan-inline-edit';
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
@@ -80,7 +81,7 @@ import { ClientPanel } from '@/components/client-panel';
 import { OptionFooter, OptionsBox } from '@/components/option-ui';
 import { CompareSheet, PollsUpsell, TitledSheet } from '@/components/compare-sheet';
 import { dayUnits, foldedIds, markUndecided, leaderOf, newChoiceId, openSets, pickChanges, setOf, settled } from '@/lib/options';
-import { canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
+import { type NewItem, updateItem as showItemNow, canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import { shortName } from '@/lib/profile';
 import { setTripVote, useTripVotes } from '@/lib/trip-votes';
 import { carPlanFrom, type CarPrompt } from '@/lib/rental-cars';
@@ -226,7 +227,11 @@ export default function TripScreen() {
   // Moving an idea onto the itinerary: the idea whose day is being picked. Then the last move of any
   // plan (onto a day, a day earlier or later, up or down, back to Ideas), with how things were, for Undo.
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
-  const [moved, setMoved] = useState<{ before: ItineraryItem[]; what: string; day?: string } | null>(null);
+  // `inline`: a plan changed in place (date, people, price…); more changes to it fold into one Undo.
+  // `costs`: prices as they were before, for Undo (null: there was none).
+  const [moved, setMoved] = useState<{ before: ItineraryItem[]; what: string; day?: string; inline?: string; costs?: { itemId: string; cost: CostDraft }[] } | null>(
+    null,
+  );
   // Copying a saved sample day onto a day: its stops once loaded, then what was added (for Undo).
   const [copyLoading, setCopyLoading] = useState<string | null>(null);
   const [copyingDay, setCopyingDay] = useState<{ resource: TripResource; stops: ItineraryItem[] } | null>(null);
@@ -321,11 +326,51 @@ export default function TripScreen() {
   };
   const undoMove = () => {
     if (!moved) return;
-    const { before } = moved;
+    const { before, costs } = moved;
     setMoved(null);
     run(async () => {
-      for (const b of before) await updateItem(trip.id, b.id, itemInput(b));
+      for (const b of before) {
+        showItemNow(b.id, itemInput(b));
+        await updateItem(trip.id, b.id, itemInput(b));
+      }
+      for (const c of costs ?? []) await setItemCost(trip.id, c.itemId, c.cost);
     });
+  };
+  // Changing a plan in place: shows at once, saves, and offers Undo. Several changes to the same plan in a
+  // row undo together, back to how it was before the first.
+  const lastInline = (itemId: string) => (moved?.inline === itemId ? moved : null);
+  const priceBefore = (itemId: string): CostDraft => {
+    const c = costFor(itemId);
+    return c ? { amount: c.amount, currency: c.currency, perPerson: c.perPerson, paidBy: c.paidBy } : null;
+  };
+  const saveInline = (item: ItineraryItem, input: NewItem, what: string) => {
+    const prev = lastInline(item.id);
+    showItemNow(item.id, input);
+    setCopied(null);
+    setMoved({ before: prev?.before ?? [item], costs: prev?.costs, what, inline: item.id });
+    run(() => updateItem(trip.id, item.id, input));
+  };
+  const savePriceInline = (item: ItineraryItem, price: PriceDraft, what: string) => {
+    const prev = lastInline(item.id);
+    const costs = prev?.costs?.some((c) => c.itemId === item.id) ? prev.costs : [...(prev?.costs ?? []), { itemId: item.id, cost: priceBefore(item.id) }];
+    setCopied(null);
+    setMoved({ before: prev?.before ?? [], costs, what, inline: item.id });
+    run(() => setItemCost(trip.id, item.id, price));
+  };
+  // What someone can change right on an opened plan: planners everything; contributors the notes and
+  // confirmation # of their own ideas; viewers nothing.
+  const editFor = (item: ItineraryItem): InlineEdit | undefined => {
+    if (editable)
+      return {
+        save: (input, what) => saveInline(item, input, what),
+        savePrice: (price, what) => savePriceInline(item, price, what),
+        currency: newPriceCurrency,
+        people: people.length > 1 ? people : undefined,
+        when: !!item.day,
+      };
+    if (contributor && !item.day && item.createdBy === user?.id)
+      return { save: (input, what) => saveInline(item, { ...input, day: null }, what), currency: newPriceCurrency };
+    return undefined;
   };
   // A saved sample day: load the public trip it came from, then pick which day its stops go on.
   const startCopyDay = (r: TripResource) => {
@@ -466,6 +511,7 @@ export default function TripScreen() {
       onComment={onTrip ? () => commentOn(item.id) : undefined}
       votes={votesFor(item)}
       onVote={voteOn(item)}
+      edit={editFor(item)}
       {...actionsFor(item)}
       onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
     />
@@ -757,15 +803,12 @@ export default function TripScreen() {
   const toast: { what: string; day?: string; undo: () => void } | null = copied
     ? { what: copied.what ?? `Copied ${copied.ids.length} ${copied.ids.length === 1 ? 'stop' : 'stops'} to`, day: copied.day, undo: undoCopy }
     : moved
-      ? { what: moved.what, day: moved.day ?? moved.before[0]?.day ?? undefined, undo: undoMove }
+      ? { what: moved.what, day: moved.inline ? undefined : (moved.day ?? moved.before[0]?.day ?? undefined), undo: undoMove }
       : null;
-  // "See it" takes you to where the plan went, when that's the other tab.
-  const toastTab: Tab = moved && !moved.day && (moved.what === 'Moved to Ideas' || moved.before.every((i) => !i.day)) ? 'ideas' : 'itinerary';
+  // "See it" takes you to where the plan went, when that's the other tab. A change in place stays put.
+  const toastTab: Tab = moved?.inline ? tab : moved && !moved.day && (moved.what === 'Moved to Ideas' || moved.before.every((i) => !i.day)) ? 'ideas' : 'itinerary';
 
-  return (
-    <Screen
-      overlay={
-        toast ? (
+  const toastView = toast ? (
           <View style={styles.toastWrap} pointerEvents="box-none">
             <View style={[styles.toast, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
               <ThemedText type="small" style={{ color: theme.background, flexShrink: 1 }} numberOfLines={2}>
@@ -793,8 +836,12 @@ export default function TripScreen() {
               </Pressable>
             </View>
           </View>
-        ) : undefined
-      }>
+  ) : undefined;
+
+  return (
+    <Screen
+      // An opened plan's pop-up shows the toast itself (it sits above the page).
+      overlay={openItem ? undefined : toastView}>
       <TripPhotosProvider value={photos}>
       <TripCover trip={trip} height={320}>
         <HeroTop
@@ -986,7 +1033,7 @@ export default function TripScreen() {
         </ItemSheet>
       ) : null}
       {openItem ? (
-        <ItemSheet onClose={closeSheet}>
+        <ItemSheet onClose={closeSheet} overlay={toastView}>
           <ItemRow
             item={openItem}
             defaultOpen
@@ -1004,6 +1051,7 @@ export default function TripScreen() {
             }
             votes={votesFor(openItem)}
             onVote={voteOn(openItem)}
+            edit={editFor(openItem)}
             {...actionsFor(openItem, closeSheet)}
             onSchedule={
               schedule && !openItem.day

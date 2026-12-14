@@ -615,7 +615,18 @@ export function DayHeader({
  * `panel`: the sheet is itself the rounded card (width and colour given), so its scroll and scrollbar
  * stay inside the card's edge. Without it, children bring their own card.
  */
-export function ItemSheet({ children, onClose, panel }: { children: React.ReactNode; onClose: () => void; panel?: { maxWidth: number; backgroundColor: string } }) {
+export function ItemSheet({
+  children,
+  onClose,
+  panel,
+  overlay,
+}: {
+  children: React.ReactNode;
+  onClose: () => void;
+  panel?: { maxWidth: number; backgroundColor: string };
+  /** Floats above the sheet, e.g. an Undo toast (the page's own would sit under the pop-up). */
+  overlay?: React.ReactNode;
+}) {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
@@ -624,6 +635,7 @@ export function ItemSheet({ children, onClose, panel }: { children: React.ReactN
           {children}
         </ScrollView>
       </View>
+      {overlay}
     </Modal>
   );
 }
