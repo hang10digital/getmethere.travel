@@ -53,6 +53,8 @@ import { groupSummary, headcount, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
 import { TripAssistant } from '@/components/trip-assistant';
+import { EmailImports, EmailInboxCard } from '@/components/email-import';
+import { useEmailImports } from '@/lib/email-import';
 import { CoverPicker } from '@/components/cover-picker';
 import { canEditTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem, User } from '@/lib/types';
@@ -108,6 +110,8 @@ export default function TripScreen() {
   const money = useTripBudget(id, isPlanner);
   // Saved for this trip (guides, neighbourhoods, days, cities): only for the people on it.
   const resources = useTripResources(id, onTrip);
+  // Plans from forwarded booking emails, waiting for a planner to add them.
+  const emailImports = useEmailImports(id, isPlanner);
   const costFor = (itemId: string) => (isPlanner ? money.costs.find((c) => c.itemId === itemId) : undefined);
   const currency = tripCurrency(money.budget, money.costs);
   // New prices: the trip's budget currency if one was set, else the traveller's own (profile preferences).
@@ -656,6 +660,16 @@ export default function TripScreen() {
         )}
       </View>
 
+      {(tab === 'itinerary' || tab === 'ideas') && editable && user && !editing ? (
+        <EmailImports
+          imports={emailImports.imports}
+          user={user}
+          existing={items}
+          onChange={(next, importId) =>
+            emailImports.setImports((list) => (next ? list.map((i) => (i.id === importId ? next : i)) : list.filter((i) => i.id !== importId)))
+          }
+        />
+      ) : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={items.filter(mine)} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
       {tab === 'itinerary' && view === 'map' && <TripMap items={items.filter(mine)} onOpen={(i) => setSheetId(i.id)} />}
       {openItem ? (
@@ -864,6 +878,7 @@ export default function TripScreen() {
               <Button label="Who's going" variant="secondary" onPress={() => setSharing(true)} />
             </View>
           </Card>
+          {user ? <EmailInboxCard trip={trip} user={user} /> : null}
           {isOwner && (
             <Button
               label="Delete trip"
