@@ -55,6 +55,67 @@ async function usualPrices(origin: string, currency: string): Promise<Map<string
   return usual;
 }
 
+/**
+ * Our own history of fares for routes Aviasales has too few samples for (small airports): the median of
+ * round-trip fares we saw over the last 180 days, needing 8+ fares seen on 3+ different days
+ * (fare_history, supabase/migrations/20261215020000_fare_history.sql). Empty until that table exists and has filled in.
+ */
+async function historyUsual(origin: string): Promise<Map<string, number>> {
+  const db = serviceDb();
+  const out = new Map<string, number>();
+  if (!db) return out;
+  const since = new Date(Date.now() - 180 * 86400000).toISOString().slice(0, 10);
+  try {
+    const res = await fetch(`${db.url}/rest/v1/fare_history?select=destination,price,seen_on&origin=eq.${origin}&seen_on=gte.${since}&limit=5000`, { headers: db.headers });
+    if (!res.ok) return out;
+    const rows = (await res.json()) as { destination: string; price: number; seen_on: string }[];
+    const by = new Map<string, { prices: number[]; days: Set<string> }>();
+    for (const r of rows) {
+      const g = by.get(r.destination) ?? { prices: [], days: new Set<string>() };
+      g.prices.push(Number(r.price));
+      g.days.add(r.seen_on);
+      by.set(r.destination, g);
+    }
+    for (const [dest, g] of by) {
+      if (g.prices.length < 8 || g.days.size < 3) continue;
+      g.prices.sort((a, b) => a - b);
+      out.set(dest, g.prices[Math.floor(g.prices.length / 2)]);
+    }
+  } catch {
+    // No history yet.
+  }
+  return out;
+}
+
+/** Saves today's round-trip fares to fare_history (the cheapest seen per route and departure date). */
+async function recordFares(origin: string, rows: Row[]): Promise<void> {
+  const db = serviceDb();
+  if (!db) return;
+  const best = new Map<string, { origin: string; destination: string; depart: string; price: number }>();
+  for (const r of rows) {
+    if (!r.return_at || !(r.price > 0) || !r.departure_at || !IATA.test(r.destination)) continue;
+    const key = `${r.destination}-${r.departure_at.slice(0, 10)}`;
+    const old = best.get(key);
+    if (!old || r.price < old.price) best.set(key, { origin, destination: r.destination, depart: r.departure_at.slice(0, 10), price: Math.round(r.price) });
+  }
+  if (!best.size) return;
+  try {
+    await fetch(`${db.url}/rest/v1/fare_history?on_conflict=origin,destination,depart,seen_on`, {
+      method: 'POST',
+      headers: { ...db.headers, 'content-type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([...best.values()]),
+    });
+  } catch {
+    // History is a bonus; never fail the fares.
+  }
+}
+
+function serviceDb(): { url: string; headers: Record<string, string> } | null {
+  const url = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').replace(/\/$/, '');
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return url && key ? { url, headers: { apikey: key, Authorization: `Bearer ${key}` } } : null;
+}
+
 export type Fare = {
   id: string;
   from: string;
@@ -128,6 +189,13 @@ export async function GET(request: Request): Promise<Response> {
     referenceList('countries'),
     destination ? Promise.resolve(new Map<string, number>()) : usualPrices(origin, currency),
   ]);
+  // Remember these fares, and fill gaps in Aviasales' usual prices from our own history (USD only).
+  let history = new Map<string, number>();
+  if (currency === 'usd' && IATA.test(origin)) {
+    const [h] = await Promise.all([destination ? Promise.resolve(history) : historyUsual(origin), recordFares(origin, rows)]);
+    history = h;
+  }
+  const usualFor = (dest: string) => usual.get(dest) ?? history.get(dest);
   const fares: Fare[] = rows
     .filter((r) => r.price > 0 && r.departure_at)
     .map((r) => {
@@ -147,7 +215,7 @@ export async function GET(request: Request): Promise<Response> {
         airlineCode: r.airline,
         stops: Math.max(r.transfers ?? 0, r.return_transfers ?? 0),
         price: Math.round(r.price),
-        usual: r.return_at && Math.max(r.transfers ?? 0, r.return_transfers ?? 0) <= 1 && (usual.get(r.destination) ?? 0) >= r.price / 0.9 ? Math.round(usual.get(r.destination)!) : undefined,
+        usual: r.return_at && Math.max(r.transfers ?? 0, r.return_transfers ?? 0) <= 1 && (usualFor(r.destination) ?? 0) >= r.price / 0.9 ? Math.round(usualFor(r.destination)!) : undefined,
         depart: r.departure_at.slice(0, 10),
         return: (r.return_at ?? '').slice(0, 10),
         link: link.toString(),
