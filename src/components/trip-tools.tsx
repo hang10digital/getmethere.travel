@@ -11,6 +11,7 @@ import type { ItineraryItem, Trip } from '@/lib/types';
 import { ItemSheet } from './itinerary-views';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
+import { SideCard } from './trip-overview';
 import { TripCover } from './trip-cover';
 import { Button } from './ui';
 
@@ -56,7 +57,6 @@ export function TripTools({
   onManageSharing?: () => void;
   onDuplicate?: () => void;
 }) {
-  const theme = useTheme();
   const [sharing, setSharing] = useState(false);
   const dated = items.some((i) => i.day);
   const url = siteUrl(`/trips/${trip.id}`);
@@ -89,12 +89,9 @@ export function TripTools({
       {compact ? (
         <View style={styles.row}>{tools}</View>
       ) : (
-        <View style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.heading}>
-            Trip tools
-          </ThemedText>
+        <SideCard id="tools" title="Trip tools">
           {tools}
-        </View>
+        </SideCard>
       )}
       {sharing ? (
         <ShareTripSheet

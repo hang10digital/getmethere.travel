@@ -13,11 +13,12 @@ import { PlanActions } from '@/components/plan-actions';
 import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
-import { isTripOngoing, TodayView } from '@/components/today-view';
+import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
 import { TripFacts, TripOverview } from '@/components/trip-overview';
+import { TripStagePill } from '@/components/trip-stage-pill';
 import { TripTools } from '@/components/trip-tools';
 import { TripMap } from '@/components/trip-map';
 import { TripFiles } from '@/components/trip-files';
@@ -559,9 +560,13 @@ export default function TripScreen() {
   // Route and who's going lead the side column; the small utilities sit in their own card under it.
   const overview = (compact: boolean) => (
     <View style={{ gap: Spacing.three }}>
-      <TripOverview items={plan} compact={compact} peopleHeading={onTrip ? "Who's going" : 'Planned by'} emptyText={editable ? 'Tap + Add for flights, stays and things to do.' : 'Nothing planned yet.'}>
+      <TripOverview
+        items={plan}
+        compact={compact}
+        peopleHeading={onTrip ? "Who's going" : 'Planned by'}
+        emptyText={editable ? 'Tap + Add for flights, stays and things to do.' : 'Nothing planned yet.'}
+        after={compact ? tools(true) : null}>
         {peopleRow}
-        {compact ? tools(true) : null}
       </TripOverview>
       {compact ? null : tools(false)}
     </View>
@@ -670,7 +675,22 @@ export default function TripScreen() {
           <ThemedText style={styles.heroTitle}>{trip.title}</ThemedText>
         </View>
       </TripCover>
-      <TripFacts trip={trip} items={plan} budget={budgetLabel} />
+      <TripFacts
+        trip={trip}
+        items={plan}
+        budget={budgetLabel}
+        lead={
+          onTrip ? (
+            <TripStagePill
+              trip={trip}
+              items={items}
+              today={localToday()}
+              canChange={isOwner}
+              onChange={(stage) => run(() => updateTrip(trip.id, { stage }))}
+            />
+          ) : null
+        }
+      />
 
       <View style={wide ? styles.columns : { gap: Spacing.four }}>
         {wide ? null : overview(true)}
@@ -1206,7 +1226,8 @@ function dayPlaces(dayItems: ItineraryItem[], nights: SpanMarker[]): string[] {
 const styles = StyleSheet.create({
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.five },
   mainCol: { flex: 1, minWidth: 0, gap: Spacing.four },
-  sideCol: { width: 330, position: 'sticky' as 'relative', top: Spacing.three },
+  // Sticky, and never taller than the window: a long route scrolls inside the column instead of pushing Trip tools off screen.
+  sideCol: { width: 330, position: 'sticky' as 'relative', top: Spacing.three, maxHeight: 'calc(100vh - 32px)' as unknown as number, overflowY: 'auto', paddingBottom: Spacing.one } as object,
   daySection: { gap: Spacing.two, paddingTop: Spacing.two },
   plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   invite: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
