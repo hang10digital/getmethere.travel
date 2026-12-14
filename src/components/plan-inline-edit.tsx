@@ -378,38 +378,72 @@ export function whoLabel(item: ItineraryItem, people: User[]): string {
 }
 
 /**
- * "Who's going" opened: Everyone, then each person as a small tick line in the same text size as the
- * rest of the plan. Each tap saves, so adding a person is one tap.
+ * "Who's going" on one compact line: small faces and names (or "Everyone"), then a small + that opens a
+ * short list of everyone on the trip. Tap a name in the list to add or take them off; each tap saves.
  */
-export function WhoEditor({ item, people, save, close }: { item: ItineraryItem; people: User[]; save: InlineEdit['save']; close: () => void }) {
+export function WhoRow({ item, people, save }: { item: ItineraryItem; people: User[]; save: InlineEdit['save'] }) {
   const theme = useTheme();
+  const [open, setOpen] = useState(false);
   const who = item.details.who ?? [];
+  const picked = who.map((id) => people.find((p) => p.id === id)).filter((u): u is User => !!u);
   const set = (next: string[], what: string) =>
     // Everyone picked is the same as Everyone.
     save(withChanges(item, {}, { who: next.length && next.length < people.length ? next : undefined }), what);
-  const line = (key: string, label: string, on: boolean, onPress: () => void, user?: User) => (
-    <Pressable key={key} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} hitSlop={4} style={styles.tick}>
-      <View style={[styles.box, { borderColor: on ? theme.text : theme.textSecondary, backgroundColor: on ? theme.text : 'transparent' }]}>
-        {on ? <LineIcon name="check" color={theme.background} size={11} /> : null}
-      </View>
-      {user ? <Avatar user={user} size={16} /> : null}
-      <ThemedText type="small">{label}</ThemedText>
+  const option = (key: string, label: string, on: boolean, onPress: () => void, user?: User) => (
+    <Pressable
+      key={key}
+      onPress={onPress}
+      accessibilityRole="menuitem"
+      accessibilityState={{ selected: on }}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.menuItem, (pressed || hovered) && { backgroundColor: theme.backgroundElement }]}>
+      {user ? <Avatar user={user} size={18} /> : <View style={{ width: 18 }} />}
+      <ThemedText type="small" style={{ flex: 1, fontWeight: on ? '600' : '400' }}>
+        {label}
+      </ThemedText>
+      <View style={{ width: 14 }}>{on ? <LineIcon name="check" color={theme.text} size={14} /> : null}</View>
     </Pressable>
   );
   return (
-    <View style={{ gap: Spacing.two }}>
-      <View style={styles.ticks}>
-        {line('all', 'Everyone', !who.length, () => who.length && set([], 'Everyone’s going'))}
-        {people.map((p) => {
-          const on = who.includes(p.id);
-          return line(p.id, shortName(p), on, () => set(on ? who.filter((x) => x !== p.id) : [...who, p.id], on ? `Took ${shortName(p)} off` : `Added ${shortName(p)}`), p);
-        })}
-      </View>
-      <View style={styles.foot}>
-        <View style={{ flex: 1 }} />
-        <Pressable onPress={close} hitSlop={8} accessibilityRole="button">
-          <ThemedText type="smallBold">Done</ThemedText>
-        </Pressable>
+    <View style={[styles.row, styles.whoRow, open && { zIndex: 10 }]}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+        Who&apos;s going
+      </ThemedText>
+      <View style={styles.whoValue}>
+        {picked.length ? (
+          picked.map((p) => (
+            <View key={p.id} style={styles.face}>
+              <Avatar user={p} size={16} />
+              <ThemedText type="small">{shortName(p)}</ThemedText>
+            </View>
+          ))
+        ) : (
+          <ThemedText type="small">Everyone</ThemedText>
+        )}
+        <View>
+          <Pressable
+            onPress={() => setOpen(!open)}
+            accessibilityRole="button"
+            accessibilityLabel="Change who's going"
+            accessibilityState={{ expanded: open }}
+            hitSlop={6}
+            // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+            title="Change who's going"
+            style={({ pressed }) => [styles.plus, { borderColor: theme.backgroundSelected }, (pressed || open) && { backgroundColor: theme.backgroundElement }]}>
+            <LineIcon name="plus" color={theme.textSecondary} size={12} />
+          </Pressable>
+          {open ? (
+            <>
+              <Pressable style={styles.catcher} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+              <View style={[styles.menu, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]} accessibilityRole="menu">
+                {option('all', 'Everyone', !picked.length, () => picked.length && set([], 'Everyone’s going'))}
+                {people.map((p) => {
+                  const on = who.includes(p.id);
+                  return option(p.id, shortName(p), on, () => set(on ? who.filter((x) => x !== p.id) : [...who, p.id], on ? `Took ${shortName(p)} off` : `Added ${shortName(p)}`), p);
+                })}
+              </View>
+            </>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -432,7 +466,11 @@ const styles = StyleSheet.create({
   moneyInput: { flex: 1, fontSize: 16, height: 40, paddingRight: Spacing.three },
   segment: { flexDirection: 'row', borderWidth: 1, borderRadius: 999, padding: 2, height: 42, alignItems: 'center' },
   segmentOption: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  ticks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
-  tick: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  box: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  whoRow: { position: 'relative' },
+  whoValue: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: 2 },
+  face: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  plus: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  catcher: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 },
+  menu: { position: 'absolute', top: 26, left: 0, minWidth: 190, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 2, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: 7 },
 });

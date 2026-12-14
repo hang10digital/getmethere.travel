@@ -26,7 +26,7 @@ import { ItemIcon, planLabel } from './item-icon';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage, itemPlaceHref } from './place-card';
-import { CONFIRMATION_LIMIT, EditableRow, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoEditor, whoLabel, withChanges } from './plan-inline-edit';
+import { CONFIRMATION_LIMIT, EditableRow, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
 
 import { Avatar } from './avatar';
 import { WhoFaces } from './who-faces';
@@ -151,7 +151,7 @@ export function ItemRow({
   const j = item.category === 'travel' && item.subtype === 'flight' ? journey(item) : null;
   const { width } = useWindowDimensions();
   // The one detail line being changed in place, if any.
-  const [field, setField] = useState<RowKey | 'notes' | 'who' | 'name' | null>(null);
+  const [field, setField] = useState<RowKey | 'notes' | 'name' | null>(null);
   // The pencil shows every detail that can be filled in (empty ones too) right here; filled ones are
   // always tap-to-change.
   const [showAll, setShowAll] = useState(false);
@@ -351,9 +351,7 @@ export function ItemRow({
             ),
           )}
           {edit?.people && edit.people.length > 1 && (showAll || d.who?.length) ? (
-            <EditableRow label="Who's going" value={whoLabel(item, edit.people)} placeholder="Everyone" open={field === 'who'} onOpen={() => setField('who')}>
-              <WhoEditor item={item} people={edit.people} save={edit.save} close={close} />
-            </EditableRow>
+            <WhoRow item={item} people={edit.people} save={edit.save} />
           ) : null}
           {edit && (showAll || d.notes) ? (
             <EditableRow label="Notes" value={d.notes} placeholder="Add notes" open={field === 'notes'} onOpen={() => setField('notes')}>
