@@ -44,6 +44,30 @@ export function HeroTop({ links, children }: { links: { label: string; href: Hre
   );
 }
 
+/**
+ * A quiet "← Back" line for pages without a cover photo: says where the visitor came from inside the app,
+ * or falls back to the page's logical parent.
+ */
+export function BackLink({ parent, same = [] }: { parent: { label: string; href: Href }; same?: string[] }) {
+  const here = usePathname();
+  const prev = previousPage(here);
+  // `same` lists other addresses of the parent (a profile is also /u/<handle>): those keep the parent's name.
+  const smart = prev && prev.path !== hrefPath(parent.href) && !same.includes(prev.path) ? prev : undefined;
+  const label = smart ? smart.label : parent.label;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Back to ${label}`}
+      hitSlop={8}
+      style={{ alignSelf: 'flex-start' }}
+      onPress={() => (smart ? (router.canGoBack() ? router.back() : router.push(smart.path as Href)) : router.push(parent.href))}>
+      <ThemedText type="small" themeColor="textSecondary">
+        ← {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 function Pill({ label, href }: { label: string; href: Href }) {
   return (
     <Link href={href} asChild>

@@ -1,6 +1,7 @@
+import { CAPITALS, ICONS, MEGACITIES, WONDERS } from './capitals-data';
 import { COUNTRIES, countryByCode, countryByName } from './countries';
 import { tripFacts } from './explore';
-import { placeOf } from './geo';
+import { norm, placeOf } from './geo';
 import type { Continent } from './places';
 import { airportByCode } from './flight-times';
 import { airportCoords, flightsOf, isUnCountry, nightsAway, pastTrips, UN_COUNTRIES, type FlightLegStat } from './travel-stats';
@@ -90,7 +91,40 @@ export type BadgeReport = {
   total: number;
   /** Earned levels, most recent first (profile-only ones last). */
   recent: Badge[];
+  /** Points from earned levels (rarer finishes are worth more) and the traveller rank they reach. */
+  points: number;
+  rank: Rank;
 };
+
+/** A traveller rank: reached at `at` points; `next` is the one after (none at the top). */
+export type Rank = { level: number; name: string; at: number; next?: { name: string; at: number } };
+
+/** Points per level by finish: bronze 1, silver 2, gold 3, platinum 5, diamond 8. */
+const METAL_POINTS = [1, 2, 3, 5, 8];
+
+/** Ranks by points: the first few come quickly, the top takes a lifetime of travel. */
+export const RANKS: { name: string; at: number }[] = [
+  { name: 'Newcomer', at: 0 },
+  { name: 'Stroller', at: 5 },
+  { name: 'Roamer', at: 15 },
+  { name: 'Rover', at: 30 },
+  { name: 'Pathfinder', at: 60 },
+  { name: 'Trailblazer', at: 100 },
+  { name: 'Navigator', at: 160 },
+  { name: 'Jet-setter', at: 240 },
+  { name: 'Nomad', at: 350 },
+  { name: 'Odyssey', at: 500 },
+  { name: 'Legend', at: 700 },
+];
+
+export function rankFor(points: number): Rank {
+  let i = 0;
+  while (i + 1 < RANKS.length && points >= RANKS[i + 1].at) i++;
+  return { level: i + 1, name: RANKS[i].name, at: RANKS[i].at, next: RANKS[i + 1] };
+}
+
+/** How far to the next rank, 0 to 1. */
+export const rankProgress = (r: Rank, points: number) => (r.next ? Math.min(1, (points - r.at) / (r.next.at - r.at)) : 1);
 
 // ---------------------------------------------------------------------------------------------------------
 // What each trip adds, worked out once, then added up trip by trip so every level knows when it was reached.
@@ -122,15 +156,33 @@ type TripStat = {
   islands: string[];
   /** Days between making the trip and leaving. */
   leadDays: number;
+  /** Wonders and famous sights found in the trip's plans, by name. */
+  sights: string[];
 };
 
 const MI = 1.609344;
+
+/** City keys (as placeOf gives them: c:CC:name) for capitals and megacities. */
+const cityKeys = (list: string) => new Set(list.split(',').map((e) => `c:${e.slice(0, 2)}:${norm(e.slice(3))}`));
+const CAPITAL_KEYS = cityKeys(CAPITALS);
+const MEGACITY_KEYS = cityKeys(MEGACITIES);
+/** City-states: visiting the country is visiting the capital. */
+const CITY_STATES = ['SG', 'MC', 'SM', 'VA', 'LU', 'DJ', 'KW'];
 
 /** Sovereign island nations (UN members on islands, including shared islands like Ireland or Haiti). */
 const ISLANDS = new Set(
   'AG BS BB BH CV KM CU CY DM DO FJ GD HT IS ID IE JP JM KI MG MV MT MH MU FM NR NZ PW PG PH KN LC VC WS ST SC SG SB LK TO TT TV VU GB TL'.split(' '),
 );
 const parse = (d: string) => Date.parse(`${d}T00:00:00Z`);
+
+/** Wonders and icons named in a trip's plans (the title, the place, or where it is). */
+function sightsIn(items: ItineraryItem[]): string[] {
+  const text = items
+    .filter((i) => i.day && !i.details.idea && i.category !== 'travel')
+    .map((i) => `${i.title} ${i.details.placeName ?? ''} ${i.details.location ?? ''}`.toLowerCase())
+    .join(' | ');
+  return [...WONDERS, ...ICONS].filter((w) => w.match.test(text)).map((w) => w.name);
+}
 
 function tripStat(t: Trip, items: ItineraryItem[], home: string | undefined): TripStat {
   const facts = tripFacts(t, items);
@@ -184,6 +236,7 @@ function tripStat(t: Trip, items: ItineraryItem[], home: string | undefined): Tr
       return !!a && !!b && a !== b;
     }),
     islands: countries.filter((c) => ISLANDS.has(c)),
+    sights: sightsIn(items),
     leadDays: Math.round((parse(start) - Date.parse(t.createdAt.slice(0, 10) + 'T00:00:00Z')) / 86_400_000),
   };
 }
@@ -239,6 +292,10 @@ type Metrics = {
   buddies: number;
   solo: number;
   sameFriend: number;
+  capitals: number;
+  megacities: number;
+  wonders: number;
+  icons: number;
   social: Social;
 };
 
@@ -346,6 +403,12 @@ function metrics(profileCountries: string[], stats: TripStat[], trips: Trip[], s
     buddies: new Set(stats.flatMap((st) => st.companions)).size,
     solo: stats.filter((st) => st.people === 1).length,
     sameFriend: Math.max(0, ...countBy(stats.flatMap((st) => st.companions)).values()),
+    capitals:
+      new Set(stats.flatMap((st) => st.cities).filter((k) => CAPITAL_KEYS.has(k) && !CITY_STATES.includes(k.slice(2, 4)))).size +
+      CITY_STATES.filter((c) => countries.has(c)).length,
+    megacities: new Set(stats.flatMap((st) => st.cities).filter((k) => MEGACITY_KEYS.has(k))).size,
+    wonders: WONDERS.filter((w) => stats.some((st) => st.sights.includes(w.name))).length,
+    icons: ICONS.filter((w) => stats.some((st) => st.sights.includes(w.name))).length,
     social,
   };
 }
@@ -838,6 +901,10 @@ const TRACKS: Track[] = [
     value: (m) => m.places,
   },
 
+  countTrack('capitals', 'places', 'flag', 'Capital cities', (m) => m.capitals, (at) => (at === CAPITAL_KEYS.size ? 'Visit every capital city in the world' : `Visit ${pl(at, 'capital city', 'capital cities')}`), [[1, 'Capital idea'], [5, 'Seat of power'], [10, 'Embassy row'], [25, 'Diplomat'], [50, 'Ambassador'], [100, 'Head of state'], [CAPITAL_KEYS.size, 'Every capital']]),
+  countTrack('megacities', 'places', 'building', 'Megacities', (m) => m.megacities, (at) => `Visit ${pl(at, 'megacity', 'megacities')} (10 million people or more)`, [[1, 'Big city lights'], [5, 'Concrete jungle'], [10, 'Megalopolis'], [20, 'Urban giant']]),
+  countTrack('wonders', 'places', 'star', 'Wonders of the world', (m) => m.wonders, (at) => (at === WONDERS.length ? `See all ${WONDERS.length} wonders (the New Seven Wonders and the Great Pyramid)` : at === 1 ? 'See a wonder of the world' : `See ${at} wonders of the world`), [[1, 'Wonderstruck'], [3, 'Wonder wanderer'], [5, 'Marvel'], [WONDERS.length, 'All the wonders']]),
+  countTrack('icons', 'places', 'mountain', 'World-famous sights', (m) => m.icons, (at) => `See ${pl(at, 'world-famous sight')} (Eiffel Tower, Uluru, Angkor Wat...)`, [[1, 'Postcard moment'], [5, 'Bucket list'], [10, 'Landmark hunter'], [20, 'Seen it all']]),
   kindTrack('hotels', 'places', 'bed', 'Hotel stays', 'stay:hotel', (at) => `Stay in ${pl(at, 'hotel')}`, [[1, 'Checked in'], [5, 'Room service'], [25, 'Hotel regular'], [50, 'Concierge knows you'], [100, 'Hundred hotels']]),
   kindTrack('rentals', 'places', 'bed', 'Rentals', 'stay:rental', (at) => `Stay in ${pl(at, 'rental')}`, [[1, 'Home away from home'], [5, 'Live like a local'], [15, 'Keys in the lockbox']]),
   kindTrack('hostels', 'places', 'bed', 'Hostels', 'stay:hostel', (at) => `Stay in ${pl(at, 'hostel')}`, [[1, 'Bunk bed'], [5, 'Common room'], [15, 'Hostel hero']]),
@@ -870,7 +937,7 @@ const TRACKS: Track[] = [
   countTrack('likes', 'community', 'heart', 'Likes on your trips', (m) => m.social.likes, (at) => `Get ${pl(at, 'like')} on your trips`, [[1, 'First like'], [10, 'Well liked'], [50, 'Crowd pleaser'], [100, 'Hundred hearts'], [500, 'Fan favourite'], [1000, 'Thousand hearts']]),
   countTrack('copies', 'community', 'copy', 'Trips copied', (m) => m.social.copies, (at) => (at === 1 ? 'Have one of your trips copied' : `Have your trips copied ${pl(at, 'time')}`), [[1, 'Inspiration'], [5, 'Trendsetter'], [25, 'Blueprint'], [100, 'Travel guru']]),
   countTrack('lists', 'community', 'list', 'Lists made', (m) => m.social.lists, (at) => `Make ${pl(at, 'public list')}`, [[1, 'List maker'], [5, 'Tastemaker'], [10, 'Guidebook'], [25, 'Encyclopedia']]),
-  countTrack('followers', 'community', 'users', 'Followers', (m) => m.social.followers, (at) => `Get ${pl(at, 'follower')}`, [[1, 'First follower'], [10, 'Following'], [50, 'Influencer'], [100, 'Hundred followers'], [500, 'Trailblazer'], [1000, 'Thousand followers']]),
+  countTrack('followers', 'community', 'users', 'Followers', (m) => m.social.followers, (at) => `Get ${pl(at, 'follower')}`, [[1, 'First follower'], [10, 'Following'], [50, 'Influencer'], [100, 'Hundred followers'], [500, 'Trend leader'], [1000, 'Thousand followers']]),
 ];
 
 /** Spreads a track's levels over the five finishes: the first is bronze, the last diamond (or platinum). */
@@ -883,6 +950,8 @@ function metalOf(tier: Tier, i: number, count: number): Metal {
 
 /** How many badges there are in all, for "27 of 214". */
 export const BADGE_TOTAL = TRACKS.reduce((s, t) => s + t.tiers.length, 0);
+/** Points for every level of every track. */
+export const MAX_POINTS = TRACKS.reduce((s, t) => s + t.tiers.reduce((x, tier, i) => x + METAL_POINTS[metalOf(tier, i, t.tiers.length)], 0), 0);
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -955,7 +1024,8 @@ export function badgeReport(
   });
   const earned = tracks.flatMap((t) => t.badges.filter((b) => b.earned));
   const recent = [...earned].sort((a, b) => (b.earnedOn ?? '').localeCompare(a.earnedOn ?? '') || b.metal - a.metal);
-  return { tracks, earned, total: BADGE_TOTAL, recent };
+  const points = earned.reduce((sum, b) => sum + METAL_POINTS[b.metal], 0);
+  return { tracks, earned, total: BADGE_TOTAL, recent, points, rank: rankFor(points) };
 }
 
 /** How far along the next level is, 0 to 1. */

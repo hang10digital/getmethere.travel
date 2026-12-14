@@ -3,22 +3,26 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { BadgeChip, TrackCard } from '@/components/badge-ui';
+import { BadgeChip, RankCard, TrackCard } from '@/components/badge-ui';
+import { BackLink } from '@/components/hero-top';
 import { useUserLists } from '@/components/list-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, ErrorText, Grid, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadFollows, loadItemsFor, loadMyTrips, loadProfile } from '@/lib/api';
 import { BADGE_GROUPS, badgeReport, type BadgeTrack, METAL_NAMES, socialOf } from '@/lib/badges';
 import { formatShortDistance, usePrefs } from '@/lib/prefs';
-import { canSeeProfile } from '@/lib/profile';
+import { canSeeProfile, profilePath } from '@/lib/profile';
 import { followGraph, friendStatus, selectCurrentUser, selectFollowEdges, selectFriendships, selectMyTrips, selectUser, useStore, type State } from '@/lib/store';
 
 type Filter = 'all' | 'earned' | 'progress' | 'new';
-/** Earned: a level reached. In progress: started, with a level still to go. Not started: nothing yet. */
+/** Earned: every level done. In progress: started, with a level still to go. Not started: nothing yet. */
 const matches = (t: BadgeTrack, f: Filter) =>
-  f === 'all' || (f === 'earned' ? !!t.top : f === 'progress' ? !!t.next && t.value > 0 : t.value <= 0 && !t.top);
+  f === 'all' || (f === 'earned' ? !t.next : f === 'progress' ? !!t.next && (t.value > 0 || !!t.top) : t.value <= 0 && !t.top);
+
+/** Cards shown per section before "Show all". */
+const PER_SECTION = 6;
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -48,6 +52,7 @@ export default function BadgesScreen() {
   const { lists } = useUserLists(id);
   useLoad(() => loadItemsFor(trips.map((t) => t.id)), tripIds);
   const [filter, setFilter] = useState<Filter>('all');
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   usePrefs(); // miles or km
 
   if (!user) return <Screen>{error ? <ErrorText message={error} /> : null}</Screen>;
@@ -67,6 +72,7 @@ export default function BadgesScreen() {
 
   return (
     <Screen>
+      <BackLink parent={{ label: self ? 'Your profile' : `${first}’s profile`, href: self ? '/account' : `/people/${id}` }} same={[profilePath(user), `/people/${id}`, '/account']} />
       <Pressable onPress={() => router.push(self ? '/account' : `/people/${id}`)} style={styles.head}>
         <Avatar user={user} size={44} />
         <View style={{ flexShrink: 1 }}>
@@ -79,6 +85,8 @@ export default function BadgesScreen() {
           </ThemedText>
         </View>
       </Pressable>
+
+      <RankCard report={report} />
 
       {recent.length ? (
         <View style={styles.section}>
@@ -95,14 +103,18 @@ export default function BadgesScreen() {
 
       <View style={styles.filters}>
         {FILTERS.map((f) => (
-          <Chip key={f.value} label={f.label} selected={f.value === filter} onPress={() => setFilter(f.value)} />
+          <Chip key={f.value} label={`${f.label} ${report.tracks.filter((t) => matches(t, f.value)).length}`} selected={f.value === filter} onPress={() => setFilter(f.value)} />
         ))}
       </View>
 
       {BADGE_GROUPS.map((g) => {
         const tracks = report.tracks.filter((t) => t.group === g.id && matches(t, filter));
         if (!tracks.length) return null;
-        const earned = report.tracks.filter((t) => t.group === g.id).flatMap((t) => t.badges);
+        const all = report.tracks.filter((t) => t.group === g.id);
+        const levels = all.flatMap((t) => t.badges);
+        const done = all.filter((t) => !t.next).length;
+        const showAll = !!openGroups[g.id];
+        const shown = showAll ? tracks : tracks.slice(0, PER_SECTION);
         return (
           <View key={g.id} style={styles.section}>
             <View style={styles.groupHead}>
@@ -110,21 +122,32 @@ export default function BadgesScreen() {
                 {g.title}
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                {earned.filter((b) => b.earned).length} of {earned.length}
+                {done} of {all.length} complete · {levels.filter((b) => b.earned).length} of {levels.length} levels
               </ThemedText>
             </View>
             <Grid minWidth={300} max={3} gap={Spacing.three} rowGap={Spacing.three}>
-              {tracks.map((t) => (
+              {shown.map((t) => (
                 <TrackCard key={t.id} track={t} />
               ))}
             </Grid>
+            {tracks.length > PER_SECTION ? (
+              <Pressable
+                onPress={() => setOpenGroups((o) => ({ ...o, [g.id]: !showAll }))}
+                hitSlop={6}
+                accessibilityRole="button"
+                style={{ alignSelf: 'flex-start' }}>
+                <ThemedText type="small" style={{ color: Accent }}>
+                  {showAll ? 'Show fewer' : `Show all ${tracks.length}`}
+                </ThemedText>
+              </Pressable>
+            ) : null}
           </View>
         );
       })}
 
       <ThemedText type="small" themeColor="textSecondary" style={styles.footnote}>
         {[
-          'Travel badges come from trips that have ended, plus countries added to the profile; Community badges from public trips, lists and followers. Tap a badge to see every level.',
+          'Travel badges come from trips that have ended, plus countries added to the profile; Community badges from public trips, lists and followers. Tap a card to see every level. Earned means every level done.',
           self ? 'Others see badges from your public trips only.' : '',
         ]
           .filter(Boolean)
