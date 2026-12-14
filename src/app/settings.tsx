@@ -2,6 +2,7 @@ import { Link, Redirect, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
+import { SenderEmails } from '@/components/email-import';
 import { ThemedText } from '@/components/themed-text';
 import { CardAction } from '@/components/trip-card';
 import { Button, Chip, ErrorText, Row, Screen } from '@/components/ui';
@@ -44,6 +45,9 @@ export default function SettingsScreen() {
         </View>
         <View style={styles.side}>
           <AccountSection user={user} />
+          <Section title="Emails you forward bookings from">
+            <SenderEmails user={user} />
+          </Section>
           <Section title="More">
             <View style={{ gap: Spacing.two }}>
               <CardAction label="Edit profile (name, username, home, photos)" onPress={() => router.push('/profile/edit')} />

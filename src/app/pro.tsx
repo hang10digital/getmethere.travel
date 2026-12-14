@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { getCountries, type CountryCode } from 'libphonenumber-js';
+import { Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { PlannerCover, PlannerFace } from '@/components/planner-ui';
@@ -14,7 +15,9 @@ import { planById } from '@/lib/plans';
 import { useCoverIdeas } from '@/lib/cover-ideas';
 import { formatDay } from '@/lib/dates';
 import {
+  callingCode,
   isPro,
+  joinPhone,
   LANGUAGE_CHOICES,
   loadInquiries,
   loadMyPlannerProfile,
@@ -25,10 +28,13 @@ import {
   PRO_PLAN,
   savePlannerProfile,
   SPECIALTIES,
+  splitPhone,
 } from '@/lib/pro';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 import type { User } from '@/lib/types';
 import { HScroll } from '@/components/hscroll';
+import { SelectField } from '@/components/select-field';
+import { countryByCode, flag } from '@/lib/countries';
 
 const PERKS: { icon: string; title: string; text: string }[] = [
   { icon: '🔗', title: 'Client links', text: 'A private link to each trip for your client. No account needed, and you can switch it off any time.' },
@@ -156,6 +162,7 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
   const [p, setP] = useState(initial);
   const [destinations, setDestinations] = useState(initial.destinations.join(', '));
   const [years, setYears] = useState(initial.yearsPlanning ? String(initial.yearsPlanning) : '');
+  const [phone, setPhone] = useState(() => splitPhone(initial.phone));
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [uploading, setUploading] = useState<'logo' | 'face' | 'cover' | null>(null);
@@ -172,9 +179,15 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
   const save = async () => {
     setError(null);
     if (p.listed && !p.businessName.trim()) return setError('Add your business name before listing yourself.');
+    let e164: string | undefined;
+    try {
+      e164 = joinPhone(phone.country, phone.national);
+    } catch (e) {
+      return setError((e as Error).message);
+    }
     setSaving(true);
     try {
-      await savePlannerProfile({ ...p, destinations: destList, yearsPlanning: Number(years) || undefined });
+      await savePlannerProfile({ ...p, phone: e164, destinations: destList, yearsPlanning: Number(years) || undefined });
       setSaved(true);
     } catch (e) {
       setError((e as Error).message);
@@ -244,6 +257,13 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
           </ThemedText>
           <Field label="Business name" value={p.businessName} onChangeText={(t) => set({ businessName: t })} maxLength={80} placeholder="Wanderwell Travel" />
           <Field label="One line about you" value={p.tagline ?? ''} onChangeText={(t) => set({ tagline: t })} maxLength={120} placeholder="Slow, food-first trips to Italy and Portugal" />
+          <Field
+            label="Credentials (optional)"
+            value={p.credentials ?? ''}
+            onChangeText={(t) => set({ credentials: t })}
+            maxLength={160}
+            placeholder="Certified Travel Associate · IATA member · 200+ trips planned"
+          />
           <Field
             label="About"
             value={p.bio ?? ''}
@@ -322,12 +342,30 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
           <ThemedText type="smallBold" style={{ fontSize: 17 }}>
             How clients reach you
           </ThemedText>
-          <Row>
+          <Field label="Email" value={p.contactEmail ?? ''} onChangeText={(t) => set({ contactEmail: t })} maxLength={200} keyboardType="email-address" autoCapitalize="none" />
+          <Row style={{ alignItems: 'flex-end' }}>
+            <SelectField<CountryCode>
+              label="Phone country"
+              value={phone.country}
+              options={PHONE_COUNTRIES}
+              onChange={(c) => {
+                setPhone((x) => ({ ...x, country: c }));
+                setSaved(false);
+              }}
+              width={220}
+            />
             <View style={styles.half}>
-              <Field label="Email" value={p.contactEmail ?? ''} onChangeText={(t) => set({ contactEmail: t })} maxLength={200} keyboardType="email-address" autoCapitalize="none" />
-            </View>
-            <View style={styles.half}>
-              <Field label="Phone" value={p.phone ?? ''} onChangeText={(t) => set({ phone: t })} maxLength={40} keyboardType="phone-pad" />
+              <Field
+                label={`Phone (+${callingCode(phone.country)})`}
+                value={phone.national}
+                onChangeText={(t) => {
+                  setPhone((x) => ({ ...x, national: t }));
+                  setSaved(false);
+                }}
+                maxLength={30}
+                keyboardType="phone-pad"
+                placeholder="(805) 555-0142"
+              />
             </View>
           </Row>
           <Field label="Website" value={p.website ?? ''} onChangeText={(t) => set({ website: t })} maxLength={200} autoCapitalize="none" placeholder="wanderwell.travel" />
@@ -464,6 +502,14 @@ function TripRequests({ userId }: { userId: string }) {
     </Card>
   );
 }
+
+// Phone country choices: every country with a calling code on the web's dropdown; a short list of the
+// most common ones on phones, where the picker is a row of chips.
+const COMMON_PHONE: CountryCode[] = ['US', 'CA', 'GB', 'AU', 'NZ', 'IE', 'MX', 'FR', 'DE', 'ES', 'IT', 'PT', 'NL', 'JP', 'SG', 'ZA'];
+const PHONE_COUNTRIES: { value: CountryCode; label: string }[] = (Platform.OS === 'web' ? getCountries() : COMMON_PHONE)
+  .map((c) => ({ value: c, name: countryByCode(c)?.name ?? c }))
+  .sort((a, b) => a.name.localeCompare(b.name))
+  .map(({ value, name }) => ({ value, label: `${flag(value)} ${name} +${callingCode(value)}` }));
 
 const styles = StyleSheet.create({
   perks: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },

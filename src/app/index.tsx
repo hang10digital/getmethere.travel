@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { ExploreTabs, FilterBar, MultiSelect, ShowMore } from '@/components/explore-ui';
 import { cityHref } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
+import { FindPlannerLink } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
 import { CardAction, TripCard, TripGrid } from '@/components/trip-card';
 import { ErrorText, Screen } from '@/components/ui';
@@ -149,6 +150,7 @@ export default function TripsExploreScreen() {
         ))}
       </TripGrid>
       <ShowMore shown={shown.length} total={total} noun="trips" onPress={found.more} />
+      <FindPlannerLink />
     </Screen>
   );
 }

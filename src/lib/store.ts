@@ -299,8 +299,11 @@ export const selectUser = (id: string) => (s: State) => s.users.find((u) => u.id
 export const selectUsers = (s: State) => s.users;
 export const selectPublicTrips = (s: State) =>
   s.trips.filter((t) => t.visibility === 'public').sort((a, b) => b.likes + b.copies * 3 - (a.likes + a.copies * 3));
-export const selectMyTrips = (s: State) =>
+/** Every trip you're on, archived ones included (My travel's Archived section, profile numbers and badges). */
+export const selectMyTripsAll = (s: State) =>
   s.trips.filter((t) => t.ownerId === s.currentUserId || (s.currentUserId && t.memberIds.includes(s.currentUserId)));
+/** Trips you're on that aren't archived: the shelves, Home, trip pickers. */
+export const selectMyTrips = (s: State) => selectMyTripsAll(s).filter((t) => !t.archived);
 export const selectOwnedTripCount = (s: State) => s.trips.filter((t) => t.ownerId === s.currentUserId).length;
 export const selectTrip = (id: string) => (s: State) => s.trips.find((t) => t.id === id) ?? null;
 export const selectItems = (tripId: string) => (s: State) => s.items.filter((i) => i.tripId === tripId);
@@ -411,7 +414,7 @@ export function createTrip(input: NewTrip): Trip {
   return trip;
 }
 
-export function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl' | 'isTemplate'>>) {
+export function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl' | 'isTemplate' | 'archived'>>) {
   setState({ ...state, trips: state.trips.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
 }
 

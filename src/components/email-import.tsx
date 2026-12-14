@@ -1,11 +1,11 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ErrorText, Row } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import {
@@ -18,6 +18,12 @@ import {
   PLANS_ADDRESS,
   skipFromImport,
   tripInboxAddress,
+  loadSenderEmails,
+  MAX_SENDER_EMAILS,
+  removeSenderEmail,
+  sendSenderCode,
+  verifySenderEmail,
+  type SenderEmail,
   type EmailImport,
 } from '@/lib/email-import';
 import { copyText } from '@/lib/share';
@@ -176,6 +182,15 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [senders, setSenders] = useState<string[]>([]);
+  useEffect(() => {
+    if (!paid) return;
+    let live = true;
+    void loadSenderEmails().then((list) => live && setSenders(list.filter((e) => e.verified).map((e) => e.email)));
+    return () => {
+      live = false;
+    };
+  }, [paid]);
 
   useEffect(() => {
     if (!paid) return;
@@ -195,7 +210,6 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
     }
   };
   const reset = async () => {
-    if (!confirmReset) return setConfirmReset(true);
     setConfirmReset(false);
     try {
       setAddress(await tripInboxAddress(trip.id, trip.title, true));
@@ -220,39 +234,31 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
         </ThemedText>
       ) : (
         <>
-          <View style={styles.address}>
-            <ThemedText selectable style={{ flex: 1, fontWeight: '600' }}>
-              {address ?? 'Loading…'}
-            </ThemedText>
-            {address ? (
-              <Pressable onPress={() => copy(address)} hitSlop={8} accessibilityRole="button">
-                <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
-                  {copied === address ? 'Copied' : 'Copy'}
-                </ThemedText>
-              </Pressable>
-            ) : null}
-          </View>
+          <CopyField label="This trip's address" value={address} copied={copied === address} onCopy={() => address && copy(address)} />
           <ThemedText type="small" themeColor="textSecondary">
-            Send from {user.email || 'the email you sign in with'}: we only read mail from the account email of people planning this trip. Co-planners can forward to the
-            same address from theirs.
+            Forward from {user.email || 'the email you sign in with'}
+            {senders.length ? ` or ${senders.join(', ')}` : ''}. We only read mail from the emails of people planning this trip, and co-planners can forward from theirs.{' '}
+            <Link href="/settings" style={{ color: Accent, fontWeight: '700' }}>
+              {senders.length ? 'Manage emails' : 'Add another email'}
+            </Link>
           </ThemedText>
+          <CopyField label="Any trip" value={PLANS_ADDRESS} copied={copied === PLANS_ADDRESS} onCopy={() => copy(PLANS_ADDRESS)} />
           <ThemedText type="small" themeColor="textSecondary">
-            For any trip, you can also forward to{' '}
-            <ThemedText type="small" style={{ fontWeight: '600' }} selectable>
-              {PLANS_ADDRESS}
-            </ThemedText>{' '}
-            and we&apos;ll file it in the trip whose dates fit, or start a new one.{' '}
-            <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }} onPress={() => copy(PLANS_ADDRESS)}>
-              {copied === PLANS_ADDRESS ? 'Copied' : 'Copy'}
-            </ThemedText>
+            Send a booking here and we&apos;ll file it in your trip whose dates fit, or start a new one.
           </ThemedText>
-          <Row style={{ alignItems: 'center' }}>
-            <Pressable onPress={reset} hitSlop={6} accessibilityRole="button">
-              <ThemedText type="small" themeColor="textSecondary">
-                {confirmReset ? 'Tap again: the old address will stop working' : 'Get a new address'}
-              </ThemedText>
-            </Pressable>
-          </Row>
+          {confirmReset ? (
+            <View style={{ gap: Spacing.two }}>
+              <ThemedText type="small">Make a new address for this trip? The old one stops working, so update anything that forwards to it.</ThemedText>
+              <Row style={{ alignItems: 'center' }}>
+                <Button label="Yes, new address" variant="danger" onPress={reset} />
+                <Button label="Cancel" variant="secondary" onPress={() => setConfirmReset(false)} />
+              </Row>
+            </View>
+          ) : (
+            <View style={{ alignSelf: 'flex-start' }}>
+              <Button label="Get a new address" variant="secondary" onPress={() => setConfirmReset(true)} />
+            </View>
+          )}
         </>
       )}
       <ErrorText message={error} />
@@ -260,9 +266,181 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
   );
 }
 
+/** An address in a box that reads as something to copy, with a Copy button. */
+function CopyField({ label, value, copied, onCopy }: { label: string; value: string | null; copied: boolean; onCopy: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: Spacing.one }}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+      <View style={[styles.copyBox, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+        <ThemedText selectable style={styles.copyText}>
+          {value ?? 'Loading…'}
+        </ThemedText>
+        <Pressable
+          onPress={onCopy}
+          disabled={!value}
+          accessibilityRole="button"
+          accessibilityLabel={`Copy ${label}`}
+          style={({ pressed }) => [styles.copyBtn, { backgroundColor: copied ? Accent : theme.backgroundSelected, opacity: pressed ? 0.8 : 1 }]}>
+          <ThemedText type="smallBold" style={copied ? { color: '#ffffff' } : undefined}>
+            {copied ? '✓ Copied' : 'Copy'}
+          </ThemedText>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Settings: extra emails someone forwards bookings from (up to 2), each confirmed with a code we email to it.
+ * Without one, email import only reads mail from their sign-in email.
+ */
+export function SenderEmails({ user }: { user: User }) {
+  const theme = useTheme();
+  const [list, setList] = useState<SenderEmail[] | null>(null);
+  const [email, setEmail] = useState('');
+  const [codeFor, setCodeFor] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  const reload = () => loadSenderEmails().then(setList);
+  useEffect(() => {
+    let live = true;
+    void loadSenderEmails().then((l) => live && setList(l));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const run = async (key: string, work: () => Promise<void>) => {
+    setBusy(key);
+    setError(null);
+    setNote(null);
+    try {
+      await work();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong.');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const send = (address: string) =>
+    run(`send:${address}`, async () => {
+      await sendSenderCode(address);
+      setCodeFor(address.trim().toLowerCase());
+      setCode('');
+      setEmail('');
+      setNote(`We sent a 6-digit code to ${address.trim().toLowerCase()}.`);
+      await reload();
+    });
+  const verify = () =>
+    run('verify', async () => {
+      if (!codeFor) return;
+      if (await verifySenderEmail(codeFor, code)) {
+        setNote(`${codeFor} is confirmed. Bookings you forward from it now work.`);
+        setCodeFor(null);
+        setCode('');
+        await reload();
+      } else setError('That code isn’t right. Check the email and try again.');
+    });
+  const remove = (e: SenderEmail) =>
+    run(`remove:${e.id}`, async () => {
+      await removeSenderEmail(e.id);
+      if (codeFor === e.email) setCodeFor(null);
+      await reload();
+    });
+
+  const room = (list?.length ?? 0) < MAX_SENDER_EMAILS;
+  const input = [styles.input, { borderColor: theme.backgroundSelected, color: theme.text }];
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="small" themeColor="textSecondary">
+        Forwarding bookings to a trip works from {user.email || 'your sign-in email'}. Add up to {MAX_SENDER_EMAILS} more, like a work or personal address.
+      </ThemedText>
+      {list?.map((e) => (
+        <View key={e.id} style={styles.senderRow}>
+          <ThemedText style={{ flex: 1 }} numberOfLines={1}>
+            {e.email}
+          </ThemedText>
+          {e.verified ? (
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+              ✓ Confirmed
+            </ThemedText>
+          ) : (
+            <Pressable onPress={() => setCodeFor(e.email)} hitSlop={6} accessibilityRole="button">
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                Enter code
+              </ThemedText>
+            </Pressable>
+          )}
+          <Pressable onPress={() => remove(e)} disabled={!!busy} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Remove ${e.email}`}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Remove
+            </ThemedText>
+          </Pressable>
+        </View>
+      ))}
+      {codeFor ? (
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="small">Code sent to {codeFor}</ThemedText>
+          <Row style={{ alignItems: 'center' }}>
+            <TextInput
+              value={code}
+              onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
+              placeholder="123456"
+              placeholderTextColor={theme.textSecondary}
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              onSubmitEditing={verify}
+              style={[input, { width: 120, letterSpacing: 4, fontFamily: Fonts.mono }]}
+            />
+            <Button label={busy === 'verify' ? 'Checking…' : 'Confirm'} onPress={verify} disabled={code.length !== 6 || !!busy} />
+            <Pressable onPress={() => send(codeFor)} disabled={!!busy} hitSlop={6} accessibilityRole="button">
+              <ThemedText type="small" themeColor="textSecondary">
+                {busy === `send:${codeFor}` ? 'Sending…' : 'Send again'}
+              </ThemedText>
+            </Pressable>
+          </Row>
+        </View>
+      ) : null}
+      {room && list !== null ? (
+        <Row style={{ alignItems: 'center' }}>
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            placeholder="you@work.com"
+            placeholderTextColor={theme.textSecondary}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={254}
+            onSubmitEditing={() => email.trim() && send(email)}
+            style={[input, { flex: 1, minWidth: 180 }]}
+          />
+          <Button label={busy?.startsWith('send:') ? 'Sending…' : 'Send code'} onPress={() => send(email)} disabled={!email.trim() || !!busy} />
+        </Row>
+      ) : null}
+      {note ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {note}
+        </ThemedText>
+      ) : null}
+      <ErrorText message={error} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.one },
   notice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
-  address: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  copyBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 10, paddingLeft: Spacing.three, padding: 4 },
+  copyText: { flex: 1, fontFamily: Fonts.mono, fontSize: 14 },
+  copyBtn: { borderRadius: 7, paddingVertical: 6, paddingHorizontal: Spacing.three },
+  senderRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16 },
 });

@@ -180,6 +180,8 @@ export type Trip = {
   featured?: boolean;
   /** Pro planners: kept as a starting point for new client trips (pro-planners.sql). */
   isTemplate?: boolean;
+  /** Put away by its owner (trip-archive.sql): out of My travel's shelves and Home, still viewable and still counted. */
+  archived?: boolean;
 };
 
 /** A traveller's rating of an airport lounge (1 to 5) with an optional short note. One per person per lounge. */
