@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { formatCredits } from '@/lib/ai-trip';
 import { draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { PLANS } from '@/lib/plans';
@@ -89,6 +89,13 @@ export default function PricingScreen() {
           {ai.custom.minDollars}.
         </ThemedText>
       </View>
+
+      <ThemedText themeColor="textSecondary" style={{ marginTop: Spacing.four }}>
+        Run a hotel, restaurant or place to visit?{' '}
+        <Link href="/business">
+          <ThemedText style={{ color: Accent, fontWeight: '600' }}>Claim its page for free →</ThemedText>
+        </Link>
+      </ThemedText>
     </Screen>
   );
 }
