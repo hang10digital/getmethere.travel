@@ -87,7 +87,9 @@ export function BudgetView({
   };
   const run = (p: Promise<unknown>) => p.then(() => onError(null), (e: Error) => onError(e.message));
   const save = (patch: Partial<TripBudget>) =>
-    run(saveTripBudget({ tripId: trip.id, currency, travellers: people.travellers, target, ...patch }));
+    run(saveTripBudget({ tripId: trip.id, currency, travellers: people.travellers, target, guestHosts: budget?.guestHosts ?? null, ...patch }));
+  /** Guests are saved with who each one is with; the traveller count follows. */
+  const setGuests = (guestHosts: string[]) => save({ guestHosts, travellers: people.named.length + guestHosts.length });
 
   const pricedById = new Map([...sum.plans, ...sum.ideas].map((p) => [p.item.id, p]));
   const ordered = [...items].sort((a, b) => `${a.day ?? '9999'}${itemTime(a)}`.localeCompare(`${b.day ?? '9999'}${itemTime(b)}`));
@@ -204,7 +206,13 @@ export function BudgetView({
       {isGroup && sum.plans.length ? (
         <Section title="Per person" hint={sum.uneven ? 'Each share counts only the plans that person is on.' : 'Everyone is on every priced plan, so shares are equal.'}>
           {sum.shares.map((s) => (
-            <ShareRow key={s.key} share={s} currency={currency} people={people} user={s.userId ? userOf(s.userId) : undefined} name={s.userId ? nameOf(s.userId) : ''} />
+            <ShareRow
+              key={s.key}
+              share={s}
+              currency={currency}
+              user={s.userId ? userOf(s.userId) : undefined}
+              name={s.userId ? nameOf(s.userId) : s.guestOf ? guestLabel(nameOf(s.guestOf), s.guestCount ?? 1) : ''}
+            />
           ))}
         </Section>
       ) : null}
@@ -256,25 +264,14 @@ export function BudgetView({
           <ThemedText type="smallBold">{people.named.length > 1 ? 'Guests not on Getmethere' : 'Travellers'}</ThemedText>
           <View style={styles.stepper}>
             {people.named.length > 1 ? (
-              <>
-                <Step label="−" more={false} onPress={() => people.guests > 0 && save({ travellers: people.travellers - 1 })} />
-                <ThemedText type="smallBold" style={{ minWidth: 24, textAlign: 'center' }}>
-                  {people.guests}
-                </ThemedText>
-                <Step label="+" more onPress={() => people.travellers < 50 && save({ travellers: people.travellers + 1 })} />
-                <ThemedText type="small" themeColor="textSecondary">
-                  {people.named.length} on the trip{people.maybes.size ? ` (${people.maybes.size} maybe)` : ''}
-                  {people.guests ? ` + ${people.guests} ${people.guests === 1 ? 'guest' : 'guests'}` : ''} = {people.travellers} travellers. Guests
-                  share plans for everyone.
-                </ThemedText>
-              </>
+              <GuestList people={people} userId={userId} nameOf={nameOf} onChange={setGuests} />
             ) : (
               <>
-                <Step label="−" more={false} onPress={() => people.travellers > 1 && save({ travellers: people.travellers - 1 })} />
+                <Step label="−" more={false} onPress={() => people.guests > 0 && setGuests(people.guestHosts.slice(0, -1))} />
                 <ThemedText type="smallBold" style={{ minWidth: 24, textAlign: 'center' }}>
                   {people.travellers}
                 </ThemedText>
-                <Step label="+" more onPress={() => people.travellers < 50 && save({ travellers: people.travellers + 1 })} />
+                <Step label="+" more onPress={() => people.travellers < 50 && setGuests([...people.guestHosts, trip.ownerId])} />
                 <ThemedText type="small" themeColor="textSecondary">
                   Per-person prices count once for each. Invite people to the trip to split plans between them.
                 </ThemedText>
@@ -321,10 +318,9 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 /** One person's share, opening to the plans it's made of. */
-function ShareRow({ share, currency, people, user, name }: { share: PersonShare; currency: string; people: BudgetPeople; user?: User; name: string }) {
+function ShareRow({ share, currency, user, name }: { share: PersonShare; currency: string; user?: User; name: string }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
-  const guest = share.key === 'guest';
   return (
     <View style={[styles.shareRow, { borderColor: theme.backgroundSelected }]}>
       <Pressable onPress={() => setOpen(!open)} style={styles.shareHead} accessibilityRole="button" accessibilityState={{ expanded: open }}>
@@ -337,7 +333,7 @@ function ShareRow({ share, currency, people, user, name }: { share: PersonShare;
         )}
         <View style={{ flex: 1 }}>
           <ThemedText type="small" style={{ fontWeight: '600' }}>
-            {guest ? `Each guest (${people.guests})` : name}
+            {name}
             {share.maybe ? (
               <ThemedText type="small" themeColor="textSecondary">
                 {'  '}Maybe
@@ -458,6 +454,7 @@ function SettleUpSection({
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
                     Paid {formatMoney(b.paid, currency)} · share {formatMoney(b.owes, currency)}
+                    {b.guestPart >= 0.01 ? ` (${formatMoney(b.guestPart, currency)} for guests)` : ''}
                     {Math.abs(b.settled) >= 0.01 ? ` · ${b.settled > 0 ? 'sent' : 'received'} ${formatMoney(Math.abs(b.settled), currency)}` : ''}
                   </ThemedText>
                 </View>
@@ -468,11 +465,6 @@ function SettleUpSection({
             ))}
           </View>
 
-          {s.guestShare >= 0.01 ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              Guests&apos; parts ({formatMoney(s.guestShare, currency)}) stay with whoever paid, since guests aren&apos;t on Getmethere.
-            </ThemedText>
-          ) : null}
           {s.incomplete ? (
             <ThemedText type="small" themeColor="textSecondary">
               Some amounts are in other currencies and are left out until exchange rates load.
@@ -505,6 +497,71 @@ function SettleUpSection({
         </View>
       ) : null}
     </Section>
+  );
+}
+
+/** "Your guest", "Sam C.'s guests (each of 2)" */
+function guestLabel(host: string, count: number): string {
+  const whose = host === 'You' ? 'Your' : `${host}’s`;
+  return count === 1 ? `${whose} guest` : `${whose} guests (each of ${count})`;
+}
+
+/**
+ * Guests not on Getmethere, each with the person they're with: that person's share covers theirs when
+ * settling up. A new guest starts with whoever adds them; tap a name to move a guest to someone else.
+ */
+function GuestList({
+  people,
+  userId,
+  nameOf,
+  onChange,
+}: {
+  people: BudgetPeople;
+  userId: string | null;
+  nameOf: (id: string) => string;
+  onChange: (guestHosts: string[]) => void;
+}) {
+  const theme = useTheme();
+  const adder = userId && people.named.includes(userId) ? userId : people.named[0];
+  return (
+    <View style={{ gap: Spacing.two, flex: 1 }}>
+      <ThemedText type="small" themeColor="textSecondary">
+        A partner, kids or friends who aren’t on the trip page. They share plans for everyone, and the person they’re with covers
+        their share when settling up. {people.named.length} on the trip{people.maybes.size ? ` (${people.maybes.size} maybe)` : ''}
+        {people.guests ? ` + ${people.guests} ${people.guests === 1 ? 'guest' : 'guests'}` : ''} = {people.travellers} travellers.
+      </ThemedText>
+      {people.guestHosts.map((host, i) => (
+        <View key={i} style={[styles.guestRow, { borderColor: theme.backgroundSelected }]}>
+          <ThemedText type="small" style={{ fontWeight: '600', minWidth: 64 }}>
+            Guest {i + 1}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            with
+          </ThemedText>
+          <View style={[styles.chips, { flex: 1 }]}>
+            {people.named.map((id) => (
+              <Chip key={id} label={nameOf(id)} selected={id === host} onPress={() => id !== host && onChange(people.guestHosts.map((h, j) => (j === i ? id : h)))} />
+            ))}
+          </View>
+          <Pressable
+            onPress={() => onChange(people.guestHosts.filter((_, j) => j !== i))}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove guest ${i + 1}`}
+            hitSlop={8}>
+            <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
+              Remove
+            </ThemedText>
+          </Pressable>
+        </View>
+      ))}
+      {people.travellers < 50 ? (
+        <Pressable onPress={() => onChange([...people.guestHosts, adder])} style={[styles.smallButton, { borderColor: Accent, alignSelf: 'flex-start' }]} accessibilityRole="button">
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+            + Add a guest
+          </ThemedText>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -691,6 +748,7 @@ const styles = StyleSheet.create({
   transfer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   smallButton: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: Spacing.two + 2, paddingVertical: 4 },
   balance: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
+  guestRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap', paddingVertical: Spacing.one, borderBottomWidth: 1 },
   payment: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 4 },
   priceRow: { paddingVertical: Spacing.two, borderBottomWidth: 1, gap: Spacing.one },
   priceTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
