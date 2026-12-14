@@ -1,3 +1,4 @@
+import { usePageTitle } from '@/lib/nav-trail';
 import { Link } from 'expo-router';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
@@ -46,6 +47,7 @@ import { GuideIntro } from '@/components/guide-ui';
 
 export default function CityScreen() {
   const { city, loading, error } = useCity();
+  usePageTitle(city?.name);
   const [month, setMonth] = useState<number>();
   const areas = useCityAreas(city);
   const { lists } = useCityLists(city?.key);

@@ -1,3 +1,4 @@
+import { usePageTitle } from '@/lib/nav-trail';
 import { Image } from 'expo-image';
 import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -95,6 +96,7 @@ export default function PlaceScreen() {
   const stats = useThingStats('place', placeKey);
 
   const name = place?.title ?? row?.name ?? params.name ?? '';
+  usePageTitle(name);
   const category = (place?.category ?? row?.category ?? params.cat) as Category | undefined;
   const subtype = place?.subtype ?? row?.subtype ?? params.sub ?? 'other';
   const town = place?.location || row?.location || params.where || undefined;
