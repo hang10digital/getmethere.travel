@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { watchChannel } from './live-channels';
 import { supabase } from './supabase';
 
 /**
@@ -38,15 +39,15 @@ async function load(tripId: string) {
 export function useTripVotes(tripId: string, enabled: boolean): Entry {
   useEffect(() => {
     if (!enabled || !supabase) return;
-    const client = supabase;
     void load(tripId);
     const reload = () => void load(tripId);
-    const channel = client
-      .channel(`votes:${tripId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_item_votes', filter: `trip_id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_item_votes' }, reload)
-      .subscribe();
-    return () => void client.removeChannel(channel);
+    return watchChannel(`votes:${tripId}`, (client) =>
+      client
+        .channel(`votes:${tripId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_item_votes', filter: `trip_id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_item_votes' }, reload)
+        .subscribe(),
+    );
   }, [tripId, enabled]);
   const entry = useSyncExternalStore(
     subscribe,

@@ -11,6 +11,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { FlightDeal } from './deals';
 import type { Heartable, HeartKind } from './hearts';
 import * as store from './store';
+import { watchChannel } from './live-channels';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 export type ResourceKind = Extract<HeartKind, 'city' | 'area' | 'list' | 'day' | 'guide'> | 'flight';
@@ -103,15 +104,15 @@ export async function loadTripResources(tripId: string) {
 export function useTripResources(tripId: string, enabled: boolean): TripResource[] {
   useEffect(() => {
     if (!enabled || !supabase) return;
-    const client = supabase;
     void loadTripResources(tripId);
     const reload = () => void loadTripResources(tripId);
-    const channel = client
-      .channel(`trip-resources:${tripId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_resources', filter: `trip_id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_resources' }, reload)
-      .subscribe();
-    return () => void client.removeChannel(channel);
+    return watchChannel(`trip-resources:${tripId}`, (client) =>
+      client
+        .channel(`trip-resources:${tripId}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_resources', filter: `trip_id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_resources' }, reload)
+        .subscribe(),
+    );
   }, [tripId, enabled]);
   const list = useSyncExternalStore(
     subscribe,

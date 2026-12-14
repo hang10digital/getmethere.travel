@@ -4,6 +4,7 @@ import { membersOf } from './group';
 import { itemTime } from './item-types';
 import type { Category, ItineraryItem, Trip } from './types';
 import { getPrefs } from './prefs';
+import { watchChannel } from './live-channels';
 import { supabase } from './supabase';
 
 /**
@@ -140,18 +141,18 @@ async function load(tripId: string) {
 export function useTripBudget(tripId: string, enabled: boolean): Entry {
   useEffect(() => {
     if (!enabled || !supabase) return;
-    const client = supabase;
     void load(tripId);
     const reload = () => void load(tripId);
-    const channel = client
-      .channel(`budget:${tripId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'item_costs', filter: `trip_id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'item_costs' }, reload)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_budgets', filter: `trip_id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_payments', filter: `trip_id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_payments' }, reload)
-      .subscribe();
-    return () => void client.removeChannel(channel);
+    return watchChannel(`budget:${tripId}`, (client) =>
+      client
+        .channel(`budget:${tripId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'item_costs', filter: `trip_id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'item_costs' }, reload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_budgets', filter: `trip_id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_payments', filter: `trip_id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_payments' }, reload)
+        .subscribe(),
+    );
   }, [tripId, enabled]);
   const entry = useSyncExternalStore(
     subscribe,

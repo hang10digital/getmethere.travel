@@ -17,6 +17,7 @@ import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
 import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
+import { watchChannel } from './live-channels';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
 import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, ProfileVisibility, Rsvp, Trip, TripComment, TripRole, User, Visibility } from './types';
 
@@ -1382,43 +1383,64 @@ export async function joinTrip(code: string): Promise<string> {
  */
 export function watchTrip(tripId: string, onPresence: (names: string[]) => void): () => void {
   if (!supabase) return () => {};
-  const client = supabase;
-  const me = store.selectCurrentUser(storeSnapshot());
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const reload = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => void loadTrip(tripId), 300);
-  };
-  const channel = client
-    .channel(`trip:${tripId}`, { config: { presence: { key: me?.id ?? 'viewer' } } })
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
-    // Supabase can't filter delete events and only sends the deleted row's id, so check it against this trip.
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'itinerary_items' }, (p) => {
-      const id = p.old && 'id' in p.old ? String(p.old.id) : '';
-      if (id && store.selectItems(tripId)(storeSnapshot()).some((i) => i.id === id)) {
-        store.uncacheItem(id);
-        reload();
-      }
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'trips', filter: `id=eq.${tripId}` }, reload)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_members', filter: `trip_id=eq.${tripId}` }, reload)
-    .on('presence', { event: 'sync' }, () => {
-      const state = channel.presenceState<{ name: string; id: string }>();
-      const names = Object.values(state)
-        .flat()
-        .filter((p) => p.id && p.id !== me?.id)
-        .map((p) => p.name);
-      onPresence([...new Set(names)]);
-    })
-    .subscribe((status) => {
-      if (status === 'SUBSCRIBED' && me) void channel.track({ id: me.id, name: me.name.split(' ')[0] });
-    });
+  // One channel per trip however many trip pages are open (see live-channels.ts); each page gets the
+  // presence list, including the latest one straight away if the channel was already open.
+  const watchers = (presenceWatchers.get(tripId) ?? presenceWatchers.set(tripId, new Set()).get(tripId))!;
+  watchers.add(onPresence);
+  const seen = lastPresence.get(tripId);
+  if (seen) onPresence(seen);
+  const stop = watchChannel(`trip:${tripId}`, (client) => {
+    const me = store.selectCurrentUser(storeSnapshot());
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const reload = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void loadTrip(tripId), 300);
+    };
+    const channel = client
+      .channel(`trip:${tripId}`, { config: { presence: { key: me?.id ?? 'viewer' } } })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
+      // Supabase can't filter delete events and only sends the deleted row's id, so check it against this trip.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'itinerary_items' }, (p) => {
+        const id = p.old && 'id' in p.old ? String(p.old.id) : '';
+        if (id && store.selectItems(tripId)(storeSnapshot()).some((i) => i.id === id)) {
+          store.uncacheItem(id);
+          reload();
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'trips', filter: `id=eq.${tripId}` }, reload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_members', filter: `trip_id=eq.${tripId}` }, reload)
+      .on('presence', { event: 'sync' }, () => {
+        const state = channel.presenceState<{ name: string; id: string }>();
+        const names = [
+          ...new Set(
+            Object.values(state)
+              .flat()
+              .filter((p) => p.id && p.id !== me?.id)
+              .map((p) => p.name),
+          ),
+        ];
+        lastPresence.set(tripId, names);
+        presenceWatchers.get(tripId)?.forEach((l) => l(names));
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED' && me) void channel.track({ id: me.id, name: me.name.split(' ')[0] });
+      });
+    return channel;
+  });
   return () => {
-    clearTimeout(timer);
-    void client.removeChannel(channel);
+    stop();
+    watchers.delete(onPresence);
+    if (!watchers.size) {
+      presenceWatchers.delete(tripId);
+      lastPresence.delete(tripId);
+    }
   };
 }
+
+/** Who else has each trip open: the pages listening, and the latest list (for a page that opens later). */
+const presenceWatchers = new Map<string, Set<(names: string[]) => void>>();
+const lastPresence = new Map<string, string[]>();
 
 export async function removeMember(tripId: string, userId: string) {
   if (!supabase) return store.removeMember(tripId, userId);
@@ -1666,21 +1688,20 @@ export async function loadUnreadComments() {
 
 /** New messages arrive live while the trip is open. Returns a function that stops listening. */
 export function watchComments(tripId: string): () => void {
-  if (!supabase) return () => {};
-  const client = supabase;
-  const channel = client
-    .channel(`chat:${tripId}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_comments', filter: `trip_id=eq.${tripId}` }, (p) => {
-      const c = toComment(p.new as CommentRow);
-      if (!store.selectUser(c.userId)(storeSnapshot())) void loadPeople([c.userId]);
-      store.putComment(c);
-    })
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_comments' }, (p) => {
-      const id = p.old && 'id' in p.old ? String(p.old.id) : '';
-      if (id) store.removeComment(tripId, id);
-    })
-    .subscribe();
-  return () => void client.removeChannel(channel);
+  return watchChannel(`chat:${tripId}`, (client) =>
+    client
+      .channel(`chat:${tripId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_comments', filter: `trip_id=eq.${tripId}` }, (p) => {
+        const c = toComment(p.new as CommentRow);
+        if (!store.selectUser(c.userId)(storeSnapshot())) void loadPeople([c.userId]);
+        store.putComment(c);
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_comments' }, (p) => {
+        const id = p.old && 'id' in p.old ? String(p.old.id) : '';
+        if (id) store.removeComment(tripId, id);
+      })
+      .subscribe(),
+  );
 }
 
 // ---------- Itinerary ----------
