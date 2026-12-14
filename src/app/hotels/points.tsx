@@ -85,7 +85,7 @@ function HotelPointsScreenBody() {
           {HOTEL_IDEAS.map((i) => (
             <IdeaCard key={i.id} idea={i} mine={mineCurrencies} />
           ))}
-          <Link href="/rewards/tools" asChild>
+          <Link href="/rewards/tools/award-value" asChild>
             <Pressable style={StyleSheet.flatten([styles.hub, { backgroundColor: theme.backgroundElement }])}>
               <ThemedText type="smallBold" style={{ fontSize: 16 }}>
                 Is this stay worth the points? →
