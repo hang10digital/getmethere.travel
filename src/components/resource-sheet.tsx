@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Link, type Href } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -15,19 +16,19 @@ import { dayStop } from '@/lib/day-stops';
 import { subtypeOf } from '@/lib/item-types';
 import { loadList, type ListItem } from '@/lib/lists';
 import { formatTime } from '@/lib/prefs';
+import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import { selectItems, selectTrip, selectUser, useStore, type NewItem } from '@/lib/store';
 import { RESOURCE_LABEL, resourceHref, sampleDaySource, type TripResource } from '@/lib/trip-resources';
 import type { ItineraryItem } from '@/lib/types';
 
-import { StopThumb } from './city-ui';
 import { DayPicker } from './day-picker';
 import { useGuidePlaces } from './guide-ui';
 import { ItemSheet } from './itinerary-views';
 import { LineIcon } from './line-icon';
 import { photoSubject } from './list-ui';
-import { MoveToItinerary } from './move-to-itinerary';
-import { PlacePhoto } from './place-card';
+import { HoverHint } from './hover-hint';
 import { ThemedText } from './themed-text';
+import { TripCover } from './trip-cover';
 
 /** One place in a saved guide, neighbourhood, city or sample day, ready to go onto the trip. */
 type Entry = {
@@ -35,7 +36,10 @@ type Entry = {
   name: string;
   /** One grey line: what it is, where, or the guide's note. */
   line?: string;
-  thumb: ReactNode;
+  /** What to look a photo up for; none for a loose plan. Without a photo the row shows its kind's icon. */
+  photo?: PhotoSubject | null;
+  /** A heading the entry sits under ("Day 1 · Fri, Jan 15"), for trips. */
+  group?: string;
   /** The plan it becomes (its day is picked when it's added). */
   plan: Omit<NewItem, 'day'>;
 };
@@ -139,50 +143,60 @@ export function ResourceSheet({
         {entries.map((e, index) => {
           const done = added[e.id];
           const already = done ? undefined : onTrip(e.name);
+          const head = e.group && e.group !== entries[index - 1]?.group ? e.group : null;
+          const status = done
+            ? `Added to ${dayName(done.day)}`
+            : already
+              ? already.day
+                ? `On ${dayName(already.day)}`
+                : 'In your ideas'
+              : null;
           return (
-            <View key={e.id} style={[styles.row, index > 0 && { borderTopWidth: 1, borderColor: theme.backgroundSelected }]}>
-              <View style={[styles.thumb, { backgroundColor: theme.backgroundElement }]}>{e.thumb}</View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <ThemedText type="smallBold" numberOfLines={1}>
-                  {e.name}
+            <View key={e.id}>
+              {head ? (
+                <ThemedText type="small" style={[styles.group, index > 0 && { marginTop: Spacing.three }]}>
+                  {head}
                 </ThemedText>
-                {e.line ? (
-                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-                    {e.line}
+              ) : null}
+              <View style={[styles.row, !head && index > 0 && { borderTopWidth: 1, borderColor: theme.backgroundElement }]}>
+                <EntryThumb entry={e} />
+                <View style={{ flex: 1, gap: 1, minWidth: 0 }}>
+                  <ThemedText type="smallBold" numberOfLines={1}>
+                    {e.name}
                   </ThemedText>
-                ) : null}
+                  {e.line || status ? (
+                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                      {[e.line, status].filter(Boolean).join(' · ')}
+                    </ThemedText>
+                  ) : null}
+                </View>
                 {done ? (
-                  <View style={styles.doneRow}>
-                    <LineIcon name="check" color={theme.textSecondary} size={14} />
-                    <ThemedText type="small" themeColor="textSecondary">
-                      Added to {dayName(done.day)}
+                  <Pressable onPress={() => void undo(e)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Undo adding ${e.name}`}>
+                    <ThemedText type="small" style={{ fontWeight: '600' }}>
+                      Undo
                     </ThemedText>
-                    <Pressable onPress={() => void undo(e)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Undo adding ${e.name}`}>
-                      <ThemedText type="small" style={{ fontWeight: '600' }}>
-                        Undo
-                      </ThemedText>
-                    </Pressable>
-                  </View>
-                ) : editable && already ? (
-                  // Already on the trip: say where, with a quiet way to add it again (a second visit).
-                  <View style={styles.doneRow}>
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {already.day ? `On ${dayName(already.day)}` : 'In your ideas'}
-                    </ThemedText>
-                    <Pressable onPress={() => busy !== e.id && setPicking(e)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Add ${e.name} again`}>
-                      <ThemedText type="small" style={{ fontWeight: '600' }}>
-                        {busy === e.id ? 'Adding…' : 'Add again'}
-                      </ThemedText>
-                    </Pressable>
-                  </View>
+                  </Pressable>
                 ) : editable ? (
-                  <View style={styles.doneRow}>
-                    <MoveToItinerary label={busy === e.id ? 'Adding…' : 'Add to itinerary'} onPress={() => busy !== e.id && setPicking(e)} />
-                  </View>
-                ) : already ? (
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {already.day ? `On ${dayName(already.day)}` : 'In your ideas'}
-                  </ThemedText>
+                  <HoverHint label={already ? 'Add again' : 'Add to itinerary'} align="right">
+                    <Pressable
+                      onPress={() => busy !== e.id && setPicking(e)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${already ? 'Add again' : 'Add to itinerary'}: ${e.name}`}
+                      style={({ pressed }) => [
+                        styles.add,
+                        { borderColor: theme.backgroundSelected },
+                        pressed && { backgroundColor: theme.backgroundElement },
+                      ]}>
+                      {busy === e.id ? (
+                        <ThemedText type="small" themeColor="textSecondary">
+                          …
+                        </ThemedText>
+                      ) : (
+                        <LineIcon name="plus" color={theme.text} size={16} />
+                      )}
+                    </Pressable>
+                  </HoverHint>
                 ) : null}
               </View>
             </View>
@@ -193,8 +207,8 @@ export function ResourceSheet({
   };
 
   return (
-    <ItemSheet onClose={onClose}>
-      <View style={[styles.panel, { backgroundColor: theme.background }]}>
+    <ItemSheet onClose={onClose} panel={{ maxWidth: 620, backgroundColor: theme.background }}>
+      <View style={styles.panel}>
         <View style={styles.head}>
           <View style={{ flex: 1, gap: 2 }}>
             <ThemedText type="small" themeColor="textSecondary" style={styles.kind}>
@@ -231,7 +245,7 @@ export function ResourceSheet({
         <Link href={resourceHref(r) as Href} asChild>
           <Pressable hitSlop={8} accessibilityRole="link" style={{ alignSelf: 'flex-start' }}>
             <ThemedText type="small" themeColor="textSecondary">
-              Open full page ↗
+              {r.kind === 'trip' ? 'Open full trip ↗' : 'Open full page ↗'}
             </ThemedText>
           </Pressable>
         </Link>
@@ -242,10 +256,24 @@ export function ResourceSheet({
 
 type Render = (entries: Entry[] | null, empty: string) => ReactNode;
 
-const THUMB = 56;
-const placeThumb = (p: Parameters<typeof PlacePhoto>[0]['place'], id: string) => (
-  <PlacePhoto place={p} id={id} height={THUMB} />
-);
+const THUMB = 44;
+/** A place's photo, or its kind's icon when there's none (a loose plan gets a dashed circle). */
+function EntryThumb({ entry: e }: { entry: Entry }) {
+  const theme = useTheme();
+  const photo = usePlacePhotoFor(e.photo ?? null);
+  if (photo) return <Image source={{ uri: photo.url }} style={[styles.thumb, { backgroundColor: theme.backgroundElement }]} contentFit="cover" transition={150} />;
+  const icon = subtypeOf(e.plan.category, e.plan.subtype ?? 'other').icon;
+  return (
+    <View
+      style={[
+        styles.thumb,
+        styles.icon,
+        e.photo ? { backgroundColor: theme.backgroundElement } : { borderWidth: 1, borderStyle: 'dashed', borderColor: theme.backgroundSelected },
+      ]}>
+      <ThemedText style={{ fontSize: 18, lineHeight: 22 }}>{icon}</ThemedText>
+    </View>
+  );
+}
 /** "Brunch · Little Italy": what kind of place, and where. */
 const kindLine = (category: ItineraryItem['category'], subtype: string | undefined, where?: string) =>
   [subtypeOf(category, subtype ?? 'other').label, where].filter(Boolean).join(' · ');
@@ -260,7 +288,7 @@ const placeEntry = (p: Place): Entry => ({
   id: p.key,
   name: p.title,
   line: kindLine(p.category, p.subtype, p.area),
-  thumb: placeThumb(p, p.key),
+  photo: p,
   plan: planFor(p),
 });
 
@@ -283,7 +311,7 @@ function ListEntries({ resource: r, render }: { resource: TripResource; render: 
       id: i.placeKey,
       name: i.name,
       line: i.note || kindLine(i.category ?? 'activity', i.subtype, i.location?.split(',')[0]),
-      thumb: placeThumb(photoSubject(i), i.placeKey),
+      photo: photoSubject(i),
       plan: planFor({ ...i, title: i.name }),
     }),
   );
@@ -399,20 +427,26 @@ function TripEntries({ resource: r, render }: { resource: TripResource; render: 
     return {
       id: i.id,
       name: stop.idea ? i.title : stop.name,
-      line: [i.day ? `Day ${days.indexOf(i.day) + 1}` : 'Idea', i.time ? formatTime(i.time) : null, stop.doing ?? (stop.idea ? 'Loose plan' : stop.label)]
-        .filter(Boolean)
-        .join(' · '),
-      thumb: <StopThumb stop={stop} width={THUMB} height={THUMB} radius={0} />,
+      line: [i.time ? formatTime(i.time) : null, stop.doing ?? (stop.idea ? 'Loose plan' : stop.label)].filter(Boolean).join(' · '),
+      photo: stop.place,
+      group: i.day ? `Day ${days.indexOf(i.day) + 1} · ${formatDay(i.day)}` : 'Ideas, no day yet',
       plan: planOf(i),
     };
   });
   return (
     <>
-      {owner ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          {`${owner.name}'s trip`}{days.length ? `, ${days.length} ${days.length === 1 ? 'day' : 'days'}` : ''}. Add any of their plans to your days.
-        </ThemedText>
+      {trip ? (
+        <TripCover trip={trip} height={120} style={{ borderRadius: 14 }}>
+          <View style={styles.coverText}>
+            <ThemedText type="small" style={{ color: '#ffffff', fontWeight: '600' }} numberOfLines={1}>
+              {[owner ? `By ${owner.name}` : null, days.length ? `${days.length} ${days.length === 1 ? 'day' : 'days'}` : null].filter(Boolean).join(' · ')}
+            </ThemedText>
+          </View>
+        </TripCover>
       ) : null}
+      <ThemedText type="small" themeColor="textSecondary">
+        Tap + on any plan to put it on one of your days.
+      </ThemedText>
       {render(loading && !all.length ? null : entries, "This trip isn't public any more, or has nothing to do in it yet.")}
     </>
   );
@@ -435,7 +469,7 @@ function DayEntries({ resource: r, render, editable, onAddWholeDay }: { resource
       id: i.id,
       name: stop.idea ? i.title : stop.name,
       line: [i.time ? formatTime(i.time) : null, stop.doing ?? (stop.idea ? 'Loose plan' : stop.label)].filter(Boolean).join(' · '),
-      thumb: <StopThumb stop={stop} width={THUMB} height={THUMB} radius={0} />,
+      photo: stop.place,
       // The plan itself, at its time: not the other traveller's notes, bookings or group.
       plan: {
         category: i.category,
@@ -468,11 +502,14 @@ function DayEntries({ resource: r, render, editable, onAddWholeDay }: { resource
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: Spacing.three, borderRadius: 18, padding: Spacing.four, width: '100%', maxWidth: 620, alignSelf: 'center' },
+  panel: { gap: Spacing.three, padding: Spacing.two },
+  group: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase', paddingTop: Spacing.one },
+  add: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  icon: { alignItems: 'center', justifyContent: 'center' },
+  coverText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, backgroundColor: 'rgba(0,0,0,0.25)' },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   kind: { fontSize: 12, letterSpacing: 0.3, textTransform: 'uppercase' },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, paddingVertical: Spacing.three },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two + 2 },
   thumb: { width: THUMB, height: THUMB, borderRadius: 10, overflow: 'hidden' },
-  doneRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one, flexWrap: 'wrap' },
   whole: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, padding: Spacing.three },
 });

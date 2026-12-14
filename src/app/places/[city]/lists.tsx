@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -16,7 +16,9 @@ export default function CityListsScreen() {
   const { city, loading, error } = useCity();
   const { lists } = useCityLists(city?.key);
   const areas = useCityAreas(city);
-  const [area, setArea] = useState<string>();
+  // ?area=<slug> from a neighbourhood page's View all.
+  const params = useLocalSearchParams<{ area?: string }>();
+  const [area, setArea] = useState<string | undefined>(params.area);
 
   if (!city) {
     return (
