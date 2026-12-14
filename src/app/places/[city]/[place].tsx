@@ -172,9 +172,11 @@ export default function PlaceScreen() {
       : null;
   // The place's own article ("Balboa Park (San Diego)"), not one that only shares a word with it.
   const ownLead = wikiPhoto && ownArticleFits(name, townName, wiki!.title) && (!storedPhoto || canUpgrade(storedPhoto, name, townName)) ? wikiPhoto : null;
+  // The owner's cover photo leads: the place as they want it shown.
+  if (owner?.cover_photo) photos.push({ url: owner.cover_photo, credit: `${name} (owner)` });
   if (chosen) photos.push(chosen);
-  // The owner's own photos come next: the real place, as they want it shown.
-  for (const url of owner?.photos ?? []) photos.push({ url, credit: `${name} (owner)` });
+  // Then their gallery.
+  for (const url of owner?.photos ?? []) if (url !== owner?.cover_photo) photos.push({ url, credit: `${name} (owner)` });
   if (place?.photoUrl) photos.push({ url: place.photoUrl });
   if (ownLead) photos.push(ownLead);
   if (!place?.photoUrl && storedPhoto && !chosen) photos.push(storedPhoto);
