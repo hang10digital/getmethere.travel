@@ -24,6 +24,47 @@ const VISIBILITY: { value: Visibility; label: string; hint: string }[] = [
   { value: 'public', label: 'Public', hint: 'Shown on Explore for anyone to see and copy.' },
 ];
 
+/**
+ * Who else can see a trip: Private / Link only / Public, the hint for the current choice, and the view link
+ * when it isn't private. Used in the Who's going sheet and in Trip settings. Only the owner can change it.
+ */
+export function VisibilityPicker({ trip, canChange, onError }: { trip: Trip; canChange: boolean; onError: (message: string | null) => void }) {
+  const [copied, setCopied] = useState(false);
+  const viewUrl = siteUrl(`/trips/${trip.id}`);
+  const pick = (visibility: Visibility) => {
+    onError(null);
+    updateTrip(trip.id, { visibility }).catch((e: Error) => onError(e.message));
+  };
+  const copy = async () => {
+    const ok = await copyText(viewUrl);
+    setCopied(ok);
+    if (!ok) onError('Could not copy. Select the link and copy it yourself.');
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="smallBold">Who else can see it</ThemedText>
+      {canChange ? (
+        <Row>
+          {VISIBILITY.map((v) => (
+            <Chip key={v.value} label={v.label} selected={trip.visibility === v.value} onPress={() => pick(v.value)} />
+          ))}
+        </Row>
+      ) : null}
+      <ThemedText type="small" themeColor="textSecondary">
+        {canChange ? '' : `${VISIBILITY.find((v) => v.value === trip.visibility)?.label}. `}
+        {VISIBILITY.find((v) => v.value === trip.visibility)?.hint}
+        {canChange ? '' : ' Only the trip owner can change this.'}
+      </ThemedText>
+      {trip.visibility !== 'private' ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button label={copied ? 'Copied!' : 'Copy view link'} variant="secondary" onPress={copy} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** Overlapping profile photos of the people on a trip. Green ring = has the trip open right now. */
 export function PlannerAvatars({ people, online, size = 30, max = 8 }: { people: User[]; online: string[]; size?: number; max?: number }) {
   const theme = useTheme();
@@ -108,12 +149,11 @@ export function ShareSheet({
   }, [visible, code, trip.id, planner, canInvite]);
 
   const inviteUrl = code ? siteUrl(`/join/${code}`) : '';
-  const viewUrl = siteUrl(`/trips/${trip.id}`);
   const byId = new Map(people.map((p) => [p.id, p]));
   const members = sortMembers(membersOf(trip));
   const owner = byId.get(trip.ownerId);
 
-  const copy = async (what: 'invite' | 'view', url: string) => {
+  const copy = async (what: 'invite', url: string) => {
     const ok = await copyText(url);
     setCopied(ok ? what : null);
     if (!ok) setError('Could not copy. Select the link and copy it yourself.');
@@ -306,24 +346,7 @@ export function ShareSheet({
 
           <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} />
 
-          <View style={{ gap: Spacing.two }}>
-            <ThemedText type="smallBold">Who else can see it</ThemedText>
-            {isOwner ? (
-              <Row>
-                {VISIBILITY.map((v) => (
-                  <Chip key={v.value} label={v.label} selected={trip.visibility === v.value} onPress={() => run(() => updateTrip(trip.id, { visibility: v.value }))} />
-                ))}
-              </Row>
-            ) : null}
-            <ThemedText type="small" themeColor="textSecondary">
-              {VISIBILITY.find((v) => v.value === trip.visibility)?.hint}
-            </ThemedText>
-            {trip.visibility !== 'private' ? (
-              <View style={{ alignSelf: 'flex-start' }}>
-                <Button label={copied === 'view' ? 'Copied!' : 'Copy view link'} variant="secondary" onPress={() => copy('view', viewUrl)} />
-              </View>
-            ) : null}
-          </View>
+          <VisibilityPicker trip={trip} canChange={isOwner} onError={setError} />
 
           <ErrorText message={error} />
         </ScrollView>

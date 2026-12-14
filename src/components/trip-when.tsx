@@ -43,24 +43,50 @@ export function whenFields(w: TripWhen): { plannedStart?: string; plannedEnd?: s
   return { plannedStart: undefined, plannedEnd: undefined, roughMonth: undefined };
 }
 
-/** Not sure yet / Rough month / Exact dates, then month chips or two date fields. */
-export function TripWhenPicker({ value, onChange }: { value: TripWhen; onChange: (w: TripWhen) => void }) {
+/** The first and last day the trip's plans cover, when it has dated plans. */
+export type PlanSpan = { start: string; end: string } | null;
+
+/** Keeps exact dates around the plans: the start can't be after the first plan, the end can't be before the last. */
+export function fitAroundPlans(w: TripWhen, plans: PlanSpan): TripWhen {
+  if (!plans || w.mode !== 'dates') return w;
+  const start = ISO_DAY.test(w.start) && w.start > plans.start ? plans.start : w.start;
+  const floor = ISO_DAY.test(start) && start > plans.end ? start : plans.end;
+  const end = ISO_DAY.test(w.end) && w.end < floor ? floor : w.end;
+  return { ...w, start, end };
+}
+
+/**
+ * Not sure yet / Rough month / Exact dates, then month chips or two date fields. Once the trip has dated plans,
+ * "Not sure yet" becomes "Match itinerary" (the trip simply runs from its first plan to its last), a rough
+ * month is no longer offered (unless it's the saved choice), and exact dates can't cut a plan off.
+ */
+export function TripWhenPicker({ value, onChange, plans = null }: { value: TripWhen; onChange: (w: TripWhen) => void; plans?: PlanSpan }) {
   const today = new Date().toISOString().slice(0, 10);
+  const set = (w: TripWhen) => onChange(fitAroundPlans(w, plans));
+  const options: { value: TripWhen['mode']; label: string }[] = plans
+    ? [
+        { value: 'none', label: 'Match itinerary' },
+        { value: 'dates', label: 'Exact dates' },
+        ...(value.mode === 'month' ? [{ value: 'month' as const, label: 'Rough month' }] : []),
+      ]
+    : [
+        { value: 'none', label: 'Not sure yet' },
+        { value: 'month', label: 'Rough month' },
+        { value: 'dates', label: 'Exact dates' },
+      ];
+  const pickMode = (mode: TripWhen['mode']) =>
+    // Exact dates start out as the plans' own days, ready to widen.
+    set(mode === 'dates' && plans && !value.start ? { ...value, mode, start: plans.start, end: plans.end } : { ...value, mode });
   return (
     <View style={{ gap: Spacing.three }}>
       <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
-        <Segmented
-          accessibilityLabel="When"
-          value={value.mode}
-          options={[
-            { value: 'none', label: 'Not sure yet' },
-            { value: 'month', label: 'Rough month' },
-            { value: 'dates', label: 'Exact dates' },
-          ]}
-          onChange={(mode) => onChange({ ...value, mode })}
-        />
+        <Segmented accessibilityLabel="When" value={value.mode} options={options} onChange={pickMode} />
       </View>
-      {value.mode === 'month' ? (
+      {value.mode === 'none' && plans ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          The trip runs {shortRange(plans.start, plans.end)}, from the first plan to the last, and moves when plans do.
+        </ThemedText>
+      ) : value.mode === 'month' ? (
         <HScroll contentContainerStyle={{ gap: Spacing.two, paddingVertical: 2 }}>
           {nextMonths().map((m) => (
             <Chip key={m} label={monthLabel(m)} selected={m === value.month} onPress={() => onChange({ ...value, month: m === value.month ? '' : m })} />
@@ -72,10 +98,16 @@ export function TripWhenPicker({ value, onChange }: { value: TripWhen; onChange:
             <DateField
               label="Start"
               value={value.start}
-              onChange={(start) => onChange({ ...value, start, end: !value.end || value.end < start ? start : value.end })}
+              max={plans?.start}
+              onChange={(start) => set({ ...value, start, end: !value.end || value.end < start ? start : value.end })}
             />
-            <DateField label="End" value={value.end} onChange={(end) => onChange({ ...value, end })} />
+            <DateField label="End" value={value.end} min={plans ? (value.start > plans.end ? value.start : plans.end) : value.start || undefined} onChange={(end) => set({ ...value, end })} />
           </View>
+          {plans ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Your plans run {shortRange(plans.start, plans.end)}, so start on or before {dayLabel(plans.start)} and end on or after {dayLabel(plans.end)}. Extra days stay free for later.
+            </ThemedText>
+          ) : null}
           {value.start && value.start < today ? (
             <ThemedText type="small" themeColor="textSecondary">
               That start date has already passed.
@@ -89,6 +121,11 @@ export function TripWhenPicker({ value, onChange }: { value: TripWhen; onChange:
       ) : null}
     </View>
   );
+}
+
+/** "Jan 16" */
+function dayLabel(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 const SEASONS = ['Winter', 'Winter', 'Spring', 'Spring', 'Spring', 'Summer', 'Summer', 'Summer', 'Fall', 'Fall', 'Fall', 'Winter'];
@@ -112,31 +149,44 @@ export function suggestTitle(destination: string, when: TripWhen): string {
 }
 
 /**
- * Trip settings: the dates picked on the trip itself, with Save. Plans can still stretch the trip
- * beyond these; removing them goes back to the plans' own days.
+ * Trip settings: the dates picked on the trip itself, with Save. With dated plans the default is
+ * "Match itinerary" (nothing picked, the trip follows its plans); exact dates can only widen the trip.
  */
 export function TripDatesEditor({
   trip,
+  plans,
   onSave,
 }: {
   trip: { plannedStart?: string; plannedEnd?: string; roughMonth?: string; startDate: string | null; endDate: string | null };
+  plans: PlanSpan;
   onSave: (fields: ReturnType<typeof whenFields>) => void;
 }) {
   const saved = whenOf(trip);
   const [draft, setDraft] = useState<TripWhen>(saved);
   const changed = JSON.stringify(whenFields(draft)) !== JSON.stringify(whenFields(saved));
-  const fromPlans = trip.startDate && (trip.startDate !== trip.plannedStart || trip.endDate !== trip.plannedEnd);
+  // Exact dates saved before later plans landed outside them: the trip already stretches to the plans, so say so.
+  const outside = !changed && plans && saved.mode === 'dates' && (saved.start > plans.start || saved.end < plans.end);
   return (
     <View style={{ gap: Spacing.three }}>
-      {fromPlans ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          With your plans the trip runs {shortRange(trip.startDate!, trip.endDate ?? trip.startDate!)}.
-        </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {plans
+          ? 'Match itinerary keeps the trip to its plans. Pick exact dates to add free days before or after.'
+          : 'Optional. Set dates before you have plans, or just a rough month. Plans you add can stretch the trip past them.'}
+      </ThemedText>
+      <TripWhenPicker value={draft} onChange={setDraft} plans={plans} />
+      {outside ? (
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Your plans now run {shortRange(plans.start, plans.end)}, past these dates, so the trip shows {shortRange(trip.startDate ?? plans.start, trip.endDate ?? plans.end)}.
+          </ThemedText>
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button label="Match itinerary" variant="secondary" onPress={() => onSave(whenFields(NO_WHEN))} />
+          </View>
+        </View>
       ) : null}
-      <TripWhenPicker value={draft} onChange={setDraft} />
       {changed ? (
         <View style={{ alignSelf: 'flex-start' }}>
-          <Button label="Save dates" variant="secondary" onPress={() => onSave(whenFields(draft))} />
+          <Button label="Save dates" variant="secondary" onPress={() => onSave(whenFields(fitAroundPlans(draft, plans)))} />
         </View>
       ) : null}
     </View>

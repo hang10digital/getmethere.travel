@@ -11,7 +11,7 @@ import { IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, type IdeaFil
 import { LineIcon } from '@/components/line-icon';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
 import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
-import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
+import { PlannerAvatars, ShareSheet, VisibilityPicker } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
@@ -57,7 +57,7 @@ import {
 } from '@/lib/api';
 import { type SpanMarker, spanMarkers } from '@/lib/essentials';
 import { itemInput, moveToDay, moveWithinDay, nextFreeTime, toIdea, type ItemPatch } from '@/lib/reorder';
-import { itemTime } from '@/lib/item-types';
+import { itemTime, tripDates } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
 import { budgetPeople, formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
@@ -95,6 +95,11 @@ export default function TripScreen() {
   const items = useStore(selectItems(id), id);
   // Options to choose from count once (the pick, or the first until one is picked) everywhere but the day list.
   const plan = useMemo(() => settled(items), [items]);
+  // The days the dated plans cover: trip settings keeps exact dates around them.
+  const planSpan = useMemo(() => {
+    const { start, end } = tripDates(plan);
+    return start ? { start, end: end ?? start } : null;
+  }, [plan]);
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const owner = useStore(selectUser(trip?.ownerId ?? ''), trip?.ownerId ?? '');
@@ -1098,10 +1103,12 @@ export default function TripScreen() {
           {isOwner && (
             <Card>
               <ThemedText type="smallBold">Trip dates</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Optional. Set dates before you have plans, or just a rough month. Plans you add can stretch the trip past them.
-              </ThemedText>
-              <TripDatesEditor key={`${trip.plannedStart}|${trip.plannedEnd}|${trip.roughMonth}`} trip={trip} onSave={(f) => run(() => updateTrip(trip.id, f))} />
+              <TripDatesEditor
+                key={`${trip.plannedStart}|${trip.plannedEnd}|${trip.roughMonth}|${planSpan?.start}|${planSpan?.end}`}
+                trip={trip}
+                plans={planSpan}
+                onSave={(f) => run(() => updateTrip(trip.id, f))}
+              />
             </Card>
           )}
           {isOwner && (
@@ -1137,11 +1144,13 @@ export default function TripScreen() {
           <Card>
             <ThemedText type="smallBold">People and sharing</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              Add travel friends, see who&apos;s going, choose who can plan or just follow along, and who else can view the trip.
+              Add travel friends, see who&apos;s going, and choose who can plan or just follow along.
             </ThemedText>
             <View style={{ alignSelf: 'flex-start' }}>
               <Button label="Who's going" variant="secondary" onPress={() => setSharing(true)} />
             </View>
+            <View style={[styles.settingsDivider, { backgroundColor: theme.backgroundSelected }]} />
+            <VisibilityPicker trip={trip} canChange={isOwner} onError={setError} />
           </Card>
           {user ? <EmailInboxCard trip={trip} user={user} /> : null}
           {isOwner && (
@@ -1282,6 +1291,7 @@ const styles = StyleSheet.create({
   mainCol: { flex: 1, minWidth: 0, gap: Spacing.four },
   // Sticky, and never taller than the window: a long route scrolls inside the column instead of pushing Trip tools off screen.
   sideCol: { width: 330, position: 'sticky' as 'relative', top: Spacing.three, maxHeight: 'calc(100vh - 32px)' as unknown as number, overflowY: 'auto', paddingBottom: Spacing.one } as object,
+  settingsDivider: { height: 1, marginVertical: Spacing.one },
   daySection: { gap: Spacing.two, paddingTop: Spacing.two },
   plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   invite: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
