@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { Avatar } from '@/components/avatar';
 import { PeoplePicker } from '@/components/people-picker';
 import { PlaceField } from '@/components/place-field';
+import { RolePicker } from '@/components/role-picker';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
 import { Button, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
@@ -24,10 +25,6 @@ const VISIBILITY: { value: Visibility; label: string }[] = [
   { value: 'private', label: 'Private' },
   { value: 'unlisted', label: 'Anyone with the link' },
   { value: 'public', label: 'Public in Discover' },
-];
-const ROLES: { value: TripRole; label: string; hint: string }[] = [
-  { value: 'planner', label: 'Plan with me', hint: 'They can add and change flights, stays and plans.' },
-  { value: 'viewer', label: 'Follow along', hint: 'They see the whole plan but can’t change it.' },
 ];
 const selectUsers = (s: State) => s.users;
 
@@ -178,16 +175,7 @@ export default function NewTripScreen() {
       <Section label="Who's coming?" hint="Tap travel friends to add them. They get an invite and answer Going, Maybe or Can't make it.">
         <PeoplePicker selected={people} onChange={setPeople} emails={emails} onEmailsChange={setEmails} />
         {people.length || emails.length ? (
-          <View style={{ gap: Spacing.one }}>
-            <Row>
-              {ROLES.map((r) => (
-                <Chip key={r.value} label={r.label} selected={role === r.value} onPress={() => setRole(r.value)} />
-              ))}
-            </Row>
-            <ThemedText type="small" themeColor="textSecondary">
-              {ROLES.find((r) => r.value === role)?.hint} You can change this for each person later.
-            </ThemedText>
-          </View>
+          <RolePicker value={role} onChange={setRole} note="You can change this for each person later." />
         ) : null}
       </Section>
 

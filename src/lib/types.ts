@@ -147,8 +147,11 @@ export type ItineraryItem = {
   createdAt?: string;
 };
 
-/** What someone on a trip can do: planners edit it, viewers only see it (and the who's going list). */
-export type TripRole = 'planner' | 'viewer';
+/**
+ * What someone on a trip can do: planners change everything, contributors add ideas and vote but can't
+ * change the itinerary, viewers only see it (and chat). See src/lib/group.ts.
+ */
+export type TripRole = 'planner' | 'contributor' | 'viewer';
 /** Whether someone added to a trip is coming. People added by someone else start as invited. */
 export type Rsvp = 'invited' | 'going' | 'maybe' | 'no';
 /** Someone on a trip other than its owner. */

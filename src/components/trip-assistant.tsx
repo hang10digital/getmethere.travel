@@ -16,6 +16,7 @@ import { AiFeedbackBar } from '@/components/ai-feedback-bar';
 import { rateAi } from '@/lib/ai-feedback';
 import { ASK_CREDITS, minAskCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatDay } from '@/lib/dates';
+import { shortName } from '@/lib/profile';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 
 
@@ -224,7 +225,7 @@ export function TripAssistant({ trip, items, user, people }: { trip: Trip; items
   };
 
   const outOfCredits = upgrade || (credits ? credits.total < minAskCredits(settings) : false);
-  const nameOf = (id: string | null) => (id === user.id ? 'You' : (people.find((p) => p.id === id)?.name.split(' ')[0] ?? 'Someone'));
+  const nameOf = (id: string | null) => (id === user.id ? 'You' : (people.find((p) => p.id === id) ? shortName(people.find((p) => p.id === id)!) : 'Someone'));
 
   return (
     <View style={{ gap: Spacing.three }}>

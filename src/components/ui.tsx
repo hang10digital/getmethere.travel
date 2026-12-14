@@ -14,7 +14,9 @@ import {
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { nearLimit } from '@/lib/limits';
+import type { User } from '@/lib/types';
 
+import { Avatar } from './avatar';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
@@ -143,12 +145,26 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
+/** A pill to pick. With `user`, their small profile photo sits before the name, to tell people apart. */
+export function Chip({
+  label,
+  selected,
+  onPress,
+  user,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress?: () => void;
+  user?: Pick<User, 'id' | 'name' | 'avatarUrl'>;
+}) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, { backgroundColor: selected ? Accent : theme.backgroundSelected }]}>
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      style={[styles.chip, user && styles.personChip, { backgroundColor: selected ? Accent : theme.backgroundSelected }]}>
+      {user ? <Avatar user={user} size={20} /> : null}
       <ThemedText type="small" style={{ color: selected ? '#ffffff' : theme.text }}>
         {label}
       </ThemedText>
@@ -185,6 +201,7 @@ const styles = StyleSheet.create({
   fieldHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: Spacing.two },
   input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16 },
   chip: { paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: 999 },
+  personChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingLeft: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'flex-end' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
 });

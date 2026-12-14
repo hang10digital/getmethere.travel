@@ -1253,6 +1253,26 @@ export async function inviteMember(tripId: string, email: string) {
   await loadTrip(tripId);
 }
 
+/** What the trip's invite link makes people who join through it (planners can read it). */
+export async function getInviteRole(tripId: string): Promise<TripRole> {
+  if (!supabase) return store.inviteRole(tripId);
+  const { data, error } = await db().rpc('invite_role', { trip: tripId });
+  // Before trip-contributors.sql every link made planners.
+  if (error && /function|schema cache/i.test(error.message)) return 'planner';
+  fail(error);
+  return (data as TripRole) ?? 'planner';
+}
+
+/** Owner only: what the invite link makes people (planner, contributor or viewer). */
+export async function setInviteRole(tripId: string, role: TripRole) {
+  if (!supabase) return store.setInviteRole(tripId, role);
+  const { error } = await db().rpc('set_invite_role', { trip: tripId, role });
+  if (error && /function|schema cache/i.test(error.message)) throw new Error(NEEDS_ROLES_SQL);
+  fail(error);
+}
+
+const NEEDS_ROLES_SQL = 'Contributors need a database update first: run trip-contributors.sql in the Supabase SQL Editor.';
+
 /** The link that lets someone join this trip as a co-planner. `reset` makes the old link stop working. */
 export async function getInviteCode(tripId: string, reset = false): Promise<string> {
   if (!supabase) return store.inviteCode(tripId, reset);
@@ -1270,6 +1290,8 @@ export type InvitePreview = {
   startDate: string | null;
   endDate: string | null;
   planners: number;
+  /** What joining through this link makes you. */
+  linkRole: TripRole;
 };
 
 /** What the join page shows: works for anyone holding the link, signed in or not. */
@@ -1289,6 +1311,7 @@ export async function previewInvite(code: string): Promise<InvitePreview | null>
       startDate: trip.startDate,
       endDate: trip.endDate,
       planners: 1 + trip.memberIds.length,
+      linkRole: store.inviteRole(trip.id),
     };
   }
   const { data, error } = await db().rpc('preview_invite', { code });
@@ -1304,6 +1327,7 @@ export async function previewInvite(code: string): Promise<InvitePreview | null>
     startDate: row.start_date as string | null,
     endDate: row.end_date as string | null,
     planners: row.planners as number,
+    linkRole: ((row.link_role as TripRole | null) ?? 'planner'),
   };
 }
 
@@ -1372,6 +1396,8 @@ export async function removeMember(tripId: string, userId: string) {
 
 /** Turns "function not found" into a pointer at the SQL file that adds it. */
 function failGroup(error: { message: string } | null) {
+  // Before trip-contributors.sql the database only knows planners and viewers.
+  if (error && /Unknown role|role_check/i.test(error.message)) throw new Error(NEEDS_ROLES_SQL);
   if (error && /function|schema cache|does not exist|column/i.test(error.message)) {
     throw new Error('This needs a database update first: run travel-friends.sql in the Supabase SQL Editor.');
   }
@@ -1387,7 +1413,7 @@ export async function addTripPeople(tripId: string, userIds: string[], role: Tri
     // Before travel-friends.sql: the owner can still add people directly, as co-planners.
     const plain = await db().from('trip_members').upsert(userIds.map((user_id) => ({ trip_id: tripId, user_id })), { ignoreDuplicates: true });
     fail(plain.error);
-  } else fail(error);
+  } else failGroup(error);
   await loadTrip(tripId);
 }
 
@@ -1398,7 +1424,7 @@ export async function setRsvp(tripId: string, rsvp: Exclude<Rsvp, 'invited'>) {
   await loadTrip(tripId);
 }
 
-/** Owner only: make someone a planner (can add and edit) or a viewer (follows along). */
+/** Owner only: make someone a planner (changes everything), a contributor (adds ideas, votes) or a viewer. */
 export async function setMemberRole(tripId: string, userId: string, role: TripRole) {
   if (!supabase) return store.setMemberRole(tripId, userId, role);
   failGroup((await db().rpc('set_member_role', { trip: tripId, member: userId, role })).error);

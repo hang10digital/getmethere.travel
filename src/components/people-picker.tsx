@@ -8,6 +8,7 @@ import { LIMITS } from '@/lib/limits';
 import { loadAllPeople, loadFriends } from '@/lib/api';
 import { looksLikeEmail } from '@/lib/invite-email';
 import { friendLists, selectCurrentUser, selectFriendships, useStore, type State } from '@/lib/store';
+import { shortName } from '@/lib/profile';
 import type { User } from '@/lib/types';
 
 import { Avatar } from './avatar';
@@ -82,7 +83,7 @@ export function PeoplePicker({
                   ) : null}
                 </View>
                 <ThemedText type="small" numberOfLines={1} themeColor={on ? 'text' : 'textSecondary'} style={{ textAlign: 'center' }}>
-                  {f.name.split(' ')[0]}
+                  {shortName(f)}
                 </ThemedText>
               </Pressable>
             );
@@ -147,7 +148,7 @@ export function PeoplePicker({
           {picked
             .filter((p) => !friendIds.includes(p.id))
             .map((p) => (
-              <Chip key={p.id} label={p.name.split(' ')[0]} user={p} onRemove={() => toggle(p.id)} />
+              <Chip key={p.id} label={shortName(p)} user={p} onRemove={() => toggle(p.id)} />
             ))}
           {emails.map((e) => (
             <Chip key={e} label={e} onRemove={() => onEmailsChange(emails.filter((x) => x !== e))} />

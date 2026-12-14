@@ -14,7 +14,7 @@ import { tripDates } from './item-types';
 import { canCreateTrip } from './plans';
 import { isSupabaseConfigured } from './supabase';
 import type { ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, Rsvp, Trip, TripComment, TripMember, TripRole, User, Visibility } from './types';
-import { isPlannerOf, membersOf } from './group';
+import { canSuggestOn, isPlannerOf, membersOf } from './group';
 import type { Wallet } from './wallet';
 import { thingId, type Heart, type HeartKind, type ThingStats } from './hearts';
 import { itemPlaceKey } from './discover';
@@ -66,6 +66,8 @@ export type State = {
   emailInvites?: { code: string; email: string; from: string; tripId?: string; role: TripRole }[];
   /** Demo mode only: invite codes by trip id. Supabase keeps these server-side. */
   invites?: Record<string, string>;
+  /** Demo mode: what each trip's invite link makes people (planner when missing). */
+  inviteRoles?: Record<string, TripRole>;
   /** False until we know whether someone is signed in (Supabase mode loads the session async). */
   authReady: boolean;
 };
@@ -365,6 +367,11 @@ export function canEditTrip(trip: Trip, userId: string | null) {
   return isPlannerOf(trip, userId);
 }
 
+/** Can add ideas and vote on plans: planners and contributors. */
+export function canSuggestTrip(trip: Trip, userId: string | null) {
+  return canSuggestOn(trip, userId);
+}
+
 // ---------- Trips ----------
 
 export class PlanLimitError extends Error {
@@ -537,12 +544,20 @@ export function inviteCode(tripId: string, reset = false): string {
   return code;
 }
 
+export function inviteRole(tripId: string): TripRole {
+  return state.inviteRoles?.[tripId] ?? 'planner';
+}
+
+export function setInviteRole(tripId: string, role: TripRole) {
+  setState({ ...state, inviteRoles: { ...(state.inviteRoles ?? {}), [tripId]: role } });
+}
+
 export function tripIdForInvite(code: string): string | null {
   const entry = Object.entries(state.invites ?? {}).find(([, c]) => c === code);
   return entry ? entry[0] : null;
 }
 
-/** Demo mode: join the trip behind an invite code as a planner who is going (or say yes, if already invited). */
+/** Demo mode: join the trip behind an invite code, in the link's role, as going (or say yes, if already invited). */
 export function joinTrip(code: string): string {
   const user = requireUser();
   const tripId = tripIdForInvite(code);
@@ -554,7 +569,7 @@ export function joinTrip(code: string): string {
       if (t.memberIds.includes(user.id)) {
         return { ...t, members: membersOf(t).map((m) => (m.userId === user.id ? { ...m, rsvp: 'going' as Rsvp } : m)) };
       }
-      return withMember(t, { userId: user.id, role: 'planner', rsvp: 'going' });
+      return withMember(t, { userId: user.id, role: inviteRole(tripId), rsvp: 'going' });
     }),
   });
   return tripId;

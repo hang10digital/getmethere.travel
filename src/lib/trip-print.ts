@@ -7,6 +7,7 @@ import { itemTime, subtypeOf } from './item-types';
 import { loungeDetails, loungeOfItem } from './lounges';
 import { formatTime, getPrefs } from './prefs';
 import { tripCountries, tripRoute } from './trip-stats';
+import { shortName } from './profile';
 import type { ItineraryItem, Trip } from './types';
 
 /**
@@ -132,7 +133,7 @@ function itemBlock(item: ItineraryItem, input: PrintInput, opts: { idea?: boolea
   const { options } = input;
   const files = input.files?.[item.id] ?? [];
   const price = options.prices ? input.prices?.[item.id] : undefined;
-  const who = d.who?.length ? d.who.map((id) => input.travellers.find((p) => p.id === id)?.name.split(' ')[0]).filter(Boolean) : [];
+  const who = d.who?.length ? d.who.map((id) => input.travellers.find((p) => p.id === id)).filter((p) => !!p).map((p) => shortName(p!)) : [];
   const place = input.places?.[item.id];
   const body: string[] = [];
 

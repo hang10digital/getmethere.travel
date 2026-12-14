@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { useStore, type State } from '@/lib/store';
+import { shortName } from '@/lib/profile';
 import type { ItineraryItem, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
@@ -15,7 +16,7 @@ export function WhoFaces({ item, light }: { item: ItineraryItem; light?: boolean
   if (!ids.length) return null;
   const people = ids.map((id) => users.find((u) => u.id === id)).filter((u): u is User => !!u);
   if (!people.length) return null;
-  const names = people.map((p) => p.name.split(' ')[0]);
+  const names = people.map(shortName);
   const label = names.length <= 3 ? names.join(', ') : `${names.slice(0, 2).join(', ')} +${names.length - 2}`;
   return (
     <View style={styles.row} accessibilityLabel={`Just ${names.join(', ')}`}>

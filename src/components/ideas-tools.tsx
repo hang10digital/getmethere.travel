@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { subtypeOf } from '@/lib/item-types';
+import { shortName } from '@/lib/profile';
 import type { Category, ItineraryItem, User } from '@/lib/types';
 
 import { LineIcon } from './line-icon';
@@ -162,7 +163,7 @@ export function IdeaTools({
   }
   const placeOptions = [...places.values()].sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
   const adders = [...new Set(ideas.map((i) => i.createdBy).filter(Boolean))];
-  const nameOf = (id: string) => people.find((p) => p.id === id)?.name.split(' ')[0] ?? 'Someone';
+  const nameOf = (id: string) => (people.find((p) => p.id === id) ? shortName(people.find((p) => p.id === id)!) : 'Someone');
   const filtered = value.type !== 'all' || !!value.place || !!value.by || !!value.q.trim();
   if (ideas.length < 2) return null;
   return (

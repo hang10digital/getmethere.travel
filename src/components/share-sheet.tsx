@@ -4,15 +4,16 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Accent, AccentTint, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { addTripPeople, getInviteCode, inviteByEmail, removeMember, requestFriend, setMemberRole, setRsvp, updateTrip } from '@/lib/api';
+import { addTripPeople, getInviteCode, getInviteRole, inviteByEmail, removeMember, requestFriend, setInviteRole, setMemberRole, setRsvp, updateTrip } from '@/lib/api';
 import { groupSummary, isPlannerOf, memberOf, membersOf, ROLE_LABEL, RSVP_CHOICES, RSVP_LABEL, sortMembers } from '@/lib/group';
 import { openInviteEmail } from '@/lib/invite-email';
 import { canNativeShare, copyText, nativeShare, siteUrl } from '@/lib/share';
 import { friendLists, selectCurrentUser, selectFriendships, useStore } from '@/lib/store';
-import type { Trip, User, Visibility } from '@/lib/types';
+import type { Trip, TripRole, User, Visibility } from '@/lib/types';
 
 import { Avatar } from './avatar';
 import { PeoplePicker } from './people-picker';
+import { RolePicker } from './role-picker';
 import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Row } from './ui';
 
@@ -54,7 +55,8 @@ export function PlannerAvatars({ people, online, size = 30, max = 8 }: { people:
 /**
  * Everyone on a trip and how to bring more people in: who's going (with RSVPs and what each person can
  * do), adding travel friends, travellers or emails, the invite link, and who else can see the trip.
- * Viewers see the list and their own RSVP; planners can add people; the owner changes roles and sharing.
+ * Everyone sees the list and their own RSVP; planners can add people (choosing Planner, Contributor or
+ * Viewer); the owner changes roles, what the invite link makes people, and sharing.
  */
 export function ShareSheet({
   trip,
@@ -82,6 +84,9 @@ export function ShareSheet({
   const [emails, setEmails] = useState<string[]>([]);
   const [toEmail, setToEmail] = useState<{ emails: string[]; code: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [newRole, setNewRole] = useState<TripRole>('planner');
+  const [linkRole, setLinkRole] = useState<TripRole | null>(null);
+  const [changing, setChanging] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -89,6 +94,9 @@ export function ShareSheet({
     getInviteCode(trip.id)
       .then(setCode)
       .catch((e: Error) => setError(e.message));
+    getInviteRole(trip.id)
+      .then(setLinkRole)
+      .catch(() => setLinkRole('planner'));
   }, [visible, code, trip.id, planner]);
 
   const inviteUrl = code ? siteUrl(`/join/${code}`) : '';
@@ -114,9 +122,9 @@ export function ShareSheet({
       setBusy(true);
       try {
         const friends = friendLists(friendships, user?.id ?? null).friends;
-        await addTripPeople(trip.id, picked);
+        await addTripPeople(trip.id, picked, newRole);
         await Promise.all(picked.filter((id) => !friends.includes(id)).map((id) => requestFriend(id).catch(() => undefined)));
-        const results = await Promise.all(emails.map((e) => inviteByEmail(e, trip.id)));
+        const results = await Promise.all(emails.map((e) => inviteByEmail(e, trip.id, newRole)));
         const invited = results.filter((r) => r.status === 'invited' && r.code);
         if (invited.length) setToEmail({ emails: invited.map((r) => r.email), code: invited[0].code! });
         setPicked([]);
@@ -168,6 +176,7 @@ export function ShareSheet({
               if (!p) return null;
               const self = p.id === user?.id;
               return (
+                <View key={p.id}>
                 <PersonLine
                   key={p.id}
                   person={p}
@@ -176,10 +185,7 @@ export function ShareSheet({
                   line={`${ROLE_LABEL[m.role]} · ${RSVP_LABEL[m.rsvp]}`}
                   faded={m.rsvp === 'no'}>
                   {isOwner ? (
-                    <TextAction
-                      label={m.role === 'planner' ? 'Make viewer' : 'Make planner'}
-                      onPress={() => run(() => setMemberRole(trip.id, p.id, m.role === 'planner' ? 'viewer' : 'planner'))}
-                    />
+                    <TextAction label={changing === p.id ? 'Done' : 'Change role'} onPress={() => setChanging(changing === p.id ? null : p.id)} />
                   ) : null}
                   {self && m.rsvp === 'going' ? (
                     <TextAction label="Change answer" onPress={() => run(() => setRsvp(trip.id, 'maybe'))} />
@@ -199,6 +205,12 @@ export function ShareSheet({
                     />
                   ) : null}
                 </PersonLine>
+                {isOwner && changing === p.id ? (
+                  <View style={styles.roleEdit}>
+                    <RolePicker value={m.role} onChange={(role) => run(() => setMemberRole(trip.id, p.id, role))} />
+                  </View>
+                ) : null}
+                </View>
               );
             })}
           </View>
@@ -225,6 +237,7 @@ export function ShareSheet({
               <View style={{ gap: Spacing.three, zIndex: 20 }}>
                 <ThemedText type="smallBold">Add people</ThemedText>
                 <PeoplePicker selected={picked} onChange={setPicked} emails={emails} onEmailsChange={setEmails} exclude={[trip.ownerId, ...trip.memberIds]} />
+                {picked.length + emails.length ? <RolePicker value={newRole} onChange={setNewRole} note="You can change this for each person later." /> : null}
                 <Row>
                   <Button
                     label={busy ? 'Adding...' : `Add ${picked.length + emails.length || ''}`.trim()}
@@ -247,8 +260,19 @@ export function ShareSheet({
             <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
               <ThemedText type="smallBold">Invite link</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                For a group chat: anyone who opens it can join as a planner.
+                For a group chat: anyone who opens it can join as {linkRole === 'contributor' ? 'a contributor' : linkRole === 'viewer' ? 'a viewer' : 'a planner'}.
               </ThemedText>
+              {isOwner && linkRole ? (
+                <RolePicker
+                  value={linkRole}
+                  onChange={(role) =>
+                    run(async () => {
+                      await setInviteRole(trip.id, role);
+                      setLinkRole(role);
+                    })
+                  }
+                />
+              ) : null}
               <ThemedText type="small" selectable numberOfLines={1} style={[styles.link, { backgroundColor: theme.background, color: theme.text }]}>
                 {inviteUrl || 'Making a link...'}
               </ThemedText>
@@ -344,6 +368,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   box: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
   link: { borderRadius: 8, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one + 2 },
+  roleEdit: { paddingLeft: 38 + Spacing.three, paddingBottom: Spacing.two },
   person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.one + 2 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap', justifyContent: 'flex-end' },
   divider: { height: 1 },
