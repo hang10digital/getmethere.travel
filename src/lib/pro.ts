@@ -1,3 +1,5 @@
+import { type CountryCode, getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js';
+
 import { getState } from './store';
 import { supabase } from './supabase';
 import type { Category, ItemDetails, ItineraryItem, PlanId } from './types';
@@ -65,7 +67,46 @@ export type PlannerProfile = {
   instagram?: string;
   tiktok?: string;
   facebook?: string;
+  /** "IATA accredited · Virtuoso member" (planner-profiles-v3.sql). */
+  credentials?: string;
 };
+
+// ---- Phone numbers ------------------------------------------------------------------------------------
+// Saved as +<country code><number> ("+18052596005"). Older numbers typed without a code are read as US.
+
+/** "+18052596005" → "+1 (805) 259-6005"; "+442079460958" → "+44 20 7946 0958". */
+export function formatPhone(raw: string | undefined, fallback: CountryCode = 'US'): string | undefined {
+  const s = raw?.trim();
+  if (!s) return undefined;
+  const p = parsePhoneNumberFromString(s, fallback);
+  if (!p) return s;
+  return p.countryCallingCode === '1' ? `+1 ${p.formatNational()}` : p.formatInternational();
+}
+
+/** tel: link that works from anywhere. */
+export function phoneHref(raw: string | undefined, fallback: CountryCode = 'US'): string | undefined {
+  const s = raw?.trim();
+  if (!s) return undefined;
+  const p = parsePhoneNumberFromString(s, fallback);
+  return `tel:${p?.number ?? s.replace(/[^\d+]/g, '')}`;
+}
+
+/** Splits a saved number into the editor's country and the rest, as people write it at home. */
+export function splitPhone(raw: string | undefined, fallback: CountryCode = 'US'): { country: CountryCode; national: string } {
+  const p = raw?.trim() ? parsePhoneNumberFromString(raw.trim(), fallback) : undefined;
+  return p ? { country: (p.country ?? fallback) as CountryCode, national: p.formatNational() } : { country: fallback, national: raw?.trim() ?? '' };
+}
+
+/** The editor's country + number → "+18052596005". Throws a readable error when it can't be a phone number. */
+export function joinPhone(country: CountryCode, national: string): string | undefined {
+  const s = national.trim();
+  if (!s) return undefined;
+  const p = parsePhoneNumberFromString(s, country);
+  if (!p || !p.isPossible()) throw new Error(`That phone number doesn't look right for +${getCountryCallingCode(country)}.`);
+  return p.number;
+}
+
+export const callingCode = (c: CountryCode) => getCountryCallingCode(c);
 
 export const PRICE_LEVELS: { value: number; label: string; hint: string }[] = [
   { value: 1, label: '$', hint: 'Budget-friendly' },
@@ -101,6 +142,7 @@ type ProfileRow = {
   instagram?: string | null;
   tiktok?: string | null;
   facebook?: string | null;
+  credentials?: string | null;
 };
 
 const toProfile = (r: ProfileRow): PlannerProfile => ({
@@ -125,6 +167,7 @@ const toProfile = (r: ProfileRow): PlannerProfile => ({
   instagram: r.instagram ?? undefined,
   tiktok: r.tiktok ?? undefined,
   facebook: r.facebook ?? undefined,
+  credentials: r.credentials ?? undefined,
 });
 
 /** "example.com" → "https://example.com", so links always open. */
@@ -156,6 +199,8 @@ const demoProfiles = new Map<string, PlannerProfile>([
       feeNote: 'Planning fee from $250 per trip, taken off your booking',
       priceLevel: 2,
       instagram: 'trailheadtravel',
+      phone: '+13035550142',
+      credentials: 'Adventure Travel Trade Association member · Wilderness First Aid certified',
     },
   ],
 ]);
@@ -194,6 +239,7 @@ export async function savePlannerProfile(p: PlannerProfile): Promise<void> {
     instagram: handleOf(p.instagram)?.slice(0, 60),
     tiktok: handleOf(p.tiktok)?.slice(0, 60),
     facebook: p.facebook?.trim().slice(0, 200) || undefined,
+    credentials: p.credentials?.trim().slice(0, 160) || undefined,
   };
   if (!supabase) {
     demoProfiles.set(p.userId, clean);
@@ -221,7 +267,9 @@ export async function savePlannerProfile(p: PlannerProfile): Promise<void> {
     instagram: clean.instagram ?? null,
     tiktok: clean.tiktok ?? null,
     facebook: clean.facebook ?? null,
+    credentials: clean.credentials ?? null,
   });
+  if (error && /credentials/.test(error.message)) throw new Error('Credentials need a database update first: run planner-profiles-v3.sql.');
   if (error && /cover_url|headshot_url|languages|years_planning|fee_note|price_level|instagram|tiktok|facebook/.test(error.message))
     throw new Error('These profile fields need a database update first: run planner-profiles-v2.sql.');
   fail(error);
@@ -272,10 +320,28 @@ export type SampleTrip = {
   endDate: string | null;
   destination?: string;
   template?: boolean;
+  /** Cities the trip goes to (from the Explore index). */
+  cities: string[];
 };
 export type PlannerReview = { id: string; comment: string; authorName?: string; tripTitle: string; destination?: string; createdAt: string };
-export type PlannerStats = { clientTrips: number; trips: number; loves: number };
-export type PlannerPage = PlannerCard & { username?: string; samples: SampleTrip[]; reviews: PlannerReview[]; stats: PlannerStats };
+export type PlannerStats = {
+  clientTrips: number;
+  trips: number;
+  publicTrips: number;
+  cities: number;
+  loves: number;
+  reviews: number;
+  /** Median hours to open a trip request, once there are 3+. */
+  replyHours?: number;
+};
+export type PlannerPage = PlannerCard & {
+  username?: string;
+  samples: SampleTrip[];
+  reviews: PlannerReview[];
+  stats: PlannerStats;
+  /** Countries (names) their public trips go to. */
+  countries: string[];
+};
 
 export async function loadPlannerPage(userId: string): Promise<PlannerPage | null> {
   if (!supabase) {
@@ -285,7 +351,17 @@ export async function loadPlannerPage(userId: string): Promise<PlannerPage | nul
       .trips.filter((t) => t.ownerId === userId && t.visibility === 'public')
       .sort((a, b) => Number(!!b.isTemplate) - Number(!!a.isTemplate))
       .slice(0, 9)
-      .map((t) => ({ id: t.id, title: t.title, coverUrl: t.coverUrl, coverEmoji: t.coverEmoji, startDate: t.startDate, endDate: t.endDate, destination: t.destination, template: t.isTemplate }));
+      .map((t) => ({
+        id: t.id,
+        title: t.title,
+        coverUrl: t.coverUrl,
+        coverEmoji: t.coverEmoji,
+        startDate: t.startDate,
+        endDate: t.endDate,
+        destination: t.destination,
+        template: t.isTemplate,
+        cities: t.id === 't-iceland' ? ['Reykjavík', 'Þingvellir', 'Skaftafell', 'Akureyri'] : [],
+      }));
     const mine = demoLinks.filter((l) => getState().trips.find((t) => t.id === l.tripId)?.ownerId === userId);
     const reviews = mine.flatMap((l) =>
       l.feedback
@@ -297,7 +373,16 @@ export async function loadPlannerPage(userId: string): Promise<PlannerPage | nul
       ...card,
       samples,
       reviews: reviews.length ? reviews : DEMO_REVIEWS,
-      stats: { clientTrips: Math.max(new Set(mine.map((l) => l.tripId)).size, 46), trips: Math.max(owned, 52), loves: 310 },
+      countries: ['Iceland', 'Norway', 'New Zealand', 'Chile', 'United States', 'Canada', 'Peru'],
+      stats: {
+        clientTrips: Math.max(new Set(mine.map((l) => l.tripId)).size, 46),
+        trips: Math.max(owned, 52),
+        publicTrips: samples.length,
+        cities: 38,
+        loves: 310,
+        reviews: (reviews.length ? reviews : DEMO_REVIEWS).length,
+        replyHours: 3,
+      },
     };
   }
   const { data, error } = await supabase.rpc('planner_page', { planner: userId });
@@ -308,9 +393,20 @@ export async function loadPlannerPage(userId: string): Promise<PlannerPage | nul
     name: string;
     avatar_url: string | null;
     username: string | null;
-    samples: { id: string; title: string; cover_url: string | null; cover_emoji: string; start_date: string | null; end_date: string | null; destination?: string | null; tpl?: boolean }[];
+    samples: {
+      id: string;
+      title: string;
+      cover_url: string | null;
+      cover_emoji: string;
+      start_date: string | null;
+      end_date: string | null;
+      destination?: string | null;
+      tpl?: boolean;
+      cities?: string[];
+    }[];
+    countries?: string[];
     reviews?: { id: string; comment: string; author_name: string | null; trip_title: string; destination: string | null; created_at: string }[];
-    stats?: { client_trips: number; trips: number; loves: number };
+    stats?: { client_trips: number; trips: number; loves: number; public_trips?: number; cities?: number; reviews?: number; reply_hours?: number | null };
   };
   const d = data as Page;
   return {
@@ -327,6 +423,7 @@ export async function loadPlannerPage(userId: string): Promise<PlannerPage | nul
       endDate: s.end_date,
       destination: s.destination ?? undefined,
       template: !!s.tpl,
+      cities: s.cities ?? [],
     })),
     reviews: (d.reviews ?? []).map((r) => ({
       id: r.id,
@@ -336,7 +433,16 @@ export async function loadPlannerPage(userId: string): Promise<PlannerPage | nul
       destination: r.destination ?? undefined,
       createdAt: r.created_at,
     })),
-    stats: { clientTrips: d.stats?.client_trips ?? 0, trips: d.stats?.trips ?? 0, loves: d.stats?.loves ?? 0 },
+    countries: (d.countries ?? []).filter(Boolean),
+    stats: {
+      clientTrips: d.stats?.client_trips ?? 0,
+      trips: d.stats?.trips ?? 0,
+      publicTrips: d.stats?.public_trips ?? d.samples.length,
+      cities: d.stats?.cities ?? 0,
+      loves: d.stats?.loves ?? 0,
+      reviews: d.stats?.reviews ?? (d.reviews ?? []).length,
+      replyHours: d.stats?.reply_hours ?? undefined,
+    },
   };
 }
 
