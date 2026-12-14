@@ -46,6 +46,8 @@ import { usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-
 import { canUpgrade, goodLeadPhoto, ownArticleFits, stayFits, usePlacePhotoFor, wikimediaUrl } from '@/lib/stored-place-photos';
 import { uniquePhotos } from '@/lib/place-photos';
 import { formatTime } from '@/lib/prefs';
+import { logPlaceEvent, usePlaceBusiness, type PlaceBusiness, type PlaceEvent } from '@/lib/business';
+import { ClaimLine, OwnerSection } from '@/components/business-ui';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
@@ -94,6 +96,12 @@ export default function PlaceScreen() {
   const reviews = useStore(selectPlaceReviews(placeKey), placeKey);
   const rowLoad = useLoad(() => loadPlace(placeKey), placeKey);
   const stats = useThingStats('place', placeKey);
+  // Who runs it (business accounts): their description, photos, contact and, on the paid plan, a direct booking link.
+  const biz = usePlaceBusiness(slug ? placeKey : null).data;
+  const owner = biz?.id && biz.claimed && !biz.paused ? biz : null;
+  useEffect(() => {
+    if (slug) logPlaceEvent(placeKey, 'view');
+  }, [placeKey, slug]);
 
   const name = place?.title ?? row?.name ?? params.name ?? '';
   usePageTitle(name);
@@ -145,7 +153,7 @@ export default function PlaceScreen() {
   // Every trip it's in (private ones counted, not shown), or at least the public ones we can see.
   const n = Math.max(place?.trips.length ?? 0, stats?.trips ?? 0);
   const hearts = stats?.hearts ?? 0;
-  const rawSite = g?.website ?? info.osm?.website;
+  const rawSite = owner?.website ?? g?.website ?? info.osm?.website;
   const website = rawSite ? cleanWebsite(rawSite).url : undefined;
 
   // Photos: one an admin chose first, then travellers' own, then the lead photo of the place's own
@@ -164,6 +172,8 @@ export default function PlaceScreen() {
   // The place's own article ("Balboa Park (San Diego)"), not one that only shares a word with it.
   const ownLead = wikiPhoto && ownArticleFits(name, townName, wiki!.title) && (!storedPhoto || canUpgrade(storedPhoto, name, townName)) ? wikiPhoto : null;
   if (chosen) photos.push(chosen);
+  // The owner's own photos come next: the real place, as they want it shown.
+  for (const url of owner?.photos ?? []) photos.push({ url, credit: `${name} (owner)` });
   if (place?.photoUrl) photos.push({ url: place.photoUrl });
   if (ownLead) photos.push(ownLead);
   if (!place?.photoUrl && storedPhoto && !chosen) photos.push(storedPhoto);
@@ -241,7 +251,7 @@ export default function PlaceScreen() {
         floatBar ? (
           <>
             <View ref={viewTop} pointerEvents="none" style={styles.viewTop} />
-            {pastBook ? <BookBar book={book!} name={name} /> : null}
+            {pastBook ? <BookBar book={book!} name={name} placeKey={placeKey} /> : null}
           </>
         ) : undefined
       }>
@@ -308,6 +318,7 @@ export default function PlaceScreen() {
       ) : null}
 
       {toRemember ? <AddPlacePhoto place={toRemember} hasPhoto={!!hero} /> : null}
+      {toRemember && biz ? <ClaimLine place={toRemember} business={biz} /> : null}
 
       <View style={wide ? styles.cols : styles.stack}>
         <View style={wide ? styles.side : undefined}>
@@ -321,6 +332,7 @@ export default function PlaceScreen() {
             subtype={subtype}
             placeKey={placeKey}
             website={website}
+            direct={owner?.paid && owner.booking_url ? owner.booking_url : undefined}
             compare={category === 'stay' && city ? { href: staysHref(city), label: `Compare hotels in ${city.name}` } : undefined}
             add={
               category ? (
@@ -356,7 +368,9 @@ export default function PlaceScreen() {
             )}
           </Section>
 
-          <PlaceFacts g={g} osm={info.osm} category={category} name={name} subtype={subtype} />
+          {owner ? <OwnerSection business={owner} name={name} onTap={(kind) => logPlaceEvent(placeKey, kind)} /> : null}
+
+          <PlaceFacts g={g} osm={info.osm} category={category} name={name} subtype={subtype} owner={owner} onTap={(kind) => logPlaceEvent(placeKey, kind)} />
 
           <PlaceMap googleId={info.googleId} at={pin} googleAt={g?.location} name={name} />
           <Pressable onPress={() => Linking.openURL(mapsLink)} hitSlop={8} style={{ marginTop: -Spacing.two }}>
@@ -576,7 +590,24 @@ function glance(o: {
 }
 
 /** The facts box: address, neighbourhood, stars, chain, price guide, website, phone, hours. */
-function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; category?: Category; name: string; subtype: string }) {
+function PlaceFacts({
+  g,
+  osm,
+  category,
+  name,
+  subtype,
+  owner,
+  onTap,
+}: {
+  g: Google;
+  osm: Osm;
+  category?: Category;
+  name: string;
+  subtype: string;
+  /** The owner's own phone and website win over map data. */
+  owner?: Extract<PlaceBusiness, { id: string }> | null;
+  onTap?: (kind: PlaceEvent) => void;
+}) {
   const theme = useTheme();
   const wallet = useStore(selectMyWallet);
   const rows: [string, string, string?][] = [];
@@ -601,9 +632,9 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
   }
   const amenities = [osm?.wifi ? 'Wi-Fi' : '', osm?.wheelchair ? 'Wheelchair access' : ''].filter(Boolean).join(' · ');
   if (amenities) rows.push(['Has', amenities]);
-  const phone = g?.phone ?? osm?.phone;
+  const phone = owner?.phone ?? g?.phone ?? osm?.phone;
   if (phone) rows.push(['Phone', phone, `tel:${phone.replace(/\s/g, '')}`]);
-  const site = g?.website ?? osm?.website;
+  const site = owner?.website ?? g?.website ?? osm?.website;
   if (site) {
     const clean = cleanWebsite(site);
     rows.push(['Website', clean.label, clean.url]);
@@ -618,7 +649,14 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
             {label}
           </ThemedText>
           {link ? (
-            <Pressable onPress={() => (link.startsWith('/') ? router.push(link as Href) : Linking.openURL(link))} style={{ flex: 1 }}>
+            <Pressable
+              onPress={() => {
+                if (label === 'Website') onTap?.('website_click');
+                if (label === 'Phone') onTap?.('phone_click');
+                if (link.startsWith('/')) router.push(link as Href);
+                else void Linking.openURL(link);
+              }}
+              style={{ flex: 1 }}>
               <ThemedText type="small" style={{ color: Accent }}>
                 {value}
               </ThemedText>
@@ -650,6 +688,7 @@ function PlaceFacts({ g, osm, category, name, subtype }: { g: Google; osm: Osm; 
         </View>
       ) : null}
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
+        {owner && (owner.phone || owner.website) ? 'Phone and website from the owner. ' : ''}
         {g?.address || g?.phone || g?.hours?.length ? 'Details from Google Maps' : 'Details from OpenStreetMap contributors'}
       </ThemedText>
     </View>
@@ -758,7 +797,7 @@ function bookingFor(p: { name: string; town?: string; category?: Category; subty
 }
 
 /** Phones: the booking button again, floating at the bottom once the box has scrolled away. */
-function BookBar({ book, name }: { book: Book; name: string }) {
+function BookBar({ book, name, placeKey }: { book: Book; name: string; placeKey: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -772,7 +811,10 @@ function BookBar({ book, name }: { book: Book; name: string }) {
         </ThemedText>
       </View>
       <Pressable
-        onPress={() => openPartner(book.url, 'place')}
+        onPress={() => {
+          logPlaceEvent(placeKey, 'booking_click');
+          openPartner(book.url, 'place');
+        }}
         accessibilityRole="link"
         style={({ pressed }) => [styles.barButton, pressed && { opacity: 0.85 }]}>
         <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 15 }}>
@@ -793,6 +835,7 @@ function BookingCard({
   subtype,
   placeKey,
   website,
+  direct: directUrl,
   compare,
   add,
 }: {
@@ -805,6 +848,8 @@ function BookingCard({
   subtype: string;
   placeKey: string;
   website?: string;
+  /** The owner's own booking page (paid business plan). */
+  direct?: string;
   compare?: { href: Href; label: string };
   add: React.ReactNode;
 }) {
@@ -818,6 +863,28 @@ function BookingCard({
   const direct = stay && !stayLink;
   return (
     <View style={[styles.book, { borderColor: theme.backgroundSelected }]}>
+      {directUrl ? (
+        <>
+          <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+            Book direct
+          </ThemedText>
+          <Pressable
+            onPress={() => {
+              logPlaceEvent(placeKey, 'direct_click');
+              void Linking.openURL(directUrl);
+            }}
+            accessibilityRole="link"
+            style={({ pressed }) => [styles.bookButton, pressed && { opacity: 0.85 }]}>
+            <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 16 }}>
+              Book with {name} ↗
+            </ThemedText>
+          </Pressable>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            Their own booking page, added by the owner. We earn nothing from it.
+          </ThemedText>
+          <View style={[styles.rule, { backgroundColor: theme.backgroundSelected }]} />
+        </>
+      ) : null}
       {book ? (
         <>
           <View style={styles.bookHead}>
@@ -834,7 +901,10 @@ function BookingCard({
           ) : null}
           <View ref={buttonRef} collapsable={false}>
             <Pressable
-              onPress={() => openPartner(book.url, 'place')}
+              onPress={() => {
+                logPlaceEvent(placeKey, 'booking_click');
+                openPartner(book.url, 'place');
+              }}
               accessibilityRole="link"
               style={({ pressed }) => [styles.bookButton, pressed && { opacity: 0.85 }]}>
               <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 16 }}>
@@ -860,7 +930,13 @@ function BookingCard({
             The big booking sites don&apos;t list this one, so book with them directly.
           </ThemedText>
           {website ? (
-            <Pressable onPress={() => Linking.openURL(website)} accessibilityRole="link" hitSlop={6}>
+            <Pressable
+              onPress={() => {
+                logPlaceEvent(placeKey, 'website_click');
+                void Linking.openURL(website);
+              }}
+              accessibilityRole="link"
+              hitSlop={6}>
               <ThemedText type="smallBold" style={{ color: Accent }}>
                 Their website ↗
               </ThemedText>

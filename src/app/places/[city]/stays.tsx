@@ -5,6 +5,7 @@ import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-
 import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { placeHeart, placeHref } from '@/components/place-card';
 import { StaysMap, type MapPin } from '@/components/stays-map';
+import { FeaturedSpot } from '@/components/business-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -159,6 +160,7 @@ export default function StaysScreen() {
         })}
       </Grid>
     );
+  const featured = <FeaturedSpot city={city.key} section="stay" />;
 
   return (
     <Screen>
@@ -244,6 +246,7 @@ export default function StaysScreen() {
       ) : (
         list
       )}
+      {featured}
         </>
       )}
     </Screen>

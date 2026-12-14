@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -118,6 +118,18 @@ export default function PricingScreen() {
             a="Each trip gets its own email address. Forward a confirmation from your account email and we read it with AI, using a few credits, then show the plans for you to add. Files land in the trip's Files tab."
           />
         </View>
+      </View>
+
+      <View style={[styles.business, { borderColor: tint('40'), backgroundColor: tint('0A') }]}>
+        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          Run a hotel, restaurant or place to visit?
+        </ThemedText>
+        <ThemedText themeColor="textSecondary">
+          Claim its page for free.{' '}
+          <Link href="/business">
+            <ThemedText style={{ color: Accent, fontWeight: '600' }}>Get started →</ThemedText>
+          </Link>
+        </ThemedText>
       </View>
     </Screen>
   );
@@ -422,5 +434,6 @@ const styles = StyleSheet.create({
   packs: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   pack: { flexGrow: 1, flexBasis: 200, borderRadius: 16, padding: Spacing.three, gap: Spacing.one },
   faq: { gap: 0 },
+  business: { marginTop: Spacing.five, borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.one, alignItems: 'center' },
   faqItem: { borderBottomWidth: 1, paddingVertical: Spacing.three, gap: Spacing.two },
 });

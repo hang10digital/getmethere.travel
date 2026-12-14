@@ -53,6 +53,7 @@ export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }
     { label: 'Plan & billing', href: '/pricing' },
     { label: 'Cards & memberships', href: '/wallet' },
     { label: 'Travel friends', href: '/friends' },
+    { label: 'For businesses', href: '/business' },
     { label: 'Help & support', href: '/support', badge: supportUnread },
     ...(isAdmin ? [{ label: 'Admin', href: '/admin', divider: true } as Entry] : []),
     {

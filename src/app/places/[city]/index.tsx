@@ -36,6 +36,7 @@ import { CUISINES, cuisinesOf, GROUPS, isEating, kindLine, KINDS, kindOf, type K
 import { selectUser, useStore } from '@/lib/store';
 import { PersonRow } from '@/components/person-row';
 import { ThingCard } from '@/components/city-ui';
+import { FeaturedSpot } from '@/components/business-ui';
 import type { Href } from 'expo-router';
 import { useCityCover } from '@/lib/city-photos';
 import { Comments, VoteArrows } from '@/components/reviews';
@@ -65,6 +66,10 @@ export default function CityScreen() {
 
   const things = thingCounts(city);
   const hotels = cityStays(city);
+  const seeShown = city.places
+    .filter((p) => !p.operator && !isEating(kindOf(p)))
+    .sort((a, b) => ticketRank(ticketsOfPlace(b)) - ticketRank(ticketsOfPlace(a)))
+    .slice(0, PREVIEW);
   const stats = ([
     { value: nightsRange(city.nights) ?? '', label: 'Typical stay', bars: city.nights.length >= 4 ? nightBars(city.nights) : undefined },
     {
@@ -133,14 +138,11 @@ export default function CityScreen() {
           more={{ href: thingsHref(city), label: things.see > PREVIEW ? `View all ${things.see}` : 'Filter' }}>
           <KindChips city={city} group="do" />
           <CardGrid>
-            {city.places
-              .filter((p) => !p.operator && !isEating(kindOf(p)))
-              .sort((a, b) => ticketRank(ticketsOfPlace(b)) - ticketRank(ticketsOfPlace(a)))
-              .slice(0, PREVIEW)
-              .map((p) => (
-                <PlaceCard key={p.key} place={p} />
-              ))}
+            {seeShown.map((p) => (
+              <PlaceCard key={p.key} place={p} />
+            ))}
           </CardGrid>
+          <FeaturedSpot city={city.key} section="do" exclude={seeShown.map((p) => `${p.cityKey}/${p.key}`)} />
         </CitySection>
       )}
 
@@ -197,6 +199,7 @@ export default function CityScreen() {
         ) : Platform.OS === 'web' ? (
           <HotelPriceMap place={city.country ? `${city.name}, ${city.country}` : city.name} />
         ) : null}
+        <FeaturedSpot city={city.key} section="stay" exclude={hotels.slice(0, PREVIEW).map((p) => `${p.cityKey}/${p.key}`)} />
       </CitySection>
 
       <WhenSection city={city.key} name={city.name} month={month} onMonth={setMonth} />
@@ -414,6 +417,7 @@ function EatSection({ city }: { city: City }) {
           <ThingCard key={p.key} place={p} kicker={kindLine(p)} cost={costLabel(costOf(p, undefined)) || undefined} />
         ))}
       </CardGrid>
+      <FeaturedSpot city={city.key} section="eat" exclude={shown.map((p) => `${p.cityKey}/${p.key}`)} />
       {cuisines.length > 1 ? (
         <ThemedText type="small" themeColor="textSecondary">
           By cuisine:{' '}
