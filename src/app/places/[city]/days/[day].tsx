@@ -1,3 +1,4 @@
+import { usePageTitle } from '@/lib/nav-trail';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
@@ -31,6 +32,7 @@ export default function SampleDayScreen() {
   const id = decodeURIComponent(raw ?? '');
   const { city, loading, error } = useCity();
   const day = city?.days.find((d) => d.id === id);
+  usePageTitle(day?.title);
   const owner = useStore(selectUser(day?.trip.ownerId ?? ''), day?.trip.ownerId ?? '');
   const theme = useTheme();
   const { width } = useWindowDimensions();

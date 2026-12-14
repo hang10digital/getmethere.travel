@@ -1,3 +1,4 @@
+import { usePageTitle } from '@/lib/nav-trail';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -40,6 +41,7 @@ import { rewardsForAirline, rewardsForCards, rewardsHref } from '@/lib/rewards';
 export default function LoungeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const lounge = loungeById(id ?? '');
+  usePageTitle(lounge?.name);
   const user = useStore(selectCurrentUser);
   const stored = useStore(selectMyWallet);
   const reviews = useStore(selectLoungeReviews(id ?? ''), id ?? '');

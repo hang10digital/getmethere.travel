@@ -1,3 +1,4 @@
+import { usePageTitle } from '@/lib/nav-trail';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -67,6 +68,7 @@ type Filter = TypeFilterValue;
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const trip = useStore(selectTrip(id), id);
+  usePageTitle(trip?.title);
   const items = useStore(selectItems(id), id);
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);

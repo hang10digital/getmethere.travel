@@ -13,6 +13,7 @@ import { CardGrid, cityHref, Photo, PlaceCard } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
+import { usePageTitle } from '@/lib/nav-trail';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -32,6 +33,7 @@ export default function ExperienceScreen() {
   const theme = useTheme();
   const groups = useMemo(() => (city ? experienceGroups(city.experiences, moreTickets(city.key), city.key) : []), [city]);
   const group = groups.find((g) => slug(g.key) === param);
+  usePageTitle(group?.name);
   const votes = useContentVotes('experience', city && group ? experienceHeartKey(city.key, group.key) : '');
 
   if (!city || !group) {

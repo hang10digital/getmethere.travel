@@ -8,11 +8,13 @@ import { TripSaveHost } from '@/components/trip-save';
 import { startSession } from '@/lib/api';
 import { useScheme } from '@/lib/color-scheme';
 import { usePrefsVersion } from '@/lib/prefs';
+import { recordPath } from '@/lib/nav-trail';
 import { loadSiteContent, useContentVersion } from '@/lib/site-content';
 
 export default function RootLayout() {
   const scheme = useScheme();
   const pathname = usePathname();
+  useEffect(() => recordPath(pathname), [pathname]);
   useEffect(() => startSession(), []);
   useEffect(() => void loadSiteContent().catch(() => undefined), []);
   // Admin-edited content (lounges etc.) lives outside React state, so pages are remounted when it changes.

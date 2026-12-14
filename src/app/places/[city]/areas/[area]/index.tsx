@@ -15,6 +15,7 @@ import { StaysMap, type MapPin } from '@/components/stays-map';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { SaveToTripLink } from '@/components/trip-save';
+import { usePageTitle } from '@/lib/nav-trail';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useAreaPlaces, useCityAreas } from '@/lib/areas';
@@ -33,6 +34,7 @@ export default function AreaScreen() {
   const admin = useAdmin();
   const areas = useCityAreas(city, { includeHidden: admin });
   const area = areas.find((a) => a.key === areaParam);
+  usePageTitle(area?.name);
   const { places, stays, pending } = useAreaPlaces(city, areas, area);
   const [editing, setEditing] = useState(false);
   const wiki = useWiki(area && !area.blurb ? area.name : undefined, city?.name);
