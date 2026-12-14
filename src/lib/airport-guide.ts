@@ -3,7 +3,9 @@
  * Guide airports (airport-guide-data.ts) get a summary, getting-into-town line and home airlines;
  * every other airport with scheduled flights still gets a simple page from the bundled lists.
  */
+import { AIRLINE_CODES, airportDetail, type AirportDetail, type AirportPhoto } from './airport-details-data';
 import { AIRLINE_NAMES, GUIDE, GUIDE_CITIES, GUIDE_NAMES } from './airport-guide-data';
+import { AIRPORT_PHOTOS } from './airport-photos-data';
 import { airportByCode as zoneAirport } from './flight-times';
 import { airportWhere, sameCityAirports } from './geo';
 import type { Continent } from './places';
@@ -103,3 +105,21 @@ export function localTime(tz: string | undefined, now = new Date()): string | nu
     return null;
   }
 }
+
+export type { AirportDetail, AirportPhoto };
+
+/** The full guide for the airports we've written one for (airport-details-data.ts). */
+export const airportDetailFor = (code: string): AirportDetail | undefined => airportDetail(code);
+
+/** The hero photo: the full guide's own pick, else the checked Wikidata photo, else none. */
+export const airportPhoto = (code: string): AirportPhoto | undefined => airportDetail(code)?.photo ?? AIRPORT_PHOTOS[code.toUpperCase()];
+
+/** A Commons photo at a width Wikimedia caches, and its page for the credit link. */
+export function commonsUrl(p: AirportPhoto, width = 1280): string {
+  const f = encodeURIComponent(p.file.replace(/ /g, '_'));
+  return `https://upload.wikimedia.org/wikipedia/commons/thumb/${p.path}/${f}/${width}px-${f}`;
+}
+export const commonsPage = (p: AirportPhoto) => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.file.replace(/ /g, '_'))}`;
+
+/** An airline's IATA code from its name, for its logo and page; undefined for small airlines we don't map. */
+export const airlineCodeOf = (name: string): string | undefined => AIRLINE_CODES[name];
