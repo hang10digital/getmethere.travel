@@ -12,8 +12,8 @@ export type Plan = {
 /**
  * Every plan. /pricing shows the traveller plans (TRAVELLER_PLANS); the Professional plan ('planner') has its
  * own sales page at /pro. Keep the cards to what each plan really changes in the code today: the trip cap
- * (enforce_trip_limit), AI credits (Admin → AI, added on the page), email import (EMAIL_IMPORT_PLANS /
- * api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools
+ * (enforce_trip_limit), AI credits (Admin → AI, added on the page; the AI planner and assistant work on every
+ * plan while there are credits), email import (Explorer and up: EMAIL_IMPORT_PLANS / api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools
  * (POINTS_PLANS), travel documents (DOCS_PLANS, travel-documents.sql), file space (STORAGE_MB), priority support (PRIORITY_SUPPORT_PLANS, Admin → Support) and the
  * pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
  */
@@ -24,7 +24,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 0,
     tripLimit: 10,
     audience: 'Everything to plan a trip',
-    features: ['Up to 10 trips', 'Itinerary, budget and PDF', "Join friends' trips", 'Flight and hotel search', '50 MB of files per trip'],
+    features: ['Up to 10 trips', 'Itinerary, budget and PDF', 'Trip check and calendar', "Join friends' trips", 'AI planner and trip assistant', 'Flight and hotel search', '50 MB of files per trip'],
   },
   {
     id: 'traveller',
@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 50,
     audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends to trips', 'Split costs and settle up', 'Email bookings into trips', 'Travel documents and member numbers', '250 MB of files per trip', 'Soon: offline trips'],
+    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends to trips', 'Split costs and settle up', 'Travel documents and member numbers', '250 MB of files per trip'],
   },
   {
     id: 'explorer',
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 150,
     audience: 'For travel hackers',
-    features: ['Everything in Traveller', 'Up to 150 trips', 'Points wallet and calculators', 'Flight and hotel award deals', 'AI assistant in your trips', '1 GB of files per trip'],
+    features: ['Everything in Traveller', 'Up to 150 trips', 'Email bookings into trips', 'Points wallet and calculators', 'Flight and hotel award deals', '1 GB of files per trip', 'Soon: offline trips'],
   },
   {
     id: 'jetsetter',
@@ -98,7 +98,9 @@ export const COMPARE: CompareSection[] = [
       { label: 'Budget: prices on every plan, the trip total and your share', values: all() },
       { label: 'Files: tickets, boarding passes and bookings', hint: 'Private to the people planning the trip.', values: all() },
       { label: 'File space per trip', values: { free: '50 MB', traveller: '250 MB', explorer: '1 GB', jetsetter: '2 GB', planner: '5 GB' } },
+      { label: 'Trip check: nights with no stay, gaps between towns and clashes', values: all() },
       { label: 'Print or save the trip as a PDF', values: all() },
+      { label: 'Add the trip to your calendar', hint: 'Google, Apple or Outlook.', values: all() },
       { label: 'Trip templates: save a trip and reuse it with new dates', values: all() },
     ],
   },
@@ -115,12 +117,12 @@ export const COMPARE: CompareSection[] = [
     ],
   },
   {
-    title: '✨ AI and bookings',
+    title: '✨ AI: uses AI credits, on every plan',
     rows: [
-      { label: 'AI credits', values: all('') },
+      { label: 'AI credits included', hint: 'Anyone can top up with a credit pack, Free included.', values: all('') },
       { label: 'AI trip planner', hint: 'Draft a whole trip, then change it by chat.', values: all() },
-      { label: 'Trip assistant', hint: 'Ask about your trip; it suggests and fixes plans.', values: pts() },
-      { label: 'Forward booking emails into your trips', hint: 'We read flights, stays and tickets and file them for you to add. Uses a few AI credits per email.', values: paid() },
+      { label: 'Trip assistant', hint: 'Ask about your trip; it suggests and fixes plans.', values: all() },
+      { label: 'Forward booking emails into your trips', hint: 'We read flights, stays and tickets and file them for you to add. Uses a few AI credits per email.', values: pts() },
     ],
   },
   {
@@ -169,7 +171,7 @@ export const COMPARE: CompareSection[] = [
   {
     title: 'Coming soon',
     rows: [
-      { label: 'Offline trips', values: paid('Soon') },
+      { label: 'Offline trips', values: pts('Soon') },
       { label: 'Award seat alerts', hint: 'Hear when seats on points open up on the routes you watch.', values: top('Soon') },
       { label: 'Fare drops from your home airport', values: top('Soon') },
       { label: 'Live flight status', values: top('Soon') },
@@ -186,8 +188,6 @@ export const DOCS_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'plan
 export const INVITE_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
 /** Plans with the points tools (wallet, points deals, calculators). Points guides stay free. */
 export const POINTS_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
-/** Plans with the trip assistant inside trips (api/trip-assistant.ts). Every plan keeps the AI trip drafter. */
-export const ASSISTANT_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 /** Plans that can save fare alerts, points and cash (fare-alerts.sql enforces it). Sending starts with a live feed. */
 export const ALERT_PLANS: PlanId[] = ['jetsetter', 'planner'];
 /** Alerts one person can keep (fare-alerts.sql says the same). */
