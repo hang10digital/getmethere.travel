@@ -59,8 +59,6 @@ export const DEFAULT_ASSISTANT_MODEL = 'claude-haiku-5-5';
 /** What the model is used for: a whole new draft, or the assistant and draft changes. */
 export type AiUse = 'draft' | 'assistant';
 export const AI_PLANS = ['explorer', 'jetsetter', 'planner'];
-/** Plans with the trip assistant (keep in step with ASSISTANT_PLANS in src/lib/plans.ts). Drafts stay on every plan. */
-export const ASSISTANT_PLANS = ['explorer', 'jetsetter', 'planner'];
 /** Prices in US dollars per million tokens. Unknown models are charged at the Opus price. */
 const PRICES: Record<string, { input: number; output: number; cacheWrite: number; cacheRead: number }> = {
   'claude-sonnet-5-5': { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
