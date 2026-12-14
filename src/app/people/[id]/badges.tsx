@@ -8,6 +8,7 @@ import {
   RankCard,
   TrackCard,
   trackState,
+  sortByDone,
 } from "@/components/badge-ui";
 import { BackLink } from "@/components/hero-top";
 import { SkinSheet } from "@/components/skin-picker";
@@ -153,14 +154,15 @@ export default function BadgesScreen() {
       ) : null}
 
       {BADGE_GROUPS.map((g) => {
-        const tracks = report.tracks.filter(
-          (t) => t.group === g.id && matches(t, filter),
+        // Done first, then the most complete, down to not started.
+        const tracks = sortByDone(
+          report.tracks.filter((t) => t.group === g.id && matches(t, filter)),
         );
         if (!tracks.length) return null;
         const all = report.tracks.filter((t) => t.group === g.id);
         const levels = all.flatMap((t) => t.badges);
         const done = all.filter((t) => !t.next).length;
-        // Earned badges are small centred tiles, so a whole group fits in a row or two.
+        // Earned badges are centred tiles, the same size as the cards on the other tabs, all shown.
         const compact = filter === "earned";
         const showAll = compact || !!openGroups[g.id];
         const shown = showAll ? tracks : tracks.slice(0, PER_SECTION);
@@ -182,14 +184,13 @@ export default function BadgesScreen() {
             </View>
             {compact ? (
               <Grid
-                minWidth={150}
-                max={6}
-                min={2}
-                gap={Spacing.two}
-                rowGap={Spacing.two}
+                minWidth={300}
+                max={3}
+                gap={Spacing.three}
+                rowGap={Spacing.three}
               >
                 {shown.map((t) => (
-                  <BadgeTile key={t.id} track={t} />
+                  <BadgeTile key={t.id} track={t} large />
                 ))}
               </Grid>
             ) : (

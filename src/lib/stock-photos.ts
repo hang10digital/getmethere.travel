@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { kindOf } from './thing-kinds';
+
 /**
  * Free stock photos (Unsplash, then Pexels) from our /api/stock-photos function, for cities and
  * neighbourhoods only: a stock photo of "Lisbon" is fine, one of a named hotel would be the wrong
@@ -98,7 +100,7 @@ export const STAND_IN: Record<string, string[]> = {
   restaurants: ['restaurant dinner table', 'restaurant interior', 'plates of food restaurant'],
   // Casual places with no dish in the name: a plate of food, not a street stall (which read as a real scene).
   casual: ['burger and fries', 'sandwich lunch', 'casual restaurant food'],
-  // A dish in the name picks its own photos (dishFor in place-card.tsx): Pizzeria Luigi shows pizza.
+  // A dish in the name picks its own photos (dishFor below): Pizzeria Luigi shows pizza.
   pizza: ['pizza', 'wood fired pizza'],
   tacos: ['tacos', 'mexican food tacos'],
   burgers: ['burger and fries', 'cheeseburger'],
@@ -174,4 +176,36 @@ export function useStockPhoto(query: string | null, skip = false): StockPhoto | 
     };
   }, [q]);
   return state.q === q && q ? state.photo : null;
+}
+
+/** The dish a food place's name gives away ("Pizzeria Luigi" → pizza), for its stand-in photo. */
+const DISHES: [RegExp, string][] = [
+  [/\bpizz/i, 'pizza'],
+  [/\b(tacos?|taquer[ií]a|burritos?|cantina)\b/i, 'tacos'],
+  [/\b(burgers?|cheeseburgers?)\b/i, 'burgers'],
+  [/\b(bbq|barbecue|smokehouse)\b/i, 'bbq'],
+  [/\b(sushi|omakase)\b/i, 'sushi'],
+  [/\b(ramen|noodle bar)\b/i, 'ramen'],
+  [/\b(seafood|oysters?|lobster|crab|fish (market|house)|clam)\b/i, 'seafood'],
+];
+const dishFor = (title: string) => DISHES.find(([re]) => re.test(title))?.[1];
+
+/**
+ * Which part of the stand-in library a place draws from: stays by type, a lounge as a lounge, and sights
+ * and places to eat by their kind from the name ("San Diego Zoo" → zoos, "Hodad's" → casual eats).
+ */
+export function standInFor(category: string | undefined, subtype: string | undefined, title?: string): string | undefined {
+  if (category === 'travel') return subtype === 'flight' ? 'flight' : subtype === 'train' ? 'train' : undefined;
+  if (category === 'stay') return subtype && STAND_IN[subtype] ? subtype : 'hotel';
+  if (subtype === 'lounge') return 'lounge';
+  if (category !== 'activity') return undefined;
+  if (/\b(stadium|ballpark|petco park)\b/i.test(title ?? '') && STAND_IN.stadium) return 'stadium';
+  if (/\b(gondola|cable car|aerial tram(way)?|funicular)\b/i.test(title ?? '')) return 'gondola';
+  if (/\b(ski(s|ing)?|snowboard\w*|first chair|chair ?lift|apr[eè]s|snowshoe\w*|sledding|tubing)\b/i.test(title ?? '')) return 'snow';
+  const k = kindOf({ title: title ?? '', tips: [], subtype: subtype ?? 'other' });
+  // Eating places whose name says the dish get that dish, not any casual food.
+  const dish = k.group === 'eat' ? dishFor(title ?? '') : undefined;
+  if (dish) return dish;
+  const kind = k.value;
+  return STAND_IN[kind] ? kind : subtype === 'food' ? 'restaurants' : subtype === 'nightlife' ? 'bars' : 'tours';
 }

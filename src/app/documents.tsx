@@ -300,7 +300,9 @@ function PassportForm({
           </>
         )}
       </View>
-      <DateField label="Expiry date" value={expires} onChange={setExpires} />
+      <View style={styles.fieldRow}>
+        <DateField label="Expiry date" value={expires} onChange={setExpires} />
+      </View>
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="smallBold">Passport number (optional)</ThemedText>
         <NumberInput label="Passport number" value={number} onChangeText={setNumber} maxLength={20} />
@@ -373,7 +375,9 @@ function TrustedSection({ docs, canEdit, save }: SectionProps) {
             <ThemedText type="smallBold">Known Traveler Number</ThemedText>
             <NumberInput label="Known Traveler Number" value={ktn} onChangeText={setKtn} maxLength={20} placeholder="e.g. 98XXXXXXX" />
           </View>
-          <DateField label="Membership expires (optional)" value={ktnExpires} onChange={setKtnExpires} />
+          <View style={styles.fieldRow}>
+            <DateField label="Membership expires (optional)" value={ktnExpires} onChange={setKtnExpires} />
+          </View>
           <View style={{ gap: Spacing.one }}>
             <ThemedText type="smallBold">Redress number (optional)</ThemedText>
             <NumberInput label="Redress number" value={redress} onChangeText={setRedress} maxLength={20} />
@@ -436,6 +440,9 @@ function TrustedSection({ docs, canEdit, save }: SectionProps) {
 function FlyingSection({ docs, canEdit, save }: SectionProps) {
   return (
     <Card title="When you fly">
+      <ThemedText type="small" themeColor="textSecondary">
+        Your go-to picks, so they&apos;re handy when you book or check in.
+      </ThemedText>
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="smallBold">Seat</ThemedText>
         {canEdit ? (
@@ -457,7 +464,7 @@ function FlyingSection({ docs, canEdit, save }: SectionProps) {
           <ThemedText type="small">{docs.meal ?? 'None'}</ThemedText>
         )}
         <ThemedText type="small" themeColor="textSecondary">
-          Request it with the airline at least 24 to 48 hours before you fly.
+          We can&apos;t set these with the airline for you. On a flight in your trips we remind you of them, and special meals need requesting with the airline at least 24 to 48 hours before you fly.
         </ThemedText>
       </View>
     </Card>
@@ -618,6 +625,8 @@ const styles = StyleSheet.create({
   memberRow: { flexDirection: 'row', gap: Spacing.three, borderTopWidth: 1, paddingTop: Spacing.three, alignItems: 'center', flexWrap: 'wrap' },
   form: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.three },
   editRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  // DateField grows by flex-basis 0, which collapses to no height inside a column; a row wrapper gives it its width instead.
+  fieldRow: { flexDirection: 'row' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   groupTitle: { fontWeight: '700', fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase' },
   pick: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
