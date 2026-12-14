@@ -16,7 +16,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 
-import { AI_PLANS, aiModel, friendLine, runClaude, communityPicks, fallbackOptions, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, minDraftCredits, placesIn, reply, rest, rpc, signedInUser, type Balance, type ChatTurn, type TripDraft } from './_ai';
+import { AI_PLANS, aiModel, friendLine, runClaude, communityPicks, fallbackOptions, creditsFor, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, recordCandidates, minDraftCredits, placesIn, reply, rest, rpc, signedInUser, type Balance, type ChatTurn, type TripDraft } from './_ai';
 
 const SCHEMA = {
   type: 'object',
@@ -142,6 +142,8 @@ export async function POST(request: Request): Promise<Response> {
       chat: [...(revising ? [...chat, { role: 'user' as const, content: ask }] : []), { role: 'assistant' as const, content: said }].slice(-MAX_CHAT),
     };
     await linkPlaces(user, draft).catch(() => undefined);
+    // Places we don't have yet become candidates for the catalog (place-candidates.sql, api/promote-places.ts).
+    await recordCandidates(user, draft.items).catch(() => undefined);
     const used = creditsFor(message.usage, message.model);
     const left = metered ? await rpc<number>(user, 'ai_credits_spend', { amount: used, note: `${revising ? 'Draft change' : 'Trip draft'}: ${draft.title}` }) : null;
     // Kept for the "Recent drafts" list (ai-assistant.sql); skipped quietly until that SQL has run.

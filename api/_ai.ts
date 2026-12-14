@@ -375,3 +375,59 @@ export async function runClaude(client: Anthropic, params: StreamParams) {
     return client.beta.messages.stream({ ...params, model: DEFAULT_MODEL, ...fallbackOptions(DEFAULT_MODEL) }).finalMessage();
   }
 }
+
+/** The server's own Supabase access (service key), for jobs and records app users can't touch. Null when not set up. */
+export function serviceMe(): Me | null {
+  const c = supabaseConfig();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!c || !key) return null;
+  return { id: '', plan: 'free', url: c.url, headers: { apikey: key, authorization: `Bearer ${key}` } };
+}
+
+const LEADING_VERB = /^(visit|explore|see|tour|discover|climb|ride|hike|walk|stroll|wander|go to|head to|try)\s+(around\s+|through\s+|up\s+|to\s+|the\s+)?/i;
+const TIME_TAIL = /\s+(at|by|for|in the)\s+(sunrise|sunset|night|dawn|dusk|morning|afternoon|evening|lunch|dinner|breakfast)$/i;
+const NOT_A_NAME = /^(free|rest|relax|arrive|arrival|depart|departure|check|travel|transfer|drive|pack|shopping|souvenir|street food|food tour|bar hopping|day trip|morning|afternoon|evening|dinner|lunch|breakfast|brunch|coffee|drinks|local|optional|explore|wander|stroll)\b/i;
+
+/**
+ * The real place a plan names, for the catalog: "Lunch at Nishiki Market" -> "Nishiki Market",
+ * "Fushimi Inari at sunrise" -> "Fushimi Inari", "Visit Kinkaku-ji" -> "Kinkaku-ji". Null for plans that
+ * don't name one place ("Wander the backstreets", "Machiya townhouse in Gion").
+ */
+export function candidateName(title: string): string | null {
+  if (/^\s*(day trip|side trip|excursion|half[- ]day trip)\b/i.test(title)) return null;
+  let t = title.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+[—–-]\s+.*$/, '').replace(/:\s.*$/, '').replace(/\s+/g, ' ').trim();
+  t = t.replace(TIME_TAIL, '');
+  const at = t.match(/^(.+?)\s+(?:at|to)\s+(?:the\s+)?(\p{Lu}.*)$/u);
+  if (at) t = at[2];
+  t = t.replace(LEADING_VERB, '').replace(TIME_TAIL, '').trim();
+  // Starts like a name ("Nishiki Market", "7th Heaven", "teamLab Planets").
+  if (!/^([\p{Lu}\d]|\p{Ll}+\p{Lu})/u.test(t) || NOT_A_NAME.test(t)) return null;
+  if (/\s(in|near|with|or|plus|then|via)\s/.test(t)) return null;
+  const words = t.split(' ');
+  if (words.length > 7 || t.length < 3 || t.length > 120) return null;
+  return t;
+}
+
+/**
+ * Records the stays and activities Claude suggested that aren't in our catalog yet, so the nightly job
+ * (api/promote-places.ts) can check and add the popular ones. Name, type and town only; the database keeps
+ * the traveller as a one-way hash per place, just to count different people. Quietly does nothing when the
+ * service key or place-candidates.sql isn't set up.
+ */
+export async function recordCandidates(user: Me, items: DraftItem[]) {
+  const svc = serviceMe();
+  if (!svc || !user.id) return;
+  const seen = new Set<string>();
+  const list = items
+    .filter((i) => (i.category === 'stay' || i.category === 'activity') && !i.placeName && i.location?.trim())
+    .map((i) => ({ name: candidateName(i.title), category: i.category, subtype: i.subtype || '', location: i.location.trim().slice(0, 120) }))
+    .filter((c): c is { name: string; category: 'stay' | 'activity'; subtype: string; location: string } => {
+      if (!c.name) return false;
+      const k = `${c.name.toLowerCase()}|${c.location.toLowerCase()}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .slice(0, 40);
+  if (list.length) await rpc(svc, 'record_place_candidates', { p_user: user.id, p_items: list });
+}

@@ -16,6 +16,7 @@ import {
   ITEM_RULES,
   ITEM_SCHEMA,
   linkPlaces,
+  recordCandidates,
   aiModel,
   runClaude,
   fallbackOptions,
@@ -250,6 +251,7 @@ export async function POST(request: Request): Promise<Response> {
         .slice(0, 3),
     };
     await linkPlaces(user, { items: result.suggestions }).catch(() => undefined);
+    await recordCandidates(user, result.suggestions).catch(() => undefined);
 
     const used = creditsFor(answer.usage, answer.model);
     const left = await rpc<number>(user, 'ai_credits_spend', { amount: used, note: `Trip assistant: ${trip.title}` });
