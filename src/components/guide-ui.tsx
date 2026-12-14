@@ -21,7 +21,7 @@ import { HeartButton } from './heart-button';
 import { LineIcon, type LineIconName } from './line-icon';
 import { AreaCommunity, CityCommunity } from './city-community';
 import { AreaEvents, GuideEvents } from './event-ui';
-import { CityCarNeed } from './rental-car-ui';
+import { CityCarLine } from './rental-car-ui';
 import { useHighsLabel, WeatherChart, WeatherSpark } from './weather-chart';
 import { SaveToTripLink } from './trip-save';
 import { AreaPhoto, areaHref, areaPageHref } from './area-ui';
@@ -334,7 +334,7 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
           </View>
         ) : null}
         {cityGuide && /getting around/i.test(s.heading) ? (
-          <CityCarNeed cityKey={city.key} cityName={city.name} country={city.country} />
+          <CityCarLine cityKey={city.key} cityName={city.name} country={city.country} />
         ) : null}
         {cityGuide && s === eventsSection ? <GuideEvents cityKey={city.key} cityName={city.name} /> : null}
         {area && s === eventsSection ? <AreaEvents city={city} area={area} areas={areas} /> : null}
