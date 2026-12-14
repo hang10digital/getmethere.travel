@@ -26,6 +26,8 @@ import { getState, selectCurrentUser, type NewItem } from '@/lib/store';
 import { addItem, createTrip, PlanLimitError } from '@/lib/api';
 import { setItemCost } from '@/lib/budget';
 import type { FlightLeg } from '@/lib/types';
+import { askToJoin } from '@/lib/join-prompt';
+import { usePageMeta } from '@/lib/page-meta';
 
 type Sort = 'best' | 'cheapest' | 'fastest' | 'earliest';
 const SORTS: { value: Sort; label: string }[] = [
@@ -125,6 +127,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * "+ Add both to trip". Any single flight can also be added to a trip on its own (with no price).
  */
 export default function FlightSearchScreen() {
+  usePageMeta({ title: 'Search flights', description: 'Search every flight on a route, compare times and prices, and start a trip with the flights you pick.' });
   const params = useLocalSearchParams<{ from?: string; to?: string; depart?: string; return?: string; adults?: string; cabin?: string; out?: string; back?: string }>();
   const [from, setFrom] = useFromField(params.from);
   const [to, setTo] = useState(params.to ?? '');
@@ -880,7 +883,10 @@ function StartTripButton({ flight: f }: { flight: SearchFlight }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const start = async () => {
-    if (!selectCurrentUser(getState())) return router.push('/sign-in');
+    if (!selectCurrentUser(getState())) return askToJoin({ reason: 'plan', resume: () => void startNow() });
+    await startNow();
+  };
+  const startNow = async () => {
     setBusy(true);
     setProblem(null);
     try {

@@ -146,6 +146,8 @@ export type ItemDetails = {
   choice?: string;
   /** The option that was picked in its set. */
   picked?: boolean;
+  /** A poll's name ("Lunch in Mammoth"), set by a planner; kept the same on every option in the set. */
+  pollName?: string;
 };
 
 export type ItineraryItem = {

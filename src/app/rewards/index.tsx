@@ -12,6 +12,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { LEARN } from '@/lib/rewards-learn';
 import { KIND_TITLES, rewardsPrograms, type RewardsKind } from '@/lib/rewards';
+import { usePageMeta } from '@/lib/page-meta';
 
 const KINDS: { kind: RewardsKind; note: string }[] = [
   { kind: 'airline', note: 'How you earn, what status brings, and the good uses.' },
@@ -21,6 +22,7 @@ const KINDS: { kind: RewardsKind; note: string }[] = [
 
 /** All rewards program guides, in three quiet groups: airlines, hotels and card points. */
 export default function RewardsScreen() {
+  usePageMeta({ title: 'Points and miles guides', description: 'Guides to airline, hotel and credit card rewards programs: what points are worth, how to earn them and the best ways to spend them.' });
   return (
     <Screen>
       <View style={{ gap: Spacing.one }}>

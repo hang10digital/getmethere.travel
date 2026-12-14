@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { type GestureResponderEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import { type Place } from '@/lib/discover';
 import { selectCurrentUser, useStore, type NewItem } from '@/lib/store';
 
 import type { TripSaveable } from '@/lib/trip-resources';
+import { askToJoin } from '@/lib/join-prompt';
 
 import { HoverHint } from './hover-hint';
 import { LineIcon } from './line-icon';
@@ -60,14 +61,12 @@ export function SaveToTrip({
   look?: 'link' | 'button' | 'outline';
 }) {
   const list: NewItem[] = given ?? (places ?? (place ? [{ ...place, tip }] : [])).map(asItem);
-  const user = useStore(selectCurrentUser);
   const [saved, setSaved] = useState<{ id: string; title: string } | null>(null);
   const first = list[0];
   // The city, for suggested trips: a place's town, or the airport for a lounge.
   const where = first?.details.location ?? first?.details.to;
 
   const open = () => {
-    if (!user) return router.push('/sign-in');
     if (!list.length) return;
     openTripPicker({
       name: list.length === 1 ? list[0].title : `${list.length} places`,
@@ -174,7 +173,7 @@ export function AddToTripButton({
     // Inside a card link on the web: open the picker, don't follow the link.
     e?.preventDefault?.();
     e?.stopPropagation?.();
-    if (!user) return router.push('/sign-in');
+    if (!user && thing) return askToJoin({ reason: 'add', name: thing.name, persist: { kind: 'pick', thing } });
     if (thing) return pickTripFor(thing);
     if (!list.length) return;
     openTripPicker({

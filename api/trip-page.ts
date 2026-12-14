@@ -36,7 +36,8 @@ async function publicTrip(id: string): Promise<TripRow | null> {
   try {
     const res = await fetch(
       `${c.url}/rest/v1/trips?id=eq.${id}&visibility=neq.private&select=id,title,cover_url,start_date,end_date,visibility,destination&limit=1`,
-      { headers: { apikey: c.key, Authorization: `Bearer ${c.key}` } },
+      // x-trip-links: this request names the trip, so a "Link only" trip is readable (scraper-lockdown.sql).
+      { headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'x-trip-links': id.toLowerCase() } },
     );
     if (!res.ok) return null;
     const rows = (await res.json()) as TripRow[];
@@ -93,7 +94,7 @@ export async function GET(request: Request): Promise<Response> {
     head = `<meta name="robots" content="noindex">`;
   }
 
-  const out = head ? (t ? html.replace(/<title>[\s\S]*?<\/title>/i, '') : html).replace(/<\/head>/i, `    ${head}\n  </head>`) : html;
+  const out = head ? (t ? html.replace(/<title>[\s\S]*?<\/title>/i, '').replace(/\s*<meta [^>]*data-default[^>]*>/gi, '') : html).replace(/<\/head>/i, `    ${head}\n  </head>`) : html;
   return new Response(out, {
     headers: {
       'content-type': 'text/html; charset=utf-8',

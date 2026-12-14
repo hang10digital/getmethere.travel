@@ -141,6 +141,17 @@ export const STAND_IN: Record<string, string[]> = {
   // Mountains in winter: a ski lesson or first chair shows skiing, not the resort village.
   snow: ['skiing powder snow', 'ski slope chairlift', 'snowboarding mountain'],
   gondola: ['gondola cable car mountain', 'aerial tramway snow'],
+  // Plans no kind rule fits ("Other", "Paddle Lake Mary"): picked by a word in the name (ACTIVITY_WORDS).
+  lake: ['mountain lake', 'alpine lake shore', 'lake dock'],
+  canoe: ['canoe on lake', 'kayak on calm lake'],
+  spa: ['spa massage', 'hot springs pool', 'spa relaxation'],
+  golf: ['golf course', 'golfer on green'],
+  yoga: ['yoga outdoors', 'yoga class'],
+  horses: ['horseback riding trail', 'horse riding'],
+  fishing: ['fly fishing river', 'fishing boat'],
+  waterfall: ['waterfall forest', 'waterfall hike'],
+  bikes: ['mountain biking trail', 'cycling path'],
+  climbing: ['rock climbing', 'climbing wall'],
 };
 
 /** The library photos for a kind (all its searches together), or none while loading or when `skip`. */
@@ -190,6 +201,23 @@ const DISHES: [RegExp, string][] = [
 ];
 const dishFor = (title: string) => DISHES.find(([re]) => re.test(title))?.[1];
 
+/** For plans no kind rule fits: a word in the name picks the photos ("Paddle Lake Mary" → a canoe on a lake). */
+const ACTIVITY_WORDS: [RegExp, string][] = [
+  [/\b(paddl\w*|canoe\w*|kayak\w*|row(ing)? boat)\b/i, 'canoe'],
+  [/\b(spa|massage|hot springs?|onsen|sauna|bath(s|house)?)\b/i, 'spa'],
+  [/\b(golf\w*)\b/i, 'golf'],
+  [/\b(yoga|pilates|meditation)\b/i, 'yoga'],
+  [/\b(horse\w*|riding|ranch)\b/i, 'horses'],
+  [/\b(fish(ing)?|angling)\b/i, 'fishing'],
+  [/\b(falls|waterfalls?)\b/i, 'waterfall'],
+  [/\b(bik(e|es|ing)|cycl\w*|mtb)\b/i, 'bikes'],
+  [/\b(climb\w*|boulder\w*|via ferrata)\b/i, 'climbing'],
+  [/\b(hik\w*|trail|trek\w*|walk)\b/i, 'hikes'],
+  [/\b(lakes?|loch|lagoon|reservoir)\b/i, 'lake'],
+  [/\b(beach|surf\w*|swim\w*)\b/i, 'beaches'],
+];
+const activityFor = (title: string) => ACTIVITY_WORDS.find(([re]) => re.test(title))?.[1];
+
 /**
  * Which part of the stand-in library a place draws from: stays by type, a lounge as a lounge, and sights
  * and places to eat by their kind from the name ("San Diego Zoo" → zoos, "Hodad's" → casual eats).
@@ -207,5 +235,10 @@ export function standInFor(category: string | undefined, subtype: string | undef
   const dish = k.group === 'eat' ? dishFor(title ?? '') : undefined;
   if (dish) return dish;
   const kind = k.value;
+  // Nothing in the name fit a kind (the catch-all tours): try plain activity words before a tour group.
+  if (kind === 'tours' && subtype !== 'tour') {
+    const word = activityFor(title ?? '');
+    if (word) return word;
+  }
   return STAND_IN[kind] ? kind : subtype === 'food' ? 'restaurants' : subtype === 'nightlife' ? 'bars' : 'tours';
 }

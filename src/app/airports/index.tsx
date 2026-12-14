@@ -8,11 +8,13 @@ import { Grid, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { airlineLabel, airportInfo, guideCodes, type AirportInfo } from '@/lib/airport-guide';
 import { norm } from '@/lib/geo';
+import { usePageMeta } from '@/lib/page-meta';
 
 const CONTINENTS = ['North America', 'Europe', 'Asia', 'Oceania', 'South America', 'Africa'] as const;
 
 /** All airports: the guide's busiest ~110, searchable by code, city, name, country or airline. */
 export default function AirportsScreen() {
+  usePageMeta({ title: 'Airport guides', description: 'Airport guides: terminals, airlines, lounges, getting into town, parking and hotels at the world\'s busiest airports.' });
   const [query, setQuery] = useState('');
   const [continent, setContinent] = useState<string | null>(null);
   const all = useMemo(() => guideCodes().map((c) => airportInfo(c)).filter((a): a is AirportInfo => !!a), []);

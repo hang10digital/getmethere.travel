@@ -20,6 +20,7 @@ import { learnById } from '@/lib/rewards-learn';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, currenciesOf, statusIn, type Wallet } from '@/lib/wallet';
 import { tierMetal } from '@/lib/wallet-art';
+import { usePageMeta } from '@/lib/page-meta';
 
 /**
  * A rewards program's guide, kept light like the airline and hotel brand pages: what it is, how you
@@ -43,6 +44,7 @@ export default function RewardsProgramScreen() {
 }
 
 function ProgramPage({ r }: { r: RewardsProgram }) {
+  usePageMeta({ title: `${r.name} guide`, description: `${r.name}: what the points are worth, how to earn them, status tiers and the best ways to spend them.` });
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const wallet = useStore(selectMyWallet);

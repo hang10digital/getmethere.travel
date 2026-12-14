@@ -36,9 +36,11 @@ import type { User } from '@/lib/types';
 import { HScroll } from '@/components/hscroll';
 import { SelectField } from '@/components/select-field';
 import { countryByCode, flag } from '@/lib/countries';
+import { usePageMeta } from '@/lib/page-meta';
 
 /** /pro: the For travel planners sales page, or on the Professional plan your planner profile and directory listing. */
 export default function ProScreen() {
+  usePageMeta({ title: 'For travel planners', description: 'Tools for professional travel planners: client links and feedback, your branding, templates and a listing in the planner directory.' });
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   if (!authReady) return null;

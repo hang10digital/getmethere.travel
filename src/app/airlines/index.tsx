@@ -10,6 +10,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { airlineGuideCodes, airlineInfo } from '@/lib/airline-guide';
 import { norm } from '@/lib/geo';
 import { ALLIANCE_NAMES, type Alliance } from '@/lib/wallet';
+import { usePageMeta } from '@/lib/page-meta';
 
 const GROUPS: { value: Alliance | 'none'; label: string }[] = [
   { value: 'star', label: ALLIANCE_NAMES.star },
@@ -20,6 +21,7 @@ const GROUPS: { value: Alliance | 'none'; label: string }[] = [
 
 /** All airlines in the guide, searchable by name, code, country or hub. */
 export default function AirlinesScreen() {
+  usePageMeta({ title: 'Airline guides', description: 'Airline guides: hubs, cabins, bags, lounges, loyalty programs and how to fly them on points.' });
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<Alliance | 'none' | null>(null);
   const all = useMemo(() => airlineGuideCodes().map((c) => airlineInfo(c)!), []);
