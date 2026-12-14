@@ -9,13 +9,12 @@ import { itemFacts, itemWhen, type SpanMarker } from '@/lib/essentials';
 import { journey, routeLabel } from '@/lib/flight-times';
 import { subtypeOf } from '@/lib/item-types';
 import { useItemPhoto, useTripPhotoChoice } from '@/lib/place-photos';
-import { useStandInPool, type StockPhoto } from '@/lib/stock-photos';
+import { standInFor, useStandInPool, type StockPhoto } from '@/lib/stock-photos';
 import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
-import { ItemIcon, itemEmoji, otherTravelLabel } from './item-icon';
+import { ItemIcon, itemEmoji, planLabel } from './item-icon';
 import { MoveToItinerary } from './move-to-itinerary';
-import { standInFor } from './place-card';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -235,7 +234,6 @@ export function PhotoTile({ item, onPress, onSchedule }: { item: ItineraryItem; 
 /** A stay or activity without a photo: icon, time, name and essentials on one quiet card. */
 export function PlainTile({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
   const theme = useTheme();
-  const sub = subtypeOf(item.category, item.subtype);
   const time = itemWhen(item);
   const facts = itemFacts(item, { booked: false });
   return (
@@ -245,7 +243,7 @@ export function PlainTile({ item, onPress, onSchedule }: { item: ItineraryItem; 
         <View style={styles.flightHead}>
           <ItemIcon item={item} size={14} />
           <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
-            {[time, sub.label].filter(Boolean).join(' · ')}
+            {[time, planLabel(item)].filter(Boolean).join(' · ')}
           </ThemedText>
         </View>
         <ThemedText type="smallBold" style={{ fontSize: 16, lineHeight: 21 }} numberOfLines={2}>
@@ -289,7 +287,6 @@ function PhotoTileView({
   onPress: () => void;
   onSchedule?: () => void;
 }) {
-  const sub = subtypeOf(item.category, item.subtype);
   const time = itemWhen(item);
   const facts = itemFacts(item, { booked: false });
   return (
@@ -298,7 +295,7 @@ function PhotoTileView({
       <LinearGradient colors={coverGradient(item.id)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill}>
         {!photo && !loading && (
           <View style={styles.tileIconWrap}>
-            <ThemedText style={styles.tileIcon}>{sub.icon}</ThemedText>
+            <ThemedText style={styles.tileIcon}>{itemEmoji(item)}</ThemedText>
           </View>
         )}
       </LinearGradient>
@@ -342,7 +339,7 @@ function PhotoTileView({
         <View style={styles.tileMeta}>
           <ThemedText style={styles.tileEmoji}>{itemEmoji(item)}</ThemedText>
           <ThemedText style={[styles.tileTime, { flex: 1 }]} numberOfLines={1}>
-            {[time, sub.label, ...facts].filter(Boolean).join('  ·  ')}
+            {[time, planLabel(item), ...facts].filter(Boolean).join('  ·  ')}
           </ThemedText>
         </View>
         <WhoFaces item={item} light />
@@ -360,7 +357,6 @@ function PhotoTileView({
 /** Travel between places as a slim connector, so the photos stay the focus. */
 export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
   const theme = useTheme();
-  const sub = subtypeOf(item.category, item.subtype);
   const d = item.details;
   const j = item.subtype === 'flight' ? journey(item) : null;
   if (j) {
@@ -393,7 +389,7 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
         <View style={styles.flightHead}>
           <ItemIcon item={item} size={14} />
           <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel}>
-            {otherTravelLabel(item) ?? sub.label}
+            {planLabel(item)}
           </ThemedText>
         </View>
         <ThemedText type="smallBold">
@@ -414,7 +410,6 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
  */
 export function PlanRow({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
   const theme = useTheme();
-  const sub = subtypeOf(item.category, item.subtype);
   const choice = useTripPhotoChoice(item);
   const photo = useItemPhoto(item);
   const thumb = choice === undefined ? photo?.url : typeof choice === 'string' && choice !== 'loading' ? choice : null;
@@ -422,12 +417,12 @@ export function PlanRow({ item, onPress, onSchedule }: { item: ItineraryItem; on
   const facts = itemFacts(item, { booked: false });
   return (
     <View style={[styles.strip, styles.planRow, { borderColor: theme.backgroundSelected }]}>
-      <Pressable onPress={onPress} style={styles.planMain} accessibilityRole="button" accessibilityLabel={`${sub.label}: ${item.title}`}>
+      <Pressable onPress={onPress} style={styles.planMain} accessibilityRole="button" accessibilityLabel={`${planLabel(item)}: ${item.title}`}>
         <View style={{ flex: 1, gap: 2 }}>
           <View style={styles.flightHead}>
             <ItemIcon item={item} size={14} />
             <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
-              {!item.day ? `${sub.label} · Idea` : sub.label}
+              {!item.day ? `${planLabel(item)} · Idea` : planLabel(item)}
             </ThemedText>
             {item.details.confirmation ? (
               <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
@@ -538,7 +533,7 @@ export function SpanMarkerRow({ marker, onPress }: { marker: SpanMarker; onPress
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={[label, title, note].filter(Boolean).join(', ')}
-      style={({ pressed }) => [styles.band, { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement }]}>
+      style={({ pressed }) => [styles.band, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
       {marker.kind === 'night' ? <ThemedText style={styles.bandEmoji}>🌙</ThemedText> : <ItemIcon item={marker.item} size={15} />}
       <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel} numberOfLines={1}>
         {label}
@@ -566,11 +561,16 @@ export function DayHeader({
   places,
   count,
   action,
+  folded,
+  onToggle,
 }: {
   index: number;
   day: string;
   places: string[];
   count: number;
+  /** List view: the day's plans are folded away. With onToggle, tapping the header folds or opens it. */
+  folded?: boolean;
+  onToggle?: () => void;
   /** Shown at the right of the header instead of the plan count, e.g. "+ Add" in edit mode. */
   action?: React.ReactNode;
 }) {
@@ -579,10 +579,16 @@ export function DayHeader({
   const month = date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase();
   const weekday = date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
   return (
-    <View style={styles.dayHead}>
-      <View style={[styles.dateTile, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-        <ThemedText style={styles.dateMonth}>{month}</ThemedText>
-        <ThemedText style={styles.dateNum}>{date.getUTCDate()}</ThemedText>
+    // A tinted band with a dark date tile: the one solid shape on the page, so days stand apart when scanning.
+    <Pressable
+      onPress={onToggle}
+      disabled={!onToggle}
+      accessibilityRole={onToggle ? 'button' : undefined}
+      accessibilityState={onToggle ? { expanded: !folded } : undefined}
+      style={[styles.dayHead, { backgroundColor: theme.backgroundElement }]}>
+      <View style={[styles.dateTile, { backgroundColor: theme.text }]}>
+        <ThemedText style={[styles.dateMonth, { color: theme.background, opacity: 0.75 }]}>{month}</ThemedText>
+        <ThemedText style={[styles.dateNum, { color: theme.background }]}>{date.getUTCDate()}</ThemedText>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, flexWrap: 'wrap' }}>
@@ -596,6 +602,11 @@ export function DayHeader({
               {count === 1 ? '1 plan' : `${count} plans`}
             </ThemedText>
           ) : null)}
+          {onToggle ? (
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+              {folded ? '▸' : '▾'}
+            </ThemedText>
+          ) : null}
         </View>
         {places.length ? (
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
@@ -603,7 +614,7 @@ export function DayHeader({
           </ThemedText>
         ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -640,7 +651,7 @@ const styles = StyleSheet.create({
   compact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
   compactTimes: { width: 76 },
   compactTime: { fontVariant: ['tabular-nums'] },
-  band: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  band: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 12, borderWidth: 1, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   bandEmoji: { fontSize: 15, lineHeight: 20 },
   planRow: { borderStyle: 'solid', paddingVertical: Spacing.three },
   planMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
@@ -649,8 +660,8 @@ const styles = StyleSheet.create({
   tileEmoji: { fontSize: 13, lineHeight: 18 },
   stockTag: { alignSelf: 'flex-start', maxWidth: '60%', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   stockText: { color: '#ffffff', fontSize: 10, lineHeight: 14, opacity: 0.9 },
-  dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.two },
-  dateTile: { width: 48, borderRadius: 12, overflow: 'hidden', alignItems: 'center', borderWidth: 1 },
+  dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 16, padding: Spacing.two, paddingRight: Spacing.three },
+  dateTile: { width: 48, borderRadius: 12, overflow: 'hidden', alignItems: 'center' },
   dateMonth: { width: '100%', textAlign: 'center', color: '#8A8F98', fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8, paddingTop: 3 },
   dateNum: { fontSize: 20, lineHeight: 26, fontWeight: '800', paddingBottom: 2 },
   dayTitle: { fontSize: 17, lineHeight: 22, fontWeight: '800' },
