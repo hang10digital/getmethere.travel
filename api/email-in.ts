@@ -15,6 +15,8 @@
  *
  * Env: RESEND_API_KEY, RESEND_WEBHOOK_SECRET, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY,
  * optional EMAIL_IN_DOMAIN (default in.getmethere.travel) and EMAIL_REPLY_FROM (sends a short "Got it" reply).
+ * TESTING ONLY: EMAIL_IN_TEST_AS=<an account's sign-in email> reads every email as if that account sent it
+ * (skips the sender and DMARC checks). Remove it before launch.
  * SQL: email-import.sql.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -218,7 +220,9 @@ async function handle(emailId: string, to: string[]): Promise<void> {
   if (!tokens.length) return;
 
   const email = await resend<Received>(`/emails/receiving/${encodeURIComponent(emailId)}`);
-  const from = bareAddress(email.from);
+  // Testing switch: treat every email as sent by this account. Never leave it on in production.
+  const testAs = (process.env.EMAIL_IN_TEST_AS ?? '').trim().toLowerCase();
+  const from = testAs || bareAddress(email.from);
   const subject = (email.subject ?? '').slice(0, 300);
 
   // Only from an account's verified email, and only if the sender's domain authenticated the message.
@@ -227,7 +231,7 @@ async function handle(emailId: string, to: string[]): Promise<void> {
   if (tripToken && !tripId) return; // An old or made-up address: drop it.
   const allowed =
     !!sender &&
-    senderAuthenticated(email) &&
+    (!!testAs || senderAuthenticated(email)) &&
     (!tripId || (await rpc<boolean>(db, 'email_import_can_edit', { p_trip: tripId, p_user: sender.user_id })) === true);
   if (!allowed) {
     // Planners see that something was turned away (so they know to forward from their account email).
