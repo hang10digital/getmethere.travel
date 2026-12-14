@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, coverGradient, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -639,11 +639,15 @@ export function ItemSheet({
   /** Floats above the sheet, e.g. an Undo toast (the page's own would sit under the pop-up). */
   overlay?: React.ReactNode;
 }) {
+  // Phones: a full-width sheet from the bottom with little padding, so the plan gets the whole width.
+  const phone = useWindowDimensions().width < 560;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <View style={styles.sheetWrap} pointerEvents="box-none">
-        <ScrollView style={[styles.sheet, panel && { ...panel, borderRadius: 18 }]} contentContainerStyle={{ padding: Spacing.three }}>
+      <View style={[styles.sheetWrap, phone && styles.sheetWrapPhone]} pointerEvents="box-none">
+        <ScrollView
+          style={[styles.sheet, panel && { ...panel, borderRadius: 18 }, phone && styles.sheetPhone, phone && panel && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }]}
+          contentContainerStyle={{ padding: phone ? Spacing.two : Spacing.three, paddingBottom: phone ? Spacing.four : Spacing.three }}>
           {children}
         </ScrollView>
       </View>
@@ -699,4 +703,6 @@ const styles = StyleSheet.create({
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheetWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
   sheet: { width: '100%', maxWidth: MaxContentWidth - 160, maxHeight: '90%', flexGrow: 0 },
+  sheetWrapPhone: { justifyContent: 'flex-end', padding: 0 },
+  sheetPhone: { maxHeight: '92%' },
 });

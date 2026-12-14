@@ -14,6 +14,9 @@ import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Avatar } from './avatar';
 
+/** Phone-width: plan details stack each label above its value. */
+export const useNarrow = () => useWindowDimensions().width < 560;
+
 /** A new price for a plan, or null to take it off. */
 export type PriceDraft = { amount: number; currency: string; perPerson: boolean } | null;
 
@@ -111,6 +114,7 @@ export function EditableRow({
 }) {
   const theme = useTheme();
   const [hover, setHover] = useState(false);
+  const narrow = useNarrow();
   if (open) {
     return (
       <View style={[styles.editing, { borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}>
@@ -131,12 +135,26 @@ export function EditableRow({
       // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
       title={value ? `Change ${label.toLowerCase()}` : undefined}
       style={({ pressed }) => [styles.row, (hover || pressed) && { backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
-        {label}
-      </ThemedText>
-      <ThemedText type="small" themeColor={value ? undefined : 'textSecondary'} style={styles.value}>
-        {value || placeholder}
-      </ThemedText>
+      {narrow ? (
+        // Phones: the label sits small above its value, so the value gets the full width.
+        <View style={styles.value}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.stackLabel}>
+            {label}
+          </ThemedText>
+          <ThemedText type="small" themeColor={value ? undefined : 'textSecondary'}>
+            {value || placeholder}
+          </ThemedText>
+        </View>
+      ) : (
+        <>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+            {label}
+          </ThemedText>
+          <ThemedText type="small" themeColor={value ? undefined : 'textSecondary'} style={styles.value}>
+            {value || placeholder}
+          </ThemedText>
+        </>
+      )}
       <View style={{ opacity: hover || Platform.OS !== 'web' ? 1 : 0.45 }}>
         <LineIcon name={value ? 'pencil' : 'plus'} color={theme.textSecondary} size={13} />
       </View>
@@ -386,7 +404,7 @@ export function WhoRow({ item, people, save }: { item: ItineraryItem; people: Us
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   // Phones have no room beside the +, so the list drops below it there.
-  const narrow = useWindowDimensions().width < 560;
+  const narrow = useNarrow();
   const who = item.details.who ?? [];
   // Big trips: the list scrolls after about 7 people, and a search box shows from 9.
   const searchable = people.length > 8;
@@ -414,8 +432,8 @@ export function WhoRow({ item, people, save }: { item: ItineraryItem; people: Us
     </Pressable>
   );
   return (
-    <View style={[styles.row, styles.whoRow, open && { zIndex: 10 }]}>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+    <View style={[styles.row, styles.whoRow, narrow && styles.stacked, open && { zIndex: 10 }]}>
+      <ThemedText type="small" themeColor="textSecondary" style={narrow ? styles.stackLabel : styles.label}>
         Who&apos;s going
       </ThemedText>
       <View style={styles.whoValue}>
@@ -491,6 +509,8 @@ export const TITLE_LIMIT = LIMITS.itemTitle;
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 8, paddingVertical: 3, paddingHorizontal: 6, marginHorizontal: -6 },
   label: { width: 112 },
+  stackLabel: { fontSize: 12, lineHeight: 16 },
+  stacked: { flexDirection: 'column', alignItems: 'stretch', gap: 2 },
   value: { flex: 1 },
   editing: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.two, marginHorizontal: -6 },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'flex-end' },
@@ -507,7 +527,7 @@ const styles = StyleSheet.create({
   plus: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   catcher: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 },
   menu: { position: 'absolute', top: 10, left: 30, transform: [{ translateY: '-50%' }], minWidth: 200, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 2, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' },
-  menuBelow: { top: 26, left: -120, transform: [] },
+  menuBelow: { top: 26, left: -4, transform: [] },
   menuList: { maxHeight: 7 * 34 },
   menuSearch: { borderWidth: 1, borderRadius: 8, marginHorizontal: Spacing.two, marginTop: Spacing.one, marginBottom: Spacing.one, paddingHorizontal: Spacing.two, paddingVertical: 6, fontSize: 14 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: 7 },

@@ -26,7 +26,7 @@ import { ItemIcon, planLabel } from './item-icon';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage, itemPlaceHref } from './place-card';
-import { CONFIRMATION_LIMIT, EditableRow, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
+import { useNarrow, CONFIRMATION_LIMIT, EditableRow, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
 
 import { Avatar } from './avatar';
 import { WhoFaces } from './who-faces';
@@ -158,6 +158,7 @@ export function ItemRow({
   // The pencil shows every detail that can be filled in (empty ones too) right here; filled ones are
   // always tap-to-change.
   const [showAll, setShowAll] = useState(false);
+  const narrow = useNarrow();
   const canWhen = !!edit?.when && !!item.day && !j;
   const editable = (key?: RowKey) =>
     !!edit && !!key && (key === 'confirmation' || (key === 'price' && !!edit.savePrice) || ((key === 'start' || key === 'end') && canWhen));
@@ -343,8 +344,8 @@ export function ItemRow({
                 {editorFor(key!, label)}
               </EditableRow>
             ) : (
-              <View key={label} style={styles.detailRow}>
-                <ThemedText type="small" themeColor="textSecondary" style={styles.detailLabel}>
+              <View key={label} style={[styles.detailRow, narrow && { flexDirection: 'column', gap: 0 }]}>
+                <ThemedText type="small" themeColor="textSecondary" style={narrow ? { fontSize: 12, lineHeight: 16 } : styles.detailLabel}>
                   {label}
                 </ThemedText>
                 <ThemedText type="small" style={styles.detailValue} selectable>
