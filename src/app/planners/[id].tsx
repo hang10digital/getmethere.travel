@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 
+import { HeroTop, heroUp } from "@/components/hero-top";
 import {
   PlannerCover,
   PlannerFace,
@@ -19,6 +20,7 @@ import {
 } from "@/components/planner-ui";
 import { ThemedText } from "@/components/themed-text";
 import { TripCover } from "@/components/trip-cover";
+import { WorldMap } from "@/components/world-map";
 import {
   Button,
   Card,
@@ -32,14 +34,18 @@ import {
 import { Accent, AccentTint, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { useLoad } from "@/hooks/use-load";
+import { countryByName, flag } from "@/lib/countries";
 import { formatRange } from "@/lib/dates";
 import { usePageTitle } from "@/lib/nav-trail";
 import {
   askPlanner,
   type InquiryInput,
   loadPlannerPage,
+  formatPhone,
   type PlannerPage,
+  phoneHref,
   PRICE_LEVELS,
+  type SampleTrip,
   websiteHref,
   websiteLabel,
 } from "@/lib/pro";
@@ -83,34 +89,52 @@ function PlannerView({ page }: { page: PlannerPage }) {
   const price = priceLabel(page.priceLevel);
   const [asking, setAsking] = useState(false);
 
+  const countries = page.countries
+    .map((n) => countryByName(n))
+    .filter((c): c is NonNullable<typeof c> => !!c);
+  const plural = (n: number, one: string, many: string) =>
+    `${n === 1 ? one : many}`;
+  // Only numbers worth showing: zeros and thin counts stay hidden, and we keep the strip to six.
   const stats = [
     page.yearsPlanning
       ? {
           n: `${page.yearsPlanning}`,
-          label: page.yearsPlanning === 1 ? "year planning" : "years planning",
+          label: plural(page.yearsPlanning, "year planning", "years planning"),
         }
+      : null,
+    page.stats.trips >= 5
+      ? { n: `${page.stats.trips}`, label: "trips planned" }
       : null,
     page.stats.clientTrips >= 3
       ? { n: `${page.stats.clientTrips}`, label: "client trips" }
       : null,
-    page.destinations.length
+    countries.length >= 2
+      ? { n: `${countries.length}`, label: "countries" }
+      : null,
+    page.stats.cities >= 3
+      ? { n: `${page.stats.cities}`, label: "cities" }
+      : null,
+    countries.length < 2 && page.destinations.length >= 3
+      ? { n: `${page.destinations.length}`, label: "destinations" }
+      : null,
+    page.stats.reviews >= 1
       ? {
-          n: `${page.destinations.length}`,
-          label:
-            page.destinations.length === 1 ? "destination" : "destinations",
+          n: `${page.stats.reviews}`,
+          label: plural(page.stats.reviews, "client review", "client reviews"),
         }
       : null,
-    page.stats.loves >= 5
-      ? { n: `${page.stats.loves}`, label: "plans clients 👍" }
+    page.stats.replyHours != null
+      ? { n: replyLabel(page.stats.replyHours), label: "typical reply" }
       : null,
-    page.languages.length
-      ? {
-          n: `${page.languages.length}`,
-          label: page.languages.length === 1 ? "language" : "languages",
-        }
+    page.languages.length >= 2
+      ? { n: `${page.languages.length}`, label: "languages" }
       : null,
     price ? { n: price.label, label: price.hint } : null,
-  ].filter((x): x is { n: string; label: string } => !!x);
+  ]
+    .filter((x): x is { n: string; label: string } => !!x)
+    .slice(0, 6);
+  const [featured, ...moreTrips] = page.samples;
+  const phoneLabel = formatPhone(page.phone);
 
   const socials = [
     page.instagram
@@ -149,23 +173,15 @@ function PlannerView({ page }: { page: PlannerPage }) {
 
   return (
     <Screen>
-      <Pressable
-        onPress={() => router.push("/planners")}
-        hitSlop={8}
-        style={{ alignSelf: "flex-start" }}
-      >
-        <ThemedText type="small" style={{ color: Accent }}>
-          ← All travel planners
-        </ThemedText>
-      </Pressable>
-
-      <View>
+      <View style={heroUp}>
         <PlannerCover planner={page} height={phone ? 200 : 340}>
-          {page.logoUrl ? (
-            <View style={styles.heroLogo}>
+          <HeroTop
+            links={[{ label: "← All travel planners", href: "/planners" }]}
+          >
+            {page.logoUrl ? (
               <PlannerLogo planner={page} size={phone ? 40 : 56} />
-            </View>
-          ) : null}
+            ) : null}
+          </HeroTop>
         </PlannerCover>
         <View style={[styles.idRow, phone && styles.idRowPhone]}>
           <View style={{ marginTop: phone ? -56 : -72 }}>
@@ -189,6 +205,15 @@ function PlannerView({ page }: { page: PlannerPage }) {
             {page.tagline ? (
               <ThemedText style={{ fontSize: 18, marginTop: 4 }}>
                 {page.tagline}
+              </ThemedText>
+            ) : null}
+            {page.credentials ? (
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                style={{ marginTop: 4 }}
+              >
+                ✓ {page.credentials}
               </ThemedText>
             ) : null}
           </View>
@@ -225,54 +250,76 @@ function PlannerView({ page }: { page: PlannerPage }) {
             </View>
           ) : null}
 
-          {page.samples.length ? (
+          {featured ? (
             <View style={{ gap: Spacing.three }}>
               <ThemedText type="subtitle" style={styles.h2}>
                 Trips by {first}
               </ThemedText>
-              <Grid minWidth={240} max={3}>
-                {page.samples.map((t) => (
-                  <Pressable
-                    key={t.id}
-                    onPress={() => router.push(`/trips/${t.id}`)}
-                    accessibilityRole="link"
-                  >
-                    <TripCover
-                      trip={{
-                        id: t.id,
-                        coverUrl: t.coverUrl,
-                        coverEmoji: t.coverEmoji,
-                      }}
-                      height={220}
-                    >
-                      <View style={styles.tripText}>
-                        {t.template ? (
-                          <View style={styles.tripBadge}>
-                            <ThemedText
-                              type="small"
-                              style={{
-                                color: "#0b3d36",
-                                fontWeight: "700",
-                                fontSize: 11,
-                              }}
-                            >
-                              SAMPLE ITINERARY
-                            </ThemedText>
-                          </View>
-                        ) : null}
-                        <ThemedText style={styles.tripTitle} numberOfLines={2}>
-                          {t.title}
-                        </ThemedText>
-                        {t.startDate && t.endDate ? (
-                          <ThemedText style={styles.tripDates}>
-                            {formatRange(t.startDate, t.endDate)}
-                          </ThemedText>
-                        ) : null}
-                      </View>
-                    </TripCover>
-                  </Pressable>
+              <TripCard trip={featured} height={phone ? 260 : 360} featured />
+              {moreTrips.length ? (
+                <Grid minWidth={240} max={3}>
+                  {moreTrips.map((t) => (
+                    <TripCard key={t.id} trip={t} height={220} />
+                  ))}
+                </Grid>
+              ) : null}
+            </View>
+          ) : null}
+
+          <View style={{ gap: Spacing.three }}>
+            <ThemedText type="subtitle" style={styles.h2}>
+              How it works
+            </ThemedText>
+            <Grid minWidth={200} max={3}>
+              {[
+                {
+                  icon: "💬",
+                  title: "Tell " + first + " about your trip",
+                  body: "Where, when, who's coming and what you love. No account needed.",
+                },
+                {
+                  icon: "👍",
+                  title: "Get a plan to react to",
+                  body: "A private link to your trip. Give each plan a 👍 or 👎 and leave comments.",
+                },
+                {
+                  icon: "🧳",
+                  title: "Travel with it all in one place",
+                  body: "Day by day plans, bookings and tickets, on your phone or printed.",
+                },
+              ].map((step, i) => (
+                <View
+                  key={step.title}
+                  style={[
+                    styles.step,
+                    { backgroundColor: theme.backgroundElement },
+                  ]}
+                >
+                  <ThemedText style={{ fontSize: 28 }}>{step.icon}</ThemedText>
+                  <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                    {i + 1}. {step.title}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {step.body}
+                  </ThemedText>
+                </View>
+              ))}
+            </Grid>
+          </View>
+
+          {countries.length >= 2 ? (
+            <View style={{ gap: Spacing.three }}>
+              <ThemedText type="subtitle" style={styles.h2}>
+                Where {first} plans trips
+              </ThemedText>
+              <WorldMap visited={countries.map((c) => c.code)} />
+              <View style={styles.flags}>
+                {countries.map((c) => (
+                  <ThemedText key={c.code} type="small">
+                    {flag(c.code)} {c.name}
+                  </ThemedText>
                 ))}
-              </Grid>
+              </View>
             </View>
           ) : null}
 
@@ -329,10 +376,10 @@ function PlannerView({ page }: { page: PlannerPage }) {
             ) : null}
             <Button label="Start a request" onPress={() => setAsking(true)} />
             <View style={styles.links}>
-              {page.phone ? (
+              {phoneLabel ? (
                 <TextLink
-                  label={page.phone}
-                  url={`tel:${page.phone.replace(/[^\d+]/g, "")}`}
+                  label={phoneLabel}
+                  url={phoneHref(page.phone) ?? `tel:${page.phone}`}
                 />
               ) : null}
               {page.contactEmail ? (
@@ -371,6 +418,83 @@ function PlannerView({ page }: { page: PlannerPage }) {
         <AskSheet page={page} onClose={() => setAsking(false)} />
       ) : null}
     </Screen>
+  );
+}
+
+function replyLabel(hours: number): string {
+  if (hours < 1) return "< 1 hr";
+  if (hours < 24) return `${Math.round(hours)} hr`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "1 day" : `${days} days`;
+}
+
+function TripCard({
+  trip: t,
+  height,
+  featured,
+}: {
+  trip: SampleTrip;
+  height: number;
+  featured?: boolean;
+}) {
+  const days =
+    t.startDate && t.endDate
+      ? Math.round(
+          (Date.parse(t.endDate) - Date.parse(t.startDate)) / 86400000,
+        ) + 1
+      : 0;
+  const badge = featured
+    ? "FEATURED TRIP"
+    : t.template
+      ? "SAMPLE ITINERARY"
+      : "";
+  const meta = [
+    t.startDate && t.endDate ? formatRange(t.startDate, t.endDate) : "",
+    days > 0 ? `${days} ${days === 1 ? "day" : "days"}` : "",
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
+  return (
+    <Pressable
+      onPress={() => router.push(`/trips/${t.id}`)}
+      accessibilityRole="link"
+    >
+      <TripCover
+        trip={{ id: t.id, coverUrl: t.coverUrl, coverEmoji: t.coverEmoji }}
+        height={height}
+      >
+        <View style={[styles.tripText, featured && { padding: Spacing.four }]}>
+          {badge ? (
+            <View style={styles.tripBadge}>
+              <ThemedText
+                type="small"
+                style={{ color: "#0b3d36", fontWeight: "700", fontSize: 11 }}
+              >
+                {badge}
+              </ThemedText>
+            </View>
+          ) : null}
+          <ThemedText
+            style={[
+              styles.tripTitle,
+              featured && { fontSize: 28, lineHeight: 34 },
+            ]}
+            numberOfLines={2}
+          >
+            {t.title}
+          </ThemedText>
+          {meta ? (
+            <ThemedText style={styles.tripDates}>{meta}</ThemedText>
+          ) : null}
+          {featured && t.cities.length ? (
+            <ThemedText style={styles.tripDates} numberOfLines={2}>
+              📍 {t.cities.slice(0, 8).join(" → ")}
+              {t.cities.length > 8 ? ` +${t.cities.length - 8} more` : ""}
+            </ThemedText>
+          ) : null}
+        </View>
+      </TripCover>
+    </Pressable>
   );
 }
 
@@ -571,7 +695,6 @@ function AskSheet({
 }
 
 const styles = StyleSheet.create({
-  heroLogo: { position: "absolute", top: Spacing.three, right: Spacing.three },
   idRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -600,8 +723,20 @@ const styles = StyleSheet.create({
     gap: Spacing.five,
     alignItems: "flex-start",
   },
-  main: { flexGrow: 3, flexShrink: 1, flexBasis: 440, gap: Spacing.five, minWidth: 0 },
-  side: { flexGrow: 2, flexShrink: 1, flexBasis: 300, gap: Spacing.three, minWidth: 0 },
+  main: {
+    flexGrow: 3,
+    flexShrink: 1,
+    flexBasis: 440,
+    gap: Spacing.five,
+    minWidth: 0,
+  },
+  side: {
+    flexGrow: 2,
+    flexShrink: 1,
+    flexBasis: 300,
+    gap: Spacing.three,
+    minWidth: 0,
+  },
   h2: { fontSize: 26, lineHeight: 32 },
   tripText: {
     position: "absolute",
@@ -630,6 +765,18 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     gap: Spacing.two,
     height: "100%",
+  },
+  step: {
+    borderRadius: 18,
+    padding: Spacing.four,
+    gap: Spacing.two,
+    height: "100%",
+  },
+  flags: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: Spacing.three,
+    rowGap: Spacing.one,
   },
   fee: { borderRadius: 12, padding: Spacing.two + 2 },
   links: {
