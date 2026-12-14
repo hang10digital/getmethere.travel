@@ -4,10 +4,9 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { FollowButton } from '@/components/follow-button';
-import { HScroll } from '@/components/hscroll';
 import { HomeTripCover, IdeaIconRow, TripIconRow } from '@/components/home-cards';
 import { CityCard, PlacePhoto } from '@/components/place-card';
-import { Shelf as ArrowShelf } from '@/components/shelf';
+import { Shelf } from '@/components/shelf';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
 import { localToday } from '@/components/today-view';
@@ -137,11 +136,11 @@ export default function HomeScreen() {
   const profileGaps = !dreams.length || !home || !styles_.length;
 
   const peopleToFollow = suggestions.length > 0 && (
-    <ArrowShelf title={followed.length ? 'More travellers to follow' : 'Travellers to follow'} hint="Their trips will show up here">
+    <Shelf title={followed.length ? 'More travellers to follow' : 'Travellers to follow'} hint="Their trips will show up here">
       {suggestions.map(({ person, why }) => (
         <PersonCard key={person.id} person={person} why={why} onError={setFollowError} />
       ))}
-    </ArrowShelf>
+    </Shelf>
   );
 
   return (
@@ -174,7 +173,7 @@ export default function HomeScreen() {
       )}
 
       {ideas.length > 0 && (
-        <Shelf title="Ideas you've saved" note="Not on a day yet">
+        <Shelf title="Ideas you've saved" hint="Not on a day yet">
           {ideas.map(({ item, trip }) => (
             <Idea key={item.id} item={item} trip={trip} />
           ))}
@@ -183,11 +182,11 @@ export default function HomeScreen() {
 
       <ErrorText message={followError} />
       {followed.length > 0 && (
-        <PeopleRow title="People you follow">
+        <Shelf title="People you follow" itemWidth={96}>
           {followed.map((p) => (
             <Friend key={p.id} person={p} trips={others.filter((t) => t.ownerId === p.id).length} />
           ))}
-        </PeopleRow>
+        </Shelf>
       )}
 
       {friendsTrips.length > 0 && (
@@ -201,7 +200,7 @@ export default function HomeScreen() {
       {!followed.length && peopleToFollow}
 
       {dreamTrips.length > 0 && (
-        <Shelf title="To your dream destinations" note={dreams.join(' · ')}>
+        <Shelf title="To your dream destinations" hint={dreams.join(' · ')}>
           {dreamTrips.map(({ trip, dream }) => (
             <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={dream} />
           ))}
@@ -284,27 +283,6 @@ function PersonCard({ person, why, onError }: { person: User; why: string; onErr
       <View style={{ alignItems: 'center' }}>
         <FollowButton userId={person.id} onError={onError} variant="quiet" />
       </View>
-    </View>
-  );
-}
-
-/** A titled row of people that scrolls sideways. */
-function PeopleRow({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
-  return (
-    <View style={{ gap: Spacing.two }}>
-      <View style={{ gap: 2 }}>
-        <ThemedText type="smallBold" style={s.shelfTitle}>
-          {title}
-        </ThemedText>
-        {note ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {note}
-          </ThemedText>
-        ) : null}
-      </View>
-      <HScroll contentContainerStyle={s.shelf}>
-        {children}
-      </HScroll>
     </View>
   );
 }
@@ -393,54 +371,6 @@ function Idea({ item, trip }: { item: ItineraryItem; trip: Trip }) {
   );
 }
 
-/** A titled row of cards that scrolls sideways, with an optional quiet link on the right. */
-function Shelf({
-  title,
-  note,
-  more,
-  children,
-}: {
-  title: string;
-  note?: string;
-  more?: { href: '/trips' | '/cities' | '/'; label: string };
-  children: React.ReactNode[];
-}) {
-  // Three cards across on desktop, two on tablets, and on phones one with the next peeking in.
-  const [width, setWidth] = useState(0);
-  const gap = Spacing.three;
-  const cardWidth = width >= 760 ? (width - gap * 2) / 3 : width >= 520 ? (width - gap) / 2 : width * 0.82;
-  return (
-    <View style={{ gap: Spacing.two }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <View style={s.shelfHead}>
-        <View style={{ flexShrink: 1, gap: 2 }}>
-          <ThemedText type="smallBold" style={s.shelfTitle}>
-            {title}
-          </ThemedText>
-          {note ? (
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              {note}
-            </ThemedText>
-          ) : null}
-        </View>
-        {more ? (
-          <Link href={more.href}>
-            <ThemedText type="small" themeColor="textSecondary">
-              {more.label} →
-            </ThemedText>
-          </Link>
-        ) : null}
-      </View>
-      <HScroll contentContainerStyle={s.shelf}>
-        {width > 0 && children.map((child, i) => (
-          <View key={i} style={{ width: cardWidth }}>
-            {child}
-          </View>
-        ))}
-      </HScroll>
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
   empty: { borderColor: Accent, borderWidth: 1, borderStyle: 'dashed', borderRadius: 20, padding: Spacing.five, gap: Spacing.one, alignItems: 'center' },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
@@ -450,9 +380,6 @@ const s = StyleSheet.create({
   smallText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three },
   smallTitle: { color: '#ffffff', fontSize: 17, lineHeight: 22, fontWeight: '700' },
   countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  shelfHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: Spacing.three },
-  shelfTitle: { fontSize: 18 },
-  shelf: { gap: Spacing.three },
   friend: { width: 96, alignItems: 'center', gap: 2 },
   person: { width: '100%', borderRadius: 18, paddingHorizontal: Spacing.three, paddingVertical: Spacing.four, gap: Spacing.three, alignItems: 'center' },
 });
