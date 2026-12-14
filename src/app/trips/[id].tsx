@@ -1,7 +1,7 @@
 import { usePageTitle } from '@/lib/nav-trail';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
@@ -61,6 +61,8 @@ import { groupSummary, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib/group';
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
 import { TripAssistant } from '@/components/trip-assistant';
+import { CheckAction, TripCheckCard, useIgnoredIssues, useTripCheck } from '@/components/trip-check';
+import { hotelSearchUrl } from '@/lib/affiliate';
 import { EmailImports, EmailInboxCard } from '@/components/email-import';
 import { useEmailImports } from '@/lib/email-import';
 import { CoverPicker } from '@/components/cover-picker';
@@ -90,6 +92,10 @@ export default function TripScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   // An item opened from a stay's night or check-out line, in any view.
   const [sheetId, setSheetId] = useState<string | null>(null);
+  // Trip check: issues they said are fine, and a question to hand the assistant ("Fix with assistant").
+  const [ignoredIssues, ignoreIssue] = useIgnoredIssues(id);
+  const [assistantAsk, setAssistantAsk] = useState<string | null>(null);
+  const tripIssues = useTripCheck(items);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [online, setOnline] = useState<string[]>([]);
@@ -672,6 +678,32 @@ export default function TripScreen() {
           }
         />
       ) : null}
+      {tab === 'itinerary' && editable && user && !trip.archived && (trip.endDate ?? '9999') >= today ? (
+        <TripCheckCard
+          allClear={false}
+          issues={tripIssues.filter((i) => !ignoredIssues.has(i.id))}
+          onDismiss={(i) => ignoreIssue(i.id)}
+          actions={(i) => (
+            <>
+              {i.kind === 'stay' ? (
+                <CheckAction label="Find a stay" onPress={() => void Linking.openURL(hotelSearchUrl(undefined, i.place, i.day, i.endDay))} />
+              ) : null}
+              {i.kind === 'stay' || i.kind === 'gap' ? (
+                <CheckAction label={i.kind === 'stay' ? '+ Add a stay' : '+ Add a journey'} onPress={() => openAdd(i.day)} />
+              ) : (
+                <CheckAction label="Open plan" onPress={() => setSheetId(i.itemIds[i.itemIds.length - 1])} />
+              )}
+              <CheckAction
+                label="✨ Fix with assistant"
+                onPress={() => {
+                  setAssistantAsk(i.ask);
+                  setTab('assistant');
+                }}
+              />
+            </>
+          )}
+        />
+      ) : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={items.filter(mine)} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
       {tab === 'itinerary' && view === 'map' && <TripMap items={items.filter(mine)} onOpen={(i) => setSheetId(i.id)} />}
       {openItem ? (
@@ -843,7 +875,7 @@ export default function TripScreen() {
         <TripChat trip={trip} items={items} people={people} aboutId={chatAbout} onClearAbout={() => setChatAbout(null)} onOpenItem={(i) => setSheetId(i.id)} />
       )}
 
-      {tab === 'assistant' && editable && user && <TripAssistant trip={trip} items={items} user={user} people={people} />}
+      {tab === 'assistant' && editable && user && <TripAssistant trip={trip} items={items} user={user} people={people} ask={assistantAsk} onAsked={() => setAssistantAsk(null)} />}
 
       {tab === 'files' && editable && <TripFiles trip={trip} items={items} days={days} attachments={attachments} onOpen={(i) => setSheetId(i.id)} />}
 

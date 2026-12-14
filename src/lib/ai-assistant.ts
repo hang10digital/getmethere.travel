@@ -30,6 +30,12 @@ export type PlanChange = {
   fromTime: string | null;
   day: string | null;
   time: string | null;
+  /**
+   * A new end day (a stay's check-out, a journey's arrival, a hire car's drop-off), when the change sets one:
+   * "extend the Kyoto hotel to Jan 17". Missing on older changes and when the end day just follows a move.
+   */
+  endDay?: string | null;
+  fromEndDay?: string | null;
   reason: string;
 };
 
@@ -66,14 +72,14 @@ export type AssistantAnswer = {
 
 /** Asks the trip assistant. Takes 10-40 seconds. */
 /** regenerate: ask the last question again for a new answer (Try again). */
-export async function askAssistant(tripId: string, message: string, userId: string, regenerate = false): Promise<AssistantAnswer> {
+export async function askAssistant(tripId: string, message: string, userId: string, regenerate = false, checks: string[] = []): Promise<AssistantAnswer> {
   const session = supabase ? (await supabase.auth.getSession()).data.session : null;
   let res: Response;
   try {
     res = await fetch('/api/trip-assistant', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
-      body: JSON.stringify({ tripId, message, today: localToday(), regenerate }),
+      body: JSON.stringify({ tripId, message, today: localToday(), regenerate, checks: checks.slice(0, 12) }),
     });
   } catch {
     throw new AiPlanError('Couldn’t reach the assistant. Check your connection and try again.');
