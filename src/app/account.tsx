@@ -31,7 +31,13 @@ export default function AccountScreen() {
         own
         actions={
           <>
-            <QuietLink href="/profile/edit" label="Edit profile" />
+            <Link href="/profile/edit" asChild>
+              <Pressable hitSlop={6} style={{ borderWidth: 1, borderColor: Accent, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
+                <ThemedText type="smallBold" style={{ color: Accent }}>
+                  Edit profile
+                </ThemedText>
+              </Pressable>
+            </Link>
             <ShareProfile user={user} own />
             <QuietLink href={profilePath(user)} label="View as others see it" muted />
             <QuietLink href="/settings" label="Settings" muted />

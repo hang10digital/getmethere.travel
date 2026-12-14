@@ -20,7 +20,6 @@ const LINKS = [
   { href: '/', label: 'Discover', signedIn: false },
   { href: '/trips', label: 'My travel', signedIn: false },
   { href: '/trips/ai', label: '✨ AI Planner', signedIn: false },
-  { href: '/people', label: 'People', signedIn: true },
 ] as const;
 
 export function SiteHeader() {
@@ -36,8 +35,8 @@ export function SiteHeader() {
   // Chat messages that @mention you count too.
   useLoad(loadUnreadComments, user?.id ?? '');
   const mentions = useStore(selectAllUnreadMentions);
+  const friendRequests = friendLists(friendships, user?.id ?? null).incoming.length;
   const waiting: Record<string, number> = {
-    '/people': friendLists(friendships, user?.id ?? null).incoming.length,
     '/trips': user ? myTrips.filter((t) => memberOf(t, user.id)?.rsvp === 'invited').length + mentions : 0,
   };
 
@@ -82,7 +81,7 @@ export function SiteHeader() {
             <ThemedText style={styles.toggle}>{scheme === 'dark' ? '☀️' : '🌙'}</ThemedText>
           </Pressable>
           {user ? (
-            <AccountMenu user={user} isAdmin={!!isAdmin} supportUnread={supportReplies} />
+            <AccountMenu user={user} isAdmin={!!isAdmin} supportUnread={supportReplies} friendRequests={friendRequests} />
           ) : (
             <Link href="/sign-in" asChild>
               <Pressable style={styles.account}>
