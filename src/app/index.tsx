@@ -50,6 +50,7 @@ import {
   type State,
 } from '@/lib/store';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
+import { usePageMeta } from '@/lib/page-meta';
 
 const selectAllItems = (s: State) => s.items;
 const selectAllUsers = (s: State) => s.users;
@@ -62,6 +63,7 @@ const SHELF_MAX = 8;
  * and the ideas they've saved. Signed-out visitors get PublicHome (no personal rows).
  */
 export default function HomeScreen() {
+  usePageMeta({ title: 'Plan trips, copy real itineraries, find flight deals', description: 'A free trip planner: city guides, places to see and eat, real itineraries from travellers you can copy, flight deals and hotel prices. Plan with friends and keep every booking in one place.' });
   const params = useLocalSearchParams<{ view?: string }>();
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);

@@ -25,6 +25,7 @@ import { bookableWith, bookPaths } from '@/lib/points-deals';
 import { rewardsById, rewardsPrograms, transfersInto, type RewardsProgram } from '@/lib/rewards';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import type { Wallet } from '@/lib/wallet';
+import { usePageMeta } from '@/lib/page-meta';
 
 const HOTEL_IDEAS = AWARD_IDEAS.filter((i) => i.cabin === 'Hotel');
 const MINE = '_mine';
@@ -231,6 +232,7 @@ const styles = StyleSheet.create({
 
 /** Points tools come with Explorer and Jetsetter (src/lib/plan-gates.ts); everyone else sees what they'd get. */
 export default function HotelPointsScreen() {
+  usePageMeta({ title: 'Hotel stays on points', description: 'Hotel award stays you can book with points, with categories, perks and what each point is worth.' });
   const access = usePointsAccess();
   if (access) return <HotelPointsScreenBody />;
   return (

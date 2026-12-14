@@ -17,6 +17,7 @@ import { formatDay } from '@/lib/dates';
 import { money } from '@/lib/deals';
 import { placeText, townOf, useHomeCity, useHotelSearch, useWhereField, type HotelResult, type StaySearch } from '@/lib/hotel-search';
 import { hotelProgramOf } from '@/lib/wallet';
+import { usePageMeta } from '@/lib/page-meta';
 
 type Sort = 'picked' | 'cheap' | 'rating' | 'stars';
 const SORTS: { value: Sort; label: string }[] = [
@@ -50,6 +51,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * search lives in the URL (/hotels/search?where=Lisbon&checkin=2027-03-05&checkout=2027-03-09&adults=2).
  */
 export default function HotelSearchScreen() {
+  usePageMeta({ title: 'Search hotels', description: 'Search hotels in any city and compare prices across booking sites.' });
   const params = useLocalSearchParams<{ where?: string; checkin?: string; checkout?: string; adults?: string }>();
   const home = useHomeCity();
   const [where, setWhere] = useWhereField(params.where);

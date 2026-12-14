@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -17,6 +17,7 @@ import {
 } from '@/lib/lists';
 import type { Heartable } from '@/lib/hearts';
 import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
+import { askToJoin } from '@/lib/join-prompt';
 
 import { CardStats } from './card-stats';
 import { PlacePhoto, placeHeart } from './place-card';
@@ -187,7 +188,7 @@ export function AddToList({ item, cityKey, quiet, pill }: { item: ListItem; city
       <Pressable
         accessibilityRole="button"
         hitSlop={8}
-        onPress={() => (user ? setOpen(!open) : router.push('/sign-in'))}
+        onPress={() => (user ? setOpen(!open) : askToJoin({ reason: 'save' }))}
         style={pill ? ({ pressed }) => [styles.pill, { borderColor: theme.backgroundSelected }, pressed && { opacity: 0.7 }] : { alignSelf: 'flex-start' }}>
         <ThemedText type={quiet ? 'small' : 'smallBold'} themeColor={quiet ? 'textSecondary' : undefined} style={quiet ? undefined : { color: Accent }}>
           {open ? 'Cancel' : '+ Add to a list'}

@@ -46,6 +46,22 @@ async function rest<T>(path: string, headers: Record<string, string> = {}): Prom
   }
 }
 
+async function rpc<T>(name: string, body: object): Promise<{ data: T | null }> {
+  const c = supabaseConfig();
+  if (!c) return { data: null };
+  try {
+    const res = await fetch(`${c.url}/rest/v1/rpc/${name}`, {
+      method: 'POST',
+      headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) return { data: null };
+    return { data: (await res.json()) as T };
+  } catch {
+    return { data: null };
+  }
+}
+
 export type PublicTrip = { id: string; title: string; cover_url: string | null; start_date: string | null; end_date: string | null; like_count: number };
 export type PublicProfile = {
   id: string;
@@ -68,11 +84,21 @@ export async function publicProfile(handleOrId: string): Promise<PublicProfile |
   if (!who || who.length > 64) return null;
   const filter = UUID.test(who) ? `id=eq.${who}` : /^[a-z0-9_]+$/.test(who) ? `username=eq.${who}` : null;
   if (!filter) return null;
-  const { data } = await rest<(Omit<PublicProfile, 'trips' | 'followers'> & { profile_visibility: string | null })[]>(
-    `profiles?select=id,name,username,home_city,avatar_url,bio,countries_visited,show_upcoming_trips,profile_visibility&${filter}&limit=1`,
-  );
-  const p = data?.[0];
-  if (!p || p.profile_visibility !== 'public') return null;
+  // Card columns from the table; bio, countries and the upcoming-trips switch from profiles_for(), which
+  // applies the privacy setting (scraper-lockdown.sql). Before that SQL has run, the table still has them all.
+  type Row = Omit<PublicProfile, 'trips' | 'followers'> & { profile_visibility: string | null };
+  const { data: cards } = await rest<Row[]>(`profiles?select=id,name,username,home_city,avatar_url,profile_visibility&${filter}&limit=1`);
+  const card = cards?.[0];
+  if (!card || card.profile_visibility !== 'public') return null;
+  const details =
+    (await rpc<Row[]>('profiles_for', { p_ids: [card.id] })).data?.[0] ??
+    (await rest<Row[]>(`profiles?select=bio,countries_visited,show_upcoming_trips&id=eq.${card.id}&limit=1`)).data?.[0];
+  const p: Row = {
+    ...card,
+    bio: details?.bio ?? null,
+    countries_visited: details?.countries_visited ?? null,
+    show_upcoming_trips: details?.show_upcoming_trips ?? null,
+  };
   const [owned, joined, follows] = await Promise.all([
     rest<PublicTrip[]>(`trips?select=id,title,cover_url,start_date,end_date,like_count&owner_id=eq.${p.id}&visibility=eq.public&order=created_at.desc&limit=100`),
     rest<{ trip_id: string }[]>(`trip_members?select=trip_id&user_id=eq.${p.id}&limit=100`),

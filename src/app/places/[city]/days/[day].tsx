@@ -22,6 +22,7 @@ import { citySlug, type SampleDay } from '@/lib/discover';
 import { usePlaceCoords } from '@/lib/place-coords';
 import { formatTime, usePrefsVersion } from '@/lib/prefs';
 import { selectUser, useStore } from '@/lib/store';
+import { usePageMeta } from '@/lib/page-meta';
 
 /**
  * One traveller's day in a city: a strip of its places' photos, then the stops in order with how far
@@ -33,6 +34,7 @@ export default function SampleDayScreen() {
   const { city, loading, error } = useCity();
   const day = city?.days.find((d) => d.id === id);
   usePageTitle(day?.title);
+  usePageMeta(day ? { title: day.title, description: `${day.title}: a sample day, stop by stop, with times and tips from travellers.` } : null);
   const owner = useStore(selectUser(day?.trip.ownerId ?? ''), day?.trip.ownerId ?? '');
   const theme = useTheme();
   const { width } = useWindowDimensions();

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>getmethere.travel · Plan trips, copy real itineraries, find flight deals</title>
+    <!-- Site-wide defaults. Pages replace them as they load (src/lib/page-meta.ts); api/trip-page.ts and
+         api/profile-page.ts drop the data-default ones when they write a page's own. -->
+    <meta name="description" content="Free trip planner: city guides, places to see and eat, real itineraries from travellers you can copy, flight deals, hotel prices and points guides. Plan with friends and keep every booking in one place." data-default />
+    <meta property="og:site_name" content="getmethere.travel" />
+    <meta property="og:type" content="website" data-default />
+    <meta property="og:title" content="getmethere.travel · Plan trips, copy real itineraries" data-default />
+    <meta property="og:description" content="City guides, real itineraries you can copy, flight deals and points guides. Free to start." data-default />
+    <meta name="twitter:card" content="summary" data-default />
+    <style id="expo-reset">
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- For crawlers and readers without JavaScript: what the site is, and links into it. -->
+    <noscript>
+      <h1>getmethere.travel</h1>
+      <p>A free trip planner with city guides, places to see and eat, real itineraries from travellers you can copy, flight deals, hotel prices, airport and airline guides, and points and miles guides.</p>
+      <ul>
+        <li><a href="/cities">Cities</a></li>
+        <li><a href="/discover">Trips from travellers</a></li>
+        <li><a href="/flights">Flight deals</a></li>
+        <li><a href="/hotels">Hotels</a></li>
+        <li><a href="/airports">Airport guides</a></li>
+        <li><a href="/airlines">Airline guides</a></li>
+        <li><a href="/hotel-brands">Hotel brands</a></li>
+        <li><a href="/rewards">Points and miles guides</a></li>
+        <li><a href="/lounges">Airport lounges</a></li>
+      </ul>
+      <p>Turn on JavaScript to use the planner.</p>
+    </noscript>
+    <div id="root"></div>
+  </body>
+</html>

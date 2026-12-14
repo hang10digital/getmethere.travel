@@ -11,6 +11,7 @@ import { useLoad } from '@/hooks/use-load';
 import { usePageTitle } from '@/lib/nav-trail';
 import { isPro, listPlanners, matchesPlanner, type PlannerCard as Planner, SPECIALTIES } from '@/lib/pro';
 import { selectCurrentUser, useStore } from '@/lib/store';
+import { usePageMeta } from '@/lib/page-meta';
 
 /** The places planners list most often, for quick filter chips. */
 function topDestinations(planners: Planner[], max = 12): string[] {
@@ -29,6 +30,7 @@ function topDestinations(planners: Planner[], max = 12): string[] {
 /** Find a travel planner (linked from Trips, the AI planner and planner pages): listed pro planners, searchable by place, specialty or language. */
 export default function PlannersScreen() {
   usePageTitle('Find a travel planner');
+  usePageMeta({ title: 'Find a travel planner', description: 'Find a professional travel planner to plan your trip, with their specialities, trips and reviews.' });
   const user = useStore(selectCurrentUser);
   const [planners, setPlanners] = useState<Planner[]>([]);
   const [query, setQuery] = useState('');

@@ -36,12 +36,14 @@ import { ALLIANCE_NAMES, allianceStatus, levelRank, NETWORK_NAMES, walletSize, t
 import { allianceMetal, currencyMark, membershipMark, type Mark } from '@/lib/wallet-art';
 import { QuietLinks } from '@/components/brand-ui';
 import { rewardsForAirline, rewardsForCards, rewardsHref } from '@/lib/rewards';
+import { usePageMeta } from '@/lib/page-meta';
 
 /** A lounge's own page: photo, whether you're in, hours, what's there, who gets in, Google's reviews and travellers' tips. */
 export default function LoungeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const lounge = loungeById(id ?? '');
   usePageTitle(lounge?.name);
+  usePageMeta(lounge ? { title: `${lounge.name}, ${lounge.airport}`, description: `${lounge.name} at ${lounge.airport}: who gets in, hours, where to find it and what travellers say.` } : null);
   const user = useStore(selectCurrentUser);
   const stored = useStore(selectMyWallet);
   const reviews = useStore(selectLoungeReviews(id ?? ''), id ?? '');

@@ -67,6 +67,8 @@ let noPublicProfileColumns = false;
 let noProfileExtras = false;
 /** True once a read shows countries-hidden.sql hasn't run. */
 let noCountriesHidden = false;
+/** True once a read shows scraper-lockdown.sql (profiles_for) hasn't run. */
+let noProfilesFor = false;
 const profileColumns = () =>
   noPublicProfileColumns ? PROFILE_DETAILS : noProfileExtras ? PROFILE_FULL : noCountriesHidden ? PROFILE_EXTRAS : PROFILE_HIDDEN;
 const missingColumn = (e: { message: string } | null) => !!e && /column|schema cache/i.test(e.message);
@@ -143,6 +145,23 @@ const toUser = (p: ProfileRow, email = ''): User => ({
 /** Reads a profile, falling back to the basic columns if profile-details.sql hasn't been run yet. */
 async function fetchProfiles(ids: string[]): Promise<ProfileRow[]> {
   if (!ids.length) return [];
+  // Since scraper-lockdown.sql, details (bio, countries…) only come from profiles_for(), which applies each
+  // profile's privacy setting. Before that SQL has run, read the table as before.
+  if (!noProfilesFor) {
+    const out: ProfileRow[] = [];
+    let missing = false;
+    for (let i = 0; i < ids.length; i += 300) {
+      const r = await db().rpc('profiles_for', { p_ids: ids.slice(i, i + 300) });
+      if (r.error) {
+        if (!/profiles_for|function|schema cache/i.test(r.error.message)) fail(r.error);
+        missing = true;
+        break;
+      }
+      out.push(...((r.data ?? []) as ProfileRow[]));
+    }
+    if (!missing) return out;
+    noProfilesFor = true;
+  }
   const full = await db().from('profiles').select(profileColumns()).in('id', ids);
   if (!full.error) return (full.data ?? []) as unknown as ProfileRow[];
   if (missingColumn(full.error) && !noCountriesHidden) {
@@ -244,8 +263,12 @@ export function startSession(): () => void {
       ? toUser(profile, email)
       : { id: userId, name: email.split('@')[0], email, plan: 'free' as PlanId };
     // Display preferences saved on the profile (empty until preferences.sql has been run).
-    const prefs = await db().from('profiles').select('preferences').eq('id', userId).maybeSingle();
-    if (!prefs.error) adoptProfilePrefs(prefs.data?.preferences);
+    // Own preferences come back from profiles_for() (the column isn't readable directly since scraper-lockdown.sql).
+    if (profile && 'preferences' in profile) adoptProfilePrefs((profile as { preferences?: unknown }).preferences);
+    else {
+      const prefs = await db().from('profiles').select('preferences').eq('id', userId).maybeSingle();
+      if (!prefs.error) adoptProfilePrefs(prefs.data?.preferences);
+    }
     store.cacheSession(
       user,
       (likes ?? []).map((l) => l.trip_id as string),
@@ -378,7 +401,13 @@ export async function updateProfile(patch: ProfilePatch) {
     cover_url: blank(patch.profileCoverUrl),
     instagram: blank(patch.instagram),
   };
-  const run = (row: object) => db().from('profiles').update(row).eq('id', user.id).select(profileColumns()).single<ProfileRow>();
+  // Save, then read back through fetchProfiles (detail columns can't be returned by the update itself).
+  const run = async (row: object): Promise<{ data: ProfileRow | null; error: { message: string } | null }> => {
+    const saved = await db().from('profiles').update(row).eq('id', user.id);
+    if (saved.error) return { data: null, error: saved.error };
+    const [back] = await fetchProfiles([user.id]);
+    return { data: back ?? null, error: null };
+  };
   const hidden = patch.countriesHidden === undefined || noCountriesHidden ? {} : { countries_hidden: patch.countriesHidden };
   let { data, error } = await run(noProfileExtras ? base : { ...base, ...extras, ...hidden });
   // Before countries-hidden.sql: save the rest, then say what didn't stick.
@@ -1131,12 +1160,10 @@ export async function loadAllFollows() {
 /** Travellers to browse on the people page: everyone with a profile, most recent first. */
 export async function loadAllPeople() {
   if (!supabase) return;
-  const full = await db().from('profiles').select(PROFILE_DETAILS).order('created_at', { ascending: false }).limit(300);
-  const rows = full.error
-    ? await db().from('profiles').select(PROFILE_BASIC).order('created_at', { ascending: false }).limit(300)
-    : full;
-  fail(rows.error);
-  store.cacheUsers(((rows.data ?? []) as ProfileRow[]).map((r) => toUser(r)));
+  const latest = await db().from('profiles').select('id').order('created_at', { ascending: false }).limit(300);
+  fail(latest.error);
+  const rows = await fetchProfiles(((latest.data ?? []) as { id: string }[]).map((r) => r.id));
+  store.cacheUsers(rows.map((r) => toUser(r)));
 }
 
 /** Full profiles of these people (travel styles, dreams…), for suggesting who to follow. */

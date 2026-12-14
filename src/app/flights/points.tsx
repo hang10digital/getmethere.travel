@@ -30,6 +30,7 @@ import { LEARN } from '@/lib/rewards-learn';
 import { rewardsForAirline, rewardsPrograms, type RewardsProgram } from '@/lib/rewards';
 import { PointsUpsell } from '@/components/upgrade-card';
 import { usePointsAccess } from '@/lib/plan-gates';
+import { usePageMeta } from '@/lib/page-meta';
 
 const MINE = '_mine';
 const CABINS: FlightDeal['cabin'][] = ['Economy', 'Premium economy', 'Business', 'First'];
@@ -272,6 +273,7 @@ const styles = StyleSheet.create({
 
 /** Points tools come with Explorer and Jetsetter (src/lib/plan-gates.ts); everyone else sees what they'd get. */
 export default function FlightPointsScreen() {
+  usePageMeta({ title: 'Award flights on points', description: 'Award seats you can book with points and miles, with what each point is worth.' });
   const access = usePointsAccess();
   if (access) return <FlightPointsScreenBody />;
   return (

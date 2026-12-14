@@ -13,6 +13,7 @@ import { canEditTrip, canSuggestTrip, getState, selectCurrentUser, selectMyTrips
 import { scheduleOn } from '@/lib/suggest-day';
 import { addTripResource, removeTripResource, RESOURCE_LABEL, tripsWith, type ResourceKind, type TripSaveable } from '@/lib/trip-resources';
 import type { ItineraryItem, Trip } from '@/lib/types';
+import { askToJoin } from '@/lib/join-prompt';
 
 import { DayPicker } from './day-picker';
 import { ItemSheet } from './itinerary-views';
@@ -70,10 +71,10 @@ const subscribe = (fn: () => void) => {
   return () => void listeners.delete(fn);
 };
 
-/** Opens the trip picker. Signed-out visitors go to sign in instead. */
+/** Opens the trip picker. Signed-out visitors get the sign-up sheet; the picker opens once they're in. */
 export function openTripPicker(pick: TripPick) {
   if (!selectCurrentUser(getState())) {
-    router.push('/sign-in');
+    askToJoin({ reason: 'add', name: pick.name, resume: () => openTripPicker(pick) });
     return;
   }
   request = pick;
