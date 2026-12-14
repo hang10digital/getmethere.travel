@@ -29,6 +29,15 @@ export type AiSettings = {
   packs: AiPack[];
   /** Custom amounts on the website. */
   custom: { creditsPerDollar: number; minDollars: number };
+  /** Adding AI-suggested places to the catalog (api/promote-places.ts, place-candidates.sql). */
+  places: {
+    /** Most the job may spend on Google lookups each month, in US dollars (whole dollars). */
+    googleCapUsd: number;
+    /** Added once suggested to this many different people... */
+    minPeople: number;
+    /** ...or once it's in this many real trips. */
+    minTrips: number;
+  };
 };
 
 /**
@@ -48,6 +57,7 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
     { price: 50, credits: 135000 },
   ],
   custom: { creditsPerDollar: 2400, minDollars: 5 },
+  places: { googleCapUsd: 10, minPeople: 3, minTrips: 2 },
 };
 
 /** About how many credits a trip draft uses on each model (measured from real drafts; tune as usage data comes in). */
@@ -81,6 +91,11 @@ export function aiSettings(): AiSettings {
     trial: num(raw.trial, d.trial),
     packs: packs.length ? packs.map((p) => ({ price: num(p.price, 0), credits: Math.round(num(p.credits, 0)) })) : d.packs,
     custom: { creditsPerDollar: num(raw.custom?.creditsPerDollar, d.custom.creditsPerDollar), minDollars: num(raw.custom?.minDollars, d.custom.minDollars) },
+    places: {
+      googleCapUsd: Math.round(num(raw.places?.googleCapUsd, d.places.googleCapUsd, 10000)),
+      minPeople: Math.max(1, Math.round(num(raw.places?.minPeople, d.places.minPeople, 1000))),
+      minTrips: Math.max(1, Math.round(num(raw.places?.minTrips, d.places.minTrips, 1000))),
+    },
   };
 }
 

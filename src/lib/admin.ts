@@ -309,3 +309,31 @@ export type AiUser = {
 };
 export const loadAiUser = (id: string) => rpc<AiUser>('admin_ai_user', { target: id });
 export const grantAiCredits = (id: string, amount: number, note: string) => rpc<void>('admin_grant_ai_credits', { target: id, amount, note });
+
+/** Admin → AI "AI-suggested places": the nightly job that adds popular AI suggestions to the catalog (place-candidates.sql). */
+export type PlaceCandidateRun = { at: string; checked: number; added: number; rejected: number; exceptions: number; google_calls: number; hidden: number; note: string | null };
+export type PlaceCandidateException = { id: number; name: string; location: string; category: string; match: string | null; googleId: string | null; note: string | null; people: number; trips: number };
+export type PlaceCandidates = {
+  waiting: number;
+  ready: number;
+  added: number;
+  addedMonth: number;
+  rejected: number;
+  hidden: number;
+  spentCents: number;
+  capCents: number;
+  googleMonth: number;
+  runs: PlaceCandidateRun[];
+  exceptions: PlaceCandidateException[];
+};
+export const loadPlaceCandidates = () => rpc<PlaceCandidates>('admin_place_candidates');
+export const decidePlaceCandidate = (id: number, add: boolean) => rpc<void>('admin_place_candidate_decide', { p_id: id, p_add: add });
+
+/** Runs the nightly place job now (api/promote-places.ts). */
+export async function runPlaceJob(): Promise<{ checked: number; added: number; rejected: number; exceptions: number; googleCalls: number; hidden: number; notes: string[] }> {
+  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const res = await fetch('/api/promote-places', { method: 'POST', headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? 'The job didn’t run. Try again.');
+  return body;
+}

@@ -52,6 +52,16 @@
     },
     "api/sender-email.ts": {
       "includeFiles": ".env"
+    },
+    "api/promote-places.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 300
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/promote-places",
+      "schedule": "0 10 * * *"
+    }
+  ]
 }

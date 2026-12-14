@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { AiPlaces } from '@/components/admin-ai-places';
 import { AiUsage } from '@/components/admin-ai-usage';
 import { AdminNav } from '@/components/admin-ui';
 import { ThemedText } from '@/components/themed-text';
@@ -136,6 +137,8 @@ export default function AdminAi() {
           </ThemedText>
         </View>
       </Section>
+
+      <AiPlaces value={s.places} onChange={(places) => setS({ ...s, places })} box={(p) => <NumberBox {...p} />} />
 
       <ErrorText message={error} />
       {note ? (
