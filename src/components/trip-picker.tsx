@@ -43,6 +43,8 @@ export type TripPick = {
   resource?: TripSaveable & { kind: ResourceKind };
   /** Name for a trip started from here (default "<where> trip"). */
   newTripTitle?: string;
+  /** Dates for a trip started from here (flights: first take-off to last landing). */
+  newTripDates?: { start: string; end: string };
   /** Told when it lands in a trip, and again if that's undone. */
   onAdded?: (trip: { id: string; title: string }) => void;
   onUndone?: () => void;
@@ -281,7 +283,13 @@ function TripPicker({ pick, onClose }: { pick: TripPick; onClose: () => void }) 
     setError(null);
     try {
       const title = pick.newTripTitle ?? (city ? `${city} trip` : 'New trip');
-      const trip = await createTrip({ title, visibility: 'private', coverEmoji: '✈️', destination: city });
+      const trip = await createTrip({
+        title,
+        visibility: 'private',
+        coverEmoji: '✈️',
+        destination: city,
+        ...(pick.newTripDates ? { plannedStart: pick.newTripDates.start, plannedEnd: pick.newTripDates.end } : {}),
+      });
       done({ id: trip.id, title: trip.title }, await put(trip.id), true);
     } catch (e) {
       if (e instanceof PlanLimitError) {
