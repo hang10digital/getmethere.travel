@@ -15,6 +15,7 @@ import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
+import { HeroTop } from '@/components/hero-top';
 import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
 import { TripFacts, TripOverview } from '@/components/trip-overview';
@@ -23,7 +24,7 @@ import { TripTools } from '@/components/trip-tools';
 import { TripMap } from '@/components/trip-map';
 import { TripFiles } from '@/components/trip-files';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
-import { autoStage, STAGE_LABEL, type TripStageOverride } from '@/lib/trip-stage';
+import { autoStage, STAGE_LABEL, tripStage, type TripStageOverride } from '@/lib/trip-stage';
 import { TripDatesEditor } from '@/components/trip-when';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -109,6 +110,8 @@ export default function TripScreen() {
   const [ignoredIssues, ignoreIssue] = useIgnoredIssues(id);
   const [assistantAsk, setAssistantAsk] = useState<string | null>(null);
   const tripIssues = useTripCheck(plan);
+  // "Check my trip" from Trip tools: the check on demand, in a sheet.
+  const [checking, setChecking] = useState(false);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [online, setOnline] = useState<string[]>([]);
@@ -555,6 +558,7 @@ export default function TripScreen() {
       print={print}
       onManageSharing={onTrip ? () => setSharing(true) : undefined}
       onDuplicate={onTrip ? onCopy : undefined}
+      onCheck={editable && user && !trip.archived ? () => setChecking(true) : undefined}
     />
   );
   // Route and who's going lead the side column; the small utilities sit in their own card under it.
@@ -597,6 +601,41 @@ export default function TripScreen() {
       </ThemedText>
     </Pressable>
   ) : null;
+  // Trip check for planners of a trip that isn't over: shown on its own only once the trip is Booked (no
+  // nagging while it's still being planned), and any time from Trip tools → Check my trip.
+  const upcomingPlanner = editable && !!user && !trip.archived && (trip.endDate ?? '9999') >= today;
+  // `inSheet`: opened from Check my trip, so each fix closes the sheet first and an all-clear line shows.
+  const checkCard = (inSheet: boolean) => {
+    const act = (label: string, onPress: () => void) => (
+      <CheckAction
+        key={label}
+        label={label}
+        onPress={() => {
+          if (inSheet) setChecking(false);
+          onPress();
+        }}
+      />
+    );
+    return (
+      <TripCheckCard
+        allClear={inSheet}
+        issues={tripIssues.filter((i) => !ignoredIssues.has(i.id))}
+        onDismiss={(i) => ignoreIssue(i.id)}
+        actions={(i) => (
+          <>
+            {i.kind === 'stay' ? act('Find a stay', () => void Linking.openURL(hotelSearchUrl(undefined, i.place, i.day, i.endDay))) : null}
+            {i.kind === 'stay' || i.kind === 'gap'
+              ? act(i.kind === 'stay' ? '+ Add a stay' : '+ Add a journey', () => openAdd(i.day))
+              : act('Open plan', () => setSheetId(i.itemIds[i.itemIds.length - 1]))}
+            {act('✨ Fix with assistant', () => {
+              setAssistantAsk(i.ask);
+              setTab('assistant');
+            })}
+          </>
+        )}
+      />
+    );
+  };
   const editingItem = items.find((i) => i.id === editingId);
 
   const tabs: { value: Tab; label: string }[] = [
@@ -659,15 +698,16 @@ export default function TripScreen() {
       }>
       <TripPhotosProvider value={photos}>
       <TripCover trip={trip} height={320}>
-        {isOwner && !trip.coverUrl ? (
-          <View style={styles.heroTop}>
+        <HeroTop
+          links={[isOwner || (!!user && trip.memberIds.includes(user.id)) ? { label: 'My travel', href: '/trips' } : { label: 'Home', href: '/' }]}>
+          {isOwner && !trip.coverUrl ? (
             <Pressable onPress={changeCover} style={styles.pill} accessibilityRole="button">
               <ThemedText type="small" style={styles.pillText}>
                 {coverBusy ? 'Uploading...' : '📷 Add a cover photo'}
               </ThemedText>
             </Pressable>
-          </View>
-        ) : null}
+          ) : null}
+        </HeroTop>
         <View style={styles.heroBottom}>
           {trip.startDate && trip.endDate ? (
             <ThemedText style={styles.heroDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText>
@@ -789,38 +829,27 @@ export default function TripScreen() {
       {tab === 'itinerary' && onTrip && !trip.archived && trip.endDate && trip.endDate >= today ? (
         <PassportNotice end={trip.endDate} countries={tripCountries(tripDestinations(items))} />
       ) : null}
-      {tab === 'itinerary' && editable && user && !trip.archived && (trip.endDate ?? '9999') >= today ? (
-        <TripCheckCard
-          allClear={false}
-          issues={tripIssues.filter((i) => !ignoredIssues.has(i.id))}
-          onDismiss={(i) => ignoreIssue(i.id)}
-          actions={(i) => (
-            <>
-              {i.kind === 'stay' ? (
-                <CheckAction label="Find a stay" onPress={() => void Linking.openURL(hotelSearchUrl(undefined, i.place, i.day, i.endDay))} />
-              ) : null}
-              {i.kind === 'stay' || i.kind === 'gap' ? (
-                <CheckAction label={i.kind === 'stay' ? '+ Add a stay' : '+ Add a journey'} onPress={() => openAdd(i.day)} />
-              ) : (
-                <CheckAction label="Open plan" onPress={() => setSheetId(i.itemIds[i.itemIds.length - 1])} />
-              )}
-              <CheckAction
-                label="✨ Fix with assistant"
-                onPress={() => {
-                  setAssistantAsk(i.ask);
-                  setTab('assistant');
-                }}
-              />
-            </>
-          )}
-        />
-      ) : null}
-      {tab === 'itinerary' && editable && user && !trip.archived && (trip.endDate ?? '9999') >= today ? (
-        <CarPrompts items={items} hidden={ignoredIssues} onHide={ignoreIssue} onAdd={openAddCar} />
-      ) : null}
-      {tab === 'itinerary' && !trip.archived && (trip.endDate ?? '9999') >= today ? <TripEvents trip={trip} items={items} /> : null}
+      {tab === 'itinerary' && upcomingPlanner && tripStage(trip, items, today) === 'booked' ? checkCard(false) : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={plan.filter(mine)} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
       {tab === 'itinerary' && view === 'map' && <TripMap items={plan.filter(mine)} onOpen={(i) => setSheetId(i.id)} />}
+      {checking ? (
+        <ItemSheet onClose={() => setChecking(false)}>
+          <View style={[styles.checkSheet, { backgroundColor: theme.background }]}>
+            <View style={styles.checkSheetHead}>
+              <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
+                Check my trip
+              </ThemedText>
+              <Pressable onPress={() => setChecking(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+                <LineIcon name="x" color={theme.textSecondary} size={18} />
+              </Pressable>
+            </View>
+            <ThemedText type="small" themeColor="textSecondary">
+              Looks for nights with nowhere to sleep, no way between two places, plans that clash and tight connections.
+            </ThemedText>
+            {checkCard(true)}
+          </View>
+        </ItemSheet>
+      ) : null}
       {openItem ? (
         <ItemSheet onClose={closeSheet}>
           <ItemRow
@@ -983,6 +1012,13 @@ export default function TripScreen() {
               ))}
             </>
           )}
+          {/* Quiet suggestions live here, not on the itinerary: a car where you land, and big events on while you're there. */}
+          {!trip.archived && (trip.endDate ?? '9999') >= today ? (
+            <View style={{ gap: Spacing.two, marginTop: Spacing.four }}>
+              {upcomingPlanner ? <CarPrompts items={items} hidden={ignoredIssues} onHide={ignoreIssue} onAdd={openAddCar} /> : null}
+              <TripEvents trip={trip} items={items} />
+            </View>
+          ) : null}
         </View>
       )}
 
@@ -1224,6 +1260,8 @@ function dayPlaces(dayItems: ItineraryItem[], nights: SpanMarker[]): string[] {
 }
 
 const styles = StyleSheet.create({
+  checkSheet: { gap: Spacing.three, borderRadius: 20, padding: Spacing.four, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  checkSheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.five },
   mainCol: { flex: 1, minWidth: 0, gap: Spacing.four },
   // Sticky, and never taller than the window: a long route scrolls inside the column instead of pushing Trip tools off screen.
@@ -1232,7 +1270,6 @@ const styles = StyleSheet.create({
   plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   invite: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
   plannersLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1, minWidth: 0 },
-  heroTop: { flexDirection: 'row', justifyContent: 'space-between', padding: Spacing.three },
   heroBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
   heroDates: { color: '#ffffff', fontSize: 15, fontWeight: '600', opacity: 0.95 },
   heroTitle: { color: '#ffffff', fontSize: 34, lineHeight: 40, fontWeight: '800' },

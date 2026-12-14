@@ -192,8 +192,8 @@ export function PlaceCard({ place, showCity, featured }: { place: Place; showCit
   const onFeaturedTap = useFeaturedView(place, featured);
   return (
     <View style={styles.card}>
-      <Link href={placeLink(place)} asChild onPress={onFeaturedTap}>
-        <Pressable>
+      <Link href={placeLink(place)} asChild>
+        <Pressable onPress={onFeaturedTap}>
           <PlacePhoto place={place} id={place.key} height={THING_PHOTO} />
           {featured ? <FeaturedBadge placeKey={`${place.cityKey}/${place.key}`} /> : null}
           <View style={styles.overlay}>

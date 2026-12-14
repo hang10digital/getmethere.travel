@@ -1,95 +1,193 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { IdeaCard, RewardsTile } from '@/components/award-ui';
+import { IdeaTile, RewardsTile } from '@/components/award-ui';
 import { CitySection } from '@/components/city-ui';
-import { DealCard, SampleNote } from '@/components/deal-card';
+import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
+import { HotelAwardCard, HotelAwardRow, HyattChart, perkFor, PricingTile } from '@/components/hotel-award-card';
 import { HotelTabs } from '@/components/hotel-tabs';
+import { LineIcon } from '@/components/line-icon';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
-import { Chip, Grid, Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { openPartner } from '@/lib/affiliate';
-import { AWARD_IDEAS } from '@/lib/award-ideas';
-import { centsPerPoint, SAMPLE_AWARD_STAYS, STAY_VERDICT_TEXT, stayVerdict, type AwardStay } from '@/lib/award-stays';
-import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
-import { townOf, useHomeCity } from '@/lib/hotel-search';
-import { stayBooking } from '@/lib/place-booking';
-import { centsLabel, pointsLabel } from '@/lib/points';
-import { rewardsById, rewardsPrograms, transfersInto, type RewardsProgram } from '@/lib/rewards';
-import { selectMyWallet, useStore } from '@/lib/store';
-import { currenciesOf, statusIn } from '@/lib/wallet';
 import { PointsUpsell } from '@/components/upgrade-card';
+import { Grid, Screen, Segmented } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { useLoad } from '@/hooks/use-load';
+import { useTheme } from '@/hooks/use-theme';
+import { loadWallet } from '@/lib/api';
+import { AWARD_IDEAS } from '@/lib/award-ideas';
+import { centsPerPoint, pricingOf, SAMPLE_AWARD_STAYS, STAY_VERDICT, stayVerdict, staySearchText, type AwardStay, type StayVerdict } from '@/lib/award-stays';
+import { cityKeyOf } from '@/lib/discover';
+import { townOf, useHomeCity } from '@/lib/hotel-search';
 import { usePointsAccess } from '@/lib/plan-gates';
+import { bookableWith, bookPaths } from '@/lib/points-deals';
+import { rewardsById, rewardsPrograms, transfersInto, type RewardsProgram } from '@/lib/rewards';
+import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
+import type { Wallet } from '@/lib/wallet';
 
 const HOTEL_IDEAS = AWARD_IDEAS.filter((i) => i.cabin === 'Hotel');
+const MINE = '_mine';
+const POINT_BANDS = [
+  { min: 0, max: 20000, label: 'Under 20k' },
+  { min: 20000, max: 50000, label: '20k to 50k' },
+  { min: 50000, max: 100000, label: '50k to 100k' },
+  { min: 100000, max: Infinity, label: '100k+' },
+];
+const VALUE_OPTIONS: { value: StayVerdict; label: string; hint?: string }[] = [
+  { value: 'great', label: STAY_VERDICT.great.label, hint: '30%+ over usual' },
+  { value: 'good', label: STAY_VERDICT.good.label },
+  { value: 'fair', label: STAY_VERDICT.fair.label },
+  { value: 'cash', label: STAY_VERDICT.cash.label },
+  { value: 'fixed', label: 'Fixed value', hint: 'ALL Accor' },
+];
+type Perk = 'freeNight' | 'freeNightMine' | 'chart' | 'allInclusive';
+const PERK_OPTIONS: { value: Perk; label: string; hint?: string }[] = [
+  { value: 'freeNight', label: '4th or 5th night free', hint: 'Marriott, Hilton, IHG' },
+  { value: 'freeNightMine', label: 'Free night I qualify for', hint: 'From your status' },
+  { value: 'chart', label: 'Award chart price', hint: 'Hyatt categories' },
+  { value: 'allInclusive', label: 'All-inclusive' },
+];
+type Have = 'have' | 'transfer' | 'nearly';
+const HAVE_OPTIONS: { value: Have; label: string; hint?: string }[] = [
+  { value: 'have', label: 'I have enough', hint: 'In the program' },
+  { value: 'transfer', label: 'Enough with transfers', hint: 'From card points' },
+  { value: 'nearly', label: 'Nearly enough', hint: 'Within 20%' },
+];
+function haveFor(s: AwardStay, wallet: Wallet | null | undefined): Have | null {
+  const paths = bookPaths(s.program, wallet);
+  if (paths.some((p) => p.kind === 'held' && (p.have ?? 0) >= s.points)) return 'have';
+  if (paths.some((p) => p.kind === 'transfer' && (p.have ?? 0) >= s.points)) return 'transfer';
+  if (paths.some((p) => (p.have ?? 0) >= s.points * 0.8)) return 'nearly';
+  return null;
+}
+
+type Sort = 'home' | 'value' | 'points' | 'luxury';
+const byValue = (a: AwardStay, b: AwardStay) => centsPerPoint(b) - centsPerPoint(a);
 
 /**
- * Explore → Hotels → Points: staying on points rather than cash. Sample award stays (home city first),
- * with what each point gets compared with its usual worth; the tricks that stretch hotel points; the
- * hotel programs, yours first; and the card points that move into them.
+ * Explore → Hotels → Points: staying on points rather than cash. Real hotels with typical award prices
+ * (samples until there's a hotel award feed), searchable by city or hotel and filtered by program
+ * (incl. "Ones I can book" from the Wallet), points a night, value against cash, perks (4th/5th night
+ * free, award chart, all-inclusive) and My points. Cards or a compact list. Under them, how each program
+ * prices a free night, Hyatt's chart, the tricks that stretch hotel points and the card points that move in.
  */
 function HotelPointsScreenBody() {
   const theme = useTheme();
+  const user = useStore(selectCurrentUser);
   const wallet = useStore(selectMyWallet);
+  useLoad(() => loadWallet(), user?.id ?? '');
   const home = useHomeCity();
-  const [program, setProgram] = useState<string | null>(null);
-  const mineCurrencies = new Set(wallet ? currenciesOf(wallet).map((c) => c.id) : []);
-  const hotelPrograms = rewardsPrograms('hotel');
-  const yours = hotelPrograms.filter((r) => wallet && statusIn(wallet, r.id));
   const homeKey = cityKeyOf(home) ?? '';
+  const [query, setQuery] = useState('');
+  const [programs, setPrograms] = useState<string[]>([]);
+  const [band, setBand] = useState<number[]>([]);
+  const [value, setValue] = useState<StayVerdict[]>([]);
+  const [perks, setPerks] = useState<Perk[]>([]);
+  const [have, setHave] = useState<Have[]>([]);
+  const [view, setView] = useState<'cards' | 'list'>('cards');
+  const [sort, setSort] = useState<Sort>('home');
+
+  const hotelPrograms = rewardsPrograms('hotel');
   const nearHome = (s: AwardStay) => !!homeKey && cityKeyOf(s.metro ?? s.city) === homeKey;
-  const stays = SAMPLE_AWARD_STAYS.filter((s) => !program || s.program === program).sort(
-    (a, b) =>
-      Number(nearHome(b)) - Number(nearHome(a)) ||
-      Number(!!(wallet && statusIn(wallet, b.program))) - Number(!!(wallet && statusIn(wallet, a.program))) ||
-      centsPerPoint(b) - centsPerPoint(a),
-  );
+  const sorts: { value: Sort; label: string; compare: (a: AwardStay, b: AwardStay) => number }[] = [
+    ...(homeKey ? [{ value: 'home' as const, label: `${townOf(home)} first`, compare: (a: AwardStay, b: AwardStay) => Number(nearHome(b)) - Number(nearHome(a)) || byValue(a, b) }] : []),
+    { value: 'value', label: 'Best value', compare: byValue },
+    { value: 'points', label: 'Fewest points', compare: (a, b) => a.points - b.points },
+    { value: 'luxury', label: 'Highest cash rate', compare: (a, b) => b.cash - a.cash },
+  ];
+  const activeSort = sorts.find((s) => s.value === sort) ?? sorts[0];
+  const mine = useMemo(() => new Set(bookableWith(hotelPrograms.map((p) => p.id), wallet)), [hotelPrograms, wallet]);
+  const hasBalances = !!wallet?.points.length;
+
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const results = SAMPLE_AWARD_STAYS.filter((s) => {
+    const text = staySearchText(s, rewardsById(s.program)?.name);
+    const perk = perkFor(s, wallet);
+    return (
+      words.every((w) => text.includes(w)) &&
+      (!programs.length || programs.some((p) => (p === MINE ? mine.has(s.program) : p === s.program))) &&
+      (!band.length || band.some((i) => s.points >= POINT_BANDS[i].min && s.points < POINT_BANDS[i].max)) &&
+      (!value.length || value.includes(stayVerdict(s))) &&
+      (!perks.length ||
+        perks.every((k) =>
+          k === 'freeNight' ? !!perk : k === 'freeNightMine' ? !!perk?.yours : k === 'chart' ? pricingOf(s) === 'chart' : !!s.allInclusive,
+        )) &&
+      (!have.length || have.includes(haveFor(s, wallet) as Have))
+    );
+  }).sort(activeSort.compare);
+
+  const filtered = !!(query.trim() || programs.length || band.length || value.length || perks.length || have.length);
+  const clear = () => {
+    setQuery('');
+    setPrograms([]);
+    setBand([]);
+    setValue([]);
+    setPerks([]);
+    setHave([]);
+  };
+  const shownCategories = new Set(results.map((s) => s.category).filter((c): c is string => !!c));
   const cards = [...new Map(hotelPrograms.flatMap((h) => transfersInto(h.id).map((t) => [t.from.id, t.from] as const))).values()];
+  const programOptions = [
+    ...(mine.size ? [{ value: MINE, label: 'Ones I can book', hint: `${mine.size}` }] : []),
+    ...[...hotelPrograms]
+      .sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)))
+      .map((r) => ({ value: r.id, label: r.name, hint: mine.has(r.id) ? 'Yours' : undefined })),
+  ];
 
   return (
     <Screen>
-      <HotelTabs active="points" intro="Stay on points instead of cash: where hotel points go furthest, the tricks that stretch them, and the programs behind them. Checked December 2026." />
+      <HotelTabs active="points" />
 
-      {yours.length ? (
-        <CitySection title="Your hotel programs" note="From your wallet. Stays at these chains earn you points and perks.">
-          <Grid minWidth={240} max={3}>
-            {yours.map((r) => (
-              <RewardsTile key={r.id} r={r} />
-            ))}
-          </Grid>
-        </CitySection>
-      ) : null}
-
-      <CitySection
-        title={home ? `Award stays, ${townOf(home)} first` : 'Award stays worth a look'}
-        note="What a night usually costs in points, and what each point gets you compared with cash.">
-        <View style={styles.chips}>
-          <Chip label="All programs" selected={!program} onPress={() => setProgram(null)} />
-          {hotelPrograms.map((r) => (
-            <Chip key={r.id} label={r.name} selected={program === r.id} onPress={() => setProgram(program === r.id ? null : r.id)} />
-          ))}
+      {/* Row one: search and the view switch. Row two: the filters, count and sort. */}
+      <View style={styles.searchRow}>
+        <View style={styles.search}>
+          <SearchBox compact value={query} onChange={setQuery} placeholder="Search a city or hotel" />
+          <View style={styles.searchIcon} pointerEvents="none">
+            <LineIcon name="search" color={theme.textSecondary} size={16} />
+          </View>
         </View>
-        <SampleNote>Samples to show how this works: typical points and cash prices, not live rates. Points prices move with dates (Hyatt’s least), so check yours on the hotel’s site.</SampleNote>
+        <Segmented
+          accessibilityLabel="View"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'cards', label: 'Cards' },
+            { value: 'list', label: 'List' },
+          ]}
+        />
+      </View>
+      <FilterBar count={results.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={sorts} sort={activeSort.value} onSort={setSort}>
+        <MultiSelect label="Program" values={programs} options={programOptions} onChange={setPrograms} />
+        <MultiSelect label="Points a night" values={band} options={POINT_BANDS.map((b, i) => ({ value: i, label: b.label }))} onChange={setBand} />
+        <MultiSelect label="Value" values={value} options={VALUE_OPTIONS} onChange={setValue} />
+        <MultiSelect label="Perks" values={perks} options={PERK_OPTIONS} onChange={setPerks} />
+        {hasBalances ? <MultiSelect label="My points" values={have} options={HAVE_OPTIONS} onChange={setHave} /> : null}
+      </FilterBar>
+
+      {results.length === 0 ? <ThemedText themeColor="textSecondary">No hotels match. Try another city or fewer filters.</ThemedText> : null}
+      {view === 'cards' ? (
         <CardGrid>
-          {stays.map((s) => (
-            <AwardStayCard key={s.id} stay={s} mine={!!(wallet && statusIn(wallet, s.program))} />
+          {results.map((s) => (
+            <HotelAwardCard key={s.id} stay={s} wallet={wallet} sample />
           ))}
         </CardGrid>
-      </CitySection>
+      ) : (
+        <View style={{ gap: Spacing.two }}>
+          {results.map((s) => (
+            <HotelAwardRow key={s.id} stay={s} wallet={wallet} sample />
+          ))}
+        </View>
+      )}
 
-      <CitySection title="Ways to stretch hotel points">
-        <Grid minWidth={320} max={3} rowGap={Spacing.three}>
-          {HOTEL_IDEAS.map((i) => (
-            <IdeaCard key={i.id} idea={i} mine={mineCurrencies} />
+      <CitySection title="How each program prices a free night" more={{ href: '/rewards', label: 'All rewards programs' }}>
+        <Grid minWidth={260} max={3} rowGap={Spacing.three}>
+          {hotelPrograms.map((r) => (
+            <PricingTile key={r.id} p={r} wallet={wallet} />
           ))}
           <Link href="/rewards/tools/award-value" asChild>
             <Pressable style={StyleSheet.flatten([styles.hub, { backgroundColor: theme.backgroundElement }])}>
-              <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-                Is this stay worth the points? →
-              </ThemedText>
+              <ThemedText type="smallBold">Is this stay worth the points? →</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 Put in the cash rate and the points price, and see what each point gets you.
               </ThemedText>
@@ -98,16 +196,20 @@ function HotelPointsScreenBody() {
         </Grid>
       </CitySection>
 
-      <CitySection title="Hotel programs" more={{ href: '/rewards', label: 'All rewards programs' }}>
-        <Grid minWidth={240} max={3}>
-          {hotelPrograms.map((r) => (
-            <RewardsTile key={r.id} r={r} />
+      <CitySection title="World of Hyatt award chart" note="Points a night for a standard room, since 20 May 2026. Categories on this page are highlighted.">
+        <HyattChart mark={shownCategories} />
+      </CitySection>
+
+      <CitySection title="Ways to stretch hotel points" more={{ href: '/rewards/learn/hotel-points', label: 'Hotel points how-to' }}>
+        <Grid minWidth={300} max={3} rowGap={Spacing.three}>
+          {HOTEL_IDEAS.map((i) => (
+            <IdeaTile key={i.id} idea={i} />
           ))}
         </Grid>
       </CitySection>
 
       {cards.length ? (
-        <CitySection title="Card points that move to hotels" note="Bank points you can move into a hotel program when a stay needs a top-up.">
+        <CitySection title="Card points that move to hotels">
           <Grid minWidth={240} max={3}>
             {cards.map((r: RewardsProgram) => (
               <RewardsTile key={r.id} r={r} />
@@ -120,45 +222,10 @@ function HotelPointsScreenBody() {
   );
 }
 
-/** A sample award stay: the hotel, points a night, its usual cash rate, and whether points are a good use. */
-function AwardStayCard({ stay: s, mine }: { stay: AwardStay; mine: boolean }) {
-  const p = rewardsById(s.program);
-  const verdict = stayVerdict(s);
-  const booking = stayBooking({ name: s.name, where: `${s.city}, ${s.country}`, placeKey: placeKeyOf(s.name, s.city) });
-  const key = placeKeyOf(s.name, s.city);
-  return (
-    <DealCard
-      id={s.id}
-      photoOf={s.name}
-      place={{ title: s.name, location: s.city, category: 'stay', subtype: 'hotel' }}
-      icon="🏨"
-      kicker={`${s.city} · ${p?.name ?? s.program}`}
-      badge="Sample"
-      title={s.name}
-      price={`${pointsLabel(s.points)} pts`}
-      priceNote="a night"
-      facts={[`Cash is often about $${pointsLabel(s.cash)} a night, so ${centsLabel(centsPerPoint(s))} a point`, s.note]}
-      extra={
-        <ThemedText type="small" style={{ color: verdict === 'cash' ? undefined : Accent, fontWeight: '600' }} themeColor={verdict === 'cash' ? 'textSecondary' : undefined}>
-          {STAY_VERDICT_TEXT[verdict]}
-          {mine ? ' · You’re a member' : ''}
-        </ThemedText>
-      }
-      book={booking ? { label: 'Cash prices', onPress: () => openPartner(booking.url, 'hotels') } : undefined}
-      tripTitle={`${s.city} trip`}
-      items={[{ category: 'stay', subtype: 'hotel', title: s.name, day: null, time: null, details: { location: `${s.city}, ${s.country}` } }]}
-      save={{ kind: 'place', key, name: s.name, category: 'stay', subtype: 'hotel', location: s.city }}
-      heart={{ kind: 'place', key, name: s.name, category: 'stay', subtype: 'hotel', location: s.city }}
-      href={{
-        pathname: '/places/[city]/[place]',
-        params: { city: citySlug(cityKeyOf(s.city) ?? s.city), place: placeId(s.name), name: s.name, cat: 'stay', sub: 'hotel', where: s.city },
-      }}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap' },
+  search: { flexGrow: 1, flexBasis: 280, maxWidth: 560 },
+  searchIcon: { position: 'absolute', right: 16, top: 0, bottom: 0, justifyContent: 'center' },
   hub: { borderRadius: 14, padding: Spacing.three, gap: 4, height: '100%' },
 });
 
@@ -168,7 +235,7 @@ export default function HotelPointsScreen() {
   if (access) return <HotelPointsScreenBody />;
   return (
     <Screen>
-      <HotelTabs active="points" intro="Stay on points instead of cash: where hotel points go furthest, the tricks that stretch them, and the programs behind them." />
+      <HotelTabs active="points" intro="Stay on points instead of cash: where hotel points go furthest, how each program prices a night, and the tricks that stretch them." />
       {access === false ? <PointsUpsell /> : null}
     </Screen>
   );

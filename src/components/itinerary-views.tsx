@@ -12,7 +12,7 @@ import { useItemPhoto, useTripPhotoChoice } from '@/lib/place-photos';
 import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
-import { ItemIcon } from './item-icon';
+import { ItemIcon, otherTravelLabel } from './item-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
@@ -343,9 +343,12 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
   return (
     <Pressable onPress={onPress} style={[styles.strip, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
       <View style={{ flex: 1 }}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel}>
-          {sub.label}
-        </ThemedText>
+        <View style={styles.flightHead}>
+          <ItemIcon item={item} size={14} />
+          <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel}>
+            {otherTravelLabel(item) ?? sub.label}
+          </ThemedText>
+        </View>
         <ThemedText type="smallBold">
           {[d.from, d.to].filter(Boolean).join('  →  ') || item.title}
         </ThemedText>

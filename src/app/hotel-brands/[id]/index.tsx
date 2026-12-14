@@ -6,6 +6,7 @@ import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react
 import { ArticleColumns, articleStyles, Callout, InfoTable, ToolsEnd, type ArticleSection, type GlanceFact, type ToolLink } from '@/components/article-ui';
 import { BrandHotelList, BrandTrips, hotelsOf, useBrandHotels } from '@/components/brand-hotels';
 import { BrandLogo, brandStyles } from '@/components/brand-ui';
+import { BackLink } from '@/components/hero-top';
 import { PhotoCredit } from '@/components/photo-credit';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
@@ -109,11 +110,7 @@ function BrandPage({ b }: { b: HotelBrand }) {
 
   return (
     <Screen>
-      <Link href="/hotel-brands">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← All hotel brands
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'All hotel brands', href: '/hotel-brands' }} title={b.name} />
 
       {guide.hero ? (
         <Hero b={b} />

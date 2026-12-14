@@ -24,6 +24,7 @@ import { CardStats } from './card-stats';
 import { FeaturedBadge, useFeaturedView } from './featured';
 import { LineIcon, type LineIconName } from './line-icon';
 import { dayHeartKey, type Heartable } from '@/lib/hearts';
+import { BackLink } from './hero-top';
 import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { ErrorText } from './ui';
@@ -97,11 +98,7 @@ export function CityMissing({ loading, error }: { loading: boolean; error: strin
 export function SubpageHead({ city, title, note, back }: { city: City; title: string; note?: string; back?: { label: string; href: Href } }) {
   return (
     <View style={{ gap: Spacing.three }}>
-      <Link href={back?.href ?? cityHref(city)}>
-        <ThemedText type="small" themeColor="textSecondary">
-          ← {back?.label ?? city.name}
-        </ThemedText>
-      </Link>
+      <BackLink parent={back ?? { label: city.name, href: cityHref(city) }} />
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="title" style={styles.pageTitle}>
           {title}
@@ -508,8 +505,8 @@ export function ThingCard({
     <View
       style={[styles.thing, highlight && { transform: [{ translateY: -2 }] }]}
       {...({ onMouseEnter: () => onHover?.(true), onMouseLeave: () => onHover?.(false) } as object)}>
-      <Link href={placeLink(place)} asChild onPress={onFeaturedTap}>
-        <Pressable>
+      <Link href={placeLink(place)} asChild>
+        <Pressable onPress={onFeaturedTap}>
           <View style={highlight ? { borderRadius: 18, boxShadow: `0 0 0 3px ${Accent}` } as object : undefined}>
             <PlacePhoto place={place} id={place.key} height={photoHeight} />
           </View>
