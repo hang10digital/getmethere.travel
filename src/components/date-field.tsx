@@ -9,6 +9,7 @@ export function DateField({
   onChange,
   mode = 'date',
   min,
+  max,
 }: {
   label: string;
   value: string;
@@ -16,6 +17,8 @@ export function DateField({
   mode?: 'date' | 'time';
   /** Earliest date allowed (YYYY-MM-DD). Only the web picker uses it. */
   min?: string;
+  /** Latest date allowed (YYYY-MM-DD). Only the web picker uses it. */
+  max?: string;
 }) {
   return (
     // Equal shares of the row, so a date and a time line up with the row below.
