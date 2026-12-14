@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
-import { FeaturedSpot } from '@/components/business-ui';
+import { useFeatured, withFeatured } from '@/components/featured';
 import { ExperienceTile, TicketCard } from '@/components/ideas-ui';
 import { FilterBar, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { placeHeart } from '@/components/place-card';
@@ -144,6 +144,7 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
     .sort(sorter(sort, facts));
   const filterKey = `${query}|${view}|${kind}|${cuisine}|${time}|${cost}|${area}|${who}|${when}|${quick}|${extras}|${sort}`;
   const { page, more, shown, total } = usePaging(places, filterKey, 24);
+  const featuredHere = useFeatured(view === 'experiences' ? undefined : city?.key, group === 'eat' ? 'eat' : 'do');
 
   if (!city) {
     return (
@@ -303,7 +304,7 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
       ) : (
         <>
           <Grid minWidth={260} max={3} rowGap={Spacing.four}>
-            {page.map((p) => {
+            {withFeatured(page, featuredHere, { all, only: filtered ? places : undefined }).map(({ place: p, featured }) => {
               const t = ticketsOf(p);
               return (
                 <ThingCard
@@ -312,12 +313,12 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
                   kicker={kindLine(p)}
                   book={t ? { label: t.label, url: t.url, source: 'city' } : undefined}
                   cost={costLabel(facts.get(p.key)?.cost) || undefined}
+                  featured={featured}
                 />
               );
             })}
           </Grid>
           <ShowMore shown={shown} total={total} noun="places" onPress={more} />
-          <FeaturedSpot city={city.key} section={group === 'eat' ? 'eat' : 'do'} exclude={page.map((p) => `${p.cityKey}/${p.key}`)} />
         </>
       )}
       {group === 'do' && entries.length > 0 && (

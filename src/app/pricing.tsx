@@ -2,6 +2,7 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Check, Eyebrow, Faq, Highlight, SectionHead, Tag, tint } from '@/components/pricing-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -13,8 +14,6 @@ import { COMPARE, PLANS, type CompareValue, type Plan } from '@/lib/plans';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import type { PlanId } from '@/lib/types';
 
-/** Accent at low opacity: a soft tint that works in light and dark mode. */
-const tint = (alpha: string) => `${Accent}${alpha}`;
 /** The plan we point most people to. */
 const RECOMMENDED: PlanId = 'traveller';
 
@@ -34,10 +33,8 @@ export default function PricingScreen() {
   return (
     <Screen>
       <View style={[styles.hero, wide && { paddingTop: Spacing.five }]}>
-        <View style={[styles.eyebrow, { backgroundColor: tint('1A') }]}>
-          <ThemedText type="smallBold" style={{ color: Accent }}>
-            Plans and pricing
-          </ThemedText>
+        <View style={{ alignItems: 'center' }}>
+          <Eyebrow label="Plans and pricing" />
         </View>
         <ThemedText type="title" style={[styles.heroTitle, !wide && { fontSize: 34, lineHeight: 40 }]}>
           Plan every trip for free.
@@ -49,9 +46,9 @@ export default function PricingScreen() {
       </View>
 
       <View style={styles.highlights}>
-        <Highlight icon="✉️" title="Forward your bookings" text="Send flight, hotel and ticket emails to your trip. We read them and line them up for you to add." paid />
+        <Highlight icon="✉️" title="Forward your bookings" text="Send flight, hotel and ticket emails to your trip. We read them and line them up for you to add." tag="Paid plans" />
         <Highlight icon="✨" title="AI trip planner" text="Describe a trip and get a full day-by-day draft, then change it by chat." />
-        <Highlight icon="👥" title="Plan together" text="Invite friends as planners, contributors or viewers. One paid planner covers the whole group." paid />
+        <Highlight icon="👥" title="Plan together" text="Invite friends as planners, contributors or viewers. One paid planner covers the whole group." tag="Paid plans" />
       </View>
 
       <View style={styles.cards}>
@@ -132,38 +129,6 @@ export default function PricingScreen() {
         </ThemedText>
       </View>
     </Screen>
-  );
-}
-
-function Highlight({ icon, title, text, paid }: { icon: string; title: string; text: string; paid?: boolean }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.highlight, { backgroundColor: theme.backgroundElement }]}>
-      <View style={[styles.iconBubble, { backgroundColor: tint('1F') }]}>
-        <ThemedText style={{ fontSize: 22, lineHeight: 28 }}>{icon}</ThemedText>
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' }}>
-          <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-            {title}
-          </ThemedText>
-          {paid && <Tag label="Paid plans" />}
-        </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          {text}
-        </ThemedText>
-      </View>
-    </View>
-  );
-}
-
-function Tag({ label, solid }: { label: string; solid?: boolean }) {
-  return (
-    <View style={[styles.tag, { backgroundColor: solid ? Accent : tint('1F') }]}>
-      <ThemedText type="smallBold" style={{ color: solid ? '#fff' : Accent, fontSize: 12, lineHeight: 16 }}>
-        {label}
-      </ThemedText>
-    </View>
   );
 }
 
@@ -252,34 +217,6 @@ function PlanCard({
   );
 }
 
-function Check({ text, strong }: { text: string; strong?: boolean }) {
-  return (
-    <View style={styles.checkRow}>
-      <View style={[styles.checkDot, { backgroundColor: tint('24') }]}>
-        <ThemedText style={{ color: Accent, fontSize: 11, lineHeight: 14, fontWeight: '800' }}>✓</ThemedText>
-      </View>
-      <ThemedText type={strong ? 'smallBold' : 'small'} style={{ flex: 1 }}>
-        {text}
-      </ThemedText>
-    </View>
-  );
-}
-
-function SectionHead({ title, lead }: { title: string; lead?: string }) {
-  return (
-    <View style={{ gap: Spacing.one }}>
-      <ThemedText type="subtitle" style={{ fontSize: 26, lineHeight: 34 }}>
-        {title}
-      </ThemedText>
-      {lead ? (
-        <ThemedText themeColor="textSecondary" style={{ maxWidth: 760 }}>
-          {lead}
-        </ThemedText>
-      ) : null}
-    </View>
-  );
-}
-
 function PackCard({ credits, price, drafts, note }: { credits: string; price: number; drafts: number; note?: string }) {
   const theme = useTheme();
   return (
@@ -298,28 +235,6 @@ function PackCard({ credits, price, drafts, note }: { credits: string; price: nu
         <ThemedText type="smallBold">Coming soon</ThemedText>
       </View>
     </View>
-  );
-}
-
-function Faq({ q, a }: { q: string; a: string }) {
-  const theme = useTheme();
-  const [open, setOpen] = useState(false);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      onPress={() => setOpen(!open)}
-      style={[styles.faqItem, { borderColor: theme.backgroundSelected }]}>
-      <View style={styles.cardTop}>
-        <ThemedText type="smallBold" style={{ fontSize: 16, flex: 1 }}>
-          {q}
-        </ThemedText>
-        <ThemedText themeColor="textSecondary" style={{ fontSize: 20 }}>
-          {open ? '–' : '+'}
-        </ThemedText>
-      </View>
-      {open && <ThemedText themeColor="textSecondary">{a}</ThemedText>}
-    </Pressable>
   );
 }
 
@@ -408,13 +323,9 @@ function CompareTable({ aiCell }: { aiCell: (id: PlanId) => string }) {
 
 const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.two },
-  eyebrow: { paddingHorizontal: Spacing.three, paddingVertical: 4, borderRadius: 999 },
   heroTitle: { textAlign: 'center', letterSpacing: -0.5 },
   heroLead: { textAlign: 'center', maxWidth: 640, fontSize: 18, lineHeight: 27 },
   highlights: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, marginTop: Spacing.three },
-  highlight: { flexGrow: 1, flexBasis: 280, flexDirection: 'row', gap: Spacing.three, padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'flex-start' },
-  iconBubble: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  tag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, alignSelf: 'center' },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, marginTop: Spacing.four },
   card: { flexGrow: 1, flexBasis: 230, borderWidth: 1, borderRadius: 20, padding: Spacing.four, gap: Spacing.three },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, minHeight: 26 },
@@ -422,7 +333,6 @@ const styles = StyleSheet.create({
   price: { fontSize: 44, lineHeight: 50, fontWeight: '700', letterSpacing: -1 },
   cta: { borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
   checkRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
-  checkDot: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   checkMark: { width: 18, textAlign: 'center' },
   section: { gap: Spacing.three, marginTop: Spacing.five + Spacing.two },
   table: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
@@ -431,10 +341,10 @@ const styles = StyleSheet.create({
   sectionRow: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
   label: { flex: 2.4, gap: 2 },
   col: { flex: 1, alignItems: 'center' },
+  checkDot: { alignItems: 'center', justifyContent: 'center' },
   cellDot: { width: 22, height: 22, borderRadius: 11 },
   packs: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   pack: { flexGrow: 1, flexBasis: 200, borderRadius: 16, padding: Spacing.three, gap: Spacing.one },
   faq: { gap: 0 },
   business: { marginTop: Spacing.five, borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.one, alignItems: 'center' },
-  faqItem: { borderBottomWidth: 1, paddingVertical: Spacing.three, gap: Spacing.two },
 });
