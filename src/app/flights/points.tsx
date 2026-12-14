@@ -1,9 +1,12 @@
-import { Link } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Link, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { IdeaTile, RewardsTile, ToolTile } from '@/components/award-ui';
 import { CitySection } from '@/components/city-ui';
-import { SampleNote } from '@/components/deal-card';
+import { FilterBar, MultiSelect, SingleSelect } from '@/components/explore-ui';
+import { CreateAlertButton } from '@/components/fare-alerts';
+import { PlaceField } from '@/components/place-field';
 import { FlightTabs } from '@/components/flight-tabs';
 import { CardGrid } from '@/components/place-card';
 import { PointsDealCard } from '@/components/points-deal-card';
@@ -12,23 +15,116 @@ import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { airportInfo } from '@/lib/airport-guide';
 import { AWARD_TOOLS, FLIGHT_IDEAS } from '@/lib/award-ideas';
-import { useHomeCode } from '@/lib/flight-home';
-import { samplePointsDeals } from '@/lib/points-deals';
+import { useLoad } from '@/hooks/use-load';
+import { loadWallet } from '@/lib/api';
+import { dealGoesTo, flightQuery, monthOf, type FlightDeal } from '@/lib/deals';
+import { MONTH_ORDER } from '@/lib/explore';
+import { EMPTY_ALERT, useAlerts, type NewAlert } from '@/lib/fare-alerts';
+import { originCode } from '@/lib/fares';
+import { useFromField, useHomeCode, useHomeFrom } from '@/lib/flight-home';
+import { resolvePlace } from '@/lib/geo';
+import { bookableWith, dealValue, programLabel, samplePointsDeals, type PointsDeal } from '@/lib/points-deals';
+import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { LEARN } from '@/lib/rewards-learn';
 import { rewardsForAirline, rewardsPrograms, type RewardsProgram } from '@/lib/rewards';
 import { PointsUpsell } from '@/components/upgrade-card';
 import { usePointsAccess } from '@/lib/plan-gates';
 
+const MINE = '_mine';
+const CABINS: FlightDeal['cabin'][] = ['Economy', 'Premium economy', 'Business', 'First'];
+const POINT_BANDS = [
+  { min: 0, max: 30000, label: 'Under 30k' },
+  { min: 30000, max: 60000, label: '30k to 60k' },
+  { min: 60000, max: 90000, label: '60k to 90k' },
+  { min: 90000, max: Infinity, label: '90k+' },
+];
+const STOP_OPTIONS = [
+  { value: 'nonstop', label: 'Nonstop' },
+  { value: 'stops', label: 'With stops' },
+];
+const SEAT_OPTIONS = ['1', '2', '3', '4'].map((n) => ({ value: n, label: n === '1' ? 'Any' : `${n}+` }));
+const cents = (d: PointsDeal) => dealValue(d)?.cents ?? 0;
+type Sort = 'value' | 'points' | 'newest' | 'soonest' | 'seats';
+const SORTS: { value: Sort; label: string; compare: (a: PointsDeal, b: PointsDeal) => number }[] = [
+  { value: 'value', label: 'Best value', compare: (a, b) => cents(b) - cents(a) },
+  { value: 'points', label: 'Fewest points', compare: (a, b) => a.points - b.points },
+  { value: 'newest', label: 'Newest found', compare: (a, b) => b.foundAt.localeCompare(a.foundAt) },
+  { value: 'soonest', label: 'Soonest', compare: (a, b) => a.depart.localeCompare(b.depart) },
+  { value: 'seats', label: 'Most seats', compare: (a, b) => b.seats - a.seats || a.points - b.points },
+];
+
 /**
  * Explore → Flights → Points: flying on points rather than cash. Points deals lead, as cards like the
- * cash deals (samples until we have an award feed), from the traveller's home airport. Then the tools
+ * cash deals (samples until we have an award feed), from the traveller's home airport, with From/To,
+ * filters (program incl. "Ones I can book" from the Wallet, cabin, points, month, stops, seats), sorts,
+ * and Create alert for the search on screen (Jetsetter). Then the tools
  * that find real seats, the trips where points go furthest (compact, each opening its program's guide),
  * the programs at the home airport, how-tos, and every airline and card program. Hotel points stay on /rewards.
  */
 function FlightPointsScreenBody() {
+  const user = useStore(selectCurrentUser);
+  const wallet = useStore(selectMyWallet);
+  useLoad(() => loadWallet(), user?.id ?? '');
+  const params = useLocalSearchParams<{ from?: string; to?: string }>();
+  const [from, setFrom] = useFromField(params.from);
+  const homeFrom = useHomeFrom();
+  const [to, setTo] = useState(params.to ?? '');
+  const [month, setMonth] = useState<string[]>([]);
+  const [cabin, setCabin] = useState<FlightDeal['cabin'][]>([]);
+  const [band, setBand] = useState<number[]>([]);
+  const [stops, setStops] = useState<string[]>([]);
+  const [programs, setPrograms] = useState<string[]>([]);
+  const [seats, setSeats] = useState('1');
+  const [sort, setSort] = useState<Sort>('value');
+  const { alerts } = useAlerts(!!user);
+
   const home = useHomeCode();
   const airport = home ? airportInfo(home) : undefined;
-  const deals = samplePointsDeals(home);
+  const all = useMemo(() => samplePointsDeals(originCode(from) ?? home), [from, home]);
+  const query = useMemo(() => flightQuery(from, to), [from, to]);
+  const toKnown = useMemo(() => new Set(all.flatMap((d) => resolvePlace(d.to)?.keys ?? [])), [all]);
+  const mine = useMemo(() => new Set(bookableWith([...new Set(all.map((d) => d.pointsProgram))], wallet)), [all, wallet]);
+  const programIds = [...new Set(all.map((d) => d.pointsProgram))].sort((a, b) => Number(mine.has(b)) - Number(mine.has(a)) || programLabel(a).localeCompare(programLabel(b)));
+  const months = MONTH_ORDER.filter((m) => all.some((d) => monthOf(d.depart) === m));
+  const cabins = CABINS.filter((c) => all.some((d) => d.cabin === c));
+
+  const results = all
+    .filter(
+      (d) =>
+        dealGoesTo(d, query) &&
+        (!month.length || month.includes(monthOf(d.depart))) &&
+        (!cabin.length || cabin.includes(d.cabin)) &&
+        (!band.length || band.some((i) => d.points >= POINT_BANDS[i].min && d.points < POINT_BANDS[i].max)) &&
+        (!stops.length || stops.includes(d.stops === 0 ? 'nonstop' : 'stops')) &&
+        (!programs.length || programs.some((p) => (p === MINE ? mine.has(d.pointsProgram) : p === d.pointsProgram))) &&
+        d.seats >= Number(seats),
+    )
+    .sort(SORTS.find((s) => s.value === sort)!.compare);
+
+  const filtered = !!((from.trim() && from !== homeFrom) || to.trim() || month.length || cabin.length || band.length || stops.length || programs.length || seats !== '1');
+  const clear = () => {
+    setFrom(homeFrom);
+    setTo('');
+    setMonth([]);
+    setCabin([]);
+    setBand([]);
+    setStops([]);
+    setPrograms([]);
+    setSeats('1');
+  };
+  // "Create alert" starts from the search on screen.
+  const alertStart: NewAlert = {
+    ...EMPTY_ALERT('points'),
+    from: from.trim(),
+    to: to.trim(),
+    cabins: cabin,
+    programs: programs.filter((p) => p !== MINE),
+    mine: programs.includes(MINE),
+    maxPoints: band.length ? Math.max(...band.map((i) => (Number.isFinite(POINT_BANDS[i].max) ? POINT_BANDS[i].max : 0))) || null : null,
+    nonstop: stops.length === 1 && stops[0] === 'nonstop',
+    months: month,
+    seats: Number(seats),
+  };
   const homePrograms = [
     ...new Map(
       (airport?.airlines ?? [])
@@ -40,12 +136,50 @@ function FlightPointsScreenBody() {
 
   return (
     <Screen>
-      <FlightTabs active="points" intro="Fly on points instead of cash: award deals, the tools that find seats, and the programs behind them." />
+      <FlightTabs active="points" />
 
-      <SampleNote>Sample points deals, to show how this will look. Award seats come and go, so check before you move points.</SampleNote>
+      {/* Above the filter bar, so the From and To suggestions open over it. */}
+      <View style={styles.fields}>
+        <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" idle={home ? [{ label: home, detail: 'Home' }] : []} />
+        <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or region" continents known={toKnown} />
+      </View>
+      <FilterBar
+        count={results.length}
+        noun={['deal', 'deals']}
+        onClear={filtered ? clear : undefined}
+        sorts={SORTS}
+        sort={sort}
+        onSort={setSort}
+        action={<CreateAlertButton start={alertStart} />}>
+        <MultiSelect
+          label="Program"
+          values={programs}
+          options={[
+            ...(mine.size ? [{ value: MINE, label: 'Ones I can book', hint: `${mine.size}` }] : []),
+            ...programIds.map((id) => ({ value: id, label: programLabel(id), hint: mine.has(id) ? 'Yours' : undefined })),
+          ]}
+          onChange={setPrograms}
+        />
+        <MultiSelect label="Cabin" values={cabin} options={cabins.map((c) => ({ value: c, label: c }))} onChange={setCabin} />
+        <MultiSelect label="Points" values={band} options={POINT_BANDS.map((b, i) => ({ value: i, label: b.label }))} onChange={setBand} />
+        <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
+        <MultiSelect label="Stops" values={stops} options={STOP_OPTIONS} onChange={setStops} />
+        <SingleSelect label="Seats" value={seats} options={SEAT_OPTIONS} onChange={setSeats} />
+      </FilterBar>
+      {alerts?.length ? (
+        <Link href="/alerts" asChild>
+          <Pressable hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+            <ThemedText type="small" style={{ color: Accent }}>
+              {`🔔 Your alerts (${alerts.length}) →`}
+            </ThemedText>
+          </Pressable>
+        </Link>
+      ) : null}
+
+      {results.length === 0 ? <ThemedText themeColor="textSecondary">No points deals match. Try another place or fewer filters.</ThemedText> : null}
       <CardGrid>
-        {deals.map((d) => (
-          <PointsDealCard key={d.id} deal={d} sample />
+        {results.map((d) => (
+          <PointsDealCard key={d.id} deal={d} wallet={wallet} sample />
         ))}
       </CardGrid>
 
@@ -100,6 +234,7 @@ function FlightPointsScreenBody() {
 }
 
 const styles = StyleSheet.create({
+  fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, zIndex: 20 },
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
 });
 
@@ -109,7 +244,7 @@ export default function FlightPointsScreen() {
   if (access) return <FlightPointsScreenBody />;
   return (
     <Screen>
-      <FlightTabs active="points" intro="Fly on points instead of cash: award deals, the tools that find seats, and the programs behind them." />
+      <FlightTabs active="points" />
       {access === false ? <PointsUpsell /> : null}
     </Screen>
   );

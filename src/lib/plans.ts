@@ -184,6 +184,10 @@ export const INVITE_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'pl
 export const POINTS_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 /** Plans with the trip assistant inside trips (api/trip-assistant.ts). Every plan keeps the AI trip drafter. */
 export const ASSISTANT_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
+/** Plans that can save fare alerts, points and cash (fare-alerts.sql enforces it). Sending starts with a live feed. */
+export const ALERT_PLANS: PlanId[] = ['jetsetter', 'planner'];
+/** Alerts one person can keep (fare-alerts.sql says the same). */
+export const MAX_ALERTS = 25;
 /** Plans whose support tickets go first in Admin → Support (marked Priority). */
 export const PRIORITY_SUPPORT_PLANS: PlanId[] = ['jetsetter', 'planner'];
 /** File space per trip, by the trip owner's plan, in MB (trip-storage-limits.sql). */

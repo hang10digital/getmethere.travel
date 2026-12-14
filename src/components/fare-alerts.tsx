@@ -1,0 +1,276 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { Accent, AccentTint, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { MONTH_ORDER } from '@/lib/explore';
+import {
+  ALERT_CABINS,
+  alertDetails,
+  alertRoute,
+  createAlert,
+  deleteAlert,
+  EMPTY_ALERT,
+  updateAlert,
+  type AlertKind,
+  type FareAlert,
+  type NewAlert,
+} from '@/lib/fare-alerts';
+import { useAlertsAccess } from '@/lib/plan-gates';
+import { programLabel } from '@/lib/points-deals';
+import { rewardsPrograms } from '@/lib/rewards';
+import { selectCurrentUser, useStore } from '@/lib/store';
+
+import { PlaceField } from './place-field';
+import { ThemedText } from './themed-text';
+import { Button, Chip, ErrorText, Row, Segmented } from './ui';
+import { AlertsUpsell } from './upgrade-card';
+
+const POINT_CAPS = [30000, 60000, 90000, 120000];
+const PRICE_CAPS = [300, 600, 1000, 2000];
+const k = (n: number) => `${n / 1000}k`;
+const short = (m: string) => m.slice(0, 3);
+
+/** The next 12 months, starting with this one. */
+function comingMonths(): string[] {
+  const now = new Date().getMonth();
+  return MONTH_ORDER.map((_, i) => MONTH_ORDER[(now + i) % 12]);
+}
+
+/**
+ * "🔔 Create alert": opens the alert sheet filled in from the search on screen. Jetsetter and Professional
+ * get the form; everyone else sees what Jetsetter adds. Signed-out people go to sign in.
+ */
+export function CreateAlertButton({ start, label = 'Create alert' }: { start: NewAlert; label?: string }) {
+  const user = useStore(selectCurrentUser);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        label={label}
+        icon="🔔"
+        variant="secondary"
+        size="sm"
+        onPress={() => (user ? setOpen(true) : router.push('/sign-in'))}
+        accessibilityLabel={start.kind === 'points' ? 'Create a points alert for this search' : 'Create a fare alert for this search'}
+      />
+      {open ? <AlertSheet start={start} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+/** Create a new alert (from `start`) or change one (`editing`). */
+export function AlertSheet({ start, editing, onClose }: { start: NewAlert; editing?: FareAlert; onClose: () => void }) {
+  const theme = useTheme();
+  const access = useAlertsAccess();
+  const [a, setA] = useState<NewAlert>(start);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const patch = (p: Partial<NewAlert>) => setA((x) => ({ ...x, ...p }));
+  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const points = a.kind === 'points';
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (editing) await updateAlert(editing.id, a);
+      else await createAlert(a);
+      setSaved(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+      <View style={styles.wrap} pointerEvents="box-none">
+        <ScrollView style={[styles.sheet, { backgroundColor: theme.background }]} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.header}>
+            <View style={{ gap: 2, flex: 1 }}>
+              <ThemedText type="subtitle" style={{ fontSize: 24 }}>
+                {editing ? 'Change alert' : points ? 'Points alert' : 'Fare alert'}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {points ? 'Hear when award seats like these open up.' : 'Hear when cash fares like these drop.'}
+              </ThemedText>
+            </View>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close">
+              <ThemedText themeColor="textSecondary" style={{ fontSize: 22 }}>
+                ✕
+              </ThemedText>
+            </Pressable>
+          </View>
+
+          {access === false ? (
+            <AlertsUpsell />
+          ) : saved ? (
+            <View style={[styles.box, { backgroundColor: AccentTint }]}>
+              <ThemedText type="smallBold" style={{ color: '#0B5D52' }}>
+                {editing ? 'Alert updated' : 'Alert saved'}
+              </ThemedText>
+              <ThemedText type="small">{`${alertRoute(a)} · ${alertDetails(a, programLabel)}`}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Alerts start going out by email as soon as live seat data is switched on. Yours is ready.
+              </ThemedText>
+              <Row>
+                <Button label="Done" onPress={onClose} size="sm" />
+                <Button
+                  label="See all alerts"
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => {
+                    onClose();
+                    router.push('/alerts');
+                  }}
+                />
+              </Row>
+            </View>
+          ) : (
+            <>
+              {editing ? null : (
+                <Segmented
+                  accessibilityLabel="Alert type"
+                  value={a.kind}
+                  onChange={(kind: AlertKind) => patch({ kind })}
+                  options={[
+                    { value: 'points', label: 'Points seats' },
+                    { value: 'cash', label: 'Cash fares' },
+                  ]}
+                />
+              )}
+              <View style={styles.fields}>
+                <PlaceField label="From" value={a.from} onChange={(from) => patch({ from })} placeholder="City or airport" />
+                <PlaceField label="To" value={a.to} onChange={(to) => patch({ to })} placeholder="City, country or region" continents />
+              </View>
+
+              <Part title="Cabin" note="None picked = any cabin">
+                {ALERT_CABINS.map((c) => (
+                  <Chip key={c} label={c} selected={a.cabins.includes(c)} onPress={() => patch({ cabins: toggle(a.cabins, c) })} />
+                ))}
+              </Part>
+
+              {points ? (
+                <>
+                  <Part title="Most points, one way">
+                    <Chip label="Any" selected={!a.maxPoints} onPress={() => patch({ maxPoints: null })} />
+                    {POINT_CAPS.map((n) => (
+                      <Chip key={n} label={`Up to ${k(n)}`} selected={a.maxPoints === n} onPress={() => patch({ maxPoints: n })} />
+                    ))}
+                  </Part>
+                  <Part title="Programs" note="None picked = any program">
+                    <Chip label="Ones I can book" selected={a.mine} onPress={() => patch({ mine: !a.mine, programs: [] })} />
+                    {rewardsPrograms('airline').map((r) => (
+                      <Chip key={r.id} label={r.name} selected={!a.mine && a.programs.includes(r.id)} onPress={() => patch({ mine: false, programs: toggle(a.programs, r.id) })} />
+                    ))}
+                  </Part>
+                </>
+              ) : (
+                <Part title="Most you'd pay">
+                  <Chip label="Any good deal" selected={!a.maxPrice} onPress={() => patch({ maxPrice: null })} />
+                  {PRICE_CAPS.map((n) => (
+                    <Chip key={n} label={`Under $${n.toLocaleString('en-US')}`} selected={a.maxPrice === n} onPress={() => patch({ maxPrice: n })} />
+                  ))}
+                </Part>
+              )}
+
+              <Part title="When" note="None picked = any time">
+                {comingMonths().map((m) => (
+                  <Chip key={m} label={short(m)} selected={a.months.includes(m)} onPress={() => patch({ months: toggle(a.months, m) })} />
+                ))}
+              </Part>
+
+              <View style={styles.twoUp}>
+                <Part title="Stops">
+                  <Chip label="Nonstop only" selected={a.nonstop} onPress={() => patch({ nonstop: !a.nonstop })} />
+                </Part>
+                <Part title="Seats together">
+                  <Segmented
+                    accessibilityLabel="Seats together"
+                    value={String(a.seats)}
+                    onChange={(v) => patch({ seats: Number(v) })}
+                    options={['1', '2', '3', '4'].map((v) => ({ value: v, label: v }))}
+                  />
+                </Part>
+              </View>
+
+              <ThemedText type="small" themeColor="textSecondary">
+                Sending soon: we&apos;ll email you when something matches, once live seat data is on.
+              </ThemedText>
+              <ErrorText message={error} />
+              <Row style={{ justifyContent: 'flex-end' }}>
+                <Button label="Cancel" variant="tertiary" onPress={onClose} />
+                <Button label={editing ? 'Save changes' : 'Save alert'} onPress={save} disabled={busy || access === null} />
+              </Row>
+            </>
+          )}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+function Part({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'baseline' }}>
+        <ThemedText type="smallBold">{title}</ThemedText>
+        {note ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            {note}
+          </ThemedText>
+        ) : null}
+      </View>
+      <View style={styles.chips}>{children}</View>
+    </View>
+  );
+}
+
+/** One saved alert on the Alerts page: what it watches, Pause, Change, Delete. */
+export function AlertRow({ alert: a }: { alert: FareAlert }) {
+  const theme = useTheme();
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = (f: () => Promise<void>) => f().catch((e: Error) => setError(e.message));
+  return (
+    <View style={[styles.row, { borderColor: theme.backgroundSelected, opacity: a.paused ? 0.65 : 1 }]}>
+      <ThemedText style={{ fontSize: 22 }}>{a.kind === 'points' ? '💳' : '🏷️'}</ThemedText>
+      <View style={{ flex: 1, gap: 2, minWidth: 200 }}>
+        <ThemedText type="smallBold">{alertRoute(a)}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {alertDetails(a, programLabel)}
+        </ThemedText>
+        <ThemedText type="small" style={{ color: a.paused ? undefined : Accent, fontSize: 12 }} themeColor={a.paused ? 'textSecondary' : undefined}>
+          {a.paused ? 'Paused' : a.lastSentAt ? `Last match ${new Date(a.lastSentAt).toLocaleDateString()}` : 'Sending soon'}
+        </ThemedText>
+        <ErrorText message={error} />
+      </View>
+      <Row>
+        <Button label={a.paused ? 'Resume' : 'Pause'} variant="tertiary" size="sm" onPress={() => run(() => updateAlert(a.id, { paused: !a.paused }))} />
+        <Button label="Change" variant="secondary" size="sm" onPress={() => setEditing(true)} />
+        <Button label="Delete" variant="dangerOutline" size="sm" onPress={() => run(() => deleteAlert(a.id))} />
+      </Row>
+      {editing ? <AlertSheet start={a} editing={a} onClose={() => setEditing(false)} /> : null}
+    </View>
+  );
+}
+
+export { EMPTY_ALERT };
+
+const styles = StyleSheet.create({
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
+  wrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
+  sheet: { width: '100%', maxWidth: MaxContentWidth - 140, maxHeight: '92%', flexGrow: 0, borderRadius: 20 },
+  content: { padding: Spacing.four, gap: Spacing.four },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  box: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
+  fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, zIndex: 10 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  twoUp: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.five },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 16, padding: Spacing.three },
+});

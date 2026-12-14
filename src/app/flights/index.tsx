@@ -7,6 +7,7 @@ import { SampleNote } from '@/components/deal-card';
 import { airlineHref, airlineInfo, hasAirlinePage } from '@/lib/airline-guide';
 import { FlightDealCard, tripNights } from '@/components/flight-deal-card';
 import { FilterBar, MultiSelect } from '@/components/explore-ui';
+import { CreateAlertButton } from '@/components/fare-alerts';
 import { FlightTabs } from '@/components/flight-tabs';
 import { CardGrid } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
@@ -26,6 +27,7 @@ import {
   type FlightDeal,
 } from '@/lib/deals';
 import { MONTH_ORDER } from '@/lib/explore';
+import { EMPTY_ALERT } from '@/lib/fare-alerts';
 import { originCode, useLiveFares } from '@/lib/fares';
 import { useFromField, useHomeFrom } from '@/lib/flight-home';
 import { resolvePlace } from '@/lib/geo';
@@ -187,7 +189,26 @@ export default function FlightsScreen() {
           </Link>
         ) : null}
       </View>
-      <FilterBar count={results.length} noun={['deal', 'deals']} onClear={filtered ? clear : undefined} sorts={sorts} sort={by} onSort={setSort}>
+      <FilterBar
+        count={results.length}
+        noun={['deal', 'deals']}
+        onClear={filtered ? clear : undefined}
+        sorts={sorts}
+        sort={by}
+        onSort={setSort}
+        action={
+          <CreateAlertButton
+            start={{
+              ...EMPTY_ALERT('cash'),
+              from: from.trim(),
+              to: to.trim(),
+              cabins: cabin,
+              maxPrice: price.length ? Math.max(...price.map((i) => (Number.isFinite(PRICE_BANDS[i].max) ? PRICE_BANDS[i].max : 0))) || null : null,
+              nonstop: stops.length === 1 && stops[0] === 'nonstop',
+              months: month,
+            }}
+          />
+        }>
         <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
         {lengths.length > 1 ? (
           <MultiSelect label="Trip length" values={length} options={lengths.map((l) => ({ value: l.value, label: l.label, hint: l.hint }))} onChange={setLength} />
