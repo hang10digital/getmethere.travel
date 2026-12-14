@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -222,19 +222,60 @@ export function TrackCard({ track }: { track: BadgeTrack }) {
  * The profile's badges: how many earned, the best of each track, and on your own profile the ones you're
  * closest to. "See all" opens the full page.
  */
-export function ProfileBadges({ report, href, own, almost, limit = 8 }: { report: BadgeReport; href: string; own?: boolean; almost: BadgeTrack[]; limit?: number }) {
+export function ProfileBadges({ report, href, own, almost }: { report: BadgeReport; href: string; own?: boolean; almost: BadgeTrack[] }) {
+  const theme = useTheme();
   const best = showcase(report);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const [width, setWidth] = useState(0);
+  const [x, setX] = useState(0);
+  const step = CHIP + Spacing.two;
+  const total = best.length * step - Spacing.two;
+  const overflows = width > 0 && total > width + 4;
+  const page = (dir: 1 | -1) =>
+    scroller.current?.scrollTo({ x: Math.max(0, x + dir * Math.max(step, Math.floor(width / step) * step)), animated: true });
   return (
     <View style={styles.profile}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {report.earned.length.toLocaleString('en-US')} of {report.total.toLocaleString('en-US')} badges earned
-      </ThemedText>
+      <View style={styles.rowHead}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {report.earned.length.toLocaleString('en-US')} of {report.total.toLocaleString('en-US')} badges earned
+        </ThemedText>
+        {overflows ? (
+          <View style={styles.arrows}>
+            {([-1, 1] as const).map((dir) => {
+              const on = dir < 0 ? x > 4 : x + width < total - 4;
+              return (
+                <Pressable
+                  key={dir}
+                  onPress={() => page(dir)}
+                  disabled={!on}
+                  accessibilityRole="button"
+                  accessibilityLabel={dir < 0 ? 'Previous badges' : 'More badges'}
+                  style={[styles.arrow, { borderColor: theme.backgroundSelected, opacity: on ? 1 : 0.35 }]}>
+                  <ThemedText style={{ fontSize: 18, lineHeight: 20 }}>{dir < 0 ? '‹' : '›'}</ThemedText>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+      </View>
       {best.length ? (
-        <Grid minWidth={104} max={8} min={3} gap={Spacing.two} rowGap={Spacing.three}>
-          {best.slice(0, limit).map((b) => (
-            <BadgeChip key={b.key} badge={b} />
+        // Every track's best level in one sideways row: swipe on phones, ‹ › on a computer.
+        <ScrollView
+          ref={scroller}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}
+          scrollEventThrottle={32}
+          snapToInterval={step}
+          decelerationRate="fast"
+          contentContainerStyle={styles.badgeRow}>
+          {best.map((b) => (
+            <View key={b.key} style={{ width: CHIP }}>
+              <BadgeChip badge={b} />
+            </View>
           ))}
-        </Grid>
+        </ScrollView>
       ) : null}
       {own && almost.length ? (
         <View style={styles.almost}>
@@ -270,7 +311,14 @@ export function ProfileBadges({ report, href, own, almost, limit = 8 }: { report
   );
 }
 
+/** Width of one badge in the profile's row. */
+const CHIP = 112;
+
 const styles = StyleSheet.create({
+  rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.three },
+  arrows: { flexDirection: 'row', gap: Spacing.two },
+  arrow: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  badgeRow: { gap: Spacing.two, paddingBottom: Spacing.one },
   chip: { alignItems: 'center', gap: 2 },
   chipName: { textAlign: 'center', fontSize: 13, lineHeight: 17, marginTop: Spacing.one },
   chipSub: { textAlign: 'center', fontSize: 11, lineHeight: 14 },
