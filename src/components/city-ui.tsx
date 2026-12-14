@@ -94,12 +94,12 @@ export function CityMissing({ loading, error }: { loading: boolean; error: strin
 }
 
 /** "← Sydney" plus the page title, for the pages inside a city. */
-export function SubpageHead({ city, title, note }: { city: City; title: string; note?: string }) {
+export function SubpageHead({ city, title, note, back }: { city: City; title: string; note?: string; back?: { label: string; href: Href } }) {
   return (
     <View style={{ gap: Spacing.three }}>
-      <Link href={cityHref(city)}>
+      <Link href={back?.href ?? cityHref(city)}>
         <ThemedText type="small" themeColor="textSecondary">
-          ← {city.name}
+          ← {back?.label ?? city.name}
         </ThemedText>
       </Link>
       <View style={{ gap: Spacing.one }}>

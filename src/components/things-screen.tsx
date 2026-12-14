@@ -7,7 +7,11 @@ import { featuredAsPlace, featuredSlots, useFeatured, withFeatured } from '@/com
 import { ExperienceTile, TicketCard } from '@/components/ideas-ui';
 import { FilterBar, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { placeHeart, PlaceCard } from '@/components/place-card';
-import { useCityAreas, type CityArea } from '@/lib/areas';
+import { type CityArea } from '@/lib/areas';
+import { AreaMissing, areaPlace, useAreaScope } from '@/components/area-scope';
+import { areaHref } from '@/components/area-ui';
+import { usePageTitle } from '@/lib/nav-trail';
+import { usePageMeta } from '@/lib/page-meta';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
@@ -73,7 +77,7 @@ const NOTES: Record<ThingsView, string> = {
  *   travellers wrote them, with the operators and partners' offers.
  * Day trips have their own page; loose ideas ("Dinner in Old Town") stay in travellers' own trips.
  */
-export function ThingsScreen({ view }: { view: ThingsView }) {
+export function ThingsScreen({ view, areaKey }: { view: ThingsView; /** Just one neighbourhood's places (its own View all page). */ areaKey?: string }) {
   const params = useLocalSearchParams<Record<string, string | undefined>>();
   const { city, loading, error } = useCity();
   const [query, setQuery] = useState(params.q ?? '');
@@ -115,9 +119,11 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
     return () => clearTimeout(t);
   }, [view, query, kind, cuisine, time, cost, area, who, when, quick, extras, sort, section]);
 
+  const scope = useAreaScope(city, view === 'experiences' ? undefined : areaKey);
+  const inArea = scope.area;
+  const cityAreas = scope.areas;
   // Operators (Flagship Cruises, a surf school) are listed under Experiences instead.
-  const everywhere = useMemo(() => (city?.places ?? []).filter((p) => !p.operator), [city]);
-  const cityAreas = useCityAreas(city);
+  const everywhere = useMemo(() => (inArea ? scope.places : (city?.places ?? [])).filter((p) => !p.operator), [city, inArea, scope.places]);
   const facts = usePlaceFacts(everywhere, city?.key ?? '', city?.name ?? '', cityAreas);
 
   const kinds = useMemo(() => new Map(everywhere.map((p) => [p.key, kindOf(p)])), [everywhere]);
@@ -146,11 +152,19 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
   const { page, more, shown, total } = usePaging(places, filterKey, 24);
   // Experiences: single businesses that run them (a cruise line, a surf school) take the featured slots.
   const featuredHere = useFeatured(city?.key, view === 'experiences' ? 'experience' : group === 'eat' ? 'eat' : 'do');
+  const where = city ? (inArea ? areaPlace(inArea, city) : city.name) : '';
+  const heading = `${TITLES[view]} in ${inArea ? inArea.name : city?.name ?? ''}`;
+  usePageTitle(city ? heading : undefined);
+  usePageMeta(
+    city && (!areaKey || inArea)
+      ? { title: `${TITLES[view]} in ${where}`, description: view === 'experiences' ? `${NOTES[view]} In ${where}, from real travellers' trips.` : `${all.length} ${all.length === 1 ? noun1(group) : noun2(group)} in ${where} from real travellers' trips. ${NOTES[view]}`, image: inArea?.photoUrl }
+      : null,
+  );
 
-  if (!city) {
+  if (!city || scope.missing) {
     return (
       <Screen>
-        <CityMissing loading={loading} error={error} />
+        {scope.missing ? <AreaMissing city={city} loading={loading} error={error} /> : <CityMissing loading={loading} error={error} />}
       </Screen>
     );
   }
@@ -180,7 +194,7 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
   const costs = COST_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.cost?.band === o.value) })).filter((o) => o.n);
   const areaCounts = new Map<string, number>();
   for (const f of facts.values()) if (f.area) areaCounts.set(f.area, (areaCounts.get(f.area) ?? 0) + 1);
-  const areaOptions = [...areaCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const areaOptions = inArea ? [] : [...areaCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const parties = PARTY_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.parties.has(o.value)) })).filter((o) => o.n);
   const seasons = SEASON_OPTIONS.map((o) => ({ ...o, n: count((_p, f) => f.seasons.has(o.value)) })).filter((o) => o.n);
   const quicks = QUICK_OPTIONS.filter((o) => quick.includes(o.value) || count((p, f) => quickMatch(o.value, p, f)) > 0);
@@ -203,7 +217,12 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
 
   return (
     <Screen>
-      <SubpageHead city={city} title={`${TITLES[view]} in ${city.name}`} note={NOTES[view]} />
+      <SubpageHead
+        city={city}
+        title={heading}
+        note={inArea ? `${NOTES[view]} Just the ones in ${inArea.name}.` : NOTES[view]}
+        back={inArea ? { label: inArea.name, href: areaHref(inArea) as never } : undefined}
+      />
 
       <PartnerStrip city={city.name} country={city.country} />
 
@@ -302,7 +321,11 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
 
       {places.length === 0 ? (
         <View style={{ gap: Spacing.two }}>
-          <ThemedText themeColor="textSecondary">Nothing like that in {city.name} trips yet.</ThemedText>
+          <ThemedText themeColor="textSecondary">
+            {inArea && !all.length
+              ? `No ${noun2(group)} in ${inArea.name} in travellers' trips yet.`
+              : `Nothing like that in ${inArea ? inArea.name : city.name} trips yet.`}
+          </ThemedText>
           <Pressable onPress={clear}>
             <ThemedText type="smallBold" style={{ color: Accent }}>
               Clear filters
@@ -312,7 +335,7 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
       ) : (
         <>
           <Grid minWidth={260} max={3} rowGap={Spacing.four}>
-            {withFeatured(page, featuredHere, { all, only: filtered ? places : undefined }).map(({ place: p, featured }) => {
+            {withFeatured(page, featuredHere, { all, only: filtered || inArea ? places : undefined }).map(({ place: p, featured }) => {
               const t = ticketsOf(p);
               return (
                 <ThingCard
@@ -329,7 +352,7 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
           <ShowMore shown={shown} total={total} noun="places" onPress={more} />
         </>
       )}
-      {group === 'do' && entries.length > 0 && (
+      {group === 'do' && !inArea && entries.length > 0 && (
         <View style={{ gap: Spacing.three, marginTop: Spacing.three }}>
           <ThemedText type="subtitle" style={{ fontSize: 22 }}>
             More to see in {city.name}
@@ -403,6 +426,9 @@ const panelStyles = StyleSheet.create({
   button: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 7 },
   panel: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.three },
 });
+
+const noun1 = (g: KindGroup) => (g === 'eat' ? 'place to eat or drink' : 'thing to see and do');
+const noun2 = (g: KindGroup) => (g === 'eat' ? 'places to eat and drink' : 'things to see and do');
 
 /** A thing to do's tickets link, with any admin fix applied. */
 const ticketsOf = (p: Place) => placeTickets({ placeKey: placeKeyOf(p.title, p.location) });
