@@ -1,7 +1,8 @@
 /**
  * A photo of each guide airline's own plane, for the top of its guide: the lead image of the airline's
  * Wikidata item (P18), which is a Wikimedia Commons file, with its photographer and licence read from the
- * file's Commons page in December 2026. Shown through Commons thumbnails, credited on the photo.
+ * file's Commons page in December 2026 (Southwest swapped by hand for a photo in its current colours).
+ * Shown through Commons thumbnails, credited on the photo.
  */
 export type AirlinePhoto = { file: string; path: string; width: number; artist: string; license: string };
 
@@ -9,7 +10,7 @@ export const AIRLINE_PHOTOS: Record<string, AirlinePhoto> = {
   AA: { file: "N189AN KJFK (37741857042).jpg", path: '1/1b', width: 2048, artist: "Venkat Mangudi", license: 'CC BY-SA 2.0' },
   DL: { file: "N508DN, a350 (39758160940).jpg", path: 'd/dc', width: 1200, artist: "Jeroen Stroes Aviation Photography from Netherlands", license: 'CC BY 2.0' },
   UA: { file: "United Airlines, N69063, Boeing 767-424 ER (49597633137).jpg", path: '1/1b', width: 1200, artist: "Anna Zvereva from Tallinn, Estonia", license: 'CC BY-SA 2.0' },
-  WN: { file: "Southwest Airlines plane.jpg", path: 'f/f2', width: 2048, artist: "Luiz Eduardo", license: 'CC BY 2.0' },
+  WN: { file: "N730SW 737-7H4.jpg", path: 'd/d4', width: 2776, artist: "PlanespotterA320", license: 'CC BY-SA 4.0' },
   AS: { file: "Alaska Boeing 737-900ER N407AS departing Boston June 2025.jpg", path: 'e/e9', width: 7176, artist: "4300streetcar", license: 'CC BY 4.0' },
   B6: { file: "JetBlue A320 at Orlando.jpeg", path: '8/8d', width: 2921, artist: "12anonymoususer34 at English Wikipedia", license: 'CC BY-SA 3.0' },
   HA: { file: "Hawaiian B763ER N584HA 2009-02-01.jpg", path: '2/21', width: 3071, artist: "Musashi1600", license: 'CC BY-SA 3.0' },
