@@ -714,7 +714,7 @@ const SETS: { id: string; name: string; region: string; codes: string }[] = [
   { id: 'north-africa', name: 'Maghreb and Nile', region: 'North Africa', codes: 'DZ EG LY MA TN' },
   { id: 'east-africa', name: 'Safari circuit', region: 'East Africa', codes: 'KE RW TZ UG' },
   { id: 'southern-africa', name: 'Southern Africa', region: 'southern Africa', codes: 'BW MZ NA ZA ZM ZW' },
-  { id: 'north-america', name: 'North American trio', region: 'Canada, Mexico and the US', codes: 'CA MX US' },
+  { id: 'north-america', name: 'North American trio', region: 'Canada, Mexico and the USA', codes: 'CA MX US' },
   { id: 'central-america', name: 'Isthmus', region: 'Central America', codes: 'BZ CR GT HN NI PA SV' },
   { id: 'caribbean', name: 'Caribbean', region: 'the Greater Antilles', codes: 'CU DO HT JM' },
   { id: 'andes', name: 'Andes', region: 'the Andean countries', codes: 'AR BO CL CO EC PE' },
@@ -939,7 +939,12 @@ const TRACKS: Track[] = [
       group: 'collections',
       icon: SET_GLYPHS[s.id] ?? `map:${codes.join(' ')}`,
       title: s.name,
-      goal: () => `Visit every country in ${s.region}: ${codes.map((c) => countryByCode(c)!.name).join(', ')}`,
+      // A region that is just its countries ("Spain and Portugal") reads as "Visit Spain and Portugal";
+      // a named region lists its countries after a colon.
+      goal: () =>
+        /^[A-Z][^,]* and |^[A-Z].*, .* and /.test(s.region)
+          ? `Visit ${s.region}`
+          : `Visit every country in ${s.region}: ${codes.map((c) => countryByCode(c)!.name).join(', ')}`,
       // Bigger sets are harder: two countries is bronze, seven or more is gold.
       tiers: [{ at: codes.length, name: s.name, metal: codes.length <= 2 ? 0 : codes.length <= 4 ? 1 : codes.length <= 6 ? 2 : 3 }],
       value: (m) => codes.filter((c) => m.countries.has(c)).length,

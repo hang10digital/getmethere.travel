@@ -11,10 +11,13 @@
  * Then it works through catalog places that still need a check (places.next_check): Wikidata for any of them,
  * Google only for places in enough real trips, under the same once-per-place rule and monthly cap; Google
  * "closed for good" hides the place. And it hides places it added that nobody uses or that travellers vote down.
+ * First of all it folds catalog rows named like a plan ("Lunch at Liberty Public Market") into the real place,
+ * with their saves, votes, lists and trips (plan-title-places.sql); the app's own title rules decide.
  *
  * Needs SUPABASE_SERVICE_ROLE_KEY and place-candidates.sql. No personal data goes to Wikidata or Google:
  * only the place's name and town.
  */
+import { catalogPlaceOf } from '../src/lib/plan-kind';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 
 /** Google Text Search with Pro fields (name, location, status): $32 per 1,000 calls. */
@@ -156,6 +159,8 @@ export async function run(svc: Me) {
   const started = Date.now();
   const tally = { checked: 0, added: 0, rejected: 0, exceptions: 0, googleCalls: 0, hidden: 0 };
   const notes: string[] = [];
+  const folded = await foldPlanTitles(svc);
+  if (folded.merged || folded.renamed) notes.push(`Folded ${folded.merged + folded.renamed} plan-named places into the real place (${folded.merged} merged, ${folded.renamed} renamed).`);
   tally.hidden = (await rpc<number>(svc, 'place_candidates_demote', {})) ?? 0;
 
   const ready = (await rpc<Candidate[]>(svc, 'place_candidates_ready', { p_limit: MAX_PER_RUN })) ?? [];
@@ -273,6 +278,30 @@ export async function run(svc: Me) {
     p_note: notes.join(' ') || null,
   });
   return { ...tally, spentCents: spent, capCents: cap, notes };
+}
+
+/**
+ * Catalog rows named like a plan: "Lunch at Liberty Public Market" is Liberty Public Market. Each row is read
+ * once (places.checks.title); the database moves everything across. No Wikidata or Google calls.
+ */
+export async function foldPlanTitles(svc: Me, limit = 300) {
+  const out = { read: 0, merged: 0, renamed: 0, kept: 0 };
+  type Row = { city_key: string; slug: string; name: string; location: string };
+  const rows = (await rpc<Row[]>(svc, 'place_title_due', { p_limit: limit })) ?? [];
+  for (const r of rows) {
+    const to = catalogPlaceOf(r.name, r.location.split(',')[0]);
+    const result = await rpc<string>(svc, 'place_title_result', {
+      p_city_key: r.city_key,
+      p_slug: r.slug,
+      p_to_name: to?.name ?? null,
+      p_create: to?.sure ?? false,
+    });
+    out.read++;
+    if (result === 'merged') out.merged++;
+    else if (result === 'renamed') out.renamed++;
+    else if (result === 'kept') out.kept++;
+  }
+  return out;
 }
 
 async function handle(request: Request, allowed: boolean) {
