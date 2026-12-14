@@ -1,0 +1,283 @@
+import { daysBetween, formatDay } from './dates';
+import { placeOf } from './geo';
+import { formatTime } from './prefs';
+import { airportCoords } from './travel-stats';
+import type { ItineraryItem } from './types';
+
+/**
+ * Trip check: plain rules (no AI, no network, no credits) that look over an itinerary for the gaps people
+ * really hit on the road. Works on AI drafts and saved trips alike.
+ *
+ * - a night with nowhere to sleep
+ * - two places far apart on consecutive plans with nothing getting you between them
+ * - a plan that starts before you land, or plans that overlap
+ * - a tight connection between flights
+ * - a stay that runs past the day you fly home
+ * - a hire car with no drop-off
+ *
+ * Each issue says what's wrong in plain words and carries `ask`, a message the AI can act on to fix it.
+ */
+export type TripIssue = {
+  /** Stable for the same problem, so a dismissed one stays dismissed. */
+  id: string;
+  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'car';
+  /** problem: something will go wrong on the trip. tip: worth a look. */
+  level: 'problem' | 'tip';
+  title: string;
+  detail: string;
+  /** The day to fix it on (first night, the day of the clash...). */
+  day: string;
+  /** For missing nights: the morning after the last night (a stay's check-out). */
+  endDay?: string;
+  /** The town it's about, for "Find a stay in Kyoto". */
+  place?: string;
+  /** The plans it's about. */
+  itemIds: string[];
+  /** What to tell the AI to fix it. */
+  ask: string;
+};
+
+type Item = Pick<ItineraryItem, 'id' | 'category' | 'subtype' | 'title' | 'day' | 'time' | 'details'>;
+
+const FAR_KM = 150;
+const MIN_CONNECTION = 60;
+
+const mins = (t?: string | null) => (t && /^\d{2}:\d{2}/.test(t) ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : null);
+const town = (s?: string) => (s ?? '').split(',').map((p) => p.trim()).filter(Boolean).pop() ?? '';
+const shortPlace = (s?: string) => {
+  const parts = (s ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+  // "Shinjuku, Tokyo, Japan" reads best as "Tokyo"; "Kyoto" stays "Kyoto".
+  return parts.length >= 3 ? parts[parts.length - 2] : parts.length === 2 && parts[1].length > 3 ? parts[1] : (parts[0] ?? '');
+};
+const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
+const nightsLabel = (n: number) => `${n} ${n === 1 ? 'night' : 'nights'}`;
+
+/** Coordinates looked up on the map for places our bundled list doesn't know (towns with no airport). */
+export type ExtraCoords = Record<string, [number, number] | null>;
+
+/** Rough coordinates for a place name, from our bundled airport list (a city's own airport). */
+function bundled(text?: string): [number, number] | null {
+  const raw = text?.trim();
+  if (!raw) return null;
+  const code = raw.match(/\(([A-Z]{3})\)/)?.[1] ?? (/^[A-Z]{3}$/.test(raw) ? raw : undefined);
+  if (code) return airportCoords(code);
+  const place = placeOf(raw);
+  if (!place || (place.kind !== 'city' && place.kind !== 'airport')) return null;
+  const a = place.keys.find((k) => k.startsWith('a:'));
+  return a ? airportCoords(a.slice(2)) : null;
+}
+
+/** Places on the trip that the bundled list can't place, to look up on the map (useTripCheck). */
+export function unknownPlaces(all: Item[]): string[] {
+  const names = new Set<string>();
+  for (const i of all) {
+    if (!i.day || i.category === 'other') continue;
+    for (const n of ends(i)) if (n?.trim() && !bundled(n)) names.add(n.trim());
+  }
+  return [...names].slice(0, 30);
+}
+
+function km(a: [number, number], b: [number, number]) {
+  const rad = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * rad;
+  const dLng = (b[1] - a[1]) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** Where an item happens: start and end place (travel goes from → to; everything else stays put). */
+function ends(i: Item): [string | undefined, string | undefined] {
+  if (i.category === 'travel') return [i.details.from, i.details.to];
+  return [i.details.location, i.details.location];
+}
+
+export function checkTrip(all: Item[], extra: ExtraCoords = {}): TripIssue[] {
+  const where = (text?: string) => bundled(text) ?? (text ? (extra[text.trim()] ?? null) : null);
+  const dated = all
+    .filter((i) => i.day)
+    .sort((a, b) => `${a.day} ${a.time ?? '99'}`.localeCompare(`${b.day} ${b.time ?? '99'}`));
+  if (!dated.length) return [];
+  const issues: TripIssue[] = [];
+  const stays = dated.filter((i) => i.category === 'stay');
+  const travel = dated.filter((i) => i.category === 'travel');
+  const first = dated[0].day!;
+  const last = dated.reduce((m, i) => [m, i.day!, i.details.endDay && i.category !== 'stay' ? i.details.endDay : ''].sort().pop()!, first);
+
+  // 1. Every night needs a bed: a stay, or an overnight journey (or a multi-day tour, cruise, trek).
+  // A list of plans around home (no stays and no travel) isn't a trip away, so it's left alone.
+  if ((stays.length || travel.length) && first < last) {
+    const covered = (night: string) =>
+      dated.some((i) => {
+        const end = i.details.endDay;
+        if (i.category === 'stay') return end ? i.day! <= night && night < end : i.day === night;
+        return !!end && end > i.day! && i.day! <= night && night < end;
+      });
+    // The traveller's base that night, for "Find a stay in …".
+    const placeOn = (night: string) => {
+      const that = dated.filter((i) => i.day === night && i.category !== 'stay');
+      const lastThere = [...that].reverse().find((i) => i.category === 'travel' ? i.details.to : i.details.location);
+      if (lastThere) return shortPlace(lastThere.category === 'travel' ? lastThere.details.to : lastThere.details.location);
+      const before = [...stays].reverse().find((s) => s.day! <= night);
+      return shortPlace(before?.details.location);
+    };
+    const nights = daysBetween(first, last).slice(0, -1);
+    let run: string[] = [];
+    const flush = () => {
+      if (!run.length) return;
+      const place = placeOn(run[0]);
+      const span = run.length === 1 ? `the night of ${formatDay(run[0])}` : `${formatDay(run[0])} to ${formatDay(run[run.length - 1])} (${nightsLabel(run.length)})`;
+      issues.push({
+        id: `stay:${run[0]}:${run.length}`,
+        kind: 'stay',
+        level: 'problem',
+        title: run.length === 1 ? `Nowhere to stay on ${formatDay(run[0])}` : `Nowhere to stay for ${nightsLabel(run.length)}`,
+        detail: `Nothing covers ${span}${place ? ` in ${place}` : ''}.`,
+        day: run[0],
+        endDay: nextDay(run[run.length - 1]),
+        place: place || undefined,
+        itemIds: [],
+        ask: `There's no place to stay for ${span}${place ? ` in ${place}` : ''}. Add a stay that covers ${run.length === 1 ? 'that night' : 'those nights'}, or extend a nearby stay if that makes more sense. Keep everything else.`,
+      });
+      run = [];
+    };
+    for (const n of nights) {
+      if (covered(n)) flush();
+      else run.push(n);
+    }
+    flush();
+  }
+
+  // 2. Far apart with nothing between: the end of one plan and the start of the next are 150+ km apart
+  // and neither is a journey. Only places we can place on the map count, so it rarely cries wolf.
+  let at: { place: string; pt: [number, number]; item: Item } | null = null;
+  for (const i of dated) {
+    if (i.category === 'other') continue;
+    const [start, end] = ends(i);
+    const startPt = where(start);
+    if (at && startPt && i.category !== 'travel') {
+      const d = km(at.pt, startPt);
+      if (d > FAR_KM) {
+        const a = shortPlace(at.place) || town(at.place);
+        const b = shortPlace(start) || town(start);
+        issues.push({
+          id: `gap:${at.item.id}:${i.id}`,
+          kind: 'gap',
+          level: 'problem',
+          title: `No way to get from ${a} to ${b}`,
+          detail: `${at.item.title} is in ${a}, then ${i.title} is in ${b} (${formatDay(i.day!)}), about ${Math.round(d / 10) * 10} km away, with no journey in between.`,
+          day: i.day!,
+          place: b,
+          itemIds: [at.item.id, i.id],
+          ask: `There's no travel between ${a} and ${b}: "${at.item.title}" (${formatDay(at.item.day!)}) is in ${a} and "${i.title}" (${formatDay(i.day!)}) is in ${b}, about ${Math.round(d)} km apart. Add the journey between them (train, flight, drive or bus, with realistic times), moving plans if needed.`,
+        });
+      }
+    }
+    // A travel item with a start the map knows also bridges from wherever they were.
+    const endPt = where(end);
+    if (endPt) at = { place: end!, pt: endPt, item: i };
+    else if (i.category === 'travel') at = null;
+  }
+
+  // 3. Clashes: something planned before you land, or two timed plans that overlap.
+  for (const t of travel) {
+    const arriveDay = t.details.endDay || t.day!;
+    const arrive = mins(t.details.endTime);
+    if (arrive === null) continue;
+    for (const i of dated) {
+      if (i.id === t.id || i.category === 'stay' || i.category === 'other' || i.day !== arriveDay) continue;
+      const start = mins(i.time);
+      const leave = mins(t.time);
+      // Only plans after this journey sets off (or on the next day for overnight journeys) can clash with its landing.
+      if (start === null || start >= arrive || (arriveDay === t.day && leave !== null && start < leave)) continue;
+      issues.push({
+        id: `clash:${t.id}:${i.id}`,
+        kind: 'clash',
+        level: 'problem',
+        title: `${i.title} starts before you arrive`,
+        detail: `It's at ${formatTime(i.time)} on ${formatDay(i.day!)}, but ${t.title} gets in at ${formatTime(t.details.endTime)}.`,
+        day: i.day!,
+        itemIds: [t.id, i.id],
+        ask: `"${i.title}" is at ${i.time} on ${i.day}, but "${t.title}" only arrives at ${t.details.endTime}. Move it to a time that works after arrival (allow time to get from the station or airport), or to another day.`,
+      });
+    }
+  }
+  const timed = dated.filter((i) => i.category === 'activity' && mins(i.time) !== null && mins(i.details.endTime) !== null && (!i.details.endDay || i.details.endDay === i.day));
+  for (let n = 1; n < timed.length; n++) {
+    const a = timed[n - 1];
+    const b = timed[n];
+    if (a.day !== b.day || mins(b.time)! >= mins(a.details.endTime)!) continue;
+    issues.push({
+      id: `clash:${a.id}:${b.id}`,
+      kind: 'clash',
+      level: 'problem',
+      title: `${a.title} and ${b.title} overlap`,
+      detail: `On ${formatDay(a.day!)}, ${a.title} runs until ${formatTime(a.details.endTime)} but ${b.title} starts at ${formatTime(b.time)}.`,
+      day: a.day!,
+      itemIds: [a.id, b.id],
+      ask: `"${a.title}" and "${b.title}" overlap on ${a.day}. Re-time one of them, or move one to another day.`,
+    });
+  }
+
+  // 4. Tight connections between flights on the same journey.
+  const flights = travel.filter((t) => t.subtype === 'flight');
+  for (let n = 1; n < flights.length; n++) {
+    const a = flights[n - 1];
+    const b = flights[n];
+    const land = mins(a.details.endTime);
+    const leave = mins(b.time);
+    if (land === null || leave === null || (a.details.endDay || a.day) !== b.day) continue;
+    const gap = leave - land;
+    if (gap < 0 || gap >= MIN_CONNECTION) continue;
+    issues.push({
+      id: `connection:${a.id}:${b.id}`,
+      kind: 'connection',
+      level: 'tip',
+      title: `Only ${gap} min to change planes`,
+      detail: `${a.title} lands at ${formatTime(a.details.endTime)} and ${b.title} leaves at ${formatTime(b.time)}. That's tight, especially if you change terminals.`,
+      day: b.day!,
+      itemIds: [a.id, b.id],
+      ask: `The connection between "${a.title}" and "${b.title}" on ${b.day} is only ${gap} minutes. Suggest a safer connection with at least 90 minutes, or a later second flight.`,
+    });
+  }
+
+  // 5. A stay that runs past the trip's last journey (paying for nights you're not there).
+  const home = travel[travel.length - 1];
+  if (home && home.day && home !== travel[0]) {
+    for (const s of stays) {
+      if (!s.details.endDay || s.details.endDay <= home.day || s.day! >= home.day) continue;
+      issues.push({
+        id: `overstay:${s.id}`,
+        kind: 'overstay',
+        level: 'problem',
+        title: `${s.title} runs past your trip`,
+        detail: `Check-out is ${formatDay(s.details.endDay)}, but you leave on ${formatDay(home.day)} (${home.title}).`,
+        day: home.day,
+        itemIds: [s.id, home.id],
+        ask: `"${s.title}" checks out on ${s.details.endDay}, but they leave on ${home.day} with "${home.title}". Change the check-out to ${home.day}.`,
+      });
+    }
+  }
+
+  // 6. A hire car with no drop-off day.
+  for (const c of dated) {
+    const hire = (c.category === 'other' && c.subtype === 'car-rental') || (c.category === 'travel' && c.subtype === 'car' && /rent|hire|pick ?up/i.test(c.title));
+    if (!hire || c.details.endDay) continue;
+    issues.push({
+      id: `car:${c.id}`,
+      kind: 'car',
+      level: 'tip',
+      title: 'When does the car go back?',
+      detail: `${c.title} (${formatDay(c.day!)}) has no drop-off day, so it's easy to forget.`,
+      day: c.day!,
+      itemIds: [c.id],
+      ask: `"${c.title}" has no drop-off date. Set its end date and time to when they'll return the car, based on the rest of the trip.`,
+    });
+  }
+
+  return issues.sort((a, b) => (a.level === b.level ? a.day.localeCompare(b.day) : a.level === 'problem' ? -1 : 1));
+}
+
+/** One message asking the AI to fix several issues at once. */
+export function fixAllAsk(issues: TripIssue[]) {
+  return `Please fix these problems with the plan, changing as little else as possible:\n${issues.map((i, n) => `${n + 1}. ${i.ask}`).join('\n')}`;
+}

@@ -37,8 +37,11 @@ ${ITEM_RULES}
 
 Planning rules:
 - Start with the travel there and end with the travel home when you know where they're leaving from. If you don't, start on arrival.
-- Every night needs a stay; consecutive nights in one place are one stay item.
+- Trip length: "10 days", "a week" or "a long weekend" is the whole trip, door to door, from the first plan to the last, travel days included, unless they say otherwise (e.g. "10 days on the ground"). Count the calendar days before you answer.
+- Every night needs a place to sleep: a stay, or an overnight flight, train or ferry. One stay's check-out day is the next stay's check-in day, with no gaps and no overlaps, and no stay runs past the day they go home. Consecutive nights in one place are one stay item.
+- Whenever they change town, add the journey (flight, train, bus, drive or ferry) with realistic times, so no plan is in a town they have no way to reach. Nothing starts before they arrive: allow 1-2 hours after landing to reach town, and leave 2-3 hours before a flight.
 - 2-4 activities a day, geographically sensible, with free time. Include food.
+- A hire car needs its pick-up and its drop-off (end day and end time).
 - Put good extras that don't fit a day in as ideas: day "" (at most 5).
 - If no dates are given, pick sensible dates in the future (in the month they named, else about 2 months out).
 - title: short and fun, e.g. "Ten days of Tokyo and Kyoto". summary: one sentence describing the trip.
@@ -48,6 +51,16 @@ Planning rules:
 Changing a draft: when a <current_draft> is given, return the whole updated trip. Change only what they asked for (and what that change forces, like a stay's dates); keep every other plan exactly as it is, same title, day and time. What they ask for now wins over the trip details and the original description.`;
 
 const MAX_CHAT = 16;
+
+/** Where their past trips went (newest first, up to 20 places), so a new draft can skip what they've done. */
+async function pastPlaces(user: Parameters<typeof rest>[0], today: string): Promise<string> {
+  const rows = await rest<{ destination: string | null; title: string }[]>(
+    user,
+    `trips?select=destination,title&owner_id=eq.${encodeURIComponent(user.id)}&end_date=lt.${today}&order=end_date.desc&limit=40`,
+  );
+  const names = [...new Set((rows ?? []).map((t) => (t.destination ?? '').split(',')[0].trim()).filter((d) => d.length >= 2))];
+  return names.slice(0, 20).join(', ');
+}
 const MAX_TURN = 1000;
 
 export async function POST(request: Request): Promise<Response> {
@@ -79,7 +92,8 @@ export async function POST(request: Request): Promise<Response> {
   if (friends) details.push(friends);
   const set = body.details && typeof body.details === 'object' ? (body.details as { destinations?: unknown }).destinations : undefined;
   const wanted = Array.isArray(set) && set.length ? set.filter((x): x is string => typeof x === 'string') : placesIn(prompt);
-  const picks = await communityPicks(user, wanted);
+  const [picks, been] = await Promise.all([communityPicks(user, wanted), pastPlaces(user, today)]);
+  if (been && !body.revise) details.push(`Places they've already been on past trips: ${been}. Lean towards things new to them there; still go back if they ask for it.`);
 
   // Refining an earlier draft: the draft as it stands, the chat so far and what they want changed.
   const current = body.revise?.draft;

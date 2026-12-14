@@ -17,6 +17,7 @@ import { rateAi } from '@/lib/ai-feedback';
 import { ASK_CREDITS, minAskCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatDay } from '@/lib/dates';
 import { shortName } from '@/lib/profile';
+import { useTripCheck } from '@/components/trip-check';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 import { useIsAdmin } from '@/lib/admin';
 import { ASSISTANT_PLANS } from '@/lib/plans';
@@ -58,7 +59,20 @@ const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().
  * cards that anyone planning the trip adds with one tap. The conversation is shared with everyone planning it.
  */
 /** The assistant comes with Explorer and Planner (ASSISTANT_PLANS); admins always have it. Others see what it does. */
-export function TripAssistant(props: { trip: Trip; items: ItineraryItem[]; user: User; people: User[] }) {
+/** "Move ", or "Change dates " when only the end day changes (extend a stay). */
+const changeVerb = (c: PlanChange) => (c.endDay && c.day === c.fromDay && c.time === c.fromTime ? 'Change dates: ' : 'Move ');
+
+type AssistantProps = {
+  trip: Trip;
+  items: ItineraryItem[];
+  user: User;
+  people: User[];
+  /** A question to send as soon as the chat opens (Trip check's "Fix with assistant"). */
+  ask?: string | null;
+  onAsked?: () => void;
+};
+
+export function TripAssistant(props: AssistantProps) {
   const admin = useIsAdmin(props.user.id);
   if (ASSISTANT_PLANS.includes(props.user.plan) || admin) return <AssistantChat {...props} />;
   if (admin === null) return null;
@@ -73,7 +87,7 @@ export function TripAssistant(props: { trip: Trip; items: ItineraryItem[]; user:
   );
 }
 
-function AssistantChat({ trip, items, user, people }: { trip: Trip; items: ItineraryItem[]; user: User; people: User[] }) {
+function AssistantChat({ trip, items, user, people, ask, onAsked }: AssistantProps) {
   const theme = useTheme();
   const settings = useAiSettings();
   const [messages, setMessages] = useState<AssistantMessage[] | null>(null);
@@ -99,6 +113,10 @@ function AssistantChat({ trip, items, user, people }: { trip: Trip; items: Itine
       live = false;
     };
   }, [trip.id, user.plan]);
+
+  // What Trip check finds, sent along so the assistant knows the gaps without spending tokens hunting for them.
+  const issues = useTripCheck(items);
+  const checkLines = () => issues.map((i) => `${i.title}: ${i.detail}`);
 
   const lastAnswerId = [...(messages ?? [])].reverse().find((x) => x.role === 'assistant')?.id;
   // The question an answer replied to: the user message just before it.
@@ -129,7 +147,7 @@ function AssistantChat({ trip, items, user, people }: { trip: Trip; items: Itine
     setError(null);
     feedback(old, -1, undefined, true);
     try {
-      const res = await askAssistant(trip.id, question, user.id, true);
+      const res = await askAssistant(trip.id, question, user.id, true, checkLines());
       setMessages((all) => (all ?? []).map((x) => (x.id === old.id ? res.answer : x)));
       void deleteAssistantMessage(old.id);
       if (credits && res.credits) setCredits(afterSpend(credits, res.credits.left));
@@ -150,7 +168,7 @@ function AssistantChat({ trip, items, user, people }: { trip: Trip; items: Itine
     const pending: AssistantMessage = { id: 'pending', role: 'user', content: m, suggestions: [], changes: [], userId: user.id, createdAt: new Date().toISOString() };
     setMessages((all) => [...(all ?? []), pending]);
     try {
-      const res = await askAssistant(trip.id, m, user.id);
+      const res = await askAssistant(trip.id, m, user.id, false, checkLines());
       setMessages((all) => [...(all ?? []).filter((x) => x.id !== 'pending'), res.question, res.answer]);
       if (credits && res.credits) {
         const left = res.credits.left;
@@ -165,6 +183,18 @@ function AssistantChat({ trip, items, user, people }: { trip: Trip; items: Itine
       setBusy(false);
     }
   };
+
+  // "Fix with assistant" from Trip check: ask it once the chat has loaded.
+  useEffect(() => {
+    if (!ask || messages === null || busy) return;
+    const t = setTimeout(() => {
+      onAsked?.();
+      void send(ask);
+    }, 0);
+    return () => clearTimeout(t);
+    // send is recreated each render; this only needs to run when a new question arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask, messages === null]);
 
   const add = async (key: string, d: DraftItem) => {
     setAdding(key);
@@ -194,7 +224,8 @@ function AssistantChat({ trip, items, user, people }: { trip: Trip; items: Itine
       await deleteItem(trip.id, item.id);
       setApplied((a) => ({ ...a, [key]: { undo: () => addItem(trip.id, before) } }));
     } else {
-      const endDay = shiftDay(item.details.endDay, item.day ?? null, c.day);
+      // A change that sets its own end day (extend a stay) wins; otherwise the end day moves with the plan.
+      const endDay = c.endDay !== undefined && c.endDay !== null ? c.endDay : shiftDay(item.details.endDay, item.day ?? null, c.day);
       await updateItem(trip.id, item.id, { ...before, day: c.day, time: c.time, details: { ...before.details, ...(endDay ? { endDay } : {}) } });
       setApplied((a) => ({ ...a, [key]: { undo: () => updateItem(trip.id, item.id, before) } }));
     }
@@ -235,7 +266,12 @@ function AssistantChat({ trip, items, user, people }: { trip: Trip; items: Itine
     if (applied[key]) return true;
     const item = items.find((i) => i.id === c.itemId);
     if (!item) return c.action === 'remove';
-    return c.action === 'move' && (item.day ?? null) === c.day && (item.time?.slice(0, 5) ?? null) === c.time;
+    return (
+      c.action === 'move' &&
+      (item.day ?? null) === c.day &&
+      (item.time?.slice(0, 5) ?? null) === c.time &&
+      (!c.endDay || (item.details.endDay ?? null) === c.endDay)
+    );
   };
   const when = (day: string | null, time: string | null) => [day ? formatDay(day) : 'no day', time ? formatTime(time) : ''].filter(Boolean).join(' ');
 
@@ -332,11 +368,15 @@ function AssistantChat({ trip, items, user, people }: { trip: Trip; items: Itine
                     <View key={key} style={[styles.change, { borderColor: theme.backgroundSelected }]}>
                       <View style={{ flex: 1, gap: 2 }}>
                         <ThemedText type="small">
-                          <ThemedText type="smallBold">{c.action === 'remove' ? 'Remove ' : 'Move '}</ThemedText>
+                          <ThemedText type="smallBold">{c.action === 'remove' ? 'Remove ' : changeVerb(c)}</ThemedText>
                           {c.title}
                         </ThemedText>
                         <ThemedText type="small" themeColor="textSecondary">
-                          {c.action === 'move' ? `${when(c.fromDay, c.fromTime)} → ${when(c.day, c.time)}` : when(c.fromDay, c.fromTime)}
+                          {c.action === 'move'
+                            ? c.endDay && c.day === c.fromDay && c.time === c.fromTime
+                              ? `ends ${c.fromEndDay ? formatDay(c.fromEndDay) : 'not set'} → ${formatDay(c.endDay)}`
+                              : `${when(c.fromDay, c.fromTime)} → ${when(c.day, c.time)}${c.endDay && c.endDay !== c.fromEndDay ? `, ends ${formatDay(c.endDay)}` : ''}`
+                            : when(c.fromDay, c.fromTime)}
                           {c.reason ? ` · ${c.reason}` : ''}
                         </ThemedText>
                       </View>

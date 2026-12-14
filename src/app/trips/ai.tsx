@@ -1,5 +1,5 @@
 import { Redirect, router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { FindPlannerLink } from '@/components/planner-ui';
@@ -30,6 +30,8 @@ import {
 } from '@/lib/ai-trip';
 import { changeCredits, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
+import { CheckAction, TripCheckCard, useTripCheck } from '@/components/trip-check';
+import { fixAllAsk } from '@/lib/trip-check';
 import { AiHero, CreditsBadge, DraftButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
 import { ItemRow } from '@/components/item-row';
 import { CompactRow, ItemSheet, PhotoDay } from '@/components/itinerary-views';
@@ -68,6 +70,10 @@ export default function PlanWithAiScreen() {
   const [recent, setRecent] = useState<SavedDraft[]>([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Trip check issues they said are fine (staying with friends, a night bus...), for this draft.
+  const [ignored, setIgnored] = useState<Set<string>>(new Set());
+  const draftPlans = useMemo(() => (draft && user ? draftItems(draft, user.id) : []), [draft, user]);
+  const checked = useTripCheck(draftPlans);
   const where = draft ? (mainPlace(draft) ?? '') : '';
   const { ideas: covers } = useCoverIdeas(where);
   const coverUrl = covers[0]?.url;
@@ -197,6 +203,7 @@ export default function PlanWithAiScreen() {
     setError(null);
     setDetailsOpen(false);
     setConfirmDelete(false);
+    setIgnored(new Set());
   };
 
   // A new chat starts from the profile again: each draft keeps its own details (family trip, solo trip...).
@@ -211,6 +218,7 @@ export default function PlanWithAiScreen() {
     setError(null);
     setDetailsOpen(false);
     setConfirmDelete(false);
+    setIgnored(new Set());
   };
 
   const save = async () => {
@@ -351,6 +359,7 @@ export default function PlanWithAiScreen() {
   }
 
   // A draft: back link, header, clear actions, the brief in one line, then the plan with its chat.
+  const issues = checked.filter((i) => !ignored.has(i.id));
   const removeDraft = () => {
     if (draft.id) {
       setRecent((all) => all.filter((x) => x.id !== draft.id));
@@ -411,6 +420,15 @@ export default function PlanWithAiScreen() {
                 </Pressable>
               ) : null}
             </View>
+            {busy === 'refining' ? null : (
+              <TripCheckCard
+                issues={issues}
+                busy={!!busy}
+                fixAll={{ label: `✨ Fix all with AI · ~${formatCredits(perChange)}`, onPress: () => void refine(fixAllAsk(issues)) }}
+                onDismiss={(i) => setIgnored((s) => new Set(s).add(i.id))}
+                actions={(i) => <CheckAction label="✨ Fix with AI" disabled={!!busy} onPress={() => void refine(i.ask)} />}
+              />
+            )}
             {detailsOpen ? detailsPanel : null}
             <ErrorText message={error} />
           </View>
