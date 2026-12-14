@@ -20,6 +20,7 @@ import type { ItineraryItem, User } from '@/lib/types';
 import { useInfoHref } from './explore-links';
 import { BookLinks, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
+import { SeatMealReminder } from './travel-docs-ui';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon, otherTravelLabel } from './item-icon';
@@ -239,6 +240,7 @@ export function ItemRow({
               <FlightTimeline j={j} />
             </View>
           ) : null}
+          {j ? <SeatMealReminder /> : null}
           {detailRows(item, !!j, cost, loungeRows).map(([label, value]) => (
             <View key={label} style={styles.detailRow}>
               <ThemedText type="small" themeColor="textSecondary" style={styles.detailLabel}>
