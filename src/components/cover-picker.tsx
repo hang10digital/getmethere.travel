@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { updateTrip } from '@/lib/api';
@@ -11,6 +11,7 @@ import type { ItineraryItem, Trip } from '@/lib/types';
 
 import { ThemedText } from './themed-text';
 import { Button, Row } from './ui';
+import { HScroll } from '@/components/hscroll';
 
 /** Where a trip mostly goes: its main destination, else the stop with the most nights, else the first stop. */
 export function mainPlaceOf(trip: Pick<Trip, 'destination'>, items: ItineraryItem[]): string {
@@ -64,7 +65,7 @@ export function CoverPicker({
         </ThemedText>
       )}
       {ideas.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
+        <HScroll contentContainerStyle={{ gap: Spacing.two }}>
           {ideas.map((p) => {
             const on = photoKey(p.url) === current;
             return (
@@ -75,7 +76,7 @@ export function CoverPicker({
               </Pressable>
             );
           })}
-        </ScrollView>
+        </HScroll>
       ) : null}
       <Row style={{ alignItems: 'center' }}>
         <Button label="🔀 Shuffle" onPress={shuffle} disabled={ideas.length < (current ? 2 : 1)} />

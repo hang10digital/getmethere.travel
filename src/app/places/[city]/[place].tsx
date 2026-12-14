@@ -52,6 +52,7 @@ import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
 import type { Category, Trip } from '@/lib/types';
+import { HScroll } from '@/components/hscroll';
 
 type ViewRef = React.ComponentRef<typeof View>;
 const selectAllItems = (s: State) => s.items;
@@ -307,14 +308,14 @@ export default function PlaceScreen() {
       ) : null}
 
       {more.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
+        <HScroll contentContainerStyle={{ gap: Spacing.two }}>
           {more.map((p) => (
             <View key={p.url} style={{ gap: 4, width: 220 }}>
               <Image source={{ uri: p.url }} style={styles.thumb} contentFit="cover" transition={150} />
               {p.credit ? <Credit photo={p} /> : null}
             </View>
           ))}
-        </ScrollView>
+        </HScroll>
       ) : null}
 
       {toRemember ? <AddPlacePhoto place={toRemember} hasPhoto={!!hero} /> : null}

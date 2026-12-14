@@ -3,7 +3,7 @@ import { Link } from 'expo-router';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { areasHref, NeighbourhoodCard } from '@/components/area-ui';
 import { AdminEditButton } from '@/components/admin-edit';
@@ -45,6 +45,7 @@ import { cityHeartKey } from '@/lib/hearts';
 import { countryByName, flag } from '@/lib/countries';
 import { CityAirports } from '@/components/city-airports';
 import { GuideIntro } from '@/components/guide-ui';
+import { HScroll } from '@/components/hscroll';
 
 export default function CityScreen() {
   const { city, loading, error } = useCity();
@@ -358,7 +359,7 @@ function KindChips({ city, group, selected, onSelect }: { city: City; group: Kin
   const chip = (on: boolean) => StyleSheet.flatten([styles.chip, { borderColor: on ? Accent : theme.backgroundSelected, backgroundColor: on ? Accent : 'transparent' }]);
   // One row: more kinds scroll sideways rather than wrapping onto more lines.
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+    <HScroll contentContainerStyle={styles.chips}>
       {onSelect ? (
         <Pressable onPress={() => onSelect(undefined)} style={chip(!selected)}>
           <ThemedText type="small" style={{ color: !selected ? '#ffffff' : theme.text }}>
@@ -392,7 +393,7 @@ function KindChips({ city, group, selected, onSelect }: { city: City; group: Kin
           </Pressable>
         </Link>
       ) : null}
-    </ScrollView>
+    </HScroll>
   );
 }
 

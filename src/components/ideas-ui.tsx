@@ -1,6 +1,6 @@
 import { Link, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -21,6 +21,7 @@ import { LineIcon, type LineIconName } from './line-icon';
 import { Photo, placeHref } from './place-card';
 import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
+import { HScroll } from '@/components/hscroll';
 
 const trips = (n: number) => `${n} ${n === 1 ? 'trip' : 'trips'}`;
 
@@ -30,7 +31,7 @@ export function KindTabs<K extends string>({ tabs, active, onChange }: { tabs: {
   return (
     // Scrolls sideways on a phone when the tabs don't fit.
     <View style={[styles.tabsLine, { borderColor: theme.backgroundSelected }]}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
+      <HScroll contentContainerStyle={styles.tabs} accessibilityRole="tablist">
       {tabs.map((t) => {
         const on = t.value === active;
         return (
@@ -46,7 +47,7 @@ export function KindTabs<K extends string>({ tabs, active, onChange }: { tabs: {
           </Pressable>
         );
       })}
-      </ScrollView>
+      </HScroll>
     </View>
   );
 }

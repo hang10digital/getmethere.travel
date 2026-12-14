@@ -22,6 +22,7 @@ import { PlaceNameField } from './place-name-field';
 import { PlaceNudge, type Venue } from './place-nudge';
 import { ThemedText } from './themed-text';
 import { Button, Card, Chip, ErrorText, Field, Row } from './ui';
+import { HScroll } from '@/components/hscroll';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -390,11 +391,11 @@ export function ItemForm({
         })}
       </View>
       {!asIdea && placement.days.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.one }}>
+        <HScroll contentContainerStyle={{ gap: Spacing.one }}>
           {placement.days.map((d, n) => (
             <Chip key={d} label={`Day ${n + 1} · ${shortDay(d)}`} selected={d === day} onPress={() => setDay(d)} />
           ))}
-        </ScrollView>
+        </HScroll>
       ) : null}
     </View>
   ) : null;
