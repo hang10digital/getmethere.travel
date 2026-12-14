@@ -113,6 +113,7 @@ export function ItemForm({
   const [from, setFrom] = useState(d.from ?? '');
   const [to, setTo] = useState((firstLeg ? firstLeg.to : d.to) ?? '');
   const [location, setLocation] = useState(d.location ?? '');
+  const [address, setAddress] = useState(d.address ?? '');
   // Rental cars: where it goes back, when that's not where it was picked up.
   const [dropoff, setDropoff] = useState(d.dropoff ?? '');
   // A venue picked for a plan that reads like an idea ("Dinner in Old Town" at Café Coyote) carries the Google id.
@@ -121,13 +122,13 @@ export function ItemForm({
   const [googlePlaceId, setGooglePlaceId] = useState(d.placeName ? '' : (d.googlePlaceId ?? ''));
   // Whether Google's types said the picked place is an everyday stop (a barber, a gym): kept off Explore.
   const [everyday, setEveryday] = useState<boolean | undefined>(d.placeName ? undefined : d.everyday);
-  const [day, setDay] = useState(start?.day ?? defaultDay ?? '');
+  const [day, setDayRaw] = useState(start?.day ?? defaultDay ?? '');
   const carRental = category === 'other' && subtype === 'car-rental';
   const [asIdea, setAsIdea] = useState(!!placement?.idea || !!contributor);
   // An idea has no dates: its date fields are hidden and cleared.
   const dated = !asIdea;
   const [time, setTime] = useState(start?.time ?? defaultTime ?? '');
-  const [endDay, setEndDay] = useState((firstLeg ? (firstLeg.endDay !== firstLeg.day ? firstLeg.endDay : '') : d.endDay) ?? '');
+  const [endDay, setEndDayRaw] = useState((firstLeg ? (firstLeg.endDay !== firstLeg.day ? firstLeg.endDay : '') : d.endDay) ?? '');
   const [endTime, setEndTime] = useState((firstLeg ? firstLeg.endTime : d.endTime) ?? '');
   const [flightNumber, setFlightNumber] = useState((firstLeg ? firstLeg.flightNumber : d.flightNumber) ?? '');
   const [airline, setAirline] = useState((firstLeg ? firstLeg.airline : d.airline) ?? '');
@@ -208,6 +209,19 @@ export function ItemForm({
   // so anything inside that is allowed for travel, with a note; beyond it is a typo.
   const travelGap = category === 'travel' && isIsoDate(day) && TIME.test(time) && TIME.test(endTime) ? localMinutes(endDay || day, endTime) - localMinutes(day, time) : null;
   const landsEarlier = travelGap !== null && travelGap <= 0 && travelGap > -MAX_CLOCK_GAP;
+
+  // The end can't come before the start. Flights may land a day "earlier" because of time zones; everything
+  // else starts at the same day. Picking a date that breaks this moves it to the earliest allowed day.
+  const earliestEnd = (from: string) => (isIsoDate(from) ? (category === 'travel' && subtype === 'flight' ? shiftDay(from, -1) : from) : '');
+  const minEnd = earliestEnd(day);
+  // Same-day end times can't be earlier than the start time (flights excepted: local clocks differ).
+  const minEndTime = time && TIME.test(time) && (!endDay || endDay === day) && !(category === 'travel' && subtype === 'flight') ? time : undefined;
+  const setDay = (v: string) => {
+    setDayRaw(v);
+    const min = earliestEnd(v);
+    if (min && endDay && isIsoDate(endDay) && endDay < min) setEndDayRaw(min);
+  };
+  const setEndDay = (v: string) => setEndDayRaw(minEnd && isIsoDate(v) && v < minEnd ? minEnd : v);
 
   const save = async () => {
     if (!category) return;
@@ -303,6 +317,7 @@ export function ItemForm({
           toCode: isFlight ? last.toCode : undefined,
           legs: multi ? legs : undefined,
           location: category !== 'travel' ? clean(location) : undefined,
+          address: category !== 'travel' && location.trim() ? clean(address) : undefined,
           dropoff: carRental ? clean(dropoff) : undefined,
           airline: subtype === 'flight' ? clean(airline) : undefined,
           flightNumber: subtype === 'flight' ? clean(flightNumber.toUpperCase()) : undefined,
@@ -483,8 +498,8 @@ export function ItemForm({
               </Row>
               {dated ? (
                 <Row>
-                  <DateField label="Arrival date (if different)" value={endDay} onChange={setEndDay} />
-                  <DateField label="Arrives" value={endTime} onChange={setEndTime} mode="time" />
+                  <DateField label="Arrival date (if different)" value={endDay} onChange={setEndDay} min={minEnd} />
+                  <DateField label="Arrives" value={endTime} onChange={setEndTime} mode="time" min={minEndTime} />
                 </Row>
               ) : null}
               {landsEarlier ? (
@@ -572,19 +587,29 @@ export function ItemForm({
                   near={location}
                 />
               ) : carRental ? (
-                <Field label="Company (optional)" value={title} onChangeText={setTitle} placeholder="Hertz, Avis, Sixt…" maxLength={LIMITS.itemTitle} />
+                <View style={styles.col}>
+                  <Field label="Company (optional)" value={title} onChangeText={setTitle} placeholder="Hertz, Avis, Sixt…" maxLength={LIMITS.itemTitle} />
+                </View>
               ) : (
-                <Field label="Name" value={title} onChangeText={setTitle} placeholder={subtypeOf(category, subtype).label} maxLength={LIMITS.itemTitle} />
+                <View style={styles.col}>
+                  <Field label="Name" value={title} onChangeText={setTitle} placeholder={subtypeOf(category, subtype).label} maxLength={LIMITS.itemTitle} />
+                </View>
               )}
-              <Field
+              <PlaceNameField
+                mode="route"
                 label={carRental ? 'Pick-up' : 'Where'}
                 value={location}
-                onChangeText={setLocation}
+                onChange={(v) => {
+                  setLocation(v);
+                  setAddress('');
+                }}
+                onAddress={setAddress}
                 placeholder={carRental ? 'San Diego Airport (SAN)' : 'Lisbon'}
-                maxLength={LIMITS.itemPlace}
               />
               {carRental ? (
-                <Field label="Drop-off (if different)" value={dropoff} onChangeText={setDropoff} placeholder="Same place" maxLength={LIMITS.itemPlace} />
+                <View style={styles.col}>
+                  <Field label="Drop-off (if different)" value={dropoff} onChangeText={setDropoff} placeholder="Same place" maxLength={LIMITS.itemPlace} />
+                </View>
               ) : null}
             </Row>
           )}
@@ -597,13 +622,13 @@ export function ItemForm({
               {dated ? (
                 <Row>
                   <DateField label="Check-in date" value={day} onChange={setDay} />
-                  <DateField label="Check-out date" value={endDay} onChange={setEndDay} />
+                  <DateField label="Check-out date" value={endDay} onChange={setEndDay} min={minEnd} />
                 </Row>
               ) : null}
               {more && dated ? (
                 <Row>
                   <DateField label="Check-in time" value={time} onChange={setTime} mode="time" />
-                  <DateField label="Check-out time" value={endTime} onChange={setEndTime} mode="time" />
+                  <DateField label="Check-out time" value={endTime} onChange={setEndTime} mode="time" min={minEndTime} />
                 </Row>
               ) : null}
             </>
@@ -615,8 +640,8 @@ export function ItemForm({
                 <DateField label="Pick-up time" value={time} onChange={setTime} mode="time" />
               </Row>
               <Row>
-                <DateField label="Drop-off date" value={endDay} onChange={setEndDay} />
-                <DateField label="Drop-off time" value={endTime} onChange={setEndTime} mode="time" />
+                <DateField label="Drop-off date" value={endDay} onChange={setEndDay} min={minEnd} />
+                <DateField label="Drop-off time" value={endTime} onChange={setEndTime} mode="time" min={minEndTime} />
               </Row>
             </>
           ) : null}
@@ -628,8 +653,8 @@ export function ItemForm({
               </Row>
               {more && dated ? (
                 <Row>
-                  <DateField label="End date (if not the same day)" value={endDay} onChange={setEndDay} />
-                  <DateField label="Ends" value={endTime} onChange={setEndTime} mode="time" />
+                  <DateField label="End date (if not the same day)" value={endDay} onChange={setEndDay} min={minEnd} />
+                  <DateField label="Ends" value={endTime} onChange={setEndTime} mode="time" min={minEndTime} />
                 </Row>
               ) : null}
             </>
@@ -789,6 +814,8 @@ export function ItemForm({
 
 /** Which airports the From and To fields were read as, e.g. "SAN San Diego International → MUC Munich Airport". */
 const styles = StyleSheet.create({
+  // Same share of the row as DateField, so Name / Where line up with the date columns.
+  col: { flexGrow: 1, flexBasis: 0, minWidth: 160 },
   moreToggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.three },
   placeSeg: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
   placeSegItem: { flex: 1, alignItems: 'center', borderRadius: 9, borderWidth: 1, borderColor: 'transparent', paddingVertical: Spacing.one + 2 },
@@ -815,6 +842,12 @@ const styles = StyleSheet.create({
 });
 
 /** Largest difference between two local clocks on Earth (UTC+14 vs UTC-12), in minutes. */
+/** An ISO date moved by n days (noon UTC, so no daylight-saving slips). */
+const shiftDay = (iso: string, n: number) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
 const MAX_CLOCK_GAP = 26 * 60;
 
 /** Minutes since 1970 for a local date and time, ignoring time zones. */

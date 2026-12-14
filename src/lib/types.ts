@@ -89,6 +89,8 @@ export type ItemDetails = {
   from?: string; // travel
   to?: string; // travel
   location?: string; // stay, activity, other
+  /** Full street address of `location`, when it was picked from the suggestions (the map pin uses it). */
+  address?: string;
   /** Rental cars: where it goes back, when that isn't where it was picked up (`location`). */
   dropoff?: string;
   airline?: string; // flights
