@@ -20,7 +20,7 @@ const TABS: { value: HotelTab; label: string; href: '/hotels' | '/hotels/search'
  * Search (every hotel in a place, with prices for your dates), Points (award stays and hotel programs)
  * and Guides (brands, programs, where to stay). Each is its own page, so every tab has a link.
  */
-export function HotelTabs({ active, intro }: { active: HotelTab; intro: string }) {
+export function HotelTabs({ active, intro }: { active: HotelTab; intro?: string }) {
   const theme = useTheme();
   return (
     <ExploreTabs
