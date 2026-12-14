@@ -85,3 +85,7 @@ export function tripPlaces(items: ItineraryItem[]): string[] {
   }
   return places;
 }
+
+/** Is a plan a rental car? Older trips sometimes saved it as a "Drive" called "Pick up the rental". */
+export const isCarRental = (i: Pick<ItineraryItem, 'category' | 'subtype' | 'title'>) =>
+  (i.category === 'other' && i.subtype === 'car-rental') || (i.category === 'travel' && i.subtype === 'car' && /rent|hire|pick ?up/i.test(i.title));
