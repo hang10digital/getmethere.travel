@@ -9,7 +9,7 @@ import { POINTS_PLANS } from './plans';
  * - Group budgeting (Per person, who paid, settle up, guests with someone other than the owner): the same
  *   rule as invites (trip_can_invite). Enforced by triggers in paid-group-budget.sql; prices, the total and
  *   your own share stay free.
- * - Points tools (wallet, award deals, calculators): Explorer and Planner. The data behind them costs money.
+ * - Points tools (wallet, award deals, calculators): Explorer and Jetsetter. The data behind them costs money.
  *   Program guides and how-to articles stay free.
  */
 export { canInviteOnPlan, INVITE_PLANS, POINTS_PLANS } from './plans';

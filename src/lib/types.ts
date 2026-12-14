@@ -1,4 +1,8 @@
-export type PlanId = 'free' | 'traveller' | 'explorer' | 'planner';
+/**
+ * 'planner' is the Professional plan (for people who plan trips for clients, /pro). The key stays 'planner'
+ * so the database, the pro tools and existing accounts keep working; only the name on screen changed.
+ */
+export type PlanId = 'free' | 'traveller' | 'explorer' | 'jetsetter' | 'planner';
 
 export type Visibility = 'private' | 'unlisted' | 'public';
 

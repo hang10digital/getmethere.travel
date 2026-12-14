@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 
 import { clip, LIMITS } from './limits';
+import { PRIORITY_SUPPORT_PLANS } from './plans';
 import { supabase } from './supabase';
 
 export type SupportTopic = 'question' | 'problem' | 'account' | 'feedback' | 'other';
@@ -37,6 +38,8 @@ export type SupportTicket = {
   user_seen_at: string | null;
   admin_seen_at: string | null;
   created_at: string;
+  /** Admin list only: from someone on a plan with priority support (PRIORITY_SUPPORT_PLANS). */
+  priority?: boolean;
 };
 
 export type SupportMessage = { id: string; ticket_id: string; from_admin: boolean; body: string; created_at: string };
@@ -129,7 +132,16 @@ export async function adminTickets(filter: TicketFilter, search = ''): Promise<S
   if (s) q = /^#?\d+$/.test(s) ? q.eq('number', Number(s.replace('#', ''))) : q.or(`subject.ilike.%${s}%,name.ilike.%${s}%,email.ilike.%${s}%`);
   const { data, error } = await q;
   fail(error);
-  return (data ?? []) as SupportTicket[];
+  const tickets = (data ?? []) as SupportTicket[];
+  // Priority support: tickets from Jetsetter and Professional members are marked and go first.
+  const ids = [...new Set(tickets.map((t) => t.user_id).filter((id): id is string => !!id))];
+  if (ids.length) {
+    const { data: people } = await db().from('profiles').select('id, plan').in('id', ids);
+    const priority = new Set((people ?? []).filter((p) => PRIORITY_SUPPORT_PLANS.includes(p.plan)).map((p) => p.id as string));
+    for (const t of tickets) t.priority = !!t.user_id && priority.has(t.user_id);
+  }
+  // A stable sort keeps newest-first inside each group.
+  return tickets.sort((a, b) => Number(!!b.priority) - Number(!!a.priority));
 }
 
 export async function deleteTicket(id: string) {
