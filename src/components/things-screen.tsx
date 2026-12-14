@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
+import { FeaturedSpot } from '@/components/business-ui';
 import { ExperienceTile, TicketCard } from '@/components/ideas-ui';
 import { FilterBar, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { placeHeart } from '@/components/place-card';
@@ -316,6 +317,7 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
             })}
           </Grid>
           <ShowMore shown={shown} total={total} noun="places" onPress={more} />
+          <FeaturedSpot city={city.key} section={group === 'eat' ? 'eat' : 'do'} exclude={page.map((p) => `${p.cityKey}/${p.key}`)} />
         </>
       )}
       {group === 'do' && entries.length > 0 && (

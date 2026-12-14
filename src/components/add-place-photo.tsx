@@ -14,7 +14,8 @@ import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Field, Row } from './ui';
 
 /**
- * "Add a photo" on a place page, for travellers who took one and for the place's owner or manager.
+ * "Add a photo" on a place page, for travellers who took one. (Owners claim the page instead and add
+ * photos from their business page: see business-ui.tsx ClaimLine.)
  * Photos we store ourselves cost nothing per view (unlike Google's), and these are the real place. Each
  * one waits for an admin to approve it, and is credited to the name the person gives.
  */
@@ -35,11 +36,6 @@ export function AddPlacePhoto({ place, hasPhoto }: { place: Omit<PlaceToRemember
         <Pressable onPress={() => (user ? setOpen('traveller') : router.push('/sign-in'))} hitSlop={6} accessibilityRole="button">
           <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
             📷 {hasPhoto ? 'Add your photo' : 'Have a photo of this place? Add it'}
-          </ThemedText>
-        </Pressable>
-        <Pressable onPress={() => (user ? setOpen('owner') : router.push('/sign-in'))} hitSlop={6} accessibilityRole="button">
-          <ThemedText type="small" themeColor="textSecondary">
-            Is this your place? Add your photos
           </ThemedText>
         </Pressable>
       </Row>

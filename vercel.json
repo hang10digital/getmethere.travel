@@ -46,6 +46,9 @@
     "api/email-in.ts": {
       "includeFiles": ".env",
       "maxDuration": 300
+    },
+    "api/business-claim.ts": {
+      "includeFiles": ".env"
     }
   }
 }
