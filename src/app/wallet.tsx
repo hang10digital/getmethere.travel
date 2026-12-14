@@ -1,6 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, Redirect, type Href } from 'expo-router';
 import { useState } from 'react';
+
+import { PointsUpsell } from '@/components/upgrade-card';
+import { usePointsAccess } from '@/lib/plan-gates';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -40,7 +43,7 @@ const PREVIEW = 6;
  * Your travel wallet: pick the cards, loyalty programs and memberships you have. Private to you.
  * Changes save as you tap. We only keep which products you hold, never numbers.
  */
-export default function WalletScreen() {
+function WalletBody() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const stored = useStore(selectMyWallet);
@@ -370,3 +373,16 @@ const styles = StyleSheet.create({
   pointsHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   pill: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
 });
+
+/** The wallet is a points tool: Explorer and Planner (src/lib/plan-gates.ts). Signed-out people go to sign in. */
+export default function WalletScreen() {
+  const user = useStore(selectCurrentUser);
+  const access = usePointsAccess();
+  if (!user || access) return <WalletBody />;
+  return (
+    <Screen>
+      <ThemedText type="title">Cards & memberships</ThemedText>
+      {access === false ? <PointsUpsell /> : null}
+    </Screen>
+  );
+}

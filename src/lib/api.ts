@@ -3,6 +3,7 @@
  * - Supabase mode: reads and writes the database, then updates the client cache in store.ts.
  * - Demo mode: delegates to the in-browser demo store.
  */
+import { canInviteOnPlan } from './plans';
 import * as store from './store';
 import { markActive } from './activity';
 import { clip, LIMITS } from './limits';
@@ -194,7 +195,7 @@ function db() {
 function fail(error: { message: string } | null): never | void {
   if (!error) return;
   if (error.message.includes('PLAN_LIMIT')) throw new store.PlanLimitError();
-  throw new Error(error.message);
+  throw new Error(error.message.replace(/^PAID_INVITE: /, ''));
 }
 
 function cacheTripRows(rows: TripRow[]) {
@@ -1269,6 +1270,18 @@ export async function inviteMember(tripId: string, email: string) {
   const { error } = await db().rpc('invite_member', { trip: tripId, email: email.trim() });
   fail(error);
   await loadTrip(tripId);
+}
+
+/**
+ * Can people be added to this trip? Yes when someone planning it is on a paid plan (paid-invites.sql).
+ * Demo mode and databases without that SQL check the signed-in person's own plan.
+ */
+export async function tripCanInvite(tripId: string): Promise<boolean> {
+  const me = store.selectCurrentUser(storeSnapshot());
+  if (!supabase) return canInviteOnPlan(me?.plan);
+  const { data, error } = await db().rpc('trip_can_invite', { trip: tripId });
+  if (error) return canInviteOnPlan(me?.plan) || /function|schema cache/i.test(error.message);
+  return data === true;
 }
 
 /** What the trip's invite link makes people who join through it (planners can read it). */

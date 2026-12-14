@@ -12,7 +12,7 @@ export type Plan = {
 /**
  * The plan cards on /pricing. Keep these to what each plan really changes in the code today:
  * the trip cap (enforce_trip_limit), AI credits (Admin → AI, added on the page) and email import
- * (EMAIL_IMPORT_PLANS / api/email-in.ts) and the pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
+ * (EMAIL_IMPORT_PLANS / api/email-in.ts), invites (paid-invites.sql), points tools (POINTS_PLANS) and the pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
  */
 export const PLANS: Plan[] = [
   {
@@ -21,7 +21,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 0,
     tripLimit: 10,
     audience: 'Everything to plan a trip',
-    features: ['Up to 10 trips', 'Itinerary, ideas, budget, tickets and PDF', 'Plan with friends', 'Flight and hotel search, points tools', 'Travel map and badges'],
+    features: ['Up to 10 trips', 'Itinerary, budget and PDF', "Join friends' trips", 'Flight and hotel search', 'Travel map and badges'],
   },
   {
     id: 'traveller',
@@ -29,7 +29,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 100,
     audience: 'Regular travellers',
-    features: ['Everything in Free', 'Up to 100 trips', 'Forward booking emails into your trips'],
+    features: ['Everything in Free', 'Up to 100 trips', 'Invite friends to trips', 'Email bookings into trips'],
   },
   {
     id: 'explorer',
@@ -37,7 +37,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 250,
     audience: 'Frequent travellers',
-    features: ['Everything in Traveller', 'Up to 250 trips', 'Soon: offline trips and live flight status'],
+    features: ['Everything in Traveller', 'Up to 250 trips', 'Points tools and wallet', 'Soon: offline trips', 'Soon: live flight status'],
   },
   {
     id: 'planner',
@@ -45,7 +45,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 99,
     tripLimit: 1000,
     audience: 'Travel planners and agents',
-    features: ['Everything in Explorer', 'Up to 1,000 trips', 'Private client links, no account needed', 'Your logo and business on client links and PDFs', 'Listed in Find a travel planner'],
+    features: ['Everything in Explorer', 'Up to 1,000 trips', 'Private client links', 'Your branding on trips', 'Listed in planner search'],
   },
 ];
 
@@ -56,6 +56,7 @@ export type CompareSection = { title: string; rows: CompareRow[] };
 
 const all = (v: CompareValue = true): Record<PlanId, CompareValue> => ({ free: v, traveller: v, explorer: v, planner: v });
 const paid = (v: CompareValue = true): Record<PlanId, CompareValue> => ({ free: false, traveller: v, explorer: v, planner: v });
+const pts = (): Record<PlanId, CompareValue> => ({ free: false, traveller: false, explorer: true, planner: true });
 
 /**
  * The full comparison under the plan cards. The AI credits row is filled in on the page from the
@@ -78,7 +79,9 @@ export const COMPARE: CompareSection[] = [
   {
     title: 'Plan together',
     rows: [
-      { label: 'Travel friends and trip invites', values: all() },
+      { label: 'Travel friends', values: all() },
+      { label: "Join trips you're invited to", values: all() },
+      { label: 'Invite people to your trips', hint: 'One paid planner is enough for the whole group.', values: paid() },
       { label: 'Roles: Viewer, Contributor or Planner', values: all() },
       { label: '👍 / 👎 votes and comments on plans', values: all() },
       { label: 'Share a trip publicly, or copy one', values: all() },
@@ -105,9 +108,11 @@ export const COMPARE: CompareSection[] = [
   {
     title: 'Points and miles',
     rows: [
-      { label: 'Wallet: your cards and status', values: all() },
+      { label: 'Rewards program guides and how-tos', values: all() },
       { label: 'Lounge finder', values: all() },
-      { label: 'Rewards program guides, calculators and award tools', values: all() },
+      { label: 'Wallet: your cards, points and status', values: pts() },
+      { label: 'Points deals for flights and hotels', values: pts() },
+      { label: 'Points value and transfer calculators', values: pts() },
     ],
   },
   {
@@ -134,6 +139,12 @@ export const COMPARE: CompareSection[] = [
     ],
   },
 ];
+
+/** Plans that can invite people to trips (paid-invites.sql enforces it). Anyone can accept an invite. */
+export const INVITE_PLANS: PlanId[] = ['traveller', 'explorer', 'planner'];
+/** Plans with the points tools (wallet, points deals, calculators). Points guides stay free. */
+export const POINTS_PLANS: PlanId[] = ['explorer', 'planner'];
+export const canInviteOnPlan = (plan: PlanId | undefined | null) => !!plan && INVITE_PLANS.includes(plan);
 
 export function planById(id: PlanId): Plan {
   return PLANS.find((p) => p.id === id) ?? PLANS[0];
