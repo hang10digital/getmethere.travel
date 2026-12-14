@@ -371,7 +371,7 @@ function factIcon(label: string): LineIconName {
   return 'info';
 }
 
-const jumpTo = (id: string) => {
+export const jumpTo = (id: string) => {
   if (Platform.OS === 'web' && typeof document !== 'undefined') document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
@@ -472,7 +472,7 @@ function useActiveSection(ids: string[]) {
  * "In this guide", each heading jumping to its section on the web. A line of links over the article on
  * small screens; a list in the side column on wide ones, with the section being read marked.
  */
-function Contents({ sections, vertical }: { sections: GuideSection[]; vertical?: boolean }) {
+export function Contents({ sections, vertical }: { sections: Pick<GuideSection, 'id' | 'heading'>[]; vertical?: boolean }) {
   const theme = useTheme();
   const active = useActiveSection(vertical ? sections.map((s) => s.id) : []);
   const jump = jumpTo;
