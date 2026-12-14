@@ -22,7 +22,7 @@ import { LineIcon, type LineIconName } from './line-icon';
 import { useHighsLabel, WeatherChart, WeatherSpark } from './weather-chart';
 import { SaveToTripLink } from './trip-save';
 import { areaHref } from './area-ui';
-import { CardGrid, PlaceCard, placeHref } from './place-card';
+import { CardGrid, PlaceCard, PlacePhoto, placeHref } from './place-card';
 import { ThemedText } from './themed-text';
 import { Button, ErrorText, Field, Row, Segmented } from './ui';
 
@@ -91,6 +91,67 @@ function sectionKind(heading: string): SectionKind {
   return null;
 }
 
+
+const DAY_ICON: [RegExp, LineIconName][] = [
+  [/early|morning|breakfast|sunrise/i, 'sunrise'],
+  [/evening|night|sunset|dinner/i, 'moon'],
+  [/midday|noon|lunch|afternoon/i, 'sun'],
+];
+const dayIcon = (label: string): LineIconName => {
+  // "Late morning" is still morning; test in order of the words most likely to be unique.
+  if (/evening|night/i.test(label)) return 'moon';
+  if (/afternoon|midday|noon/i.test(label)) return 'sun';
+  return DAY_ICON.find(([re]) => re.test(label))?.[1] ?? 'clock';
+};
+
+/**
+ * A guide's "A sample day" as a vertical timeline, the same look as a city page's typical day: a time
+ * icon on a thin line, the stop's text with its places linked, and a small photo of the first place named.
+ * Lines are "- **Morning**: text"; paragraphs around them stay as the section's intro and closing.
+ */
+function DayTimeline({ blocks, target }: { blocks: GuideSection['blocks']; target: (name: string) => Target | undefined }) {
+  const theme = useTheme();
+  const stops = blocks.filter((b) => b.kind === 'li');
+  return (
+    <View style={{ marginVertical: Spacing.two }}>
+      {stops.map((b, i) => {
+        const label = b.spans[0]?.bold ? b.spans[0].text.replace(/:\s*$/, '') : '';
+        const rest = label ? b.spans.slice(1) : b.spans;
+        if (rest[0]) rest[0] = { ...rest[0], text: rest[0].text.replace(/^:\s*/, '') };
+        const place = b.spans.map((sp) => (sp.mention ? target(sp.mention)?.place : undefined)).find(Boolean);
+        const last = i === stops.length - 1;
+        return (
+          <View key={i} style={styles.dayRow}>
+            <View style={styles.dayRail}>
+              <View style={[styles.dayDot, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+                <LineIcon name={dayIcon(label)} color={theme.textSecondary} size={14} />
+              </View>
+              {!last ? <View style={[styles.dayLineV, { backgroundColor: theme.backgroundSelected }]} /> : null}
+            </View>
+            <View style={[styles.dayText, !last && { paddingBottom: Spacing.four }]}>
+              {label ? (
+                <ThemedText themeColor="textSecondary" style={styles.dayWhen}>
+                  {label}
+                </ThemedText>
+              ) : null}
+              <ThemedText style={styles.body}>
+                <Spans spans={rest} target={target} />
+              </ThemedText>
+            </View>
+            {place ? (
+              <Link href={placeHref(place)} asChild>
+                <Pressable accessibilityRole="link" accessibilityLabel={place.title} style={styles.dayThumb}>
+                  <PlacePhoto place={place} id={place.key} height={72} />
+                </Pressable>
+              </Link>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 /** "## At a glance" holds the quick facts box, not a section of the article. */
 const isGlance = (s: GuideSection) => /^at a glance$/i.test(s.heading);
 
@@ -132,7 +193,8 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
     // Where the writing names few places, travellers' own picks fill the row (city guides only).
     const pool = kind === 'stay' ? stays : kind === 'eat' ? eats : [];
     const fill = named.length < 4 ? pool.filter((p) => !shown.has(p.key) && !named.some((n) => n.key === p.key)).slice(0, 4 - named.length) : [];
-    const cards = evenOut([...named, ...fill].slice(0, MAX_CARDS));
+    // A sample day shows its places as thumbnails on the timeline, so no cards under it.
+    const cards = kind === 'day' ? [] : evenOut([...named, ...fill].slice(0, MAX_CARDS));
     const featuredHere = !cityGuide ? [] : kind === 'stay' ? featuredStay : kind === 'eat' ? featuredEat : kind === 'do' ? featuredDo : [];
     const slotted = withFeatured(cards, featuredHere.filter((f) => !shown.has(f.key.slice(f.key.indexOf('/') + 1))), {
       all: kind === 'stay' ? stays : kind === 'eat' ? eats : sees,
@@ -176,7 +238,10 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
           </ThemedText>
         ) : null}
         {s.blocks.map((b, i) =>
-          b.kind === 'li' ? (
+          kind === 'day' && b.kind === 'li' ? (
+            // The timeline is drawn once, where the first stop is; the other stops are part of it.
+            s.blocks.findIndex((x) => x.kind === 'li') === i ? <DayTimeline key={i} blocks={s.blocks} target={target} /> : null
+          ) : b.kind === 'li' ? (
             <View key={i} style={styles.li}>
               <ThemedText style={styles.body}>•</ThemedText>
               <ThemedText style={[styles.body, { flex: 1 }]}>
@@ -749,6 +814,13 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '700' },
   link: { color: Accent },
   li: { flexDirection: 'row', gap: Spacing.two, paddingLeft: Spacing.one },
+  dayRow: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
+  dayRail: { width: 28, alignItems: 'center', alignSelf: 'stretch' },
+  dayDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  dayLineV: { flex: 1, width: StyleSheet.hairlineWidth, marginTop: 2 },
+  dayText: { flex: 1, minWidth: 0, gap: 2 },
+  dayWhen: { fontSize: 11, lineHeight: 16, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 5 },
+  dayThumb: { width: 72, height: 72, borderRadius: 12, overflow: 'hidden', flexShrink: 0 },
   cards: { marginTop: Spacing.one, gap: Spacing.two },
   contents: {
     borderTopWidth: 1,
