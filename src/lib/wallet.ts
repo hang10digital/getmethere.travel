@@ -281,8 +281,12 @@ export const BANK_CURRENCIES: BankCurrency[] = [
   { id: 'bilt-points', name: 'Bilt Points', cards: ['bilt'] },
 ];
 
-/** A balance typed in by the traveller: a program's or bank currency's id, the number, and when it expires. */
-export type PointsBalance = { id: string; balance: number; expires?: string };
+/**
+ * A balance: a program's or bank currency's id, the number, and when it expires. Typed in by the traveller, or
+ * read from a statement email (from 'email', asOf = the statement's date; api/email-in.ts). Typing over it
+ * makes it a typed-in balance again.
+ */
+export type PointsBalance = { id: string; balance: number; expires?: string; from?: 'email'; asOf?: string };
 
 /** What someone holds. Only ids from the lists above, plus balances they typed in. */
 export type Wallet = { cards: string[]; programs: WalletProgram[]; memberships: string[]; points: PointsBalance[] };
@@ -298,9 +302,13 @@ export const unitOf = (id: string) => (id === 'capital-one-miles' || (programByI
 /** The bank currencies the wallet's cards earn. */
 export const currenciesOf = (w: Wallet) => BANK_CURRENCIES.filter((c) => c.cards.some((id) => w.cards.includes(id)));
 
+/** Bank currencies to show: the ones the wallet's cards earn, plus any a statement email brought in. */
+export const shownCurrencies = (w: Wallet) =>
+  BANK_CURRENCIES.filter((c) => c.cards.some((id) => w.cards.includes(id)) || w.points.some((b) => b.id === c.id && b.from === 'email'));
+
 /** Balances that still belong to something in the wallet, biggest first. */
 export function balancesOf(w: Wallet): PointsBalance[] {
-  const live = new Set([...w.programs.map((p) => p.id), ...currenciesOf(w).map((c) => c.id)]);
+  const live = new Set([...w.programs.map((p) => p.id), ...shownCurrencies(w).map((c) => c.id)]);
   return w.points.filter((b) => live.has(b.id) && b.balance > 0).sort((a, b) => b.balance - a.balance);
 }
 
@@ -334,6 +342,7 @@ export function cleanWallet(raw: Partial<Wallet> | null | undefined): Wallet {
         id: b.id,
         balance: Math.min(Math.round(b.balance), 99_999_999),
         expires: b.expires && /^\d{4}-\d{2}$/.test(b.expires) ? b.expires : undefined,
+        ...(b.from === 'email' && b.asOf && /^\d{4}-\d{2}-\d{2}$/.test(b.asOf) ? { from: 'email' as const, asOf: b.asOf } : {}),
       })),
   };
 }

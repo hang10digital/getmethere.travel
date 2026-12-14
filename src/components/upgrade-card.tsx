@@ -82,7 +82,7 @@ export function PointsUpsell() {
       plans="Explorer and Jetsetter plans"
       title="Points tools come with Explorer"
       text="Find where your points go furthest, track your cards and status, and check what a redemption is really worth."
-      perks={['Points deals for flights and hotels', 'Your cards, points and status in one wallet', 'Points value and transfer calculators']}
+      perks={['Points deals for flights and hotels', 'Wallet balances that update from statement emails', 'Points value and transfer calculators']}
       secondary={{ label: 'Free points guides', href: '/rewards' }}
     />
   );

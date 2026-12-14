@@ -13,7 +13,7 @@ export type Plan = {
  * Every plan. /pricing shows the traveller plans (TRAVELLER_PLANS); the Professional plan ('planner') has its
  * own sales page at /pro. Keep the cards to what each plan really changes in the code today: the trip cap
  * (enforce_trip_limit), AI credits (Admin → AI, added on the page; the AI planner and assistant work on every
- * plan while there are credits), email import (Explorer and up: EMAIL_IMPORT_PLANS / api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools
+ * plan while there are credits), email import and Wallet balances from statement emails (Explorer and up: EMAIL_IMPORT_PLANS, STATEMENT_PLANS / api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools
  * (POINTS_PLANS), travel documents (DOCS_PLANS, travel-documents.sql), file space (STORAGE_MB), priority support (PRIORITY_SUPPORT_PLANS, Admin → Support) and the
  * pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
  */
@@ -24,7 +24,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 0,
     tripLimit: 10,
     audience: 'Everything to plan a trip',
-    features: ['Up to 10 trips', 'Itinerary, budget and PDF', 'Trip check and calendar', "Join friends' trips", 'AI planner and trip assistant', 'Flight and hotel search', '50 MB of files per trip'],
+    features: ['Up to 10 trips', 'Itinerary, budget and PDF', 'Trip check and calendar', "Join friends' trips", 'AI planner and trip assistant', 'Flight and hotel search', 'Wallet: cards, status and balances', '50 MB of files per trip'],
   },
   {
     id: 'traveller',
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 150,
     audience: 'For travel hackers',
-    features: ['Everything in Traveller', 'Up to 150 trips', 'Email bookings into trips', 'Points wallet and calculators', 'Flight and hotel award deals', '1 GB of files per trip', 'Soon: offline trips'],
+    features: ['Everything in Traveller', 'Up to 150 trips', 'Email bookings into trips', 'Wallet balances from statements', 'Points calculators and award deals', '1 GB of files per trip', 'Soon: offline trips'],
   },
   {
     id: 'jetsetter',
@@ -123,6 +123,7 @@ export const COMPARE: CompareSection[] = [
       { label: 'AI trip planner', hint: 'Draft a whole trip, then change it by chat.', values: all() },
       { label: 'Trip assistant', hint: 'Ask about your trip; it suggests and fixes plans.', values: all() },
       { label: 'Forward booking emails into your trips', hint: 'We read flights, stays and tickets and file them for you to add. Uses a few AI credits per email.', values: pts() },
+      { label: 'Wallet balances from forwarded statements', hint: 'Set up a mail filter once and your points, miles and status update themselves. A few AI credits per statement.', values: pts() },
     ],
   },
   {
@@ -139,7 +140,8 @@ export const COMPARE: CompareSection[] = [
     rows: [
       { label: 'Rewards program guides and how-tos', values: all() },
       { label: 'Lounge finder', values: all() },
-      { label: 'Wallet: your cards, points and status', values: pts() },
+      { label: 'Wallet: your cards, points and status, typed in', values: all() },
+      { label: 'Wallet balances that update from statement emails', values: pts() },
       { label: 'Travel documents: passport expiry, Known Traveler and member numbers', hint: 'Text only, encrypted and private to you. Reminds you when a passport runs short for a trip.', values: paid() },
       { label: 'Points deals for flights and hotels', values: pts() },
       { label: 'Points value and transfer calculators', values: pts() },
@@ -186,8 +188,10 @@ export const DOCS_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'plan
 
 /** Plans that can invite people to trips (paid-invites.sql enforces it). Anyone can accept an invite. */
 export const INVITE_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
-/** Plans with the points tools (wallet, points deals, calculators). Points guides stay free. */
+/** Plans with the points tools (points deals, calculators). The Wallet itself and points guides are free. */
 export const POINTS_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
+/** Plans whose Wallet balances update from forwarded statement emails (keep in step with STATEMENT_PLANS in api/email-in.ts). */
+export const STATEMENT_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 /** Plans that can save fare alerts, points and cash (fare-alerts.sql enforces it). Sending starts with a live feed. */
 export const ALERT_PLANS: PlanId[] = ['jetsetter', 'planner'];
 /** Alerts one person can keep (fare-alerts.sql says the same). */
