@@ -20,6 +20,7 @@ import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 
 import { CardStats } from './card-stats';
 import { PlacePhoto, placeHeart } from './place-card';
+import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 
@@ -80,6 +81,7 @@ export function ListCard({ list, showOwner = true }: { list: TravelList; showOwn
               <ThemedText style={{ fontSize: 28, lineHeight: 34 }}>📝</ThemedText>
             </View>
           )}
+          {list.items.length ? <AddToTripButton thing={listHeart(list)} /> : null}
         </View>
         <View style={{ gap: 2, padding: Spacing.three }}>
           <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }} numberOfLines={2}>

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useThingStats } from './heart-button';
 import { LoungeCard } from './lounge-card';
 import { Photo, standInFor } from './place-card';
+import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { TripCard } from './trip-card';
 import { Accent, Spacing } from '@/constants/theme';
@@ -115,6 +116,7 @@ function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: string; st
       <Pressable style={styles.card}>
         <View>
           <Photo id={h.key} url={h.photoUrl ?? found?.url} icon={icon} height={180} standIn={standIn} />
+          {['list', 'day', 'area', 'city', 'guide'].includes(h.kind) ? <AddToTripButton thing={h} /> : null}
           <View style={styles.overlay}>
             <ThemedText style={styles.title} numberOfLines={2}>
               {h.name}
@@ -147,6 +149,7 @@ function SavedPlaceCard({ heart: h }: { heart: Heart }) {
       <Pressable style={styles.card}>
         <View>
           <Photo id={h.key} url={found?.url ?? h.photoUrl} icon={subtypeOf(category, subtype).icon} height={180} standIn={standInFor(category, subtype, h.name)} />
+          <AddToTripButton thing={h} />
           <View style={styles.overlay}>
             <ThemedText style={styles.title} numberOfLines={2}>
               {h.name}

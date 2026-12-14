@@ -24,7 +24,7 @@ import { CardStats } from './card-stats';
 import { FeaturedBadge, useFeaturedView } from './featured';
 import { LineIcon, type LineIconName } from './line-icon';
 import { dayHeartKey, type Heartable } from '@/lib/hearts';
-import { SaveToTrip } from './save-to-trip';
+import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { ErrorText } from './ui';
 
@@ -437,11 +437,14 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
     .join(' · ');
   return (
     <View style={[styles.row, { borderColor: theme.backgroundSelected }]}>
-      <Link href={placeHref(place)} asChild>
-        <Pressable style={narrow ? styles.rowPhotoFull : styles.rowPhoto}>
-          <PlacePhoto place={place} id={place.key} height={narrow ? 180 : 128} />
-        </Pressable>
-      </Link>
+      <View style={narrow ? styles.rowPhotoFull : styles.rowPhoto}>
+        <Link href={placeHref(place)} asChild>
+          <Pressable>
+            <PlacePhoto place={place} id={place.key} height={narrow ? 180 : 128} />
+          </Pressable>
+        </Link>
+        <AddToTripButton place={place} />
+      </View>
       <View style={styles.rowBody}>
         <Link href={placeHref(place)}>
           <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }}>
@@ -462,7 +465,6 @@ export function PlaceRow({ place, extra }: { place: Place; extra?: string }) {
             “{tip.text}”
           </ThemedText>
         ) : null}
-        <SaveToTrip place={place} />
       </View>
     </View>
   );
@@ -519,6 +521,7 @@ export function ThingCard({
           </View>
         </Pressable>
       </Link>
+      <AddToTripButton place={place} />
       {kicker || meta ? (
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {[kicker, meta].filter(Boolean).join(' · ')}
@@ -537,10 +540,11 @@ export function ThingCard({
           “{tip.text}”
         </ThemedText>
       ) : null}
-      <View style={styles.thingActions}>
-        <SaveToTrip place={place} />
-        {book ? <BookLinks links={[book]} source={book.source} /> : null}
-      </View>
+      {book ? (
+        <View style={styles.thingActions}>
+          <BookLinks links={[book]} source={book.source} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -585,6 +589,7 @@ export function DayPreview({ day }: { day: SampleDay }) {
           ) : (
             <View style={[styles.stripPhoto, { backgroundColor: theme.backgroundElement }]} />
           )}
+          <AddToTripButton thing={dayHeart(day)} />
         </View>
         <View style={{ gap: 2, padding: Spacing.three }}>
           <ThemedText type="smallBold" numberOfLines={1}>
