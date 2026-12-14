@@ -7,7 +7,7 @@ import { AreaPhoto, areaHref, areasHref } from '@/components/area-ui';
 import { CardStats } from '@/components/card-stats';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { CityMissing, useCity } from '@/components/city-ui';
-import { GuideArticle, GuideEditor, GuideEnd, guideHeart, MoreGuides } from '@/components/guide-ui';
+import { GuideArticle, GuideEditor, GuideEnd, guideHeart, guideMeta, MoreGuides } from '@/components/guide-ui';
 import { cityHref } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
@@ -63,6 +63,7 @@ export default function AreaGuideScreen() {
       <View style={styles.facts}>
         <ThemedText type="small" themeColor="textSecondary">
           Neighbourhood guide · {city.name}
+          {guide ? ` · ${guideMeta(guide)}` : ''}
         </ThemedText>
         {heart ? <CardStats stats={undefined} save={heart} votable={false} /> : null}
       </View>

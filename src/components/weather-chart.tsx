@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { toUnit, type CityClimate } from '@/lib/climate-data';
+import { daylightHours, toUnit, type CityClimate } from '@/lib/climate-data';
 import { usePrefs } from '@/lib/prefs';
 
 import { ThemedText } from './themed-text';
@@ -29,7 +29,7 @@ export function monthsLabel(months: number[]): string {
  * Weather by month: a bar from the average low to the average high for each month, the best months
  * picked out, and how many days it rains. Long-term averages, with their source underneath.
  */
-export function WeatherChart({ climate, cityName }: { climate: CityClimate; cityName: string }) {
+export function WeatherChart({ climate, cityName, trips }: { climate: CityClimate; cityName: string; trips?: number[] }) {
   const theme = useTheme();
   const [celsius, setCelsius] = useCelsius();
   const highs = climate.highF.map((f) => toUnit(f, celsius));
@@ -47,9 +47,9 @@ export function WeatherChart({ climate, cityName }: { climate: CityClimate; city
     <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.head}>
         <View style={{ flex: 1, gap: 2 }}>
-          <ThemedText type="smallBold">Weather by month</ThemedText>
+          <ThemedText type="smallBold">{cityName} month by month</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Average daily low to high in {cityName}, in {unit}.
+            Average daily low to high, in {unit}.
           </ThemedText>
         </View>
         <View style={[styles.toggle, { borderColor: theme.backgroundSelected }]}>
@@ -130,6 +130,24 @@ export function WeatherChart({ climate, cityName }: { climate: CityClimate; city
         </View>
       </View>
 
+      <MonthBars
+        title="Hours of daylight"
+        values={daylightHours(climate.lat)}
+        label={(h) => `${Math.floor(h)}${h % 1 >= 0.5 ? '½' : ''}h`}
+        color="#F2B544"
+        describe={(h, m) => `${m}: about ${Math.round(h * 10) / 10} hours of daylight`}
+        floor={0.5}
+      />
+      {trips && trips.reduce((a, b) => a + b, 0) >= 12 ? (
+        <MonthBars
+          title={`When travellers go (${trips.reduce((a, b) => a + b, 0)} trips)`}
+          values={trips}
+          label={(n) => String(n)}
+          color={theme.textSecondary}
+          describe={(n, m) => `${m}: ${n} trips`}
+        />
+      ) : null}
+
       <View style={styles.legend}>
         <View style={[styles.swatch, { backgroundColor: Accent }]} />
         <ThemedText type="small" themeColor="textSecondary">
@@ -139,6 +157,46 @@ export function WeatherChart({ climate, cityName }: { climate: CityClimate; city
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
         Source: {climate.source}. Long-term averages, not a forecast.
       </ThemedText>
+    </View>
+  );
+}
+
+/**
+ * One row of small bars, one a month, with its number above each. `floor` (0 to 1) starts the scale
+ * part way up so small differences still show (daylight runs 10 to 14 hours, never 0).
+ */
+function MonthBars({
+  title,
+  values,
+  label,
+  color,
+  describe,
+  floor = 0,
+}: {
+  title: string;
+  values: number[];
+  label: (v: number) => string;
+  color: string;
+  describe: (v: number, month: string) => string;
+  floor?: number;
+}) {
+  const max = Math.max(...values, 1);
+  const min = Math.min(...values) * floor;
+  return (
+    <View style={{ gap: Spacing.one }}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {title}
+      </ThemedText>
+      <View style={[styles.row, { alignItems: 'flex-end', height: 40 }]}>
+        {values.map((v, i) => (
+          <View key={i} style={styles.col} accessibilityLabel={describe(v, MONTHS[i])}>
+            <View style={{ alignItems: 'center', justifyContent: 'flex-end', height: 40 }}>
+              <ThemedText style={styles.rainNum}>{label(v)}</ThemedText>
+              <View style={[styles.rain, { backgroundColor: color, opacity: 0.85, height: Math.max(2, ((v - min) / Math.max(1, max - min)) * 22) }]} />
+            </View>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
