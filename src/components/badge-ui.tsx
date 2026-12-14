@@ -1,14 +1,14 @@
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
-import { progressLabel, progressOf, showcase, type Badge, type BadgeIcon, type BadgeReport, type BadgeTrack, type Metal, METAL_NAMES } from '@/lib/badges';
+import { progressLabel, progressOf, RANKS, rankProgress, showcase, type Badge, type BadgeIcon, type BadgeReport, type BadgeTrack, type Metal, METAL_NAMES } from '@/lib/badges';
 import { formatShortDistance } from '@/lib/prefs';
 
 /**
@@ -146,7 +146,8 @@ function LevelDots({ track }: { track: BadgeTrack }) {
 
 /**
  * One track on the badges page: the level reached (or the first, locked), what the next one needs with a
- * progress bar, and level dots. Tap to see every level with its date.
+ * progress bar, and level dots. Every card is the same height (two lines for the goal, a progress row even
+ * when there's nothing to show), so the grid reads evenly. Tap to see every level in a sheet.
  */
 export function TrackCard({ track }: { track: BadgeTrack }) {
   const theme = useTheme();
@@ -154,67 +155,141 @@ export function TrackCard({ track }: { track: BadgeTrack }) {
   const shown = track.top ?? track.badges[0];
   const next = track.next;
   const km = formatShortDistance;
+  const levels = track.badges.length;
   return (
-    <Pressable
-      onPress={() => setOpen((o) => !o)}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-      <View style={styles.cardHead}>
-        <BadgeMedal icon={shown.icon} metal={track.top ? track.top.metal : null} size={52} />
-        <View style={styles.cardText}>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.kicker} numberOfLines={1}>
-            {track.title}
-          </ThemedText>
-          <ThemedText type="smallBold" style={styles.cardName} numberOfLines={1}>
-            {track.top ? track.top.name : 'Not yet'}
-          </ThemedText>
-          {next ? (
-            <>
-              <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-                {track.top ? 'Next: ' : ''}
-                {next.goal}
-              </ThemedText>
-              {track.badges.length > 1 || track.value > 0 ? (
-                <View style={styles.progressRow}>
-                  <View style={{ flex: 1 }}>
-                    <ProgressBar value={progressOf(track)} metal={next.metal} />
-                  </View>
-                  <ThemedText type="small" themeColor="textSecondary" style={styles.progressText} numberOfLines={1}>
-                    {progressLabel(track, km)}
-                  </ThemedText>
-                </View>
-              ) : null}
-            </>
-          ) : (
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              {track.badges.length > 1 ? 'Every level earned' : earnedLabel(track.top!)}
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`${track.title}: see ${levels === 1 ? 'the badge' : `all ${levels} levels`}`}
+        style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+        <View style={styles.cardHead}>
+          <BadgeMedal icon={shown.icon} metal={track.top ? track.top.metal : null} size={52} />
+          <View style={styles.cardText}>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.kicker} numberOfLines={1}>
+              {track.title}
             </ThemedText>
-          )}
+            <ThemedText type="smallBold" style={styles.cardName} numberOfLines={1}>
+              {track.top ? track.top.name : 'Not yet'}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={2} style={styles.goal}>
+              {next ? `${track.top ? 'Next: ' : ''}${next.goal}` : levels > 1 ? 'Every level earned' : earnedLabel(track.top!)}
+            </ThemedText>
+          </View>
         </View>
-      </View>
-      <LevelDots track={track} />
-      {open ? (
-        <View style={[styles.levels, { borderColor: theme.backgroundSelected }]}>
-          {track.badges.map((b) => (
-            <View key={b.key} style={styles.levelRow}>
-              <BadgeMedal icon={b.icon} metal={b.earned ? b.metal : null} size={30} />
+        <View style={styles.cardFoot}>
+          {next && (levels > 1 || track.value > 0) ? (
+            <View style={styles.progressRow}>
               <View style={{ flex: 1 }}>
-                <ThemedText type="smallBold" style={{ opacity: b.earned ? 1 : 0.6 }} numberOfLines={1}>
-                  {b.name}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-                  {b.goal}
-                </ThemedText>
+                <ProgressBar value={progressOf(track)} metal={next.metal} />
               </View>
-              <ThemedText type="small" themeColor="textSecondary" style={styles.levelDate} numberOfLines={1}>
-                {b.earned ? earnedLabel(b).replace('Earned ', '') : METAL_NAMES[b.metal]}
+              <ThemedText type="small" themeColor="textSecondary" style={styles.progressText} numberOfLines={1}>
+                {progressLabel(track, km)}
               </ThemedText>
             </View>
-          ))}
+          ) : (
+            <View style={styles.progressRow} />
+          )}
+          <View style={styles.footRow}>
+            <View style={{ flex: 1 }}>
+              <LevelDots track={track} />
+            </View>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.progressText}>
+              {levels > 1 ? `${track.badges.filter((b) => b.earned).length} of ${levels} levels ›` : 'Details ›'}
+            </ThemedText>
+          </View>
         </View>
-      ) : null}
-    </Pressable>
+      </Pressable>
+      <LevelsSheet track={track} open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+/** Every level of a track: medal, name, what it takes, and when it was earned. */
+function LevelsSheet({ track, open, onClose }: { track: BadgeTrack; open: boolean; onClose: () => void }) {
+  const theme = useTheme();
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
+        <Pressable style={[styles.sheet, { backgroundColor: theme.background }]} onPress={() => {}}>
+          <View style={styles.sheetHead}>
+            <BadgeMedal icon={track.icon} metal={track.top ? track.top.metal : null} size={44} />
+            <View style={{ flex: 1 }}>
+              <ThemedText type="smallBold" style={styles.cardName}>
+                {track.title}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {track.badges.filter((b) => b.earned).length} of {track.badges.length} earned
+                {track.next ? ` · ${progressLabel(track, formatShortDistance)}` : ''}
+              </ThemedText>
+            </View>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+              <ThemedText style={{ fontSize: 22, lineHeight: 24 }} themeColor="textSecondary">
+                ×
+              </ThemedText>
+            </Pressable>
+          </View>
+          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={styles.levels}>
+            {track.badges.map((b) => (
+              <View key={b.key} style={styles.levelRow}>
+                <BadgeMedal icon={b.icon} metal={b.earned ? b.metal : null} size={34} />
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="smallBold" style={{ opacity: b.earned ? 1 : 0.6 }} numberOfLines={1}>
+                    {b.name}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {b.goal}
+                  </ThemedText>
+                </View>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.levelDate} numberOfLines={1}>
+                  {b.earned ? earnedLabel(b).replace('Earned ', '') : METAL_NAMES[b.metal]}
+                </ThemedText>
+              </View>
+            ))}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/** The traveller's rank from their badges, with a bar to the next one. */
+export function RankCard({ report, compact }: { report: BadgeReport; compact?: boolean }) {
+  const theme = useTheme();
+  const r = report.rank;
+  return (
+    <View style={[styles.rank, compact ? null : { backgroundColor: theme.backgroundElement, padding: Spacing.three }]}>
+      <View style={styles.rankRow}>
+        <View style={[styles.rankBadge, { borderColor: Accent }]}>
+          <ThemedText style={[styles.rankNum, { color: Accent }]}>{r.level}</ThemedText>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>
+            Traveller rank {r.level} of {RANKS.length}
+          </ThemedText>
+          <ThemedText type="smallBold" style={styles.cardName}>
+            {r.name}
+          </ThemedText>
+        </View>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.progressText}>
+          {report.points.toLocaleString('en-US')} points
+        </ThemedText>
+      </View>
+      {r.next ? (
+        <View style={{ gap: 4 }}>
+          <View style={[styles.bar, { backgroundColor: theme.backgroundSelected }]}>
+            <View style={[styles.barFill, { width: `${Math.round(rankProgress(r, report.points) * 100)}%`, backgroundColor: Accent }]} />
+          </View>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.progressText}>
+            {(r.next.at - report.points).toLocaleString('en-US')} points to {r.next.name}. Bronze levels are worth 1, silver 2, gold 3, platinum 5, diamond 8.
+          </ThemedText>
+        </View>
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary" style={styles.progressText}>
+          The top rank. Legendary.
+        </ThemedText>
+      )}
+    </View>
   );
 }
 
@@ -235,6 +310,7 @@ export function ProfileBadges({ report, href, own, almost }: { report: BadgeRepo
     scroller.current?.scrollTo({ x: Math.max(0, x + dir * Math.max(step, Math.floor(width / step) * step)), animated: true });
   return (
     <View style={styles.profile}>
+      <RankCard report={report} compact />
       <View style={styles.rowHead}>
         <ThemedText type="small" themeColor="textSecondary">
           {report.earned.length.toLocaleString('en-US')} of {report.total.toLocaleString('en-US')} badges earned
@@ -324,16 +400,26 @@ const styles = StyleSheet.create({
   chipSub: { textAlign: 'center', fontSize: 11, lineHeight: 14 },
   bar: { height: 4, borderRadius: 2, overflow: 'hidden' },
   barFill: { height: 4, borderRadius: 2 },
-  dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingLeft: 52 + Spacing.three },
+  dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, flexShrink: 1 },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  card: { borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
+  card: { flex: 1, minHeight: 168, borderRadius: 14, padding: Spacing.three, gap: Spacing.two, justifyContent: 'space-between' },
+  goal: { minHeight: 40 },
+  cardFoot: { gap: Spacing.two, paddingLeft: 52 + Spacing.three },
+  footRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, minHeight: 16 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
+  sheet: { width: '100%', maxWidth: 460, borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  rank: { borderRadius: 14, gap: Spacing.two },
+  rankRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  rankBadge: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  rankNum: { fontSize: 18, lineHeight: 22, fontWeight: '700' },
   cardHead: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
   cardText: { flex: 1, gap: 2, minWidth: 0 },
   kicker: { textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11 },
   cardName: { fontSize: 16, lineHeight: 22 },
-  progressRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 16 },
   progressText: { fontSize: 12, lineHeight: 16 },
-  levels: { borderTopWidth: 1, paddingTop: Spacing.two, gap: Spacing.two },
+  levels: { gap: Spacing.three },
   levelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   levelDate: { fontSize: 12 },
   profile: { gap: Spacing.three },

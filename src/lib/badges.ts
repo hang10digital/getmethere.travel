@@ -90,7 +90,40 @@ export type BadgeReport = {
   total: number;
   /** Earned levels, most recent first (profile-only ones last). */
   recent: Badge[];
+  /** Points from earned levels (rarer finishes are worth more) and the traveller rank they reach. */
+  points: number;
+  rank: Rank;
 };
+
+/** A traveller rank: reached at `at` points; `next` is the one after (none at the top). */
+export type Rank = { level: number; name: string; at: number; next?: { name: string; at: number } };
+
+/** Points per level by finish: bronze 1, silver 2, gold 3, platinum 5, diamond 8. */
+const METAL_POINTS = [1, 2, 3, 5, 8];
+
+/** Ranks by points: the first few come quickly, the top takes a lifetime of travel. */
+export const RANKS: { name: string; at: number }[] = [
+  { name: 'Newcomer', at: 0 },
+  { name: 'Stroller', at: 5 },
+  { name: 'Roamer', at: 15 },
+  { name: 'Rover', at: 30 },
+  { name: 'Pathfinder', at: 60 },
+  { name: 'Trailblazer', at: 100 },
+  { name: 'Navigator', at: 160 },
+  { name: 'Jet-setter', at: 240 },
+  { name: 'Nomad', at: 350 },
+  { name: 'Odyssey', at: 500 },
+  { name: 'Legend', at: 700 },
+];
+
+export function rankFor(points: number): Rank {
+  let i = 0;
+  while (i + 1 < RANKS.length && points >= RANKS[i + 1].at) i++;
+  return { level: i + 1, name: RANKS[i].name, at: RANKS[i].at, next: RANKS[i + 1] };
+}
+
+/** How far to the next rank, 0 to 1. */
+export const rankProgress = (r: Rank, points: number) => (r.next ? Math.min(1, (points - r.at) / (r.next.at - r.at)) : 1);
 
 // ---------------------------------------------------------------------------------------------------------
 // What each trip adds, worked out once, then added up trip by trip so every level knows when it was reached.
@@ -870,7 +903,7 @@ const TRACKS: Track[] = [
   countTrack('likes', 'community', 'heart', 'Likes on your trips', (m) => m.social.likes, (at) => `Get ${pl(at, 'like')} on your trips`, [[1, 'First like'], [10, 'Well liked'], [50, 'Crowd pleaser'], [100, 'Hundred hearts'], [500, 'Fan favourite'], [1000, 'Thousand hearts']]),
   countTrack('copies', 'community', 'copy', 'Trips copied', (m) => m.social.copies, (at) => (at === 1 ? 'Have one of your trips copied' : `Have your trips copied ${pl(at, 'time')}`), [[1, 'Inspiration'], [5, 'Trendsetter'], [25, 'Blueprint'], [100, 'Travel guru']]),
   countTrack('lists', 'community', 'list', 'Lists made', (m) => m.social.lists, (at) => `Make ${pl(at, 'public list')}`, [[1, 'List maker'], [5, 'Tastemaker'], [10, 'Guidebook'], [25, 'Encyclopedia']]),
-  countTrack('followers', 'community', 'users', 'Followers', (m) => m.social.followers, (at) => `Get ${pl(at, 'follower')}`, [[1, 'First follower'], [10, 'Following'], [50, 'Influencer'], [100, 'Hundred followers'], [500, 'Trailblazer'], [1000, 'Thousand followers']]),
+  countTrack('followers', 'community', 'users', 'Followers', (m) => m.social.followers, (at) => `Get ${pl(at, 'follower')}`, [[1, 'First follower'], [10, 'Following'], [50, 'Influencer'], [100, 'Hundred followers'], [500, 'Trend leader'], [1000, 'Thousand followers']]),
 ];
 
 /** Spreads a track's levels over the five finishes: the first is bronze, the last diamond (or platinum). */
@@ -883,6 +916,8 @@ function metalOf(tier: Tier, i: number, count: number): Metal {
 
 /** How many badges there are in all, for "27 of 214". */
 export const BADGE_TOTAL = TRACKS.reduce((s, t) => s + t.tiers.length, 0);
+/** Points for every level of every track. */
+export const MAX_POINTS = TRACKS.reduce((s, t) => s + t.tiers.reduce((x, tier, i) => x + METAL_POINTS[metalOf(tier, i, t.tiers.length)], 0), 0);
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -955,7 +990,8 @@ export function badgeReport(
   });
   const earned = tracks.flatMap((t) => t.badges.filter((b) => b.earned));
   const recent = [...earned].sort((a, b) => (b.earnedOn ?? '').localeCompare(a.earnedOn ?? '') || b.metal - a.metal);
-  return { tracks, earned, total: BADGE_TOTAL, recent };
+  const points = earned.reduce((sum, b) => sum + METAL_POINTS[b.metal], 0);
+  return { tracks, earned, total: BADGE_TOTAL, recent, points, rank: rankFor(points) };
 }
 
 /** How far along the next level is, 0 to 1. */
