@@ -76,6 +76,8 @@ export function standInFor(category: string | undefined, subtype: string | undef
   if (subtype === 'lounge') return 'lounge';
   if (category !== 'activity') return undefined;
   if (/\b(stadium|ballpark|petco park)\b/i.test(title ?? '') && STAND_IN.stadium) return 'stadium';
+  if (/\b(gondola|cable car|aerial tram(way)?|funicular)\b/i.test(title ?? '')) return 'gondola';
+  if (/\b(ski(s|ing)?|snowboard\w*|first chair|chair ?lift|apr[eè]s|snowshoe\w*|sledding|tubing)\b/i.test(title ?? '')) return 'snow';
   const kind = kindOf({ title: title ?? '', tips: [], subtype: subtype ?? 'other' }).value;
   return STAND_IN[kind] ? kind : subtype === 'food' ? 'restaurants' : subtype === 'nightlife' ? 'bars' : 'tours';
 }

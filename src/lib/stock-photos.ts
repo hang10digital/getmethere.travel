@@ -127,6 +127,9 @@ export const STAND_IN: Record<string, string[]> = {
   balloon: ['hot air balloon'],
   zipline: ['zipline forest'],
   'city pass': ['attraction tickets', 'tourists with map'],
+  // Mountains in winter: a ski lesson or first chair shows skiing, not the resort village.
+  snow: ['skiing powder snow', 'ski slope chairlift', 'snowboarding mountain'],
+  gondola: ['gondola cable car mountain', 'aerial tramway snow'],
 };
 
 /** The library photos for a kind (all its searches together), or none while loading or when `skip`. */

@@ -953,9 +953,7 @@ export default function TripScreen() {
                   index={index}
                   day={day}
                   places={dayPlaces(dayItems, nights)}
-                  night={nights[0]}
                   count={dayItems.length}
-                  onOpenNight={nights[0] ? () => setSheetId(nights[0].item.id) : undefined}
                   action={
                     editable ? (
                       <View style={styles.dayActions}>
@@ -980,7 +978,8 @@ export default function TripScreen() {
                 />
                 {markerRows(checkouts)}
                 {dayItems.length > 0 ? renderDay(dayItems) : null}
-                {markerRows(nights.slice(1))}
+                {/* Where you sleep, at the end of each night of a stay (the check-in day shows the stay itself). */}
+                {markerRows(nights)}
                 {empty ? (
                   <ThemedText type="small" themeColor="textSecondary">
                     Free day. Nothing planned yet.
@@ -1267,11 +1266,21 @@ function Tabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string }[]
 /** Where a day happens: its plans' places in order, else where you sleep. */
 function dayPlaces(dayItems: ItineraryItem[], nights: SpanMarker[]): string[] {
   const out: string[] = [];
-  for (const i of dayItems) {
-    const p = (i.category === 'travel' ? i.details.to : i.details.location)?.trim();
-    if (p && !out.includes(p)) out.push(p);
-  }
-  if (!out.length) for (const n of nights) if (n.item.details.location && !out.includes(n.item.details.location)) out.push(n.item.details.location);
+  // "mammoth" typed on one plan is the same place as "Mammoth Lakes" on another: list it once.
+  const words = (p: string) => p.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const add = (raw?: string) => {
+    const p = raw?.trim();
+    if (!p) return;
+    const w = words(p);
+    const same = out.findIndex((o) => {
+      const ow = words(o);
+      return w.every((x) => ow.includes(x)) || ow.every((x) => w.includes(x));
+    });
+    if (same < 0) out.push(p);
+    else if (words(out[same]).length < w.length) out[same] = p;
+  };
+  for (const i of dayItems) add(i.category === 'travel' ? i.details.to : i.details.location);
+  if (!out.length) for (const n of nights) add(n.item.details.location);
   return out.slice(0, 3);
 }
 
