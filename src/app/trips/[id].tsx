@@ -7,7 +7,7 @@ import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow, type PlanVotes } from '@/components/item-row';
-import { IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, type IdeaFilters } from '@/components/ideas-tools';
+import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
 import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type ItineraryView, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
@@ -35,7 +35,7 @@ import { flightDealItems } from '@/lib/deals';
 import { DayPicker } from '@/components/day-picker';
 import { ResourceSheet } from '@/components/resource-sheet';
 import { TripResources } from '@/components/trip-resources-ui';
-import { CLIENTS_ON_TRIPS } from '@/lib/pro';
+import { CLIENTS_ON_TRIPS, isPro } from '@/lib/pro';
 import { removeTripResource, sampleDaySource, useTripResources, type TripResource } from '@/lib/trip-resources';
 import { NotFoundView } from '@/components/not-found-view';
 import { MakeItYours } from '@/components/join-sheet';
@@ -78,8 +78,9 @@ import { EmailImports, EmailInboxCard } from '@/components/email-import';
 import { useEmailImports } from '@/lib/email-import';
 import { CoverPicker } from '@/components/cover-picker';
 import { ClientPanel } from '@/components/client-panel';
-import { OptionsBox } from '@/components/option-ui';
-import { dayUnits, newChoiceId, pickChanges, setOf, settled } from '@/lib/options';
+import { OptionFooter, OptionsBox } from '@/components/option-ui';
+import { CompareSheet, PollsUpsell, TitledSheet } from '@/components/compare-sheet';
+import { dayUnits, foldedIds, markUndecided, leaderOf, newChoiceId, openSets, pickChanges, setOf, settled } from '@/lib/options';
 import { canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import { shortName } from '@/lib/profile';
 import { setTripVote, useTripVotes } from '@/lib/trip-votes';
@@ -208,7 +209,13 @@ export default function TripScreen() {
   const [folded, setFolded] = useState<Set<string> | null>(null);
   const [adding, setAdding] = useState(false);
   // How the Ideas tab is filtered and sorted (a long list needs organising).
-  const [ideaFilters, setIdeaFilters] = useState<IdeaFilters>(NO_IDEA_FILTERS);
+  const [ideaFilters, setIdeaFiltersRaw] = useState<IdeaFilters>(NO_IDEA_FILTERS);
+  // How many ideas each section shows (by section title); a long list stops at a few, then "Show more".
+  const [ideasOpen, setIdeasOpen] = useState<Record<string, number>>({});
+  const setIdeaFilters = (f: IdeaFilters) => {
+    setIdeaFiltersRaw(f);
+    setIdeasOpen({});
+  };
   // optionOf: adding another option for this plan (the two become a set the client picks from).
   // preset: a rental car from a Need a car? prompt, already filled in.
   const [addDefaults, setAddDefaults] = useState<{
@@ -219,6 +226,11 @@ export default function TripScreen() {
     preset?: ReturnType<typeof carPlanFrom>;
   }>({ day: null, idea: false });
   const [coverBusy, setCoverBusy] = useState(false);
+  // Options the group votes on: the plan being compared with another, the upsell when the trip has no
+  // paid planner, and the Trip tools sheet that gathers every open poll.
+  const [comparingId, setComparingId] = useState<string | null>(null);
+  const [pollsUpsell, setPollsUpsell] = useState(false);
+  const [pollsOpen, setPollsOpen] = useState(false);
   // Moving an idea onto the itinerary: the idea whose day is being picked. Then the last move of any
   // plan (onto a day, a day earlier or later, up or down, back to Ideas), with how things were, for Undo.
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
@@ -248,6 +260,9 @@ export default function TripScreen() {
   }
 
   const editable = canEditTrip(trip, user?.id ?? null);
+  // Options to vote on are a group tool (Traveller and up): one paid planner on the trip is enough, like
+  // invites. Professional planners always can (their client picks). Allowed while that's being checked.
+  const canMakeOptions = groupTools !== false || (!!user && isPro(user.plan));
   // ?tab=ideas or ?tab=resources opens that tab (the "Added to …" note after adding something links there).
   const tab: Tab = chosenTab ?? (tabParam === 'ideas' || (tabParam === 'resources' && onTrip) ? tabParam : 'itinerary');
   // During the trip, open straight to today's plan unless they picked a view before.
@@ -269,7 +284,15 @@ export default function TripScreen() {
   const mine = (i: ItineraryItem) => !mineOnly || !i.details.who?.length || (!!user && i.details.who.includes(user.id));
   const shown = items.filter((i) => (filter === 'all' || i.category === filter) && mine(i));
   // Ideas have their own type tabs, search, place / who filters and sorting.
-  const allIdeas = items.filter((i) => !i.day && mine(i));
+  // Ideas that are options: an undecided set shows as one "Which one?" poll at the top; a decided set shows its pick.
+  const foldedOptions = foldedIds(items);
+  const ideaPolls = openSets(items.filter((i) => !i.day));
+  const inIdeaPoll = new Set(ideaPolls.flat().map((i) => i.id));
+  const allIdeas = items.filter((i) => !i.day && mine(i) && !foldedOptions.has(i.id) && !inIdeaPoll.has(i.id));
+  // Every open poll on the trip (on a day or in Ideas), and the ones you haven't voted on yet.
+  const polls = openSets(items);
+  const needsMyVote = (set: ItineraryItem[]) => canSuggest && !!user && !set.some((i) => tripVotes.votes.some((v) => v.itemId === i.id && v.userId === user.id));
+  const pollsToVote = tripVotes.missingTable || people.length < 2 ? 0 : polls.filter(needsMyVote).length;
   const ideaGroups = organizeIdeas(allIdeas, ideaFilters);
   const ideasShown = ideaGroups.reduce((n, g) => n + g.items.length, 0);
   const ideaCount = items.filter((i) => !i.day).length;
@@ -419,12 +442,15 @@ export default function TripScreen() {
       if (input) applyMove([{ item, input }], 'Moved to', input.day ?? undefined);
     };
     const set = setOf(item, items);
+    // Making options (Add an option, Compare with…) is a group tool: one paid planner on the trip unlocks it.
+    const gated = (f: () => void) => (canMakeOptions ? f : () => setPollsUpsell(true));
     return {
       manage: <PlanManage title={item.title} onEdit={then(() => setEditingId(item.id))} onDelete={then(() => run(() => deleteItem(trip.id, item.id)))} />,
       actions: (
       <PlanMoves
         title={item.title}
-        onAddOption={item.day && !item.details.picked ? then(() => openAdd(item.day, item.time ?? undefined, false, item)) : undefined}
+        onAddOption={!item.details.picked ? then(gated(() => openAdd(item.day, item.time ?? undefined, !item.day, item))) : undefined}
+        onCompare={!item.details.picked ? then(gated(() => setComparingId(item.id))) : undefined}
         onPickOption={set && !item.details.picked ? then(() => pickOption(item, set, true)) : undefined}
         onUnpickOption={set && item.details.picked ? then(() => pickOption(item, set, false)) : undefined}
         onLeaveOptions={set ? then(() => run(() => updateItem(trip.id, item.id, asInput(item, { choice: undefined, picked: undefined })))) : undefined}
@@ -464,10 +490,60 @@ export default function TripScreen() {
     time: i.time,
     details: { ...i.details, ...details },
   });
+  // Picking folds the other options away; Undo (or "Offer all options again") brings them back.
   const pickOption = (item: ItineraryItem, set: ItineraryItem[], pick: boolean) =>
-    run(async () => {
-      for (const c of pickChanges(item, set, pick)) await updateItem(trip.id, c.item.id, asInput(c.item, { picked: c.picked || undefined }));
-    });
+    applyMove(
+      pickChanges(item, set, pick).map((c) => ({ item: c.item, input: asInput(c.item, { picked: c.picked || undefined }) })),
+      pick ? `Picked ${item.title}${item.day ? ' for' : ''}` : 'All options are back',
+      pick ? (item.day ?? undefined) : undefined,
+    );
+  // Compare with…: the other plan joins this one's set (or they start one). An idea moves to this plan's day
+  // and time, so the options sit together where the choice is.
+  const comparing = items.find((i) => i.id === comparingId);
+  const compareCandidates = comparing
+    ? items
+        .filter((i) => i.id !== comparing.id && !i.details.picked && (!comparing.details.choice || i.details.choice !== comparing.details.choice))
+        .filter((i) => !i.day || (comparing.day && i.day === comparing.day))
+        .sort((a, b) => Number(!!a.day) - Number(!!b.day) || a.title.localeCompare(b.title))
+    : [];
+  const compareWith = (item: ItineraryItem, other: ItineraryItem) => {
+    setComparingId(null);
+    const group = item.details.choice || newChoiceId();
+    const patches: ItemPatch[] = [];
+    if (item.details.choice !== group) patches.push({ item, input: asInput(item, { choice: group, picked: undefined }) });
+    patches.push({ item: other, input: { ...asInput(other, { choice: group, picked: undefined }), ...(item.day ? { day: item.day, time: item.time } : {}) } });
+    applyMove(patches, `${other.title} and ${item.title} are now options${item.day ? ' on' : ''}`, item.day ?? undefined);
+  };
+  // A set's options, each with 👍/👎 right under it and a planner's Pick this one. Client trips keep their wording.
+  const optionsNote = (where: 'day' | 'ideas') =>
+    trip.clientId && editable
+      ? 'Your client picks one from their link, or open one to pick it yourself.'
+      : editable
+        ? 'Everyone votes 👍 or 👎. Pick one when you’re ready.'
+        : canSuggest
+          ? `Vote on each. A planner picks one${where === 'day' ? ' on the day' : ''}.`
+          : undefined;
+  const scoreOf = (i: ItineraryItem) => {
+    const v = votesFor(i);
+    return v ? v.up.length - v.down.length : 0;
+  };
+  const renderOptions = (set: ItineraryItem[], where: 'day' | 'ideas', key: string) => {
+    const lead = leaderOf(set, scoreOf);
+    return (
+      <OptionsBox
+        key={key}
+        count={set.length}
+        title={trip.clientId ? undefined : `Which one? · ${set.length} options`}
+        note={optionsNote(where)}>
+        {set.map((i, n) => (
+          <View key={i.id}>
+            {renderItem(i, { badge: i.id === lead ? `Option ${n + 1} · Group favourite` : `Option ${n + 1}` })}
+            <OptionFooter title={i.title} votes={votesFor(i)} onVote={voteOn(i)} onPick={editable ? () => pickOption(i, set, true) : undefined} />
+          </View>
+        ))}
+      </OptionsBox>
+    );
+  };
   // A day's plans, with each undecided set of options framed together and a decided set showing its pick.
   const renderDay = (dayItems: ItineraryItem[]) => {
     const out: React.ReactNode[] = [];
@@ -491,17 +567,22 @@ export default function TripScreen() {
           ),
         );
       } else {
-        out.push(
-          <OptionsBox key={`o-${u.id}`} count={u.items.length} note={editable ? 'Your client picks one from their link, or open one to pick it yourself.' : undefined}>
-            {u.items.map((i, n) => renderItem(i, { badge: `Option ${n + 1}` }))}
-          </OptionsBox>,
-        );
+        out.push(renderOptions(u.items, 'day', `o-${u.id}`));
       }
     }
     flush();
     return out;
   };
 
+  // Day by day shows one plan per slot (the settled list): an undecided set's stand-in becomes the whole poll
+  // there too, and a decided one says what it was picked from, like the other views.
+  const dayPlan = (i: ItineraryItem, o: { open?: boolean; badge?: string }) => {
+    const set = setOf(i, items);
+    if (!set) return renderItem(i, o);
+    if (set.some((x) => x.details.picked)) return renderItem(i, { ...o, badge: o.badge ?? `✓ Picked from ${set.length} options` });
+    const here = set.filter((x) => x.day === i.day);
+    return here.length > 1 ? renderOptions(here, 'day', `o-${i.id}`) : renderItem(i, o);
+  };
   // One group of items (a day, or the ideas) in the chosen layout.
   const renderGroup = (group: ItineraryItem[]) => {
     if (view === 'photos') return <PhotoDay items={group} onOpen={(i) => setOpenId(i.id)} onSchedule={schedule} />;
@@ -581,6 +662,9 @@ export default function TripScreen() {
       onDuplicate={onTrip ? onCopy : undefined}
       onCheck={editable && user && !trip.archived ? () => setChecking(true) : undefined}
       checkCount={upcomingPlanner ? openIssues.length : 0}
+      onPolls={onTrip && polls.length ? () => setPollsOpen(true) : undefined}
+      pollCount={polls.length}
+      voteCount={pollsToVote}
     />
   );
   // Route and who's going lead the side column; the small utilities sit in their own card under it.
@@ -686,7 +770,7 @@ export default function TripScreen() {
       ? { what: moved.what, day: moved.day ?? moved.before[0]?.day ?? undefined, undo: undoMove }
       : null;
   // "See it" takes you to where the plan went, when that's the other tab.
-  const toastTab: Tab = moved && !moved.day && moved.what === 'Moved to Ideas' ? 'ideas' : 'itinerary';
+  const toastTab: Tab = moved && !moved.day && (moved.what === 'Moved to Ideas' || moved.before.every((i) => !i.day)) ? 'ideas' : 'itinerary';
 
   return (
     <Screen
@@ -877,8 +961,32 @@ export default function TripScreen() {
       {tab === 'itinerary' && upcomingPlanner && tripStage(trip, items, today) === 'booked' && openIssues.some((i) => !hiddenCheck.has(i.id))
         ? checkCard(false)
         : null}
-      {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={plan.filter(mine)} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
-      {tab === 'itinerary' && view === 'map' && <TripMap items={plan.filter(mine)} onOpen={(i) => setSheetId(i.id)} />}
+      {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={plan.filter(mine)} renderItem={dayPlan} onOpen={(i) => setSheetId(i.id)} />}
+      {tab === 'itinerary' && view === 'map' && <TripMap items={markUndecided(plan.filter(mine), items)} onOpen={(i) => setSheetId(i.id)} />}
+      {comparing ? <CompareSheet item={comparing} candidates={compareCandidates} onPick={(o) => compareWith(comparing, o)} onClose={() => setComparingId(null)} /> : null}
+      {pollsUpsell ? <PollsUpsell onClose={() => setPollsUpsell(false)} /> : null}
+      {pollsOpen ? (
+        <TitledSheet
+          title={pollsToVote ? 'Needs your vote' : 'Open polls'}
+          intro={
+            polls.length
+              ? 'Every choice the group hasn’t made yet. Vote 👍 or 👎 on each option here.'
+              : 'Nothing left to decide. Every poll has a pick.'
+          }
+          onClose={() => setPollsOpen(false)}>
+          {[...polls]
+            .sort((a, b) => Number(needsMyVote(b)) - Number(needsMyVote(a)) || (a[0].day ?? '9').localeCompare(b[0].day ?? '9'))
+            .map((set) => (
+              <View key={set[0].id} style={{ gap: Spacing.one }}>
+                <ThemedText type="smallBold">
+                  {set[0].day ? `${days.includes(set[0].day) ? `Day ${days.indexOf(set[0].day) + 1} · ` : ''}${formatDay(set[0].day)}` : 'In Ideas'}
+                  {needsMyVote(set) ? '  ·  needs your vote' : ''}
+                </ThemedText>
+                {renderOptions(set, set[0].day ? 'day' : 'ideas', `sp-${set[0].id}`)}
+              </View>
+            ))}
+        </TitledSheet>
+      ) : null}
       {checking ? (
         <ItemSheet onClose={() => setChecking(false)}>
           <View style={[styles.checkSheet, { backgroundColor: theme.background }]}>
@@ -962,7 +1070,7 @@ export default function TripScreen() {
         <DayPicker idea={scheduling} items={items} days={days} onPick={(day) => moveIdea(scheduling, day)} onClose={() => setSchedulingId(null)} />
       ) : null}
 
-      {tab === 'itinerary' && view === 'calendar' && <CalendarView trip={trip} items={settled(shown)} onOpen={(i) => setSheetId(i.id)} />}
+      {tab === 'itinerary' && view === 'calendar' && <CalendarView trip={trip} items={markUndecided(settled(shown), items)} onOpen={(i) => setSheetId(i.id)} />}
 
       {tab === 'itinerary' && !ownLayout && view !== 'calendar' && (
         <View style={{ gap: Spacing.three }}>
@@ -1004,7 +1112,10 @@ export default function TripScreen() {
                       <View style={styles.dayActions}>
                         {dayItems.length ? (
                           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-                            {dayItems.length === 1 ? '1 plan' : `${dayItems.length} plans`}
+                            {(() => {
+                              const n = dayUnits(dayItems, items).length;
+                              return n === 1 ? '1 plan' : `${n} plans`;
+                            })()}
                           </ThemedText>
                         ) : null}
                         <Pressable
@@ -1038,7 +1149,13 @@ export default function TripScreen() {
 
       {tab === 'ideas' && (
         <View style={{ gap: Spacing.two }}>
+          {ideaPolls.length ? (
+            <View style={{ gap: Spacing.three, marginBottom: Spacing.two }}>
+              {ideaPolls.map((set) => renderOptions(set, 'ideas', `ip-${set[0].id}`))}
+            </View>
+          ) : null}
           {allIdeas.length === 0 ? (
+            ideaPolls.length ? null : (
             <ThemedText themeColor="textSecondary">
               {editable
                 ? 'No ideas yet. Tap Add and pick Ideas to save something without a date.'
@@ -1046,15 +1163,23 @@ export default function TripScreen() {
                   ? 'No ideas yet. Tap Add idea to suggest something for the group to vote on.'
                   : 'No ideas yet.'}
             </ThemedText>
+            )
           ) : (
             <>
               <IdeaTools ideas={allIdeas} people={people} value={ideaFilters} onChange={setIdeaFilters} shown={ideasShown} />
-              {ideaGroups.map((g) => (
-                <View key={g.title ?? 'all'} style={{ gap: Spacing.two }}>
-                  {g.title ? <IdeaGroupTitle title={g.title} n={g.items.length} /> : null}
-                  {g.items.length ? renderGroup(g.items) : null}
-                </View>
-              ))}
+              {ideaGroups.map((g) => {
+                const key = g.title ?? 'all';
+                const first = ideaGroups.length > 1 ? IDEAS_FIRST.section : IDEAS_FIRST.list;
+                const limit = ideasOpen[key] ?? first;
+                const visible = g.items.slice(0, limit);
+                return (
+                  <View key={key} style={{ gap: Spacing.two, marginBottom: ideaGroups.length > 1 ? Spacing.three : 0 }}>
+                    {g.title ? <IdeaGroupTitle title={g.title} n={g.items.length} /> : null}
+                    {visible.length ? renderGroup(visible) : null}
+                    <ShowMoreIdeas hidden={g.items.length - visible.length} onPress={() => setIdeasOpen({ ...ideasOpen, [key]: limit + IDEAS_FIRST.list })} />
+                  </View>
+                );
+              })}
             </>
           )}
         </View>

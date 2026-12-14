@@ -13,6 +13,7 @@ import { ThemedText } from './themed-text';
 import { CharCount, ErrorText } from './ui';
 import { LIMITS } from '@/lib/limits';
 import { askToJoin } from '@/lib/join-prompt';
+import { useHeldVoters } from '@/lib/vote-trust';
 
 /**
  * Votes on places and lounges, shared by both pages, Reddit style: each person gives one up or down vote
@@ -26,17 +27,21 @@ export type SaveVote = (vote: 1 | -1 | null, note: string) => Promise<void>;
 
 const DOWN = '#6C63D9';
 
-/** Ups, downs, the score (ups minus downs) and the share of ups (null with no votes). */
-export function tally(votes: Vote[]): { up: number; down: number; total: number; score: number; percent: number | null } {
-  const up = votes.filter((v) => v.vote === 1).length;
-  const down = votes.filter((v) => v.vote === -1).length;
+/**
+ * Ups, downs, the score (ups minus downs) and the share of ups (null with no votes). Votes from accounts
+ * in `held` (new or held-back accounts, account-trust.sql) are left out, as the server's scores do.
+ */
+export function tally(votes: Vote[], held?: Set<string>): { up: number; down: number; total: number; score: number; percent: number | null } {
+  const counted = held?.size ? votes.filter((v) => !held.has(v.userId)) : votes;
+  const up = counted.filter((v) => v.vote === 1).length;
+  const down = counted.filter((v) => v.vote === -1).length;
   const total = up + down;
   return { up, down, total, score: up - down, percent: total ? Math.round((up / total) * 100) : null };
 }
 
 /** "92% upvoted · 38 votes", or null with no votes. */
-export function voteLine(votes: Vote[]): string | null {
-  const t = tally(votes);
+export function voteLine(votes: Vote[], held?: Set<string>): string | null {
+  const t = tally(votes, held);
   if (!t.total) return null;
   return `${t.percent}% upvoted · ${t.total} ${t.total === 1 ? 'vote' : 'votes'}`;
 }
@@ -63,7 +68,10 @@ export function VoteArrows({
   const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const t = tally(votes);
+  const held = useHeldVoters();
+  const t = tally(votes, held);
+  // Your own vote is kept, but a new account's vote waits to count (account-trust.sql).
+  const waiting = !!mine?.vote && held.has(mine.userId);
   const ink = onPhoto ? '#ffffff' : theme.text;
   const press = async (v: 1 | -1) => {
     if (!signedIn) return askToJoin({ reason: 'vote' });
@@ -118,6 +126,11 @@ export function VoteArrows({
           {t.total ? `${t.percent}% upvoted · ${t.total} ${t.total === 1 ? 'vote' : 'votes'}` : 'No votes yet'}
         </ThemedText>
       </View>
+      {waiting ? (
+        <ThemedText type="small" style={{ color: onPhoto ? '#ffffff' : theme.textSecondary, maxWidth: 360 }}>
+          Your vote is saved. It starts counting once your account is a week old and you&apos;ve planned a trip or saved a few things.
+        </ThemedText>
+      ) : null}
       <ErrorText message={error} />
     </View>
   );
