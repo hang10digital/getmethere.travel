@@ -40,19 +40,21 @@ export function TitledSheet({ title, intro, onClose, children }: { title: string
 }
 
 /**
- * "Compare with…": pick the plan or idea to put up against this one. Ideas come first (that's where
- * "maybe this instead" usually lives), then other plans on the same day. Picking one makes the two a set
- * of options the group votes on.
+ * Add an option: something new (the add pop-up, with place search and all the details), or one of your
+ * ideas or another plan that day. Either way it joins this plan's poll (or starts one) for the group to vote.
  */
 export function CompareSheet({
   item,
   candidates,
   onPick,
+  onNew,
   onClose,
 }: {
   item: ItineraryItem;
   candidates: ItineraryItem[];
   onPick: (other: ItineraryItem) => void;
+  /** Something new instead: the add pop-up, with place search and every detail. */
+  onNew: () => void;
   onClose: () => void;
 }) {
   const theme = useTheme();
@@ -60,9 +62,32 @@ export function CompareSheet({
   const shown = candidates.filter((c) => !q.trim() || c.title.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <TitledSheet
-      title={`${item.title}, or…`}
-      intro="Pick a plan or idea to put up against it. The two become a poll: everyone on the trip votes for one, then a planner picks."
+      title={item.details.choice ? 'Add an option' : `${item.title}, or…`}
+      intro="Add another choice for the same slot. Everyone on the trip votes for one, then a planner picks."
       onClose={onClose}>
+      <Pressable
+        onPress={onNew}
+        accessibilityRole="button"
+        accessibilityLabel="Something new: search a place or type it in"
+        style={({ pressed }) => [styles.row, styles.newRow, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+        <View style={[styles.plus, { backgroundColor: AccentTint }]}>
+          <LineIcon name="plus" color={Accent} size={16} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <ThemedText type="small" style={{ fontWeight: '700', color: theme.text }}>
+            Something new
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Search for a place, or type in your own details
+          </ThemedText>
+        </View>
+        <LineIcon name="chevronRight" color={theme.textSecondary} size={14} />
+      </Pressable>
+      {candidates.length ? (
+        <ThemedText type="small" style={styles.heading}>
+          From your ideas and this day
+        </ThemedText>
+      ) : null}
       {candidates.length > 6 ? (
         <TextInput
           value={q}
@@ -73,18 +98,14 @@ export function CompareSheet({
           accessibilityLabel="Search ideas and plans"
         />
       ) : null}
-      {candidates.length === 0 ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Nothing to compare with yet. Save a few ideas first, or use Add an option to add a new one.
-        </ThemedText>
-      ) : (
+      {candidates.length === 0 ? null : (
         <View>
           {shown.map((c) => (
             <Pressable
               key={c.id}
               onPress={() => onPick(c)}
               accessibilityRole="button"
-              accessibilityLabel={`Poll against ${c.title}`}
+              accessibilityLabel={`Add ${c.title} as an option`}
               style={({ pressed }) => [styles.row, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
               <ItemIcon item={c} size={18} />
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -139,5 +160,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   search: { borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 15 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two + 2, borderBottomWidth: 1 },
+  newRow: { borderTopWidth: 1 },
+  plus: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  heading: { fontWeight: '700', fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase', color: Accent, marginTop: Spacing.two },
   upsell: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: 4 },
 });

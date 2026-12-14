@@ -23,8 +23,6 @@ export type PlanActionHandlers = {
   onPickOption?: () => void;
   onUnpickOption?: () => void;
   onLeaveOptions?: () => void;
-  /** Put this plan up against another one (an idea, or another plan that day): they become options. */
-  onCompare?: () => void;
   /** The plan is already one of a poll's options (Pick this one lives on its card, not here). */
   inPoll?: boolean;
 };
@@ -94,16 +92,9 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
     {
       key: 'option',
       icon: 'copyPlus',
-      label: 'Add a new choice',
+      label: 'Add an option',
       a11y: `Add another option instead of ${title}`,
       onPress: a.onAddOption,
-    },
-    {
-      key: 'compare',
-      icon: 'sliders',
-      label: 'Add from my ideas…',
-      a11y: `Start a poll: ${title} or another plan or idea`,
-      onPress: a.onCompare,
     },
     {
       key: 'leave',
@@ -114,12 +105,13 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
     },
   ];
   // The poll actions sit behind one "Poll ▾" button so the row stays on one line, each with a line on what it does.
-  const POLL_KEYS = ['pick', 'unpick', 'option', 'compare', 'leave'];
+  const POLL_KEYS = ['pick', 'unpick', 'option', 'leave'];
   const hints: Record<string, string> = {
     pick: 'Choose this one; the others fold away',
     unpick: 'Bring back every choice so the group can vote again',
-    option: a.inPoll ? 'Add a new place or plan to vote on' : 'Add a new place or plan; the group votes between them',
-    compare: a.inPoll ? 'Pick one of your saved ideas to vote on too' : 'Pick one of your saved ideas; the group votes between them',
+    option: a.inPoll
+      ? 'Another choice to vote on: from your ideas, a place search or your own details'
+      : 'Put another choice beside this one (from your ideas, a place search or your own details); the group votes',
     leave: 'Take this out of the vote (it stays on the trip)',
   };
   const shown = buttons.filter((b) => b.onPress && !POLL_KEYS.includes(b.key));
