@@ -1,0 +1,23 @@
+# getmethere.travel: travel guides, places, airports, airlines and public trips are open to every crawler.
+# Pages that only make sense signed in are left out.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /settings
+Disallow: /wallet
+Disallow: /documents
+Disallow: /alerts
+Disallow: /saved
+Disallow: /friends
+Disallow: /clients
+Disallow: /profile/edit
+Disallow: /trips/new
+Disallow: /trips/ai
+Disallow: /business/dashboard
+Disallow: /invite/
+Disallow: /join/
+Disallow: /reset-password
+Disallow: /api/
+
+Sitemap: https://getmethere.travel/sitemap.xml

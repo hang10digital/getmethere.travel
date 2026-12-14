@@ -21,6 +21,7 @@ import { useAlertsAccess } from '@/lib/plan-gates';
 import { programLabel } from '@/lib/points-deals';
 import { rewardsPrograms } from '@/lib/rewards';
 import { selectCurrentUser, useStore } from '@/lib/store';
+import { askToJoin } from '@/lib/join-prompt';
 
 import { PlaceField } from './place-field';
 import { ThemedText } from './themed-text';
@@ -52,7 +53,7 @@ export function CreateAlertButton({ start, label = 'Create alert' }: { start: Ne
         icon="🔔"
         variant="secondary"
         size="sm"
-        onPress={() => (user ? setOpen(true) : router.push('/sign-in'))}
+        onPress={() => (user ? setOpen(true) : askToJoin({ reason: 'alert', resume: () => setOpen(true) }))}
         accessibilityLabel={start.kind === 'points' ? 'Create a points alert for this search' : 'Create a fare alert for this search'}
       />
       {open ? <AlertSheet start={start} onClose={() => setOpen(false)} /> : null}

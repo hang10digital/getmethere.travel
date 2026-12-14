@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -12,6 +12,7 @@ import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { CharCount, ErrorText } from './ui';
 import { LIMITS } from '@/lib/limits';
+import { askToJoin } from '@/lib/join-prompt';
 
 /**
  * Votes on places and lounges, shared by both pages, Reddit style: each person gives one up or down vote
@@ -65,7 +66,7 @@ export function VoteArrows({
   const t = tally(votes);
   const ink = onPhoto ? '#ffffff' : theme.text;
   const press = async (v: 1 | -1) => {
-    if (!signedIn) return router.push('/sign-in');
+    if (!signedIn) return askToJoin({ reason: 'vote' });
     if (busy) return;
     setBusy(true);
     setError(null);

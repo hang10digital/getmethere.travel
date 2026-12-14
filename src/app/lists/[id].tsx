@@ -41,6 +41,7 @@ import { selectCurrentUser, selectMyHearts, selectUser, useStore } from '@/lib/s
 import { NotFoundView } from '@/components/not-found-view';
 import { TravelLoading } from '@/components/travel-loading';
 import type { Category } from '@/lib/types';
+import { askToJoin } from '@/lib/join-prompt';
 
 type Params = { id: string; city?: string; add?: string; name?: string; cat?: string; sub?: string; where?: string };
 
@@ -350,7 +351,7 @@ function ListActions({ list, mine, signedIn, myId }: { list: TravelList; mine: b
     }
   };
   const copy = async () => {
-    if (!myId) return router.push('/sign-in');
+    if (!myId) return askToJoin({ reason: 'copy', name: list.title })
     setBusy(true);
     setError(null);
     try {

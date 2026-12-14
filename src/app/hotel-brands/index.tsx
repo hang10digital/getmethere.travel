@@ -9,9 +9,11 @@ import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { norm } from '@/lib/geo';
 import { hotelBrands } from '@/lib/hotel-brands';
+import { usePageMeta } from '@/lib/page-meta';
 
 /** All hotel groups in the guide, searchable by group, brand or program ("Ritz-Carlton" finds Marriott). */
 export default function HotelBrandsScreen() {
+  usePageMeta({ title: 'Hotel brands', description: 'Hotel groups and their brands, loyalty programs, what points are worth and where to find their hotels.' });
   const [query, setQuery] = useState('');
   const q = norm(query);
   const shown = hotelBrands()

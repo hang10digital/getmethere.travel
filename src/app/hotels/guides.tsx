@@ -16,6 +16,7 @@ import { townOf, useHomeCity } from '@/lib/hotel-search';
 import { rewardsPrograms } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { statusIn } from '@/lib/wallet';
+import { usePageMeta } from '@/lib/page-meta';
 
 const HOW_TOS: { href: Href; title: string; note: string }[] = [
   { href: '/rewards/learn/hotel-points', title: 'Getting more from hotel points', note: 'Free nights on longer stays, and where points go furthest.' },
@@ -30,6 +31,7 @@ const HOW_TOS: { href: Href; title: string; note: string }[] = [
  * The full lists stay at /hotel-brands and /rewards.
  */
 export default function HotelGuidesScreen() {
+  usePageMeta({ title: 'Hotel guides', description: 'Guides to hotel groups, brands and hotel points programs.' });
   const home = useHomeCity();
   const wallet = useStore(selectMyWallet);
   const key = cityKeyOf(home) ?? '';

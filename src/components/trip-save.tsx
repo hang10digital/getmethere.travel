@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -6,6 +5,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import { isResourceKind, type TripSaveable } from '@/lib/trip-resources';
+import { askToJoin } from '@/lib/join-prompt';
 
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
@@ -122,7 +122,7 @@ export function SaveToTripLink({ thing, label = 'Save to a trip', quiet }: { thi
   const color = quiet ? theme.textSecondary : theme.text;
   return (
     <Pressable
-      onPress={() => (user ? pickTripFor(thing) : router.push('/sign-in'))}
+      onPress={() => (user ? pickTripFor(thing) : askToJoin({ reason: 'add', name: thing.name, persist: { kind: 'pick', thing } }))}
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={label}

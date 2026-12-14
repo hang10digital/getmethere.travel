@@ -19,6 +19,8 @@ import { BUDGETS, LENGTHS, STOPS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLE_ICO
 import { resolvePlace } from '@/lib/geo';
 import { selectCurrentUser, selectLiked, selectUser, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
+import { askToJoin } from '@/lib/join-prompt';
+import { usePageMeta } from '@/lib/page-meta';
 
 type Sort = 'popular' | 'newest' | 'copied' | 'saved';
 const SORTS: { value: Sort; label: string }[] = [
@@ -36,6 +38,7 @@ const NO_KEYS = new Set<string>();
  * anything in a trip). Length, month and style sit behind one Filters link.
  */
 export default function TripsExploreScreen() {
+  usePageMeta({ title: 'Trip ideas from real travellers', description: 'Browse real trip itineraries by city, length, month and style. Copy any trip and make it your own, free.' });
   const params = useLocalSearchParams<{ view?: string }>();
   const user = useStore(selectCurrentUser);
   const [filters, setFilters] = useState<Filters>(EMPTY);
@@ -167,12 +170,13 @@ function PublicTrip({ trip, facts }: { trip: Trip; facts?: TripFacts }) {
   const liked = useStore(selectLiked(trip.id), trip.id);
   const [error, setError] = useState<string | null>(null);
 
-  const requireSignIn = () => {
-    router.push('/sign-in');
-  };
+  const requireSignIn = () => askToJoin({ reason: 'save', name: trip.title });
 
   const onCopy = async () => {
-    if (!user) return requireSignIn();
+    if (!user) return askToJoin({ reason: 'copy', name: trip.title, persist: { kind: 'copy-trip', tripId: trip.id } });
+    await onCopyNow();
+  };
+  const onCopyNow = async () => {
     try {
       const copyId = await copyTrip(trip.id);
       router.push(`/trips/${copyId}`);

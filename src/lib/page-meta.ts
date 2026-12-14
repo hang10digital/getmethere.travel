@@ -39,6 +39,19 @@ export function usePageMeta(meta: PageMeta | null) {
     set('property', 'og:type', 'article');
     set('property', 'og:image', image);
     set('name', 'twitter:card', image ? 'summary_large_image' : 'summary');
+    // One address per page for search engines: filters and tracking in the query string don't make new pages.
+    const url = `${window.location.origin}${window.location.pathname}`;
+    set('property', 'og:url', url);
+    let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const madeLink = !link;
+    const oldHref = link?.getAttribute('href') ?? null;
+    if (!link) {
+      link = document.createElement('link');
+      link.setAttribute('rel', 'canonical');
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', url);
+    undo.push(() => (madeLink ? link!.remove() : oldHref !== null && link!.setAttribute('href', oldHref)));
     return () => {
       document.title = before;
       undo.reverse().forEach((u) => u());

@@ -19,6 +19,7 @@ import { rewardsById, rewardsHref } from '@/lib/rewards';
 import { beginnerFor } from '@/lib/rewards-beginner';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { statusIn } from '@/lib/wallet';
+import { usePageMeta } from '@/lib/page-meta';
 
 /**
  * A hotel group's page (Marriott, Hilton, Hyatt…), laid out like the airline and city guides: a hero
@@ -54,6 +55,7 @@ function tiersOf(b: HotelBrand): GroupTier[] {
 }
 
 function BrandPage({ b }: { b: HotelBrand }) {
+  usePageMeta({ title: `${b.name} hotels`, description: `${b.name}: its brands, loyalty program, what the points are worth and where to find its hotels.` });
   const theme = useTheme();
   const guide = groupGuide(b.id);
   const program = rewardsById(b.program);

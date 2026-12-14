@@ -6,6 +6,7 @@ import { Accent } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { removeFriend, requestFriend, respondFriend } from '@/lib/api';
 import { friendStatus, selectCurrentUser, selectFriendships, useStore } from '@/lib/store';
+import { askToJoin } from '@/lib/join-prompt';
 
 import { ThemedText } from './themed-text';
 
@@ -22,7 +23,7 @@ export function FriendButton({ userId, onError }: { userId: string; onError?: (m
   const status = friendStatus(friendships, me?.id ?? null, userId);
 
   const act = async () => {
-    if (!me) return router.push('/sign-in');
+    if (!me) return askToJoin({ reason: 'follow' });
     setBusy(true);
     try {
       if (status === 'none') await requestFriend(userId);

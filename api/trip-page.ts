@@ -93,7 +93,7 @@ export async function GET(request: Request): Promise<Response> {
     head = `<meta name="robots" content="noindex">`;
   }
 
-  const out = head ? (t ? html.replace(/<title>[\s\S]*?<\/title>/i, '') : html).replace(/<\/head>/i, `    ${head}\n  </head>`) : html;
+  const out = head ? (t ? html.replace(/<title>[\s\S]*?<\/title>/i, '').replace(/\s*<meta [^>]*data-default[^>]*>/gi, '') : html).replace(/<\/head>/i, `    ${head}\n  </head>`) : html;
   return new Response(out, {
     headers: {
       'content-type': 'text/html; charset=utf-8',

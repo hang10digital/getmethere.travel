@@ -1,0 +1,188 @@
+/**
+ * GET /sitemap.xml and /sitemap-<part>.xml (vercel.json rewrites them here).
+ *
+ * Tells Google, Bing and AI crawlers which public pages exist, so they find cities, places, guides, airports,
+ * airlines, rewards guides, public trips and public lists without having to click through the app.
+ * - /sitemap.xml: the index, pointing at the parts below.
+ * - pages: fixed pages plus everything built from the app's own data files (guides, airports, airlines,
+ *   rewards, hotel brands, neighbourhoods) and every city that has places.
+ * - places-<n>: every place page, 40,000 a file (a sitemap may hold 50,000).
+ * - trips, lists: public ones only (read with the publishable key, so only what a signed-out visitor sees).
+ * Cached on Vercel's CDN for 6 hours.
+ */
+import { AIRLINE_GUIDE } from '../src/lib/airline-guide-data';
+import { AIRPORTS } from '../src/lib/airports-data';
+import { GUIDE as AIRPORT_GUIDE } from '../src/lib/airport-guide-data';
+import { AREA_SEEDS } from '../src/lib/areas-data';
+import { CARD_GUIDES } from '../src/lib/card-guides';
+import { GUIDE_SEEDS } from '../src/lib/guides-data';
+import { HOTEL_BRANDS } from '../src/lib/hotel-brand-data';
+import { POINTS_TOOLS } from '../src/lib/points-tools';
+import { REWARDS } from '../src/lib/rewards-data';
+import { LEARN } from '../src/lib/rewards-learn';
+import { supabaseConfig } from './_profile';
+
+const SITE = 'https://getmethere.travel';
+const PER_FILE = 40_000;
+
+/** Same as slug() in src/lib/discover.ts (and place_slug() in places.sql): links must match exactly. */
+const SPELLED: Record<string, string> = { ß: 'ss', æ: 'ae', ø: 'o', œ: 'oe', ł: 'l', đ: 'd', þ: 'th', ð: 'd', ı: 'i' };
+const slug = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[ßæøœłđþðı]/g, (c) => SPELLED[c])
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+const citySlug = (key: string) => slug(key) || encodeURIComponent(key);
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Public pages that need no data. Signed-in-only pages (My travel, Settings, Wallet...) are left out. */
+const FIXED = [
+  '/',
+  '/discover',
+  '/cities',
+  '/flights',
+  '/flights/search',
+  '/flights/points',
+  '/flights/guides',
+  '/hotels',
+  '/hotels/search',
+  '/hotels/points',
+  '/hotels/guides',
+  '/airports',
+  '/airlines',
+  '/hotel-brands',
+  '/lounges',
+  '/rewards',
+  '/rewards/awards',
+  '/rewards/tools',
+  '/planners',
+  '/pricing',
+  '/pro',
+  '/business',
+  '/support',
+];
+
+/** A city's main sections, listed only for cities with enough places to fill them (thin pages hurt rankings). */
+const CITY_SECTIONS = ['/see-and-do', '/eat-and-drink', '/stays'];
+const SECTIONS_FROM = 8;
+
+type Row = Record<string, string | null>;
+
+/** Rows from Supabase's REST API, in pages of 1,000 (its usual cap). */
+async function rows(table: string, select: string, filter = '', max = PER_FILE, from = 0): Promise<Row[]> {
+  const c = supabaseConfig();
+  if (!c) return [];
+  const out: Row[] = [];
+  for (let at = from; at < from + max; at += 1000) {
+    const to = Math.min(at + 999, from + max - 1);
+    try {
+      const res = await fetch(`${c.url}/rest/v1/${table}?select=${select}${filter}&order=${select.split(',')[0]}`, {
+        headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, Range: `${at}-${to}`, 'Range-Unit': 'items' },
+      });
+      if (!res.ok) break;
+      const page = (await res.json()) as Row[];
+      out.push(...page);
+      if (page.length < to - at + 1) break;
+    } catch {
+      break;
+    }
+  }
+  return out;
+}
+
+/** How many rows a table has (for splitting places into files). */
+async function count(table: string, filter = ''): Promise<number> {
+  const c = supabaseConfig();
+  if (!c) return 0;
+  try {
+    const res = await fetch(`${c.url}/rest/v1/${table}?select=slug${filter}&limit=1`, {
+      headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, Prefer: 'count=exact' },
+    });
+    const total = Number(res.headers.get('content-range')?.split('/')[1]);
+    return Number.isFinite(total) ? total : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Every city that has places in the catalog, with how many. */
+async function cityCounts(): Promise<Map<string, number>> {
+  const all = await rows('places', 'city_key', '', 200_000);
+  const counts = new Map<string, number>();
+  for (const r of all) if (r.city_key && r.city_key !== 'anywhere') counts.set(r.city_key, (counts.get(r.city_key) ?? 0) + 1);
+  for (const k of Object.keys(GUIDE_SEEDS)) counts.set(k, Math.max(counts.get(k) ?? 0, SECTIONS_FROM));
+  return counts;
+}
+
+async function pagesPart(): Promise<string[]> {
+  const urls = [...FIXED];
+  for (const [key, n] of [...(await cityCounts())].sort()) {
+    const city = `/places/${citySlug(key)}`;
+    urls.push(city);
+    if (n >= SECTIONS_FROM) urls.push(...CITY_SECTIONS.map((s) => city + s));
+    if (GUIDE_SEEDS[key]) urls.push(`${city}/guide`, `${city}/areas`, `${city}/events`);
+  }
+  for (const [key, areas] of Object.entries(AREA_SEEDS)) {
+    for (const a of areas) {
+      const base = `/places/${citySlug(key)}/areas/${slug(a.name)}`;
+      urls.push(base, `${base}/see-and-do`, `${base}/eat-and-drink`, `${base}/stays`);
+    }
+  }
+  const guideAirports = AIRPORT_GUIDE.split('\n').map((l) => l.split('|')[0].trim());
+  const bigAirports = AIRPORTS.split('\n')
+    .filter((l) => l.startsWith('L|'))
+    .map((l) => l.split('|')[1]);
+  for (const code of new Set([...guideAirports, ...bigAirports])) if (/^[A-Z]{3}$/.test(code)) urls.push(`/airports/${code}`);
+  for (const line of AIRLINE_GUIDE.split('\n')) {
+    const code = line.split('|')[0].trim();
+    if (/^[A-Z0-9]{2}$/.test(code)) urls.push(`/airlines/${code}`);
+  }
+  for (const b of HOTEL_BRANDS) urls.push(`/hotel-brands/${b.id}`);
+  for (const r of REWARDS) urls.push(`/rewards/${r.id}`);
+  for (const c of CARD_GUIDES) urls.push(`/rewards/cards/${c.id}`);
+  for (const l of LEARN) urls.push(`/rewards/learn/${l.id}`);
+  for (const t of POINTS_TOOLS) urls.push(`/rewards/tools/${t.slug}`);
+  return urls;
+}
+
+async function placesPart(page: number): Promise<string[]> {
+  const list = await rows('places', 'city_key,slug', '', PER_FILE, page * PER_FILE);
+  return list.filter((r) => r.city_key && r.slug && r.city_key !== 'anywhere').map((r) => `/places/${citySlug(r.city_key!)}/${r.slug}`);
+}
+
+const urlset = (paths: string[]) =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...new Set(paths)]
+    .map((p) => `  <url><loc>${esc(SITE + p)}</loc></url>`)
+    .join('\n')}\n</urlset>\n`;
+
+export async function GET(request: Request): Promise<Response> {
+  const part = new URL(request.url).searchParams.get('part') ?? 'index';
+  let body: string;
+  if (part === 'index') {
+    const places = Math.max(1, Math.ceil((await count('places')) / PER_FILE));
+    const parts = ['pages', ...Array.from({ length: places }, (_, i) => `places-${i + 1}`), 'trips', 'lists'];
+    body = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${parts
+      .map((p) => `  <sitemap><loc>${SITE}/sitemap-${p}.xml</loc></sitemap>`)
+      .join('\n')}\n</sitemapindex>\n`;
+  } else if (part === 'pages') {
+    body = urlset(await pagesPart());
+  } else if (/^places-\d+$/.test(part)) {
+    body = urlset(await placesPart(Number(part.split('-')[1]) - 1));
+  } else if (part === 'trips') {
+    body = urlset((await rows('trips', 'id', '&visibility=eq.public')).map((r) => `/trips/${r.id}`));
+  } else if (part === 'lists') {
+    body = urlset((await rows('lists', 'id', '&visibility=eq.public')).map((r) => `/lists/${r.id}`));
+  } else {
+    return new Response('Not found', { status: 404 });
+  }
+  return new Response(body, {
+    headers: {
+      'content-type': 'application/xml; charset=utf-8',
+      'cache-control': 'public, s-maxage=21600, stale-while-revalidate=86400',
+    },
+  });
+}

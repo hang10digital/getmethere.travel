@@ -13,11 +13,13 @@ import { canSwitchPlanInApp, setPlan } from '@/lib/api';
 import { COMPARE, planById, TRAVELLER_PLANS as PLANS, type CompareValue, type Plan } from '@/lib/plans';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import type { PlanId } from '@/lib/types';
+import { usePageMeta } from '@/lib/page-meta';
 
 /** The plan we point most people to. */
 const RECOMMENDED: PlanId = 'traveller';
 
 export default function PricingScreen() {
+  usePageMeta({ title: 'Plans and pricing', description: 'getmethere.travel is free to start. See what the Traveller, Explorer and Jetsetter plans add.' });
   const user = useStore(selectCurrentUser);
   const ai = useAiSettings();
   const perDraft = draftCredits(ai);
