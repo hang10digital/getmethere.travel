@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { setItemCost } from '@/lib/budget';
 import { addItem, createTrip, deleteItem, deleteTrip, loadItemsFor, loadMyTrips, PlanLimitError, updateItem } from '@/lib/api';
 import { daysBetween, daysUntil, formatDay } from '@/lib/dates';
 import { slug } from '@/lib/discover';
@@ -33,6 +34,11 @@ export type TripPick = {
   /** The city it's in: picks the suggested trips and names a new trip. */
   where?: string;
   items?: NewItem[];
+  /**
+   * A price for the first item, saved to the trip's budget when it's added (a searched fare: the whole
+   * round trip goes on the flight out). Skipped quietly if the budget tables aren't there yet.
+   */
+  cost?: { amount: number; currency: string; perPerson: boolean };
   /** A guide, neighbourhood, city, sample day or fare, kept with the trip. */
   resource?: TripSaveable & { kind: ResourceKind };
   /** Name for a trip started from here (default "<where> trip"). */
@@ -236,9 +242,11 @@ function TripPicker({ pick, onClose }: { pick: TripPick; onClose: () => void }) 
     const inTrip = getState().items.filter((i) => i.tripId === tripId);
     // Contributors can only add ideas: dated plans go in without their day.
     const asIdeas = ideasOnly({ id: tripId });
-    for (const p of list) {
+    for (const [n, p] of list.entries()) {
       if (inTrip.some((i) => slug(i.title) === slug(p.title))) continue;
-      ids.push(await addItem(tripId, asIdeas ? { ...p, day: null } : p));
+      const id = await addItem(tripId, asIdeas ? { ...p, day: null } : p);
+      ids.push(id);
+      if (n === 0 && pick.cost) await setItemCost(tripId, id, pick.cost).catch(() => undefined);
     }
     return ids;
   };
