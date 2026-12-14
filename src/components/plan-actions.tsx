@@ -71,7 +71,7 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
     {
       key: 'idea',
       icon: 'lightbulb',
-      label: 'Move to ideas',
+      label: 'To ideas',
       a11y: `Move ${title} to ideas`,
       onPress: a.onToIdeas,
     },
@@ -114,10 +114,41 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
       : 'Put another choice beside this one (from your ideas, a place search or your own details); the group votes',
     leave: 'Take this out of the vote (it stays on the trip)',
   };
-  const shown = buttons.filter((b) => b.onPress && !POLL_KEYS.includes(b.key));
+  // Day before/after and earlier/later are two small steppers ("‹ Day ›", "↑ Time ↓") so the row fits on one line.
+  const STEP_KEYS = ['before', 'after', 'up', 'down'];
+  const shown = buttons.filter((b) => b.onPress && !POLL_KEYS.includes(b.key) && !STEP_KEYS.includes(b.key));
+  const byKey = (k: string) => buttons.find((b) => b.key === k)!;
+  const stepper = (label: string, prev: string, next: string) => {
+    const p = byKey(prev);
+    const n = byKey(next);
+    if (!p.onPress && !n.onPress) return null;
+    const arrow = (b: typeof p) => (
+      <Pressable
+        onPress={b.onPress}
+        disabled={!b.onPress}
+        accessibilityRole="button"
+        accessibilityLabel={b.a11y}
+        accessibilityState={{ disabled: !b.onPress }}
+        // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+        title={b.label}
+        hitSlop={4}
+        style={({ pressed }) => [styles.arrow, !b.onPress && { opacity: 0.3 }, pressed && { backgroundColor: theme.backgroundElement }]}>
+        <LineIcon name={b.icon} color={theme.textSecondary} size={14} />
+      </Pressable>
+    );
+    return (
+      <View key={label} style={[styles.stepper, { borderColor: theme.backgroundSelected }]}>
+        {arrow(p)}
+        <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+          {label}
+        </ThemedText>
+        {arrow(n)}
+      </View>
+    );
+  };
   const poll = buttons.filter((b) => b.onPress && POLL_KEYS.includes(b.key));
   const [pollOpen, setPollOpen] = useState(false);
-  if (!shown.length && !poll.length) return null;
+  if (!shown.length && !poll.length && !buttons.some((b) => b.onPress && STEP_KEYS.includes(b.key))) return null;
   const button = (b: { key: string; icon: LineIconName; label: string; a11y: string; onPress?: () => void }) => (
     <Pressable
       key={b.key}
@@ -135,13 +166,15 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
   return (
     <View style={{ marginBottom: Spacing.two, gap: Spacing.two }}>
       <View style={[styles.row, { marginBottom: 0 }]}>
+        {stepper('Day', 'before', 'after')}
+        {stepper('Time', 'up', 'down')}
         {shown.map(button)}
         {poll.length ? (
           <Pressable
             onPress={() => setPollOpen(!pollOpen)}
             accessibilityRole="button"
             accessibilityState={{ expanded: pollOpen }}
-            accessibilityLabel={a.inPoll ? 'Poll choices' : 'Let the group vote'}
+            accessibilityLabel={a.inPoll ? 'Poll choices' : 'Group vote'}
             hitSlop={4}
             style={({ pressed }) => [
               styles.button,
@@ -150,7 +183,7 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
             ]}>
             <LineIcon name="sliders" color={theme.textSecondary} size={14} />
             <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
-              {a.inPoll ? 'Poll' : 'Let the group vote'} {pollOpen ? '▴' : '▾'}
+              {a.inPoll ? 'Poll' : 'Group vote'} {pollOpen ? '▴' : '▾'}
             </ThemedText>
           </Pressable>
         ) : null}
@@ -200,6 +233,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two + 2,
     paddingVertical: 6,
   },
+  stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 8, overflow: 'hidden' },
+  arrow: { paddingHorizontal: 8, paddingVertical: 7 },
   round: {
     width: 32,
     height: 32,
