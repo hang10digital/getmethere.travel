@@ -66,6 +66,10 @@
       "includeFiles": ".env",
       "maxDuration": 300
     },
+    "api/file-read.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 120
+    },
     "api/business-claim.ts": {
       "includeFiles": ".env"
     },

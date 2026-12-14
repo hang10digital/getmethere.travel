@@ -36,10 +36,13 @@ export type EmailItem = DraftItem & {
 };
 
 export type ImportStatus = 'processing' | 'ready' | 'done' | 'dismissed' | 'not_travel' | 'no_credits' | 'needs_plan' | 'failed' | 'rejected';
-export type ImportFile = { attachmentId: string; name: string; mimeType: string; number: number };
+/** idDocument: an uploaded file the AI saw was a passport or ID (api/file-read.ts); nothing was copied from it. */
+export type ImportFile = { attachmentId: string; name: string; mimeType: string; number: number; idDocument?: boolean; renamedFrom?: string };
 
 export type EmailImport = {
   id: string;
+  /** email: a forwarded email. file: a file on the trip read with AI (api/file-read.ts). */
+  source: 'email' | 'file';
   tripId: string | null;
   fromEmail: string;
   subject: string;
@@ -54,6 +57,7 @@ export type EmailImport = {
 
 type Row = {
   id: string;
+  email_id: string;
   trip_id: string | null;
   from_email: string;
   subject: string;
@@ -67,6 +71,7 @@ type Row = {
 
 const toImport = (r: Row): EmailImport => ({
   id: r.id,
+  source: r.email_id?.startsWith('file:') ? 'file' : 'email',
   tripId: r.trip_id,
   fromEmail: r.from_email,
   subject: r.subject,
@@ -108,7 +113,7 @@ export async function loadImports(tripId: string): Promise<EmailImport[]> {
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const { data, error } = await supabase
     .from('email_imports')
-    .select('id,trip_id,from_email,subject,status,summary,items,files,handled,created_at')
+    .select('id,email_id,trip_id,from_email,subject,status,summary,items,files,handled,created_at')
     .eq('trip_id', tripId)
     .neq('status', 'dismissed')
     .gte('created_at', since)
@@ -137,7 +142,76 @@ export function useEmailImports(tripId: string, enabled: boolean) {
       clearInterval(timer);
     };
   }, [enabled, tripId]);
+  // Something being read right now: check again every few seconds until it's done.
+  const busy = imports.some((i) => i.status === 'processing');
+  useEffect(() => {
+    if (!enabled || !busy) return;
+    const timer = setTimeout(() => void loadImports(tripId).then(setImports), 4000);
+    return () => clearTimeout(timer);
+  }, [enabled, busy, imports, tripId]);
   return { imports, reload, setImports };
+}
+
+// ---------- Reading uploaded files with AI (api/file-read.ts) ----------
+
+/** Why a file read didn't happen: needsPlan (Free/Traveller), noCredits, or anything else. */
+export class FileReadError extends Error {
+  constructor(message: string, readonly reason: 'needsPlan' | 'noCredits' | 'other' = 'other') {
+    super(message);
+  }
+}
+
+/** The import a file was read into (newest), if any. */
+export const importForFile = (imports: EmailImport[], attachmentId: string) =>
+  imports.find((i) => i.source === 'file' && i.files.some((f) => f.attachmentId === attachmentId));
+
+/** Reads one of the trip's files with AI. Plans it finds wait as an import (the same card as emails). */
+export async function readFileWithAi(attachmentId: string): Promise<{ importId: string; status: ImportStatus; plans?: number; idDocument?: boolean; renamed?: string | null }> {
+  if (!supabase) throw new FileReadError('Reading files with AI needs the live site.');
+  const session = (await supabase.auth.getSession()).data.session;
+  let res: Response;
+  try {
+    res = await fetch('/api/file-read', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
+      body: JSON.stringify({ attachmentId }),
+    });
+  } catch {
+    throw new FileReadError('Couldn’t reach the site. Check your connection and try again.');
+  }
+  const body = (await res.json().catch(() => ({}))) as { error?: string; needsPlan?: boolean; noCredits?: boolean; importId?: string; status?: ImportStatus; plans?: number; idDocument?: boolean; renamed?: string | null };
+  if (!res.ok || !body.importId) {
+    throw new FileReadError(body.error ?? 'Something went wrong reading that file.', body.needsPlan ? 'needsPlan' : body.noCredits ? 'noCredits' : 'other');
+  }
+  return { importId: body.importId, status: body.status ?? 'ready', plans: body.plans, idDocument: body.idDocument, renamed: body.renamed };
+}
+
+/**
+ * "Read new uploads with AI" for a trip: the trips this traveller switched it on for, kept on their account
+ * (Supabase auth user_metadata, so no table is needed and it follows them between devices). Off by default.
+ */
+const AUTO_KEY = 'auto_read_trips';
+let autoTrips: string[] | null = null;
+
+export async function loadAutoRead(): Promise<string[]> {
+  if (autoTrips) return autoTrips;
+  if (!supabase) return (autoTrips = []);
+  const user = (await supabase.auth.getSession()).data.session?.user;
+  const list = user?.user_metadata?.[AUTO_KEY];
+  autoTrips = Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+  return autoTrips;
+}
+
+export async function setAutoRead(tripId: string, on: boolean): Promise<void> {
+  const now = await loadAutoRead();
+  const next = on ? [tripId, ...now.filter((t) => t !== tripId)].slice(0, 200) : now.filter((t) => t !== tripId);
+  autoTrips = next;
+  if (!supabase) return;
+  const { error } = await supabase.auth.updateUser({ data: { [AUTO_KEY]: next } });
+  if (error) {
+    autoTrips = now;
+    throw new Error(error.message);
+  }
 }
 
 /** One plan from an email in the shape addItem takes, with the booking details the form shows. */

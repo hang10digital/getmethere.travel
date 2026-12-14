@@ -1,15 +1,16 @@
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { router } from 'expo-router';
 
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { type Attachment, pickAndAttach } from '@/lib/attachments';
+import { type Attachment, loadAttachments, pickAndUpload } from '@/lib/attachments';
+import { EMAIL_IMPORT_PLANS, FileReadError, importForFile, loadAutoRead, readFileWithAi, setAutoRead, type EmailImport } from '@/lib/email-import';
 import { formatDay } from '@/lib/dates';
 import { itemTime } from '@/lib/item-types';
 import { formatMb, STORAGE_MB } from '@/lib/plans';
-import { selectUser, useStore } from '@/lib/store';
+import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
 import { FileTiles } from './item-attachments';
@@ -17,9 +18,13 @@ import { ItemIcon } from './item-icon';
 import { ThemedText } from './themed-text';
 
 /**
- * Every file on the trip in one place: trip-wide documents (passports, insurance, visas) that belong to
- * no plan, then the tickets and bookings attached to each plan, in trip order.
+ * Every file on the trip in one place: trip-wide documents (insurance, rail passes, booking confirmations)
+ * that belong to no plan, then the tickets and bookings attached to each plan, in trip order.
  * Planners only, like all attachments: never shown on public trips and never copied with the trip.
+ *
+ * Trip documents can be read with AI (Explorer and up, AI credits): the bookings in them become plans to
+ * check and add, on the same card as forwarded emails (api/file-read.ts). "Read new uploads with AI" does it
+ * for every new upload on this trip. No passports or IDs: those are pointed to Travel documents instead.
  */
 export function TripFiles({
   trip,
@@ -27,17 +32,63 @@ export function TripFiles({
   days,
   attachments,
   onOpen,
+  imports,
+  onImportsChanged,
 }: {
   trip: Trip;
   items: ItineraryItem[];
   days: string[];
   attachments: Attachment[];
   onOpen: (item: ItineraryItem) => void;
+  /** The trip's imports (emails and files read with AI), to show each file's state. */
+  imports: EmailImport[];
+  /** Reload them after a read. */
+  onImportsChanged: () => void;
 }) {
   const theme = useTheme();
   const owner = useStore(selectUser(trip.ownerId));
+  const me = useStore(selectCurrentUser);
+  const canRead = !!me && EMAIL_IMPORT_PLANS.includes(me.plan);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reading, setReading] = useState<string[]>([]);
+  const [readNotes, setReadNotes] = useState<Record<string, string>>({});
+  const [auto, setAuto] = useState(false);
+
+  useEffect(() => {
+    if (!canRead) return;
+    let live = true;
+    void loadAutoRead().then((list) => live && setAuto(list.includes(trip.id)));
+    return () => {
+      live = false;
+    };
+  }, [canRead, trip.id]);
+
+  const read = async (a: Attachment) => {
+    setError(null);
+    setReading((r) => [...r, a.id]);
+    try {
+      const done = await readFileWithAi(a.id);
+      setReadNotes((n) => ({ ...n, [a.id]: done.idDocument ? 'id' : done.status === 'not_travel' ? 'none' : '' }));
+      // It may have a clearer name now.
+      if (done.renamed) void loadAttachments(trip.id);
+    } catch (e) {
+      setError(e instanceof FileReadError || e instanceof Error ? `${a.name}: ${e.message}` : 'Something went wrong.');
+    } finally {
+      setReading((r) => r.filter((id) => id !== a.id));
+      onImportsChanged();
+    }
+  };
+
+  const toggleAuto = async (on: boolean) => {
+    setAuto(on);
+    try {
+      await setAutoRead(trip.id, on);
+    } catch (e) {
+      setAuto(!on);
+      setError((e as Error).message);
+    }
+  };
 
   const tripFiles = attachments.filter((a) => !a.itemId);
   const withFiles = items
@@ -49,7 +100,9 @@ export function TripFiles({
     setError(null);
     setBusy(true);
     try {
-      await pickAndAttach(trip.id, null);
+      const added = await pickAndUpload(trip.id, null);
+      setBusy(false);
+      if (auto && canRead) for (const a of added) await read(a);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -69,7 +122,7 @@ export function TripFiles({
               Trip documents
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              Passports, insurance, visas and anything else for the whole trip.
+              Insurance, rail passes, booking confirmations and anything else for the whole trip.
             </ThemedText>
           </View>
           <Pressable
@@ -87,8 +140,18 @@ export function TripFiles({
             )}
           </Pressable>
         </View>
+        <AiReadRow canRead={canRead} auto={auto} onAuto={toggleAuto} />
         {tripFiles.length ? (
-          <FileTiles attachments={tripFiles} />
+          <FileTiles
+            attachments={tripFiles}
+            below={(a) => (
+              <FileAiState
+                state={reading.includes(a.id) ? 'reading' : stateFor(importForFile(imports, a.id), readNotes[a.id])}
+                canRead={canRead}
+                onRead={() => void read(a)}
+              />
+            )}
+          />
         ) : (
           <Pressable
             onPress={add}
@@ -151,7 +214,103 @@ export function TripFiles({
   );
 }
 
+type AiState = 'reading' | 'unread' | 'ready' | 'added' | 'none' | 'id' | 'retry';
+
+/** Where a file stands with AI, from its newest import. */
+function stateFor(imp: EmailImport | undefined, note: string | undefined): AiState {
+  if (!imp) return note === 'id' ? 'id' : note === 'none' ? 'none' : 'unread';
+  if (imp.files.some((f) => f.idDocument)) return 'id';
+  if (imp.status === 'processing') return 'reading';
+  if (imp.status === 'ready') return 'ready';
+  if (imp.status === 'done') return 'added';
+  if (imp.status === 'not_travel') return 'none';
+  return 'retry';
+}
+
+/** Under each trip document: Read with AI, or what the AI made of it. */
+function FileAiState({ state, canRead, onRead }: { state: AiState; canRead: boolean; onRead: () => void }) {
+  if (state === 'reading')
+    return (
+      <View style={styles.aiState}>
+        <ActivityIndicator size="small" color={Accent} />
+        <ThemedText type="small" themeColor="textSecondary" style={styles.aiText}>
+          Reading…
+        </ThemedText>
+      </View>
+    );
+  if (state === 'ready')
+    return (
+      <ThemedText type="small" style={[styles.aiText, { color: Accent, fontWeight: '600' }]}>
+        Plans found ↑ add them above
+      </ThemedText>
+    );
+  if (state === 'added')
+    return (
+      <ThemedText type="small" themeColor="textSecondary" style={styles.aiText}>
+        ✓ Read
+      </ThemedText>
+    );
+  if (state === 'none')
+    return (
+      <ThemedText type="small" themeColor="textSecondary" style={styles.aiText}>
+        No booking found
+      </ThemedText>
+    );
+  if (state === 'id')
+    return (
+      <ThemedText type="small" themeColor="textSecondary" style={styles.aiText}>
+        Looks like an ID.{' '}
+        <ThemedText type="small" style={[styles.aiText, { color: Accent, fontWeight: '600' }]} onPress={() => router.push('/documents')}>
+          Travel documents →
+        </ThemedText>
+      </ThemedText>
+    );
+  if (!canRead) return null;
+  return (
+    <Pressable onPress={onRead} hitSlop={4} accessibilityRole="button" accessibilityLabel="Read with AI">
+      <ThemedText type="small" style={[styles.aiText, { color: Accent, fontWeight: '700' }]}>
+        ✨ {state === 'retry' ? 'Try again' : 'Read with AI'}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+/** The trip's "Read new uploads with AI" switch, or what it takes to get it. */
+function AiReadRow({ canRead, auto, onAuto }: { canRead: boolean; auto: boolean; onAuto: (on: boolean) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.aiRow, { backgroundColor: theme.backgroundElement }]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <ThemedText type="small" style={{ fontWeight: '700' }}>
+          ✨ Turn tickets into plans
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {canRead
+            ? 'AI reads e-tickets, boarding passes and confirmations (PDFs or photos) and finds the plans in them for you to check and add. Each read uses a few AI credits.'
+            : 'With Explorer and up, AI reads e-tickets and confirmations you upload and turns them into plans.'}{' '}
+          {canRead ? null : (
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }} onPress={() => router.push('/pricing')}>
+              See plans →
+            </ThemedText>
+          )}
+        </ThemedText>
+      </View>
+      {canRead ? (
+        <View style={{ alignItems: 'center', gap: 2 }}>
+          <Switch value={auto} onValueChange={onAuto} trackColor={{ true: Accent, false: theme.backgroundSelected }} accessibilityLabel="Read new uploads with AI" />
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11, lineHeight: 14, textAlign: 'center', maxWidth: 90 }}>
+            Read new uploads automatically
+          </ThemedText>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  aiRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 12, padding: Spacing.three },
+  aiState: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  aiText: { fontSize: 12, lineHeight: 16 },
   track: { height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
   heading: { fontSize: 16 },

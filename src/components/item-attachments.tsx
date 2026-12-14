@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import { createElement, useState } from 'react';
+import { createElement, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -46,15 +46,22 @@ export function ItemAttachments({ attachments }: { attachments: Attachment[] }) 
 }
 
 /** A row of file tiles; tap one to open it full screen, with arrows between the files in this row. */
-export function FileTiles({ attachments }: { attachments: Attachment[] }) {
+export function FileTiles({ attachments, below }: { attachments: Attachment[]; below?: (a: Attachment) => ReactNode }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   if (!attachments.length) return null;
   return (
     <>
       <View style={styles.tiles}>
-        {attachments.map((a, i) => (
-          <AttachmentTile key={a.id} attachment={a} onPress={() => setOpenIndex(i)} />
-        ))}
+        {attachments.map((a, i) =>
+          below ? (
+            <View key={a.id} style={styles.tileWithBelow}>
+              <AttachmentTile attachment={a} onPress={() => setOpenIndex(i)} />
+              {below(a)}
+            </View>
+          ) : (
+            <AttachmentTile key={a.id} attachment={a} onPress={() => setOpenIndex(i)} />
+          ),
+        )}
       </View>
       {openIndex !== null && (
         <AttachmentViewer
@@ -219,6 +226,7 @@ const inlinePdf = Platform.OS === 'web' && typeof navigator !== 'undefined' && !
 const styles = StyleSheet.create({
   section: { gap: Spacing.two },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  tileWithBelow: { width: 96, gap: 4 },
   tile: { width: 96, height: 96, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
   tileIcon: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 18 },
   pdfLabel: { fontSize: 11, lineHeight: 14, fontWeight: '700', color: Accent },

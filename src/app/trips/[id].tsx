@@ -993,7 +993,7 @@ export default function TripScreen() {
         )}
       </View>
 
-      {(tab === 'itinerary' || tab === 'ideas') && editable && user ? (
+      {(tab === 'itinerary' || tab === 'ideas' || tab === 'files') && editable && user ? (
         <EmailImports
           imports={emailImports.imports}
           user={user}
@@ -1272,7 +1272,17 @@ export default function TripScreen() {
 
       {tab === 'assistant' && editable && user && <TripAssistant trip={trip} items={items} user={user} people={people} ask={assistantAsk} onAsked={() => setAssistantAsk(null)} />}
 
-      {tab === 'files' && editable && <TripFiles trip={trip} items={items} days={days} attachments={attachments} onOpen={(i) => setSheetId(i.id)} />}
+      {tab === 'files' && editable && (
+        <TripFiles
+          trip={trip}
+          items={items}
+          days={days}
+          attachments={attachments}
+          onOpen={(i) => setSheetId(i.id)}
+          imports={emailImports.imports}
+          onImportsChanged={() => void emailImports.reload()}
+        />
+      )}
 
       {tab === 'budget' && editable && (
         <BudgetView

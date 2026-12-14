@@ -55,7 +55,7 @@ export default function PricingScreen() {
       </View>
 
       <View style={styles.highlights}>
-        <Highlight icon="✉️" title="Forward your bookings" text="Send flight, hotel and ticket emails to your trip. We read them and line them up for you to add." tag="Explorer and up" />
+        <Highlight icon="✉️" title="Forward your bookings" text="Send flight, hotel and ticket emails to your trip, or upload the PDF or a photo. We read them and line them up for you to add." tag="Explorer and up" />
         <Highlight icon="✨" title="AI planner and assistant" text="Describe a trip and get a full day-by-day draft, then ask your trip anything. Runs on AI credits." tag="Every plan" />
         <Highlight icon="👥" title="Plan together" text="Invite friends as planners, contributors or viewers. One paid planner covers the whole group." tag="Paid plans" />
       </View>
@@ -84,7 +84,7 @@ export default function PricingScreen() {
       <View style={styles.section} nativeID="credits">
         <SectionHead
           title="✨ AI credit packs"
-          lead={`The AI planner, trip assistant and booking emails run on credits. A full trip draft uses about ${formatCredits(perDraft)}, and a question to the assistant far fewer. Anyone can add a pack, on any plan, Free included.`}
+          lead={`The AI planner, trip assistant, booking emails and uploaded tickets run on credits. A full trip draft uses about ${formatCredits(perDraft)}, and a question to the assistant far fewer. Anyone can add a pack, on any plan, Free included.`}
         />
         <View style={styles.packs}>
           {ai.packs.map((t, i) => {
@@ -130,7 +130,7 @@ export default function PricingScreen() {
           />
           <Faq
             q="How does forwarding booking emails work?"
-            a="It comes with Explorer and up. Each trip gets its own email address. Forward a confirmation from your account email and we read it with AI, using a few credits, then show the plans for you to add. Files land in the trip's Files tab."
+            a="It comes with Explorer and up. Each trip gets its own email address. Forward a confirmation from your account email and we read it with AI, using a few credits, then show the plans for you to add. Files land in the trip's Files tab. You can also upload a ticket or confirmation (PDF or photo) to Files and tap Read with AI, or switch on reading new uploads automatically for a trip. Passports and IDs are never read: keep those details in Travel documents."
           />
           <Faq
             q="Can I use the AI on the Free plan?"
