@@ -173,8 +173,6 @@ function WalletBody() {
 
       <WalletHero wallet={wallet} />
 
-      <WalletStatements user={user} ids={[...wallet.programs.map((p) => p.id), ...currencies.map((c) => c.id)]} />
-
       <Section title="Travel credit cards" hint="Tap a card to add it." onMore={cards.more}>
         <View style={styles.grid}>
           {cards.visible.map((c) => {
@@ -234,6 +232,8 @@ function WalletBody() {
           })}
         </View>
       </Section>
+
+      <WalletStatements user={user} ids={[...wallet.programs.map((p) => p.id), ...currencies.map((c) => c.id)]} />
 
       <ErrorText message={error} />
       {loading ? null : (

@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CopyField } from '@/components/email-import';
 import { ThemedText } from '@/components/themed-text';
@@ -10,7 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import { STATEMENT_PLANS } from '@/lib/plans';
 import { copyText } from '@/lib/share';
-import { allStatementDomains, EMAIL_OVERDRAFT, STATEMENT_SENDERS } from '@/lib/statement-senders';
+import { EMAIL_OVERDRAFT, gmailStatementQuery, STATEMENT_SENDERS } from '@/lib/statement-senders';
 import type { User } from '@/lib/types';
 import { creditsOwed, loadWalletEmails, walletInboxAddress, type WalletEmail } from '@/lib/wallet-statements';
 
@@ -24,7 +24,9 @@ function emailLine(e: WalletEmail): string {
     case 'done':
       return e.statements.length ? `Updated ${e.summary}` : e.gmail ? 'Gmail forwarding confirmation' : 'Done';
     case 'not_travel':
-      return `No balance found in “${e.subject || 'an email'}”`;
+      return e.summary.startsWith('Skipped')
+        ? `Skipped “${e.subject || 'an email'}”: no balance in it, so no credits used`
+        : `No balance found in “${e.subject || 'an email'}”`;
     case 'no_credits':
       return `Not read: out of AI credits. Top up and it’ll work next time`;
     case 'needs_plan':
@@ -50,12 +52,13 @@ export function WalletStatements({ user, ids }: { user: User; ids: string[] }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  // Just the programs in the Wallet (a shorter filter catches fewer ads), or every program when it's empty.
+  const [open, setOpen] = useState(false);
+  // Just the programs in the Wallet, or every program when it's empty; only subjects that statements use.
   const mine = STATEMENT_SENDERS.filter((x) => ids.includes(x.id)).map((x) => x.id);
-  const filter = allStatementDomains(mine.length ? mine : undefined).join(' OR ');
+  const filter = gmailStatementQuery(mine.length ? mine : undefined);
 
   useEffect(() => {
-    if (!on) return;
+    if (!on || !open) return;
     let live = true;
     walletInboxAddress()
       .then((a) => live && setAddress(a))
@@ -65,7 +68,7 @@ export function WalletStatements({ user, ids }: { user: User; ids: string[] }) {
     return () => {
       live = false;
     };
-  }, [on]);
+  }, [on, open]);
 
   const copy = async (text: string) => {
     if (await copyText(text)) {
@@ -88,12 +91,18 @@ export function WalletStatements({ user, ids }: { user: User; ids: string[] }) {
 
   return (
     <Card style={{ gap: Spacing.two }}>
-      <ThemedText type="smallBold">Update balances by email</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        Set up a mail filter once that passes your airline, hotel and card statements to your Wallet address. We read the balance, status and expiry, update your
-        Wallet, and don&apos;t keep the email. No passwords needed. Each statement uses a few AI credits.
-      </ThemedText>
-      {!on ? (
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.head}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <ThemedText type="smallBold">✉️ Update balances by email</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Set up a mail filter once and your statements keep these balances up to date.
+          </ThemedText>
+        </View>
+        <ThemedText type="smallBold" style={{ color: Accent }}>
+          {open ? 'Hide' : 'Set up'}
+        </ThemedText>
+      </Pressable>
+      {!open ? null : !on ? (
         <ThemedText type="small">
           Comes with Explorer and up. Typing balances in stays free.{' '}
           <Link href="/pricing" style={{ color: Accent, fontWeight: '700' }}>
@@ -106,6 +115,10 @@ export function WalletStatements({ user, ids }: { user: User; ids: string[] }) {
         </ThemedText>
       ) : (
         <>
+          <ThemedText type="small" themeColor="textSecondary">
+            Your email passes statements on to your Wallet address. We read only the balance, status and expiry, and don&apos;t keep the email. Mail without a balance
+            is skipped for free; a statement uses a few AI credits.
+          </ThemedText>
           {gmail ? (
             <View style={[styles.notice, { borderColor: Accent }]}>
               <ThemedText type="smallBold">Gmail confirmation code{gmail.code ? `: ${gmail.code}` : ''}</ThemedText>
@@ -116,7 +129,7 @@ export function WalletStatements({ user, ids }: { user: User; ids: string[] }) {
             </View>
           ) : null}
           <CopyField label="Your Wallet address" value={address} copied={!!address && copied === address} onCopy={() => address && copy(address)} />
-          <CopyField label={mine.length ? "Your programs' senders, for a Gmail filter's From box" : "Senders, for a Gmail filter's From box"} value={filter} copied={copied === filter} onCopy={() => copy(filter)} />
+          <CopyField label={mine.length ? 'Gmail filter for your programs’ statements' : 'Gmail filter for statements'} value={filter} copied={copied === filter} onCopy={() => copy(filter)} />
           <Link href={STATEMENT_GUIDE as never}>
             <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
               How to set up the filter in Gmail, Outlook or Apple Mail →
@@ -178,6 +191,7 @@ export function FromEmailNote({ asOf }: { asOf?: string }) {
 }
 
 const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   notice: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.one },
   line: { flexDirection: 'row', gap: Spacing.three, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
   date: { width: 110 },
