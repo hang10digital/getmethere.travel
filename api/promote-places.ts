@@ -8,7 +8,9 @@
  *   2. Otherwise Google Places Text Search, ONCE per place ever and only under the monthly cap
  *      (GOOGLE_PLACES_SERVER_KEY; about 3.2¢ a call) -> found: added; nothing: rejected for good;
  *      a different-looking name: left as an exception for an admin.
- * Then it hides places it added that nobody uses or that travellers vote down.
+ * Then it works through catalog places that still need a check (places.next_check): Wikidata for any of them,
+ * Google only for places in enough real trips, under the same once-per-place rule and monthly cap; Google
+ * "closed for good" hides the place. And it hides places it added that nobody uses or that travellers vote down.
  *
  * Needs SUPABASE_SERVICE_ROLE_KEY and place-candidates.sql. No personal data goes to Wikidata or Google:
  * only the place's name and town.
@@ -18,6 +20,8 @@ import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 /** Google Text Search with Pro fields (name, location, status): $32 per 1,000 calls. */
 export const GOOGLE_CALL_CENTS = 3.2;
 const MAX_PER_RUN = 60;
+/** Catalog places checked per run, per kind (Wikidata, Google), after the AI candidates. */
+const MAX_PLACE_CHECKS = 40;
 const TIME_BUDGET_MS = 240_000;
 const NEAR_KM = 50;
 const UA = 'GetmethereTravel/1.0 (https://getmethere.travel)';
@@ -204,6 +208,59 @@ export async function run(svc: Me) {
     else if (outcome.status === 'rejected') tally.rejected++;
     else if (outcome.status === 'exception') tally.exceptions++;
     if (spent + GOOGLE_CALL_CENTS > cap && googleKey && !notes.some((n) => n.startsWith('Google cap'))) notes.push('Google cap reached for this month.');
+  }
+
+  // Then the places already in the catalog that still need a check (places.next_check, place-candidate-dedupe.sql):
+  // Wikidata for any of them, free; Google only for well-used ones, once per place, under the same cap.
+  const placeTally = { wikidata: 0, matched: 0, google: 0, closed: 0 };
+  type Due = { city_key: string; slug: string; name: string; category: string; location: string; trips: number };
+  const dueWiki = (await rpc<Due[]>(svc, 'place_checks_due', { p_kind: 'wikidata', p_limit: MAX_PLACE_CHECKS })) ?? [];
+  for (const p of dueWiki) {
+    if (Date.now() - started > TIME_BUDGET_MS) break;
+    const townKey = p.location.toLowerCase();
+    if (!towns.has(townKey)) towns.set(townKey, await townPoint(p.location));
+    const near = towns.get(townKey) ?? null;
+    const wd = near ? await wikidataMatch(p.name, near) : null;
+    await rpc(svc, 'place_check_result', {
+      p_city_key: p.city_key,
+      p_slug: p.slug,
+      p_kind: 'wikidata',
+      p_result: wd ? 'matched' : near ? 'not_found' : 'unclear',
+      p_id: wd?.id ?? null,
+    });
+    placeTally.wikidata++;
+    if (wd) placeTally.matched++;
+  }
+  if (googleKey && spent + GOOGLE_CALL_CENTS <= cap && Date.now() - started <= TIME_BUDGET_MS) {
+    const dueGoogle = (await rpc<Due[]>(svc, 'place_checks_due', { p_kind: 'google', p_limit: MAX_PLACE_CHECKS })) ?? [];
+    for (const p of dueGoogle) {
+      if (Date.now() - started > TIME_BUDGET_MS || spent + GOOGLE_CALL_CENTS > cap) break;
+      const townKey = p.location.toLowerCase();
+      if (!towns.has(townKey)) towns.set(townKey, await townPoint(p.location));
+      const near = towns.get(townKey) ?? null;
+      const found = await googleSearch(googleKey, p.name, p.location, near);
+      if (!found) continue; // the call failed: nothing charged, try again next run
+      spent += GOOGLE_CALL_CENTS;
+      tally.googleCalls++;
+      placeTally.google++;
+      const o = judgeGoogle(p.name, found, near);
+      const result = o.status === 'added' ? 'found' : o.status === 'rejected' ? o.googleStatus : 'unclear';
+      if (result === 'closed') placeTally.closed++;
+      await rpc(svc, 'place_check_result', {
+        p_city_key: p.city_key,
+        p_slug: p.slug,
+        p_kind: 'google',
+        p_result: result,
+        p_id: o.status === 'added' ? o.googleId ?? null : null,
+        p_cost_cents: GOOGLE_CALL_CENTS,
+      });
+    }
+  }
+  if (placeTally.wikidata || placeTally.google) {
+    notes.push(
+      `Checked ${placeTally.wikidata} catalog places on Wikidata (${placeTally.matched} matched)` +
+        (placeTally.google ? `, ${placeTally.google} on Google (${placeTally.closed} closed, hidden).` : '.'),
+    );
   }
 
   await rpc(svc, 'place_candidate_log_run', {
