@@ -51,9 +51,9 @@ export type LearnGuide = {
 
 // The tools we link to, in one place so their wording stays the same everywhere.
 const T = {
-  worth: { href: '/rewards/tools', icon: 'sliders', title: 'Is it worth it?', note: 'Check what each point gets you on an award.' },
-  transfer: { href: '/rewards/tools', icon: 'copy', title: 'Transfer calculator', note: 'See what your card points become with each partner.' },
-  status: { href: '/rewards/tools', icon: 'up', title: 'Status calculator', note: 'How far you are from the next tier.' },
+  worth: { href: '/rewards/tools/award-value', icon: 'sliders', title: 'Is it worth it?', note: 'Check what each point gets you on an award.' },
+  transfer: { href: '/rewards/tools/transfers', icon: 'copy', title: 'Transfer calculator', note: 'See what your card points become with each partner.' },
+  status: { href: '/rewards/tools/status', icon: 'up', title: 'Status calculator', note: 'How far you are from the next tier.' },
   wallet: { href: '/wallet', icon: 'wallet', title: 'Your wallet', note: 'Your cards, points and status in one place.' },
   deals: { href: '/flights/points', icon: 'plane', title: 'Points deals', note: 'Award trips where points go furthest.' },
   hotelPoints: { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Hotels where your points go furthest.' },
@@ -125,7 +125,7 @@ export const LEARN: LearnGuide[] = [
               items: ['Gift cards and merchandise', 'Paying at checkout with online shops', 'Most cash-back options', 'Cheap economy flights you could buy easily'],
             },
           },
-          { kind: 'p', text: 'Not sure? Our [points tools](/rewards/tools) show what an award gets you for each point, against what that program’s points are usually worth.' },
+          { kind: 'p', text: 'Not sure? Our [Is it worth it? tool](/rewards/tools/award-value) shows what an award gets you for each point, against what that program’s points are usually worth.' },
         ],
       },
       {
@@ -189,7 +189,7 @@ export const LEARN: LearnGuide[] = [
               { title: 'Book straight away', text: 'Award seats can disappear while points are on their way, so book as soon as they land.' },
             ],
           },
-          { kind: 'p', text: 'Most partners take points at **1:1**, so 50,000 card points become 50,000 miles. A few use other rates, like 2:1.5 or 5:4, which our [transfer calculator](/rewards/tools) works out for you.' },
+          { kind: 'p', text: 'Most partners take points at **1:1**, so 50,000 card points become 50,000 miles. A few use other rates, like 2:1.5 or 5:4, which our [transfer calculator](/rewards/tools/transfers) works out for you.' },
         ],
       },
       {
@@ -321,7 +321,7 @@ export const LEARN: LearnGuide[] = [
             items: [
               'The seat shows in the program you’ll pay with',
               'You’ve checked the cash part, not just the points',
-              'Each point is worth at least our usual value ([check it](/rewards/tools))',
+              'Each point is worth at least our usual value ([check it](/rewards/tools/point-values))',
               'You’ll move exactly the points you need, then book straight away',
               'The flight goes into your trip, so everyone sees it',
             ],
@@ -456,7 +456,7 @@ export const LEARN: LearnGuide[] = [
             good: { title: 'Worth it if', items: ['You travel often, mostly with one airline or hotel', 'You live near that airline’s hub', 'Bags, seats and lounges matter to you'] },
             poor: { title: 'Skip it if', items: ['You take a few trips a year', 'You always buy the cheapest fare, on any airline', 'You’d fly extra trips just to qualify'] },
           },
-          { kind: 'tip', title: 'Count what you already have', text: 'Add your status to [your wallet](/wallet) and our [status calculator](/rewards/tools) shows how far you are from the next tier.' },
+          { kind: 'tip', title: 'Count what you already have', text: 'Add your status to [your wallet](/wallet) and our [status calculator](/rewards/tools/status) shows how far you are from the next tier.' },
         ],
       },
     ],

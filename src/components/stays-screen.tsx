@@ -5,7 +5,7 @@ import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-
 import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { placeHeart, placeHref } from '@/components/place-card';
 import { StaysMap, type MapPin } from '@/components/stays-map';
-import { useFeatured, withFeatured } from '@/components/featured';
+import { withFeatured } from '@/components/featured';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -19,7 +19,7 @@ import { cityStaysUrl, openPartner } from '@/lib/affiliate';
 import { stayBooking } from '@/lib/place-booking';
 import { HotelPriceMap } from '@/components/hotel-price-map';
 import { selectThingStats, useStore, type State } from '@/lib/store';
-import { AreaMissing, areaPlace, useAreaScope } from '@/components/area-scope';
+import { AreaMissing, areaPlace, useAreaFeatured, useAreaScope } from '@/components/area-scope';
 import { areaHref } from '@/components/area-ui';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
@@ -71,7 +71,7 @@ export function StaysScreen({ areaKey }: { /** Just one neighbourhood's hotels (
   const [tab, setTab] = useState<'ours' | 'live'>('ours');
   const stats = useStatsFor(stays);
   const where = usePlaceCoords(useMemo(() => stays.map((p) => ({ key: p.key, name: p.title, town: p.location })), [stays]));
-  const featuredStay = useFeatured(city?.key, 'stay');
+  const featuredStay = useAreaFeatured(city, scope, 'stay');
   const placeName = city ? (inArea ? areaPlace(inArea, city) : city.name) : '';
   const heading = `Where to stay in ${inArea ? inArea.name : city?.name ?? ''}`;
   usePageTitle(city ? heading : undefined);
@@ -156,7 +156,7 @@ export function StaysScreen({ areaKey }: { /** Just one neighbourhood's hotels (
       </View>
     ) : (
       <Grid minWidth={230} max={wide ? 2 : 3} rowGap={Spacing.four}>
-        {withFeatured(results, featuredStay, { all: stays, only: filtered || inArea ? results : undefined }).map(({ place: p, featured }) => {
+        {withFeatured(results, featuredStay, { all: stays, only: filtered ? results : undefined }).map(({ place: p, featured }) => {
           const f = facts.get(p.key) ?? { price: priceLevel(p), brand: brandOf(p.title), style: stayStyle(p), area: undefined, hearts: 0 };
           const kicker = [p.pick ? 'Our pick' : null, f.style !== 'Other' ? f.style : null, f.price ? priceLabel(f.price) : null].filter(Boolean).join(' · ');
           const meta = [

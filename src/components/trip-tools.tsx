@@ -43,6 +43,7 @@ export function TripTools({
   print,
   onManageSharing,
   onDuplicate,
+  onCheck,
 }: {
   trip: Trip;
   items: ItineraryItem[];
@@ -56,6 +57,8 @@ export function TripTools({
   /** Opens who's going / sharing settings (owner of a private trip). */
   onManageSharing?: () => void;
   onDuplicate?: () => void;
+  /** Check my trip: runs the trip check on demand (planners). */
+  onCheck?: () => void;
 }) {
   const [sharing, setSharing] = useState(false);
   const dated = items.some((i) => i.day);
@@ -77,6 +80,7 @@ export function TripTools({
 
   const tools = (
     <>
+      {onCheck ? <ToolLink icon="clipboardCheck" label="Check my trip" hint="Looks for missing nights, gaps and clashes" onPress={onCheck} /> : null}
       {print}
       <ToolLink icon="share" label="Share trip" onPress={() => setSharing(true)} />
       {dated && Platform.OS === 'web' ? <ToolLink icon="calendarPlus" label="Add to calendar" hint="Downloads a calendar file with every plan" onPress={addToCalendar} /> : null}

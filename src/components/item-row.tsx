@@ -22,7 +22,7 @@ import { BookLinks, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
-import { ItemIcon } from './item-icon';
+import { ItemIcon, otherTravelLabel } from './item-icon';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage, itemPlaceHref } from './place-card';
@@ -170,10 +170,13 @@ export function ItemRow({
               </ThemedText>
             </View>
           ) : (
-            // Type-led: a quiet label says what kind of plan it is, instead of an icon.
-            <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel} numberOfLines={1}>
-              {lounge ? 'Lounge' : sub.label}
-            </ThemedText>
+            // Type-led: a quiet label says what kind of plan it is. Journeys (no photo) get their icon, like flights.
+            <View style={styles.flightHead}>
+              {item.category === 'travel' ? <ItemIcon item={item} size={14} /> : null}
+              <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
+                {lounge ? 'Lounge' : (otherTravelLabel(item) ?? sub.label)}
+              </ThemedText>
+            </View>
           )}
           {!j || customTitle(item.title, j) ? (
             <ThemedText type="smallBold" style={styles.title}>

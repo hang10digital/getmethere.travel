@@ -82,7 +82,7 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
           <Photo id={`airline-${a.code}`} url={photo.url} icon="✈️" height={340} now />
           {/* A soft shade at the bottom so the name reads on any photo. */}
           <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']} style={styles.shade} pointerEvents="none" />
-          <HeroTop links={[{ label: '← All airlines', href: '/airlines' }]} />
+          <HeroTop links={[{ label: '← All airlines', href: '/airlines' }]} title={a.name} />
           <View style={styles.heroText} pointerEvents="none">
             <View style={styles.logo}>
               <Image source={{ uri: airlineLogoUrl(a.code) }} style={{ width: 40, height: 40 }} contentFit="contain" />
@@ -143,7 +143,7 @@ function PlainHero({ a }: { a: AirlineInfo }) {
   const theme = useTheme();
   return (
     <>
-      <BackLink parent={{ label: 'All airlines', href: '/airlines' }} />
+      <BackLink parent={{ label: 'All airlines', href: '/airlines' }} title={a.name} />
       <View style={[styles.plainHero, { backgroundColor: theme.backgroundElement }]}>
         <View style={styles.plainLogo}>
           <Image source={{ uri: airlineLogoUrl(a.code) }} style={{ width: 52, height: 52 }} contentFit="contain" />

@@ -19,12 +19,12 @@ import { useFeatured, withFeatured } from './featured';
 import { daysHref, eatHref, staysHref, thingsHref } from './city-ui';
 import { HeartButton } from './heart-button';
 import { LineIcon, type LineIconName } from './line-icon';
-import { CityCommunity } from './city-community';
-import { GuideEvents } from './event-ui';
-import { CityCarNeed } from './rental-car-ui';
+import { AreaCommunity, CityCommunity } from './city-community';
+import { AreaEvents, GuideEvents } from './event-ui';
+import { CityCarLine } from './rental-car-ui';
 import { useHighsLabel, WeatherChart, WeatherSpark } from './weather-chart';
 import { SaveToTripLink } from './trip-save';
-import { AreaPhoto, areaHref } from './area-ui';
+import { AreaPhoto, areaHref, areaPageHref } from './area-ui';
 import { CardGrid, PlaceCard, PlacePhoto, placeHref } from './place-card';
 import { ThemedText } from './themed-text';
 import { Button, ErrorText, Field, Row, Segmented } from './ui';
@@ -182,6 +182,39 @@ function DayTimeline({ blocks, target, cityName }: { blocks: GuideSection['block
   );
 }
 
+/** A neighbourhood guide's "All N…" links go to the neighbourhood's own View all pages. */
+function areaMore(area: CityArea, kind: Exclude<SectionKind, null>, n: { stays: number; eats: number; sees: number }, shown: number) {
+  if (kind === 'stay' && n.stays > shown) return { href: areaPageHref(area, 'stays'), label: `All ${n.stays} hotels in ${area.name}` };
+  if (kind === 'eat' && n.eats > shown) return { href: areaPageHref(area, 'eat-and-drink'), label: `All ${n.eats} places to eat and drink in ${area.name}` };
+  if (kind === 'do' && n.sees > shown) return { href: areaPageHref(area, 'see-and-do'), label: `All ${n.sees} things to see and do in ${area.name}` };
+  return null;
+}
+
+/** A place a section names, as one quiet row: small photo, name and what it is, linked to its page. */
+function MentionRow({ place }: { place: Place }) {
+  const theme = useTheme();
+  return (
+    <Link href={placeHref(place)} asChild>
+      <Pressable accessibilityRole="link" accessibilityLabel={place.title} style={StyleSheet.flatten([styles.mention, { borderColor: theme.backgroundSelected }])}>
+        <View style={styles.mentionThumb}>
+          <PlacePhoto place={place} id={place.key} height={56} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <ThemedText type="smallBold" numberOfLines={1}>
+            {place.title}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {[kindOf(place).label, place.trips.length ? `in ${place.trips.length} trip${place.trips.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}
+          </ThemedText>
+        </View>
+        <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+          View →
+        </ThemedText>
+      </Pressable>
+    </Link>
+  );
+}
+
 /** "## At a glance" holds the quick facts box, not a section of the article. */
 const isGlance = (s: GuideSection) => /^at a glance$/i.test(s.heading);
 
@@ -213,9 +246,13 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
   // Weather by month, for city guides with climate data: shown under "When to go".
   const climate = cityGuide ? climateFor(city.key) : undefined;
 
-  const eats = cityGuide ? city.places.filter((p) => !p.operator && isEating(kindOf(p))) : [];
-  const sees = cityGuide ? city.places.filter((p) => !p.operator && !p.dayTrip && !isEating(kindOf(p))) : [];
-  const stays = cityGuide ? cityStays(city) : [];
+  // A neighbourhood guide fills its rows from the places travellers picked in that neighbourhood.
+  const area = ownArea ? areas.find((a) => a.key === ownArea) : undefined;
+  // (Not the neighbourhood itself as a "place": the Gaslamp guide doesn't suggest "Gaslamp Quarter" to eat.)
+  const placesHere = cityGuide ? city.places : (area?.places ?? []).filter((p) => areaNamed(areas, p.title)?.key !== area?.key);
+  const eats = placesHere.filter((p) => !p.operator && isEating(kindOf(p)));
+  const sees = placesHere.filter((p) => !p.operator && !p.dayTrip && !isEating(kindOf(p)));
+  const stays = cityGuide ? cityStays(city) : (area?.stays ?? []);
 
   // The month-by-month events row goes under an "Events" section, or under "When to go" in guides without one.
   const eventsSection = sections.find((s) => /events|festivals/i.test(s.heading)) ?? sections.find((s) => /when to go/i.test(s.heading));
@@ -224,11 +261,13 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
   const article = sections.map((s) => {
     const kind = sectionKind(s.heading);
     const named = s.mentions.map((m) => target(m)?.place).filter((p): p is Place => !!p && !shown.has(p.key));
-    // Where the writing names few places, travellers' own picks fill the row (city guides only).
+    // Where the writing names few places, travellers' own picks (in the city, or the neighbourhood) fill the row.
     const pool = kind === 'stay' ? stays : kind === 'eat' ? eats : [];
     const fill = named.length < 4 ? pool.filter((p) => !shown.has(p.key) && !named.some((n) => n.key === p.key)).slice(0, 4 - named.length) : [];
-    // A sample day shows its places as thumbnails on the timeline, so no cards under it.
-    const cards = kind === 'day' ? [] : evenOut([...named, ...fill].slice(0, MAX_CARDS));
+    // A sample day shows its places as thumbnails on the timeline, so no cards under it. Sections that
+    // aren't about stays, food or sights ("The vibe", "A little history") list theirs as small rows.
+    const compact = !kind;
+    const cards = kind === 'day' ? [] : compact ? named.slice(0, MAX_CARDS) : evenOut([...named, ...fill].slice(0, MAX_CARDS));
     const featuredHere = !cityGuide ? [] : kind === 'stay' ? featuredStay : kind === 'eat' ? featuredEat : kind === 'do' ? featuredDo : [];
     const slotted = withFeatured(cards, featuredHere.filter((f) => !shown.has(f.key.slice(f.key.indexOf('/') + 1))), {
       all: kind === 'stay' ? stays : kind === 'eat' ? eats : sees,
@@ -236,9 +275,10 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
     });
     slotted.forEach(({ place }) => shown.add(place.key));
     const caption = fill.length ? (kind === 'stay' ? 'Hotels travellers stayed at' : named.length ? 'Named above, and where travellers went back to' : 'Where travellers went back to') : '';
-    const more =
-      !cityGuide || !kind
-        ? null
+    const more = !kind
+      ? null
+      : area
+        ? areaMore(area, kind, { stays: stays.length, eats: eats.length, sees: sees.length }, cards.length)
         : kind === 'stay'
           ? {
               href: staysHref(city),
@@ -294,11 +334,18 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
           </View>
         ) : null}
         {cityGuide && /getting around/i.test(s.heading) ? (
-          <CityCarNeed cityKey={city.key} cityName={city.name} country={city.country} />
+          <CityCarLine cityKey={city.key} cityName={city.name} country={city.country} />
         ) : null}
         {cityGuide && s === eventsSection ? <GuideEvents cityKey={city.key} cityName={city.name} /> : null}
-        {cityGuide && s === sections.find((x) => x.heading) ? <CityCommunity city={city} /> : null}
-        {cards.length ? (
+        {area && s === eventsSection ? <AreaEvents city={city} area={area} areas={areas} /> : null}
+        {s === sections.find((x) => x.heading) ? cityGuide ? <CityCommunity city={city} /> : area ? <AreaCommunity area={area} areas={areas} cityName={city.name} /> : null : null}
+        {cards.length && compact ? (
+          <View style={styles.cards}>
+            {cards.map((p) => (
+              <MentionRow key={p.key} place={p} />
+            ))}
+          </View>
+        ) : cards.length ? (
           <View style={styles.cards}>
             {caption ? (
               <ThemedText type="small" themeColor="textSecondary">
@@ -405,7 +452,33 @@ function factIcon(label: string): LineIconName {
 }
 
 export const jumpTo = (id: string) => {
-  if (Platform.OS === 'web' && typeof document !== 'undefined') document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  const el = document.getElementById(id);
+  if (!el) return;
+  // The page scrolls inside the app's own scroller, not the window. Scroll that box ourselves (some
+  // browsers, Safari above all, don't reliably move a nested scroller with scrollIntoView), and stop
+  // the heading a little short of the top so it isn't tucked under anything.
+  let box: HTMLElement | null = el.parentElement;
+  while (box && !(box.scrollHeight > box.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  const gap = 24;
+  if (!box) {
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - gap });
+    return;
+  }
+  const scroller = box;
+  const from = scroller.scrollTop;
+  const to = Math.max(0, el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + from - gap);
+  // Our own short glide: the browser's smooth scroll on this box gets cancelled part-way (it did in Chrome
+  // and Safari, so the links seemed to do nothing). Setting scrollTop each frame always arrives.
+  const start = performance.now();
+  const ms = 320;
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / ms);
+    const ease = 1 - Math.pow(1 - t, 3);
+    scroller.scrollTop = from + (to - from) * ease;
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 };
 
 /** At a glance: one short line per fact, each with its icon, and the year's weather as tiny bars. */
@@ -500,23 +573,32 @@ function useActiveSection(ids: string[]) {
   const [active, setActive] = useState<string | undefined>(ids[0]);
   const key = ids.join('|');
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof IntersectionObserver === 'undefined') return;
-    const els = key
-      .split('|')
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => !!el);
-    if (!els.length) return;
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || !key) return;
+    // The page scrolls inside the app's own scroller, not the window, so listen to every scroll (capture)
+    // and read where each heading is now. Cheap: a dozen rects, at most once a frame.
+    let frame = 0;
     const pick = () => {
+      frame = 0;
+      const els = key
+        .split('|')
+        .map((id) => document.getElementById(id))
+        .filter((el): el is HTMLElement => !!el);
+      if (!els.length) return;
       let current = els[0].id;
-      for (const el of els) if (el.getBoundingClientRect().top < window.innerHeight * 0.4) current = el.id;
+      for (const el of els) if (el.getBoundingClientRect().top < window.innerHeight * 0.35) current = el.id;
       setActive(current);
     };
-    const io = new IntersectionObserver(pick, {
-      threshold: [0, 1],
-      rootMargin: '0px 0px -60% 0px',
-    });
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(pick);
+    };
+    pick();
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      window.removeEventListener('resize', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, [key]);
   return active;
 }
@@ -879,6 +961,8 @@ const styles = StyleSheet.create({
   dayLineV: { flex: 1, width: StyleSheet.hairlineWidth, marginTop: 2 },
   dayText: { flex: 1, minWidth: 0, gap: 2 },
   dayWhen: { fontSize: 11, lineHeight: 16, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 5 },
+  mention: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, padding: Spacing.two, maxWidth: 480 },
+  mentionThumb: { width: 56, height: 56, borderRadius: 8, overflow: 'hidden' },
   dayThumb: { width: 72, height: 72, borderRadius: 12, overflow: 'hidden', flexShrink: 0 },
   cards: { marginTop: Spacing.one, gap: Spacing.two },
   contents: {

@@ -81,6 +81,7 @@ export default function EventScreen() {
             { label: `← ${city.name}`, href: cityHref(city) },
             { label: 'All events', href: eventsHref(city.key) },
           ]}
+          title={e.name}
         />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>

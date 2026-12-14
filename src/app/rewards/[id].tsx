@@ -1,6 +1,7 @@
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { brandStyles, LinkPill, LoyaltyBox, PillRow, PlainPill, QuietLinks } from '@/components/brand-ui';
 import { ArticleColumns, articleStyles, Callout, Compare, Faq, IconCards, InfoTable, PointList, Rich, StatBox, Steps, TextCards, ToolsEnd, type ArticleSection, type GlanceFact, type ToolLink } from '@/components/article-ui';
 import { ThemedText } from '@/components/themed-text';
@@ -13,6 +14,8 @@ import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
 import { cardsOf, fullName, partnerOf, rewardsById, rewardsMark, transfersInto, type RewardsProgram } from '@/lib/rewards';
 import { centsLabel, dollars, pointValue, STATUS_GOALS } from '@/lib/points';
 import { beginnerFor } from '@/lib/rewards-beginner';
+import { cardGuidesFor } from '@/lib/card-guides';
+import { CardGuideTiles } from '@/components/card-guide-tiles';
 import { learnById } from '@/lib/rewards-learn';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, currenciesOf, statusIn, type Wallet } from '@/lib/wallet';
@@ -81,6 +84,10 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
         </View>
       ),
     });
+  }
+  const cardGuides = cardGuidesFor(r.id);
+  if (cardGuides.length) {
+    sections.push({ id: 'cards', heading: 'Cards that earn it', body: <CardGuideTiles guides={cardGuides} /> });
   }
   sections.push({
     id: 'earn',
@@ -175,9 +182,9 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
   if (b?.faq.length) sections.push({ id: 'faq', heading: 'Questions people ask', body: <Faq items={b.faq} /> });
 
   const tools: ToolLink[] = [
-    ...(cents !== undefined ? [{ href: `/rewards/tools?program=${r.id}`, icon: 'sliders' as const, title: 'Is it worth it?', note: `Check what your ${r.unit.toLowerCase()} get you on an award.` }] : []),
-    ...(STATUS_GOALS[r.id] ? [{ href: `/rewards/tools?program=${r.id}`, icon: 'up' as const, title: 'Status calculator', note: `How far you are from the next ${r.name} tier.` }] : []),
-    ...(r.kind === 'card' ? [{ href: `/rewards/tools?program=${r.id}`, icon: 'copy' as const, title: 'Transfer calculator', note: 'What your points become with each partner.' }] : []),
+    ...(cents !== undefined ? [{ href: `/rewards/tools/award-value?program=${r.id}`, icon: 'sliders' as const, title: 'Is it worth it?', note: `Check what your ${r.unit.toLowerCase()} get you on an award.` }] : []),
+    ...(STATUS_GOALS[r.id] ? [{ href: `/rewards/tools/status?program=${r.id}`, icon: 'up' as const, title: 'Status calculator', note: `How far you are from the next ${r.name} tier.` }] : []),
+    ...(r.kind === 'card' ? [{ href: `/rewards/tools/transfers?program=${r.id}`, icon: 'copy' as const, title: 'Transfer calculator', note: 'What your points become with each partner.' }] : []),
     r.kind === 'hotel'
       ? { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Hotels where your points go furthest.' }
       : { href: '/flights/points', icon: 'plane', title: 'Points deals', note: 'Award trips where points go furthest.' },
@@ -188,11 +195,7 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
 
   return (
     <Screen>
-      <Link href="/rewards">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← All rewards programs
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'All rewards programs', href: '/rewards' }} title={r.name} />
 
       <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
         <MarkLogo mark={rewardsMark(r)} size={64} />

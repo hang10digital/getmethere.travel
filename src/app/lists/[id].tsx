@@ -2,6 +2,7 @@ import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { areaHref } from '@/components/area-ui';
 import { Avatar } from '@/components/avatar';
 import { SearchBox } from '@/components/explore-ui';
@@ -92,11 +93,7 @@ export default function ListScreen() {
   return (
     <Screen>
       {cityKey ? (
-        <Link href={`/places/${citySlug(cityKey)}`}>
-          <ThemedText type="small" themeColor="textSecondary">
-            ← {cityName}
-          </ThemedText>
-        </Link>
+        <BackLink parent={{ label: cityName, href: `/places/${citySlug(cityKey)}` }} title={list.title} />
       ) : null}
       {editing && user ? (
         <ListEditor
