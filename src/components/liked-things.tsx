@@ -71,6 +71,7 @@ export function useSavedShelves(): TravelGroup[] {
     { value: 'lists', label: 'Lists', title: 'Saved lists', hint: "Travellers' lists and guides.", entries: of((h) => h.kind === 'list').map(card('📝', 'landmarks')) },
     { value: 'days', label: 'Days', title: 'Saved days', hint: 'Days out other travellers have had, to borrow for your own trip.', entries: of((h) => h.kind === 'day').map(card('🗓️', 'tours')) },
     { value: 'experiences', label: 'Experiences', title: 'Saved experiences', hint: 'Tours, cruises and lessons to book.', entries: of((h) => h.kind === 'experience').map(card('🎟️', 'tours')) },
+    { value: 'events', label: 'Events', title: 'Saved events', hint: 'Festivals, parades and big days in the cities you want to visit.', entries: of((h) => h.kind === 'event').map(card('🎉', 'landmarks')) },
     { value: 'hotels', label: 'Hotels', title: 'Saved hotels', entries: of((h) => h.kind === 'place' && h.category === 'stay').map(place) },
     { value: 'places', label: 'Places', title: 'Saved places', hint: 'Sights, food and things to do.', entries: of((h) => h.kind === 'place' && h.category !== 'stay').map(place) },
     {
@@ -92,7 +93,7 @@ export function useSavedShelves(): TravelGroup[] {
 export function NothingSaved() {
   return (
     <ThemedText type="small" themeColor="textSecondary">
-      Tap the bookmark on a trip, guide, city, neighbourhood, list, day, experience, hotel, place or lounge to keep it here.{' '}
+      Tap the bookmark on a trip, guide, city, neighbourhood, list, day, experience, event, hotel, place or lounge to keep it here.{' '}
       <Link href="/">
         <ThemedText type="small" style={{ color: Accent }}>
           Explore trips →
@@ -107,9 +108,9 @@ export function NothingSaved() {
  * its name and where it is, with its save count. Opens its page.
  */
 function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: string; standIn: string }) {
-  const found = usePlacePhotoFor(h.photoUrl || h.kind === 'list' || h.kind === 'day' ? null : { title: h.name, location: h.kind === 'city' ? '' : h.location, category: 'activity', subtype: 'tour' });
+  const found = usePlacePhotoFor(h.photoUrl || h.kind === 'list' || h.kind === 'day' || h.kind === 'event' ? null : { title: h.name, location: h.kind === 'city' ? '' : h.location, category: 'activity', subtype: 'tour' });
   const stats = useThingStats(h.kind, h.key);
-  const kindLabel = { city: 'City', area: 'Neighbourhood', list: 'List', day: 'Day out', experience: 'Experience', guide: h.key.includes('|') ? 'Neighbourhood guide' : 'City guide' }[h.kind as string] ?? '';
+  const kindLabel = { city: 'City', area: 'Neighbourhood', list: 'List', day: 'Day out', experience: 'Experience', event: 'Event', guide: h.key.includes('|') ? 'Neighbourhood guide' : 'City guide' }[h.kind as string] ?? '';
   const meta = [kindLabel, h.kind === 'city' ? h.location : h.location && `in ${h.location}`].filter(Boolean).join(' · ');
   return (
     <Link href={heartHref(h) as Href} asChild>

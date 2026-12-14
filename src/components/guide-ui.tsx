@@ -19,6 +19,7 @@ import { useFeatured, withFeatured } from './featured';
 import { daysHref, eatHref, staysHref, thingsHref } from './city-ui';
 import { HeartButton } from './heart-button';
 import { LineIcon, type LineIconName } from './line-icon';
+import { GuideEvents } from './event-ui';
 import { useHighsLabel, WeatherChart, WeatherSpark } from './weather-chart';
 import { SaveToTripLink } from './trip-save';
 import { areaHref } from './area-ui';
@@ -259,6 +260,7 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
             <WeatherChart climate={climate} cityName={city.name} trips={city.monthCounts} />
           </View>
         ) : null}
+        {cityGuide && /when to go/i.test(s.heading) ? <GuideEvents cityKey={city.key} cityName={city.name} /> : null}
         {cards.length ? (
           <View style={styles.cards}>
             {caption ? (
