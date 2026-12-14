@@ -1,3 +1,4 @@
+import { itemTime } from './item-types';
 import type { ItineraryItem } from './types';
 
 /**
@@ -110,13 +111,48 @@ export function leaderOf(set: ItineraryItem[], scoreOf: (item: ItineraryItem) =>
 
 /**
  * For views with one spot per plan (calendar, map): an undecided set's stand-in says it's still a choice,
- * "Cervejaria Ramiro · or 2 others", so it isn't mistaken for the plan.
+ * "Lunch in Mammoth · 3 options", so it isn't mistaken for the plan.
  */
 export function markUndecided(list: ItineraryItem[], all: ItineraryItem[]): ItineraryItem[] {
-  const open = new Map(openSets(all).map((s) => [s[0].id, s.length]));
+  const open = new Map(openSets(all).map((s) => [s[0].id, s]));
   if (!open.size) return list;
   return list.map((i) => {
-    const n = open.get(i.id);
-    return n ? { ...i, title: `${i.title} · or ${n - 1 === 1 ? '1 other' : `${n - 1} others`}` } : i;
+    const set = open.get(i.id);
+    return set ? { ...i, title: `${pollName(set)} · ${set.length} options` } : i;
   });
+}
+
+/** The most common town of a set's options, when most of them share one ("Mammoth Lakes"). */
+function sharedPlace(set: ItineraryItem[]): string | null {
+  const counts = new Map<string, number>();
+  for (const i of set) {
+    const l = (i.details.location ?? '').split(',')[0].trim();
+    if (l) counts.set(l, (counts.get(l) ?? 0) + 1);
+  }
+  const [best] = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  return best && best[1] * 2 > set.length ? best[0] : null;
+}
+
+/**
+ * A poll's name: the planner's own (details.pollName), else worked out from the options. All food at noon
+ * is "Lunch in Mammoth"; all hotels "Where to stay in Lisbon"; a mix (lunch, a hike, a museum) is named
+ * for the time of day ("Afternoon in Mammoth") or, with no time, "Things to do".
+ */
+export function pollName(set: ItineraryItem[]): string {
+  const own = set.find((i) => i.details.pollName?.trim())?.details.pollName?.trim();
+  if (own) return own;
+  const kinds = new Set(set.map((i) => `${i.category}/${i.subtype}`));
+  const cats = new Set(set.map((i) => i.category));
+  const time = set.map((i) => i.time).find(Boolean) ?? (set[0] ? (itemTime(set[0]) === '99:99' ? null : itemTime(set[0])) : null);
+  const hour = time ? Number(time.slice(0, 2)) : null;
+  const part = hour === null ? null : hour < 11 ? 'Morning' : hour < 14 ? 'Midday' : hour < 17 ? 'Afternoon' : 'Evening';
+  const meal = hour === null ? 'Where to eat' : hour < 11 ? 'Breakfast' : hour < 15 ? 'Lunch' : hour < 17 ? 'Snack stop' : 'Dinner';
+  let what: string;
+  if (kinds.size === 1 && set[0]?.subtype === 'food') what = meal;
+  else if (cats.size === 1 && set[0]?.category === 'stay') what = 'Where to stay';
+  else if (cats.size === 1 && set[0]?.category === 'travel') what = 'Getting there';
+  else if (kinds.size === 1 && set[0]?.subtype === 'hike') what = 'Which hike';
+  else what = part ?? 'Things to do';
+  const place = sharedPlace(set);
+  return place ? `${what} in ${place}` : what;
 }
