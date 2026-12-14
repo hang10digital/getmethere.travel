@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { type Attachment, pickAndUpload } from '@/lib/attachments';
+import { type Attachment, loadAttachments, pickAndUpload } from '@/lib/attachments';
 import { EMAIL_IMPORT_PLANS, FileReadError, importForFile, loadAutoRead, readFileWithAi, setAutoRead, type EmailImport } from '@/lib/email-import';
 import { formatDay } from '@/lib/dates';
 import { itemTime } from '@/lib/item-types';
@@ -70,6 +70,8 @@ export function TripFiles({
     try {
       const done = await readFileWithAi(a.id);
       setReadNotes((n) => ({ ...n, [a.id]: done.idDocument ? 'id' : done.status === 'not_travel' ? 'none' : '' }));
+      // It may have a clearer name now.
+      if (done.renamed) void loadAttachments(trip.id);
     } catch (e) {
       setError(e instanceof FileReadError || e instanceof Error ? `${a.name}: ${e.message}` : 'Something went wrong.');
     } finally {

@@ -130,6 +130,7 @@ export function EmailImports({
                 <ThemedText type="small" themeColor="textSecondary">
                   {imp.summary || `${pending.length} plan${pending.length === 1 ? '' : 's'} found`}
                   {imp.files.length && imp.source === 'email' ? ` · ${fileCount(imp)} saved` : ''}. Check them, then add.
+                  {imp.files[0]?.renamedFrom ? ` Renamed from “${imp.files[0].renamedFrom}”.` : ''}
                 </ThemedText>
               </View>
               <Pressable onPress={() => dismiss(imp)} hitSlop={8} accessibilityRole="button">

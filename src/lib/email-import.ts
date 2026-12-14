@@ -37,7 +37,7 @@ export type EmailItem = DraftItem & {
 
 export type ImportStatus = 'processing' | 'ready' | 'done' | 'dismissed' | 'not_travel' | 'no_credits' | 'needs_plan' | 'failed' | 'rejected';
 /** idDocument: an uploaded file the AI saw was a passport or ID (api/file-read.ts); nothing was copied from it. */
-export type ImportFile = { attachmentId: string; name: string; mimeType: string; number: number; idDocument?: boolean };
+export type ImportFile = { attachmentId: string; name: string; mimeType: string; number: number; idDocument?: boolean; renamedFrom?: string };
 
 export type EmailImport = {
   id: string;
@@ -166,7 +166,7 @@ export const importForFile = (imports: EmailImport[], attachmentId: string) =>
   imports.find((i) => i.source === 'file' && i.files.some((f) => f.attachmentId === attachmentId));
 
 /** Reads one of the trip's files with AI. Plans it finds wait as an import (the same card as emails). */
-export async function readFileWithAi(attachmentId: string): Promise<{ importId: string; status: ImportStatus; plans?: number; idDocument?: boolean }> {
+export async function readFileWithAi(attachmentId: string): Promise<{ importId: string; status: ImportStatus; plans?: number; idDocument?: boolean; renamed?: string | null }> {
   if (!supabase) throw new FileReadError('Reading files with AI needs the live site.');
   const session = (await supabase.auth.getSession()).data.session;
   let res: Response;
@@ -179,11 +179,11 @@ export async function readFileWithAi(attachmentId: string): Promise<{ importId: 
   } catch {
     throw new FileReadError('Couldn’t reach the site. Check your connection and try again.');
   }
-  const body = (await res.json().catch(() => ({}))) as { error?: string; needsPlan?: boolean; noCredits?: boolean; importId?: string; status?: ImportStatus; plans?: number; idDocument?: boolean };
+  const body = (await res.json().catch(() => ({}))) as { error?: string; needsPlan?: boolean; noCredits?: boolean; importId?: string; status?: ImportStatus; plans?: number; idDocument?: boolean; renamed?: string | null };
   if (!res.ok || !body.importId) {
     throw new FileReadError(body.error ?? 'Something went wrong reading that file.', body.needsPlan ? 'needsPlan' : body.noCredits ? 'noCredits' : 'other');
   }
-  return { importId: body.importId, status: body.status ?? 'ready', plans: body.plans, idDocument: body.idDocument };
+  return { importId: body.importId, status: body.status ?? 'ready', plans: body.plans, idDocument: body.idDocument, renamed: body.renamed };
 }
 
 /**
