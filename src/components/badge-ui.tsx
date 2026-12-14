@@ -384,6 +384,78 @@ function Glow({ size, children }: { size: number; children: ReactNode }) {
   );
 }
 
+/** First words of badge goals and how they read once done: "Visit 25 countries" → "Visited 25 countries". */
+const PAST: Record<string, string> = {
+  Visit: "Visited",
+  Fly: "Flew",
+  Go: "Went",
+  Drive: "Drove",
+  Take: "Took",
+  See: "Saw",
+  Set: "Set",
+  Stay: "Stayed",
+  Reach: "Reached",
+  Travel: "Travelled",
+  Start: "Started",
+  Plan: "Planned",
+  Have: "Had",
+  Get: "Got",
+  Make: "Made",
+  Share: "Shared",
+  Put: "Put",
+  Add: "Added",
+  Copy: "Copied",
+  Cross: "Crossed",
+  Spend: "Spent",
+  Ride: "Rode",
+  Join: "Joined",
+  Organise: "Organised",
+  Hike: "Hiked",
+  Sleep: "Slept",
+  Eat: "Ate",
+  Try: "Tried",
+  Do: "Did",
+  Catch: "Caught",
+  Use: "Used",
+  Land: "Landed",
+  Book: "Booked",
+  Collect: "Collected",
+  Explore: "Explored",
+  Swim: "Swam",
+  Spot: "Spotted",
+  Walk: "Walked",
+  Camp: "Camped",
+  Sail: "Sailed",
+  Cruise: "Cruised",
+  Pass: "Passed",
+  Follow: "Followed",
+  Help: "Helped",
+  Earn: "Earned",
+  Be: "Were",
+};
+
+/** What a finished badge's top level took, said as done: "Visited every country in the Nordics". */
+export function achieved(goal: string): string {
+  // Collections list their countries after a colon; the card only needs the headline.
+  const [first, ...rest] = goal.split(":")[0].split(" ");
+  const past = PAST[first];
+  return past ? [past, ...rest].join(" ") : goal;
+}
+
+/** "✓ Gold · All 5 levels · Jul 2026" for a finished badge. */
+function doneTag(t: BadgeTrack): string {
+  const top = t.top!;
+  const levels = t.badges.length;
+  const when = top.earnedOn ? earnedLabel(top).replace("Earned ", "") : "";
+  return [
+    "✓ " + METAL_NAMES[top.metal],
+    levels > 1 ? `All ${levels} levels` : "",
+    when,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** True when every level of a track is done. */
 export const isComplete = (t: BadgeTrack) => !t.next && !!t.top;
 
@@ -478,7 +550,7 @@ export function TrackCard({ track }: { track: BadgeTrack }) {
           >
             {next
               ? `${track.top ? "Next: " : ""}${next.goal}`
-              : earnedLabel(track.top!)}
+              : achieved(track.top!.goal)}
           </ThemedText>
         </View>
       </View>
@@ -501,8 +573,7 @@ export function TrackCard({ track }: { track: BadgeTrack }) {
           <View style={styles.progressRow}>
             <View style={styles.doneTag}>
               <ThemedText style={styles.doneTagText}>
-                ✓ {levels > 1 ? `All ${levels} levels · ` : ""}
-                {METAL_NAMES[track.top!.metal]}
+                {doneTag(track)}
               </ThemedText>
             </View>
           </View>
@@ -578,9 +649,7 @@ export function BadgeTile({
   const shown = track.top ?? track.badges[0];
   const levels = track.badges.length;
   const sub = done
-    ? levels > 1
-      ? `All ${levels} levels`
-      : earnedLabel(track.top!).replace("Earned ", "")
+    ? doneTag(track)
     : track.top
       ? `Level ${track.top.level} of ${levels}`
       : track.value > 0
@@ -628,6 +697,15 @@ export function BadgeTile({
       >
         {track.top ? track.top.name : shown.name}
       </ThemedText>
+      {done ? (
+        <ThemedText
+          type="small"
+          style={[styles.tileDid, large ? styles.tileDidLarge : null]}
+          numberOfLines={2}
+        >
+          {achieved(track.top!.goal)}
+        </ThemedText>
+      ) : null}
       {!done && track.next && (track.top || track.value > 0) ? (
         <View style={{ alignSelf: "stretch", paddingHorizontal: Spacing.two }}>
           <ProgressBar value={progressOf(track)} metal={track.next.metal} />
@@ -642,7 +720,7 @@ export function BadgeTile({
         ]}
         numberOfLines={1}
       >
-        {done ? `✓ ${sub}` : sub}
+        {sub}
       </ThemedText>
     </>
   );
@@ -1400,6 +1478,14 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     fontWeight: "700",
   },
+  tileDid: {
+    color: "#ffffff",
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: "center",
+    fontWeight: "600",
+  },
+  tileDidLarge: { fontSize: 14, lineHeight: 19 },
   tileLarge: { minHeight: 168, gap: 6 },
   tileNameLarge: { fontSize: 17, lineHeight: 22 },
   tileSubLarge: { fontSize: 13, lineHeight: 18 },
