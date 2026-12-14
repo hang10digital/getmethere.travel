@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { AuthField, AuthHeading, AuthLayout, AuthLink, AuthNotice } from '@/components/auth-ui';
 import { ThemedText } from '@/components/themed-text';
+import { Turnstile, TURNSTILE_SITE_KEY } from '@/components/turnstile';
 import { Button, ErrorText, Row, Screen, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { LIMITS } from '@/lib/limits';
@@ -34,6 +35,10 @@ export default function SignInScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Cloudflare Turnstile's token (only when EXPO_PUBLIC_TURNSTILE_SITE_KEY is set). Each works once, so the check resets after a try.
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaRound, setCaptchaRound] = useState(0);
+  const needsCaptcha = mode === 'supabase' && !!TURNSTILE_SITE_KEY;
   const creating = view === 'new';
   const heading = HEADINGS[view];
   usePageMeta({ title: heading.page });
@@ -51,15 +56,17 @@ export default function SignInScreen() {
     setError(null);
     setNotice(null);
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Enter a valid email address.');
+    if (needsCaptcha && !captcha) return setError('Just a second: we’re checking you’re a real person. Try again when the check finishes.');
     if (view === 'forgot') {
       setBusy(true);
       try {
-        await sendPasswordReset(email);
+        await sendPasswordReset(email, captcha ?? undefined);
         setNotice(`If ${email.trim()} has an account, a reset link is on its way. Check your inbox (and spam folder).`);
       } catch (err) {
         setError((err as Error).message);
       } finally {
         setBusy(false);
+        if (needsCaptcha) setCaptchaRound((n) => n + 1);
       }
       return;
     }
@@ -67,20 +74,21 @@ export default function SignInScreen() {
     setBusy(true);
     try {
       if (creating) {
-        const result = await signUp(name, email, password, params.next ? next : undefined);
+        const result = await signUp(name, email, password, params.next ? next : undefined, captcha ?? undefined);
         if (result === 'confirm-email') {
           setNotice('Account created. Check your email and tap the link to confirm it, then sign in here.');
           setView('in');
           return;
         }
       } else {
-        await signIn(email, password);
+        await signIn(email, password, captcha ?? undefined);
       }
       router.replace(next as never);
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setBusy(false);
+      if (needsCaptcha) setCaptchaRound((n) => n + 1);
     }
   };
 
@@ -140,7 +148,8 @@ export default function SignInScreen() {
           />
         ) : null}
 
-        {/* Cloudflare Turnstile (PR 240) goes here, between the fields and the button, once it's switched on. */}
+        {/* Cloudflare Turnstile: shows only once EXPO_PUBLIC_TURNSTILE_SITE_KEY is set. */}
+        {mode === 'supabase' ? <Turnstile onToken={setCaptcha} resetKey={captchaRound} /> : null}
 
         <ErrorText message={error} />
         {notice ? <AuthNotice>{notice}</AuthNotice> : null}

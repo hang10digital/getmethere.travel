@@ -5,6 +5,7 @@ import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { FilterBar, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { NextTrip } from '@/components/next-trip';
 import { NothingSaved, useSavedShelves, type Entry, type TravelGroup } from '@/components/liked-things';
+import { filterVotes, useMyVotes, type VoteFilter } from '@/components/my-votes';
 import { CardGrid } from '@/components/place-card';
 import { HoverHint } from '@/components/hover-hint';
 import { LineIcon, type LineIconName } from '@/components/line-icon';
@@ -34,7 +35,18 @@ const SORTS = {
     { value: 'name', label: 'Name' },
     { value: 'place', label: 'Place' },
   ],
+  votes: [
+    { value: 'date', label: 'Recently voted' },
+    { value: 'name', label: 'Name' },
+    { value: 'place', label: 'Place' },
+  ],
 };
+
+const VOTE_FILTERS: { value: VoteFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'up', label: '▲ Upvoted' },
+  { value: 'down', label: '▼ Downvoted' },
+];
 
 /** Today as YYYY-MM-DD in the traveller's own time zone. */
 function localToday() {
@@ -85,7 +97,7 @@ function arrange(entries: Entry[], query: string, sort: string) {
  * shows the whole group as a grid with a sort. One search box finds trips and saves by name or place.
  */
 export default function MyTravelScreen() {
-  const params = useLocalSearchParams<{ tab?: string; show?: string; sort?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; show?: string; sort?: string; votes?: string }>();
   // Old links (?tab=saved, /saved) land on the Saved section further down the page.
   const wantsSaved = params.tab === 'saved' && !params.show;
   const show = params.show ?? '';
@@ -110,6 +122,10 @@ export default function MyTravelScreen() {
   const allItems = snapshot.items;
   const saved = useSavedShelves();
   const savedReady = saved.length > 0;
+  // Everything you've voted up or down, below Saved, with an Upvoted / Downvoted filter.
+  const myVotes = useMyVotes();
+  const voteFilter: VoteFilter = params.votes === 'up' || params.votes === 'down' ? params.votes : 'all';
+  const votesGroup = filterVotes(myVotes.group, voteFilter);
   useEffect(() => {
     if (!wantsSaved || !authReady) return;
     const t = setTimeout(() => scrollToId('saved'), 300);
@@ -118,8 +134,9 @@ export default function MyTravelScreen() {
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
 
-  const go = (next: { show?: string; sort?: string }) => {
-    router.setParams({ tab: '', show: next.show ?? '', sort: next.sort ?? '' });
+  const go = (next: { show?: string; sort?: string; votes?: VoteFilter }) => {
+    const votes = next.votes ?? voteFilter;
+    router.setParams({ tab: '', show: next.show ?? '', sort: next.sort ?? '', votes: votes === 'all' ? '' : votes });
     if (Platform.OS === 'web' && typeof window !== 'undefined') window.scrollTo({ top: 0 });
   };
 
@@ -191,18 +208,22 @@ export default function MyTravelScreen() {
     { value: 'archived', label: 'Archived', title: 'Archived', hint: 'Put away from your shelves. They still count towards your trip limit, profile numbers and badges.', entries: archived.map((t) => tripEntry(t, archivedCard(t))) },
   ].filter((g) => g.entries.length > 0);
 
-  const all = [...mine, ...saved];
+  const voteGroups = myVotes.group.entries.length ? [votesGroup] : [];
+  const all = [...mine, ...saved, ...voteGroups];
   const current = all.find((g) => g.value === show);
+  const currentIsVotes = current?.value === 'votes';
   const currentIsSaved = !!current && saved.includes(current);
-  const sorts = currentIsSaved ? SORTS.saved : SORTS.trips;
+  const sorts = currentIsVotes ? SORTS.votes : currentIsSaved ? SORTS.saved : SORTS.trips;
   const sort = sorts.some((s) => s.value === params.sort) ? params.sort! : 'date';
   const total = (list: TravelGroup[]) => list.reduce((n, g) => n + g.entries.length, 0);
   const filter = (list: TravelGroup[]) => list.map((g) => ({ ...g, entries: arrange(g.entries, query, current ? sort : 'date') }));
   const shownMine = filter(mine);
   const shownSaved = filter(saved);
-  const shownCurrent = current ? [...shownMine, ...shownSaved].find((g) => g.value === current.value)! : null;
-  const matches = total(shownMine) + total(shownSaved);
-  const isTrips = (g: TravelGroup) => !saved.includes(g) || g.value === 'trips';
+  const shownVotes = filter(voteGroups);
+  const shownCurrent = current ? [...shownMine, ...shownSaved, ...shownVotes].find((g) => g.value === current.value)! : null;
+  const matches = total(shownMine) + total(shownSaved) + total(shownVotes);
+  const isTrips = (g: TravelGroup) => g.value !== 'votes' && (!saved.includes(g) || g.value === 'trips');
+  const voteCount = myVotes.group.entries.length;
   const savedCount = total(saved);
   const tripCount = total(mine);
   const searching = !!query.trim();
@@ -232,6 +253,7 @@ export default function MyTravelScreen() {
   const jumps = [
     ...shownMine.filter((g) => g.value !== 'archived').map((g) => ({ id: `mt-${g.value}`, label: g.label, n: g.entries.length })),
     ...(savedCount ? [{ id: 'saved', label: 'Saved', n: total(shownSaved) }] : []),
+    ...(voteCount ? [{ id: 'votes', label: 'Votes', n: searching ? total(shownVotes) : voteCount }] : []),
     ...shownMine.filter((g) => g.value === 'archived').map((g) => ({ id: `mt-${g.value}`, label: g.label, n: g.entries.length })),
   ].filter((j) => j.n > 0);
 
@@ -257,7 +279,7 @@ export default function MyTravelScreen() {
           ) : null}
         </View>
         <View style={[styles.headerEnd, narrow && { width: '100%' }]}>
-          {!current && (tripCount > 0 || savedCount > 0) ? (
+          {!current && (tripCount > 0 || savedCount > 0 || voteCount > 0) ? (
             <View style={[styles.searchSlot, narrow && { width: '100%' }]}>
               <SearchBox compact value={query} onChange={setQuery} placeholder="Search trips and saves" />
             </View>
@@ -284,7 +306,10 @@ export default function MyTravelScreen() {
             {current.title}
           </ThemedText>
           <SearchBox value={query} onChange={setQuery} placeholder={`Search ${current.title.toLowerCase()} by name or place`} />
-          <FilterBar count={shownCurrent!.entries.length} noun={isTrips(current) ? ['trip', 'trips'] : ['save', 'saves']}
+          {currentIsVotes ? (
+            <VoteFilterChips value={voteFilter} ups={myVotes.ups} downs={myVotes.downs} onChange={(v) => go({ show: 'votes', sort: params.sort, votes: v })} />
+          ) : null}
+          <FilterBar count={shownCurrent!.entries.length} noun={isTrips(current) ? ['trip', 'trips'] : currentIsVotes ? ['vote', 'votes'] : ['save', 'saves']}
             sorts={sorts} sort={sort} onSort={(s) => go({ show: current.value, sort: s })} />
         </View>
       ) : nextTrip ? (
@@ -294,7 +319,7 @@ export default function MyTravelScreen() {
       <ErrorText message={rsvpError} />
 
       {current ? (
-        <FullGroup key={`${current.value}:${sort}:${query}`} group={shownCurrent!} trips={isTrips(current)} />
+        <FullGroup key={`${current.value}:${sort}:${query}:${voteFilter}`} group={shownCurrent!} trips={isTrips(current)} noun={currentIsVotes ? 'votes' : undefined} />
       ) : (
         <>
           {trips.length === 0 && !loading && (
@@ -326,6 +351,37 @@ export default function MyTravelScreen() {
             </View>
           )}
           {shelves(shownSaved, (g) => (g.value === 'trips' ? 'Trips' : g.label))}
+
+          {voteCount > 0 && (!searching || total(shownVotes) > 0) ? (
+            <View nativeID="votes" style={[styles.savedHead, { borderTopColor: theme.backgroundSelected }]}>
+              <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
+                <ThemedText type="subtitle" style={{ fontSize: 24, lineHeight: 30 }}>
+                  Your votes
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {searching ? total(shownVotes) : voteCount}
+                </ThemedText>
+              </Row>
+              <ThemedText type="small" themeColor="textSecondary">
+                Everything you&apos;ve voted up or down.
+                {myVotes.counted ? '' : ' New accounts’ votes start counting toward scores after a week and a trip or a few saves.'}
+              </ThemedText>
+              <VoteFilterChips value={voteFilter} ups={myVotes.ups} downs={myVotes.downs} onChange={(v) => go({ votes: v })} />
+            </View>
+          ) : null}
+          {shownVotes.map((g) => (
+            <View key={g.value}>
+              {g.entries.length ? (
+                <Shelf title={voteFilter === 'up' ? 'Upvoted' : voteFilter === 'down' ? 'Downvoted' : 'Upvoted and downvoted'} onViewAll={() => go({ show: 'votes' })}>
+                  {g.entries.map((e) => e.node)}
+                </Shelf>
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {voteFilter === 'up' ? 'No upvotes yet.' : 'No downvotes yet.'}
+                </ThemedText>
+              )}
+            </View>
+          ))}
           {/* Archived trips sit at the very bottom: put away, but still here. */}
           {shelves(mineShelves.filter((g) => g.value === 'archived'))}
         </>
@@ -355,8 +411,24 @@ function scrollToId(id: string, smooth = false) {
   document.getElementById(id)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
 }
 
+/** All / ▲ Upvoted N / ▼ Downvoted N, for Your votes. */
+function VoteFilterChips({ value, ups, downs, onChange }: { value: VoteFilter; ups: number; downs: number; onChange: (v: VoteFilter) => void }) {
+  return (
+    <Row style={{ gap: Spacing.two, marginTop: Spacing.one }}>
+      {VOTE_FILTERS.map((f) => (
+        <Chip
+          key={f.value}
+          label={f.value === 'up' ? `${f.label} ${ups}` : f.value === 'down' ? `${f.label} ${downs}` : f.label}
+          selected={value === f.value}
+          onPress={() => onChange(f.value)}
+        />
+      ))}
+    </Row>
+  );
+}
+
 /** Everything in one group as a grid, a page at a time. */
-function FullGroup({ group, trips }: { group: TravelGroup; trips: boolean }) {
+function FullGroup({ group, trips, noun }: { group: TravelGroup; trips: boolean; noun?: string }) {
   const { page, more, shown, total } = usePaging(group.entries, group.value, 24);
   if (!total) return null;
   const nodes = page.map((e) => e.node);
@@ -368,7 +440,7 @@ function FullGroup({ group, trips }: { group: TravelGroup; trips: boolean }) {
         </ThemedText>
       ) : null}
       {trips ? <TripGrid>{nodes}</TripGrid> : <CardGrid>{nodes}</CardGrid>}
-      <ShowMore shown={shown} total={total} noun={trips ? 'trips' : 'saves'} onPress={more} />
+      <ShowMore shown={shown} total={total} noun={noun ?? (trips ? 'trips' : 'saves')} onPress={more} />
     </View>
   );
 }

@@ -29,6 +29,8 @@ export type Entry = {
   date?: string;
   /** When it was made or saved (ISO), for "Recently added". */
   added?: string;
+  /** Your votes only: which way you voted, for the Upvoted / Downvoted filter. */
+  vote?: 1 | -1;
   node: ReactNode;
 };
 
@@ -107,7 +109,7 @@ export function NothingSaved() {
  * A saved city, neighbourhood, list or day: the photo kept with the save (or one found for its name),
  * its name and where it is, with its save count. Opens its page.
  */
-function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: string; standIn: string }) {
+export function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: string; standIn: string }) {
   const found = usePlacePhotoFor(h.photoUrl || h.kind === 'list' || h.kind === 'day' || h.kind === 'event' ? null : { title: h.name, location: h.kind === 'city' ? '' : h.location, category: 'activity', subtype: 'tour' });
   const stats = useThingStats(h.kind, h.key);
   const kindLabel = { city: 'City', area: 'Neighbourhood', list: 'List', day: 'Day out', experience: 'Experience', event: 'Event', guide: h.key.includes('|') ? 'Neighbourhood guide' : 'City guide' }[h.kind as string] ?? '';
@@ -134,7 +136,7 @@ function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: string; st
 }
 
 /** A hearted hotel or place: its photo and name, where it is and its numbers. Opens its place page. */
-function SavedPlaceCard({ heart: h }: { heart: Heart }) {
+export function SavedPlaceCard({ heart: h }: { heart: Heart }) {
   const category = h.category ?? 'activity';
   const subtype = h.subtype ?? 'other';
   const found = usePlacePhotoFor({ title: h.name, location: h.location, category, subtype, photoUrl: h.photoUrl });
