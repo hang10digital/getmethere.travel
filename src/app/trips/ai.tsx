@@ -2,6 +2,7 @@ import { Link, Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { FindPlannerLink } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, CharCount, ErrorText, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -250,6 +251,7 @@ export default function PlanWithAiScreen() {
             <Button label="See plans and credits" onPress={() => router.push('/pricing')} />
           </View>
         </Card>
+        <FindPlannerLink compact />
       </Screen>
     );
   }
@@ -266,6 +268,7 @@ export default function PlanWithAiScreen() {
       <ThemedText themeColor="textSecondary">
         Say where, roughly when and what you love. You get a full plan to edit, and nothing is saved until you say so.
       </ThemedText>
+      {draft ? null : <FindPlannerLink compact />}
       {credits ? <CreditsLine credits={credits} used={draft?.credits?.used} perDraft={draftCredits(settings)} /> : null}
 
       {draft && !briefOpen ? (
