@@ -264,7 +264,7 @@ export function BadgeChip({
     >
       <BadgeMedal icon={badge.icon} metal={badge.metal} size={size} />
       <ThemedText type="smallBold" style={styles.chipName} numberOfLines={2}>
-        {badge.name}
+        {keepLastWordsTogether(badge.name)}
       </ThemedText>
       <ThemedText
         type="small"
@@ -329,7 +329,7 @@ function Shine({ bright }: { bright?: boolean }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <LinearGradient
-        colors={["rgba(255,255,255,0.22)", "rgba(255,255,255,0)"]}
+        colors={["rgba(255,255,255,0.12)", "rgba(255,255,255,0)"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 0.55 }}
         style={StyleSheet.absoluteFill}
@@ -337,7 +337,7 @@ function Shine({ bright }: { bright?: boolean }) {
       <LinearGradient
         colors={[
           "rgba(255,255,255,0)",
-          bright ? "rgba(255,255,255,0.38)" : "rgba(255,255,255,0.2)",
+          bright ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.1)",
           "rgba(255,255,255,0)",
         ]}
         locations={bright ? [0.3, 0.45, 0.6] : [0.4, 0.52, 0.64]}
@@ -347,14 +347,6 @@ function Shine({ bright }: { bright?: boolean }) {
       />
       <ThemedText
         style={[styles.sparkle, { top: 12, right: 16, fontSize: 14 }]}
-      >
-        ✦
-      </ThemedText>
-      <ThemedText
-        style={[
-          styles.sparkle,
-          { top: 30, right: 34, fontSize: 9, opacity: 0.7 },
-        ]}
       >
         ✦
       </ThemedText>
@@ -374,8 +366,8 @@ function Glow({ size, children }: { size: number; children: ReactNode }) {
         height: size,
         borderRadius: size / 2,
         shadowColor: "#ffffff",
-        shadowOpacity: 0.75,
-        shadowRadius: 12,
+        shadowOpacity: 0.4,
+        shadowRadius: 8,
         shadowOffset: { width: 0, height: 0 },
       }}
     >
@@ -383,6 +375,10 @@ function Glow({ size, children }: { size: number; children: ReactNode }) {
     </View>
   );
 }
+
+/** Joins the last two words with a no-break space, so a line never ends with one word left on its own. */
+export const keepLastWordsTogether = (text: string) =>
+  text.replace(/ (\S+)$/, "\u00A0$1");
 
 /** First words of badge goals and how they read once done: "Visit 25 countries" → "Visited 25 countries". */
 const PAST: Record<string, string> = {
@@ -439,7 +435,9 @@ export function achieved(goal: string): string {
   // Collections list their countries after a colon; the card only needs the headline.
   const [first, ...rest] = goal.split(":")[0].split(" ");
   const past = PAST[first];
-  return past ? [past, ...rest].join(" ") : goal;
+  return keepLastWordsTogether(
+    past ? [past, ...rest].join(" ") : goal.split(":")[0],
+  );
 }
 
 /** "✓ Gold · All 5 levels · Jul 2026" for a finished badge. */
@@ -549,7 +547,9 @@ export function TrackCard({ track }: { track: BadgeTrack }) {
             style={[styles.goal, soft]}
           >
             {next
-              ? `${track.top ? "Next: " : ""}${next.goal}`
+              ? keepLastWordsTogether(
+                  `${track.top ? "Next: " : ""}${next.goal}`,
+                )
               : achieved(track.top!.goal)}
           </ThemedText>
         </View>
@@ -838,7 +838,7 @@ function LevelsSheet({
                     {b.name}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {b.goal}
+                    {keepLastWordsTogether(b.goal)}
                   </ThemedText>
                 </View>
                 <ThemedText
@@ -1496,7 +1496,12 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
   },
-  sparkle: { position: "absolute", color: "#ffffff", lineHeight: 18 },
+  sparkle: {
+    position: "absolute",
+    color: "#ffffff",
+    lineHeight: 18,
+    opacity: 0.75,
+  },
   tile: {
     flex: 1,
     minHeight: 150,
