@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { Link, router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -72,8 +72,11 @@ export function ItemRow({
   comments = 0,
   onComment,
   onSchedule,
+  actions,
 }: {
   item: ItineraryItem;
+  /** A planner's controls for this plan (edit, move, delete), shown at the top once it's open. */
+  actions?: ReactNode;
   /** Opens the day picker to move an undated idea onto the itinerary (planners only). */
   onSchedule?: () => void;
   /** Trip chat messages about this plan, and opening the chat about it (people on the trip only). */
@@ -185,6 +188,7 @@ export function ItemRow({
 
       {open && (
         <View style={[styles.details, { borderColor: theme.backgroundSelected }]}>
+          {actions}
           {photo && hasPlacePage(item) ? (
             <Link href={itemPlaceHref(item)} asChild>
               <Pressable accessibilityLabel={`About ${item.title}`}>

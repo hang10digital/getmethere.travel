@@ -56,8 +56,14 @@ export function ItemForm({
   sheet,
   attachments,
   tripId,
+  placement,
 }: {
   initial?: ItineraryItem;
+  /**
+   * New plans only: ask up front whether it goes on the itinerary (on a day, picked from the trip's
+   * days or any date) or under Ideas (no date). `idea` is where it starts.
+   */
+  placement?: { days: string[]; idea: boolean };
   defaultDay?: string | null;
   /** For a new item: a starting time, e.g. after the day's last plan. */
   defaultTime?: string;
@@ -94,6 +100,9 @@ export function ItemForm({
   // Whether Google's types said the picked place is an everyday stop (a barber, a gym): kept off Explore.
   const [everyday, setEveryday] = useState<boolean | undefined>(d.placeName ? undefined : d.everyday);
   const [day, setDay] = useState(initial?.day ?? defaultDay ?? '');
+  const [asIdea, setAsIdea] = useState(!!placement?.idea);
+  // An idea has no dates: its date fields are hidden and cleared.
+  const dated = !asIdea;
   const [time, setTime] = useState(initial?.time ?? defaultTime ?? '');
   const [endDay, setEndDay] = useState((firstLeg ? (firstLeg.endDay !== firstLeg.day ? firstLeg.endDay : '') : d.endDay) ?? '');
   const [endTime, setEndTime] = useState((firstLeg ? firstLeg.endTime : d.endTime) ?? '');
@@ -180,6 +189,7 @@ export function ItemForm({
   const save = async () => {
     if (!category) return;
     setError(null);
+    if (placement && !asIdea && !day) return setError('Pick a day, or put it under Ideas.');
     if (day && !isIsoDate(day)) return setError('Pick a valid date.');
     if (endDay && !isIsoDate(endDay)) return setError('Pick a valid end date.');
     if (endDay && day && endDay < day && category !== 'travel') return setError('The end date is before the start date.');
@@ -332,8 +342,55 @@ export function ItemForm({
     </ThemedText>
   );
 
+  const pickPlace = (idea: boolean) => {
+    setAsIdea(idea);
+    setError(null);
+    if (idea) {
+      setDay('');
+      setEndDay('');
+      setEndTime('');
+    } else if (!day && defaultDay) setDay(defaultDay);
+  };
+  const shortDay = (iso: string) =>
+    new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const where = placement ? (
+    <View style={{ gap: Spacing.two }}>
+      <View style={[styles.placeSeg, { borderColor: theme.backgroundSelected }]}>
+        {[
+          { idea: false, label: 'Itinerary', hint: 'On a day' },
+          { idea: true, label: 'Ideas', hint: 'No date yet' },
+        ].map((o) => {
+          const on = asIdea === o.idea;
+          return (
+            <Pressable
+              key={o.label}
+              onPress={() => pickPlace(o.idea)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              style={[styles.placeSegItem, on && { backgroundColor: theme.background, borderColor: theme.textSecondary }]}>
+              <ThemedText type="smallBold" style={{ color: on ? theme.text : theme.textSecondary }}>
+                {o.label}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                {o.hint}
+              </ThemedText>
+            </Pressable>
+          );
+        })}
+      </View>
+      {!asIdea && placement.days.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.one }}>
+          {placement.days.map((d, n) => (
+            <Chip key={d} label={`Day ${n + 1} · ${shortDay(d)}`} selected={d === day} onPress={() => setDay(d)} />
+          ))}
+        </ScrollView>
+      ) : null}
+    </View>
+  ) : null;
+
   const fields = (
     <>
+      {where}
 
       <View style={styles.categories}>
         {CATEGORIES.map((c) => {
@@ -390,13 +447,15 @@ export function ItemForm({
                 </Row>
               )}
               <Row>
-                <DateField label="Departure date" value={day} onChange={setDay} />
+                {dated ? <DateField label="Departure date" value={day} onChange={setDay} /> : null}
                 <DateField label="Departs" value={time} onChange={setTime} mode="time" />
               </Row>
-              <Row>
-                <DateField label="Arrival date (if different)" value={endDay} onChange={setEndDay} />
-                <DateField label="Arrives" value={endTime} onChange={setEndTime} mode="time" />
-              </Row>
+              {dated ? (
+                <Row>
+                  <DateField label="Arrival date (if different)" value={endDay} onChange={setEndDay} />
+                  <DateField label="Arrives" value={endTime} onChange={setEndTime} mode="time" />
+                </Row>
+              ) : null}
               {landsEarlier ? (
                 <ThemedText type="small" themeColor="textSecondary">
                   🕒 Lands before it takes off in local time. That&apos;s normal when you cross time zones or the date line. If it
@@ -493,11 +552,13 @@ export function ItemForm({
 
           {category === 'stay' && (
             <>
-              <Row>
-                <DateField label="Check-in date" value={day} onChange={setDay} />
-                <DateField label="Check-out date" value={endDay} onChange={setEndDay} />
-              </Row>
-              {more ? (
+              {dated ? (
+                <Row>
+                  <DateField label="Check-in date" value={day} onChange={setDay} />
+                  <DateField label="Check-out date" value={endDay} onChange={setEndDay} />
+                </Row>
+              ) : null}
+              {more && dated ? (
                 <Row>
                   <DateField label="Check-in time" value={time} onChange={setTime} mode="time" />
                   <DateField label="Check-out time" value={endTime} onChange={setEndTime} mode="time" />
@@ -508,10 +569,10 @@ export function ItemForm({
           {(category === 'activity' || category === 'other') && (
             <>
               <Row>
-                <DateField label="Date" value={day} onChange={setDay} />
+                {dated ? <DateField label="Date" value={day} onChange={setDay} /> : null}
                 <DateField label="Starts" value={time} onChange={setTime} mode="time" />
               </Row>
-              {more ? (
+              {more && dated ? (
                 <Row>
                   <DateField label="End date (if not the same day)" value={endDay} onChange={setEndDay} />
                   <DateField label="Ends" value={endTime} onChange={setEndTime} mode="time" />
@@ -620,9 +681,11 @@ export function ItemForm({
             </>
           ) : null}
 
-          <ThemedText type="small" themeColor="textSecondary">
-            No date yet? Leave it blank and it goes under Ideas until you schedule it.
-          </ThemedText>
+          {placement ? null : (
+            <ThemedText type="small" themeColor="textSecondary">
+              No date yet? Leave it blank and it goes under Ideas until you schedule it.
+            </ThemedText>
+          )}
         </>
       )}
     </>
@@ -670,6 +733,8 @@ export function ItemForm({
 /** Which airports the From and To fields were read as, e.g. "SAN San Diego International → MUC Munich Airport". */
 const styles = StyleSheet.create({
   moreToggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.three },
+  placeSeg: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
+  placeSegItem: { flex: 1, alignItems: 'center', borderRadius: 9, borderWidth: 1, borderColor: 'transparent', paddingVertical: Spacing.one + 2 },
   sheet: { borderRadius: 18, overflow: 'hidden', maxHeight: '100%', flexShrink: 1, width: '100%' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, borderBottomWidth: 1 },
   sheetBody: { flexGrow: 0, flexShrink: 1 },

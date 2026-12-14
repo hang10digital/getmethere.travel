@@ -143,6 +143,8 @@ export type ItineraryItem = {
   time: string | null; // HH:MM
   details: ItemDetails;
   createdBy: string;
+  /** When it was added (ISO), for sorting ideas newest first. Missing on made-up items. */
+  createdAt?: string;
 };
 
 /** What someone on a trip can do: planners edit it, viewers only see it (and the who's going list). */

@@ -6,7 +6,9 @@ import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
-import { AddHere, EditableRow } from '@/components/edit-controls';
+import { IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, type IdeaFilters } from '@/components/ideas-tools';
+import { LineIcon } from '@/components/line-icon';
+import { PlanActions } from '@/components/plan-actions';
 import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
@@ -44,10 +46,10 @@ import {
   watchTrip,
 } from '@/lib/api';
 import { type SpanMarker, spanMarkers } from '@/lib/essentials';
-import { itemInput, moveToDay, nextFreeTime } from '@/lib/reorder';
+import { itemInput, moveToDay, moveWithinDay, nextFreeTime, toIdea, type ItemPatch } from '@/lib/reorder';
 import { itemTime } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
-import { formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget, type ItemCost } from '@/lib/budget';
+import { formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { getPrefs, usePrefs } from '@/lib/prefs';
@@ -134,16 +136,14 @@ export default function TripScreen() {
   const theme = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
-  // Edit mode: + on each day, and move / edit / delete on every plan, right in the feed.
-  const [editMode, setEditMode] = useState(false);
-  // What the trip looked like when editing started, so Cancel can put it back. Deletes wait for Done.
-  const [snapshot, setSnapshot] = useState<{ items: ItineraryItem[]; costs: ItemCost[] } | null>(null);
-  const [pendingDeletes, setPendingDeletes] = useState<string[]>([]);
-  const [addDefaults, setAddDefaults] = useState<{ day: string | null; time?: string }>({ day: null });
+  // How the Ideas tab is filtered and sorted (a long list needs organising).
+  const [ideaFilters, setIdeaFilters] = useState<IdeaFilters>(NO_IDEA_FILTERS);
+  const [addDefaults, setAddDefaults] = useState<{ day: string | null; time?: string; idea: boolean }>({ day: null, idea: false });
   const [coverBusy, setCoverBusy] = useState(false);
-  // Moving an idea onto the itinerary: the idea whose day is being picked, then the last move (for Undo).
+  // Moving an idea onto the itinerary: the idea whose day is being picked. Then the last move of any
+  // plan (onto a day, a day earlier or later, up or down, back to Ideas), with how things were, for Undo.
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
-  const [moved, setMoved] = useState<{ before: ItineraryItem; day: string } | null>(null);
+  const [moved, setMoved] = useState<{ before: ItineraryItem[]; what: string; day?: string } | null>(null);
   // Copying a saved sample day onto a day: its stops once loaded, then what was added (for Undo).
   const [copyLoading, setCopyLoading] = useState<string | null>(null);
   const [copyingDay, setCopyingDay] = useState<{ resource: TripResource; stops: ItineraryItem[] } | null>(null);
@@ -177,11 +177,8 @@ export default function TripScreen() {
   // During the trip, open straight to today's plan unless they picked a view before.
   const hasDays = !!trip.startDate;
   const itineraryView = (savedView === 'day' && !hasDays ? null : savedView) ?? (isTripOngoing(trip) ? 'day' : defaultView === 'day' && !hasDays ? 'photos' : defaultView);
-  // Undated ideas can't be shown day by day.
   // Ideas have no dates, so they can't go day by day, on a calendar or on the route map.
-  const editing = editable && editMode && (tab === 'itinerary' || tab === 'ideas');
-  // Editing lays every plan out as a compact row with its controls, whatever view was picked.
-  const view = editing ? 'list' : tab === 'ideas' && ['day', 'calendar', 'map'].includes(itineraryView) ? 'photos' : itineraryView;
+  const view = tab === 'ideas' && ['day', 'calendar', 'map'].includes(itineraryView) ? 'photos' : itineraryView;
   // These views lay out the whole trip themselves, without day headings or filters.
   const ownLayout = view === 'day' || view === 'map';
   const dayLabel = hasDays && tab === 'itinerary' ? (isTripOngoing(trip) ? 'Today' : 'Day by day') : undefined;
@@ -192,9 +189,11 @@ export default function TripScreen() {
   const isGroup = trip.memberIds.length > 0;
   const hasSplitPlans = items.some((i) => i.details.who?.length);
   const mine = (i: ItineraryItem) => !mineOnly || !i.details.who?.length || (!!user && i.details.who.includes(user.id));
-  // While editing, show everything, so moving a plan never jumps over hidden ones.
-  const shown = editing ? items.filter((i) => !pendingDeletes.includes(i.id)) : items.filter((i) => (filter === 'all' || i.category === filter) && mine(i));
-  const ideas = shown.filter((i) => !i.day);
+  const shown = items.filter((i) => (filter === 'all' || i.category === filter) && mine(i));
+  // Ideas have their own type tabs, search, place / who filters and sorting.
+  const allIdeas = items.filter((i) => !i.day && mine(i));
+  const ideaGroups = organizeIdeas(allIdeas, ideaFilters);
+  const ideasShown = ideaGroups.reduce((n, g) => n + g.items.length, 0);
   const ideaCount = items.filter((i) => !i.day).length;
   const byTime = (a: ItineraryItem, b: ItineraryItem) => itemTime(a).localeCompare(itemTime(b));
 
@@ -202,21 +201,29 @@ export default function TripScreen() {
   const budgetLabel = priced?.total ? formatMoney(priced.total, currency) : null;
 
   const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
-  // Planners get "Move to itinerary" on each idea, outside edit mode (edit mode has its own controls).
-  const schedule = editable && !editing ? (i: ItineraryItem) => setSchedulingId(i.id) : undefined;
+  // Planners get "Move to itinerary" on each idea.
+  const schedule = editable ? (i: ItineraryItem) => setSchedulingId(i.id) : undefined;
   const scheduling = items.find((i) => i.id === schedulingId && !i.day);
+  // Saves a move, then offers Undo (which puts every changed plan back as it was).
+  const applyMove = (patches: ItemPatch[], what: string, day?: string) => {
+    if (!patches.length) return;
+    run(async () => {
+      for (const p of patches) await updateItem(trip.id, p.item.id, p.input);
+      setCopied(null);
+      setMoved({ before: patches.map((p) => p.item), what, day });
+    });
+  };
   const moveIdea = (idea: ItineraryItem, day: string) => {
     setSchedulingId(null);
-    run(async () => {
-      await updateItem(trip.id, idea.id, scheduleOn(idea, day));
-      setMoved({ before: idea, day });
-    });
+    applyMove([{ item: idea, input: scheduleOn(idea, day) }], 'Moved to', day);
   };
   const undoMove = () => {
     if (!moved) return;
     const { before } = moved;
     setMoved(null);
-    run(() => updateItem(trip.id, before.id, itemInput(before)));
+    run(async () => {
+      for (const b of before) await updateItem(trip.id, b.id, itemInput(b));
+    });
   };
   // A saved sample day: load the public trip it came from, then pick which day its stops go on.
   const startCopyDay = (r: TripResource) => {
@@ -304,78 +311,57 @@ export default function TripScreen() {
       }
     });
 
-  const renderItem = (item: ItineraryItem, opts: { open?: boolean; badge?: string } = {}) =>
-    editingId === item.id ? (
-      <ItemForm
-        key={item.id}
-        initial={item}
-        cost={costFor(item.id)}
-        defaultCurrency={newPriceCurrency}
-        group={people}
-        attachments={filesFor(item.id)}
-        onCancel={() => setEditingId(null)}
-        onSave={async (input, cost) => {
-          await updateItem(trip.id, item.id, input);
-          await saveCost(item.id, cost);
-          setEditingId(null);
-        }}
-      />
-    ) : (
-      <ItemRow
-        key={item.id}
-        item={item}
-        defaultOpen={opts.open}
-        badge={opts.badge}
-        attachments={filesFor(item.id)}
-        cost={costFor(item.id)}
-        comments={commentsOn(item.id)}
-        onComment={onTrip ? () => commentOn(item.id) : undefined}
-        onEdit={editable ? () => setEditingId(item.id) : undefined}
-        onDelete={editable ? () => run(() => deleteItem(trip.id, item.id)) : undefined}
-        onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
+  // A planner's controls for one opened plan. `done` runs first, e.g. to close the pop-up it's in.
+  const actionsFor = (item: ItineraryItem, done?: () => void) => {
+    if (!editable) return undefined;
+    const then = (f: () => void) => () => {
+      done?.();
+      f();
+    };
+    const dayIndex = item.day ? days.indexOf(item.day) : -1;
+    const dayList = item.day ? items.filter((i) => i.day === item.day).sort(byTime) : [];
+    const pos = dayList.findIndex((i) => i.id === item.id);
+    const byDay = (dir: -1 | 1) => {
+      const input = moveToDay(item, dir, days);
+      if (input) applyMove([{ item, input }], 'Moved to', input.day ?? undefined);
+    };
+    return (
+      <PlanActions
+        title={item.title}
+        onEdit={then(() => setEditingId(item.id))}
+        onDayBefore={dayIndex > 0 ? then(() => byDay(-1)) : undefined}
+        onDayAfter={dayIndex >= 0 && dayIndex < days.length - 1 ? then(() => byDay(1)) : undefined}
+        onEarlier={pos > 0 ? then(() => applyMove(moveWithinDay(item, -1, dayList), 'Moved earlier on')) : undefined}
+        onLater={pos >= 0 && pos < dayList.length - 1 ? then(() => applyMove(moveWithinDay(item, 1, dayList), 'Moved later on')) : undefined}
+        onToIdeas={item.day ? then(() => applyMove([{ item, input: toIdea(item) }], 'Moved to Ideas')) : undefined}
+        onDelete={then(() => run(() => deleteItem(trip.id, item.id)))}
       />
     );
+  };
 
-  // One group of items (a day, or the ideas) in the chosen layout. Editing always uses the full form.
+  const renderItem = (item: ItineraryItem, opts: { open?: boolean; badge?: string } = {}) => (
+    <ItemRow
+      key={item.id}
+      item={item}
+      defaultOpen={opts.open}
+      badge={opts.badge}
+      attachments={filesFor(item.id)}
+      cost={costFor(item.id)}
+      comments={commentsOn(item.id)}
+      onComment={onTrip ? () => commentOn(item.id) : undefined}
+      actions={actionsFor(item)}
+      onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
+    />
+  );
+
+  // One group of items (a day, or the ideas) in the chosen layout.
   const renderGroup = (group: ItineraryItem[]) => {
-    const editingHere = group.find((i) => i.id === editingId);
-    if (editing) {
-      return (
-        <View>
-          {group.map((i) => {
-            if (i.id === editingId) return <View key={i.id} style={{ marginVertical: Spacing.two }}>{renderItem(i)}</View>;
-            const dayIndex = i.day ? days.indexOf(i.day) : -1;
-            return (
-              <EditableRow
-                key={i.id}
-                item={i}
-                canUp={dayIndex > 0}
-                canDown={dayIndex >= 0 && dayIndex < days.length - 1}
-                upLabel={`Move ${i.title} to the day before`}
-                downLabel={`Move ${i.title} to the next day`}
-                onMove={i.day ? (dir) => move(i, dir) : undefined}
-                onEdit={() => setEditingId(i.id)}
-                onDelete={() => setPendingDeletes((d) => [...d, i.id])}
-                onOpen={() => setSheetId(i.id)}
-              />
-            );
-          })}
-        </View>
-      );
-    }
-    if (view === 'photos') {
-      return (
-        <>
-          <PhotoDay items={group.filter((i) => i.id !== editingId)} onOpen={(i) => setOpenId(i.id)} onSchedule={schedule} />
-          {editingHere ? renderItem(editingHere) : null}
-        </>
-      );
-    }
+    if (view === 'photos') return <PhotoDay items={group} onOpen={(i) => setOpenId(i.id)} onSchedule={schedule} />;
     if (view === 'list') {
       return (
         <View>
           {group.map((i) =>
-            i.id === openId || i.id === editingId ? (
+            i.id === openId ? (
               <View key={i.id} style={{ marginVertical: Spacing.two }}>
                 {renderItem(i, { open: true })}
               </View>
@@ -452,73 +438,26 @@ export default function TripScreen() {
     </TripOverview>
   );
 
-  const openAdd = (day: string | null, time?: string) => {
-    setAddDefaults({ day, time });
+  const openAdd = (day: string | null, time?: string, idea = false) => {
+    setAddDefaults({ day, time, idea });
     setAdding(true);
   };
-  const move = (item: ItineraryItem, dir: -1 | 1) => {
-    const input = moveToDay(item, dir, days);
-    if (input) run(() => updateItem(trip.id, item.id, input));
-  };
-  const startEditing = () => {
-    setSnapshot({ items, costs: money.costs });
-    setPendingDeletes([]);
-    setEditingId(null);
-    setEditMode(true);
-  };
-  const stopEditing = () => {
-    setEditMode(false);
-    setEditingId(null);
-    setSnapshot(null);
-    setPendingDeletes([]);
-  };
-  // Done: the deletes go through (everything else was saved as it happened).
-  const finishEditing = () => {
-    const doomed = pendingDeletes;
-    stopEditing();
-    if (doomed.length) run(async () => { for (const itemId of doomed) await deleteItem(trip.id, itemId); });
-  };
-  // Cancel: plans added while editing go, moved or edited ones go back, prices too, and nothing is deleted.
-  const cancelEditing = () => {
-    const before = snapshot;
-    stopEditing();
-    if (!before) return;
-    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-    run(async () => {
-      for (const now of items) {
-        const was = before.items.find((b) => b.id === now.id);
-        if (!was) await deleteItem(trip.id, now.id);
-        else if (!same(itemInput(was), itemInput(now))) await updateItem(trip.id, now.id, itemInput(was));
-      }
-      if (!isPlanner) return;
-      for (const was of before.items) {
-        const a = before.costs.find((c) => c.itemId === was.id);
-        const b = money.costs.find((c) => c.itemId === was.id);
-        if (same(a ?? null, b ?? null)) continue;
-        await setItemCost(trip.id, was.id, a ? { amount: a.amount, currency: a.currency, perPerson: a.perPerson } : null);
-      }
-    });
-  };
-  const editToggle = !editable ? null : editMode ? (
-    <View style={styles.editButtons}>
-      <Pressable onPress={cancelEditing} hitSlop={6} accessibilityRole="button" style={[styles.editToggle, { borderColor: theme.backgroundSelected }]}>
-        <ThemedText type="small" style={{ fontWeight: '600', color: theme.textSecondary }}>
-          Cancel
-        </ThemedText>
-      </Pressable>
-      <Pressable onPress={finishEditing} hitSlop={6} accessibilityRole="button" style={[styles.editToggle, { backgroundColor: Accent, borderColor: Accent }]}>
-        <ThemedText type="small" style={{ fontWeight: '700', color: '#ffffff' }}>
-          ✓ Done
-        </ThemedText>
-      </Pressable>
-    </View>
-  ) : (
-    <Pressable onPress={startEditing} hitSlop={6} accessibilityRole="button" style={[styles.editToggle, { borderColor: theme.backgroundSelected }]}>
+  // The one "+ Add": on the Ideas tab it starts as an idea; on the itinerary, on today during the trip.
+  const today = new Date().toISOString().slice(0, 10);
+  const addButton = editable ? (
+    <Pressable
+      onPress={() => (tab === 'ideas' ? openAdd(null, undefined, true) : openAdd(days.includes(today) ? today : null))}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={tab === 'ideas' ? 'Add an idea' : 'Add a plan'}
+      style={({ pressed }) => [styles.addButton, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+      <LineIcon name="plus" color={theme.text} size={15} />
       <ThemedText type="small" style={{ fontWeight: '700', color: theme.text }}>
-        ✎ Edit trip
+        Add
       </ThemedText>
     </Pressable>
-  );
+  ) : null;
+  const editingItem = items.find((i) => i.id === editingId);
 
   const tabs: { value: Tab; label: string }[] = [
     { value: 'itinerary', label: 'Itinerary' },
@@ -534,12 +473,14 @@ export default function TripScreen() {
       : []),
   ];
 
-  // The note after moving an idea or copying a sample day, with Undo.
-  const toast = copied
+  // The note after moving a plan or copying a sample day, with Undo.
+  const toast: { what: string; day?: string; undo: () => void } | null = copied
     ? { what: copied.what ?? `Copied ${copied.ids.length} ${copied.ids.length === 1 ? 'stop' : 'stops'} to`, day: copied.day, undo: undoCopy }
     : moved
-      ? { what: 'Moved to', day: moved.day, undo: undoMove }
+      ? { what: moved.what, day: moved.day ?? moved.before[0]?.day ?? undefined, undo: undoMove }
       : null;
+  // "See it" takes you to where the plan went, when that's the other tab.
+  const toastTab: Tab = moved && !moved.day && moved.what === 'Moved to Ideas' ? 'ideas' : 'itinerary';
 
   return (
     <Screen
@@ -548,15 +489,15 @@ export default function TripScreen() {
           <View style={styles.toastWrap} pointerEvents="box-none">
             <View style={[styles.toast, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
               <ThemedText type="small" style={{ color: theme.background, flexShrink: 1 }} numberOfLines={2}>
-                {toast.what} {days.includes(toast.day) ? `Day ${days.indexOf(toast.day) + 1} · ` : ''}
-                {formatDay(toast.day)}
+                {toast.what}
+                {toast.day && toastTab === 'itinerary' ? ` ${days.includes(toast.day) ? `Day ${days.indexOf(toast.day) + 1} · ` : ''}${formatDay(toast.day)}` : ''}
               </ThemedText>
-              {tab !== 'itinerary' ? (
+              {tab !== toastTab ? (
                 <Pressable
                   onPress={() => {
                     setMoved(null);
                     setCopied(null);
-                    setTab('itinerary');
+                    setTab(toastTab);
                   }}
                   hitSlop={8}
                   accessibilityRole="button">
@@ -646,11 +587,7 @@ export default function TripScreen() {
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
         {(tab === 'itinerary' || tab === 'ideas') && (
           <View style={styles.toolbar}>
-            {editing ? (
-              <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
-                ↑ ↓ move a plan a day. Days stay in time order: ✎ to change a time.
-              </ThemedText>
-            ) : null}
+            {addButton}
             <View style={styles.toolbarRight}>
               {isGroup && hasSplitPlans && onTrip ? (
                 <Pressable onPress={() => setMineOnly(!mineOnly)} hitSlop={8} accessibilityRole="switch" accessibilityState={{ checked: mineOnly }}>
@@ -659,17 +596,14 @@ export default function TripScreen() {
                   </ThemedText>
                 </Pressable>
               ) : null}
-              {editToggle}
-              {!editing ? <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} /> : null}
-              {!editing && ((tab === 'itinerary' && !ownLayout) || tab === 'ideas') ? (
-                <TypeFilter items={tab === 'ideas' ? items.filter((i) => !i.day) : items.filter((i) => i.day)} value={filter} onChange={setFilter} />
-              ) : null}
+              <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} />
+              {tab === 'itinerary' && !ownLayout ? <TypeFilter items={items.filter((i) => i.day)} value={filter} onChange={setFilter} /> : null}
             </View>
           </View>
         )}
       </View>
 
-      {(tab === 'itinerary' || tab === 'ideas') && editable && user && !editing ? (
+      {(tab === 'itinerary' || tab === 'ideas') && editable && user ? (
         <EmailImports
           imports={emailImports.imports}
           user={user}
@@ -697,22 +631,7 @@ export default function TripScreen() {
                   }
                 : undefined
             }
-            onEdit={
-              editable
-                ? () => {
-                    closeSheet();
-                    setEditingId(openItem.id);
-                  }
-                : undefined
-            }
-            onDelete={
-              editable
-                ? () => {
-                    closeSheet();
-                    run(() => deleteItem(trip.id, openItem.id));
-                  }
-                : undefined
-            }
+            actions={actionsFor(openItem, closeSheet)}
             onSchedule={
               schedule && !openItem.day
                 ? () => {
@@ -764,7 +683,6 @@ export default function TripScreen() {
               {editable ? 'Nothing scheduled yet. Add your first flight, stay or activity.' : 'Nothing scheduled yet.'}
             </ThemedText>
           )}
-          {editable && days.length === 0 ? <AddHere label="+ Add a plan" onPress={() => openAdd(null)} /> : null}
           {days.map((day, index) => {
             const dayItems = shown.filter((i) => i.day === day).sort(byTime);
             // Items that span days show up on every day they cover: stays each night and at check-out,
@@ -783,7 +701,27 @@ export default function TripScreen() {
                   night={nights[0]}
                   count={dayItems.length}
                   onOpenNight={nights[0] ? () => setSheetId(nights[0].item.id) : undefined}
-                  action={editing ? <AddHere onPress={() => openAdd(day, nextFreeTime(dayItems))} /> : undefined}
+                  action={
+                    editable ? (
+                      <View style={styles.dayActions}>
+                        {dayItems.length ? (
+                          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                            {dayItems.length === 1 ? '1 plan' : `${dayItems.length} plans`}
+                          </ThemedText>
+                        ) : null}
+                        <Pressable
+                          onPress={() => openAdd(day, nextFreeTime(dayItems))}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Add a plan on day ${index + 1}`}
+                          // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+                          title={`Add to day ${index + 1}`}
+                          style={({ pressed }) => [styles.dayAdd, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+                          <LineIcon name="plus" color={theme.textSecondary} size={14} />
+                        </Pressable>
+                      </View>
+                    ) : undefined
+                  }
                 />
                 {markerRows(checkouts)}
                 {dayItems.length > 0 ? renderGroup(dayItems) : null}
@@ -806,7 +744,7 @@ export default function TripScreen() {
               <TripResources
                 resources={resources}
                 people={people}
-                editable={editable && !editing}
+                editable={editable}
                 copying={copyLoading}
                 onCopyDay={startCopyDay}
                 onAddFlights={addFareFlights}
@@ -815,17 +753,20 @@ export default function TripScreen() {
               />
             </View>
           ) : null}
-          {editing ? (
-            <View style={{ alignSelf: 'flex-start' }}>
-              <AddHere label="+ Add an idea" onPress={() => openAdd(null)} />
-            </View>
-          ) : null}
-          {ideas.length === 0 ? (
+          {allIdeas.length === 0 ? (
             <ThemedText themeColor="textSecondary">
-              No ideas yet. Anything you add without a date lands here until you schedule it.
+              {editable ? 'No ideas yet. Tap Add and pick Ideas to save something without a date.' : 'No ideas yet.'}
             </ThemedText>
           ) : (
-            renderGroup(ideas)
+            <>
+              <IdeaTools ideas={allIdeas} people={people} value={ideaFilters} onChange={setIdeaFilters} shown={ideasShown} />
+              {ideaGroups.map((g) => (
+                <View key={g.title ?? 'all'} style={{ gap: Spacing.two }}>
+                  {g.title ? <IdeaGroupTitle title={g.title} n={g.items.length} /> : null}
+                  {g.items.length ? renderGroup(g.items) : null}
+                </View>
+              ))}
+            </>
           )}
         </View>
       )}
@@ -915,12 +856,13 @@ export default function TripScreen() {
           <View style={styles.sheet}>
             <ItemForm
               sheet
-              key={`${addDefaults.day}-${addDefaults.time}`}
+              key={`${addDefaults.day}-${addDefaults.time}-${addDefaults.idea}`}
               defaultDay={addDefaults.day}
               defaultTime={addDefaults.time}
               defaultCurrency={newPriceCurrency}
               group={people}
               tripId={isPlanner ? trip.id : undefined}
+              placement={{ days, idea: addDefaults.idea }}
               onCancel={() => setAdding(false)}
               onSave={async (input, cost) => {
                 const newId = await addItem(trip.id, input);
@@ -930,6 +872,30 @@ export default function TripScreen() {
                 return newId;
               }}
             />
+          </View>
+        </View>
+      </Modal>
+      <Modal visible={!!editingItem} transparent animationType="fade" onRequestClose={() => setEditingId(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setEditingId(null)} />
+        <View style={styles.sheetWrap} pointerEvents="box-none">
+          <View style={styles.sheet}>
+            {editingItem ? (
+              <ItemForm
+                sheet
+                key={editingItem.id}
+                initial={editingItem}
+                cost={costFor(editingItem.id)}
+                defaultCurrency={newPriceCurrency}
+                group={people}
+                attachments={filesFor(editingItem.id)}
+                onCancel={() => setEditingId(null)}
+                onSave={async (input, cost) => {
+                  await updateItem(trip.id, editingItem.id, input);
+                  await saveCost(editingItem.id, cost);
+                  setEditingId(null);
+                }}
+              />
+            ) : null}
           </View>
         </View>
       </Modal>
@@ -985,8 +951,9 @@ const styles = StyleSheet.create({
   tab: { paddingVertical: Spacing.two, borderBottomWidth: 3, borderColor: 'transparent', marginBottom: -1 },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, zIndex: 10 },
   toolbarRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginLeft: 'auto', zIndex: 10 },
-  editButtons: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  editToggle: { borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
+  addButton: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two + 4, paddingVertical: 6 },
+  dayActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  dayAdd: { width: 28, height: 28, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   toastWrap: { position: 'absolute', left: 0, right: 0, bottom: Spacing.four, alignItems: 'center', paddingHorizontal: Spacing.three },
   toast: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four, borderRadius: 14, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three, maxWidth: 520, boxShadow: '0 8px 24px rgba(0,0,0,0.2)' },
