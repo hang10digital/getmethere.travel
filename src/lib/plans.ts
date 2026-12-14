@@ -13,7 +13,7 @@ export type Plan = {
  * Every plan. /pricing shows the traveller plans (TRAVELLER_PLANS); the Professional plan ('planner') has its
  * own sales page at /pro. Keep the cards to what each plan really changes in the code today: the trip cap
  * (enforce_trip_limit), AI credits (Admin → AI, added on the page; the AI planner and assistant work on every
- * plan while there are credits), email import and Wallet balances from statement emails (Explorer and up: EMAIL_IMPORT_PLANS, STATEMENT_PLANS / api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools
+ * plan while there are credits), email import, reading uploaded files (api/file-read.ts) and Wallet balances from statement emails (Explorer and up: EMAIL_IMPORT_PLANS, STATEMENT_PLANS / api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools
  * (POINTS_PLANS), travel documents (DOCS_PLANS, travel-documents.sql), file space (STORAGE_MB), priority support (PRIORITY_SUPPORT_PLANS, Admin → Support) and the
  * pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
  */
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 150,
     audience: 'For travel hackers',
-    features: ['Everything in Traveller', 'Up to 150 trips', 'Email bookings into trips', 'Wallet balances from statements', 'Points calculators and award deals', '1 GB of files per trip', 'Soon: offline trips'],
+    features: ['Everything in Traveller', 'Up to 150 trips', 'Email bookings into trips', 'AI reads uploaded tickets', 'Wallet balances from statements', 'Points calculators and award deals', '1 GB of files per trip', 'Soon: offline trips'],
   },
   {
     id: 'jetsetter',
@@ -124,6 +124,7 @@ export const COMPARE: CompareSection[] = [
       { label: 'AI trip planner', hint: 'Draft a whole trip, then change it by chat.', values: all() },
       { label: 'Trip assistant', hint: 'Ask about your trip; it suggests and fixes plans.', values: all() },
       { label: 'Forward booking emails into your trips', hint: 'We read flights, stays and tickets and file them for you to add. Uses a few AI credits per email.', values: pts() },
+      { label: 'Turn uploaded tickets into plans', hint: 'AI reads e-tickets and confirmations (PDFs or photos) in a trip’s Files and finds the plans. A few AI credits per file.', values: pts() },
       { label: 'Wallet balances from forwarded statements', hint: 'Set up a mail filter once and your points, miles and status update themselves. A few AI credits per statement.', values: pts() },
     ],
   },

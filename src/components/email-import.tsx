@@ -38,6 +38,18 @@ const NOTICE: Partial<Record<EmailImport['status'], (imp: EmailImport) => string
   failed: () => 'Something went wrong reading this email. Try forwarding it again.',
   rejected: (i) => `Not added: ${i.fromEmail} isn't the account email of anyone planning this trip. Forward it from the email you sign in with.`,
 };
+/** The same notes for a file read with AI on the Files tab (api/file-read.ts). */
+const FILE_NOTICE: Partial<Record<EmailImport['status'], (imp: EmailImport) => string>> = {
+  processing: () => 'Reading this file…',
+  not_travel: (i) =>
+    i.files.some((f) => f.idDocument)
+      ? 'This looks like a passport or ID, so nothing was copied from it. Keep passport details in Travel documents instead, and think about removing the file.'
+      : 'No booking found in this file.',
+  no_credits: () => 'Not read: you’re out of AI credits.',
+  needs_plan: () => 'Reading files with AI comes with Explorer and up.',
+  failed: () => 'Something went wrong reading this file. Try again from Files.',
+};
+const noticeFor = (i: EmailImport) => (i.source === 'file' ? FILE_NOTICE : NOTICE)[i.status];
 const fileCount = (i: EmailImport) => `${i.files.length} file${i.files.length === 1 ? '' : 's'}`;
 
 /**
@@ -59,7 +71,7 @@ export function EmailImports({
   const theme = useTheme();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const shown = imports.filter((i) => (i.status === 'ready' && pendingIndexes(i).length) || NOTICE[i.status]);
+  const shown = imports.filter((i) => (i.status === 'ready' && pendingIndexes(i).length) || noticeFor(i));
   if (!shown.length) return null;
 
   const run = async (key: string, work: () => Promise<void>) => {
@@ -85,7 +97,15 @@ export function EmailImports({
           return (
             <View key={imp.id} style={[styles.notice, { borderColor: theme.backgroundSelected }]}>
               <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-                <ThemedText type="smallBold">{imp.subject || 'Forwarded email'}</ThemedText> · {NOTICE[imp.status]!(imp)}
+                <ThemedText type="smallBold">{imp.subject || (imp.source === 'file' ? 'Uploaded file' : 'Forwarded email')}</ThemedText> · {noticeFor(imp)!(imp)}
+                {imp.files.some((f) => f.idDocument) ? (
+                  <>
+                    {' '}
+                    <Link href="/documents" style={{ color: Accent, fontWeight: '600' }}>
+                      Travel documents →
+                    </Link>
+                  </>
+                ) : null}
               </ThemedText>
               {imp.status === 'processing' ? (
                 <ActivityIndicator size="small" color={Accent} />
@@ -104,10 +124,12 @@ export function EmailImports({
           <Card key={imp.id} style={{ gap: Spacing.two }}>
             <View style={styles.head}>
               <View style={{ flex: 1, gap: 2 }}>
-                <ThemedText type="smallBold">From your email: {imp.subject || 'Forwarded booking'}</ThemedText>
+                <ThemedText type="smallBold">
+                  {imp.source === 'file' ? `From your file: ${imp.subject || 'Uploaded file'}` : `From your email: ${imp.subject || 'Forwarded booking'}`}
+                </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   {imp.summary || `${pending.length} plan${pending.length === 1 ? '' : 's'} found`}
-                  {imp.files.length ? ` · ${fileCount(imp)} saved` : ''}. Check them, then add.
+                  {imp.files.length && imp.source === 'email' ? ` · ${fileCount(imp)} saved` : ''}. Check them, then add.
                 </ThemedText>
               </View>
               <Pressable onPress={() => dismiss(imp)} hitSlop={8} accessibilityRole="button">
@@ -133,7 +155,7 @@ export function EmailImports({
                   <View style={styles.actions}>
                     <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
                       {item.day ? formatDay(item.day) : 'No date found'}
-                      {(e.files ?? []).length ? ` · ${(e.files ?? []).length === 1 ? 'ticket attached' : `${e.files.length} files attached`}` : ''}
+                      {(e.files ?? []).length ? ` · ${(e.files ?? []).length === 1 ? (imp.source === 'file' ? 'file goes on this plan' : 'ticket attached') : `${e.files.length} files attached`}` : ''}
                       {already ? ' · looks like it’s already on the trip' : ''}
                     </ThemedText>
                     <Pressable

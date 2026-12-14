@@ -8,7 +8,7 @@ import { supabase } from './supabase';
 
 /**
  * Tickets and files on itinerary items (boarding passes, hotel confirmations, museum tickets), and
- * trip-wide files that belong to no item (passports, insurance, visas), shown together on the Files tab.
+ * trip-wide files that belong to no item (insurance, rail passes, itineraries), shown together on the Files tab.
  *
  * They are private to the trip's planners (owner + co-planners), even on public trips. In Supabase mode
  * they live in the private `trip-attachments` bucket under <trip id>/<item id or 'trip'>/..., row-level security
@@ -141,6 +141,11 @@ export async function pickAndAttach(tripId: string, itemId: string | null): Prom
   return attachFiles(tripId, itemId, await pickFiles());
 }
 
+/** Like pickAndAttach, but returns the files that were added (the Files tab reads them with AI when asked). */
+export async function pickAndUpload(tripId: string, itemId: string | null): Promise<Attachment[]> {
+  return uploadFiles(tripId, itemId, await pickFiles());
+}
+
 /** A ticket or file picked but not uploaded yet (the add form holds these until Save). */
 export type PickedFile = DocumentPicker.DocumentPickerAsset;
 
@@ -152,7 +157,11 @@ export async function pickFiles(): Promise<PickedFile[]> {
 
 /** Uploads picked files onto an item, or onto the trip itself when itemId is null. Returns how many were added. */
 export async function attachFiles(tripId: string, itemId: string | null, files: PickedFile[]): Promise<number> {
-  if (!files.length) return 0;
+  return (await uploadFiles(tripId, itemId, files)).length;
+}
+
+async function uploadFiles(tripId: string, itemId: string | null, files: PickedFile[]): Promise<Attachment[]> {
+  if (!files.length) return [];
   const result = { assets: files };
   const user = selectCurrentUser(getState());
   if (supabase && !user) throw new Error('Sign in first.');
@@ -185,7 +194,7 @@ export async function attachFiles(tripId: string, itemId: string | null, files: 
     added.push(toAttachment(data as Row));
   }
   setTrip(tripId, [...(byTrip.get(tripId) ?? []), ...added]);
-  return added.length;
+  return added;
 }
 
 export async function removeAttachment(a: Attachment) {

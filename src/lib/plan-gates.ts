@@ -13,6 +13,8 @@ import { ALERT_PLANS, POINTS_PLANS } from './plans';
  *   trip page (canMakeOptions). Voting and picking are free; Professional planners always can.
  * - Points tools (award deals, calculators): Explorer and up. The data behind them costs money.
  *   The Wallet (typed-in cards, status and balances), program guides and how-to articles stay free.
+ * - Reading booking emails and uploaded files with AI: Explorer and up (EMAIL_IMPORT_PLANS, enforced in api/email-in.ts
+ *   and api/file-read.ts).
  * - Wallet balances from forwarded statement emails: Explorer and up (STATEMENT_PLANS, enforced in api/email-in.ts).
  */
 export { ALERT_PLANS, canInviteOnPlan, INVITE_PLANS, POINTS_PLANS, STATEMENT_PLANS } from './plans';

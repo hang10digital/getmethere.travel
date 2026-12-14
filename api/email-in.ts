@@ -141,7 +141,7 @@ const resend = async <T>(path: string): Promise<T> => {
 };
 
 /** Supabase as the service role (only for this webhook; there's no signed-in traveller). */
-function service(): Me | null {
+export function service(): Me | null {
   const c = supabaseConfig();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!c || !key) return null;
@@ -172,7 +172,7 @@ export type EmailItem = DraftItem & {
 };
 
 const text = { type: 'string' };
-const EMAIL_ITEM = {
+export const EMAIL_ITEM = {
   ...ITEM_SCHEMA,
   required: [...ITEM_SCHEMA.required, 'confirmation', 'airline', 'flightNumber', 'fromCode', 'toCode', 'price', 'currency', 'files'],
   properties: {
@@ -275,7 +275,7 @@ A statement is not a booking: isBooking false and no items, unless the email als
  * Whether there are credits to read an email. Email reads may go EMAIL_OVERDRAFT below zero (paid back from
  * the next credits, points-statements SQL). Before that SQL has run, the old rule: enough for a small question.
  */
-async function canRead(db: Me, userId: string, model: string): Promise<boolean> {
+export async function canRead(db: Me, userId: string, model: string): Promise<boolean> {
   const net = await rpc<number>(db, 'email_import_balance', { p_user: userId });
   if (typeof net === 'number') return net > -EMAIL_OVERDRAFT;
   return ((await rpc<number>(db, 'email_import_credits', { p_user: userId })) ?? 0) >= minAskCredits(model);
