@@ -23,6 +23,8 @@ export type PlanActionHandlers = {
   onPickOption?: () => void;
   onUnpickOption?: () => void;
   onLeaveOptions?: () => void;
+  /** Put this plan up against another one (an idea, or another plan that day): they become options. */
+  onCompare?: () => void;
 };
 
 /**
@@ -93,6 +95,13 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
       label: 'Add an option',
       a11y: `Add another option instead of ${title}`,
       onPress: a.onAddOption,
+    },
+    {
+      key: 'compare',
+      icon: 'sliders',
+      label: 'Compare with…',
+      a11y: `Compare ${title} with another plan or idea`,
+      onPress: a.onCompare,
     },
     {
       key: 'leave',
