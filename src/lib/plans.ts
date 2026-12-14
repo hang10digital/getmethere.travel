@@ -10,9 +10,12 @@ export type Plan = {
 };
 
 /**
- * The plan cards on /pricing. Keep these to what each plan really changes in the code today:
- * the trip cap (enforce_trip_limit), AI credits (Admin → AI, added on the page) and email import
- * (EMAIL_IMPORT_PLANS / api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools (POINTS_PLANS), travel documents (DOCS_PLANS, travel-documents.sql) and the pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
+ * Every plan. /pricing shows the traveller plans (TRAVELLER_PLANS); the Professional plan ('planner') has its
+ * own sales page at /pro. Keep the cards to what each plan really changes in the code today: the trip cap
+ * (enforce_trip_limit), AI credits (Admin → AI, added on the page), email import (EMAIL_IMPORT_PLANS /
+ * api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools
+ * (POINTS_PLANS), travel documents (DOCS_PLANS, travel-documents.sql), file space (STORAGE_MB), priority support (PRIORITY_SUPPORT_PLANS, Admin → Support) and the
+ * pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
  */
 export const PLANS: Plan[] = [
   {
@@ -27,36 +30,58 @@ export const PLANS: Plan[] = [
     id: 'traveller',
     name: 'Traveller',
     pricePerYear: 19,
-    tripLimit: 100,
+    tripLimit: 50,
     audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 100 trips', 'Invite friends to trips', 'Split costs and settle up', 'Email bookings into trips', 'Travel documents and member numbers', '250 MB of files per trip', 'Soon: offline trips'],
+    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends to trips', 'Split costs and settle up', 'Email bookings into trips', 'Travel documents and member numbers', '250 MB of files per trip', 'Soon: offline trips'],
   },
   {
     id: 'explorer',
     name: 'Explorer',
     pricePerYear: 39,
-    tripLimit: 250,
+    tripLimit: 150,
     audience: 'For travel hackers',
-    features: ['Everything in Traveller', 'Up to 250 trips', 'Points tools and wallet', 'AI assistant in your trips', '1 GB of files per trip', 'Soon: live flight status', 'Soon: price-drop alerts'],
+    features: ['Everything in Traveller', 'Up to 150 trips', 'Points wallet and calculators', 'Flight and hotel award deals', 'AI assistant in your trips', '1 GB of files per trip'],
+  },
+  {
+    id: 'jetsetter',
+    name: 'Jetsetter',
+    pricePerYear: 99,
+    tripLimit: 500,
+    audience: 'For points and miles pros',
+    features: ['Everything in Explorer', 'Up to 500 trips', 'Priority support', '2 GB of files per trip', 'Soon: award seat alerts', 'Soon: fare drop alerts', 'Soon: live flight status'],
   },
   {
     id: 'planner',
-    name: 'Planner',
-    pricePerYear: 99,
+    name: 'Professional',
+    pricePerYear: 199,
     tripLimit: 1000,
-    audience: 'For people who plan for others',
-    features: ['Everything in Explorer', 'Up to 1,000 trips', 'Private client links', 'Your branding on trips', 'Listed in planner search', '2 GB of files per trip', 'Soon: team seats', 'Soon: shared client credits'],
+    audience: 'For people who plan trips for clients',
+    features: [
+      'Everything in Jetsetter',
+      'Up to 1,000 trips',
+      'Private client links with feedback',
+      'Your branding on links and PDFs',
+      'A profile in Find a travel planner',
+      'Trip requests from travellers',
+      '5 GB of files per trip',
+      'Soon: team seats',
+      'Soon: shared client credits',
+    ],
   },
 ];
+
+/** The plans on /pricing, for people planning their own trips. Professional lives on /pro. */
+export const TRAVELLER_PLANS: Plan[] = PLANS.filter((p) => p.id !== 'planner');
 
 /** A cell in the plan comparison: included, not included, or a short value ("250", "Soon"). */
 export type CompareValue = boolean | string;
 export type CompareRow = { label: string; hint?: string; values: Record<PlanId, CompareValue> };
 export type CompareSection = { title: string; rows: CompareRow[] };
 
-const all = (v: CompareValue = true): Record<PlanId, CompareValue> => ({ free: v, traveller: v, explorer: v, planner: v });
-const paid = (v: CompareValue = true): Record<PlanId, CompareValue> => ({ free: false, traveller: v, explorer: v, planner: v });
-const pts = (): Record<PlanId, CompareValue> => ({ free: false, traveller: false, explorer: true, planner: true });
+const all = (v: CompareValue = true): Record<PlanId, CompareValue> => ({ free: v, traveller: v, explorer: v, jetsetter: v, planner: v });
+const paid = (v: CompareValue = true): Record<PlanId, CompareValue> => ({ free: false, traveller: v, explorer: v, jetsetter: v, planner: v });
+const pts = (v: CompareValue = true): Record<PlanId, CompareValue> => ({ free: false, traveller: false, explorer: v, jetsetter: v, planner: v });
+const top = (v: CompareValue = true): Record<PlanId, CompareValue> => ({ free: false, traveller: false, explorer: false, jetsetter: v, planner: v });
 
 /**
  * The full comparison under the plan cards. The AI credits row is filled in on the page from the
@@ -66,13 +91,13 @@ export const COMPARE: CompareSection[] = [
   {
     title: 'Plan your trips',
     rows: [
-      { label: 'Trips you own', hint: 'Trips you were invited to never count.', values: { free: '10', traveller: '100', explorer: '250', planner: '1,000' } },
+      { label: 'Trips you own', hint: 'Trips you were invited to never count.', values: { free: '10', traveller: '50', explorer: '150', jetsetter: '500', planner: '1,000' } },
       { label: 'Itinerary: day by day, calendar and Today view', values: all() },
       { label: 'Flights, stays and transport with times, codes and layovers', values: all() },
       { label: 'Ideas with filters, then move them onto a day in one tap', values: all() },
       { label: 'Budget: prices on every plan, the trip total and your share', values: all() },
       { label: 'Files: tickets, boarding passes and bookings', hint: 'Private to the people planning the trip.', values: all() },
-      { label: 'File space per trip', values: { free: '50 MB', traveller: '250 MB', explorer: '1 GB', planner: '2 GB' } },
+      { label: 'File space per trip', values: { free: '50 MB', traveller: '250 MB', explorer: '1 GB', jetsetter: '2 GB', planner: '5 GB' } },
       { label: 'Print or save the trip as a PDF', values: all() },
       { label: 'Trip templates: save a trip and reuse it with new dates', values: all() },
     ],
@@ -127,36 +152,46 @@ export const COMPARE: CompareSection[] = [
     ],
   },
   {
+    title: 'Help when you need it',
+    rows: [
+      { label: 'Help & support', values: all() },
+      { label: 'Priority support', hint: 'Your questions go to the front of the line.', values: top() },
+    ],
+  },
+  {
     title: 'For travel planners',
     rows: [
-      { label: 'Private client links', hint: 'Clients see the trip and leave 👍/👎 and comments without an account.', values: { free: false, traveller: false, explorer: false, planner: true } },
-      { label: 'Your branding on client links and PDFs', values: { free: false, traveller: false, explorer: false, planner: true } },
-      { label: 'Listing in Find a travel planner', values: { free: false, traveller: false, explorer: false, planner: true } },
+      { label: 'Private client links', hint: 'Clients see the trip and leave 👍/👎 and comments without an account.', values: { ...top(false), planner: true } },
+      { label: 'Your branding on client links and PDFs', values: { ...top(false), planner: true } },
+      { label: 'Profile and listing in Find a travel planner', values: { ...top(false), planner: true } },
     ],
   },
   {
     title: 'Coming soon',
     rows: [
-      { label: 'Offline trips', values: { free: false, traveller: 'Soon', explorer: 'Soon', planner: 'Soon' } },
-      { label: 'Live flight status', values: { free: false, traveller: false, explorer: 'Soon', planner: 'Soon' } },
-      { label: 'Price-drop alerts on saved flights and hotels', values: { free: false, traveller: false, explorer: 'Soon', planner: 'Soon' } },
-      { label: 'Team seats', values: { free: false, traveller: false, explorer: false, planner: 'Soon' } },
-      { label: 'AI credits shared across clients', values: { free: false, traveller: false, explorer: false, planner: 'Soon' } },
+      { label: 'Offline trips', values: paid('Soon') },
+      { label: 'Award seat alerts', hint: 'Hear when seats on points open up on the routes you watch.', values: top('Soon') },
+      { label: 'Fare drops from your home airport', values: top('Soon') },
+      { label: 'Live flight status', values: top('Soon') },
+      { label: 'Team seats', values: { ...top(false), planner: 'Soon' } },
+      { label: 'AI credits shared across clients', values: { ...top(false), planner: 'Soon' } },
     ],
   },
 ];
 
 /** Plans that can save travel documents (travel-documents.sql checks plan <> 'free'). */
-export const DOCS_PLANS: PlanId[] = ['traveller', 'explorer', 'planner'];
+export const DOCS_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
 
 /** Plans that can invite people to trips (paid-invites.sql enforces it). Anyone can accept an invite. */
-export const INVITE_PLANS: PlanId[] = ['traveller', 'explorer', 'planner'];
+export const INVITE_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
 /** Plans with the points tools (wallet, points deals, calculators). Points guides stay free. */
-export const POINTS_PLANS: PlanId[] = ['explorer', 'planner'];
+export const POINTS_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 /** Plans with the trip assistant inside trips (api/trip-assistant.ts). Every plan keeps the AI trip drafter. */
-export const ASSISTANT_PLANS: PlanId[] = ['explorer', 'planner'];
+export const ASSISTANT_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
+/** Plans whose support tickets go first in Admin → Support (marked Priority). */
+export const PRIORITY_SUPPORT_PLANS: PlanId[] = ['jetsetter', 'planner'];
 /** File space per trip, by the trip owner's plan, in MB (trip-storage-limits.sql). */
-export const STORAGE_MB: Record<PlanId, number> = { free: 50, traveller: 250, explorer: 1024, planner: 2048 };
+export const STORAGE_MB: Record<PlanId, number> = { free: 50, traveller: 250, explorer: 1024, jetsetter: 2048, planner: 5120 };
 export const formatMb = (mb: number) => (mb >= 1024 ? `${+(mb / 1024).toFixed(1)} GB` : `${Math.max(0.1, +mb.toFixed(1))} MB`);
 export const canInviteOnPlan = (plan: PlanId | undefined | null) => !!plan && INVITE_PLANS.includes(plan);
 

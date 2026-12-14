@@ -48,7 +48,7 @@ export type AiSettings = {
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   model: 'claude-sonnet-5-5',
   assistantModel: 'claude-haiku-5-5',
-  monthly: { free: 0, traveller: 1500, explorer: 4000, planner: 10000 },
+  monthly: { free: 0, traveller: 1500, explorer: 4000, jetsetter: 8000, planner: 15000 },
   trial: 2500,
   packs: [
     { price: 5, credits: 12000 },
@@ -86,6 +86,7 @@ export function aiSettings(): AiSettings {
       free: num(monthly.free, d.monthly.free),
       traveller: num(monthly.traveller, d.monthly.traveller),
       explorer: num(monthly.explorer, d.monthly.explorer),
+      jetsetter: num(monthly.jetsetter, d.monthly.jetsetter),
       planner: num(monthly.planner, d.monthly.planner),
     },
     trial: num(raw.trial, d.trial),

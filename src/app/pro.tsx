@@ -1,17 +1,17 @@
 import { Image } from 'expo-image';
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { getCountries, type CountryCode } from 'libphonenumber-js';
 import { Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { PlannerCover, PlannerFace } from '@/components/planner-ui';
+import { ProSales } from '@/components/pro-sales';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLoad } from '@/hooks/use-load';
 import { pickAndUploadPhoto } from '@/lib/photos';
-import { planById } from '@/lib/plans';
 import { useCoverIdeas } from '@/lib/cover-ideas';
 import { formatDay } from '@/lib/dates';
 import {
@@ -25,7 +25,6 @@ import {
   type PlannerInquiry,
   type PlannerProfile,
   PRICE_LEVELS,
-  PRO_PLAN,
   savePlannerProfile,
   SPECIALTIES,
   splitPhone,
@@ -36,69 +35,20 @@ import { HScroll } from '@/components/hscroll';
 import { SelectField } from '@/components/select-field';
 import { countryByCode, flag } from '@/lib/countries';
 
-const PERKS: { icon: string; title: string; text: string }[] = [
-  { icon: '🔗', title: 'Client links', text: 'A private link to each trip for your client. No account needed, and you can switch it off any time.' },
-  { icon: '👍', title: 'Client feedback', text: 'Clients tap 👍 or 👎 and comment on each plan. You see it all in the trip’s Clients tab.' },
-  { icon: '🏷️', title: 'Your branding', text: 'Your business name, logo and contact on client links and on the printed PDF.' },
-  { icon: '🧭', title: 'Find a travel planner', text: 'A photo-led profile in our planner directory, with client reviews and trip requests.' },
-  { icon: '📋', title: 'Templates', text: 'Turn any trip into a template and reuse it for the next client with new dates.' },
-  { icon: '✨', title: 'More room', text: 'Up to 1,000 trips and the most AI planner credits of any plan.' },
-];
-
-/** Pro planner tools: what the Planner plan adds, and (on it) your business profile and directory listing. */
+/** /pro: the For travel planners sales page, or on the Professional plan your planner profile and directory listing. */
 export default function ProScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   if (!authReady) return null;
-  if (!user) return <Redirect href="/sign-in" />;
+  if (!user || !isPro(user.plan)) return <ProSales user={user} />;
   return (
     <Screen>
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="subtitle">Pro planner tools</ThemedText>
         <ThemedText themeColor="textSecondary">For travel advisors, agents and anyone who plans trips for clients.</ThemedText>
       </View>
-      {isPro(user.plan) ? <PlannerProfileForm user={user} /> : <ProIntro user={user} />}
+      <PlannerProfileForm user={user} />
     </Screen>
-  );
-}
-
-function Perks() {
-  const theme = useTheme();
-  return (
-    <View style={styles.perks}>
-      {PERKS.map((p) => (
-        <View key={p.title} style={[styles.perk, { borderColor: theme.backgroundSelected }]}>
-          <ThemedText style={{ fontSize: 22 }}>{p.icon}</ThemedText>
-          <ThemedText type="smallBold">{p.title}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {p.text}
-          </ThemedText>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function ProIntro({ user }: { user: User }) {
-  const plan = planById(PRO_PLAN);
-  return (
-    <>
-      <Perks />
-      <Card>
-        <ThemedText type="smallBold">
-          All of this comes with the {plan.name} plan, ${plan.pricePerYear} a year
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          You&apos;re on {planById(user.plan).name}. Online payments are coming soon. Until then, ask us through Help &amp; support and we&apos;ll
-          switch your account over.
-        </ThemedText>
-        <Row>
-          <Button label="Ask to upgrade" onPress={() => router.push('/support')} />
-          <Button label="Compare plans" variant="secondary" onPress={() => router.push('/pricing')} />
-          <Button label="Browse planners" variant="secondary" onPress={() => router.push('/planners')} />
-        </Row>
-      </Card>
-    </>
   );
 }
 

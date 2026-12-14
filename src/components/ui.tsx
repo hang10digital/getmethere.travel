@@ -42,6 +42,7 @@ function SiteFooter() {
   const theme = useTheme();
   const links: { label: string; href: Href }[] = [
     { label: 'Plans & pricing', href: '/pricing' },
+    { label: 'For travel planners', href: '/pro' },
     { label: 'For businesses', href: '/business' },
     { label: 'Help & support', href: '/support' },
   ];

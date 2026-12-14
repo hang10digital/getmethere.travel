@@ -83,7 +83,7 @@ export default function DocumentsScreen() {
       {access === false ? (
         <UpgradeCard
           icon="🛂"
-          plans="Traveller, Explorer and Planner plans"
+          plans="Every paid plan"
           title="Keep your travel numbers in one place"
           text="Passport expiry, Known Traveler and Redress numbers, seat and meal preferences, and your airline and hotel member numbers. Private and encrypted."
           perks={['Copy any number in one tap when you book', 'A heads-up when your passport runs short for a trip', 'Member numbers right on your wallet cards']}

@@ -29,7 +29,7 @@ import { supabaseConfig } from './_profile';
 
 export const DOMAIN = (process.env.EMAIL_IN_DOMAIN || 'in.getmethere.travel').toLowerCase();
 const RESEND = 'https://api.resend.com';
-const PAID = ['traveller', 'explorer', 'planner'];
+const PAID = ['traveller', 'explorer', 'jetsetter', 'planner'];
 const BUCKET = 'trip-attachments';
 const FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 const MAX_FILE = 10 * 1024 * 1024;

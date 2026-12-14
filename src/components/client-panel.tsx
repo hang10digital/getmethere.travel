@@ -62,7 +62,7 @@ export function ProUpsell() {
     <Card>
       <ThemedText type="smallBold">Plan trips for clients</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        With the Planner plan you can send clients a private link to their trip (no account needed), see their 👍, 👎 and comments, put your own
+        With the Professional plan you can send clients a private link to their trip (no account needed), see their 👍, 👎 and comments, put your own
         logo on links and printouts, reuse trips as templates and be listed in Find a travel planner.
       </ThemedText>
       <Row>

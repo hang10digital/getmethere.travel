@@ -10,7 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
 import { canSwitchPlanInApp, setPlan } from '@/lib/api';
-import { COMPARE, PLANS, type CompareValue, type Plan } from '@/lib/plans';
+import { COMPARE, planById, TRAVELLER_PLANS as PLANS, type CompareValue, type Plan } from '@/lib/plans';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import type { PlanId } from '@/lib/types';
 
@@ -41,7 +41,7 @@ export default function PricingScreen() {
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.heroLead}>
           Itineraries, budgets, tickets and search are free for everyone. Upgrade to invite friends, forward booking
-          emails, use points tools and get AI credits every month.
+          emails, unlock points tools and get AI credits every month.
         </ThemedText>
       </View>
 
@@ -105,7 +105,16 @@ export default function PricingScreen() {
         <View style={styles.faq}>
           <Faq q="Do trips I'm invited to count toward my limit?" a="No. Only trips you own count. Join as many friends' trips as you like." />
           <Faq q="Does everyone on a trip need a paid plan?" a="No. One paid planner can invite the whole group. Friends on Free can join, plan, vote and comment." />
-          <Faq q="Are the points guides free?" a="Yes. Program guides and how-tos are free for everyone. The wallet, points deals and calculators come with Explorer and Planner." />
+          <Faq q="Are the points guides free?" a="Yes. Program guides and how-tos are free for everyone. The wallet, points deals and calculators come with Explorer and Jetsetter." />
+          <Faq
+            q="What does Jetsetter add over Explorer?"
+            a="More room (500 trips, 2 GB of files per trip, the most AI credits), priority support, and first access to award seat alerts, fare drops from your home airport and live flight status as they launch."
+          />
+          <Faq
+            q="Can I upgrade part way through a year?"
+            a="Yes. When online payments open, upgrading charges only the difference for the rest of your year, and a downgrade starts when your year renews."
+          />
+          <Faq q="I plan trips for clients. Which plan is mine?" a={`The Professional plan, $${planById('planner').pricePerYear} a year, has client links, your branding and a planner profile. See For travel planners.`} />
           <Faq
             q="What happens to AI credits I don't use?"
             a="Plan credits roll over for one month. Your plan's credits are always used first, and credits from packs never expire."
@@ -118,6 +127,18 @@ export default function PricingScreen() {
       </View>
 
       <View style={[styles.business, { borderColor: tint('40'), backgroundColor: tint('0A') }]}>
+        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          Plan trips for clients?
+        </ThemedText>
+        <ThemedText themeColor="textSecondary" style={{ textAlign: 'center' }}>
+          The Professional plan adds client links, your branding and a planner profile, ${planById('planner').pricePerYear} a year.{' '}
+          <Link href="/pro">
+            <ThemedText style={{ color: Accent, fontWeight: '600' }}>For travel planners →</ThemedText>
+          </Link>
+        </ThemedText>
+      </View>
+
+      <View style={[styles.business, { marginTop: Spacing.three, borderColor: tint('40'), backgroundColor: tint('0A') }]}>
         <ThemedText type="smallBold" style={{ fontSize: 16 }}>
           Run a hotel, restaurant or place to visit?
         </ThemedText>
@@ -288,7 +309,9 @@ function CompareTable({ aiCell }: { aiCell: (id: PlanId) => string }) {
             </View>
           ))}
         </View>
-        {COMPARE.map((section) => (
+        {COMPARE.map((section) => ({ ...section, rows: section.rows.filter((r) => PLANS.some((p) => r.values[p.id] !== false)) }))
+          .filter((section) => section.rows.length > 0)
+          .map((section) => (
           <View key={section.title}>
             <View style={[styles.sectionRow, { backgroundColor: tint('0F') }]}>
               <ThemedText type="smallBold" style={{ letterSpacing: 0.3 }}>

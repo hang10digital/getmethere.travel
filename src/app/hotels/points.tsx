@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   hub: { borderRadius: 14, padding: Spacing.three, gap: 4, height: '100%' },
 });
 
-/** Points tools come with Explorer and Planner (src/lib/plan-gates.ts); everyone else sees what they'd get. */
+/** Points tools come with Explorer and Jetsetter (src/lib/plan-gates.ts); everyone else sees what they'd get. */
 export default function HotelPointsScreen() {
   const access = usePointsAccess();
   if (access) return <HotelPointsScreenBody />;
