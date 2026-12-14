@@ -14,7 +14,7 @@ import { loadFollows, loadItemsFor, loadMyTrips, loadProfile } from '@/lib/api';
 import { BADGE_GROUPS, badgeReport, type BadgeTrack, METAL_NAMES, socialOf } from '@/lib/badges';
 import { formatShortDistance, usePrefs } from '@/lib/prefs';
 import { canSeeProfile, profilePath } from '@/lib/profile';
-import { followGraph, friendStatus, selectCurrentUser, selectFollowEdges, selectFriendships, selectMyTrips, selectUser, useStore, type State } from '@/lib/store';
+import { followGraph, friendStatus, selectCurrentUser, selectFollowEdges, selectFriendships, selectMyTripsAll, selectUser, useStore, type State } from '@/lib/store';
 
 type Filter = 'all' | 'earned' | 'progress' | 'new';
 /** Earned: every level done. In progress: started, with a level still to go. Not started: nothing yet. */
@@ -41,7 +41,7 @@ export default function BadgesScreen() {
   const self = me?.id === id;
   const user = useStore(selectUser(id), id);
   const friendships = useStore(selectFriendships);
-  const mine = useStore(selectMyTrips);
+  const mine = useStore(selectMyTripsAll);
   const theirs = useStore((s: State) => s.trips.filter((t) => (t.ownerId === id || t.memberIds.includes(id)) && t.visibility === 'public'), id);
   const trips = self ? mine : theirs;
   const tripIds = trips.map((t) => t.id).join(',');

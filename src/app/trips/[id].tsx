@@ -616,6 +616,15 @@ export default function TripScreen() {
 
       <ErrorText message={error} />
 
+      {trip.archived ? (
+        <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Archived: tucked away from My travel and Home, still open by link.
+          </ThemedText>
+          {isOwner ? <Button label="Unarchive" variant="secondary" onPress={() => run(() => updateTrip(trip.id, { archived: false }))} /> : null}
+        </Row>
+      ) : null}
+
       <View style={{ gap: Spacing.two, zIndex: 10 }}>
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
         {(tab === 'itinerary' || tab === 'ideas') && (
@@ -879,6 +888,19 @@ export default function TripScreen() {
             </View>
           </Card>
           {user ? <EmailInboxCard trip={trip} user={user} /> : null}
+          {isOwner && (
+            <Card>
+              <ThemedText type="smallBold">{trip.archived ? 'Archived' : 'Archive trip'}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {trip.archived
+                  ? 'This trip is tucked away from My travel and Home. You can still open it, and it still counts towards your trip limit and profile.'
+                  : 'Tuck a finished or paused trip away from My travel and Home. It stays open by link for everyone on it, still counts towards your trip limit, and past trips still count on your profile. Unarchive any time.'}
+              </ThemedText>
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Button label={trip.archived ? 'Unarchive trip' : 'Archive trip'} variant="secondary" onPress={() => run(() => updateTrip(trip.id, { archived: !trip.archived }))} />
+              </View>
+            </Card>
+          )}
           {isOwner && (
             <Button
               label="Delete trip"

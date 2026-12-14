@@ -15,10 +15,10 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { tripFacts } from '@/lib/explore';
 import { useLoad } from '@/hooks/use-load';
-import { loadMyTrips, loadUnreadComments, setRsvp } from '@/lib/api';
+import { loadMyTrips, loadUnreadComments, setRsvp, updateTrip } from '@/lib/api';
 import { memberOf, ROLE_LABEL, RSVP_CHOICES, RSVP_LABEL } from '@/lib/group';
 import { canCreateTrip, planById } from '@/lib/plans';
-import { selectAuthReady, selectCurrentUser, selectMyTrips, selectOwnedTripCount, selectUnread, selectUnreadMentions, useStore } from '@/lib/store';
+import { selectAuthReady, selectCurrentUser, selectMyTripsAll, selectOwnedTripCount, selectUnread, selectUnreadMentions, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 
 type Tab = 'trips' | 'saved';
@@ -83,7 +83,9 @@ export default function MyTravelScreen() {
   const show = params.show ?? '';
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
-  const trips = useStore(selectMyTrips);
+  const allTrips = useStore(selectMyTripsAll);
+  const trips = allTrips.filter((t) => !t.archived);
+  const archived = allTrips.filter((t) => t.archived);
   const owned = useStore(selectOwnedTripCount);
   const { loading, error } = useLoad(loadMyTrips, user?.id ?? '');
   const users = useStore((s) => s.users);
@@ -152,11 +154,18 @@ export default function MyTravelScreen() {
       </View>
     );
   };
+  const archivedCard = (t: Trip) => (
+    <View key={t.id} style={{ gap: Spacing.two }}>
+      <TripCard trip={t} noteNode={noteRow(t)} facts={tripFacts(t, allItems.filter((i) => i.tripId === t.id))} />
+      {t.ownerId === user.id ? <Chip label="Unarchive" onPress={() => updateTrip(t.id, { archived: false }).catch((e: Error) => setRsvpError(e.message))} /> : null}
+    </View>
+  );
   const mine: TravelGroup[] = [
     { value: 'invites', label: 'Invites', title: "You're invited", entries: invites.map((t) => tripEntry(t, inviteCard(t))) },
     { value: 'upcoming', label: 'Upcoming', title: 'Upcoming', entries: upcoming.map((t) => tripEntry(t)) },
     { value: 'drafts', label: 'No dates yet', title: 'No dates yet', hint: "Trips you're still dreaming up. Add a flight or a stay and they move up to Upcoming.", entries: drafts.map((t) => tripEntry(t)) },
     { value: 'past', label: 'Past', title: 'Past trips', entries: past.map((t) => tripEntry(t)) },
+    { value: 'archived', label: 'Archived', title: 'Archived', hint: 'Put away from your shelves. They still count towards your trip limit, profile numbers and badges.', entries: archived.map((t) => tripEntry(t, archivedCard(t))) },
   ].filter((g) => g.entries.length > 0);
 
   const groups = tab === 'trips' ? mine : saved;
