@@ -6,12 +6,13 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import { CABIN_LABELS, type Cabin } from '@/lib/flight-search';
 
+import { DropButton, Menu } from './explore-ui';
 import { PlaceField } from './place-field';
 import { ThemedText } from './themed-text';
 
 /**
- * The search box on Flights → Search. Trip type, travellers and cabin sit above as small quiet menus;
- * below, one row holds From ⇄ To, the dates and Search, and stacks on phones (From over To, swap at the
+ * The search box on Flights → Search. Trip type, travellers and cabin are TripOptions, shown on the
+ * results' filter row. Here one row holds From ⇄ To, the dates and Search, and stacks on phones (From over To, swap at the
  * right, dates and button full width). Dates use our own calendar: tap Leave, pick a day, then the
  * return, with the days between shaded.
  */
@@ -43,25 +44,6 @@ export function FlightSearchForm({
 
   return (
     <View style={{ gap: Spacing.two + 2, zIndex: 20 }}>
-      <View style={[styles.options, { zIndex: 30 }]}>
-        <QuietMenu
-          label={v.roundTrip ? 'Round trip' : 'One way'}
-          options={[
-            { value: 'round', label: 'Round trip' },
-            { value: 'one', label: 'One way' },
-          ]}
-          value={v.roundTrip ? 'round' : 'one'}
-          onPick={(x) => onChange({ roundTrip: x === 'round' })}
-        />
-        <TravellersMenu adults={v.adults} onChange={(adults) => onChange({ adults })} />
-        <QuietMenu
-          label={CABIN_LABELS[v.cabin]}
-          options={(Object.keys(CABIN_LABELS) as Cabin[]).map((c) => ({ value: c, label: CABIN_LABELS[c] }))}
-          value={v.cabin}
-          onPick={(cabin) => onChange({ cabin: cabin as Cabin })}
-        />
-      </View>
-
       <View style={[styles.bar, phone && styles.barPhone]}>
         {/* From and To with the swap button between them (on phones, at the right between the two). */}
         <View style={[styles.places, phone && styles.placesPhone, { zIndex: 25 }]}>
@@ -106,79 +88,85 @@ export function FlightSearchForm({
   );
 }
 
-/** A small text menu: "Round trip ▾". */
-function QuietMenu({ label, options, value, onPick }: { label: string; options: { value: string; label: string }[]; value: string; onPick: (v: string) => void }) {
+/**
+ * Trip type, travellers and cabin as filter-style pills. They sit at the start of the results' filter
+ * row (Round trip ▾  1 adult ▾  Economy ▾ | Stops ▾  Airline ▾ …), so the whole search reads as one line.
+ */
+export function TripOptions({ value, onChange }: { value: Pick<SearchFormValue, 'roundTrip' | 'adults' | 'cabin'>; onChange: (patch: Partial<SearchFormValue>) => void }) {
+  return (
+    <>
+      <PickMenu
+        label="Trip type"
+        text={value.roundTrip ? 'Round trip' : 'One way'}
+        options={[
+          { value: 'round', label: 'Round trip' },
+          { value: 'one', label: 'One way' },
+        ]}
+        value={value.roundTrip ? 'round' : 'one'}
+        onPick={(x) => onChange({ roundTrip: x === 'round' })}
+      />
+      <TravellersMenu adults={value.adults} onChange={(adults) => onChange({ adults })} />
+      <PickMenu
+        label="Cabin"
+        text={CABIN_LABELS[value.cabin]}
+        options={(Object.keys(CABIN_LABELS) as Cabin[]).map((c) => ({ value: c, label: CABIN_LABELS[c] }))}
+        value={value.cabin}
+        onPick={(cabin) => onChange({ cabin: cabin as Cabin })}
+      />
+    </>
+  );
+}
+
+/** One pick from a short list, shown as just the pick: "Economy ▾". */
+function PickMenu({ label, text, options, value, onPick }: { label: string; text: string; options: { value: string; label: string }[]; value: string; onPick: (v: string) => void }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   return (
     <View style={{ zIndex: open ? 50 : 1 }}>
-      <MenuButton text={label} open={open} onPress={() => setOpen(!open)} />
-      {open ? (
-        <>
-          <Pressable onPress={() => setOpen(false)} style={styles.backdrop} accessibilityLabel="Close menu" />
-          <View style={[styles.menu, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-            {options.map((o) => (
-              <Pressable
-                key={o.value}
-                onPress={() => {
-                  onPick(o.value);
-                  setOpen(false);
-                }}
-                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.menuRow, (pressed || hovered) && { backgroundColor: theme.backgroundElement }]}>
-                <ThemedText type="small" style={o.value === value ? { color: Accent, fontWeight: '600' } : undefined}>
-                  {o.label}
-                </ThemedText>
-              </Pressable>
-            ))}
-          </View>
-        </>
-      ) : null}
+      <DropButton text={text} active={false} open={open} onPress={() => setOpen(!open)} label={`${label}: ${text}`} />
+      <Menu open={open} onClose={() => setOpen(false)}>
+        {options.map((o) => (
+          <Pressable
+            key={o.value}
+            onPress={() => {
+              onPick(o.value);
+              setOpen(false);
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: o.value === value }}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.menuRow, (pressed || hovered) && { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText type="small" style={o.value === value ? { color: Accent, fontWeight: '600' } : undefined}>
+              {o.label}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </Menu>
     </View>
-  );
-}
-
-function MenuButton({ text, open, onPress }: { text: string; open: boolean; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      hitSlop={4}
-      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.menuButton, (hovered || open) && { backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="small">{text}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 9 }}>
-        {open ? '▲' : '▼'}
-      </ThemedText>
-    </Pressable>
   );
 }
 
 /** "1 adult ▾", opening a − 2 + stepper. Up to 9, like the airlines. */
 function TravellersMenu({ adults, onChange }: { adults: number; onChange: (n: number) => void }) {
-  const theme = useTheme();
   const [open, setOpen] = useState(false);
+  const text = `${adults} ${adults === 1 ? 'adult' : 'adults'}`;
   return (
     <View style={{ zIndex: open ? 50 : 1 }}>
-      <MenuButton text={`${adults} ${adults === 1 ? 'adult' : 'adults'}`} open={open} onPress={() => setOpen(!open)} />
-      {open ? (
-        <>
-          <Pressable onPress={() => setOpen(false)} style={styles.backdrop} accessibilityLabel="Close menu" />
-          <View style={[styles.menu, styles.stepperMenu, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-            <View style={{ flex: 1 }}>
-              <ThemedText type="small">Adults</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-                Prices are for everyone
-              </ThemedText>
-            </View>
-            <StepButton label="−" disabled={adults <= 1} onPress={() => onChange(adults - 1)} />
-            <ThemedText type="smallBold" style={{ width: 18, textAlign: 'center' }}>
-              {adults}
+      <DropButton text={text} active={false} open={open} onPress={() => setOpen(!open)} label={`Travellers: ${text}`} />
+      <Menu open={open} onClose={() => setOpen(false)}>
+        <View style={styles.stepperRow}>
+          <View style={{ flex: 1 }}>
+            <ThemedText type="small">Adults</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+              Prices are for everyone
             </ThemedText>
-            <StepButton label="+" disabled={adults >= 9} onPress={() => onChange(adults + 1)} />
           </View>
-        </>
-      ) : null}
+          <StepButton label="−" disabled={adults <= 1} onPress={() => onChange(adults - 1)} />
+          <ThemedText type="smallBold" style={{ width: 18, textAlign: 'center' }}>
+            {adults}
+          </ThemedText>
+          <StepButton label="+" disabled={adults >= 9} onPress={() => onChange(adults + 1)} />
+        </View>
+      </Menu>
     </View>
   );
 }
@@ -360,15 +348,12 @@ function Month({ month, depart, ret, onPick, onPrev, onNext }: { month: string; 
 }
 
 const styles = StyleSheet.create({
-  options: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.one, marginLeft: -Spacing.two },
-  menuButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: Spacing.two, paddingVertical: 6, borderRadius: 8 },
   backdrop: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40, cursor: 'default' } as object,
-  menu: { position: 'absolute', top: '100%', left: 0, marginTop: 4, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 60, minWidth: 190, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' } as object,
   menuRow: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
-  stepperMenu: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, minWidth: 260 },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   step: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: Spacing.two },
-  barPhone: { flexDirection: 'column' },
+  barPhone: { flexDirection: 'column', flexWrap: 'nowrap' },
   places: { flexDirection: 'row', alignItems: 'center', flexGrow: 2, flexBasis: 440, minWidth: 0 },
   placesPhone: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two, flexBasis: 'auto' },
   place: { flex: 1, minWidth: 0 },

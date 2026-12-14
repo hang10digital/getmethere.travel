@@ -77,7 +77,7 @@ export function Pill({ label, selected, onPress }: { label: string; selected: bo
 }
 
 /** A floating menu under a button; a tap anywhere else closes it. */
-function Menu({ open, onClose, children, align = 'left' }: { open: boolean; onClose: () => void; children: React.ReactNode; align?: 'left' | 'right' }) {
+export function Menu({ open, onClose, children, align = 'left' }: { open: boolean; onClose: () => void; children: React.ReactNode; align?: 'left' | 'right' }) {
   const theme = useTheme();
   if (!open) return null;
   return (
@@ -91,7 +91,7 @@ function Menu({ open, onClose, children, align = 'left' }: { open: boolean; onCl
 }
 
 /** The dropdown button: "Month ▾", or "Month: March" / "Month · 3" once something is picked. */
-function DropButton({ text, active, open, onPress, label }: { text: string; active: boolean; open: boolean; onPress: () => void; label: string }) {
+export function DropButton({ text, active, open, onPress, label }: { text: string; active: boolean; open: boolean; onPress: () => void; label: string }) {
   const theme = useTheme();
   return (
     <Pressable
