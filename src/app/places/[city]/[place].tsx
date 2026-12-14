@@ -417,21 +417,23 @@ export default function PlaceScreen() {
       </View>
 
       {daysHere.length > 0 && city ? (
-        <View style={{ gap: Spacing.three }}>
-          <View style={{ gap: 4 }}>
-            <ThemedText type="subtitle" style={styles.sectionTitle}>
-              Days that include {name}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Real days from travellers&apos; itineraries, hour by hour, with what they did before and after.
-            </ThemedText>
-          </View>
-          <SideRow noun="days" minCard={320}>
-            {daysHere.slice(0, 12).map((d) => (
-              <DayTimeline key={d.id} day={d} cityName={city.name} highlight={atPlace} />
-            ))}
-          </SideRow>
-        </View>
+        <SideRow
+          noun="days"
+          minCard={320}
+          head={
+            <View style={{ gap: 4, flexShrink: 1 }}>
+              <ThemedText type="subtitle" style={styles.sectionTitle}>
+                Days that include {name}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Real days from travellers&apos; itineraries, hour by hour, with what they did before and after.
+              </ThemedText>
+            </View>
+          }>
+          {daysHere.slice(0, 12).map((d) => (
+            <DayTimeline key={d.id} day={d} cityName={city.name} highlight={atPlace} />
+          ))}
+        </SideRow>
       ) : null}
 
       {place && place.trips.length > 0 ? <TripsRow trips={place.trips} title={category === 'stay' ? 'Trips that stayed here' : 'Trips that include it'} /> : null}
