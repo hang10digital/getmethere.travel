@@ -12,7 +12,7 @@ import type { ItineraryItem, User } from '@/lib/types';
 import { DateField } from './date-field';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
-import { Chip } from './ui';
+import { Avatar } from './avatar';
 
 /** A new price for a plan, or null to take it off. */
 export type PriceDraft = { amount: number; currency: string; perPerson: boolean } | null;
@@ -371,34 +371,45 @@ export function PriceEditor({
   );
 }
 
+/** "Everyone", or "Just Ana R., Sam C." for a plan only some of the trip is doing. */
+export function whoLabel(item: ItineraryItem, people: User[]): string {
+  const who = (item.details.who ?? []).map((id) => people.find((p) => p.id === id)).filter((u): u is User => !!u);
+  return who.length ? `Just ${who.map(shortName).join(', ')}` : 'Everyone';
+}
+
 /**
- * "Who's doing this": Everyone, or tap people to pick just some of them. Each tap saves, so adding a
- * person to a plan is one tap.
+ * "Who's going" opened: Everyone, then each person as a small tick line in the same text size as the
+ * rest of the plan. Each tap saves, so adding a person is one tap.
  */
-export function WhoPicker({ item, people, save }: { item: ItineraryItem; people: User[]; save: InlineEdit['save'] }) {
+export function WhoEditor({ item, people, save, close }: { item: ItineraryItem; people: User[]; save: InlineEdit['save']; close: () => void }) {
+  const theme = useTheme();
   const who = item.details.who ?? [];
   const set = (next: string[], what: string) =>
     // Everyone picked is the same as Everyone.
     save(withChanges(item, {}, { who: next.length && next.length < people.length ? next : undefined }), what);
+  const line = (key: string, label: string, on: boolean, onPress: () => void, user?: User) => (
+    <Pressable key={key} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} hitSlop={4} style={styles.tick}>
+      <View style={[styles.box, { borderColor: on ? theme.text : theme.textSecondary, backgroundColor: on ? theme.text : 'transparent' }]}>
+        {on ? <LineIcon name="check" color={theme.background} size={11} /> : null}
+      </View>
+      {user ? <Avatar user={user} size={16} /> : null}
+      <ThemedText type="small">{label}</ThemedText>
+    </Pressable>
+  );
   return (
-    <View style={styles.who}>
-      <ThemedText type="small" themeColor="textSecondary" style={[styles.label, { paddingTop: 6 }]}>
-        Who&apos;s going
-      </ThemedText>
-      <View style={styles.chips}>
-        <Chip label="Everyone" selected={!who.length} onPress={who.length ? () => set([], 'Everyone’s doing this') : undefined} />
+    <View style={{ gap: Spacing.two }}>
+      <View style={styles.ticks}>
+        {line('all', 'Everyone', !who.length, () => who.length && set([], 'Everyone’s going'))}
         {people.map((p) => {
           const on = who.includes(p.id);
-          return (
-            <Chip
-              key={p.id}
-              user={p}
-              label={shortName(p)}
-              selected={on}
-              onPress={() => set(on ? who.filter((x) => x !== p.id) : [...who, p.id], on ? `Took ${shortName(p)} off` : `Added ${shortName(p)}`)}
-            />
-          );
+          return line(p.id, shortName(p), on, () => set(on ? who.filter((x) => x !== p.id) : [...who, p.id], on ? `Took ${shortName(p)} off` : `Added ${shortName(p)}`), p);
         })}
+      </View>
+      <View style={styles.foot}>
+        <View style={{ flex: 1 }} />
+        <Pressable onPress={close} hitSlop={8} accessibilityRole="button">
+          <ThemedText type="smallBold">Done</ThemedText>
+        </Pressable>
       </View>
     </View>
   );
@@ -406,6 +417,7 @@ export function WhoPicker({ item, people, save }: { item: ItineraryItem; people:
 
 export const NOTE_LIMIT = LIMITS.itemNotes;
 export const CONFIRMATION_LIMIT = LIMITS.confirmation;
+export const TITLE_LIMIT = LIMITS.itemTitle;
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 8, paddingVertical: 3, paddingHorizontal: 6, marginHorizontal: -6 },
@@ -420,6 +432,7 @@ const styles = StyleSheet.create({
   moneyInput: { flex: 1, fontSize: 16, height: 40, paddingRight: Spacing.three },
   segment: { flexDirection: 'row', borderWidth: 1, borderRadius: 999, padding: 2, height: 42, alignItems: 'center' },
   segmentOption: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  who: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start', paddingVertical: 3 },
-  chips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  ticks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
+  tick: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  box: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });
