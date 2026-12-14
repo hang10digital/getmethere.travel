@@ -63,12 +63,13 @@ import { TripAssistant } from '@/components/trip-assistant';
 import { EmailImports, EmailInboxCard } from '@/components/email-import';
 import { useEmailImports } from '@/lib/email-import';
 import { CoverPicker } from '@/components/cover-picker';
+import { ClientPanel } from '@/components/client-panel';
 import { canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import { shortName } from '@/lib/profile';
 import { setTripVote, useTripVotes } from '@/lib/trip-votes';
 import type { ItineraryItem, User } from '@/lib/types';
 
-type Tab = 'itinerary' | 'ideas' | 'chat' | 'assistant' | 'files' | 'budget' | 'settings';
+type Tab = 'itinerary' | 'ideas' | 'chat' | 'assistant' | 'files' | 'budget' | 'clients' | 'settings';
 type Filter = TypeFilterValue;
 
 export default function TripScreen() {
@@ -492,6 +493,8 @@ export default function TripScreen() {
       ? [
           { value: 'files' as Tab, label: attachments.length ? `Files (${attachments.length})` : 'Files' },
           { value: 'budget' as Tab, label: 'Budget' },
+          // Pro planners share trips with clients; other owners see what the Planner plan adds.
+          ...(isOwner && user ? [{ value: 'clients' as Tab, label: 'Clients' }] : []),
           { value: 'settings' as Tab, label: 'Trip settings' },
         ]
       : []),
@@ -830,6 +833,8 @@ export default function TripScreen() {
           onError={setError}
         />
       )}
+
+      {tab === 'clients' && isOwner && user ? <ClientPanel trip={trip} items={items} user={user} /> : null}
 
       {tab === 'settings' && editable && (
         <>

@@ -411,12 +411,55 @@ export function createTrip(input: NewTrip): Trip {
   return trip;
 }
 
-export function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl'>>) {
+export function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl' | 'isTemplate'>>) {
   setState({ ...state, trips: state.trips.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
 }
 
 export function deleteTrip(id: string) {
   setState({ ...state, trips: state.trips.filter((t) => t.id !== id), items: state.items.filter((i) => i.tripId !== id) });
+}
+
+/** Demo version of use_template (pro-planners.sql): a private copy with new dates, no booking codes. */
+export function startFromTemplate(sourceId: string, title: string, startOn: string | null): Trip {
+  const user = requireUser();
+  const source = selectTrip(sourceId)(state);
+  if (!source) throw new Error('Trip not found.');
+  if (!canCreateTrip(user.plan, selectOwnedTripCount(state))) throw new PlanLimitError();
+  const shiftDays = startOn && source.startDate ? Math.round((Date.parse(startOn) - Date.parse(source.startDate)) / 86400000) : 0;
+  const move = (d: string | null | undefined) => (d ? new Date(Date.parse(d) + shiftDays * 86400000).toISOString().slice(0, 10) : d);
+  const trip: Trip = {
+    ...source,
+    id: newId('t'),
+    ownerId: user.id,
+    title: title.trim() || source.title,
+    visibility: 'private',
+    memberIds: [],
+    members: [],
+    copiedFromId: source.id,
+    isTemplate: false,
+    startDate: move(source.startDate) ?? null,
+    endDate: move(source.endDate) ?? null,
+    likes: 0,
+    copies: 0,
+    createdAt: new Date().toISOString(),
+  };
+  const items = selectItems(source.id)(state).map((i) => {
+    const { confirmation: _c, who: _w, ...details } = i.details;
+    return {
+      ...i,
+      id: newId('i'),
+      tripId: trip.id,
+      createdBy: user.id,
+      day: move(i.day) ?? null,
+      details: {
+        ...details,
+        endDay: move(details.endDay) ?? undefined,
+        legs: details.legs?.map((l) => ({ ...l, day: move(l.day) ?? undefined, endDay: move(l.endDay) ?? undefined })),
+      },
+    };
+  });
+  setState({ ...state, trips: [trip, ...state.trips], items: [...state.items, ...items] });
+  return trip;
 }
 
 /** "Copy to my trips": duplicates a public trip and its itinerary into the current user's account. */
