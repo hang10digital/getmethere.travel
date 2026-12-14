@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import type { Category, ItineraryItem } from './types';
+import { membersOf } from './group';
+import { itemTime } from './item-types';
+import type { Category, ItineraryItem, Trip } from './types';
 import { getPrefs } from './prefs';
 import { supabase } from './supabase';
 
@@ -13,7 +15,17 @@ import { supabase } from './supabase';
  * the item_costs and trip_budgets tables (budget.sql), guarded by can_edit_trip. Demo mode keeps them
  * in memory only.
  */
-export type ItemCost = { itemId: string; tripId: string; amount: number; currency: string; perPerson: boolean };
+export type ItemCost = {
+  itemId: string;
+  tripId: string;
+  amount: number;
+  currency: string;
+  perPerson: boolean;
+  /** Who on the trip paid it, for settling up. Null or missing: nobody yet. */
+  paidBy?: string | null;
+};
+/** Money one person on the trip gave another to settle up. */
+export type TripPayment = { id: string; tripId: string; from: string; to: string; amount: number; currency: string; createdAt: string };
 export type TripBudget = { tripId: string; currency: string; travellers: number; target: number | null };
 
 /** Currencies offered first. Any other three-letter code can be typed. */
@@ -29,15 +41,22 @@ export function formatMoney(amount: number, currency: string): string {
   return sym ? `${sym}${n}` : `${currency} ${n}`;
 }
 
-/** "€45 pp", "$1,240" */
-export const costLabel = (c: Pick<ItemCost, 'amount' | 'currency' | 'perPerson'>) => `${formatMoney(c.amount, c.currency)}${c.perPerson ? ' pp' : ''}`;
+/** "€45 each", "$1,240" */
+export const costLabel = (c: Pick<ItemCost, 'amount' | 'currency' | 'perPerson'>) => `${formatMoney(c.amount, c.currency)}${c.perPerson ? ' each' : ''}`;
 
 // ---------- A small cache per trip ----------
 
-type Entry = { costs: ItemCost[]; budget: TripBudget | null; missingTables?: boolean };
+type Entry = {
+  costs: ItemCost[];
+  budget: TripBudget | null;
+  payments: TripPayment[];
+  missingTables?: boolean;
+  /** settle-up.sql hasn't been run yet: no "Paid by" or payments. */
+  missingSettleUp?: boolean;
+};
 const byTrip = new Map<string, Entry>();
 const listeners = new Set<() => void>();
-const EMPTY: Entry = { costs: [], budget: null };
+const EMPTY: Entry = { costs: [], budget: null, payments: [] };
 
 function setTrip(tripId: string, patch: Partial<Entry>) {
   byTrip.set(tripId, { ...(byTrip.get(tripId) ?? EMPTY), ...patch });
@@ -48,26 +67,46 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-type CostRow = { item_id: string; trip_id: string; amount: number | string; currency: string; per_person: boolean };
+type CostRow = { item_id: string; trip_id: string; amount: number | string; currency: string; per_person: boolean; paid_by?: string | null };
+type PaymentRow = { id: string; trip_id: string; from_user: string; to_user: string; amount: number | string; currency: string; created_at: string };
 type BudgetRow = { trip_id: string; currency: string; travellers: number; target: number | string | null };
 
 async function load(tripId: string) {
   if (!supabase) return;
-  const [costs, budget] = await Promise.all([
-    supabase.from('item_costs').select('item_id, trip_id, amount, currency, per_person').eq('trip_id', tripId),
-    supabase.from('trip_budgets').select('trip_id, currency, travellers, target').eq('trip_id', tripId).maybeSingle(),
+  const client = supabase;
+  const [withPayer, budget, payments] = await Promise.all([
+    client.from('item_costs').select('item_id, trip_id, amount, currency, per_person, paid_by').eq('trip_id', tripId),
+    client.from('trip_budgets').select('trip_id, currency, travellers, target').eq('trip_id', tripId).maybeSingle(),
+    client.from('trip_payments').select('id, trip_id, from_user, to_user, amount, currency, created_at').eq('trip_id', tripId).order('created_at'),
   ]);
+  // Before settle-up.sql has been run there's no paid_by column: load prices without it.
+  const costs = withPayer.error
+    ? await client.from('item_costs').select('item_id, trip_id, amount, currency, per_person').eq('trip_id', tripId)
+    : withPayer;
   // Before budget.sql has been run the tables don't exist: show no prices rather than an error.
-  if (costs.error) return setTrip(tripId, { costs: [], budget: null, missingTables: true });
+  if (costs.error) return setTrip(tripId, { costs: [], budget: null, payments: [], missingTables: true });
   setTrip(tripId, {
     missingTables: false,
+    missingSettleUp: !!withPayer.error || !!payments.error,
     costs: (costs.data as CostRow[]).map((r) => ({
       itemId: r.item_id,
       tripId: r.trip_id,
       amount: Number(r.amount),
       currency: r.currency,
       perPerson: r.per_person,
+      paidBy: r.paid_by ?? null,
     })),
+    payments: payments.error
+      ? []
+      : (payments.data as PaymentRow[]).map((r) => ({
+          id: r.id,
+          tripId: r.trip_id,
+          from: r.from_user,
+          to: r.to_user,
+          amount: Number(r.amount),
+          currency: r.currency,
+          createdAt: r.created_at,
+        })),
     budget: budget.data
       ? {
           tripId,
@@ -94,6 +133,8 @@ export function useTripBudget(tripId: string, enabled: boolean): Entry {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'item_costs', filter: `trip_id=eq.${tripId}` }, reload)
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'item_costs' }, reload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_budgets', filter: `trip_id=eq.${tripId}` }, reload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_payments', filter: `trip_id=eq.${tripId}` }, reload)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_payments' }, reload)
       .subscribe();
     return () => void client.removeChannel(channel);
   }, [tripId, enabled]);
@@ -107,22 +148,60 @@ export function useTripBudget(tripId: string, enabled: boolean): Entry {
 
 const NEEDS_SQL = 'Prices need a database update first: run budget.sql in the Supabase SQL Editor.';
 
-/** Sets an item's price, or clears it with null. */
+const NEEDS_SETTLE_SQL = 'Settling up needs a database update first: run settle-up.sql in the Supabase SQL Editor.';
+
+/**
+ * Sets an item's price, or clears it with null. Fields left out (such as who paid) keep their current
+ * values, so editing the amount in the item form doesn't forget the payer.
+ */
 export async function setItemCost(tripId: string, itemId: string, cost: Omit<ItemCost, 'itemId' | 'tripId'> | null) {
   const current = byTrip.get(tripId) ?? EMPTY;
+  const before = current.costs.find((c) => c.itemId === itemId);
   const others = current.costs.filter((c) => c.itemId !== itemId);
-  const next = cost ? [...others, { ...cost, itemId, tripId }] : others;
+  const merged: ItemCost | null = cost ? { paidBy: before?.paidBy ?? null, ...cost, itemId, tripId } : null;
+  const next = merged ? [...others, merged] : others;
   if (!supabase) return setTrip(tripId, { costs: next });
   if (cost) {
-    const { error } = await supabase
-      .from('item_costs')
-      .upsert({ item_id: itemId, trip_id: tripId, amount: cost.amount, currency: cost.currency, per_person: cost.perPerson });
-    if (error) throw new Error(error.code === '42P01' || /item_costs/.test(error.message) ? NEEDS_SQL : error.message);
+    const row: Record<string, unknown> = { item_id: itemId, trip_id: tripId, amount: cost.amount, currency: cost.currency, per_person: cost.perPerson };
+    if (cost.paidBy !== undefined) row.paid_by = cost.paidBy;
+    const { error } = await supabase.from('item_costs').upsert(row);
+    if (error) {
+      if (/paid_by/.test(error.message)) throw new Error(NEEDS_SETTLE_SQL);
+      throw new Error(error.code === '42P01' || /item_costs/.test(error.message) ? NEEDS_SQL : error.message);
+    }
   } else {
     const { error } = await supabase.from('item_costs').delete().eq('item_id', itemId);
     if (error && error.code !== '42P01') throw new Error(error.message);
   }
   setTrip(tripId, { costs: next });
+}
+
+/** Records that one person paid another to settle up. */
+export async function addPayment(p: Omit<TripPayment, 'id' | 'createdAt'>): Promise<TripPayment> {
+  const current = byTrip.get(p.tripId) ?? EMPTY;
+  const local: TripPayment = { ...p, id: `local-${Date.now()}`, createdAt: new Date().toISOString() };
+  if (!supabase) {
+    setTrip(p.tripId, { payments: [...current.payments, local] });
+    return local;
+  }
+  const { data, error } = await supabase
+    .from('trip_payments')
+    .insert({ trip_id: p.tripId, from_user: p.from, to_user: p.to, amount: Math.round(p.amount * 100) / 100, currency: p.currency })
+    .select('id, created_at')
+    .single();
+  if (error) throw new Error(error.code === '42P01' || /trip_payments/.test(error.message) ? NEEDS_SETTLE_SQL : error.message);
+  const saved = { ...local, id: (data as { id: string }).id, createdAt: (data as { created_at: string }).created_at };
+  setTrip(p.tripId, { payments: [...(byTrip.get(p.tripId) ?? EMPTY).payments, saved] });
+  return saved;
+}
+
+export async function removePayment(tripId: string, id: string) {
+  const current = byTrip.get(tripId) ?? EMPTY;
+  if (supabase && !id.startsWith('local-')) {
+    const { error } = await supabase.from('trip_payments').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+  }
+  setTrip(tripId, { payments: current.payments.filter((x) => x.id !== id) });
 }
 
 export async function saveTripBudget(budget: TripBudget) {
@@ -136,7 +215,7 @@ export async function saveTripBudget(budget: TripBudget) {
 
 // ---------- Exchange rates ----------
 
-type Rates = { base: string; date: string; rates: Record<string, number> };
+export type Rates = { base: string; date: string; rates: Record<string, number> };
 const rateCache = new Map<string, Rates | 'failed'>();
 
 /**
@@ -161,62 +240,290 @@ export function useRates(base: string, needed: boolean): Rates | null {
   return r && r !== 'failed' ? r : null;
 }
 
-// ---------- Totals ----------
+// ---------- Totals and shares ----------
+
+/**
+ * Who a trip's costs are split between. Named people are the owner and everyone going or maybe (a
+ * "maybe" is counted until they say they can't make it). Guests are extra travellers who aren't on
+ * Getmethere (a partner, kids): the budget's traveller count above the named people.
+ */
+export type BudgetPeople = {
+  /** User ids, owner first. */
+  named: string[];
+  maybes: Set<string>;
+  guests: number;
+  /** Named people + guests. */
+  travellers: number;
+  /** Everyone on the trip who isn't coming ("Can't make it"): left out of shared plans. */
+  out: Set<string>;
+};
+
+export function budgetPeople(
+  trip: Pick<Trip, 'ownerId' | 'memberIds' | 'members'>,
+  budget: Pick<TripBudget, 'travellers'> | null,
+): BudgetPeople {
+  const members = membersOf(trip);
+  const coming = members.filter((m) => m.rsvp === 'going' || m.rsvp === 'maybe');
+  const named = [trip.ownerId, ...coming.map((m) => m.userId).filter((id) => id !== trip.ownerId)];
+  const guests = Math.max(0, (budget?.travellers ?? named.length) - named.length);
+  return {
+    named,
+    maybes: new Set(coming.filter((m) => m.rsvp === 'maybe').map((m) => m.userId)),
+    guests,
+    travellers: named.length + guests,
+    out: new Set(members.filter((m) => m.rsvp === 'no').map((m) => m.userId)),
+  };
+}
+
+/**
+ * Who a plan's price is shared by. A plan for "everyone" is everyone travelling, guests included. A plan
+ * only some people are doing (details.who) is just them: people since taken off the trip or who can't
+ * make it drop out, and invited people still count because someone put them on it.
+ */
+export function attendeesOf(item: ItineraryItem, people: BudgetPeople, memberIds: Set<string>): { userIds: string[]; guests: number } {
+  const picked = (item.details.who ?? []).filter((id) => memberIds.has(id) && !people.out.has(id));
+  if (!picked.length) return { userIds: people.named, guests: people.guests };
+  return { userIds: picked, guests: 0 };
+}
+
+/** One plan's price, worked out for the group. Amounts are in the trip's currency, or null if they can't be converted yet. */
+export type PricedPlan = {
+  item: ItineraryItem;
+  cost: ItemCost;
+  /** How many people share it. */
+  heads: number;
+  userIds: string[];
+  guests: number;
+  /** The whole group's cost, in the item's own currency. */
+  groupAmount: number;
+  /** The whole group's cost, and each person's share, in the trip's currency. */
+  total: number | null;
+  each: number | null;
+  /** Only part of the group is on it. */
+  split: boolean;
+};
+
+export type PersonShare = {
+  /** A user id, or "guest" for each guest (they all pay the same). */
+  key: string;
+  userId?: string;
+  maybe?: boolean;
+  amount: number | null;
+  plans: { item: ItineraryItem; amount: number | null }[];
+};
 
 export type BudgetSummary = {
   currency: string;
-  /** Everything converted into `currency`; null if some prices couldn't be converted. */
+  /** Everything on the itinerary converted into `currency`; null if some prices couldn't be converted. */
   total: number | null;
   /** Totals per original currency, for when they can't all be converted. */
   byCurrency: { currency: string; amount: number }[];
   byCategory: { category: Category; total: number | null; count: number }[];
+  /** Priced plans on the itinerary, in day order. */
+  plans: PricedPlan[];
+  /** Priced ideas: not on the itinerary yet, so kept out of the total and the shares. */
+  ideas: PricedPlan[];
+  ideasTotal: number | null;
+  /** What each person's share comes to: named people first, then one row for each guest. */
+  shares: PersonShare[];
+  /** True when shares differ, because some plans are only for part of the group. */
+  uneven: boolean;
+  travellers: number;
   priced: number;
   unpriced: number;
   /** True when some amounts were converted at today's rates. */
   converted: boolean;
 };
 
-/** What an item costs for the whole group: a per-person price times the travellers. */
-export const groupAmount = (c: ItemCost, travellers: number) => c.amount * (c.perPerson ? Math.max(1, travellers) : 1);
+/** What an item costs for the whole group: a per-person price times the people on it. */
+export const groupAmount = (c: ItemCost, heads: number) => c.amount * (c.perPerson ? Math.max(1, heads) : 1);
 
-export function summarize(items: ItineraryItem[], costs: ItemCost[], currency: string, travellers: number, rates: Rates | null): BudgetSummary {
-  const ids = new Set(items.map((i) => i.id));
-  const live = costs.filter((c) => ids.has(c.itemId));
-  const cat = new Map(items.map((i) => [i.id, i.category]));
-  // A per-person price on a plan only part of the group is doing counts just those people.
-  const who = new Map(items.map((i) => [i.id, i.details.who?.length || travellers]));
-  const people = (c: ItemCost) => who.get(c.itemId) ?? travellers;
-  const convert = (c: ItemCost): number | null => {
-    const amount = groupAmount(c, people(c));
-    if (c.currency === currency) return amount;
-    const rate = rates?.rates[c.currency];
+const add = (a: number | null, b: number | null) => (a === null || b === null ? null : a + b);
+
+export function summarize(
+  items: ItineraryItem[],
+  costs: ItemCost[],
+  currency: string,
+  people: BudgetPeople,
+  memberIds: string[],
+  rates: Rates | null,
+): BudgetSummary {
+  const costOf = new Map(costs.map((c) => [c.itemId, c]));
+  const members = new Set(memberIds);
+  const toTrip = (amount: number, from: string): number | null => {
+    if (from === currency) return amount;
+    const rate = rates?.rates[from];
     return rate ? amount / rate : null;
   };
+  const price = (item: ItineraryItem): PricedPlan | null => {
+    const cost = costOf.get(item.id);
+    if (!cost) return null;
+    const { userIds, guests } = attendeesOf(item, people, members);
+    const heads = Math.max(1, userIds.length + guests);
+    const group = groupAmount(cost, heads);
+    const total = toTrip(group, cost.currency);
+    return {
+      item,
+      cost,
+      heads,
+      userIds,
+      guests,
+      groupAmount: group,
+      total,
+      each: total === null ? null : total / heads,
+      split: !!item.details.who?.length && userIds.length < people.travellers,
+    };
+  };
+  const ordered = [...items].sort((a, b) => `${a.day ?? '9999'}${itemTime(a)}`.localeCompare(`${b.day ?? '9999'}${itemTime(b)}`));
+  const plans = ordered.filter((i) => i.day).map(price).filter((p): p is PricedPlan => !!p);
+  const ideas = ordered.filter((i) => !i.day).map(price).filter((p): p is PricedPlan => !!p);
+
   const byCurrency = new Map<string, number>();
   let total: number | null = 0;
-  for (const c of live) {
-    byCurrency.set(c.currency, (byCurrency.get(c.currency) ?? 0) + groupAmount(c, people(c)));
-    const v = convert(c);
-    total = v === null || total === null ? null : total + v;
+  for (const p of plans) {
+    byCurrency.set(p.cost.currency, (byCurrency.get(p.cost.currency) ?? 0) + p.groupAmount);
+    total = add(total, p.total);
   }
   const categories: Category[] = ['travel', 'stay', 'activity', 'other'];
+
+  // Each person's share: their part of every plan they're on.
+  const shareOf = new Map<string, PersonShare>();
+  const row = (key: string, userId?: string) => {
+    let s = shareOf.get(key);
+    if (!s) {
+      s = { key, userId, maybe: userId ? people.maybes.has(userId) : undefined, amount: 0, plans: [] };
+      shareOf.set(key, s);
+    }
+    return s;
+  };
+  for (const id of people.named) row(id, id);
+  if (people.guests) row('guest');
+  for (const p of plans) {
+    for (const id of p.userIds) {
+      const s = row(id, id);
+      s.amount = add(s.amount, p.each);
+      s.plans.push({ item: p.item, amount: p.each });
+    }
+    if (p.guests) {
+      const s = row('guest');
+      s.amount = add(s.amount, p.each);
+      s.plans.push({ item: p.item, amount: p.each });
+    }
+  }
+  const shares = [...shareOf.values()];
+  const amounts = shares.map((s) => s.amount);
+  const uneven = amounts.some((a) => a === null || Math.abs(a - (amounts[0] ?? 0)) > 0.005);
+
   return {
     currency,
     total,
     byCurrency: [...byCurrency].map(([cur, amount]) => ({ currency: cur, amount })).sort((a, b) => b.amount - a.amount),
     byCategory: categories.map((category) => {
-      const list = live.filter((c) => cat.get(c.itemId) === category);
-      let t: number | null = 0;
-      for (const c of list) {
-        const v = convert(c);
-        t = v === null || t === null ? null : t + v;
-      }
-      return { category, total: t, count: list.length };
+      const list = plans.filter((p) => p.item.category === category);
+      return { category, total: list.reduce<number | null>((t, p) => add(t, p.total), 0), count: list.length };
     }),
-    priced: live.length,
-    unpriced: items.filter((i) => !live.some((c) => c.itemId === i.id)).length,
-    converted: live.some((c) => c.currency !== currency),
+    plans,
+    ideas,
+    ideasTotal: ideas.reduce<number | null>((t, p) => add(t, p.total), 0),
+    shares,
+    uneven,
+    travellers: people.travellers,
+    priced: plans.length + ideas.length,
+    unpriced: items.filter((i) => !costOf.has(i.id)).length,
+    converted: [...plans, ...ideas].some((p) => p.cost.currency !== currency),
   };
+}
+
+// ---------- Settling up ----------
+
+export type Balance = {
+  userId: string;
+  /** What they paid for the group, in the trip's currency. */
+  paid: number;
+  /** Their share of everything someone has paid for. */
+  owes: number;
+  /** Payments they've made (+) and received (−) to settle up. */
+  settled: number;
+  /** Above zero: the group owes them. Below zero: they owe the group. */
+  net: number;
+};
+export type Transfer = { from: string; to: string; amount: number };
+
+export type SettleUp = {
+  balances: Balance[];
+  /** The fewest payments that square everyone up. */
+  transfers: Transfer[];
+  /** Priced plans on the itinerary that nobody has marked as paid yet. */
+  unpaid: number;
+  /** Guests' shares of paid plans, carried by whoever paid (guests aren't on Getmethere). */
+  guestShare: number;
+  /** Some amounts couldn't be converted into the trip's currency yet. */
+  incomplete: boolean;
+};
+
+/**
+ * Who owes whom. Only plans someone has paid count: the payer is owed by everyone on the plan for their
+ * share, payments between people square that up, and the result is the smallest set of payments that
+ * settles everyone (largest debts first).
+ */
+export function settleUp(summary: BudgetSummary, payments: TripPayment[], rates: Rates | null): SettleUp {
+  const { currency } = summary;
+  const toTrip = (amount: number, from: string) => (from === currency ? amount : rates?.rates[from] ? amount / rates.rates[from] : null);
+  const bal = new Map<string, Balance>();
+  const of = (userId: string) => {
+    let b = bal.get(userId);
+    if (!b) bal.set(userId, (b = { userId, paid: 0, owes: 0, settled: 0, net: 0 }));
+    return b;
+  };
+  for (const s of summary.shares) if (s.userId) of(s.userId);
+  let unpaid = 0;
+  let guestShare = 0;
+  let incomplete = false;
+  for (const p of summary.plans) {
+    if (!p.cost.paidBy) {
+      unpaid += 1;
+      continue;
+    }
+    if (p.total === null || p.each === null) {
+      incomplete = true;
+      continue;
+    }
+    of(p.cost.paidBy).paid += p.total;
+    for (const id of p.userIds) of(id).owes += p.each;
+    // Guests' parts stay with the payer.
+    if (p.guests) {
+      of(p.cost.paidBy).owes += p.each * p.guests;
+      guestShare += p.each * p.guests;
+    }
+  }
+  for (const pay of payments) {
+    const v = toTrip(pay.amount, pay.currency);
+    if (v === null) {
+      incomplete = true;
+      continue;
+    }
+    of(pay.from).settled += v;
+    of(pay.to).settled -= v;
+  }
+  const balances = [...bal.values()].map((b) => ({ ...b, net: b.paid - b.owes + b.settled }));
+
+  // Largest debtor pays largest creditor until everyone is within a cent.
+  const debtors = balances.filter((b) => b.net < -0.005).map((b) => ({ id: b.userId, left: -b.net }));
+  const creditors = balances.filter((b) => b.net > 0.005).map((b) => ({ id: b.userId, left: b.net }));
+  const transfers: Transfer[] = [];
+  while (debtors.length && creditors.length) {
+    debtors.sort((a, b) => b.left - a.left);
+    creditors.sort((a, b) => b.left - a.left);
+    const d = debtors[0];
+    const c = creditors[0];
+    const amount = Math.min(d.left, c.left);
+    if (amount >= 0.01) transfers.push({ from: d.id, to: c.id, amount: Math.round(amount * 100) / 100 });
+    d.left -= amount;
+    c.left -= amount;
+    if (d.left < 0.005) debtors.shift();
+    if (c.left < 0.005) creditors.shift();
+  }
+  return { balances, transfers, unpaid, guestShare, incomplete };
 }
 
 /** The currency to total a trip in: its setting, else the one most of its prices use, else US dollars. */

@@ -52,11 +52,11 @@ import { type SpanMarker, spanMarkers } from '@/lib/essentials';
 import { itemInput, moveToDay, moveWithinDay, nextFreeTime, toIdea, type ItemPatch } from '@/lib/reorder';
 import { itemTime } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
-import { formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
+import { budgetPeople, formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { getPrefs, usePrefs } from '@/lib/prefs';
-import { groupSummary, headcount, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib/group';
+import { groupSummary, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib/group';
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
 import { TripAssistant } from '@/components/trip-assistant';
@@ -139,8 +139,8 @@ export default function TripScreen() {
     if (!cost && !had) return Promise.resolve();
     return setItemCost(id, itemId, cost);
   };
-  // Costs split across everyone going (and maybes) unless the budget says otherwise.
-  const travellers = money.budget?.travellers ?? (trip ? headcount(trip) : 1);
+  // Costs split across everyone going (and maybes), plus any guests the budget adds.
+  const splitPeople = trip ? budgetPeople(trip, money.budget) : null;
   const rates = useRates(currency, isPlanner && money.costs.some((c) => c.currency !== currency));
   // One photo per stay and activity across the trip: nothing repeats, and the cover counts.
   const photos = useTripPhotos(items, trip?.coverUrl);
@@ -206,7 +206,7 @@ export default function TripScreen() {
   const ideaCount = items.filter((i) => !i.day).length;
   const byTime = (a: ItineraryItem, b: ItineraryItem) => itemTime(a).localeCompare(itemTime(b));
 
-  const priced = isPlanner && money.costs.length ? summarize(items, money.costs, currency, travellers, rates) : null;
+  const priced = isPlanner && money.costs.length && splitPeople ? summarize(items, money.costs, currency, splitPeople, [trip.ownerId, ...trip.memberIds], rates) : null;
   const budgetLabel = priced?.total ? formatMoney(priced.total, currency) : null;
 
   const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
@@ -827,8 +827,12 @@ export default function TripScreen() {
           items={items}
           costs={money.costs}
           budget={money.budget}
-          planners={headcount(trip)}
+          payments={money.payments}
+          people={budgetPeople(trip, money.budget)}
+          group={people}
+          userId={user?.id ?? null}
           missingTables={money.missingTables}
+          missingSettleUp={money.missingSettleUp}
           onOpen={(i) => setSheetId(i.id)}
           onError={setError}
         />

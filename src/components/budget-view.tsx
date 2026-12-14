@@ -4,39 +4,54 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  addPayment,
+  type BudgetPeople,
+  type BudgetSummary,
   COMMON_CURRENCIES,
-  costLabel,
   formatMoney,
   type ItemCost,
+  type PersonShare,
+  type PricedPlan,
+  removePayment,
   saveTripBudget,
   setItemCost,
+  settleUp,
   summarize,
   type TripBudget,
+  type TripPayment,
   tripCurrency,
   useRates,
 } from '@/lib/budget';
 import { formatDay } from '@/lib/dates';
 import { categoryOf, itemTime } from '@/lib/item-types';
-import type { Category, ItineraryItem, Trip } from '@/lib/types';
+import { shortName } from '@/lib/profile';
+import type { Category, ItineraryItem, Trip, User } from '@/lib/types';
 
+import { Avatar } from './avatar';
 import { ItemIcon } from './item-icon';
 import { ThemedText } from './themed-text';
 import { Chip } from './ui';
 
 const LABELS: Record<Category, string> = { travel: 'Travel', stay: 'Stays', activity: 'Activities', other: 'Other' };
+const RED = '#D93F3F';
+const GREEN = '#1E9E5A';
 
 /**
- * What the trip costs: the total (and per person), how it splits across travel, stays and activities,
- * and every item with a price box, so filling in a budget is a quick pass down one list.
- * Only the trip's planners see this.
+ * What the trip costs, for groups as well as solo trips: the total, each person's share (counting only
+ * the plans they're on), who paid what and who owes whom, and every plan with a price box, so filling in
+ * a budget is a quick pass down one list. Only the trip's planners see this.
  */
 export function BudgetView({
   trip,
   items,
   costs,
   budget,
-  planners,
+  payments,
+  people,
+  group,
+  userId,
   missingTables,
+  missingSettleUp,
   onOpen,
   onError,
 }: {
@@ -44,32 +59,61 @@ export function BudgetView({
   items: ItineraryItem[];
   costs: ItemCost[];
   budget: TripBudget | null;
-  /** How many people plan the trip: the default number of travellers. */
-  planners: number;
+  payments: TripPayment[];
+  /** Who the costs are split between. */
+  people: BudgetPeople;
+  /** Everyone on the trip, for names and photos. */
+  group: User[];
+  userId: string | null;
   missingTables?: boolean;
+  missingSettleUp?: boolean;
   onOpen: (item: ItineraryItem) => void;
   onError: (message: string | null) => void;
 }) {
   const theme = useTheme();
   const currency = tripCurrency(budget, costs);
-  const travellers = budget?.travellers ?? Math.max(1, planners);
   const target = budget?.target ?? null;
-  const needsRates = costs.some((c) => c.currency !== currency);
+  const needsRates = costs.some((c) => c.currency !== currency) || payments.some((p) => p.currency !== currency);
   const rates = useRates(currency, needsRates);
-  const sum = summarize(items, costs, currency, travellers, rates);
+  const memberIds = [trip.ownerId, ...trip.memberIds];
+  const sum = summarize(items, costs, currency, people, memberIds, rates);
   const [targetDraft, setTargetDraft] = useState<string | null>(null);
-
+  const isGroup = people.travellers > 1;
+  const canSettle = people.named.length > 1;
+  const userOf = (id: string) => group.find((u) => u.id === id);
+  const nameOf = (id: string) => {
+    const u = userOf(id);
+    return u ? (id === userId ? 'You' : shortName(u)) : 'Someone';
+  };
+  const run = (p: Promise<unknown>) => p.then(() => onError(null), (e: Error) => onError(e.message));
   const save = (patch: Partial<TripBudget>) =>
-    saveTripBudget({ tripId: trip.id, currency, travellers, target, ...patch }).then(
-      () => onError(null),
-      (e: Error) => onError(e.message),
-    );
+    run(saveTripBudget({ tripId: trip.id, currency, travellers: people.travellers, target, ...patch }));
 
+  const pricedById = new Map([...sum.plans, ...sum.ideas].map((p) => [p.item.id, p]));
   const ordered = [...items].sort((a, b) => `${a.day ?? '9999'}${itemTime(a)}`.localeCompare(`${b.day ?? '9999'}${itemTime(b)}`));
+  const planned = ordered.filter((i) => i.day);
+  const ideas = ordered.filter((i) => !i.day);
   const maxCat = Math.max(1, ...sum.byCategory.map((c) => c.total ?? 0));
   const totalText =
     sum.total !== null ? formatMoney(sum.total, currency) : sum.byCurrency.map((c) => formatMoney(c.amount, c.currency)).join(' + ');
   const spentShare = target && sum.total !== null ? Math.min(1, sum.total / target) : null;
+  const mine = sum.shares.find((s) => s.userId && s.userId === userId);
+  const even = sum.total !== null && sum.plans.length ? sum.total / people.travellers : null;
+
+  const row = (item: ItineraryItem) => (
+    <PriceRow
+      key={item.id}
+      item={item}
+      cost={costs.find((c) => c.itemId === item.id)}
+      priced={pricedById.get(item.id)}
+      currency={currency}
+      people={people}
+      showPayer={canSettle && !missingSettleUp && !!item.day}
+      nameOf={nameOf}
+      onOpen={() => onOpen(item)}
+      onError={onError}
+    />
+  );
 
   return (
     <View style={{ gap: Spacing.four }}>
@@ -81,22 +125,37 @@ export function BudgetView({
         </View>
       ) : null}
 
-      {/* The total, big and simple. */}
+      {/* The total, big and simple, with each person's part. */}
       <View style={[styles.hero, { backgroundColor: theme.backgroundElement }]}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>
           Trip cost
         </ThemedText>
-        <ThemedText style={styles.total}>{sum.priced ? totalText : formatMoney(0, currency)}</ThemedText>
-        {sum.priced && sum.total !== null && travellers > 1 ? (
-          <ThemedText themeColor="textSecondary">
-            {formatMoney(sum.total / travellers, currency)} per person · {travellers} travellers
-          </ThemedText>
+        <ThemedText style={styles.total}>{sum.plans.length ? totalText : formatMoney(0, currency)}</ThemedText>
+        {sum.plans.length && isGroup && sum.total !== null ? (
+          sum.uneven ? (
+            <ThemedText themeColor="textSecondary">
+              {mine && mine.amount !== null ? (
+                <>
+                  Your share{' '}
+                  <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                    {formatMoney(mine.amount, currency)}
+                  </ThemedText>
+                  {' · '}
+                </>
+              ) : null}
+              {people.travellers} travellers · shares differ by who&apos;s on each plan
+            </ThemedText>
+          ) : (
+            <ThemedText themeColor="textSecondary">
+              {formatMoney(even ?? 0, currency)} per person · {people.travellers} travellers
+            </ThemedText>
+          )
         ) : null}
         {target ? (
           <View style={{ gap: Spacing.one, marginTop: Spacing.two }}>
             <View style={[styles.bar, { backgroundColor: theme.backgroundSelected }]}>
               <View
-                style={[styles.barFill, { width: `${(spentShare ?? 0) * 100}%`, backgroundColor: sum.total !== null && sum.total > target ? '#D93F3F' : Accent }]}
+                style={[styles.barFill, { width: `${(spentShare ?? 0) * 100}%`, backgroundColor: sum.total !== null && sum.total > target ? RED : Accent }]}
               />
             </View>
             <ThemedText type="small" themeColor="textSecondary">
@@ -109,16 +168,19 @@ export function BudgetView({
           </View>
         ) : null}
         <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.one }}>
-          {sum.priced
-            ? `${sum.priced} of ${items.length} ${items.length === 1 ? 'item' : 'items'} priced`
-            : 'Add prices below, or on any item, to see what the trip costs.'}
+          {sum.plans.length
+            ? `${sum.plans.length} of ${planned.length} ${planned.length === 1 ? 'plan' : 'plans'} priced`
+            : 'Add prices below, or on any plan, to see what the trip costs.'}
+          {sum.ideas.length && sum.ideasTotal !== null
+            ? ` · ${formatMoney(sum.ideasTotal, currency)} more in priced ideas, not counted until they're on the itinerary`
+            : ''}
           {sum.converted && rates ? ` · other currencies at today's rates (${rates.date})` : ''}
           {sum.converted && !rates && sum.total === null ? ' · totals stay in each currency until rates load' : ''}
         </ThemedText>
       </View>
 
       {/* Where the money goes. */}
-      {sum.priced ? (
+      {sum.plans.length ? (
         <View style={{ gap: Spacing.two }}>
           {sum.byCategory
             .filter((c) => c.count)
@@ -138,25 +200,47 @@ export function BudgetView({
         </View>
       ) : null}
 
-      {/* Every item with a price box. */}
-      <View>
-        <ThemedText type="smallBold" style={{ fontSize: 16, marginBottom: Spacing.one }}>
-          Prices
-        </ThemedText>
-        {ordered.map((item) => (
-          <PriceRow
-            key={item.id}
-            item={item}
-            cost={costs.find((c) => c.itemId === item.id)}
-            currency={currency}
-            onOpen={() => onOpen(item)}
+      {/* Each person's share. */}
+      {isGroup && sum.plans.length ? (
+        <Section title="Per person" hint={sum.uneven ? 'Each share counts only the plans that person is on.' : 'Everyone is on every priced plan, so shares are equal.'}>
+          {sum.shares.map((s) => (
+            <ShareRow key={s.key} share={s} currency={currency} people={people} user={s.userId ? userOf(s.userId) : undefined} name={s.userId ? nameOf(s.userId) : ''} />
+          ))}
+        </Section>
+      ) : null}
+
+      {/* Who paid, and who owes whom. */}
+      {canSettle && sum.plans.length ? (
+        missingSettleUp ? (
+          <View style={[styles.notice, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText type="small">
+              To track who paid and who owes whom, run settle-up.sql in the Supabase SQL Editor.
+            </ThemedText>
+          </View>
+        ) : (
+          <SettleUpSection
+            trip={trip}
+            sum={sum}
+            payments={payments}
+            rates={rates}
+            nameOf={nameOf}
+            userOf={userOf}
             onError={onError}
           />
-        ))}
-        {ordered.length === 0 ? (
-          <ThemedText themeColor="textSecondary">Nothing on the trip yet.</ThemedText>
-        ) : null}
-      </View>
+        )
+      ) : null}
+
+      {/* Every plan with a price box. */}
+      <Section title="Prices" hint={isGroup ? 'Total is for everyone on the plan; Each is per person. Tap a plan to change who’s on it.' : undefined}>
+        {planned.map(row)}
+        {planned.length === 0 ? <ThemedText themeColor="textSecondary">Nothing on the itinerary yet.</ThemedText> : null}
+      </Section>
+
+      {ideas.length ? (
+        <Section title="Ideas" hint="Not on the itinerary yet, so not in the total or anyone's share.">
+          {ideas.map(row)}
+        </Section>
+      ) : null}
 
       {/* Settings. */}
       <View style={[styles.settings, { borderColor: theme.backgroundSelected }]}>
@@ -169,16 +253,33 @@ export function BudgetView({
           </View>
         </View>
         <View style={styles.setting}>
-          <ThemedText type="smallBold">Travellers</ThemedText>
+          <ThemedText type="smallBold">{people.named.length > 1 ? 'Guests not on Getmethere' : 'Travellers'}</ThemedText>
           <View style={styles.stepper}>
-            <Step label="−" onPress={() => travellers > 1 && save({ travellers: travellers - 1 })} />
-            <ThemedText type="smallBold" style={{ minWidth: 24, textAlign: 'center' }}>
-              {travellers}
-            </ThemedText>
-            <Step label="+" onPress={() => travellers < 50 && save({ travellers: travellers + 1 })} />
-            <ThemedText type="small" themeColor="textSecondary">
-              Per-person prices count once for each.
-            </ThemedText>
+            {people.named.length > 1 ? (
+              <>
+                <Step label="−" more={false} onPress={() => people.guests > 0 && save({ travellers: people.travellers - 1 })} />
+                <ThemedText type="smallBold" style={{ minWidth: 24, textAlign: 'center' }}>
+                  {people.guests}
+                </ThemedText>
+                <Step label="+" more onPress={() => people.travellers < 50 && save({ travellers: people.travellers + 1 })} />
+                <ThemedText type="small" themeColor="textSecondary">
+                  {people.named.length} on the trip{people.maybes.size ? ` (${people.maybes.size} maybe)` : ''}
+                  {people.guests ? ` + ${people.guests} ${people.guests === 1 ? 'guest' : 'guests'}` : ''} = {people.travellers} travellers. Guests
+                  share plans for everyone.
+                </ThemedText>
+              </>
+            ) : (
+              <>
+                <Step label="−" more={false} onPress={() => people.travellers > 1 && save({ travellers: people.travellers - 1 })} />
+                <ThemedText type="smallBold" style={{ minWidth: 24, textAlign: 'center' }}>
+                  {people.travellers}
+                </ThemedText>
+                <Step label="+" more onPress={() => people.travellers < 50 && save({ travellers: people.travellers + 1 })} />
+                <ThemedText type="small" themeColor="textSecondary">
+                  Per-person prices count once for each. Invite people to the trip to split plans between them.
+                </ThemedText>
+              </>
+            )}
           </View>
         </View>
         <View style={styles.setting}>
@@ -203,73 +304,366 @@ export function BudgetView({
   );
 }
 
-/** One item with its price, editable in place. Enter or leaving the box saves it; clearing it removes the price. */
+function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <View>
+      <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+        {title}
+      </ThemedText>
+      {hint ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ marginBottom: Spacing.one }}>
+          {hint}
+        </ThemedText>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+/** One person's share, opening to the plans it's made of. */
+function ShareRow({ share, currency, people, user, name }: { share: PersonShare; currency: string; people: BudgetPeople; user?: User; name: string }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const guest = share.key === 'guest';
+  return (
+    <View style={[styles.shareRow, { borderColor: theme.backgroundSelected }]}>
+      <Pressable onPress={() => setOpen(!open)} style={styles.shareHead} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+        {user ? (
+          <Avatar user={user} size={28} />
+        ) : (
+          <View style={[styles.icon, { backgroundColor: theme.backgroundSelected, width: 28, height: 28 }]}>
+            <ThemedText type="small">👤</ThemedText>
+          </View>
+        )}
+        <View style={{ flex: 1 }}>
+          <ThemedText type="small" style={{ fontWeight: '600' }}>
+            {guest ? `Each guest (${people.guests})` : name}
+            {share.maybe ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {'  '}Maybe
+              </ThemedText>
+            ) : null}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            {share.plans.length} {share.plans.length === 1 ? 'plan' : 'plans'} {open ? '▴' : '▾'}
+          </ThemedText>
+        </View>
+        <ThemedText type="smallBold" style={styles.money}>
+          {share.amount !== null ? formatMoney(share.amount, currency) : '—'}
+        </ThemedText>
+      </Pressable>
+      {open ? (
+        <View style={styles.sharePlans}>
+          {share.plans.map((p) => (
+            <View key={p.item.id} style={styles.sharePlan}>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flex: 1 }}>
+                {p.item.title}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.money}>
+                {p.amount !== null ? formatMoney(p.amount, currency) : '—'}
+              </ThemedText>
+            </View>
+          ))}
+          {share.plans.length === 0 ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Not on any priced plan yet.
+            </ThemedText>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Balances and the fewest payments to square everyone up, with a record of payments made. */
+function SettleUpSection({
+  trip,
+  sum,
+  payments,
+  rates,
+  nameOf,
+  userOf,
+  onError,
+}: {
+  trip: Trip;
+  sum: BudgetSummary;
+  payments: TripPayment[];
+  rates: Parameters<typeof settleUp>[2];
+  nameOf: (id: string) => string;
+  userOf: (id: string) => User | undefined;
+  onError: (message: string | null) => void;
+}) {
+  const theme = useTheme();
+  const { currency } = sum;
+  const s = settleUp(sum, payments, rates);
+  const anyPaid = sum.plans.some((p) => p.cost.paidBy);
+  const [busy, setBusy] = useState<string | null>(null);
+  const record = (from: string, to: string, amount: number) => {
+    const key = `${from}>${to}`;
+    setBusy(key);
+    addPayment({ tripId: trip.id, from, to, amount, currency })
+      .then(() => onError(null), (e: Error) => onError(e.message))
+      .finally(() => setBusy(null));
+  };
+  const hint = !anyPaid
+    ? 'Set who paid on each price below, and this works out who owes whom.'
+    : s.unpaid
+      ? `${s.unpaid} priced ${s.unpaid === 1 ? 'plan has' : 'plans have'} no payer yet and ${s.unpaid === 1 ? "isn't" : "aren't"} counted here.`
+      : 'Every priced plan has a payer.';
+  return (
+    <Section title="Settle up" hint={hint}>
+      {anyPaid ? (
+        <View style={{ gap: Spacing.three }}>
+          {/* Who pays whom. */}
+          <View style={[styles.transfers, { backgroundColor: theme.backgroundElement }]}>
+            {s.transfers.length ? (
+              s.transfers.map((t) => (
+                <View key={`${t.from}>${t.to}`} style={styles.transfer}>
+                  <ThemedText style={{ flex: 1 }}>
+                    <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                      {nameOf(t.from)}
+                    </ThemedText>
+                    {nameOf(t.from) === 'You' ? ' pay ' : ' pays '}
+                    <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                      {nameOf(t.to) === 'You' ? 'you' : nameOf(t.to)}
+                    </ThemedText>
+                  </ThemedText>
+                  <ThemedText type="smallBold" style={[styles.money, { fontSize: 16 }]}>
+                    {formatMoney(t.amount, currency)}
+                  </ThemedText>
+                  <Pressable
+                    onPress={() => busy === null && record(t.from, t.to, t.amount)}
+                    style={[styles.smallButton, { borderColor: Accent, opacity: busy === `${t.from}>${t.to}` ? 0.5 : 1 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Mark ${nameOf(t.from)} paying ${nameOf(t.to)} as done`}>
+                    <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                      Mark paid
+                    </ThemedText>
+                  </Pressable>
+                </View>
+              ))
+            ) : (
+              <ThemedText type="smallBold">✓ Everyone&apos;s square.</ThemedText>
+            )}
+          </View>
+
+          {/* Each person's balance. */}
+          <View>
+            {s.balances.map((b) => (
+              <View key={b.userId} style={[styles.balance, { borderColor: theme.backgroundSelected }]}>
+                {userOf(b.userId) ? <Avatar user={userOf(b.userId)!} size={24} /> : null}
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="small" style={{ fontWeight: '600' }}>
+                    {nameOf(b.userId)}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                    Paid {formatMoney(b.paid, currency)} · share {formatMoney(b.owes, currency)}
+                    {Math.abs(b.settled) >= 0.01 ? ` · ${b.settled > 0 ? 'sent' : 'received'} ${formatMoney(Math.abs(b.settled), currency)}` : ''}
+                  </ThemedText>
+                </View>
+                <ThemedText type="smallBold" style={[styles.money, { color: b.net > 0.005 ? GREEN : b.net < -0.005 ? RED : theme.textSecondary }]}>
+                  {b.net > 0.005 ? `gets ${formatMoney(b.net, currency)}` : b.net < -0.005 ? `owes ${formatMoney(-b.net, currency)}` : 'square'}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
+
+          {s.guestShare >= 0.01 ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Guests&apos; parts ({formatMoney(s.guestShare, currency)}) stay with whoever paid, since guests aren&apos;t on Getmethere.
+            </ThemedText>
+          ) : null}
+          {s.incomplete ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Some amounts are in other currencies and are left out until exchange rates load.
+            </ThemedText>
+          ) : null}
+
+          {/* Payments made so far. */}
+          {payments.length ? (
+            <View>
+              <ThemedText type="smallBold">Payments made</ThemedText>
+              {payments.map((p) => (
+                <View key={p.id} style={styles.payment}>
+                  <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+                    {nameOf(p.from)} paid {nameOf(p.to) === 'You' ? 'you' : nameOf(p.to)} {formatMoney(p.amount, p.currency)} ·{' '}
+                    {new Date(p.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  </ThemedText>
+                  <Pressable
+                    onPress={() => removePayment(trip.id, p.id).then(() => onError(null), (e: Error) => onError(e.message))}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove this payment"
+                    hitSlop={8}>
+                    <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
+                      Undo
+                    </ThemedText>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </Section>
+  );
+}
+
+/** "Everyone", "Jess M. and Tom R.", "Jess M., Tom R. and 2 more" */
+function whoLabel(p: PricedPlan | undefined, item: ItineraryItem, people: BudgetPeople, nameOf: (id: string) => string): string {
+  if (!item.details.who?.length || (p && !p.split)) return people.travellers > 1 ? 'Everyone' : '';
+  const names = (p?.userIds ?? item.details.who).map(nameOf);
+  if (names.length <= 2) return names.join(' and ');
+  return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+}
+
+/**
+ * One plan with its price, editable in place: the amount (Enter or leaving the box saves it; clearing it
+ * removes the price), whether it's for everyone on the plan or each of them, and who paid.
+ */
 function PriceRow({
   item,
   cost,
+  priced,
   currency,
+  people,
+  showPayer,
+  nameOf,
   onOpen,
   onError,
 }: {
   item: ItineraryItem;
   cost?: ItemCost;
+  priced?: PricedPlan;
   currency: string;
+  people: BudgetPeople;
+  showPayer: boolean;
+  nameOf: (id: string) => string;
   onOpen: () => void;
   onError: (message: string | null) => void;
 }) {
   const theme = useTheme();
   const [draft, setDraft] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const cur = cost?.currency ?? currency;
+  const run = (p: Promise<unknown>) => p.then(() => onError(null), (e: Error) => onError(e.message));
   const commit = () => {
     if (draft === null) return;
     const text = draft.replace(/[^0-9.]/g, '');
     setDraft(null);
     const amount = text ? Number(text) : null;
     if (amount === (cost?.amount ?? null)) return;
-    setItemCost(item.tripId, item.id, amount === null || !Number.isFinite(amount) ? null : { amount, currency: cur, perPerson: cost?.perPerson ?? false }).then(
-      () => onError(null),
-      (e: Error) => onError(e.message),
+    void run(
+      setItemCost(item.tripId, item.id, amount === null || !Number.isFinite(amount) ? null : { amount, currency: cur, perPerson: cost?.perPerson ?? false }),
     );
   };
+  const who = whoLabel(priced, item, people, nameOf);
+  const heads = priced?.heads ?? 1;
+  const maths =
+    cost && priced && heads > 1
+      ? cost.perPerson
+        ? `${formatMoney(cost.amount, cost.currency)} × ${heads} = ${formatMoney(priced.groupAmount, cost.currency)}`
+        : `${formatMoney(priced.groupAmount / heads, cost.currency)} each`
+      : '';
+  // Whoever could have paid: the people on the plan first, then everyone else on the trip.
+  const payers = [...new Set([...(priced?.userIds ?? []), ...people.named])];
   return (
     <View style={[styles.priceRow, { borderColor: theme.backgroundSelected }]}>
-      <Pressable onPress={onOpen} style={styles.priceItem} accessibilityRole="button">
-        <View style={[styles.icon, { backgroundColor: AccentTint }]}>
-          <ItemIcon item={item} size={14} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <ThemedText type="small" numberOfLines={1} style={{ fontWeight: '600' }}>
-            {item.title}
+      <View style={styles.priceTop}>
+        <Pressable onPress={onOpen} style={styles.priceItem} accessibilityRole="button">
+          <View style={[styles.icon, { backgroundColor: AccentTint }]}>
+            <ItemIcon item={item} size={14} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <ThemedText type="small" numberOfLines={1} style={{ fontWeight: '600' }}>
+              {item.title}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }} numberOfLines={2}>
+              {[item.day ? formatDay(item.day) : 'Idea', who, maths].filter(Boolean).join(' · ')}
+            </ThemedText>
+          </View>
+        </Pressable>
+        <View style={styles.priceBox}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {cur}
           </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-            {item.day ? formatDay(item.day) : 'Idea'}
-            {cost?.perPerson ? ` · ${costLabel(cost)}` : ''}
-          </ThemedText>
+          <TextInput
+            value={draft ?? (cost ? String(cost.amount) : '')}
+            onChangeText={setDraft}
+            onBlur={commit}
+            onSubmitEditing={commit}
+            placeholder="—"
+            placeholderTextColor={theme.textSecondary}
+            keyboardType="decimal-pad"
+            accessibilityLabel={`Price of ${item.title}`}
+            style={[styles.input, styles.priceInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
+          />
         </View>
-      </Pressable>
-      <View style={styles.priceBox}>
-        <ThemedText type="small" themeColor="textSecondary">
-          {cur}
-        </ThemedText>
-        <TextInput
-          value={draft ?? (cost ? String(cost.amount) : '')}
-          onChangeText={setDraft}
-          onBlur={commit}
-          onSubmitEditing={commit}
-          placeholder="—"
-          placeholderTextColor={theme.textSecondary}
-          keyboardType="decimal-pad"
-          accessibilityLabel={`Price of ${item.title}`}
-          style={[styles.input, styles.priceInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
-        />
       </View>
+      {cost && (people.travellers > 1 || showPayer) ? (
+        <View style={styles.priceOptions}>
+          {people.travellers > 1 ? (
+            <View style={[styles.segment, { borderColor: theme.backgroundSelected }]} accessibilityRole="radiogroup">
+              {[
+                { label: 'Total', value: false },
+                { label: 'Each', value: true },
+              ].map((o) => (
+                <Pressable
+                  key={o.label}
+                  onPress={() => o.value !== cost.perPerson && run(setItemCost(item.tripId, item.id, { ...cost, perPerson: o.value }))}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: cost.perPerson === o.value }}
+                  accessibilityLabel={o.value ? 'Price is per person' : 'Price is for everyone on the plan'}
+                  style={[styles.segmentOption, cost.perPerson === o.value && { backgroundColor: theme.backgroundSelected }]}>
+                  <ThemedText type="small" style={{ fontSize: 12, fontWeight: cost.perPerson === o.value ? '700' : '400' }}>
+                    {o.label}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {showPayer ? (
+            <Pressable
+              onPress={() => setPicking(!picking)}
+              style={[styles.payer, { borderColor: theme.backgroundSelected }]}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: picking }}>
+              <ThemedText type="small" style={{ fontSize: 12 }} themeColor={cost.paidBy ? undefined : 'textSecondary'}>
+                {cost.paidBy ? `Paid by ${nameOf(cost.paidBy)}` : 'Who paid?'} ▾
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {picking && cost ? (
+        <View style={styles.payerChoices}>
+          {payers.map((id) => (
+            <Chip
+              key={id}
+              label={nameOf(id)}
+              selected={cost.paidBy === id}
+              onPress={() => {
+                setPicking(false);
+                void run(setItemCost(item.tripId, item.id, { ...cost, paidBy: id }));
+              }}
+            />
+          ))}
+          <Chip
+            label="Nobody yet"
+            selected={!cost.paidBy}
+            onPress={() => {
+              setPicking(false);
+              void run(setItemCost(item.tripId, item.id, { ...cost, paidBy: null }));
+            }}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
 
-function Step({ label, onPress }: { label: string; onPress: () => void }) {
+function Step({ label, more, onPress }: { label: string; more: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={styles.step} accessibilityRole="button" accessibilityLabel={label === '+' ? 'More travellers' : 'Fewer travellers'}>
+    <Pressable onPress={onPress} style={styles.step} accessibilityRole="button" accessibilityLabel={more ? 'More' : 'Fewer'}>
       <ThemedText type="smallBold" style={{ color: Accent, fontSize: 18 }}>
         {label}
       </ThemedText>
@@ -288,8 +682,24 @@ const styles = StyleSheet.create({
   catLabel: { width: 120 },
   catBar: { flex: 1, height: 8 },
   catAmount: { width: 96, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
+  money: { textAlign: 'right', fontVariant: ['tabular-nums'] },
+  shareRow: { borderBottomWidth: 1, paddingVertical: Spacing.two },
+  shareHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  sharePlans: { paddingLeft: 36, paddingTop: Spacing.one, gap: 2 },
+  sharePlan: { flexDirection: 'row', gap: Spacing.two },
+  transfers: { borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
+  transfer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  smallButton: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: Spacing.two + 2, paddingVertical: 4 },
+  balance: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
+  payment: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 4 },
+  priceRow: { paddingVertical: Spacing.two, borderBottomWidth: 1, gap: Spacing.one },
+  priceTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   priceItem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  priceOptions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingLeft: 38, flexWrap: 'wrap' },
+  payerChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one, paddingLeft: 38 },
+  segment: { flexDirection: 'row', borderWidth: 1, borderRadius: 999, overflow: 'hidden' },
+  segmentOption: { paddingHorizontal: Spacing.two + 2, paddingVertical: 3 },
+  payer: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two + 2, paddingVertical: 3 },
   icon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   priceBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one + 2, fontSize: 15 },
