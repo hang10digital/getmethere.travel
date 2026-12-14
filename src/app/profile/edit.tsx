@@ -14,6 +14,7 @@ import { CardAction } from '@/components/trip-card';
 import { Button, CharCount, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { UsernameField, type UsernameStatus } from '@/components/username-field';
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
+import { useBadgeReport } from '@/hooks/use-badge-report';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadItemsFor, loadMyTrips, updateProfile } from '@/lib/api';
@@ -92,6 +93,7 @@ function Editor({ user }: { user: User }) {
   const [countryQuery, setCountryQuery] = useState('');
   const [uploading, setUploading] = useState<'avatar' | 'cover' | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
+  const badges = useBadgeReport(user.id).report; // which traveller skins are unlocked
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const onUsernameStatus = useCallback((s: UsernameStatus) => setUsernameStatus(s), []);
@@ -222,7 +224,7 @@ function Editor({ user }: { user: User }) {
             {avatarUrl ? <CardAction label="Use the default picture" onPress={() => setAvatarUrl('')} /> : null}
           </View>
         </View>
-        {showLibrary ? <AvatarLibrary value={avatarUrl} onPick={setAvatarUrl} /> : null}
+        {showLibrary ? <AvatarLibrary value={avatarUrl} onPick={setAvatarUrl} report={badges} /> : null}
         <Row>
           <Field label="First name" value={first} onChangeText={setFirst} autoComplete="given-name" maxLength={LIMITS.firstName} />
           <Field label="Last name" value={last} onChangeText={setLast} autoComplete="family-name" maxLength={LIMITS.lastName} />
