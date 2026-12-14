@@ -7,6 +7,7 @@ import { CitySection } from '@/components/city-ui';
 import { FlightDealCard } from '@/components/flight-deal-card';
 import { LoungeCard, LoungeShelf } from '@/components/lounge-card';
 import { CardGrid } from '@/components/place-card';
+import { AirportRentalCars } from '@/components/rental-car-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
@@ -105,6 +106,8 @@ function AirportPage({ a }: { a: AirportInfo }) {
           <Pill key={o.code} href={airportHref(o.code)} label={`${o.code} · ${o.name}`} />
         ))}
       </View>
+
+      <AirportRentalCars code={a.code} city={a.city} />
 
       {a.airlines.length ? (
         <CitySection title="Airlines based here">

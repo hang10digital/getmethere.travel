@@ -87,3 +87,18 @@ export function PointsUpsell() {
     />
   );
 }
+
+/** The fare alerts upsell: Jetsetter (and Professional). */
+export function AlertsUpsell() {
+  return (
+    <UpgradeCard
+      icon="🔔"
+      plans="Jetsetter plan"
+      title="Alerts come with Jetsetter"
+      text="Watch the routes you care about and hear when award seats open up or cash fares drop."
+      perks={['Points seat alerts by route, region, cabin and program', 'Cash fare alerts with your own price cap', 'Up to 25 alerts, pause any time']}
+      secondary={{ label: 'Compare plans', href: '/pricing' }}
+      compact
+    />
+  );
+}

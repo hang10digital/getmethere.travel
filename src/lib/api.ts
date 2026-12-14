@@ -13,6 +13,7 @@ import { itemPlaceName } from './plan-kind';
 import { compile, EMPTY_FILTERS, matches, norm, tripFacts, type Filters, type TripFacts } from './explore';
 import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
 import { searchParams } from './explore-search-params';
+import { resetAlerts } from './fare-alerts';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
 import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
@@ -289,6 +290,7 @@ export async function signUp(name: string, email: string, password: string): Pro
 }
 
 export async function signOut() {
+  resetAlerts();
   if (!supabase) return store.signOut();
   await supabase.auth.signOut();
   store.cacheSession(null);

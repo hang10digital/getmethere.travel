@@ -21,6 +21,9 @@ const BRANDS = [
   'airalo.com',
   'intui.travel',
   'welcomepickups.com',
+  // Rental cars
+  'economybookings.com',
+  'discovercars.com',
 ];
 
 const allowed = (url: URL) =>
