@@ -1,5 +1,6 @@
 /**
- * Saved for this trip: guides (lists), neighbourhoods, cities and sample days kept with a trip while
+ * Saved for this trip: guides (lists), neighbourhoods, cities, sample days, flight fares and other
+ * travellers' trips kept with a trip while
  * it's being planned (trip-resources.sql). They sit at the top of the trip's Ideas tab. Places and
  * experiences go into the trip as ideas instead (SaveToTrip), so they never land here.
  *
@@ -9,20 +10,21 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import type { FlightDeal } from './deals';
-import type { Heartable, HeartKind } from './hearts';
+import { heartHref, type Heartable, type HeartKind } from './hearts';
 import * as store from './store';
 import { watchChannel } from './live-channels';
 import { isSupabaseConfigured, supabase } from './supabase';
 
-export type ResourceKind = Extract<HeartKind, 'city' | 'area' | 'list' | 'day' | 'guide'> | 'flight';
-export const RESOURCE_KINDS: ResourceKind[] = ['flight', 'guide', 'list', 'area', 'day', 'city'];
+/** 'trip': someone else's public trip, kept to borrow from (key: its id). */
+export type ResourceKind = Extract<HeartKind, 'city' | 'area' | 'list' | 'day' | 'guide'> | 'flight' | 'trip';
+export const RESOURCE_KINDS: ResourceKind[] = ['flight', 'trip', 'guide', 'list', 'area', 'day', 'city'];
 export const isResourceKind = (k: string): k is ResourceKind => (RESOURCE_KINDS as string[]).includes(k);
 
 /**
  * Something that can be saved to a trip: anything with a Save bookmark (places go in as ideas), or a
  * flight fare. A fare keeps a snapshot of what was seen in `fare`, since live prices change.
  */
-export type TripSaveable = Omit<Heartable, 'kind'> & { kind: HeartKind | 'flight'; fare?: SavedFare };
+export type TripSaveable = Omit<Heartable, 'kind'> & { kind: HeartKind | 'flight' | 'trip'; fare?: SavedFare };
 
 /** A flight fare as it was when saved: the deal itself, and when its price was seen. */
 export type SavedFare = FlightDeal & { seenAt: string };
@@ -44,9 +46,14 @@ export type TripResource = {
 };
 
 /** What a trip save is called on its card. */
-export const RESOURCE_LABEL: Record<ResourceKind, string> = { flight: 'Flight', list: 'Guide', area: 'Neighbourhood', day: 'Sample day', city: 'City', guide: 'Travel guide' };
+export const RESOURCE_LABEL: Record<ResourceKind, string> = { flight: 'Flight', trip: 'Trip', list: 'Guide', area: 'Neighbourhood', day: 'Sample day', city: 'City', guide: 'Travel guide' };
+
+/** A saved thing's own page. */
+export const resourceHref = (r: Pick<TripResource, 'kind' | 'key'>): string =>
+  r.kind === 'trip' ? `/trips/${r.key}` : heartHref({ kind: r.kind as HeartKind, key: r.key });
 
 const NEEDS_GUIDES = 'Saving travel guides to a trip needs a quick database update first: run guide-saves.sql in Supabase.';
+const NEEDS_TRIPS = 'Saving trips to a trip needs a quick database update first: run trip-resource-trips.sql in Supabase.';
 const NEEDS_FLIGHTS = 'Saving flights to a trip needs a quick database update first: run trip-resource-flights.sql in Supabase.';
 export const NEEDS_TRIP_RESOURCES = 'Saving to a trip needs a quick database update first: run trip-resources.sql in Supabase.';
 
@@ -169,6 +176,7 @@ export async function addTripResource(tripId: string, thing: TripSaveable & { ki
   if (error) {
     put(tripId, before);
     if (resource.kind === 'guide' && /kind_check/i.test(error.message)) throw new Error(NEEDS_GUIDES);
+    if (resource.kind === 'trip' && /kind_check/i.test(error.message)) throw new Error(NEEDS_TRIPS);
     if (resource.kind === 'flight' && /details|kind_check|schema cache/i.test(error.message)) throw new Error(NEEDS_FLIGHTS);
     if (/relation|schema cache|does not exist/i.test(error.message)) throw new Error(NEEDS_TRIP_RESOURCES);
     throw new Error(error.message);

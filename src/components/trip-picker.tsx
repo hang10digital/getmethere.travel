@@ -196,7 +196,13 @@ function TripPicker({ pick, onClose }: { pick: TripPick; onClose: () => void }) 
   const items = useStore(selectAllItems);
   // Trips you plan, plus (for plans, not saved guides) trips where you're a contributor: those get ideas.
   const mine = useMemo(
-    () => allTrips.filter((t) => canEditTrip(t, user?.id ?? null) || (!pick.resource && canSuggestTrip(t, user?.id ?? null))),
+    () =>
+      allTrips.filter(
+        (t) =>
+          // A trip can't be kept inside itself.
+          !(pick.resource?.kind === 'trip' && pick.resource.key === t.id) &&
+          (canEditTrip(t, user?.id ?? null) || (!pick.resource && canSuggestTrip(t, user?.id ?? null))),
+      ),
     [allTrips, user?.id, pick.resource],
   );
   const ideasOnly = (t: Pick<Trip, 'id'>) => {

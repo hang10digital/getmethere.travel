@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
-import { useFeatured, withFeatured } from '@/components/featured';
+import { featuredAsPlace, featuredSlots, useFeatured, withFeatured } from '@/components/featured';
 import { ExperienceTile, TicketCard } from '@/components/ideas-ui';
 import { FilterBar, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
-import { placeHeart } from '@/components/place-card';
+import { placeHeart, PlaceCard } from '@/components/place-card';
 import { useCityAreas, type CityArea } from '@/lib/areas';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
@@ -16,7 +16,7 @@ import { CUISINES, cuisinesOf, kindLine, KINDS, KINDS_OF_INTEREST, kindOf, type 
 import { audioToursUrl, openPartner, ticketsUrl } from '@/lib/affiliate';
 import { placeTickets, ticketRank } from '@/lib/place-booking';
 import { KIND_LABEL, moreTickets } from '@/lib/ticket-catalog';
-import { experienceGroups, SECTIONS, type ExpGroup, type ExpSection } from '@/lib/experience-types';
+import { experienceGroups, experienceType, SECTIONS, type ExpGroup, type ExpSection } from '@/lib/experience-types';
 import { useTheme } from '@/hooks/use-theme';
 import { loadThingCosts, requestThingStats } from '@/lib/api';
 import { byVotes, thingId, type ThingStats } from '@/lib/hearts';
@@ -144,7 +144,8 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
     .sort(sorter(sort, facts));
   const filterKey = `${query}|${view}|${kind}|${cuisine}|${time}|${cost}|${area}|${who}|${when}|${quick}|${extras}|${sort}`;
   const { page, more, shown, total } = usePaging(places, filterKey, 24);
-  const featuredHere = useFeatured(view === 'experiences' ? undefined : city?.key, group === 'eat' ? 'eat' : 'do');
+  // Experiences: single businesses that run them (a cruise line, a surf school) take the featured slots.
+  const featuredHere = useFeatured(city?.key, view === 'experiences' ? 'experience' : group === 'eat' ? 'eat' : 'do');
 
   if (!city) {
     return (
@@ -231,9 +232,16 @@ export function ThingsScreen({ view }: { view: ThingsView }) {
                   </ThemedText>
                 </View>
                 <Grid minWidth={260} max={3} rowGap={Spacing.four}>
-                  {x.list.map((g) => (
-                    <ExperienceTile key={g.key} group={g} city={city} />
-                  ))}
+                  {featuredSlots(
+                    x.list,
+                    words.length ? [] : featuredHere.filter((f) => experienceType(f.name).section === x.value),
+                  ).map((s) =>
+                    s.featured ? (
+                      <PlaceCard key={`featured:${s.featured.key}`} place={featuredAsPlace(s.featured, city.places)} featured />
+                    ) : (
+                      <ExperienceTile key={s.item.key} group={s.item} city={city} />
+                    ),
+                  )}
                 </Grid>
               </View>
             ))}

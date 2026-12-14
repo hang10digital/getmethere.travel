@@ -6,10 +6,11 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatRange } from '@/lib/dates';
 import { BUDGETS, mainStyle, STYLE_ICONS, type TripFacts } from '@/lib/explore';
-import { selectUser, useStore } from '@/lib/store';
+import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 
 import { HoverHint } from './hover-hint';
+import { AddToTripButton } from './save-to-trip';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -39,6 +40,10 @@ export function TripCard({
   facts?: Pick<TripFacts, 'places' | 'budget' | 'styles'>;
 }) {
   const owner = useStore(selectUser(trip.ownerId), trip.ownerId);
+  const me = useStore(selectCurrentUser);
+  // Someone else's trip: + keeps it with one of yours (Saved for this trip, on its Ideas), to borrow
+  // plans from while you plan. Never on a trip you own or are already on.
+  const theirs = !me || (trip.ownerId !== me.id && !trip.memberIds.includes(me.id));
   return (
     <View style={styles.card}>
       <Link href={`/trips/${trip.id}`} asChild>
@@ -52,6 +57,12 @@ export function TripCard({
           </TripCover>
         </Pressable>
       </Link>
+      {theirs ? (
+        <AddToTripButton
+          label="Save to one of your trips"
+          thing={{ kind: 'trip', key: trip.id, name: trip.title, location: trip.destination, photoUrl: trip.coverUrl }}
+        />
+      ) : null}
       <View style={styles.meta}>
         {noteNode ? (
           <View style={styles.noteRow}>{noteNode}</View>
