@@ -21,6 +21,7 @@ import { formatDay } from '@/lib/dates';
 import { cityOf, money } from '@/lib/deals';
 import { usePlacePhoto } from '@/lib/place-photos';
 import { useLoad } from '@/hooks/use-load';
+import { shortName } from '@/lib/profile';
 import type { User } from '@/lib/types';
 
 import { AreaPhoto } from './area-ui';
@@ -73,7 +74,10 @@ export function TripResources({
   const sorted = [...resources].sort(
     (a, b) => RESOURCE_KINDS.indexOf(a.kind) - RESOURCE_KINDS.indexOf(b.kind) || b.createdAt.localeCompare(a.createdAt),
   );
-  const nameOf = (id: string) => people.find((p) => p.id === id)?.name.split(' ')[0];
+  const nameOf = (id: string) => {
+    const p = people.find((x) => x.id === id);
+    return p ? shortName(p) : undefined;
+  };
 
   return (
     <View style={{ gap: Spacing.two }}>

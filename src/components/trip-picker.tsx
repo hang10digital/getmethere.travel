@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { addItem, createTrip, deleteItem, deleteTrip, loadItemsFor, loadMyTrips, PlanLimitError, updateItem } from '@/lib/api';
 import { daysBetween, daysUntil, formatDay } from '@/lib/dates';
 import { slug } from '@/lib/discover';
-import { canEditTrip, getState, selectCurrentUser, selectMyTrips, useStore, type NewItem, type State } from '@/lib/store';
+import { canEditTrip, canSuggestTrip, getState, selectCurrentUser, selectMyTrips, useStore, type NewItem, type State } from '@/lib/store';
 import { scheduleOn } from '@/lib/suggest-day';
 import { addTripResource, removeTripResource, RESOURCE_LABEL, tripsWith, type ResourceKind, type TripSaveable } from '@/lib/trip-resources';
 import type { ItineraryItem, Trip } from '@/lib/types';
@@ -188,7 +188,15 @@ function TripPicker({ pick, onClose }: { pick: TripPick; onClose: () => void }) 
   const user = useStore(selectCurrentUser);
   const allTrips = useStore(selectMyTrips);
   const items = useStore(selectAllItems);
-  const mine = useMemo(() => allTrips.filter((t) => canEditTrip(t, user?.id ?? null)), [allTrips, user?.id]);
+  // Trips you plan, plus (for plans, not saved guides) trips where you're a contributor: those get ideas.
+  const mine = useMemo(
+    () => allTrips.filter((t) => canEditTrip(t, user?.id ?? null) || (!pick.resource && canSuggestTrip(t, user?.id ?? null))),
+    [allTrips, user?.id, pick.resource],
+  );
+  const ideasOnly = (t: Pick<Trip, 'id'>) => {
+    const trip = allTrips.find((x) => x.id === t.id);
+    return !!trip && !canEditTrip(trip, user?.id ?? null);
+  };
   const { suggested, others, past } = useMemo(() => rankTrips(mine, items, pick.where), [mine, items, pick.where]);
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState('');
@@ -226,9 +234,11 @@ function TripPicker({ pick, onClose }: { pick: TripPick; onClose: () => void }) 
     }
     const ids: string[] = [];
     const inTrip = getState().items.filter((i) => i.tripId === tripId);
+    // Contributors can only add ideas: dated plans go in without their day.
+    const asIdeas = ideasOnly({ id: tripId });
     for (const p of list) {
       if (inTrip.some((i) => slug(i.title) === slug(p.title))) continue;
-      ids.push(await addItem(tripId, p));
+      ids.push(await addItem(tripId, asIdeas ? { ...p, day: null } : p));
     }
     return ids;
   };
@@ -310,7 +320,7 @@ function TripPicker({ pick, onClose }: { pick: TripPick; onClose: () => void }) 
             {t.title}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {whenLine(t)}
+            {ideasOnly(t) ? `${whenLine(t)} · As an idea` : whenLine(t)}
           </ThemedText>
         </View>
         {already ? (
@@ -430,6 +440,8 @@ function schedulable(note: Added): { idea: ItineraryItem; days: string[] } | nul
   const trip = s.trips.find((t) => t.id === note.trip.id);
   const idea = s.items.find((i) => i.id === note.itemIds[0]);
   if (!trip?.startDate || !trip.endDate || !idea || idea.day) return null;
+  // Only planners put ideas on a day.
+  if (!canEditTrip(trip, s.currentUserId)) return null;
   return { idea, days: daysBetween(trip.startDate, trip.endDate) };
 }
 

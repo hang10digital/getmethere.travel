@@ -1,8 +1,9 @@
 /**
  * Trips with friends: who is on a trip, what they can do, and whether they're coming.
  *
- * The owner always plans and is going. Everyone else is a member with a role (planner edits, viewer only
- * looks) and an RSVP. People who join through the invite link are going planners; people someone adds
+ * The owner always plans and is going. Everyone else is a member with a role and an RSVP. Roles:
+ * planners change everything; contributors add ideas (and change their own), vote and chat, but can't
+ * change the itinerary; viewers see the trip and chat. Prices, tickets and files are planners only. People who join through the invite link are going planners; people someone adds
  * by name or email start as invited and answer Going, Maybe or Can't make it.
  */
 import type { Rsvp, Trip, TripMember, TripRole } from './types';
@@ -25,6 +26,14 @@ export function isPlannerOf(trip: Pick<Trip, 'ownerId' | 'memberIds' | 'members'
   return memberOf(trip, userId)?.role === 'planner';
 }
 
+/** Can add ideas and vote on plans: the owner, planners and contributors. */
+export function canSuggestOn(trip: Pick<Trip, 'ownerId' | 'memberIds' | 'members'>, userId: string | null | undefined): boolean {
+  if (!userId) return false;
+  if (trip.ownerId === userId) return true;
+  const role = memberOf(trip, userId)?.role;
+  return role === 'planner' || role === 'contributor';
+}
+
 /** Owner or any member: can see the trip even when it's private. */
 export function isOnTrip(trip: Pick<Trip, 'ownerId' | 'memberIds'>, userId: string | null | undefined): boolean {
   return !!userId && (trip.ownerId === userId || trip.memberIds.includes(userId));
@@ -36,7 +45,13 @@ export const RSVP_CHOICES: { value: Exclude<Rsvp, 'invited'>; label: string }[] 
   { value: 'maybe', label: 'Maybe' },
   { value: 'no', label: "Can't make it" },
 ];
-export const ROLE_LABEL: Record<TripRole, string> = { planner: 'Can plan', viewer: 'Can view' };
+export const ROLE_LABEL: Record<TripRole, string> = { planner: 'Planner', contributor: 'Contributor', viewer: 'Viewer' };
+/** The three roles, most access first, with what each one can do (shown wherever a role is picked). */
+export const ROLE_CHOICES: { value: TripRole; label: string; hint: string }[] = [
+  { value: 'planner', label: 'Planner', hint: 'Adds and changes flights, stays and plans, and invites people.' },
+  { value: 'contributor', label: 'Contributor', hint: 'Adds ideas, votes and comments, but can’t change the itinerary.' },
+  { value: 'viewer', label: 'Viewer', hint: 'Sees the whole trip and chats, but can’t change anything.' },
+];
 
 /** How many people of each answer, counting the owner as going. */
 export function rsvpCounts(trip: Pick<Trip, 'memberIds' | 'members'>) {

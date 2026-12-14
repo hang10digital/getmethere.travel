@@ -3,7 +3,7 @@ import { Link, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import { costLabel, type ItemCost } from '@/lib/budget';
@@ -14,7 +14,8 @@ import { useItemPhoto } from '@/lib/place-photos';
 import { accessTo, airportByCode, loungeDetails, loungeOfItem, loungeRules, type Lounge } from '@/lib/lounges';
 import { selectMyWallet, selectUser, useStore } from '@/lib/store';
 import type { Attachment } from '@/lib/attachments';
-import type { ItineraryItem } from '@/lib/types';
+import { shortName } from '@/lib/profile';
+import type { ItineraryItem, User } from '@/lib/types';
 
 import { useInfoHref } from './explore-links';
 import { BookLinks, itemBookLinks } from './book-links';
@@ -26,6 +27,7 @@ import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage, itemPlaceHref } from './place-card';
 
+import { Avatar } from './avatar';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { formatTime } from '@/lib/prefs';
@@ -73,8 +75,14 @@ export function ItemRow({
   onComment,
   onSchedule,
   actions,
+  votes,
+  onVote,
 }: {
   item: ItineraryItem;
+  /** Who on the trip gave this plan 👍 or 👎, and your own vote. Left out when votes aren't shown. */
+  votes?: PlanVotes;
+  /** Casts or takes back your vote (planners and contributors). Without it the votes are read-only. */
+  onVote?: (vote: 1 | -1 | null) => void;
   /** A planner's controls for this plan (edit, move, delete), shown at the top once it's open. */
   actions?: ReactNode;
   /** Opens the day picker to move an undated idea onto the itinerary (planners only). */
@@ -129,6 +137,7 @@ export function ItemRow({
     !open && d.confirmation ? 'Booked' : '',
     !open && attachments?.length ? (attachments.length === 1 ? 'Ticket attached' : `${attachments.length} files`) : '',
     !open && comments ? `${comments} ${comments === 1 ? 'comment' : 'comments'}` : '',
+    !open && votes && (votes.up.length || votes.down.length) ? voteSummary(votes) : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -252,10 +261,14 @@ export function ItemRow({
             {infoHref ? <IconButton icon="info" label={`About ${item.title.trim()}`} onPress={() => router.push(infoHref)} /> : null}
             <View style={{ flex: 1 }} />
             {addedBy ? (
-              <ThemedText type="small" themeColor="textSecondary">
-                Added by {addedBy.name}
-              </ThemedText>
+              <View style={styles.addedBy}>
+                <Avatar user={addedBy} size={18} />
+                <ThemedText type="small" themeColor="textSecondary">
+                  Added by {shortName(addedBy)}
+                </ThemedText>
+              </View>
             ) : null}
+            {votes && (onVote || votes.up.length || votes.down.length) ? <VoteButtons votes={votes} onVote={onVote} title={item.title} /> : null}
             {onComment && (
               <Pressable onPress={onComment} accessibilityLabel={`Comment on ${item.title}`} hitSlop={8} style={styles.comment}>
                 <LineIcon name="chat" color={theme.textSecondary} size={15} />
@@ -279,6 +292,16 @@ export function ItemRow({
               </Pressable>
             )}
           </View>
+          {votes && (votes.up.length || votes.down.length) ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {[
+                votes.up.length ? `👍 ${votes.up.map(shortName).join(', ')}` : '',
+                votes.down.length ? `👎 ${votes.down.map(shortName).join(', ')}` : '',
+              ]
+                .filter(Boolean)
+                .join('   ')}
+            </ThemedText>
+          ) : null}
           {attach.error ? (
             <ThemedText type="small" style={{ color: '#D93F3F' }}>
               {attach.error}
@@ -288,6 +311,47 @@ export function ItemRow({
       )}
     </View>
   );
+}
+
+/** Who on a trip voted which way on one plan. */
+export type PlanVotes = { up: User[]; down: User[]; mine: 1 | -1 | 0 };
+
+/** "👍 3 · 👎 1" for the closed card. */
+const voteSummary = (v: PlanVotes) => [v.up.length ? `👍 ${v.up.length}` : '', v.down.length ? `👎 ${v.down.length}` : ''].filter(Boolean).join(' · ');
+
+/** 👍 n and 👎 n. Tapping one votes; tapping your own again takes it back. Read-only without onVote. */
+function VoteButtons({ votes, onVote, title }: { votes: PlanVotes; onVote?: (vote: 1 | -1 | null) => void; title: string }) {
+  const theme = useTheme();
+  const button = (v: 1 | -1) => {
+    const on = votes.mine === v;
+    const n = v === 1 ? votes.up.length : votes.down.length;
+    const label = `${v === 1 ? 'Thumbs up' : 'Thumbs down'} for ${title}${n ? `, ${n}` : ''}`;
+    return (
+      <Pressable
+        key={v}
+        disabled={!onVote}
+        onPress={() => onVote?.(on ? null : v)}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityState={{ selected: on, disabled: !onVote }}
+        accessibilityLabel={on ? `Take back your ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label}
+        style={({ pressed }) => [
+          styles.vote,
+          { borderColor: on ? Accent : theme.backgroundSelected, backgroundColor: on ? AccentTint : 'transparent' },
+          pressed && { backgroundColor: theme.backgroundElement },
+        ]}>
+        <ThemedText type="small" style={{ fontSize: 13 }}>
+          {v === 1 ? '👍' : '👎'}
+        </ThemedText>
+        {n ? (
+          <ThemedText type="small" style={{ fontWeight: '700', color: on ? Accent : theme.textSecondary }}>
+            {n}
+          </ThemedText>
+        ) : null}
+      </Pressable>
+    );
+  };
+  return <View style={styles.votes}>{[button(1), button(-1)]}</View>;
 }
 
 /** "Lufthansa LH467", or "LH467 + LH2034" for a connection. Upper-cased by the label style. */
@@ -339,6 +403,9 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.two, marginTop: Spacing.one },
   iconButton: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: -Spacing.one },
   comment: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  addedBy: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  votes: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  vote: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   chevron: { fontSize: 16, lineHeight: 22, paddingLeft: Spacing.one },
   details: { borderTopWidth: 1, paddingTop: 12, gap: 6 },
   bigPhoto: { width: '100%', height: 260, borderRadius: 12, marginBottom: Spacing.one },

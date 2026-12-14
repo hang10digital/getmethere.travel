@@ -6,7 +6,7 @@ import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-n
 import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
-import { ItemRow } from '@/components/item-row';
+import { ItemRow, type PlanVotes } from '@/components/item-row';
 import { IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
 import { PlanActions } from '@/components/plan-actions';
@@ -63,7 +63,9 @@ import { TripAssistant } from '@/components/trip-assistant';
 import { EmailImports, EmailInboxCard } from '@/components/email-import';
 import { useEmailImports } from '@/lib/email-import';
 import { CoverPicker } from '@/components/cover-picker';
-import { canEditTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
+import { canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
+import { shortName } from '@/lib/profile';
+import { setTripVote, useTripVotes } from '@/lib/trip-votes';
 import type { ItineraryItem, User } from '@/lib/types';
 
 type Tab = 'itinerary' | 'ideas' | 'chat' | 'assistant' | 'files' | 'budget' | 'settings';
@@ -90,6 +92,9 @@ export default function TripScreen() {
   const [titleSaved, setTitleSaved] = useState(false);
   const [online, setOnline] = useState<string[]>([]);
   const isPlanner = !!trip && canEditTrip(trip, user?.id ?? null);
+  // Contributors add ideas (and change their own) and vote, but don't change the itinerary.
+  const canSuggest = !!trip && canSuggestTrip(trip, user?.id ?? null);
+  const contributor = canSuggest && !isPlanner;
   // Owner or anyone added to the trip (planners and viewers): sees it even when private, and who's going.
   const onTrip = !!trip && isOnTrip(trip, user?.id);
   const myMembership = trip ? memberOf(trip, user?.id) : undefined;
@@ -111,6 +116,9 @@ export default function TripScreen() {
   const unread = useStore(selectUnread(id), id);
   const unreadMentions = useStore(selectUnreadMentions(id), id);
   const [chatAbout, setChatAbout] = useState<string | null>(null);
+  // 👍 / 👎 on plans: everyone on the trip sees them; planners and contributors vote.
+  const tripVotes = useTripVotes(id, onTrip);
+  const usersById = useStore((s) => s.users);
   // Tickets and files are private to planners: nothing is fetched for anyone else.
   const attachments = useTripAttachments(id, isPlanner);
   const filesFor = (itemId: string) => (isPlanner ? attachments.filter((a) => a.itemId === itemId) : undefined);
@@ -201,6 +209,15 @@ export default function TripScreen() {
   const budgetLabel = priced?.total ? formatMoney(priced.total, currency) : null;
 
   const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
+  const votesFor = (item: ItineraryItem): PlanVotes | undefined => {
+    if (!onTrip || tripVotes.missingTable) return undefined;
+    const on = tripVotes.votes.filter((v) => v.itemId === item.id);
+    const who = (vote: 1 | -1) =>
+      on.filter((v) => v.vote === vote).map((v) => usersById.find((u) => u.id === v.userId)).filter((u): u is User => !!u);
+    return { up: who(1), down: who(-1), mine: on.find((v) => v.userId === user?.id)?.vote ?? 0 };
+  };
+  const voteOn = (item: ItineraryItem) =>
+    canSuggest && user && !tripVotes.missingTable ? (vote: 1 | -1 | null) => run(() => setTripVote(trip.id, item.id, user.id, vote)) : undefined;
   // Planners get "Move to itinerary" on each idea.
   const schedule = editable ? (i: ItineraryItem) => setSchedulingId(i.id) : undefined;
   const scheduling = items.find((i) => i.id === schedulingId && !i.day);
@@ -313,11 +330,15 @@ export default function TripScreen() {
 
   // A planner's controls for one opened plan. `done` runs first, e.g. to close the pop-up it's in.
   const actionsFor = (item: ItineraryItem, done?: () => void) => {
-    if (!editable) return undefined;
     const then = (f: () => void) => () => {
       done?.();
       f();
     };
+    // Contributors can change or remove the ideas they added themselves, and nothing else.
+    if (!editable) {
+      if (!contributor || item.day || item.createdBy !== user?.id) return undefined;
+      return <PlanActions title={item.title} onEdit={then(() => setEditingId(item.id))} onDelete={then(() => run(() => deleteItem(trip.id, item.id)))} />;
+    }
     const dayIndex = item.day ? days.indexOf(item.day) : -1;
     const dayList = item.day ? items.filter((i) => i.day === item.day).sort(byTime) : [];
     const pos = dayList.findIndex((i) => i.id === item.id);
@@ -349,6 +370,8 @@ export default function TripScreen() {
       cost={costFor(item.id)}
       comments={commentsOn(item.id)}
       onComment={onTrip ? () => commentOn(item.id) : undefined}
+      votes={votesFor(item)}
+      onVote={voteOn(item)}
       actions={actionsFor(item)}
       onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
     />
@@ -444,16 +467,17 @@ export default function TripScreen() {
   };
   // The one "+ Add": on the Ideas tab it starts as an idea; on the itinerary, on today during the trip.
   const today = new Date().toISOString().slice(0, 10);
-  const addButton = editable ? (
+  // Contributors' Add always makes an idea.
+  const addButton = canSuggest ? (
     <Pressable
-      onPress={() => (tab === 'ideas' ? openAdd(null, undefined, true) : openAdd(days.includes(today) ? today : null))}
+      onPress={() => (tab === 'ideas' || contributor ? openAdd(null, undefined, true) : openAdd(days.includes(today) ? today : null))}
       hitSlop={6}
       accessibilityRole="button"
-      accessibilityLabel={tab === 'ideas' ? 'Add an idea' : 'Add a plan'}
+      accessibilityLabel={tab === 'ideas' || contributor ? 'Add an idea' : 'Add a plan'}
       style={({ pressed }) => [styles.addButton, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
       <LineIcon name="plus" color={theme.text} size={15} />
       <ThemedText type="small" style={{ fontWeight: '700', color: theme.text }}>
-        Add
+          {contributor ? 'Add idea' : 'Add'}
       </ThemedText>
     </Pressable>
   ) : null;
@@ -542,7 +566,13 @@ export default function TripScreen() {
       {myMembership && myMembership.rsvp === 'invited' ? (
         <View style={[styles.invite, { backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="smallBold" style={{ flex: 1, minWidth: 200 }}>
-            {owner?.name.split(' ')[0] ?? 'Someone'} invited you{myMembership.role === 'viewer' ? ' to follow along' : ' to plan this trip'}. Are you coming?
+            {owner ? shortName(owner) : 'Someone'} invited you
+            {myMembership.role === 'viewer'
+              ? ' to follow along'
+              : myMembership.role === 'contributor'
+                ? ' to suggest ideas and vote on plans'
+                : ' to plan this trip'}
+            . Are you coming?
           </ThemedText>
           <Row>
             {RSVP_CHOICES.map((c) => (
@@ -631,6 +661,8 @@ export default function TripScreen() {
                   }
                 : undefined
             }
+            votes={votesFor(openItem)}
+            onVote={voteOn(openItem)}
             actions={actionsFor(openItem, closeSheet)}
             onSchedule={
               schedule && !openItem.day
@@ -661,7 +693,10 @@ export default function TripScreen() {
           items={items}
           days={days}
           editable={editable}
-          by={people.find((p) => p.id === openResource.addedBy)?.name.split(' ')[0]}
+          by={(() => {
+            const p = people.find((x) => x.id === openResource.addedBy);
+            return p ? shortName(p) : undefined;
+          })()}
           onClose={() => setOpenResource(null)}
           onAddWholeDay={() => {
             const r = openResource;
@@ -755,7 +790,11 @@ export default function TripScreen() {
           ) : null}
           {allIdeas.length === 0 ? (
             <ThemedText themeColor="textSecondary">
-              {editable ? 'No ideas yet. Tap Add and pick Ideas to save something without a date.' : 'No ideas yet.'}
+              {editable
+                ? 'No ideas yet. Tap Add and pick Ideas to save something without a date.'
+                : contributor
+                  ? 'No ideas yet. Tap Add idea to suggest something for the group to vote on.'
+                  : 'No ideas yet.'}
             </ThemedText>
           ) : (
             <>
@@ -862,11 +901,12 @@ export default function TripScreen() {
               defaultCurrency={newPriceCurrency}
               group={people}
               tripId={isPlanner ? trip.id : undefined}
-              placement={{ days, idea: addDefaults.idea }}
+              placement={{ days, idea: addDefaults.idea || contributor }}
+              contributor={contributor}
               onCancel={() => setAdding(false)}
               onSave={async (input, cost) => {
-                const newId = await addItem(trip.id, input);
-                if (cost) await saveCost(newId, cost);
+                const newId = await addItem(trip.id, contributor ? { ...input, day: null } : input);
+                if (cost && isPlanner) await saveCost(newId, cost);
                 setAdding(false);
                 if (tab !== 'budget') setTab(input.day ? 'itinerary' : 'ideas');
                 return newId;
@@ -888,10 +928,11 @@ export default function TripScreen() {
                 defaultCurrency={newPriceCurrency}
                 group={people}
                 attachments={filesFor(editingItem.id)}
+                contributor={contributor}
                 onCancel={() => setEditingId(null)}
                 onSave={async (input, cost) => {
-                  await updateItem(trip.id, editingItem.id, input);
-                  await saveCost(editingItem.id, cost);
+                  await updateItem(trip.id, editingItem.id, contributor ? { ...input, day: null } : input);
+                  if (isPlanner) await saveCost(editingItem.id, cost);
                   setEditingId(null);
                 }}
               />

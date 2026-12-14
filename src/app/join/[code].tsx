@@ -51,7 +51,7 @@ export default function JoinScreen() {
   return (
     <Screen>
       <ThemedText type="small" themeColor="textSecondary">
-        {preview.ownerName} invited you to plan a trip together
+        {preview.ownerName} invited you to {preview.linkRole === 'viewer' ? 'follow a trip' : preview.linkRole === 'contributor' ? 'help with a trip' : 'plan a trip together'}
       </ThemedText>
       <TripCover trip={{ id: preview.tripId, coverUrl: preview.coverUrl, coverEmoji: preview.coverEmoji }} height={280}>
         <View style={styles.overlay}>
@@ -62,8 +62,12 @@ export default function JoinScreen() {
         </View>
       </TripCover>
       <ThemedText themeColor="textSecondary">
-        {preview.planners === 1 ? `${preview.ownerName} is planning it so far.` : `${preview.planners} people are planning it.`} Join to
-        add flights, stays and ideas, and see every change as it happens.
+        {preview.planners === 1 ? `${preview.ownerName} is planning it so far.` : `${preview.planners} people are on it.`}{' '}
+        {preview.linkRole === 'viewer'
+          ? 'Join to see the whole plan as it comes together and chat with the group.'
+          : preview.linkRole === 'contributor'
+            ? 'Join to suggest ideas, vote on plans and chat with the group.'
+            : 'Join to add flights, stays and ideas, and see every change as it happens.'}
       </ThemedText>
       {user ? (
         <Button label={busy ? 'Joining...' : 'Join this trip'} disabled={busy} onPress={join} />

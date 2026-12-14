@@ -10,6 +10,7 @@ import { lookupFlight } from '@/lib/flights';
 import { attachFiles, pickFiles, type Attachment, type PickedFile } from '@/lib/attachments';
 import { CATEGORIES, categoryOf, subtypeOf } from '@/lib/item-types';
 import type { NewItem } from '@/lib/store';
+import { shortName } from '@/lib/profile';
 import type { Category, FlightLeg, ItineraryItem, User } from '@/lib/types';
 
 import { AirportField } from './airport-field';
@@ -57,7 +58,13 @@ export function ItemForm({
   attachments,
   tripId,
   placement,
+  contributor,
 }: {
+  /**
+   * The person is a contributor on the trip: they add and change ideas only (no day), with no price or
+   * tickets, which are for planners.
+   */
+  contributor?: boolean;
   initial?: ItineraryItem;
   /**
    * New plans only: ask up front whether it goes on the itinerary (on a day, picked from the trip's
@@ -100,7 +107,7 @@ export function ItemForm({
   // Whether Google's types said the picked place is an everyday stop (a barber, a gym): kept off Explore.
   const [everyday, setEveryday] = useState<boolean | undefined>(d.placeName ? undefined : d.everyday);
   const [day, setDay] = useState(initial?.day ?? defaultDay ?? '');
-  const [asIdea, setAsIdea] = useState(!!placement?.idea);
+  const [asIdea, setAsIdea] = useState(!!placement?.idea || !!contributor);
   // An idea has no dates: its date fields are hidden and cleared.
   const dated = !asIdea;
   const [time, setTime] = useState(initial?.time ?? defaultTime ?? '');
@@ -353,7 +360,11 @@ export function ItemForm({
   };
   const shortDay = (iso: string) =>
     new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const where = placement ? (
+  const where = placement && contributor ? (
+    <ThemedText type="small" themeColor="textSecondary">
+      This goes into the trip&apos;s Ideas for everyone to see and vote on. The trip&apos;s planners put ideas on a day.
+    </ThemedText>
+  ) : placement ? (
     <View style={{ gap: Spacing.two }}>
       <View style={[styles.placeSeg, { borderColor: theme.backgroundSelected }]}>
         {[
@@ -598,7 +609,7 @@ export function ItemForm({
                   category !== 'activity' ? 'confirmation #' : '',
                   'notes',
                   group.length > 1 ? "who's going" : '',
-                  'price',
+                  contributor ? '' : 'price',
                   attachments || tripId ? 'tickets' : '',
                 ]
                   .filter(Boolean)
@@ -626,7 +637,8 @@ export function ItemForm({
                 {group.map((p) => (
                   <Chip
                     key={p.id}
-                    label={p.name.split(' ')[0]}
+                    user={p}
+                    label={shortName(p)}
                     selected={who.includes(p.id)}
                     onPress={() => setWho(who.includes(p.id) ? who.filter((x) => x !== p.id) : [...who, p.id])}
                   />
@@ -635,6 +647,7 @@ export function ItemForm({
             </View>
           ) : null}
 
+          {contributor ? null : (
           <Row style={{ alignItems: 'flex-end' }}>
             <Field
               label={`Price (${currency})`}
@@ -662,6 +675,7 @@ export function ItemForm({
               ))}
             </View>
           </Row>
+          )}
 
           {attachments || tripId ? (
             <View style={{ gap: Spacing.two }}>
@@ -681,7 +695,7 @@ export function ItemForm({
             </>
           ) : null}
 
-          {placement ? null : (
+          {placement || contributor ? null : (
             <ThemedText type="small" themeColor="textSecondary">
               No date yet? Leave it blank and it goes under Ideas until you schedule it.
             </ThemedText>

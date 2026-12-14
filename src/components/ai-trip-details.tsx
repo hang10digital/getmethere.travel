@@ -11,7 +11,7 @@ import { Chip, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { BUDGETS, CABINS, LENGTHS, STOPS, nextMonths, PACES, SEASONS, TRIP_TYPES, WHENS, whenSummary, type TripDetails } from '@/lib/ai-trip';
-import { MAX_STYLES, TRAVEL_STYLES } from '@/lib/profile';
+import { MAX_STYLES, shortName, TRAVEL_STYLES } from '@/lib/profile';
 import { loadFriends, searchCatalog, type CatalogPlace } from '@/lib/api';
 import { friendLists, selectCurrentUser, selectFriendships, selectUsers, useStore } from '@/lib/store';
 
@@ -159,7 +159,7 @@ export function AiTripDetails({ value, onChange }: { value: TripDetails; onChang
               const u = users.find((x) => x.id === id);
               if (!u) return null;
               const on = value.friends.includes(id);
-              return <Chip key={id} label={u.name.split(' ')[0] || u.name} selected={on} onPress={() => toggleFriend(id)} />;
+              return <Chip key={id} user={u} label={shortName(u)} selected={on} onPress={() => toggleFriend(id)} />;
             })}
           </Row>
         ) : (

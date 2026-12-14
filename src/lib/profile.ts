@@ -43,6 +43,17 @@ export function nameParts(user: Pick<User, 'name' | 'firstName' | 'lastName'>): 
   return { first, last: rest.join(' ') };
 }
 
+/**
+ * "Jess M.": first name and last initial, for naming people on a trip, where two Jesses are common.
+ * Just the first name when there's no last name.
+ */
+export function shortName(user: Pick<User, 'name' | 'firstName' | 'lastName'>): string {
+  const { first, last } = nameParts(user);
+  const initial = last.trim().charAt(0).toUpperCase();
+  if (!first) return user.name.trim() || 'Someone';
+  return initial ? `${first} ${initial}.` : first;
+}
+
 /** The full name shown everywhere: "Mark" + "Ramirez" → "Mark Ramirez". */
 export const joinName = (first: string, last: string) => [first.trim(), last.trim()].filter(Boolean).join(' ');
 
