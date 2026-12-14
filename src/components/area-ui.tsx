@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -24,6 +24,9 @@ import { useStockPhoto } from '@/lib/stock-photos';
 
 export const areaHref = (a: Pick<CityArea, 'cityKey' | 'key'>) => `/places/${citySlug(a.cityKey)}/areas/${a.key}` as const;
 export const areasHref = (cityKey: string) => `/places/${citySlug(cityKey)}/areas` as const;
+/** An area's own View all pages: /places/<city>/areas/<area>/stays, /see-and-do, /eat-and-drink, /trips. */
+export type AreaPage = 'stays' | 'see-and-do' | 'eat-and-drink' | 'trips';
+export const areaPageHref = (a: Pick<CityArea, 'cityKey' | 'key'>, page: AreaPage) => `${areaHref(a)}/${page}` as Href;
 
 /** What a heart on a neighbourhood keeps (key "<city key>|<area slug>"). */
 export const areaHeart = (a: Pick<CityArea, 'cityKey' | 'key' | 'name' | 'photoUrl'>, cityName: string): Heartable => ({
@@ -79,13 +82,22 @@ export function AreaTags({ tags, max = 4 }: { tags: AreaTag[]; max?: number }) {
   );
 }
 
-/** What an area is like in one line, for areas with no summary: from what travellers did there. */
+/**
+ * What an area is like, for areas with no summary of our own, from what travellers did there, as a
+ * proper sentence: "Travellers come here for dinner and drinks, and for Liberty Public Market and Phil's BBQ."
+ */
 export function areaFallbackLine(a: CityArea): string {
-  const ideas = a.ideas?.ideas.slice(0, 3).map((i) => i.title.toLowerCase()) ?? [];
-  const places = a.places.slice(0, 2).map((p) => p.title);
-  const parts = [ideas.length ? `Travellers go for ${ideas.join(', ')}` : '', places.length ? `${ideas.length ? 'at places like' : 'Places like'} ${places.join(' and ')}` : ''];
-  return parts.filter(Boolean).join(' ') || `Named in ${a.trips.length} ${a.trips.length === 1 ? 'trip' : 'trips'}`;
+  const ideas = [...new Set(a.ideas?.ideas.map((i) => i.title.toLowerCase()) ?? [])].slice(0, 3);
+  const places = a.places.slice(0, 3).map((p) => p.title);
+  if (ideas.length && places.length) return `Travellers come here for ${andList(ideas)}, and for places like ${andList(places.slice(0, 2))}.`;
+  if (ideas.length) return `Travellers come here for ${andList(ideas)}.`;
+  if (places.length) return `Travellers come here for ${andList(places)}.`;
+  const n = a.trips.length;
+  return n ? `A part of town named in ${n} ${n === 1 ? "traveller's trip" : "travellers' trips"}.` : 'A part of town travellers have named in their plans.';
 }
+
+/** "a", "a and b", "a, b and c". */
+const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 /**
  * A neighbourhood's numbers, the same as a thing to do's: how travellers voted, saves, and trips that
@@ -112,7 +124,7 @@ export function NeighbourhoodCard({ area, cityName, full }: { area: CityArea; ci
           <AddToTripButton thing={areaHeart(area, cityName)} />
         </View>
         <CardStats stats={numbers} places={area.places.length} save={areaHeart(area, cityName)} />
-        <ThemedText type="small" numberOfLines={full ? undefined : 3}>
+        <ThemedText type="small" numberOfLines={3}>
           {area.blurb ?? areaFallbackLine(area)}
         </ThemedText>
         <AreaTags tags={area.tags} max={full ? 6 : 3} />

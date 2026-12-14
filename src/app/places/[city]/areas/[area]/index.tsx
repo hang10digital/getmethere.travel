@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { useEffect, useMemo, useState } from 'react';
@@ -6,8 +6,8 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import { AdminEditButton, useAdmin } from '@/components/admin-edit';
 import { Comments, VoteArrows } from '@/components/reviews';
-import { AreaEditor, areaHeart, useAreaVotes, AreaPhoto, AreaTags, areaHref, areasHref } from '@/components/area-ui';
-import { CityMissing, CitySection, staysHref, useCity } from '@/components/city-ui';
+import { AreaEditor, areaHeart, areaPageHref, useAreaVotes, AreaPhoto, AreaTags, areaHref, areasHref } from '@/components/area-ui';
+import { CityMissing, CitySection, staysHref, ThingCard, useCity } from '@/components/city-ui';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { GuideTeaser, guideHref } from '@/components/guide-ui';
 import { CardGrid, cityHref, placeHeart, placeHref, PlaceCard } from '@/components/place-card';
@@ -20,6 +20,9 @@ import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useAreaPlaces, useCityAreas } from '@/lib/areas';
 import { subtypeOf } from '@/lib/item-types';
+import { citySlug } from '@/lib/discover';
+import { isEating, kindLine, kindOf } from '@/lib/thing-kinds';
+import { usePageMeta } from '@/lib/page-meta';
 import { usePlaceCoords } from '@/lib/place-coords';
 import { wikiInfo, type WikiInfo } from '@/lib/place-info';
 import { guideKey, useGuide } from '@/lib/guides';
@@ -41,6 +44,16 @@ export default function AreaScreen() {
   const { lists } = useCityLists(city?.key);
   const votes = useAreaVotes(area);
   const guide = useGuide(city && area ? guideKey(city.key, area.key) : undefined, area?.name ?? '');
+
+  usePageMeta(
+    city && area
+      ? {
+          title: `${area.name}, ${city.name}: what it's like, things to do and where to stay`,
+          description: area.blurb ?? wiki?.summary ?? `What ${area.name} in ${city.name} is like, and what travellers did, ate and where they stayed there.`,
+          image: area.photoUrl,
+        }
+      : null,
+  );
 
   const all = useMemo(() => [...places, ...stays], [places, stays]);
   const where = usePlaceCoords(useMemo(() => all.map((p) => ({ key: p.key, name: p.title, town: p.location })), [all]), !!area);
@@ -68,6 +81,9 @@ export default function AreaScreen() {
     return at ? [{ key: p.key, name: p.title, label: subtypeOf(p.category, p.subtype).icon, at, href: placeHref(p) }] : [];
   });
   const others = areas.filter((a) => a.key !== area.key && !a.hidden);
+  // Operators (a surf school, a cruise line) live under the city's Experiences, as on the city page.
+  const see = places.filter((p) => !p.operator && !isEating(kindOf(p)));
+  const eat = places.filter((p) => !p.operator && isEating(kindOf(p)));
   const summary = area.blurb ?? wiki?.summary;
 
   return (
@@ -116,11 +132,12 @@ export default function AreaScreen() {
       {Platform.OS === 'web' && pins.length > 0 && <StaysMap pins={pins} height={360} pending={pending} />}
 
       <CitySection
-        title={`Things to do in ${area.name}`}
-        note={pending ? 'Checking the map for more places here…' : places.length ? 'Places travellers went, most added first.' : undefined}>
-        {places.length ? (
+        title={`See & do in ${area.name}`}
+        note={pending ? 'Checking the map for more places here…' : see.length ? 'Places travellers went, most added first.' : undefined}
+        more={see.length ? { href: areaPageHref(area, 'see-and-do'), label: see.length > PREVIEW ? `View all ${see.length}` : 'Filter' } : undefined}>
+        {see.length ? (
           <CardGrid>
-            {places.slice(0, 9).map((p) => (
+            {see.slice(0, PREVIEW).map((p) => (
               <PlaceCard key={p.key} place={p} />
             ))}
           </CardGrid>
@@ -129,22 +146,45 @@ export default function AreaScreen() {
         )}
       </CitySection>
 
-      {stays.length > 0 && (
-        <CitySection title={`Where to stay in ${area.name}`} more={{ href: staysHref(city), label: `All hotels in ${city.name}` }}>
+      {eat.length > 0 && (
+        <CitySection
+          title={`Eat & drink in ${area.name}`}
+          more={{ href: areaPageHref(area, 'eat-and-drink'), label: eat.length > PREVIEW ? `View all ${eat.length}` : 'Filter' }}>
           <CardGrid>
-            {stays.slice(0, 6).map((p) => (
-              <PlaceCard key={p.key} place={p} />
+            {eat.slice(0, PREVIEW).map((p) => (
+              <ThingCard key={p.key} place={p} kicker={kindLine(p)} />
             ))}
           </CardGrid>
         </CitySection>
       )}
 
       <CitySection
+        title={`Where to stay in ${area.name}`}
+        note={stays.length ? undefined : `No hotels here in travellers' trips yet. See live prices for every hotel in ${city.name}.`}
+        more={
+          stays.length
+            ? { href: areaPageHref(area, 'stays'), label: stays.length > ROW ? `All ${stays.length} hotels in ${area.name}` : 'Map and live prices' }
+            : { href: staysHref(city), label: `Hotels in ${city.name}` }
+        }>
+        {stays.length ? (
+          <CardGrid>
+            {stays.slice(0, ROW).map((p) => (
+              <PlaceCard key={p.key} place={p} />
+            ))}
+          </CardGrid>
+        ) : null}
+      </CitySection>
+
+      <CitySection
         title="Lists with places here"
-        more={{ href: newListHref(city.key) as never, label: 'Make a list' }}>
+        more={
+          areaLists.length > ROW
+            ? { href: { pathname: '/places/[city]/lists', params: { city: citySlug(city.key), area: area.key } } as Href, label: `View all ${areaLists.length}` }
+            : { href: newListHref(city.key) as never, label: 'Make a list' }
+        }>
         {areaLists.length ? (
           <CardGrid>
-            {areaLists.slice(0, 6).map((l) => (
+            {areaLists.slice(0, ROW).map((l) => (
               <ListCard key={l.id} list={l} />
             ))}
           </CardGrid>
@@ -154,9 +194,11 @@ export default function AreaScreen() {
       </CitySection>
 
       {area.trips.length > 0 && (
-        <CitySection title={`Trips that went to ${area.name}`}>
+        <CitySection
+          title={`Trips that went to ${area.name}`}
+          more={{ href: areaPageHref(area, 'trips'), label: area.trips.length > ROW ? `View all ${area.trips.length}` : 'Filter' }}>
           <TripGrid>
-            {area.trips.slice(0, 6).map((t) => (
+            {area.trips.slice(0, ROW).map((t) => (
               <TripCard key={t.id} trip={t} />
             ))}
           </TripGrid>
@@ -202,6 +244,10 @@ function useWiki(name: string | undefined, town: string | undefined) {
   }, [key, name, town]);
   return info?.key === key ? info.info : null;
 }
+
+/** Two rows of things to do and places to eat; one row of hotels, lists and trips. View all has the rest. */
+const PREVIEW = 6;
+const ROW = 3;
 
 const styles = StyleSheet.create({
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
