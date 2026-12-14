@@ -548,14 +548,14 @@ function PeopleHere({ trips, stay }: { trips: Trip[]; stay?: boolean }) {
     return [u.homeCity ? `From ${u.homeCity}` : undefined, o.trips > 1 ? `${o.trips} trips` : when ? `Went ${when}` : undefined].filter(Boolean).join(' · ');
   };
   return (
-    <View style={{ gap: Spacing.two }}>
+    <View style={{ gap: Spacing.three, marginTop: Spacing.four, marginBottom: Spacing.four }}>
       <ThemedText type="subtitle" style={styles.sectionTitle}>
         {stay ? 'Travellers who stayed here' : <>People who&apos;ve been here</>}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         {stay ? 'Travellers who shared a trip with a stay here.' : 'Travellers who shared a trip with it in.'} Follow them to see where they go next.
       </ThemedText>
-      <Grid minWidth={300} max={3} rowGap={Spacing.two}>
+      <Grid minWidth={300} max={3} rowGap={Spacing.three}>
         {shown.map((u) => (
           <PersonRow key={u.id} person={u} note={note(u)} />
         ))}
