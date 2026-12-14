@@ -194,7 +194,7 @@ export function PlaceCard({ place, showCity, featured }: { place: Place; showCit
       <Link href={placeLink(place)} asChild onPress={onFeaturedTap}>
         <Pressable>
           <PlacePhoto place={place} id={place.key} height={THING_PHOTO} />
-          {featured ? <FeaturedBadge /> : null}
+          {featured ? <FeaturedBadge placeKey={`${place.cityKey}/${place.key}`} /> : null}
           <View style={styles.overlay}>
             <ThemedText style={styles.placeTitle} numberOfLines={2}>
               {place.title}
