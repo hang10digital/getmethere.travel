@@ -28,7 +28,7 @@ export function FriendButton({ userId, onError }: { userId: string; onError?: (m
       if (status === 'none') await requestFriend(userId);
       else if (status === 'incoming') await respondFriend(userId, true);
       else if (status === 'outgoing') await removeFriend(userId);
-      else router.push('/friends');
+      else router.push('/people?tab=friends');
     } catch (e) {
       onError?.((e as Error).message);
     } finally {

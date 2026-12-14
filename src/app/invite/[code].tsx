@@ -34,7 +34,7 @@ export default function InviteScreen() {
       </Screen>
     );
   }
-  if (user && user.id === preview.inviterId) return <Redirect href={preview.tripId ? `/trips/${preview.tripId}` : '/friends'} />;
+  if (user && user.id === preview.inviterId) return <Redirect href={preview.tripId ? `/trips/${preview.tripId}` : '/people?tab=friends'} />;
 
   const here = `/invite/${code}`;
   const first = preview.inviterName.split(' ')[0];
@@ -44,7 +44,7 @@ export default function InviteScreen() {
     setError(null);
     try {
       const tripId = await acceptFriendInvite(code);
-      router.replace(tripId ? `/trips/${tripId}` : '/friends');
+      router.replace(tripId ? `/trips/${tripId}` : '/people?tab=friends');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -80,7 +80,7 @@ export default function InviteScreen() {
           <Button
             label={busy ? 'Joining...' : preview.tripId ? 'Join the trip' : already ? 'Open travel friends' : `Be travel friends with ${first}`}
             disabled={busy}
-            onPress={already && !preview.tripId ? () => router.replace('/friends') : accept}
+            onPress={already && !preview.tripId ? () => router.replace('/people?tab=friends') : accept}
           />
         </View>
       ) : (

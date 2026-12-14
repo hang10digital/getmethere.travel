@@ -205,7 +205,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
       <UserLists userId={user.id} own={own} />
 
       {friends.length > 0 && (
-        <Section title={own ? 'Your travel friends' : `${first}’s travel friends`} more={own ? { label: 'Manage', href: '/friends' } : undefined}>
+        <Section title={own ? 'Your travel friends' : `${first}’s travel friends`} more={own ? { label: 'Manage', href: '/people?tab=friends' } : undefined}>
           <Grid minWidth={92} max={8} gap={Spacing.two} rowGap={Spacing.three}>
             {friends.slice(0, 16).map((f) => (
               <Link key={f.id} href={profilePath(f)} asChild>
@@ -478,7 +478,7 @@ function UserLists({ userId, own }: { userId: string; own?: boolean }) {
   );
 }
 
-type More = { label: string; href: '/friends' | '/profile/edit' } | { label: string; onPress: () => void };
+type More = { label: string; href: '/people?tab=friends' | '/profile/edit' } | { label: string; onPress: () => void };
 
 function Section({ title, children, more }: { title: string; children: ReactNode; more?: More }) {
   return (

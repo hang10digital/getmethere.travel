@@ -68,7 +68,7 @@ export default function FollowsScreen() {
       ) : (
         <ThemedText themeColor="textSecondary">{EMPTY[tab](first, mine)}</ThemedText>
       )}
-      <Pressable onPress={() => router.push('/people')} style={{ alignSelf: 'flex-start' }}>
+      <Pressable onPress={() => router.push('/people?tab=find')} style={{ alignSelf: 'flex-start' }}>
         <ThemedText type="small" style={{ color: Accent }}>
           Find more travellers to follow
         </ThemedText>
