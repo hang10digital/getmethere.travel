@@ -69,6 +69,7 @@ export function Photo({ id, url, icon, height, standIn, now }: { id: string; url
  * and places to eat by their kind from the name ("San Diego Zoo" → zoos, "Hodad's" → casual eats).
  */
 export function standInFor(category: string | undefined, subtype: string | undefined, title?: string): string | undefined {
+  if (category === 'travel') return subtype === 'flight' ? 'flight' : subtype === 'train' ? 'train' : undefined;
   if (category === 'stay') return subtype && STAND_IN[subtype] ? subtype : 'hotel';
   if (subtype === 'lounge') return 'lounge';
   if (category !== 'activity') return undefined;

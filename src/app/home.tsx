@@ -16,7 +16,7 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { findCities, loadHomePool, loadItemsFor, loadMyTrips, loadPeople, type CityHit } from '@/lib/api';
 import { cityKeyOf } from '@/lib/discover';
-import { daysBetween, daysUntil, formatRange } from '@/lib/dates';
+import { daysUntil, formatRange } from '@/lib/dates';
 import type { TripFacts } from '@/lib/explore';
 import {
   citiesForStyles,
@@ -317,8 +317,9 @@ function countdown(trip: Trip, today: string): { big: string; small: string } {
   if (!trip.startDate || !trip.endDate) return { big: 'No dates yet', small: 'Add a flight or a stay to set them' };
   const range = formatRange(trip.startDate, trip.endDate);
   if (trip.startDate <= today) {
-    const days = daysBetween(trip.startDate, trip.endDate);
-    return { big: 'Happening now', small: `Day ${days.indexOf(today) + 1} of ${days.length} · ${range}` };
+    const total = Math.round((Date.parse(`${trip.endDate}T00:00:00Z`) - Date.parse(`${trip.startDate}T00:00:00Z`)) / 86400000) + 1;
+    const day = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${trip.startDate}T00:00:00Z`)) / 86400000) + 1;
+    return { big: 'Happening now', small: `Day ${day} of ${total} · ${range}` };
   }
   const n = daysUntil(trip.startDate) ?? 0;
   return { big: n === 1 ? 'Tomorrow' : `In ${n} days`, small: range };
@@ -342,7 +343,7 @@ function NextTrip({ trip, today, items }: { trip: Trip; today: string; items: It
             </ThemedText>
           </View>
         </HomeTripCover>
-        <TripIconRow trip={trip} items={items} />
+        <TripIconRow trip={trip} items={items} part="rest-days" />
       </Pressable>
     </Link>
   );
@@ -360,10 +361,13 @@ function SmallTrip({ trip, today, items }: { trip: Trip; today: string; items: I
             </ThemedText>
           </View>
         </HomeTripCover>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {c.big}
-        </ThemedText>
-        <TripIconRow trip={trip} items={items} />
+        <View style={s.countRow}>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 0 }}>
+            {c.big}
+          </ThemedText>
+          <TripIconRow trip={trip} items={items} part="when" />
+        </View>
+        <TripIconRow trip={trip} items={items} part="rest" />
       </Pressable>
     </Link>
   );
@@ -444,6 +448,7 @@ const s = StyleSheet.create({
   heroSub: { color: '#ffffff', fontSize: 14, opacity: 0.9 },
   smallText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three },
   smallTitle: { color: '#ffffff', fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   shelfHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: Spacing.three },
   shelfTitle: { fontSize: 18 },
   shelf: { gap: Spacing.three },
