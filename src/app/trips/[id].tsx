@@ -7,7 +7,7 @@ import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow, type PlanVotes } from '@/components/item-row';
-import { IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, type IdeaFilters } from '@/components/ideas-tools';
+import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
 import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
@@ -201,7 +201,13 @@ export default function TripScreen() {
   const [folded, setFolded] = useState<Set<string> | null>(null);
   const [adding, setAdding] = useState(false);
   // How the Ideas tab is filtered and sorted (a long list needs organising).
-  const [ideaFilters, setIdeaFilters] = useState<IdeaFilters>(NO_IDEA_FILTERS);
+  const [ideaFilters, setIdeaFiltersRaw] = useState<IdeaFilters>(NO_IDEA_FILTERS);
+  // How many ideas each section shows (by section title); a long list stops at a few, then "Show more".
+  const [ideasOpen, setIdeasOpen] = useState<Record<string, number>>({});
+  const setIdeaFilters = (f: IdeaFilters) => {
+    setIdeaFiltersRaw(f);
+    setIdeasOpen({});
+  };
   // optionOf: adding another option for this plan (the two become a set the client picks from).
   // preset: a rental car from a Need a car? prompt, already filled in.
   const [addDefaults, setAddDefaults] = useState<{
@@ -1141,12 +1147,19 @@ export default function TripScreen() {
           ) : (
             <>
               <IdeaTools ideas={allIdeas} people={people} value={ideaFilters} onChange={setIdeaFilters} shown={ideasShown} />
-              {ideaGroups.map((g) => (
-                <View key={g.title ?? 'all'} style={{ gap: Spacing.two }}>
-                  {g.title ? <IdeaGroupTitle title={g.title} n={g.items.length} /> : null}
-                  {g.items.length ? renderGroup(g.items) : null}
-                </View>
-              ))}
+              {ideaGroups.map((g) => {
+                const key = g.title ?? 'all';
+                const first = ideaGroups.length > 1 ? IDEAS_FIRST.section : IDEAS_FIRST.list;
+                const limit = ideasOpen[key] ?? first;
+                const visible = g.items.slice(0, limit);
+                return (
+                  <View key={key} style={{ gap: Spacing.two, marginBottom: ideaGroups.length > 1 ? Spacing.three : 0 }}>
+                    {g.title ? <IdeaGroupTitle title={g.title} n={g.items.length} /> : null}
+                    {visible.length ? renderGroup(visible) : null}
+                    <ShowMoreIdeas hidden={g.items.length - visible.length} onPress={() => setIdeasOpen({ ...ideasOpen, [key]: limit + IDEAS_FIRST.list })} />
+                  </View>
+                );
+              })}
             </>
           )}
         </View>
