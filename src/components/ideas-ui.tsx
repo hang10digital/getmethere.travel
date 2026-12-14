@@ -19,7 +19,7 @@ import { CardStats } from './card-stats';
 import { useThingStats } from './heart-button';
 import { LineIcon, type LineIconName } from './line-icon';
 import { Photo, placeHref } from './place-card';
-import { SaveToTrip } from './save-to-trip';
+import { AddToTripButton, SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { HScroll } from '@/components/hscroll';
 
@@ -111,6 +111,7 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
           </View>
         </Pressable>
       </Link>
+      <AddToTripButton place={{ title: group.name, category: 'activity', subtype, location: city.name }} />
       <CardStats
         stats={{ ups: stats?.ups, downs: stats?.downs, trips: exp?.trips.length ?? 0 }}
         time={group.time}
@@ -130,7 +131,6 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
         </ThemedText>
       ) : null}
       <View style={styles.tileActions}>
-        <SaveToTrip quiet place={{ title: group.name, category: 'activity', subtype, location: city.name }} />
         {offers.length === 1 ? (
           <Pressable onPress={() => openPartner(offers[0].url, 'city')} accessibilityRole="link" accessibilityLabel={`Book ${offers[0].title} on Tiqets`}>
             <ThemedText type="smallBold" style={{ color: Accent }}>
@@ -304,6 +304,7 @@ export function TicketCard({ product, city }: { product: TicketProduct; city: Ci
             {product.title}
           </ThemedText>
         </View>
+        <AddToTripButton place={{ title: product.title, category: 'activity', subtype: product.kind === 'entry' ? 'museum' : 'tour', location: city.name }} />
       </View>
       <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
         {KIND_LABEL[product.kind]} · {product.provider}
@@ -317,7 +318,6 @@ export function TicketCard({ product, city }: { product: TicketProduct; city: Ci
             Tiqets
           </ThemedText>
         </Pressable>
-        <SaveToTrip quiet place={{ title: product.title, category: 'activity', subtype: product.kind === 'entry' ? 'museum' : 'tour', location: city.name }} />
       </View>
     </View>
   );

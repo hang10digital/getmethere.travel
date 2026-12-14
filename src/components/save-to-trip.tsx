@@ -1,14 +1,18 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { Accent } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { type Place } from '@/lib/discover';
 import { selectCurrentUser, useStore, type NewItem } from '@/lib/store';
 
+import type { TripSaveable } from '@/lib/trip-resources';
+
+import { HoverHint } from './hover-hint';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { openTripPicker } from './trip-picker';
+import { pickTripFor } from './trip-save';
 
 /** Anything that can be saved as an idea: a place, or a festival or season. */
 export type Saveable = Pick<Place, 'title' | 'category' | 'subtype' | 'location' | 'photoUrl'>;
@@ -119,7 +123,67 @@ export function SaveToTrip({
 
 const styles = StyleSheet.create({
   save: { alignSelf: 'flex-start' },
+  corner: { position: 'absolute', top: Spacing.two, right: Spacing.two, zIndex: 3 },
+  plus: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ boxShadow: '0 1px 4px rgba(0,0,0,0.3)', cursor: 'pointer' } as object) : { elevation: 3 }),
+  },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   savedWide: { alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 12 },
   wide: { borderRadius: 999, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
 });
+
+/**
+ * The round white "+" in the top right corner of a card's photo: the quick way to put the thing in a
+ * trip. It opens the same trip picker as every other Add to trip (Undo and Pick a day included).
+ * Give it what to add the way SaveToTrip takes it (place / places / items), or `thing` for a guide, day,
+ * list or fare kept with the trip. Sits in the card's top right; Featured badges and stock photo credits
+ * live at the top left, so they never meet it. Place it as a sibling of the photo's link (not inside it).
+ */
+export function AddToTripButton({
+  thing,
+  place,
+  places,
+  items: given,
+  newTripTitle,
+  tip,
+}: {
+  thing?: TripSaveable;
+  place?: Saveable;
+  places?: Saveable[];
+  items?: NewItem[];
+  newTripTitle?: string;
+  tip?: string;
+}) {
+  const list: NewItem[] = given ?? (places ?? (place ? [{ ...place, tip }] : [])).map(asItem);
+  const user = useStore(selectCurrentUser);
+  const first = list[0];
+  const open = () => {
+    if (!user) return router.push('/sign-in');
+    if (thing) return pickTripFor(thing);
+    if (!list.length) return;
+    openTripPicker({
+      name: list.length === 1 ? list[0].title : `${list.length} places`,
+      where: first?.details.location ?? first?.details.to,
+      items: list,
+      newTripTitle,
+    });
+  };
+  return (
+    <HoverHint label="Add to trip" below align="right" style={styles.corner}>
+      <Pressable
+        onPress={open}
+        accessibilityRole="button"
+        accessibilityLabel="Add to trip"
+        hitSlop={6}
+        style={({ pressed }) => [styles.plus, { opacity: pressed ? 0.8 : 1 }]}>
+        <LineIcon name="plus" color="#1F2937" size={18} />
+      </Pressable>
+    </HoverHint>
+  );
+}

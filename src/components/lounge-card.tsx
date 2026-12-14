@@ -9,6 +9,7 @@ import { usePlacePhoto } from '@/lib/place-photos';
 
 import { useThingStats } from './heart-button';
 import { CardStats } from './card-stats';
+import { AddToTripButton } from './save-to-trip';
 import { Shelf } from './shelf';
 import { ThemedText } from './themed-text';
 
@@ -54,6 +55,19 @@ export function LoungeCard({ lounge, note }: { lounge: Lounge; note?: string }) 
       <Pressable style={styles.card}>
         <View>
           <LoungePhoto lounge={lounge} url={photo?.url} height={170} />
+          <AddToTripButton
+            items={[
+              {
+                category: 'other',
+                subtype: 'lounge',
+                title: lounge.name,
+                day: null,
+                time: null,
+                details: { location: `${lounge.airport}, ${lounge.terminal}`, loungeId: lounge.id, photoUrl: photo?.url ?? lounge.photo?.url },
+              },
+            ]}
+            newTripTitle={`${airportByCode(lounge.airport)?.city ?? lounge.airport} trip`}
+          />
         </View>
         <View style={{ gap: 2 }}>
           <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16 }}>

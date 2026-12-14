@@ -18,8 +18,7 @@ import type { TripSaveable } from '@/lib/trip-resources';
 
 import { HeartButton } from './heart-button';
 import { Photo, standInFor } from './place-card';
-import { SaveToTrip } from './save-to-trip';
-import { pickTripFor } from './trip-save';
+import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
 
 /**
@@ -134,12 +133,16 @@ export function DealCard({
 
   return (
     <View style={styles.card}>
-      <Linked href={href}>
-        <View>
-          <Photo id={id} url={photoUrl} icon={icon} height={photoHeight} standIn={place ? standInFor(place.category, place.subtype, place.title) : undefined} />
-          {off >= 10 ? <OffBadge off={off} /> : null}
-        </View>
-      </Linked>
+      <View>
+        <Linked href={href}>
+          <View>
+            <Photo id={id} url={photoUrl} icon={icon} height={photoHeight} standIn={place ? standInFor(place.category, place.subtype, place.title) : undefined} />
+            {off >= 10 ? <OffBadge off={off} /> : null}
+          </View>
+        </Linked>
+        {/* "Save to a trip" keeps a fare with the trip's saved things; "Add to a trip" puts items on it. */}
+        {save ? <AddToTripButton thing={save} /> : <AddToTripButton items={items} newTripTitle={tripTitle} />}
+      </View>
       <View style={{ gap: 2 }}>
         {/* Name and price share the top line; where and "round trip" the next. */}
         <View style={styles.row}>
@@ -177,13 +180,6 @@ export function DealCard({
         {heart ? <HeartButton thing={heart} look="stat" /> : null}
         {book ? <ActionButton label={`${book.label} ↗`} onPress={book.onPress} primary role="link" /> : null}
         <ActionButton label={busy ? 'Making your trip…' : 'Plan this trip'} onPress={plan} disabled={busy} primary={!book} />
-        {save ? (
-          <ActionButton label="Save to a trip" onPress={() => (user ? pickTripFor(save) : router.push('/sign-in'))} />
-        ) : (
-          <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 120 }}>
-            <SaveToTrip items={items} newTripTitle={tripTitle} label="Add to a trip" quiet />
-          </View>
-        )}
       </View>
       {more ? (
         <Link href={more.href}>
@@ -241,7 +237,7 @@ export function SampleNote({ what, children }: { what?: string; children?: React
 }
 
 /**
- * "-74%" in the photo's top right corner, greener the better the deal: deep green from half off,
+ * "-74%" in the photo's bottom right corner, greener the better the deal: deep green from half off,
  * our accent from 30%, a quiet dark glass below that.
  */
 function OffBadge({ off }: { off: number }) {
@@ -255,7 +251,7 @@ function OffBadge({ off }: { off: number }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
-  off: { position: 'absolute', top: 12, right: 12, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  off: { position: 'absolute', bottom: 12, right: 12, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   offText: { color: '#fff', fontSize: 13, lineHeight: 16, fontWeight: '700' },
   card: { gap: Spacing.two },
   facts: { flexDirection: 'row', alignItems: 'center', gap: 6 },
