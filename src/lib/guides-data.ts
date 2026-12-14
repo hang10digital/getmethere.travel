@@ -32,7 +32,7 @@ export const GUIDE_SEEDS: Record<string, GuideSeed> = {
 - **Whale season**: Dec–Apr
 - **Fly into**: SAN, 10 min to downtown
 - **Getting around**: Trolley + car
-- **Stay in**: [[Downtown & Gaslamp|Downtown]] or [[Little Italy]]
+- **Stay in**: By the bay or the beach
 
 ## The vibe and who it suits
 San Diego is a relaxed, outdoorsy city spread around a deep natural bay, with the Pacific on one side and dry hills and desert behind. It isn't one compact centre. It's a string of very different neighbourhoods and beach towns, each with its own feel, joined by freeways, a trolley and a lot of coastline.
@@ -44,7 +44,10 @@ The weather is mild all year, which is the whole point. Winters are cool and fre
 
 The warmest, sunniest and busiest stretch is July to October, when the ocean is at its warmest too. September and October are many locals' favourite months: summer weather, fewer families, lower hotel prices. Grey whales pass the coast from about December to April, which is the season for whale-watching boats.
 
-Watch the calendar for **Comic-Con** at the San Diego Convention Center each July. Downtown hotels sell out and prices jump across the city.
+## Events through the year
+San Diego has something worth timing a trip around in almost every month. Winter is whale season, when gray whales pass Point Loma on their way to Baja from mid-December to March. Spring brings wildflowers to the desert at Anza-Borrego and the striped hillsides of The Flower Fields in Carlsbad. Summer packs the biggest names into a few weeks: the County Fair in Del Mar, the Big Bay Boom fireworks on the Fourth of July, Pride, Comic-Con and the start of the racing season at Del Mar.
+
+Autumn is calmer, with the Miramar Air Show, apple season up in Julian, Día de los Muertos in Old Town and Fleet Week. December is all about lights: December Nights in Balboa Park, boat parades on the bay and Jungle Bells at the zoo. Plan around **Comic-Con** week in July, though: downtown hotels sell out and prices jump across the city.
 
 ## Getting around
 San Diego International Airport sits right on the bay, about ten minutes by car from downtown. MTS bus 992 runs from the terminals to downtown, and a free shuttle, the Flyer, links the airport with the Old Town Transit Center, where the trolley and Coaster trains stop.

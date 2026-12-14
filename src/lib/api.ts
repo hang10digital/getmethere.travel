@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 /**
  * The app's backend API. Screens call these functions; each one works in both modes:
  * - Supabase mode: reads and writes the database, then updates the client cache in store.ts.
@@ -6,6 +7,7 @@
 import { canInviteOnPlan } from './plans';
 import * as store from './store';
 import { markActive } from './activity';
+import { forgetInvite, pendingInvite } from './pending-invite';
 import { clip, LIMITS } from './limits';
 import { removeAttachmentFiles } from './attachments';
 import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
@@ -13,6 +15,7 @@ import { itemPlaceName } from './plan-kind';
 import { compile, EMPTY_FILTERS, matches, norm, tripFacts, type Filters, type TripFacts } from './explore';
 import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
 import { searchParams } from './explore-search-params';
+import { resetAlerts } from './fare-alerts';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
 import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
@@ -91,6 +94,8 @@ type TripRow = {
   planned_start?: string | null;
   planned_end?: string | null;
   rough_month?: string | null;
+  /** planner-clients.sql; undefined until that has been run. */
+  client_id?: string | null;
   trip_members?: { user_id: string; role?: TripRole; rsvp?: Rsvp; invited_by?: string | null }[];
   destination?: string | null;
   owner?: ProfileRow | null;
@@ -185,6 +190,7 @@ const toTrip = (r: TripRow): Trip => ({
   plannedStart: r.planned_start ?? undefined,
   plannedEnd: r.planned_end ?? undefined,
   roughMonth: r.rough_month ?? undefined,
+  clientId: r.client_id ?? undefined,
 });
 
 const toItem = (r: ItemRow): ItineraryItem => ({
@@ -250,8 +256,16 @@ export function startSession(): () => void {
     // Remembers this account's network and whether its votes count yet (account-trust.sql).
     void noteAccount(userId);
     // Invites sent to this email (before they had an account) connect them now; then load their friends.
+    // An invite link they opened before signing up counts now too (it's kept on this device until used).
     void db()
       .rpc('claim_email_invites')
+      .then(async () => {
+        const code = pendingInvite();
+        if (!code) return;
+        const { error } = await db().rpc('accept_friend_invite', { code });
+        // Used, expired or their own link: either way it's done. A network blip leaves it for next time.
+        if (!error || !/fetch|network/i.test(error.message)) forgetInvite();
+      })
       .then(() => loadFriends())
       .then(undefined, () => undefined);
   };
@@ -277,8 +291,10 @@ const THROWAWAY = 'Please use a permanent email address. Throwaway email service
 /**
  * Creates an account. Returns 'signed-in', or 'confirm-email' if the Supabase project requires
  * people to confirm their email first (Authentication → Sign In / Providers → Email → Confirm email).
+ * next: where the email confirmation link should bring them back to (for example the invite they came from).
+ * captchaToken: Turnstile's, when it's switched on.
  */
-export async function signUp(name: string, email: string, password: string, captchaToken?: string): Promise<'signed-in' | 'confirm-email'> {
+export async function signUp(name: string, email: string, password: string, next?: string, captchaToken?: string): Promise<'signed-in' | 'confirm-email'> {
   if (!supabase) {
     store.signIn(name, email);
     return 'signed-in';
@@ -286,10 +302,11 @@ export async function signUp(name: string, email: string, password: string, capt
   // Throwaway email services are turned away (blocked-email-domains.sql). Before that's run, anyone can join.
   const blocked = await supabase.rpc('email_domain_blocked', { p_email: email.trim() });
   if (blocked.data === true) throw new Error(THROWAWAY);
+  const back = next && Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}${next}` : undefined;
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
     password,
-    options: { data: name.trim() ? { name: name.trim() } : undefined, ...(captchaToken ? { captchaToken } : {}) },
+    options: { data: name.trim() ? { name: name.trim() } : undefined, emailRedirectTo: back, ...(captchaToken ? { captchaToken } : {}) },
   });
   if (error && /captcha/i.test(error.message)) throw new Error("We couldn't check you're a real person. Wait for the check to finish, then try again.");
   if (error && /DISPOSABLE_EMAIL|database error saving new user/i.test(error.message)) throw new Error(THROWAWAY);
@@ -298,6 +315,7 @@ export async function signUp(name: string, email: string, password: string, capt
 }
 
 export async function signOut() {
+  resetAlerts();
   if (!supabase) return store.signOut();
   await supabase.auth.signOut();
   store.cacheSession(null);
@@ -1208,6 +1226,7 @@ export async function createTrip(input: store.NewTrip): Promise<Trip> {
       ...(input.plannedStart ? { planned_start: input.plannedStart, planned_end: input.plannedEnd ?? input.plannedStart, start_date: input.plannedStart, end_date: input.plannedEnd ?? input.plannedStart } : {}),
       ...(input.roughMonth && !input.plannedStart ? { rough_month: input.roughMonth } : {}),
       ...(input.stage ? { stage: input.stage } : {}),
+      ...(input.clientId ? { client_id: input.clientId } : {}),
     })
     .select(TRIP_SELECT)
     .single<TripRow>();
@@ -1233,6 +1252,7 @@ export async function updateTrip(id: string, patch: TripPatch) {
       planned_start: 'plannedStart' in patch ? patch.plannedStart ?? null : undefined,
       planned_end: 'plannedEnd' in patch ? patch.plannedEnd ?? null : undefined,
       rough_month: 'roughMonth' in patch ? patch.roughMonth ?? null : undefined,
+      client_id: 'clientId' in patch ? patch.clientId ?? null : undefined,
     })
     .eq('id', id)
     .select(TRIP_SELECT)

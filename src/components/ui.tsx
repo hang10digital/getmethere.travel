@@ -142,9 +142,12 @@ export function Button({
   icon,
   style,
   accessibilityLabel,
+  block,
 }: {
   label: string;
   onPress: () => void;
+  /** Stretch to the full width of its container (booking boxes, forms). */
+  block?: boolean;
   variant?: ButtonVariant;
   size?: 'md' | 'sm';
   disabled?: boolean;
@@ -161,8 +164,9 @@ export function Button({
       accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [look.container, { opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}>
-      <ThemedText type="smallBold" style={{ color: look.text, fontWeight: '700' }}>
+      style={({ pressed }) => [look.container, block && { alignSelf: 'stretch' }, { opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}>
+      {/* Labels are always one line: an owner-entered name can never wrap the arrow onto its own row. */}
+      <ThemedText type="smallBold" numberOfLines={1} style={{ color: look.text, fontWeight: '700', textAlign: 'center', flexShrink: 1 }}>
         {icon ? `${icon} ` : ''}
         {label}
       </ThemedText>
@@ -297,11 +301,14 @@ export function ErrorText({ message }: { message: string | null }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  scroll: { alignItems: 'center', paddingBottom: Spacing.six },
-  content: { width: '100%', maxWidth: WideContentWidth, padding: Spacing.four, gap: Spacing.four },
-  footer: { width: '100%', maxWidth: WideContentWidth - Spacing.four * 2, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.four, borderTopWidth: 1, paddingTop: Spacing.three, marginTop: Spacing.four },
+  scroll: { alignItems: 'center', paddingBottom: Spacing.six, flexGrow: 1 },
+  // zIndex 1 keeps open dropdowns (place suggestions, menus) above the footer, which comes later in the page.
+  content: { width: '100%', maxWidth: WideContentWidth, padding: Spacing.four, gap: Spacing.four, zIndex: 1 },
+  footer: { width: '100%', maxWidth: WideContentWidth - Spacing.four * 2, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.four, borderTopWidth: 1, paddingTop: Spacing.three, marginTop: 'auto', zIndex: 0 },
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   button: {
+    minWidth: 0,
+    maxWidth: '100%',
     paddingVertical: Spacing.two + 2,
     paddingHorizontal: Spacing.three + 2,
     borderRadius: Radius.button,

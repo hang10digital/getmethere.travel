@@ -3,19 +3,34 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { ClientToday } from '@/components/client-today';
 import { ItemRow } from '@/components/item-row';
+import { OptionsBox } from '@/components/option-ui';
+import { localToday } from '@/components/today-view';
 import { DayHeader } from '@/components/itinerary-views';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
 import { TravelLoading } from '@/components/travel-loading';
-import { Button, Card, ErrorText, Screen } from '@/components/ui';
+import { Button, Card, ErrorText, Screen, Segmented } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLoad } from '@/hooks/use-load';
 import { daysBetween, formatRange } from '@/lib/dates';
 import { itemTime, tripPlaces } from '@/lib/item-types';
 import { usePageTitle } from '@/lib/nav-trail';
-import { addClientFeedback, type ClientFeedback, type ClientTrip, formatPhone, loadClientTrip, phoneHref, websiteHref, websiteLabel } from '@/lib/pro';
+import { dayUnits, optionSets, settled } from '@/lib/options';
+import {
+  addClientFeedback,
+  approveClientTrip,
+  type ClientFeedback,
+  type ClientTrip,
+  formatPhone,
+  loadClientTrip,
+  phoneHref,
+  pickClientOption,
+  websiteHref,
+  websiteLabel,
+} from '@/lib/pro';
 import type { ItineraryItem } from '@/lib/types';
 
 /**
@@ -24,7 +39,8 @@ import type { ItineraryItem } from '@/lib/types';
  * Prices, files and the trip chat are never shown here.
  */
 export default function ClientTripScreen() {
-  const { code } = useLocalSearchParams<{ code: string }>();
+  // ?view=today opens the on-the-trip view (the planner's "Preview on the trip").
+  const { code, view } = useLocalSearchParams<{ code: string; view?: string }>();
   const [data, setData] = useState<ClientTrip | null>(null);
   const { loading, error } = useLoad(() => loadClientTrip(code ?? '').then(setData), code ?? '');
   usePageTitle(data?.trip.title);
@@ -43,10 +59,21 @@ export default function ClientTripScreen() {
         </Card>
       </Screen>
     );
-  return <ClientTripView data={data} onFeedback={(feedback) => setData({ ...data, feedback })} />;
+  return <ClientTripView data={data} onChange={setData} startOnToday={view === 'today'} reload={() => loadClientTrip(code ?? '').then((d) => d && setData(d))} />;
 }
 
-function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f: ClientFeedback[]) => void }) {
+function ClientTripView({
+  data,
+  onChange,
+  startOnToday,
+  reload,
+}: {
+  data: ClientTrip;
+  onChange: (d: ClientTrip) => void;
+  startOnToday: boolean;
+  reload: () => Promise<unknown>;
+}) {
+  const onFeedback = (feedback: ClientFeedback[]) => onChange({ ...data, feedback });
   const theme = useTheme();
   const { trip, items, planner } = data;
   const brand = planner.businessName || planner.name;
@@ -57,6 +84,41 @@ function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f
   const [sent, setSent] = useState(false);
   // The client lets the planner quote their note as a review (pro planners only).
   const [share, setShare] = useState(true);
+  // During the trip the link opens on today's plans; "Whole trip" shows everything.
+  const today = localToday();
+  const ongoing = !!trip.startDate && !!trip.endDate && trip.startDate <= today && today <= trip.endDate;
+  const [mode, setMode] = useState<'today' | 'trip'>(ongoing || startOnToday ? 'today' : 'trip');
+  // Sets of options whose pick the client reopened to look again.
+  const [reopened, setReopened] = useState<string[]>([]);
+  const sets = optionSets(items);
+  const undecided = [...sets.values()].filter((set) => !set.some((i) => i.details.picked) && set[0].day).length;
+  const contact = [
+    planner.phone ? { label: `Call ${formatPhone(planner.phone) ?? planner.phone}`, href: phoneHref(planner.phone) ?? `tel:${planner.phone}` } : null,
+    planner.contactEmail ? { label: 'Email', href: `mailto:${planner.contactEmail}?subject=${encodeURIComponent(trip.title)}` } : null,
+  ].filter((c): c is { label: string; href: string } => !!c);
+
+  const pick = async (itemId: string, on: boolean) => {
+    const item = items.find((i) => i.id === itemId);
+    const set = item?.details.choice ? sets.get(item.details.choice) : undefined;
+    if (!item || !set) return;
+    setError(null);
+    try {
+      await pickClientOption(data.code, item, set, author, on);
+      setReopened((r) => r.filter((g) => g !== item.details.choice));
+      await reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const approve = async (on: boolean) => {
+    setError(null);
+    try {
+      await approveClientTrip(data.code, author, on);
+      await reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
 
   const dated = items.filter((i) => i.day);
   const options = items.filter((i) => !i.day);
@@ -64,7 +126,7 @@ function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f
   const byDay = new Map<string, ItineraryItem[]>();
   for (const i of dated) (byDay.get(i.day!) ?? byDay.set(i.day!, []).get(i.day!)!).push(i);
   for (const list of byDay.values()) list.sort((a, b) => itemTime(a).localeCompare(itemTime(b)));
-  const tripNotes = data.feedback.filter((f) => !f.itemId && f.comment);
+  const tripNotes = data.feedback.filter((f) => !f.itemId && f.comment && !f.kind);
 
   const send = async (itemId: string | null, input: { vote?: 1 | -1 | 0; comment?: string; share?: boolean }) => {
     setError(null);
@@ -119,21 +181,23 @@ function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f
         ) : null}
       </View>
 
-      <TripCover trip={trip} height={280}>
+      <TripCover trip={trip} height={mode === 'today' ? 200 : 280}>
         <View style={styles.heroBottom}>
           {trip.startDate && trip.endDate ? <ThemedText style={styles.heroDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText> : null}
           <ThemedText style={styles.heroTitle}>{trip.title}</ThemedText>
-          {tripPlaces(items).length ? <ThemedText style={styles.heroDates}>{tripPlaces(items).slice(0, 5).join(' · ')}</ThemedText> : null}
+          {mode === 'trip' && tripPlaces(settled(items)).length ? <ThemedText style={styles.heroDates}>{tripPlaces(settled(items)).slice(0, 5).join(' · ')}</ThemedText> : null}
         </View>
       </TripCover>
 
+      {mode === 'trip' ? (
       <View style={[styles.intro, { backgroundColor: AccentTint }]}>
         <ThemedText type="smallBold" style={{ color: '#0B5D52' }}>
           {firstName} put this trip together for you.
         </ThemedText>
         <ThemedText type="small" style={{ color: '#2d5a54' }}>
-          Tap 👍 or 👎 on any plan and add a comment if you&apos;d like something changed. {firstName} sees your notes straight away. You don&apos;t need
-          an account.
+          Tap 👍 or 👎 on any plan and add a comment if you&apos;d like something changed
+          {sets.size ? ', pick between the options, and approve the plan when you’re happy' : ', and approve the plan when you’re happy'}. {firstName} sees it
+          straight away. You don&apos;t need an account.
         </ThemedText>
         <View style={styles.nameRow}>
           <ThemedText type="small" style={{ color: '#2d5a54' }}>
@@ -149,27 +213,80 @@ function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f
           />
         </View>
       </View>
+      ) : null}
 
       <ErrorText message={error} />
 
-      {days.map((day, n) => {
+      {trip.startDate ? (
+        <Segmented
+          options={[
+            { value: 'today', label: ongoing ? 'Today' : 'On the trip' },
+            { value: 'trip', label: 'Whole trip' },
+          ]}
+          value={mode}
+          onChange={setMode}
+          accessibilityLabel="What to show"
+        />
+      ) : null}
+
+      {mode === 'today' && trip.startDate ? (
+        <ClientToday trip={trip} items={settled(items)} plannerName={firstName} contact={contact} />
+      ) : null}
+
+      {mode === 'trip' ? <ApproveBar approvedAt={data.approvedAt} approvedName={data.approvedName} undecided={undecided} firstName={firstName} onApprove={(on) => void approve(on)} /> : null}
+
+      {mode === 'trip' && days.map((day, n) => {
         const list = byDay.get(day) ?? [];
         // Free days are left out: the day numbers still show where each plan falls.
         if (!list.length) return null;
         return (
           <View key={day} style={{ gap: Spacing.two }}>
             <DayHeader index={n} day={day} places={tripPlaces(list).slice(0, 3)} count={list.length} />
-            {list.map((item) => (
-              <View key={item.id} style={{ gap: Spacing.one }}>
-                <ItemRow item={item} />
-                {feedbackFor(item)}
-              </View>
-            ))}
+            {dayUnits(list, items).map((u) => {
+              if (u.kind === 'plan' && !(u.picked && reopened.includes(u.item.details.choice!))) {
+                return (
+                  <View key={u.item.id} style={{ gap: Spacing.one }}>
+                    <ItemRow item={u.item} badge={u.picked ? `✓ Your pick of ${u.picked}` : undefined} />
+                    {u.picked ? (
+                      <Pressable onPress={() => setReopened([...reopened, u.item.details.choice!])} hitSlop={6} style={{ paddingLeft: Spacing.three }} accessibilityRole="button">
+                        <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+                          See the other options
+                        </ThemedText>
+                      </Pressable>
+                    ) : null}
+                    {feedbackFor(u.item)}
+                  </View>
+                );
+              }
+              const set = u.kind === 'options' ? u.items : sets.get(u.item.details.choice!)!.filter((i) => i.day === day);
+              return (
+                <OptionsBox key={`o-${set[0].id}`} count={set.length} note={`${firstName} found ${set.length === 2 ? 'two' : set.length === 3 ? 'three' : set.length} good choices. Tap the one you'd like.`}>
+                  {set.map((option, n) => (
+                    <View key={option.id} style={{ gap: Spacing.one }}>
+                      <ItemRow item={option} badge={option.details.picked ? '✓ Your pick' : `Option ${n + 1}`} />
+                      <View style={{ flexDirection: 'row', gap: Spacing.three, alignItems: 'center', paddingLeft: Spacing.three, flexWrap: 'wrap' }}>
+                        {option.details.picked ? (
+                          <Button label="Keep this one" size="sm" onPress={() => setReopened(reopened.filter((g) => g !== option.details.choice))} />
+                        ) : (
+                          <Button label="Choose this" size="sm" onPress={() => void pick(option.id, true)} />
+                        )}
+                        <PlanFeedback
+                          inline
+                          feedback={data.feedback.filter((f) => f.itemId === option.id && f.kind !== 'pick')}
+                          onVote={(v) => void send(option.id, { vote: v })}
+                          onComment={(c) => send(option.id, { comment: c })}
+                        />
+                      </View>
+                    </View>
+                  ))}
+                </OptionsBox>
+              );
+            })}
           </View>
         );
       })}
 
-      {options.length ? (
+      {mode === 'trip' && options.length ? (
         <View style={{ gap: Spacing.two }}>
           <ThemedText type="subtitle" style={{ fontSize: 22 }}>
             Options to consider
@@ -186,6 +303,7 @@ function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f
         </View>
       ) : null}
 
+      {mode === 'trip' ? (
       <Card>
         <ThemedText type="smallBold">Anything else for {firstName}?</ThemedText>
         {tripNotes.map((f) => (
@@ -237,6 +355,7 @@ function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f
           ) : null}
         </View>
       </Card>
+      ) : null}
 
       <View style={[styles.contact, { borderColor: theme.backgroundSelected }]}>
         <ThemedText type="smallBold">{brand}</ThemedText>
@@ -255,6 +374,57 @@ function ClientTripView({ data, onFeedback }: { data: ClientTrip; onFeedback: (f
         </ThemedText>
       </View>
     </Screen>
+  );
+}
+
+/** "Happy with it? Approve the itinerary", or the approval once given (and taking it back). */
+function ApproveBar({
+  approvedAt,
+  approvedName,
+  undecided,
+  firstName,
+  onApprove,
+}: {
+  approvedAt?: string;
+  approvedName?: string;
+  undecided: number;
+  firstName: string;
+  onApprove: (on: boolean) => void;
+}) {
+  const theme = useTheme();
+  if (approvedAt)
+    return (
+      <View style={[styles.approve, { backgroundColor: Accent }]}>
+        <View style={{ flex: 1, gap: 2, minWidth: 200 }}>
+          <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 16 }}>
+            ✓ You approved this itinerary
+          </ThemedText>
+          <ThemedText type="small" style={{ color: '#ffffffdd' }}>
+            {approvedName ? `${approvedName}, ` : ''}
+            {new Date(approvedAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}. {firstName} can go ahead and book.
+          </ThemedText>
+        </View>
+        <Pressable onPress={() => onApprove(false)} hitSlop={8} accessibilityRole="button">
+          <ThemedText type="small" style={{ color: '#ffffff', textDecorationLine: 'underline' }}>
+            Take it back
+          </ThemedText>
+        </Pressable>
+      </View>
+    );
+  return (
+    <View style={[styles.approve, { borderWidth: 1, borderColor: theme.backgroundSelected }]}>
+      <View style={{ flex: 1, gap: 2, minWidth: 200 }}>
+        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          Happy with the plan?
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {undecided
+            ? `There ${undecided === 1 ? 'is 1 choice' : `are ${undecided} choices`} to make below first. Then approve it and ${firstName} can book.`
+            : `Approve it and ${firstName} knows to go ahead and book. You can still comment afterwards.`}
+        </ThemedText>
+      </View>
+      <Button label="Approve itinerary" disabled={undecided > 0} onPress={() => onApprove(true)} />
+    </View>
   );
 }
 
@@ -282,7 +452,10 @@ function PlanFeedback({
   feedback,
   onVote,
   onComment,
+  inline,
 }: {
+  /** Beside a "Choose this" button: no indent. */
+  inline?: boolean;
   feedback: ClientFeedback[];
   onVote: (v: 1 | -1 | 0) => void;
   onComment: (c: string) => Promise<boolean>;
@@ -306,7 +479,7 @@ function PlanFeedback({
     </Pressable>
   );
   return (
-    <View style={styles.feedback}>
+    <View style={[styles.feedback, inline && { paddingLeft: 0, paddingBottom: 0, flexShrink: 1 }]}>
       <View style={styles.feedbackRow}>
         {vote(1)}
         {vote(-1)}
@@ -377,4 +550,5 @@ const styles = StyleSheet.create({
   contact: { borderTopWidth: 1, paddingTop: Spacing.three, gap: Spacing.two, marginTop: Spacing.three },
   check: { width: 18, height: 18, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   contactLinks: { flexDirection: 'row', gap: Spacing.four, flexWrap: 'wrap' },
+  approve: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap', borderRadius: 16, padding: Spacing.three },
 });

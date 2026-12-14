@@ -67,7 +67,9 @@ export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }
     { label: 'People', href: '/people', badge: friendRequests },
     // Pro planners: their public profile, branding and trip requests.
     ...(pro ? [{ label: 'Planner profile', href: '/pro', badge: newRequests } as Entry] : []),
+    ...(pro ? [{ label: 'Clients', href: '/clients' } as Entry] : []),
     { label: 'Cards & memberships', href: '/wallet' },
+    { label: 'Travel documents', href: '/documents' },
     ...(owner ? [{ label: 'Your businesses', href: '/business/dashboard' } as Entry] : []),
     { label: 'Settings', href: '/settings', divider: true },
     { label: 'Plan & billing', href: '/pricing' },

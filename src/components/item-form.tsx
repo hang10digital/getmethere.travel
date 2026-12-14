@@ -48,6 +48,7 @@ export type CostDraft = Omit<ItemCost, 'itemId' | 'tripId'> | null;
  */
 export function ItemForm({
   initial,
+  preset,
   defaultDay,
   defaultTime,
   onSave,
@@ -60,13 +61,23 @@ export function ItemForm({
   tripId,
   placement,
   contributor,
+  heading: headingText,
+  defaultCategory,
+  defaultSubtype,
 }: {
+  /** A new plan's title bar, instead of the usual one (e.g. "Another option instead of ..."). */
+  heading?: string;
+  /** A new plan's starting type, e.g. another option for a hotel starts as a hotel. */
+  defaultCategory?: Category;
+  defaultSubtype?: string;
   /**
    * The person is a contributor on the trip: they add and change ideas only (no day), with no price or
    * tickets, which are for planners.
    */
   contributor?: boolean;
   initial?: ItineraryItem;
+  /** A new plan with fields already filled in (e.g. a rental car from "Need a car?"). Not an edit. */
+  preset?: Pick<ItineraryItem, 'category' | 'subtype' | 'title' | 'day' | 'time' | 'details'>;
   /**
    * New plans only: ask up front whether it goes on the itinerary (on a day, picked from the trip's
    * days or any date) or under Ideas (no date). `idea` is where it starts.
@@ -92,26 +103,30 @@ export function ItemForm({
   sheet?: boolean;
 }) {
   const theme = useTheme();
-  const [category, setCategory] = useState<Category | null>(initial?.category ?? null);
-  const [subtype, setSubtype] = useState(initial?.subtype ?? '');
-  const d = initial?.details ?? {};
+  const start = initial ?? preset;
+  const [category, setCategory] = useState<Category | null>(start?.category ?? defaultCategory ?? null);
+  const [subtype, setSubtype] = useState(start?.subtype ?? defaultSubtype ?? '');
+  const d = start?.details ?? {};
   // With connecting flights, the first flight is edited in the main fields and the rest below it.
   const firstLeg = d.legs && d.legs.length > 1 ? d.legs[0] : null;
-  const [title, setTitle] = useState(initial?.title ?? '');
+  const [title, setTitle] = useState(start?.title ?? '');
   const [from, setFrom] = useState(d.from ?? '');
   const [to, setTo] = useState((firstLeg ? firstLeg.to : d.to) ?? '');
   const [location, setLocation] = useState(d.location ?? '');
+  // Rental cars: where it goes back, when that's not where it was picked up.
+  const [dropoff, setDropoff] = useState(d.dropoff ?? '');
   // A venue picked for a plan that reads like an idea ("Dinner in Old Town" at Café Coyote) carries the Google id.
   const [venue, setVenue] = useState<Venue | null>(d.placeName ? { name: d.placeName, googlePlaceId: d.googlePlaceId, everyday: d.everyday } : null);
   const [keepIdea, setKeepIdea] = useState(!!d.idea);
   const [googlePlaceId, setGooglePlaceId] = useState(d.placeName ? '' : (d.googlePlaceId ?? ''));
   // Whether Google's types said the picked place is an everyday stop (a barber, a gym): kept off Explore.
   const [everyday, setEveryday] = useState<boolean | undefined>(d.placeName ? undefined : d.everyday);
-  const [day, setDay] = useState(initial?.day ?? defaultDay ?? '');
+  const [day, setDay] = useState(start?.day ?? defaultDay ?? '');
+  const carRental = category === 'other' && subtype === 'car-rental';
   const [asIdea, setAsIdea] = useState(!!placement?.idea || !!contributor);
   // An idea has no dates: its date fields are hidden and cleared.
   const dated = !asIdea;
-  const [time, setTime] = useState(initial?.time ?? defaultTime ?? '');
+  const [time, setTime] = useState(start?.time ?? defaultTime ?? '');
   const [endDay, setEndDay] = useState((firstLeg ? (firstLeg.endDay !== firstLeg.day ? firstLeg.endDay : '') : d.endDay) ?? '');
   const [endTime, setEndTime] = useState((firstLeg ? firstLeg.endTime : d.endTime) ?? '');
   const [flightNumber, setFlightNumber] = useState((firstLeg ? firstLeg.flightNumber : d.flightNumber) ?? '');
@@ -288,6 +303,7 @@ export function ItemForm({
           toCode: isFlight ? last.toCode : undefined,
           legs: multi ? legs : undefined,
           location: category !== 'travel' ? clean(location) : undefined,
+          dropoff: carRental ? clean(dropoff) : undefined,
           airline: subtype === 'flight' ? clean(airline) : undefined,
           flightNumber: subtype === 'flight' ? clean(flightNumber.toUpperCase()) : undefined,
           endDay: category === 'travel' ? itemEndDay : endDay || undefined,
@@ -313,6 +329,9 @@ export function ItemForm({
           placeName: category === 'activity' && venue?.name.trim() ? venue.name.trim() : undefined,
           idea: category === 'activity' && keepIdea && !venue ? true : undefined,
           who: who.length && group.length > 1 && who.length < group.length ? who : undefined,
+          // Options to choose from: editing a plan keeps it in its set (and its pick).
+          choice: d.choice,
+          picked: d.picked,
         },
       }, amount === null ? null : { amount, currency: cur, perPerson });
       if (!initial && files.length && typeof savedId === 'string') await upload(savedId);
@@ -346,7 +365,7 @@ export function ItemForm({
 
   const heading = (
     <ThemedText type="smallBold" style={{ fontSize: 18 }}>
-      {initial ? 'Edit' : 'Add to your trip'}
+      {initial ? 'Edit' : (headingText ?? 'Add to your trip')}
     </ThemedText>
   );
 
@@ -552,10 +571,21 @@ export function ItemForm({
                   category={category}
                   near={location}
                 />
+              ) : carRental ? (
+                <Field label="Company (optional)" value={title} onChangeText={setTitle} placeholder="Hertz, Avis, Sixt…" maxLength={LIMITS.itemTitle} />
               ) : (
                 <Field label="Name" value={title} onChangeText={setTitle} placeholder={subtypeOf(category, subtype).label} maxLength={LIMITS.itemTitle} />
               )}
-              <Field label="Where" value={location} onChangeText={setLocation} placeholder="Lisbon" maxLength={LIMITS.itemPlace} />
+              <Field
+                label={carRental ? 'Pick-up' : 'Where'}
+                value={location}
+                onChangeText={setLocation}
+                placeholder={carRental ? 'San Diego Airport (SAN)' : 'Lisbon'}
+                maxLength={LIMITS.itemPlace}
+              />
+              {carRental ? (
+                <Field label="Drop-off (if different)" value={dropoff} onChangeText={setDropoff} placeholder="Same place" maxLength={LIMITS.itemPlace} />
+              ) : null}
             </Row>
           )}
           {category === 'activity' && !googlePlaceId && (
@@ -578,7 +608,19 @@ export function ItemForm({
               ) : null}
             </>
           )}
-          {(category === 'activity' || category === 'other') && (
+          {carRental && dated ? (
+            <>
+              <Row>
+                <DateField label="Pick-up date" value={day} onChange={setDay} />
+                <DateField label="Pick-up time" value={time} onChange={setTime} mode="time" />
+              </Row>
+              <Row>
+                <DateField label="Drop-off date" value={endDay} onChange={setEndDay} />
+                <DateField label="Drop-off time" value={endTime} onChange={setEndTime} mode="time" />
+              </Row>
+            </>
+          ) : null}
+          {(category === 'activity' || category === 'other') && !(carRental && dated) && (
             <>
               <Row>
                 {dated ? <DateField label="Date" value={day} onChange={setDay} /> : null}
@@ -605,7 +647,7 @@ export function ItemForm({
               <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
                 {[
                   category === 'travel' && subtype === 'flight' ? 'connecting flights' : '',
-                  category === 'stay' ? 'times' : category === 'activity' || category === 'other' ? 'end time' : '',
+                  category === 'stay' ? 'times' : category === 'activity' || (category === 'other' && !carRental) ? 'end time' : '',
                   category === 'travel' ? 'name' : '',
                   category !== 'activity' ? 'confirmation #' : '',
                   'notes',

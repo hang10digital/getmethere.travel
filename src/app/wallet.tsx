@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Link, Redirect, type Href } from 'expo-router';
 import { useState } from 'react';
 
+import { MemberNumber } from '@/components/travel-docs-ui';
 import { PointsUpsell } from '@/components/upgrade-card';
 import { usePointsAccess } from '@/lib/plan-gates';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -121,6 +122,7 @@ function WalletBody() {
               ))}
             </View>
             {balanceField(p.id)}
+            <MemberNumber id={p.id} name={p.name} />
             <View style={styles.tileLinks}>
               {rewardsById(p.id) ? (
                 <Link href={rewardsHref(p.id)}>
@@ -149,13 +151,20 @@ function WalletBody() {
         <ThemedText type="subtitle">Cards & memberships</ThemedText>
         <ThemedText themeColor="textSecondary">
           Add what you carry and we&apos;ll show the lounges you can use on each flight, and your status on hotel deals. Only you can see
-          this. We never ask for card or account numbers.
+          this. We never ask for card numbers. Member numbers you add are kept encrypted with your travel documents.
         </ThemedText>
-        <Link href="/rewards">
-          <ThemedText type="small" style={{ color: Accent }}>
-            Guides to rewards programs →
-          </ThemedText>
-        </Link>
+        <View style={styles.tileLinks}>
+          <Link href="/rewards">
+            <ThemedText type="small" style={{ color: Accent }}>
+              Guides to rewards programs →
+            </ThemedText>
+          </Link>
+          <Link href="/documents">
+            <ThemedText type="small" style={{ color: Accent }}>
+              Travel documents →
+            </ThemedText>
+          </Link>
+        </View>
       </View>
 
       <WalletHero wallet={wallet} />
@@ -212,8 +221,9 @@ function WalletBody() {
                 title={m.name}
                 subtitle={opens.length ? `Opens ${opens.join(', ')}` : 'Faster through the airport'}
                 held={wallet.memberships.includes(m.id)}
-                onPress={() => toggle('memberships', m.id)}
-              />
+                onPress={() => toggle('memberships', m.id)}>
+                {wallet.memberships.includes(m.id) ? <MemberNumber id={m.id} name={m.name} /> : null}
+              </MarkTile>
             );
           })}
         </View>

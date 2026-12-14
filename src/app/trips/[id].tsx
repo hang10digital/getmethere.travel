@@ -1,6 +1,6 @@
 import { usePageTitle } from '@/lib/nav-trail';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Linking, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BudgetView } from '@/components/budget-view';
@@ -13,11 +13,12 @@ import { PlanActions } from '@/components/plan-actions';
 import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
-import { isTripOngoing, TodayView } from '@/components/today-view';
+import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
 import { TripFacts, TripOverview } from '@/components/trip-overview';
+import { TripStagePill } from '@/components/trip-stage-pill';
 import { TripTools } from '@/components/trip-tools';
 import { TripMap } from '@/components/trip-map';
 import { TripFiles } from '@/components/trip-files';
@@ -65,15 +66,21 @@ import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from
 import { TripChat } from '@/components/trip-chat';
 import { TripAssistant } from '@/components/trip-assistant';
 import { TripEvents } from '@/components/trip-events';
+import { CarPrompts } from '@/components/car-prompt';
+import { PassportNotice } from '@/components/travel-docs-ui';
+import { tripCountries, tripDestinations } from '@/lib/trip-stats';
 import { CheckAction, TripCheckCard, useIgnoredIssues, useTripCheck } from '@/components/trip-check';
 import { hotelSearchUrl } from '@/lib/affiliate';
 import { EmailImports, EmailInboxCard } from '@/components/email-import';
 import { useEmailImports } from '@/lib/email-import';
 import { CoverPicker } from '@/components/cover-picker';
 import { ClientPanel } from '@/components/client-panel';
+import { OptionsBox } from '@/components/option-ui';
+import { dayUnits, newChoiceId, pickChanges, setOf, settled } from '@/lib/options';
 import { canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import { shortName } from '@/lib/profile';
 import { setTripVote, useTripVotes } from '@/lib/trip-votes';
+import { carPlanFrom, type CarPrompt } from '@/lib/rental-cars';
 import type { ItineraryItem, User } from '@/lib/types';
 
 type Tab = 'itinerary' | 'ideas' | 'chat' | 'assistant' | 'files' | 'budget' | 'clients' | 'settings';
@@ -84,6 +91,8 @@ export default function TripScreen() {
   const trip = useStore(selectTrip(id), id);
   usePageTitle(trip?.title);
   const items = useStore(selectItems(id), id);
+  // Options to choose from count once (the pick, or the first until one is picked) everywhere but the day list.
+  const plan = useMemo(() => settled(items), [items]);
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const owner = useStore(selectUser(trip?.ownerId ?? ''), trip?.ownerId ?? '');
@@ -99,7 +108,7 @@ export default function TripScreen() {
   // Trip check: issues they said are fine, and a question to hand the assistant ("Fix with assistant").
   const [ignoredIssues, ignoreIssue] = useIgnoredIssues(id);
   const [assistantAsk, setAssistantAsk] = useState<string | null>(null);
-  const tripIssues = useTripCheck(items);
+  const tripIssues = useTripCheck(plan);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [online, setOnline] = useState<string[]>([]);
@@ -178,7 +187,15 @@ export default function TripScreen() {
   const [adding, setAdding] = useState(false);
   // How the Ideas tab is filtered and sorted (a long list needs organising).
   const [ideaFilters, setIdeaFilters] = useState<IdeaFilters>(NO_IDEA_FILTERS);
-  const [addDefaults, setAddDefaults] = useState<{ day: string | null; time?: string; idea: boolean }>({ day: null, idea: false });
+  // optionOf: adding another option for this plan (the two become a set the client picks from).
+  // preset: a rental car from a Need a car? prompt, already filled in.
+  const [addDefaults, setAddDefaults] = useState<{
+    day: string | null;
+    time?: string;
+    idea: boolean;
+    optionOf?: ItineraryItem;
+    preset?: ReturnType<typeof carPlanFrom>;
+  }>({ day: null, idea: false });
   const [coverBusy, setCoverBusy] = useState(false);
   // Moving an idea onto the itinerary: the idea whose day is being picked. Then the last move of any
   // plan (onto a day, a day earlier or later, up or down, back to Ideas), with how things were, for Undo.
@@ -232,7 +249,7 @@ export default function TripScreen() {
   const ideaCount = items.filter((i) => !i.day).length;
   const byTime = (a: ItineraryItem, b: ItineraryItem) => itemTime(a).localeCompare(itemTime(b));
 
-  const priced = isPlanner && money.costs.length && splitPeople ? summarize(items, money.costs, currency, splitPeople, [trip.ownerId, ...trip.memberIds], rates) : null;
+  const priced = isPlanner && money.costs.length && splitPeople ? summarize(plan, money.costs, currency, splitPeople, [trip.ownerId, ...trip.memberIds], rates) : null;
   const budgetLabel = priced?.total ? formatMoney(priced.total, currency) : null;
 
   const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
@@ -373,10 +390,15 @@ export default function TripScreen() {
       const input = moveToDay(item, dir, days);
       if (input) applyMove([{ item, input }], 'Moved to', input.day ?? undefined);
     };
+    const set = setOf(item, items);
     return (
       <PlanActions
         title={item.title}
         onEdit={then(() => setEditingId(item.id))}
+        onAddOption={item.day && !item.details.picked ? then(() => openAdd(item.day, item.time ?? undefined, false, item)) : undefined}
+        onPickOption={set && !item.details.picked ? then(() => pickOption(item, set, true)) : undefined}
+        onUnpickOption={set && item.details.picked ? then(() => pickOption(item, set, false)) : undefined}
+        onLeaveOptions={set ? then(() => run(() => updateItem(trip.id, item.id, asInput(item, { choice: undefined, picked: undefined })))) : undefined}
         onDayBefore={dayIndex > 0 ? then(() => byDay(-1)) : undefined}
         onDayAfter={dayIndex >= 0 && dayIndex < days.length - 1 ? then(() => byDay(1)) : undefined}
         onEarlier={pos > 0 ? then(() => applyMove(moveWithinDay(item, -1, dayList), 'Moved earlier on')) : undefined}
@@ -403,6 +425,53 @@ export default function TripScreen() {
       onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
     />
   );
+
+  // Options to choose from: pick one for the client (or take the pick back to offer them all again).
+  const asInput = (i: ItineraryItem, details: Partial<ItineraryItem['details']>) => ({
+    category: i.category,
+    subtype: i.subtype,
+    title: i.title,
+    day: i.day,
+    time: i.time,
+    details: { ...i.details, ...details },
+  });
+  const pickOption = (item: ItineraryItem, set: ItineraryItem[], pick: boolean) =>
+    run(async () => {
+      for (const c of pickChanges(item, set, pick)) await updateItem(trip.id, c.item.id, asInput(c.item, { picked: c.picked || undefined }));
+    });
+  // A day's plans, with each undecided set of options framed together and a decided set showing its pick.
+  const renderDay = (dayItems: ItineraryItem[]) => {
+    const out: React.ReactNode[] = [];
+    let plain: ItineraryItem[] = [];
+    const flush = () => {
+      if (plain.length) out.push(<Fragment key={`g-${plain[0].id}`}>{renderGroup(plain)}</Fragment>);
+      plain = [];
+    };
+    for (const u of dayUnits(dayItems, items)) {
+      if (u.kind === 'plan' && !u.picked) {
+        plain.push(u.item);
+        continue;
+      }
+      flush();
+      if (u.kind === 'plan') {
+        out.push(
+          view === 'photos' || view === 'list' ? (
+            <Fragment key={`p-${u.item.id}`}>{renderGroup([u.item])}</Fragment>
+          ) : (
+            renderItem(u.item, { badge: `✓ Picked from ${u.picked} options` })
+          ),
+        );
+      } else {
+        out.push(
+          <OptionsBox key={`o-${u.id}`} count={u.items.length} note={editable ? 'Your client picks one from their link, or open one to pick it yourself.' : undefined}>
+            {u.items.map((i, n) => renderItem(i, { badge: `Option ${n + 1}` }))}
+          </OptionsBox>,
+        );
+      }
+    }
+    flush();
+    return out;
+  };
 
   // One group of items (a day, or the ideas) in the chosen layout.
   const renderGroup = (group: ItineraryItem[]) => {
@@ -475,7 +544,7 @@ export default function TripScreen() {
       ) : null}
     </>
   );
-  const print = <PrintTrip trip={trip} items={items} people={people} planner={isPlanner} costs={money.costs} total={budgetLabel} attachments={attachments} />;
+  const print = <PrintTrip trip={trip} items={plan} people={people} planner={isPlanner} costs={money.costs} total={budgetLabel} attachments={attachments} />;
   const tools = (compact: boolean) => (
     <TripTools
       trip={trip}
@@ -491,16 +560,25 @@ export default function TripScreen() {
   // Route and who's going lead the side column; the small utilities sit in their own card under it.
   const overview = (compact: boolean) => (
     <View style={{ gap: Spacing.three }}>
-      <TripOverview items={items} compact={compact} peopleHeading={onTrip ? "Who's going" : 'Planned by'} emptyText={editable ? 'Tap + Add for flights, stays and things to do.' : 'Nothing planned yet.'}>
+      <TripOverview
+        items={plan}
+        compact={compact}
+        peopleHeading={onTrip ? "Who's going" : 'Planned by'}
+        emptyText={editable ? 'Tap + Add for flights, stays and things to do.' : 'Nothing planned yet.'}
+        after={compact ? tools(true) : null}>
         {peopleRow}
-        {compact ? tools(true) : null}
       </TripOverview>
       {compact ? null : tools(false)}
     </View>
   );
 
-  const openAdd = (day: string | null, time?: string, idea = false) => {
-    setAddDefaults({ day, time, idea });
+  const openAdd = (day: string | null, time?: string, idea = false, optionOf?: ItineraryItem) => {
+    setAddDefaults({ day, time, idea, optionOf });
+    setAdding(true);
+  };
+  // "+ Add my rental car" from a Need a car? prompt: the car's pick-up and drop-off are filled in.
+  const openAddCar = (p: CarPrompt) => {
+    setAddDefaults({ day: p.day, time: p.time, idea: false, preset: carPlanFrom(p) });
     setAdding(true);
   };
   // The one "+ Add": on the Ideas tab it starts as an idea; on the itinerary, on today during the trip.
@@ -597,7 +675,22 @@ export default function TripScreen() {
           <ThemedText style={styles.heroTitle}>{trip.title}</ThemedText>
         </View>
       </TripCover>
-      <TripFacts trip={trip} items={items} budget={budgetLabel} />
+      <TripFacts
+        trip={trip}
+        items={plan}
+        budget={budgetLabel}
+        lead={
+          onTrip ? (
+            <TripStagePill
+              trip={trip}
+              items={items}
+              today={localToday()}
+              canChange={isOwner}
+              onChange={(stage) => run(() => updateTrip(trip.id, { stage }))}
+            />
+          ) : null
+        }
+      />
 
       <View style={wide ? styles.columns : { gap: Spacing.four }}>
         {wide ? null : overview(true)}
@@ -693,6 +786,9 @@ export default function TripScreen() {
           }
         />
       ) : null}
+      {tab === 'itinerary' && onTrip && !trip.archived && trip.endDate && trip.endDate >= today ? (
+        <PassportNotice end={trip.endDate} countries={tripCountries(tripDestinations(items))} />
+      ) : null}
       {tab === 'itinerary' && editable && user && !trip.archived && (trip.endDate ?? '9999') >= today ? (
         <TripCheckCard
           allClear={false}
@@ -719,9 +815,12 @@ export default function TripScreen() {
           )}
         />
       ) : null}
+      {tab === 'itinerary' && editable && user && !trip.archived && (trip.endDate ?? '9999') >= today ? (
+        <CarPrompts items={items} hidden={ignoredIssues} onHide={ignoreIssue} onAdd={openAddCar} />
+      ) : null}
       {tab === 'itinerary' && !trip.archived && (trip.endDate ?? '9999') >= today ? <TripEvents trip={trip} items={items} /> : null}
-      {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={items.filter(mine)} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
-      {tab === 'itinerary' && view === 'map' && <TripMap items={items.filter(mine)} onOpen={(i) => setSheetId(i.id)} />}
+      {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={plan.filter(mine)} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
+      {tab === 'itinerary' && view === 'map' && <TripMap items={plan.filter(mine)} onOpen={(i) => setSheetId(i.id)} />}
       {openItem ? (
         <ItemSheet onClose={closeSheet}>
           <ItemRow
@@ -786,7 +885,7 @@ export default function TripScreen() {
         <DayPicker idea={scheduling} items={items} days={days} onPick={(day) => moveIdea(scheduling, day)} onClose={() => setSchedulingId(null)} />
       ) : null}
 
-      {tab === 'itinerary' && view === 'calendar' && <CalendarView trip={trip} items={shown} onOpen={(i) => setSheetId(i.id)} />}
+      {tab === 'itinerary' && view === 'calendar' && <CalendarView trip={trip} items={settled(shown)} onOpen={(i) => setSheetId(i.id)} />}
 
       {tab === 'itinerary' && !ownLayout && view !== 'calendar' && (
         <View style={{ gap: Spacing.three }}>
@@ -799,7 +898,7 @@ export default function TripScreen() {
             const dayItems = shown.filter((i) => i.day === day).sort(byTime);
             // Items that span days show up on every day they cover: stays each night and at check-out,
             // overnight travel on arrival, multi-day events each day until they end.
-            const spans = spanMarkers(shown, day);
+            const spans = spanMarkers(settled(shown), day);
             const checkouts = spans.morning;
             const nights = spans.evening;
             const empty = dayItems.length === 0 && checkouts.length === 0 && nights.length === 0;
@@ -836,7 +935,7 @@ export default function TripScreen() {
                   }
                 />
                 {markerRows(checkouts)}
-                {dayItems.length > 0 ? renderGroup(dayItems) : null}
+                {dayItems.length > 0 ? renderDay(dayItems) : null}
                 {markerRows(nights.slice(1))}
                 {empty ? (
                   <ThemedText type="small" themeColor="textSecondary">
@@ -898,7 +997,7 @@ export default function TripScreen() {
       {tab === 'budget' && editable && (
         <BudgetView
           trip={trip}
-          items={items}
+          items={plan}
           costs={money.costs}
           budget={money.budget}
           payments={money.payments}
@@ -1031,7 +1130,11 @@ export default function TripScreen() {
           <View style={styles.sheet}>
             <ItemForm
               sheet
-              key={`${addDefaults.day}-${addDefaults.time}-${addDefaults.idea}`}
+              key={`${addDefaults.day}-${addDefaults.time}-${addDefaults.idea}-${addDefaults.optionOf?.id ?? ''}-${addDefaults.preset ? 'car' : ''}`}
+              preset={addDefaults.preset}
+              heading={addDefaults.optionOf ? `Another option instead of ${addDefaults.optionOf.title}` : undefined}
+              defaultCategory={addDefaults.optionOf?.category}
+              defaultSubtype={addDefaults.optionOf?.subtype}
               defaultDay={addDefaults.day}
               defaultTime={addDefaults.time}
               defaultCurrency={newPriceCurrency}
@@ -1041,6 +1144,16 @@ export default function TripScreen() {
               contributor={contributor}
               onCancel={() => setAdding(false)}
               onSave={async (input, cost) => {
+                // Another option: the plan it's an alternative to joins (or starts) the set.
+                const of = addDefaults.optionOf;
+                if (of && !contributor) {
+                  let group = of.details.choice;
+                  if (!group) {
+                    group = newChoiceId();
+                    await updateItem(trip.id, of.id, asInput(of, { choice: group }));
+                  }
+                  input = { ...input, details: { ...input.details, choice: group, picked: undefined } };
+                }
                 const newId = await addItem(trip.id, contributor ? { ...input, day: null } : input);
                 if (cost && isPlanner) await saveCost(newId, cost);
                 setAdding(false);
@@ -1113,7 +1226,8 @@ function dayPlaces(dayItems: ItineraryItem[], nights: SpanMarker[]): string[] {
 const styles = StyleSheet.create({
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.five },
   mainCol: { flex: 1, minWidth: 0, gap: Spacing.four },
-  sideCol: { width: 330, position: 'sticky' as 'relative', top: Spacing.three },
+  // Sticky, and never taller than the window: a long route scrolls inside the column instead of pushing Trip tools off screen.
+  sideCol: { width: 330, position: 'sticky' as 'relative', top: Spacing.three, maxHeight: 'calc(100vh - 32px)' as unknown as number, overflowY: 'auto', paddingBottom: Spacing.one } as object,
   daySection: { gap: Spacing.two, paddingTop: Spacing.two },
   plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   invite: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },

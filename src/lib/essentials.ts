@@ -45,6 +45,9 @@ export function itemFacts(item: ItineraryItem, opts: { place?: boolean; booked?:
     if (n) facts.push(`${n} ${n === 1 ? 'night' : 'nights'}`);
     if (d.endDay) facts.push(`out ${formatDay(d.endDay)}${d.endTime ? ` ${formatTime(d.endTime)}` : ''}`);
     if (place && d.location) facts.push(d.location);
+  } else if (item.category === 'other' && item.subtype === 'car-rental') {
+    if (place && d.location) facts.push(d.dropoff ? `${d.location} → ${d.dropoff}` : d.location);
+    if (d.endDay && d.endDay !== item.day) facts.push(`back ${formatDay(d.endDay)}${d.endTime ? ` ${formatTime(d.endTime)}` : ''}`);
   } else {
     if (place && d.location) facts.push(d.location);
     if (d.endDay && d.endDay !== item.day) facts.push(`until ${formatDay(d.endDay)}${d.endTime ? ` ${formatTime(d.endTime)}` : ''}`);

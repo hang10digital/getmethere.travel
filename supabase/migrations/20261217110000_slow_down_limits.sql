@@ -57,7 +57,12 @@ begin
   if what = 'plans' then
     select t.owner_id into who from trips t where t.id = new.trip_id;
   elsif what = 'invites' then
-    who := case tg_table_name when 'friend_invites' then new.inviter_id else new.invited_by end;
+    -- Each table names its own field (a CASE naming both fails on friend_invites: fix-invite-link.sql).
+    if tg_table_name = 'friend_invites' then
+      who := (to_jsonb(new) ->> 'inviter_id')::uuid;
+    else
+      who := (to_jsonb(new) ->> 'invited_by')::uuid;
+    end if;
   else
     who := new.user_id;
   end if;
@@ -68,29 +73,29 @@ begin
 
   if what = 'saves' then
     n := slow_down_today(who, 'saves');
-    if n >= case when free then 300 else 1000 end then
+    if n >= (case when free then 300 else 1000 end) then
       raise exception 'Slow down: you''ve saved a lot today. Try again tomorrow.' using errcode = 'P0001', hint = 'SLOW_DOWN';
     end if;
-    if (select count(*) from hearts where user_id = who) + (select count(*) from trip_likes where user_id = who) >= case when free then 5000 else 25000 end then
-      raise exception '%', case when free
+    if (select count(*) from hearts where user_id = who) + (select count(*) from trip_likes where user_id = who) >= (case when free then 5000 else 25000 end) then
+      raise exception '%', (case when free
         then 'You''ve saved 5,000 things, the most on the Free plan. Remove a few, or upgrade to save more.'
-        else 'You''ve saved 25,000 things, the most an account can hold. Remove a few to save more.' end
+        else 'You''ve saved 25,000 things, the most an account can hold. Remove a few to save more.' end)
         using errcode = 'P0001', hint = 'SLOW_DOWN';
     end if;
   elsif what = 'plans' then
     select count(*) into n from itinerary_items where trip_id = new.trip_id;
-    if n >= case when free then 300 else 1000 end then
+    if n >= (case when free then 300 else 1000 end) then
       raise exception 'This trip has % plans and ideas, the most a trip can hold%.', n,
-        case when free then ' on the Free plan' else '' end using errcode = 'P0001', hint = 'SLOW_DOWN';
+        (case when free then ' on the Free plan' else '' end) using errcode = 'P0001', hint = 'SLOW_DOWN';
     end if;
   elsif what = 'votes' then
     n := slow_down_today(who, 'votes');
-    if n >= case when free then 200 else 600 end then
+    if n >= (case when free then 200 else 600 end) then
       raise exception 'Slow down: you''ve voted and commented a lot today. Try again tomorrow.' using errcode = 'P0001', hint = 'SLOW_DOWN';
     end if;
   elsif what = 'invites' then
     n := slow_down_today(who, 'invites');
-    if n >= case when free then 50 else 150 end then
+    if n >= (case when free then 50 else 150 end) then
       raise exception 'Slow down: you''ve sent a lot of invites today. Try again tomorrow.' using errcode = 'P0001', hint = 'SLOW_DOWN';
     end if;
   end if;

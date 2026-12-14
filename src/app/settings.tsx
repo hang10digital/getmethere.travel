@@ -13,6 +13,9 @@ import { COMMON_CURRENCIES } from '@/lib/budget';
 import { planById } from '@/lib/plans';
 import { getPrefs, localeDefaults, type ItineraryViewPref, type Prefs } from '@/lib/prefs';
 import { profilePath, VISIBILITY_CHOICES } from '@/lib/profile';
+import { countryByCode, flag } from '@/lib/countries';
+import { expiryStatus } from '@/lib/travel-docs';
+import { useDocsAccess, useTravelDocs } from '@/lib/travel-docs-api';
 import { siteUrl } from '@/lib/share';
 import { resetDemo, selectAuthReady, selectCurrentUser, selectOwnedTripCount, useStore } from '@/lib/store';
 import type { ProfileVisibility, User } from '@/lib/types';
@@ -41,6 +44,7 @@ export default function SettingsScreen() {
       <View style={styles.columns}>
         <View style={styles.main}>
           <PrivacySection user={user} />
+          <TravelDocsSection />
           <PreferencesSection />
         </View>
         <View style={styles.side}>
@@ -52,6 +56,7 @@ export default function SettingsScreen() {
             <View style={{ gap: Spacing.two }}>
               <CardAction label="Edit profile (name, username, home, photos)" onPress={() => router.push('/profile/edit')} />
               <CardAction label="Cards & memberships" onPress={() => router.push('/wallet')} />
+              <CardAction label="Fare and points alerts" onPress={() => router.push('/alerts')} />
               <CardAction label="People (travel friends, following, find travellers)" onPress={() => router.push('/people')} />
               <CardAction label="Pro planner tools" onPress={() => router.push('/pro')} />
               <CardAction label="Help & support" onPress={() => router.push('/support')} />
@@ -147,6 +152,37 @@ function PrivacySection({ user }: { user: User }) {
             Saved ✓
           </ThemedText>
         ) : null}
+      </Row>
+    </Section>
+  );
+}
+
+/** A summary of your travel documents and the way in (paid; the page itself shows the upsell). */
+function TravelDocsSection() {
+  const { docs, loaded } = useTravelDocs();
+  const access = useDocsAccess();
+  const today = new Date().toISOString().slice(0, 10);
+  const facts: string[] = [];
+  for (const p of docs.passports) {
+    const status = expiryStatus(p.expires, today);
+    facts.push(`${flag(p.country)} ${countryByCode(p.country)?.name ?? p.country} passport${status && status.tone !== 'ok' ? `: ${status.text.toLowerCase()}` : ''}`);
+  }
+  if (docs.ktn) facts.push('Known Traveler Number');
+  const members = Object.keys(docs.members).length;
+  if (members) facts.push(`${members} member ${members === 1 ? 'number' : 'numbers'}`);
+  return (
+    <Section title="Travel documents" aside={access === false ? 'Paid plans' : undefined}>
+      <ThemedText type="small" themeColor="textSecondary">
+        Passport expiry, Known Traveler and Redress numbers, seat and meal preferences, and frequent flyer and hotel numbers. Text only, encrypted,
+        and only you can see them. No scans or photos of documents.
+      </ThemedText>
+      {loaded && facts.length ? <ThemedText type="small">{facts.join('  ·  ')}</ThemedText> : null}
+      <Row>
+        <Button
+          label={access === false ? 'See travel documents' : facts.length ? 'Open travel documents' : 'Add travel documents'}
+          variant="secondary"
+          onPress={() => router.push('/documents')}
+        />
       </Row>
     </Section>
   );

@@ -18,6 +18,11 @@ export type PlanActionHandlers = {
   /** Take a dated plan off the itinerary, back to Ideas. */
   onToIdeas?: () => void;
   onDelete?: () => void;
+  /** Options to choose from: add an alternative to this plan, pick it, take the pick back, or leave the set. */
+  onAddOption?: () => void;
+  onPickOption?: () => void;
+  onUnpickOption?: () => void;
+  onLeaveOptions?: () => void;
 };
 
 /**
@@ -39,6 +44,10 @@ export function PlanActions({ title, ...a }: PlanActionHandlers & { title: strin
     { key: 'up', icon: 'arrowUp', label: 'Earlier', a11y: `Move ${title} earlier in the day`, onPress: a.onEarlier },
     { key: 'down', icon: 'arrowDown', label: 'Later', a11y: `Move ${title} later in the day`, onPress: a.onLater },
     { key: 'idea', icon: 'lightbulb', label: 'Move to ideas', a11y: `Move ${title} to ideas`, onPress: a.onToIdeas },
+    { key: 'pick', icon: 'check', label: 'Pick this one', a11y: `Pick ${title} from the options`, onPress: a.onPickOption },
+    { key: 'unpick', icon: 'sliders', label: 'Offer all options again', a11y: `Take back the pick of ${title}`, onPress: a.onUnpickOption },
+    { key: 'option', icon: 'copyPlus', label: 'Add an option', a11y: `Add another option instead of ${title}`, onPress: a.onAddOption },
+    { key: 'leave', icon: 'x', label: 'Not an option', a11y: `Take ${title} out of the options`, onPress: a.onLeaveOptions },
   ];
   const shown = buttons.filter((b) => b.onPress);
   if (!shown.length && !a.onDelete) return null;

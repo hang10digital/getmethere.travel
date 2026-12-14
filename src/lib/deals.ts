@@ -21,7 +21,7 @@ export type FlightDeal = {
   country: string;
   airline: string;
   stops: number;
-  cabin: 'Economy' | 'Premium economy' | 'Business';
+  cabin: 'Economy' | 'Premium economy' | 'Business' | 'First';
   price: number; // USD round trip
   /** Typical price, for "% off". Real fares don't have one. */
   usual?: number;

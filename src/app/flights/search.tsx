@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { FilterBar, MultiSelect, ShowMore, usePaging } from '@/components/explore-ui';
+import { FlightSearchEmpty, rememberSearch } from '@/components/flight-search-empty';
 import { FlightTabs } from '@/components/flight-tabs';
 import { openTripPicker } from '@/components/trip-picker';
 import { FlightSearchForm, TripOptions, type SearchFormValue } from '@/components/flight-search-form';
@@ -102,6 +103,8 @@ function tagsFor(list: SearchFlight[]): Map<string, Tag[]> {
 
 /** Same flights out on the same day: one outbound, many ways back. */
 const outKey = (f: SearchFlight) => `${f.out.flights.join('+')}|${f.out.depart}`;
+/** The flight back of a round trip, the same way (stable across reloads, unlike fare ids). */
+const backKey = (f: SearchFlight) => (f.back ? `${f.back.flights.join('+')}|${f.back.depart}` : '');
 type Group = { key: string; flights: SearchFlight[] };
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -114,12 +117,13 @@ const today = () => new Date().toISOString().slice(0, 10);
  * can be shared or reloaded (/flights/search?from=SAN&to=ATL&depart=2027-01-15&return=2027-01-22).
  *
  * Results read like a timetable: one compact row per flight (logo, times with a line between them that
- * shows the stops, airline, price, Book). Round trips go in two steps, like Google Flights: first every
+ * shows the stops, airline, price, Book). Round trips go in three steps, like Google Flights: every
  * flight out, each "from" its cheapest round trip; then, with the chosen flight out pinned on top, every
- * flight back that pairs with it, priced as the whole round trip, with Book and Add to trip (both flights).
+ * flight back that pairs with it, priced as the whole round trip; then both flights together with Book and
+ * "+ Add both to trip". Any single flight can also be added to a trip on its own (with no price).
  */
 export default function FlightSearchScreen() {
-  const params = useLocalSearchParams<{ from?: string; to?: string; depart?: string; return?: string; adults?: string; cabin?: string; out?: string }>();
+  const params = useLocalSearchParams<{ from?: string; to?: string; depart?: string; return?: string; adults?: string; cabin?: string; out?: string; back?: string }>();
   const [from, setFrom] = useFromField(params.from);
   const [to, setTo] = useState(params.to ?? '');
   const [roundTrip, setRoundTrip] = useState(params.depart ? !!params.return : true);
@@ -157,6 +161,7 @@ export default function FlightSearchScreen() {
     if (!v.depart || v.depart < today()) return setProblem('Pick a departure date from today on.');
     if (v.roundTrip && (!v.ret || v.ret < v.depart)) return setProblem('The return date is before the departure date.');
     setProblem(null);
+    rememberSearch(a, b);
     setStops([]);
     setAirline([]);
     setTimes([]);
@@ -170,6 +175,7 @@ export default function FlightSearchScreen() {
       adults: v.adults > 1 ? String(v.adults) : '',
       cabin: v.cabin === 'economy' ? '' : v.cabin,
       out: '',
+      back: '',
     });
   };
 
@@ -180,7 +186,12 @@ export default function FlightSearchScreen() {
     setTimes([]);
     setDuration([]);
     setPrices([]);
-    router.setParams({ out: key });
+    router.setParams({ out: key, back: '' });
+    if (Platform.OS === 'web') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  // Step 3: both flights side by side with the round-trip price, one Book and Add to trip.
+  const pickBack = (key: string) => {
+    router.setParams({ back: key });
     if (Platform.OS === 'web') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -218,13 +229,13 @@ export default function FlightSearchScreen() {
   }
   const isRound = all.some((f) => f.back);
   const chosen = isRound && params.out ? at.get(params.out) : undefined;
-  const step: 'oneway' | 'out' | 'back' = !isRound ? 'oneway' : chosen ? 'back' : 'out';
+  const trip = chosen && params.back ? chosen.flights.find((f) => backKey(f) === params.back) : undefined;
+  const step: 'oneway' | 'out' | 'back' | 'review' = !isRound ? 'oneway' : trip ? 'review' : chosen ? 'back' : 'out';
 
   // Each step lists one flight per row. The rows are SearchFlights whose `out` is the flight shown, so
-  // the filters, sorts and tags work the same in every step; `real` maps a row back to the fare it stands for.
+  // the filters, sorts and tags work the same in every step; `keyOf` maps a row to what picking it sets.
   //  - Flight out: one row per flight out, priced at its cheapest round trip ("from").
   //  - Flight back: the ways back that pair with the chosen flight out, each priced as the round trip.
-  const real = new Map<string, SearchFlight>();
   const keyOf = new Map<string, string>();
   const pool: SearchFlight[] =
     step === 'oneway'
@@ -238,7 +249,7 @@ export default function FlightSearchScreen() {
           })
         : chosen!.flights.map((f) => {
             const row = { ...f, id: `back:${f.id}`, out: f.back!, back: undefined };
-            real.set(row.id, f);
+            keyOf.set(row.id, backKey(f));
             return row;
           });
   const score = scorer(pool);
@@ -282,7 +293,7 @@ export default function FlightSearchScreen() {
         <>
           <FilterBar
             count={results.length}
-            noun={step === 'out' ? ['flight out', 'flights out'] : step === 'back' ? ['flight back', 'flights back'] : ['flight', 'flights']}
+            noun={step === 'out' ? ['flight out', 'flights out'] : step === 'back' || step === 'review' ? ['flight back', 'flights back'] : ['flight', 'flights']}
             onClear={filtered ? () => (setStops([]), setAirline([]), setTimes([]), setPrices([]), setDuration([])) : undefined}
             sorts={SORTS}
             sort={sort}
@@ -321,44 +332,70 @@ export default function FlightSearchScreen() {
               ) : null}
             </View>
           ) : null}
-          {step === 'back' ? <ChosenOut flight={chosen!.flights[0]} narrow={narrow} onChange={() => router.setParams({ out: '' })} /> : null}
-          {step !== 'oneway' && !loading && results.length ? (
+          {step === 'review' ? (
+            <TripReview
+              trip={trip!}
+              narrow={narrow}
+              party={party}
+              onChangeOut={() => router.setParams({ out: '', back: '' })}
+              onChangeBack={() => router.setParams({ back: '' })}
+            />
+          ) : null}
+          {step === 'back' ? <ChosenOut flight={chosen!.flights[0]} narrow={narrow} party={party} onChange={() => router.setParams({ out: '', back: '' })} /> : null}
+          {(step === 'out' || step === 'back') && !loading && results.length ? (
             <StepHeading
               step={step === 'out' ? 1 : 2}
               title={`Choose your flight ${step === 'out' ? 'out' : 'back'} · ${formatDay(step === 'out' ? asked.depart : (asked.ret ?? asked.depart))}`}
               note={
                 step === 'out'
-                  ? 'Round-trip fares are priced as a pair, so each price is the cheapest round trip with that flight out. You’ll pick the flight back next, or + Add to trip saves just this flight.'
-                  : `Each price is the whole round trip${party > 1 ? ` for ${party}` : ''}, both flights. Book or Add to trip covers both.`
+                  ? 'Round-trip fares are priced as a pair, so each price is the cheapest round trip with that flight out. Choose one to see the flights back, or + Add to trip saves just this flight.'
+                  : `Each price is the whole round trip${party > 1 ? ` for ${party}` : ''}. Choose one to see both flights together, then book or add them to a trip. + Add to trip here saves just this flight back.`
               }
             />
           ) : null}
-          <View style={{ gap: Spacing.two }}>
-            {paging.page.map((f, i) => (
-              <ResultCard
-                key={f.id}
-                row={f}
-                flight={real.get(f.id) ?? f}
-                tags={tags.get(f.id)}
-                narrow={narrow}
-                shaded={i % 2 === 1}
-                party={party}
-                onPick={step === 'out' ? () => pickOut(keyOf.get(f.id)!) : undefined}
-                priceNote={step === 'out' ? 'round trip' : step === 'back' ? 'round trip' : undefined}
-                fromPrice={step === 'out' && (at.get(keyOf.get(f.id)!)?.flights.length ?? 0) > 1}
-              />
-            ))}
-          </View>
-          <ShowMore
-            shown={paging.shown}
-            total={paging.total}
-            noun={step === 'out' ? 'flights out' : step === 'back' ? 'flights back' : 'flights'}
-            onPress={paging.more}
-          />
+          {step === 'review' ? null : (
+            <View style={{ gap: Spacing.two }}>
+              {paging.page.map((f, i) => (
+                <ResultCard
+                  key={f.id}
+                  row={f}
+                  flight={f}
+                  tags={tags.get(f.id)}
+                  narrow={narrow}
+                  shaded={i % 2 === 1}
+                  party={party}
+                  onPick={step === 'out' ? () => pickOut(keyOf.get(f.id)!) : step === 'back' ? () => pickBack(keyOf.get(f.id)!) : undefined}
+                  priceNote={step === 'oneway' ? undefined : 'round trip'}
+                  fromPrice={step === 'out' && (at.get(keyOf.get(f.id)!)?.flights.length ?? 0) > 1}
+                />
+              ))}
+            </View>
+          )}
+          {step === 'review' ? null : (
+            <ShowMore
+              shown={paging.shown}
+              total={paging.total}
+              noun={step === 'out' ? 'flights out' : step === 'back' ? 'flights back' : 'flights'}
+              onPress={paging.more}
+            />
+          )}
         </>
       ) : (
         // Before a search, the trip options sit where the filters will be.
-        <View style={styles.optionsRow}>{options}</View>
+        <>
+          <View style={styles.optionsRow}>{options}</View>
+          <FlightSearchEmpty
+            from={from}
+            onPick={(code) => {
+              change({ to: code });
+              search({ to: code });
+            }}
+            onRoute={(a, b) => {
+              change({ from: a, to: b });
+              search({ from: a, to: b });
+            }}
+          />
+        </>
       )}
     </Screen>
   );
@@ -434,27 +471,97 @@ function ResultCard({
 }
 
 /** The flight out the traveller picked, pinned above the ways back, with Change to pick again. */
-function ChosenOut({ flight, narrow, onChange }: { flight: SearchFlight; narrow: boolean; onChange: () => void }) {
+function ChosenOut({ flight, narrow, party, onChange }: { flight: SearchFlight; narrow: boolean; party: number; onChange: () => void }) {
   const theme = useTheme();
   return (
     <View style={[styles.card, { borderColor: Accent, borderWidth: 1.5, backgroundColor: theme.background }]}>
+      <PickedLeg label="✓ Your flight out" flight={{ ...flight, back: undefined }} narrow={narrow} party={party} onChange={onChange} />
+    </View>
+  );
+}
+
+/**
+ * One picked flight: its label and day, Change, the timetable row, and "+ Add to trip" for just this
+ * flight (no price: fares are for the round trip). `flight.out` is the flight shown.
+ */
+function PickedLeg({ label, flight, narrow, party, onChange }: { label: string; flight: SearchFlight; narrow: boolean; party: number; onChange: () => void }) {
+  return (
+    <View>
       <View style={styles.sectionLabel}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.labelText}>
-          {`✓ YOUR FLIGHT OUT · ${formatDay(flight.out.depart.slice(0, 10)).toUpperCase()}`}
+        <ThemedText type="small" themeColor="textSecondary" style={styles.labelText} numberOfLines={1}>
+          {`${label} · ${formatDay(flight.out.depart.slice(0, 10))}`.toUpperCase()}
         </ThemedText>
-        <Pressable onPress={onChange} hitSlop={8} accessibilityRole="button" accessibilityLabel="Change flight out">
+        <Pressable onPress={onChange} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Change ${label.replace('✓ ', '').toLowerCase()}`}>
           <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
             Change
           </ThemedText>
         </Pressable>
       </View>
-      <LegRow leg={flight.out} airline={flight.airline} code={flight.airlineCode} narrow={narrow} />
+      <View style={narrow ? undefined : styles.pickedRow}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <LegRow leg={flight.out} airline={flight.airline} code={flight.airlineCode} narrow={narrow} />
+        </View>
+        <View style={narrow ? styles.pickRowNarrow : undefined}>
+          <AddToTripButton flight={flight} party={party} short={false} oneLeg />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Step 3, like Google Flights' review: both flights together, each with Change and its own + Add to trip,
+ * then the round-trip price with Book (the one primary action) and + Add both to trip.
+ */
+function TripReview({
+  trip,
+  narrow,
+  party,
+  onChangeOut,
+  onChangeBack,
+}: {
+  trip: SearchFlight;
+  narrow: boolean;
+  party: number;
+  onChangeOut: () => void;
+  onChangeBack: () => void;
+}) {
+  const theme = useTheme();
+  const asBack = { ...trip, out: trip.back!, back: undefined };
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <StepHeading step={3} title="Your round trip" note="Book both flights together, or add them to a trip. Each flight also has its own + Add to trip." />
+      <View style={[styles.card, { borderColor: Accent, borderWidth: 1.5, backgroundColor: theme.background, gap: Spacing.one }]}>
+        <PickedLeg label="Flight out" flight={{ ...trip, back: undefined }} narrow={narrow} party={party} onChange={onChangeOut} />
+        <View style={[styles.reviewRule, { backgroundColor: theme.backgroundSelected }]} />
+        <PickedLeg label="Flight back" flight={asBack} narrow={narrow} party={party} onChange={onChangeBack} />
+        <View style={[styles.reviewRule, { backgroundColor: theme.backgroundSelected }]} />
+        <View style={[styles.reviewTotal, narrow && styles.reviewTotalNarrow]}>
+          <View style={{ gap: 2 }}>
+            <ThemedText style={styles.reviewPrice}>{priceText(trip)}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {`Round trip, both flights${party > 1 ? `, total for ${party} adults` : ''}`}
+            </ThemedText>
+            {trip.bookId ? (
+              <Pressable onPress={() => openAirlineSite(trip.bookId!, trip.link)} hitSlop={6}>
+                <ThemedText type="small" style={{ color: theme.textSecondary, textDecorationLine: 'underline' }}>
+                  Book on the airline site
+                </ThemedText>
+              </Pressable>
+            ) : null}
+          </View>
+          <View style={styles.reviewActions}>
+            <AddToTripButton flight={trip} party={party} short={false} label="+ Add both to trip" />
+            <Button label="Book round trip ↗" onPress={() => openPartner(trip.link, 'flights')} />
+          </View>
+        </View>
+      </View>
     </View>
   );
 }
 
 /** "1 · Choose your flight out" with a line on how the prices work. */
-function StepHeading({ step, title, note }: { step: 1 | 2; title: string; note: string }) {
+function StepHeading({ step, title, note }: { step: 1 | 2 | 3; title: string; note: string }) {
   const theme = useTheme();
   return (
     <View style={styles.stepHeading}>
@@ -466,7 +573,7 @@ function StepHeading({ step, title, note }: { step: 1 | 2; title: string; note: 
           {title}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {`Step ${step} of 2`}
+          {`Step ${step} of 3`}
         </ThemedText>
       </View>
       <ThemedText type="small" themeColor="textSecondary">
@@ -716,7 +823,7 @@ function legItem(leg: SearchLeg, airline: string): NewItem {
  * "+ Add to trip": both flights go onto the trip's days with times, airports and flight numbers, and the
  * fare goes on the flight out in the trip's budget. The picker also offers a new trip to the destination.
  */
-function AddToTripButton({ flight: f, party, short, oneLeg }: { flight: SearchFlight; party: number; short: boolean; oneLeg?: boolean }) {
+function AddToTripButton({ flight: f, party, short, oneLeg, label }: { flight: SearchFlight; party: number; short: boolean; oneLeg?: boolean; label?: string }) {
   const theme = useTheme();
   const [inTrip, setInTrip] = useState<string | null>(null);
   const open = () =>
@@ -733,13 +840,13 @@ function AddToTripButton({ flight: f, party, short, oneLeg }: { flight: SearchFl
     <Pressable
       onPress={open}
       accessibilityRole="button"
-      accessibilityLabel={inTrip ? `Added to ${inTrip}` : oneLeg ? 'Add this flight out to a trip' : `Add to a trip${party > 1 ? ` (price for ${party})` : ''}`}
+      accessibilityLabel={inTrip ? `Added to ${inTrip}` : oneLeg ? `Add the ${f.out.from} to ${f.out.to} flight to a trip` : `Add to a trip${party > 1 ? ` (price for ${party})` : ''}`}
       style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.addTrip,
         { borderColor: inTrip ? Accent : hovered ? theme.textSecondary : theme.backgroundSelected, backgroundColor: theme.background },
       ]}>
       <ThemedText style={[styles.addTripText, { color: inTrip ? Accent : theme.text }]} numberOfLines={1}>
-        {inTrip ? '✓ Added' : short ? '+ Trip' : '+ Add to trip'}
+        {inTrip ? '✓ Added' : (label ?? (short ? '+ Trip' : '+ Add to trip'))}
       </ThemedText>
     </Pressable>
   );
@@ -810,6 +917,12 @@ const styles = StyleSheet.create({
   bone: { height: 12, borderRadius: 6 },
   fromText: { fontSize: 12, lineHeight: 22, fontWeight: '500' },
   pickRowNarrow: { flexDirection: 'row', justifyContent: 'flex-end', paddingLeft: 42 },
+  pickedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  reviewRule: { height: 1, marginVertical: 4 },
+  reviewTotal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, paddingVertical: 6 },
+  reviewTotalNarrow: { flexDirection: 'column', alignItems: 'stretch' },
+  reviewPrice: { fontSize: 24, lineHeight: 30, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  reviewActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap', justifyContent: 'flex-end' },
   pick: { borderWidth: 1, borderColor: Accent, borderRadius: Radius.button, paddingHorizontal: 12, paddingVertical: 5 },
   pickText: { color: Accent, fontSize: 13, lineHeight: 18, fontWeight: '700' },
   stepHeading: { gap: 2, paddingTop: Spacing.one },

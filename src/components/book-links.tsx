@@ -6,6 +6,7 @@ import { placeKeyOf } from '@/lib/discover';
 import { itemPlaceName } from '@/lib/plan-kind';
 import { placeTickets, stayBooking } from '@/lib/place-booking';
 import { originCode } from '@/lib/fares';
+import { carPricesUrl, isCarRental } from '@/lib/rental-cars';
 import type { ItineraryItem } from '@/lib/types';
 
 import { ThemedText } from './themed-text';
@@ -33,7 +34,7 @@ export function BookLinks({ links, source, style }: { links: BookLink[]; source:
 
 /**
  * The booking link for a plan that isn't booked yet: flights on Aviasales, stays through Stay22,
- * activities on Tiqets. Nothing once it has a confirmation number, or once its day has passed.
+ * activities on Tiqets, rental cars on EconomyBookings. Nothing once it has a confirmation number, or once its day has passed.
  */
 export function itemBookLinks(item: ItineraryItem, today = new Date().toISOString().slice(0, 10)): BookLink[] {
   const d = item.details;
@@ -46,6 +47,10 @@ export function itemBookLinks(item: ItineraryItem, today = new Date().toISOStrin
   if (item.category === 'stay') {
     const b = stayBooking({ name: item.title, where: d.location, placeKey: placeKeyOf(item.title, d.location), subtype: item.subtype, checkIn: item.day, checkOut: d.endDay });
     return b ? [{ label: b.label, url: b.url }] : [];
+  }
+  if (isCarRental(item)) {
+    const code = originCode(d.location);
+    return [{ label: 'Compare car prices', url: carPricesUrl({ code, city: d.location }) }];
   }
   if (item.category === 'activity') {
     const name = itemPlaceName(item) ?? item.title;

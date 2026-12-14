@@ -40,6 +40,7 @@ import { useContentVotes } from '@/hooks/use-content-votes';
 import { cityHeartKey } from '@/lib/hearts';
 import { countryByName, flag } from '@/lib/countries';
 import { CityAirports } from '@/components/city-airports';
+import { CityCarNeed } from '@/components/rental-car-ui';
 import { GuideIntro } from '@/components/guide-ui';
 import { HScroll } from '@/components/hscroll';
 
@@ -111,6 +112,7 @@ export default function CityScreen() {
         aside={<CityAirports name={city.name} country={city.country} />}
       />
       <GuideIntro city={city} />
+      <CityCarNeed cityKey={city.key} cityName={city.name} country={city.country} />
 
       <CitySection title="How people plan it">
         <HowPeoplePlan city={city} stats={stats} />

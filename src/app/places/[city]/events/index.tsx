@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
@@ -22,7 +23,12 @@ type Slot = { event: CityEvent; occurrence: Occurrence };
 export default function CityEventsScreen() {
   const { city, loading, error } = useCity();
   const { events, loading: loadingEvents } = useCityEvents(city?.key);
-  const [month, setMonth] = useState<number>();
+  // ?month=7 opens on July (the guide's month-by-month row links here).
+  const { month: monthParam } = useLocalSearchParams<{ month?: string }>();
+  const [month, setMonth] = useState<number | undefined>(() => {
+    const m = Number(monthParam);
+    return m >= 1 && m <= 12 ? m : undefined;
+  });
   const [kind, setKind] = useState<string>();
   const [free, setFree] = useState(false);
   usePageMeta(city ? { title: `Events in ${city.name}`, description: `Festivals, parades and the big days ${city.name} is known for, month by month.` } : null);

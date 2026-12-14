@@ -39,7 +39,7 @@ export default function SignInScreen() {
     setBusy(true);
     try {
       if (creating) {
-        const result = await signUp(name, email, password, captcha ?? undefined);
+        const result = await signUp(name, email, password, params.next ? next : undefined, captcha ?? undefined);
         if (result === 'confirm-email') {
           setNotice('Account created. Check your email and tap the link to confirm it, then sign in. Saving, voting and commenting need a confirmed email.');
           setCreating(false);

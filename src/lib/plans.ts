@@ -14,7 +14,7 @@ export type Plan = {
  * own sales page at /pro. Keep the cards to what each plan really changes in the code today: the trip cap
  * (enforce_trip_limit), AI credits (Admin → AI, added on the page), email import (EMAIL_IMPORT_PLANS /
  * api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools
- * (POINTS_PLANS), file space (STORAGE_MB), priority support (PRIORITY_SUPPORT_PLANS, Admin → Support) and the
+ * (POINTS_PLANS), travel documents (DOCS_PLANS, travel-documents.sql), file space (STORAGE_MB), priority support (PRIORITY_SUPPORT_PLANS, Admin → Support) and the
  * pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
  */
 export const PLANS: Plan[] = [
@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 50,
     audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends to trips', 'Split costs and settle up', 'Email bookings into trips', '250 MB of files per trip', 'Soon: offline trips'],
+    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends to trips', 'Split costs and settle up', 'Email bookings into trips', 'Travel documents and member numbers', '250 MB of files per trip', 'Soon: offline trips'],
   },
   {
     id: 'explorer',
@@ -138,6 +138,7 @@ export const COMPARE: CompareSection[] = [
       { label: 'Rewards program guides and how-tos', values: all() },
       { label: 'Lounge finder', values: all() },
       { label: 'Wallet: your cards, points and status', values: pts() },
+      { label: 'Travel documents: passport expiry, Known Traveler and member numbers', hint: 'Text only, encrypted and private to you. Reminds you when a passport runs short for a trip.', values: paid() },
       { label: 'Points deals for flights and hotels', values: pts() },
       { label: 'Points value and transfer calculators', values: pts() },
     ],
@@ -178,12 +179,19 @@ export const COMPARE: CompareSection[] = [
   },
 ];
 
+/** Plans that can save travel documents (travel-documents.sql checks plan <> 'free'). */
+export const DOCS_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
+
 /** Plans that can invite people to trips (paid-invites.sql enforces it). Anyone can accept an invite. */
 export const INVITE_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
 /** Plans with the points tools (wallet, points deals, calculators). Points guides stay free. */
 export const POINTS_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 /** Plans with the trip assistant inside trips (api/trip-assistant.ts). Every plan keeps the AI trip drafter. */
 export const ASSISTANT_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
+/** Plans that can save fare alerts, points and cash (fare-alerts.sql enforces it). Sending starts with a live feed. */
+export const ALERT_PLANS: PlanId[] = ['jetsetter', 'planner'];
+/** Alerts one person can keep (fare-alerts.sql says the same). */
+export const MAX_ALERTS = 25;
 /** Plans whose support tickets go first in Admin → Support (marked Priority). */
 export const PRIORITY_SUPPORT_PLANS: PlanId[] = ['jetsetter', 'planner'];
 /** File space per trip, by the trip owner's plan, in MB (trip-storage-limits.sql). */
