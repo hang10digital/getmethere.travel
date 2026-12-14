@@ -24,6 +24,7 @@ import {
   rest,
   rpc,
   signedInUser,
+  ASSISTANT_PLANS,
   type Balance,
   type DraftItem,
 } from './_ai';
@@ -143,6 +144,9 @@ export async function POST(request: Request): Promise<Response> {
 
   if ((await rpc<boolean>(user, 'can_edit_trip', { t: tripId })) !== true) {
     return reply({ error: 'Only people planning this trip can use its assistant.' }, 403);
+  }
+  if (!ASSISTANT_PLANS.includes(user.plan) && (await rpc<boolean>(user, 'is_admin', {})) !== true) {
+    return reply({ error: 'The trip assistant comes with the Explorer and Planner plans.', upgrade: true }, 403);
   }
 
   const [[balance], model] = await Promise.all([rpc<Balance[]>(user, 'ai_credits_get').then((b) => b ?? []), aiModel(user, 'assistant')]);

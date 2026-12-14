@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { AccentTint, Spacing } from '@/constants/theme';
+import { router } from 'expo-router';
+
+import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { type Attachment, pickAndAttach } from '@/lib/attachments';
 import { formatDay } from '@/lib/dates';
 import { itemTime } from '@/lib/item-types';
+import { formatMb, STORAGE_MB } from '@/lib/plans';
+import { selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
 import { FileTiles } from './item-attachments';
@@ -31,6 +35,7 @@ export function TripFiles({
   onOpen: (item: ItineraryItem) => void;
 }) {
   const theme = useTheme();
+  const owner = useStore(selectUser(trip.ownerId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -133,6 +138,12 @@ export function TripFiles({
         ))}
       </View>
 
+      <StorageMeter
+        usedMb={attachments.reduce((n, a) => n + (a.size ?? 0), 0) / (1024 * 1024)}
+        capMb={STORAGE_MB[owner?.plan ?? 'free']}
+        trackColor={theme.backgroundSelected}
+      />
+
       <ThemedText type="small" themeColor="textSecondary">
         Only people planning this trip can see these files, even if the trip is public. Copies of the trip don’t include them.
       </ThemedText>
@@ -141,6 +152,8 @@ export function TripFiles({
 }
 
 const styles = StyleSheet.create({
+  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3 },
   heading: { fontSize: 16 },
   headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   addButton: { borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one, minHeight: 30, justifyContent: 'center' },
@@ -149,3 +162,24 @@ const styles = StyleSheet.create({
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   icon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });
+
+/** "12 MB of 50 MB used": file space comes with the trip owner's plan (trip-storage-limits.sql enforces it). */
+function StorageMeter({ usedMb, capMb, trackColor }: { usedMb: number; capMb: number; trackColor: string }) {
+  const share = Math.min(1, usedMb / capMb);
+  const near = share >= 0.8;
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={[styles.track, { backgroundColor: trackColor }]}>
+        <View style={[styles.fill, { width: `${Math.max(2, share * 100)}%`, backgroundColor: near ? '#D97706' : Accent }]} />
+      </View>
+      <ThemedText type="small" themeColor="textSecondary">
+        {formatMb(usedMb)} of {formatMb(capMb)} used on this trip.{' '}
+        {near ? (
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }} onPress={() => router.push('/pricing')}>
+            More room on bigger plans →
+          </ThemedText>
+        ) : null}
+      </ThemedText>
+    </View>
+  );
+}
