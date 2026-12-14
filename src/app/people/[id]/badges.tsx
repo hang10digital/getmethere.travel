@@ -14,7 +14,7 @@ import { loadFollows, loadItemsFor, loadMyTrips, loadProfile } from '@/lib/api';
 import { BADGE_GROUPS, badgeReport, type BadgeTrack, METAL_NAMES, socialOf } from '@/lib/badges';
 import { formatShortDistance, usePrefs } from '@/lib/prefs';
 import { canSeeProfile, profilePath } from '@/lib/profile';
-import { followGraph, friendStatus, selectCurrentUser, selectFollowEdges, selectFriendships, selectMyTrips, selectUser, useStore, type State } from '@/lib/store';
+import { followGraph, friendStatus, selectCurrentUser, selectFollowEdges, selectFriendships, selectMyTripsAll, selectUser, useStore, type State } from '@/lib/store';
 
 type Filter = 'all' | 'earned' | 'progress' | 'new';
 /** Earned: every level done. In progress: started, with a level still to go. Not started: nothing yet. */
@@ -41,7 +41,7 @@ export default function BadgesScreen() {
   const self = me?.id === id;
   const user = useStore(selectUser(id), id);
   const friendships = useStore(selectFriendships);
-  const mine = useStore(selectMyTrips);
+  const mine = useStore(selectMyTripsAll);
   const theirs = useStore((s: State) => s.trips.filter((t) => (t.ownerId === id || t.memberIds.includes(id)) && t.visibility === 'public'), id);
   const trips = self ? mine : theirs;
   const tripIds = trips.map((t) => t.id).join(',');
@@ -65,7 +65,7 @@ export default function BadgesScreen() {
     );
   }
 
-  const report = badgeReport(user, trips, items, formatShortDistance, socialOf(user.id, trips, followers, lists));
+  const report = badgeReport(user, trips, items, formatShortDistance, socialOf(user.id, trips, followers, lists, items));
   const first = user.name.split(' ')[0];
   const recent = report.recent.filter((b) => b.earnedOn).slice(0, 6);
   const counts = [4, 3, 2, 1, 0].map((m) => ({ m, n: report.earned.filter((b) => b.metal === m).length })).filter((c) => c.n);
@@ -80,7 +80,7 @@ export default function BadgesScreen() {
             {self ? 'Your badges' : `${first}’s badges`}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {report.earned.length} of {report.total} earned
+            {report.badgesEarned} of {report.total} badges · {report.earned.length} levels
             {counts.length ? `  ·  ${counts.map((c) => `${c.n} ${METAL_NAMES[c.m].toLowerCase()}`).join(', ')}` : ''}
           </ThemedText>
         </View>
@@ -147,7 +147,7 @@ export default function BadgesScreen() {
 
       <ThemedText type="small" themeColor="textSecondary" style={styles.footnote}>
         {[
-          'Travel badges come from trips that have ended, plus countries added to the profile; Community badges from public trips, lists and followers. Tap a card to see every level. Earned means every level done.',
+          'Travel badges come from trips that have ended, plus countries added to the profile; Community badges from public trips, lists, followers and plans added to friends’ trips. Things you’ve done are spotted from the names of your plans. Road and rail distances are about: the straight line between stops plus a fifth. Tap a card to see every level. Earned means every level done.',
           self ? 'Others see badges from your public trips only.' : '',
         ]
           .filter(Boolean)

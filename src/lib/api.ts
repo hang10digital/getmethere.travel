@@ -82,6 +82,8 @@ type TripRow = {
   featured_at?: string | null;
   /** pro-planners.sql; undefined until that has been run. */
   is_template?: boolean;
+  /** trip-archive.sql; undefined until that has been run. */
+  archived_at?: string | null;
   trip_members?: { user_id: string; role?: TripRole; rsvp?: Rsvp; invited_by?: string | null }[];
   destination?: string | null;
   owner?: ProfileRow | null;
@@ -171,6 +173,7 @@ const toTrip = (r: TripRow): Trip => ({
   createdAt: r.created_at,
   featured: !!r.featured_at,
   isTemplate: !!r.is_template,
+  archived: !!r.archived_at,
 });
 
 const toItem = (r: ItemRow): ItineraryItem => ({
@@ -1183,7 +1186,7 @@ export async function createTrip(input: store.NewTrip): Promise<Trip> {
   return toTrip(data!);
 }
 
-export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl' | 'isTemplate'>>) {
+export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl' | 'isTemplate' | 'archived'>>) {
   if (!supabase) return store.updateTrip(id, patch);
   const { data, error } = await db()
     .from('trips')
@@ -1193,6 +1196,7 @@ export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' |
       cover_emoji: patch.coverEmoji,
       cover_url: patch.coverUrl === undefined ? undefined : patch.coverUrl || null,
       is_template: patch.isTemplate,
+      archived_at: patch.archived === undefined ? undefined : patch.archived ? new Date().toISOString() : null,
     })
     .eq('id', id)
     .select(TRIP_SELECT)

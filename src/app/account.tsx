@@ -9,7 +9,7 @@ import { Accent } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadFollows, loadMyTrips, loadProfile } from '@/lib/api';
 import { profilePath } from '@/lib/profile';
-import { selectAuthReady, selectCurrentUser, selectMyTrips, useStore } from '@/lib/store';
+import { selectAuthReady, selectCurrentUser, selectMyTripsAll, useStore } from '@/lib/store';
 
 /**
  * Your own profile, the way you'd show it off: every trip you're on (private ones marked), with Edit,
@@ -18,7 +18,7 @@ import { selectAuthReady, selectCurrentUser, selectMyTrips, useStore } from '@/l
 export default function AccountScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
-  const trips = useStore(selectMyTrips);
+  const trips = useStore(selectMyTripsAll);
   useLoad(() => Promise.all([loadMyTrips(), user ? loadProfile(user.id) : null, user ? loadFollows(user.id) : null]), user?.id ?? '');
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;

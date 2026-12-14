@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ExploreTabs, FilterRow, SearchBox } from '@/components/explore-ui';
+import { FilterRow, SearchBox } from '@/components/explore-ui';
 import { PlannerCard } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, ErrorText, Grid, Screen } from '@/components/ui';
@@ -26,7 +26,7 @@ function topDestinations(planners: Planner[], max = 12): string[] {
   return [...count.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, max).map((c) => c.name);
 }
 
-/** Find a travel planner (Discover → Planners): listed pro planners, searchable by place, specialty or language. */
+/** Find a travel planner (linked from Trips, the AI planner and planner pages): listed pro planners, searchable by place, specialty or language. */
 export default function PlannersScreen() {
   usePageTitle('Find a travel planner');
   const user = useStore(selectCurrentUser);
@@ -43,7 +43,12 @@ export default function PlannersScreen() {
 
   return (
     <Screen>
-      <ExploreTabs active="planners" intro="Independent travel advisors who plan trips on Getmethere. Tell one where you want to go and they'll plan it with you." />
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="subtitle">Find a travel planner</ThemedText>
+        <ThemedText themeColor="textSecondary">
+          Independent travel advisors who plan trips on Getmethere. Tell one where you want to go and they&apos;ll plan it with you.
+        </ThemedText>
+      </View>
       <SearchBox value={query} onChange={setQuery} placeholder="Where do you want to go? Japan, safari, honeymoon, Spanish-speaking..." />
       {specialties.length ? (
         <FilterRow>

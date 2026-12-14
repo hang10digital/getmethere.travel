@@ -56,17 +56,19 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
 
   const showUpcoming = own || user.showUpcomingTrips !== false;
   const byTime = tripsByTime(trips);
-  const upcoming = showUpcoming ? byTime.upcoming : [];
-  const now = showUpcoming ? byTime.now : [];
+  // Archived trips still count in the numbers and badges; only past ones stay on show.
+  const live = (list: Trip[]) => list.filter((t) => !t.archived);
+  const upcoming = showUpcoming ? live(byTime.upcoming) : [];
+  const now = showUpcoming ? live(byTime.now) : [];
   const summary = travelSummary(user, trips, items, formatShortDistance);
   const { lists: userLists } = useUserLists(user.id);
-  const badges = badgeReport(user, trips, items, formatShortDistance, socialOf(user.id, trips, graph.followers.length, userLists));
+  const badges = badgeReport(user, trips, items, formatShortDistance, socialOf(user.id, trips, graph.followers.length, userLists, items));
   const countries = summary.unCountries;
   const continents = summary.continents.length;
   const styles_ = user.travelStyles ?? [];
   const dreams = user.dreamDestinations ?? [];
   const home = [user.homeCity, user.homeAirport ? `flies from ${user.homeAirport}` : ''].filter(Boolean).join(' · ');
-  const shownTrips = [...now, ...upcoming, ...byTime.past, ...byTime.undated];
+  const shownTrips = [...now, ...upcoming, ...byTime.past, ...live(byTime.undated)];
   const narrow = width < 600;
   const avatarSize = narrow ? 96 : 132;
   const peopleHref = (tab: string) => `/people/${user.id}/follows?tab=${tab}` as const;
@@ -180,10 +182,10 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
         </Section>
       )}
 
-      {byTime.undated.length > 0 && (
-        <Section title={own ? 'Still dreaming up' : 'Planning'} more={viewAll('undated', byTime.undated.length)}>
+      {live(byTime.undated).length > 0 && (
+        <Section title={own ? 'Still dreaming up' : 'Planning'} more={viewAll('undated', live(byTime.undated).length)}>
           <TripGrid>
-            {row('undated', byTime.undated).map((t) => (
+            {row('undated', live(byTime.undated)).map((t) => (
               <TripCard key={t.id} trip={t} note={note(t) || undefined} />
             ))}
           </TripGrid>
