@@ -28,10 +28,11 @@ export const GUIDE_SEEDS: Record<string, GuideSeed> = {
     updated: '2026-12',
     dek: 'Seventy miles of coast, a huge park of museums in the middle of the city and the best Mexican food north of the border. How to split your days between the bay, the beaches and the neighbourhoods, and where to base yourself.',
     body: `## At a glance
-- **Best time**: September and October, for summer weather with fewer crowds. Whale season runs December to April.
-- **Flying in**: San Diego International (SAN), about ten minutes by car from downtown.
-- **Getting around**: The trolley for downtown, Old Town and the border; a car or rideshares for the beaches.
-- **Base yourself**: [[Downtown & Gaslamp]] or [[Little Italy]] on a first visit without a car.
+- **Best time**: Sep–Oct
+- **Whale season**: Dec–Apr
+- **Fly into**: SAN, 10 min to downtown
+- **Getting around**: Trolley + car
+- **Stay in**: [[Downtown & Gaslamp|Downtown]] or [[Little Italy]]
 
 ## The vibe and who it suits
 San Diego is a relaxed, outdoorsy city spread around a deep natural bay, with the Pacific on one side and dry hills and desert behind. It isn't one compact centre. It's a string of very different neighbourhoods and beach towns, each with its own feel, joined by freeways, a trolley and a lot of coastline.

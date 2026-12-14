@@ -7,6 +7,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { areaNamed, type CityArea } from '@/lib/areas';
 import { nightsRange, slug, type City, type Place } from '@/lib/discover';
 import type { Heartable } from '@/lib/hearts';
+import { climateFor, type CityClimate } from '@/lib/climate-data';
 import { isEating, kindOf } from '@/lib/thing-kinds';
 import { GUIDE_SEEDS } from '@/lib/guides-data';
 import { guideFor, guideKey, parseGuide, useGuide, readingMinutes, updatedLabel, type Guide, type GuideEdit, type GuideSection, type Span } from '@/lib/guides';
@@ -17,6 +18,8 @@ import { EditSheet, useAdmin } from './admin-edit';
 import { FeaturedSpot } from './business-ui';
 import { daysHref, eatHref, staysHref, thingsHref } from './city-ui';
 import { HeartButton } from './heart-button';
+import { LineIcon, type LineIconName } from './line-icon';
+import { useHighsLabel, WeatherChart, WeatherSpark } from './weather-chart';
 import { SaveToTripLink } from './trip-save';
 import { areaHref } from './area-ui';
 import { CardGrid, PlaceCard, placeHref } from './place-card';
@@ -113,6 +116,8 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
   const updated = updatedLabel(guide.updated);
   const facts = glanceFacts(glance, cityGuide ? city : undefined);
   const contents = sections.filter((s) => s.heading);
+  // Weather by month, for city guides with climate data: shown under "When to go".
+  const climate = cityGuide ? climateFor(city.key) : undefined;
 
   const eats = cityGuide ? city.places.filter((p) => !p.operator && isEating(kindOf(p))) : [];
   const sees = cityGuide ? city.places.filter((p) => !p.operator && !p.dayTrip && !isEating(kindOf(p))) : [];
@@ -126,22 +131,40 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
     const fill = named.length < 4 ? pool.filter((p) => !shown.has(p.key) && !named.some((n) => n.key === p.key)).slice(0, 4 - named.length) : [];
     const cards = evenOut([...named, ...fill].slice(0, MAX_CARDS));
     cards.forEach((p) => shown.add(p.key));
-    const caption = fill.length ? (kind === 'stay' ? 'Hotels travellers stayed at' : named.length ? 'Named above, and where travellers went back to' : 'Where travellers went back to') : '';
+    const caption = fill.length
+      ? kind === 'stay'
+        ? 'Hotels travellers stayed at'
+        : named.length
+          ? 'Named above, and where travellers went back to'
+          : 'Where travellers went back to'
+      : '';
     const more =
       !cityGuide || !kind
         ? null
         : kind === 'stay'
-          ? { href: staysHref(city), label: stays.length > cards.length ? `All ${stays.length} hotels, with a map and live prices` : 'Hotels on a map, with live prices' }
+          ? {
+              href: staysHref(city),
+              label: stays.length > cards.length ? `All ${stays.length} hotels, with a map and live prices` : 'Hotels on a map, with live prices',
+            }
           : kind === 'eat'
             ? eats.length > cards.length
-              ? { href: eatHref(city), label: `All ${eats.length} places to eat and drink` }
+              ? {
+                  href: eatHref(city),
+                  label: `All ${eats.length} places to eat and drink`,
+                }
               : null
             : kind === 'do'
               ? sees.length > cards.length
-                ? { href: thingsHref(city), label: `All ${sees.length} things to see and do` }
+                ? {
+                    href: thingsHref(city),
+                    label: `All ${sees.length} things to see and do`,
+                  }
                 : null
               : city.days.length
-                ? { href: daysHref(city), label: `${city.days.length} real days out in ${city.name}, from travellers' trips` }
+                ? {
+                    href: daysHref(city),
+                    label: `${city.days.length} real days out in ${city.name}, from travellers' trips`,
+                  }
                 : null;
     return (
       <View key={s.id || 'intro'} nativeID={s.id || undefined} style={styles.section}>
@@ -164,6 +187,11 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
             </ThemedText>
           ),
         )}
+        {climate && /when to go|weather|climate/i.test(s.heading) ? (
+          <View nativeID="weather">
+            <WeatherChart climate={climate} cityName={city.name} />
+          </View>
+        ) : null}
         {cards.length ? (
           <View style={styles.cards}>
             {caption ? (
@@ -192,6 +220,17 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
     );
   });
 
+  const intro = (
+    <View style={{ gap: Spacing.three }}>
+      <ThemedText style={styles.dek}>{guide.dek}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {['Getmethere guide', updated, `${readingMinutes(guide.body)} min read`].filter(Boolean).join('  ·  ')}
+      </ThemedText>
+    </View>
+  );
+  // In the side column one fact a line; over the article on smaller screens, two a line so it stays short.
+  const glanceBox = facts.length || climate ? <Glance facts={facts} target={target} climate={climate} twoUp={!wide} /> : null;
+
   const footnote = (
     <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.three }}>
       We check these guides against official sources, but things change. Spotted something out of date?{' '}
@@ -205,26 +244,23 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
 
   return (
     <View style={styles.article}>
-      <View style={styles.measure}>
-        <ThemedText style={styles.dek}>{guide.dek}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {['Getmethere guide', updated, `${readingMinutes(guide.body)} min read`].filter(Boolean).join('  ·  ')}
-        </ThemedText>
-      </View>
       {wide ? (
+        // The side column starts level with the intro, so there's no gap above it.
         <View style={styles.columns}>
           <View style={[styles.measure, styles.main]}>
+            {intro}
             {article}
             {footnote}
           </View>
           <View style={[styles.rail, Platform.OS === 'web' ? (styles.sticky as object) : null]}>
-            {facts.length ? <Glance facts={facts} target={target} /> : null}
+            {glanceBox}
             {contents.length > 2 ? <Contents sections={contents} vertical /> : null}
           </View>
         </View>
       ) : (
         <View style={styles.main}>
-          {facts.length ? <Glance facts={facts} target={target} /> : null}
+          {intro}
+          {glanceBox}
           {contents.length > 2 ? <Contents sections={contents} /> : null}
           {article}
           {footnote}
@@ -250,28 +286,71 @@ function glanceFacts(glance: GuideSection | undefined, city?: City): Fact[] {
   }
   const stay = city ? nightsRange(city.nights) : null;
   if (stay && city && city.nights.length >= 4 && !facts.some((f) => /how long|typical stay/i.test(f.label))) {
-    facts.push({ label: 'Typical stay', spans: [{ text: `${stay}, from ${city.nights.length} travellers' trips` }] });
+    facts.push({ label: 'Typical stay', spans: [{ text: stay }] });
   }
   return facts;
 }
 
-function Glance({ facts, target }: { facts: Fact[]; target: (name: string) => Target | undefined }) {
+/** A quiet icon for a fact, from its label. */
+function factIcon(label: string): LineIconName {
+  if (/whale|festival|event/i.test(label)) return 'calendar';
+  if (/best|when|season/i.test(label)) return 'sun';
+  if (/fly|air|getting there/i.test(label)) return 'plane';
+  if (/around|transport|trolley|metro/i.test(label)) return 'pin';
+  if (/base|stay in|where to stay|neighbourhood/i.test(label)) return 'bed';
+  if (/how long|typical stay|nights/i.test(label)) return 'moon';
+  return 'info';
+}
+
+const jumpTo = (id: string) => {
+  if (Platform.OS === 'web' && typeof document !== 'undefined') document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+/** At a glance: one short line per fact, each with its icon, and the year's weather as tiny bars. */
+function Glance({ facts, target, climate, twoUp }: { facts: Fact[]; target: (name: string) => Target | undefined; climate?: CityClimate; twoUp?: boolean }) {
   const theme = useTheme();
   return (
     <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.boxTitle}>
         At a glance
       </ThemedText>
-      {facts.map((f) => (
-        <View key={f.label} style={{ gap: 1 }}>
-          <ThemedText type="small" themeColor="textSecondary">
-            {f.label}
+      <View style={styles.factGrid}>
+        {facts.map((f) => (
+          <View key={f.label} style={[styles.fact, twoUp && styles.half]}>
+            <LineIcon name={factIcon(f.label)} color={theme.textSecondary} size={16} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.factLabel}>
+                {f.label}
+              </ThemedText>
+              <ThemedText style={styles.factValue}>
+                <Spans spans={f.spans} target={target} small />
+              </ThemedText>
+            </View>
+          </View>
+        ))}
+        {climate ? <GlanceWeather climate={climate} style={twoUp ? styles.half : undefined} /> : null}
+      </View>
+    </View>
+  );
+}
+
+function GlanceWeather({ climate, style }: { climate: CityClimate; style?: object }) {
+  const theme = useTheme();
+  const highs = useHighsLabel(climate);
+  return (
+    <View style={[styles.fact, style]}>
+      <LineIcon name="sun" color={theme.textSecondary} size={16} />
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.factLabel}>
+          Weather
+        </ThemedText>
+        <WeatherSpark climate={climate} onPress={() => jumpTo('weather')} />
+        <Pressable onPress={() => jumpTo('weather')} accessibilityRole="link">
+          <ThemedText type="small" style={{ color: Accent }}>
+            {highs} · by month ↓
           </ThemedText>
-          <ThemedText type="small" style={{ fontSize: 15, lineHeight: 21 }}>
-            <Spans spans={f.spans} target={target} small />
-          </ThemedText>
-        </View>
-      ))}
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -310,7 +389,10 @@ function useActiveSection(ids: string[]) {
       for (const el of els) if (el.getBoundingClientRect().top < window.innerHeight * 0.4) current = el.id;
       setActive(current);
     };
-    const io = new IntersectionObserver(pick, { threshold: [0, 1], rootMargin: '0px 0px -60% 0px' });
+    const io = new IntersectionObserver(pick, {
+      threshold: [0, 1],
+      rootMargin: '0px 0px -60% 0px',
+    });
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [key]);
@@ -324,9 +406,7 @@ function useActiveSection(ids: string[]) {
 function Contents({ sections, vertical }: { sections: GuideSection[]; vertical?: boolean }) {
   const theme = useTheme();
   const active = useActiveSection(vertical ? sections.map((s) => s.id) : []);
-  const jump = (id: string) => {
-    if (Platform.OS === 'web' && typeof document !== 'undefined') document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  const jump = jumpTo;
   if (vertical) {
     return (
       <View style={{ gap: Spacing.two }}>
@@ -476,7 +556,10 @@ export function GuideEditor({ guideKey, name, onClose }: { guideKey: string; nam
   };
 
   return (
-    <EditSheet title={current ? `Edit the ${name} guide` : `Write a guide to ${name}`} note="Shows on its own page, with the intro and a link on the main page, for everyone." onClose={onClose}>
+    <EditSheet
+      title={current ? `Edit the ${name} guide` : `Write a guide to ${name}`}
+      note="Shows on its own page, with the intro and a link on the main page, for everyone."
+      onClose={onClose}>
       <Field label="Title" value={title} onChangeText={setTitle} maxLength={120} />
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="smallBold">Intro</ThemedText>
@@ -487,13 +570,22 @@ export function GuideEditor({ guideKey, name, onClose }: { guideKey: string; nam
           maxLength={400}
           placeholder="Two or three lines on what it's like and who it suits."
           placeholderTextColor={theme.textSecondary}
-          style={[styles.textarea, { color: theme.text, borderColor: theme.backgroundSelected, minHeight: 80 }]}
+          style={[
+            styles.textarea,
+            {
+              color: theme.text,
+              borderColor: theme.backgroundSelected,
+              minHeight: 80,
+            },
+          ]}
         />
       </View>
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="smallBold">Guide</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          &quot;## At a glance&quot; with &quot;- **Label**: text&quot; lines makes the quick facts box. &quot;## &quot; starts a section, a blank line a new paragraph, &quot;- &quot; a list line, **bold** is bold. [[Place name]] links a place or neighbourhood we have a page for and shows its card.
+          &quot;## At a glance&quot; with &quot;- **Label**: a few words&quot; lines makes the quick facts box (keep each one short, like &quot;Sep–Oct&quot;).
+          &quot;## &quot; starts a section, a blank line a new paragraph, &quot;- &quot; a list line, **bold** is bold. [[Place name]] links a place or
+          neighbourhood we have a page for and shows its card.
         </ThemedText>
         <TextInput
           value={body}
@@ -501,7 +593,14 @@ export function GuideEditor({ guideKey, name, onClose }: { guideKey: string; nam
           multiline
           maxLength={18000}
           placeholderTextColor={theme.textSecondary}
-          style={[styles.textarea, { color: theme.text, borderColor: theme.backgroundSelected, minHeight: 360 }]}
+          style={[
+            styles.textarea,
+            {
+              color: theme.text,
+              borderColor: theme.backgroundSelected,
+              minHeight: 360,
+            },
+          ]}
         />
       </View>
       <Row style={{ flexWrap: 'wrap' }}>
@@ -600,15 +699,45 @@ const styles = StyleSheet.create({
   // About 75 characters a line at 17px: easier to read than the page's full width.
   measure: { maxWidth: 720, width: '100%', gap: Spacing.three },
   main: { flex: 1, minWidth: 0, gap: Spacing.three },
-  columns: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: Spacing.six },
-  rail: { width: 280, gap: Spacing.four, marginTop: Spacing.three },
+  columns: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: Spacing.six,
+  },
+  rail: { width: 280, gap: Spacing.four },
   sticky: { position: 'sticky' as 'relative', top: Spacing.four },
   box: { borderRadius: 14, padding: Spacing.three, gap: Spacing.three },
   boxTitle: { fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase' },
-  tocItem: { borderLeftWidth: 2, paddingLeft: Spacing.three, paddingVertical: 6 },
-  smallText: { fontSize: 15, lineHeight: 21 },
-  end: { borderRadius: 18, padding: Spacing.four, gap: Spacing.three, marginTop: Spacing.four },
-  endRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two },
+  tocItem: {
+    borderLeftWidth: 2,
+    paddingLeft: Spacing.three,
+    paddingVertical: 6,
+  },
+  smallText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  fact: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+    width: '100%',
+  },
+  factGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.three },
+  half: { width: '50%', paddingRight: Spacing.two },
+  factLabel: { fontSize: 12, lineHeight: 15 },
+  factValue: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  end: {
+    borderRadius: 18,
+    padding: Spacing.four,
+    gap: Spacing.three,
+    marginTop: Spacing.four,
+  },
+  endRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: Spacing.four,
+    rowGap: Spacing.two,
+  },
   dek: { fontSize: 20, lineHeight: 30 },
   section: { gap: Spacing.three, marginTop: Spacing.three },
   heading: { fontSize: 24, lineHeight: 30 },
@@ -617,9 +746,30 @@ const styles = StyleSheet.create({
   link: { color: Accent },
   li: { flexDirection: 'row', gap: Spacing.two, paddingLeft: Spacing.one },
   cards: { marginTop: Spacing.one, gap: Spacing.two },
-  contents: { borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: Spacing.three, gap: Spacing.two },
-  contentsRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
+  contents: {
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    paddingVertical: Spacing.three,
+    gap: Spacing.two,
+  },
+  contentsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: Spacing.four,
+    rowGap: Spacing.two,
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
-  textarea: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top' },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: 6,
+  },
+  textarea: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: Spacing.three,
+    fontSize: 15,
+    textAlignVertical: 'top',
+  },
 });
