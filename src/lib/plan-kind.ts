@@ -214,7 +214,9 @@ export function planKind(item: Plan, city?: string): PlanKind {
   if (placeName) {
     // "Dinner in Old Town" with Café Coyote picked for it: Café Coyote, where people have dinner.
     const read = readTitle(item.title, city);
-    const doing = read.kind === 'idea' ? read.what : item.title.trim();
+    // "Lunch at Liberty Public Market" with Liberty Public Market picked: people have lunch there.
+    const same = read.kind === 'place' && read.doing && read.name.toLowerCase() === placeName.toLowerCase();
+    const doing = read.kind === 'idea' ? read.what : same && read.doing ? read.doing : item.title.trim();
     return {
       kind: 'place',
       name: placeName,
@@ -230,6 +232,24 @@ export function planKind(item: Plan, city?: string): PlanKind {
   // Picked from Google's suggestions: a real place, even if its name reads like a plan ("Sunset Grill").
   if (d.googlePlaceId && read.kind === 'idea') return { kind: 'place', name: item.title.trim() };
   return read;
+}
+
+/**
+ * For a catalog place whose name reads like a plan ("Lunch at Liberty Public Market", "Sunset at Sunset
+ * Cliffs", "Top of the Rock at sunset"): the real place it's at, so the nightly job (api/promote-places.ts)
+ * can fold the row into that place. Null when the name is just a name.
+ *
+ * `sure` is true for "<plan> at/on <Place>" and "<Place> at <time>", where the place is plainly one venue;
+ * then a row may be renamed even if the real place isn't in the catalog yet. "Boat to Delos", "Walk the
+ * High Line" and the like are only merged into a place that already exists.
+ */
+export function catalogPlaceOf(name: string, city?: string): { name: string; sure: boolean } | null {
+  const k = readTitle(name, city);
+  if (k.kind !== 'place' || !k.doing) return null;
+  const place = k.name.trim();
+  if (!place || place.toLowerCase() === name.trim().toLowerCase()) return null;
+  const sure = /\s(at|on)\s/i.test(name) && !/\s(to|up|along)\s/i.test(name);
+  return { name: place, sure };
 }
 
 /** The name of the real place a trip item is at, or null for an idea. */
