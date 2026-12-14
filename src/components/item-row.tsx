@@ -152,13 +152,16 @@ export function ItemRow({
   const { width } = useWindowDimensions();
   // The one detail line being changed in place, if any.
   const [field, setField] = useState<RowKey | 'notes' | null>(null);
+  // The pencil shows every detail that can be filled in (empty ones too) right here; filled ones are
+  // always tap-to-change.
+  const [showAll, setShowAll] = useState(false);
   const canWhen = !!edit?.when && !!item.day && !j;
   const editable = (key?: RowKey) =>
     !!edit && !!key && (key === 'confirmation' || (key === 'price' && !!edit.savePrice) || ((key === 'start' || key === 'end') && canWhen));
   // Lines worth offering even when empty, to someone who can fill them in.
-  const keepEmpty: RowKey[] = edit
+  const keepEmpty: RowKey[] = edit && showAll
     ? [
-        ...(item.category !== 'activity' || d.confirmation ? (['confirmation'] as const) : []),
+        'confirmation' as const,
         ...(edit.savePrice ? (['price'] as const) : []),
         ...(canWhen && (item.category === 'stay' || item.category === 'travel' || item.time) ? (['end'] as const) : []),
       ]
@@ -335,8 +338,8 @@ export function ItemRow({
               </View>
             ),
           )}
-          {edit?.people && edit.people.length > 1 ? <WhoPicker item={item} people={edit.people} save={edit.save} /> : null}
-          {edit ? (
+          {edit?.people && edit.people.length > 1 && (showAll || d.who?.length) ? <WhoPicker item={item} people={edit.people} save={edit.save} /> : null}
+          {edit && (showAll || d.notes) ? (
             <EditableRow label="Notes" value={d.notes} placeholder="Add notes" open={field === 'notes'} onOpen={() => setField('notes')}>
               <TextEditor
                 value={d.notes ?? ''}
@@ -357,6 +360,13 @@ export function ItemRow({
               </ThemedText>
             </View>
           ) : null}
+          {edit?.full && showAll ? (
+            <Pressable onPress={edit.full} accessibilityRole="button" hitSlop={6} style={{ alignSelf: 'flex-start', paddingVertical: 2 }}>
+              <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
+                {item.category === 'travel' ? 'Change the type, name or route…' : 'Change the type, name or place…'}
+              </ThemedText>
+            </Pressable>
+          ) : null}
           {attachments ? <ItemAttachments attachments={attachments} /> : null}
           <FlightLounges item={item} />
           <BookLinks links={itemBookLinks(item)} source="trip" />
@@ -376,6 +386,17 @@ export function ItemRow({
               )
             ) : null}
             {infoHref ? <IconButton icon="info" label={`About ${item.title.trim()}`} onPress={() => router.push(infoHref)} /> : null}
+            {edit ? (
+              <IconButton
+                icon="pencil"
+                label={showAll ? 'Hide empty details' : `Edit ${item.title.trim()}`}
+                on={showAll}
+                onPress={() => {
+                  setField(null);
+                  setShowAll(!showAll);
+                }}
+              />
+            ) : null}
             {manage}
             <View style={{ flex: 1 }} />
             {addedBy ? (
@@ -503,18 +524,24 @@ function customTitle(title: string, j: Journey): boolean {
 }
 
 /** A quiet round icon button: map pin, paperclip, info. Its label is read out and shown as a tooltip on web. */
-function IconButton({ icon, label, onPress }: { icon: 'pin' | 'clip' | 'info'; label: string; onPress: () => void }) {
+function IconButton({ icon, label, onPress, on }: { icon: 'pin' | 'clip' | 'info' | 'pencil'; label: string; onPress: () => void; on?: boolean }) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={on === undefined ? undefined : { expanded: on }}
       // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
       title={label}
       hitSlop={6}
-      style={({ pressed }) => [styles.iconButton, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
-      <LineIcon name={icon} color={theme.textSecondary} size={16} />
+      style={({ pressed }) => [
+        styles.iconButton,
+        { borderColor: on ? theme.text : theme.backgroundSelected },
+        on && { backgroundColor: theme.text },
+        pressed && !on && { backgroundColor: theme.backgroundElement },
+      ]}>
+      <LineIcon name={icon} color={on ? theme.background : theme.textSecondary} size={16} />
     </Pressable>
   );
 }

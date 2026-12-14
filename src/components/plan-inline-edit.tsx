@@ -33,6 +33,8 @@ export type InlineEdit = {
   people?: User[];
   /** Dates and times can change (planners, on plans that are on a day). */
   when?: boolean;
+  /** Opens the full form, for the type, name, place or route. */
+  full?: () => void;
 };
 
 /** The fields of a plan as a NewItem, with some changed. */

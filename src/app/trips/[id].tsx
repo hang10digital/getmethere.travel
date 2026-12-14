@@ -359,9 +359,14 @@ export default function TripScreen() {
   };
   // What someone can change right on an opened plan: planners everything; contributors the notes and
   // confirmation # of their own ideas; viewers nothing.
-  const editFor = (item: ItineraryItem): InlineEdit | undefined => {
+  const editFor = (item: ItineraryItem, done?: () => void): InlineEdit | undefined => {
+    const full = () => {
+      done?.();
+      setEditingId(item.id);
+    };
     if (editable)
       return {
+        full,
         save: (input, what) => saveInline(item, input, what),
         savePrice: (price, what) => savePriceInline(item, price, what),
         currency: newPriceCurrency,
@@ -369,7 +374,7 @@ export default function TripScreen() {
         when: !!item.day,
       };
     if (contributor && !item.day && item.createdBy === user?.id)
-      return { save: (input, what) => saveInline(item, { ...input, day: null }, what), currency: newPriceCurrency };
+      return { save: (input, what) => saveInline(item, { ...input, day: null }, what), currency: newPriceCurrency, full };
     return undefined;
   };
   // A saved sample day: load the public trip it came from, then pick which day its stops go on.
@@ -467,7 +472,8 @@ export default function TripScreen() {
     // Contributors can change or remove the ideas they added themselves, and nothing else.
     if (!editable) {
       if (!contributor || item.day || item.createdBy !== user?.id) return undefined;
-      return { manage: <PlanManage title={item.title} onEdit={then(() => setEditingId(item.id))} onDelete={then(() => run(() => deleteItem(trip.id, item.id)))} /> };
+      // The pencil lives on the plan itself now (it shows every detail to fill in, and a link to the full form).
+      return { manage: <PlanManage title={item.title} onDelete={then(() => run(() => deleteItem(trip.id, item.id)))} /> };
     }
     const dayIndex = item.day ? days.indexOf(item.day) : -1;
     const dayList = item.day ? items.filter((i) => i.day === item.day).sort(byTime) : [];
@@ -480,7 +486,7 @@ export default function TripScreen() {
     // Making options (Add an option, Compare with…) is a group tool: one paid planner on the trip unlocks it.
     const gated = (f: () => void) => (canMakeOptions ? f : () => setPollsUpsell(true));
     return {
-      manage: <PlanManage title={item.title} onEdit={then(() => setEditingId(item.id))} onDelete={then(() => run(() => deleteItem(trip.id, item.id)))} />,
+      manage: <PlanManage title={item.title} onDelete={then(() => run(() => deleteItem(trip.id, item.id)))} />,
       actions: (
       <PlanMoves
         title={item.title}
@@ -1051,7 +1057,7 @@ export default function TripScreen() {
             }
             votes={votesFor(openItem)}
             onVote={voteOn(openItem)}
-            edit={editFor(openItem)}
+            edit={editFor(openItem, closeSheet)}
             {...actionsFor(openItem, closeSheet)}
             onSchedule={
               schedule && !openItem.day
