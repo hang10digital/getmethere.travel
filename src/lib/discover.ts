@@ -721,3 +721,78 @@ export function placeMatches(p: Place, query: string): boolean {
   const text = `${p.title} ${p.location} ${p.tips.map((t) => t.text).join(' ')}`.toLowerCase();
   return words.every((w) => text.includes(w));
 }
+
+/** A well-known place from the free catalog (Wikidata imports): see loadFamousPlaces in api.ts. */
+export type CatalogEntry = { slug: string; name: string; subtype: string; location: string; photoUrl?: string; fame: number };
+
+const nameWords = (s: string) =>
+  new Set(
+    slug(s.replace(/^(the|a|an)\s+/i, ''))
+      .split('-')
+      .filter((w) => w.length >= 3 && !CATALOG_GENERIC.has(w)),
+  );
+const CATALOG_GENERIC = new Set('the and for with from hotel museum park beach national historic historical site landmark state house'.split(' '));
+
+/**
+ * Same place, by name: the catalog's dedupe rule (catalog_same_name in catalog-import.sql, same_name in
+ * scripts/wikidata/import_places.py). Same slug, or one name holds every real word of the other (2+ words).
+ */
+export function sameCatalogName(a: string, b: string): boolean {
+  if (placeId(a) === placeId(b)) return true;
+  const wa = nameWords(a);
+  const wb = nameWords(b);
+  const [small, big] = wa.size <= wb.size ? [wa, wb] : [wb, wa];
+  return small.size >= 2 && [...small].every((w) => big.has(w));
+}
+
+/**
+ * A city page with the catalog's well-known places added after the ones travellers picked, so a city
+ * shows its sights even before anyone has been. Places already there (by key or by name) aren't repeated.
+ * With no city yet (nobody has been), the catalog alone makes one when it has a few places.
+ */
+export function withCatalog(city: City | undefined, key: string, catalog: CatalogEntry[]): City | undefined {
+  if (!catalog.length) return city;
+  const have = city ? [...city.places, ...city.dayTrips, ...city.stays] : [];
+  const extra: Place[] = [];
+  for (const c of catalog) {
+    if (have.some((p) => p.key === c.slug || sameCatalogName(p.title, c.name))) continue;
+    if (extra.some((p) => p.key === c.slug)) continue;
+    extra.push({
+      key: c.slug,
+      title: c.name,
+      cityKey: key,
+      location: c.location,
+      category: 'activity',
+      subtype: c.subtype,
+      photoUrl: c.photoUrl,
+      trips: [],
+      tips: [],
+      dayTrip: false,
+    });
+  }
+  if (city) return extra.length ? { ...city, places: [...city.places, ...extra] } : city;
+  if (extra.length < 3) return undefined;
+  const info = placeInfo(extra[0].location);
+  const name = extra[0].location.split(',')[0].trim() || key;
+  return {
+    key,
+    name,
+    country: info.country,
+    continent: info.continent,
+    photoUrl: extra.find((p) => p.photoUrl)?.photoUrl,
+    trips: [],
+    places: extra,
+    ideas: [],
+    experiences: [],
+    dayTrips: [],
+    stays: [],
+    nights: [],
+    sampleDays: [],
+    days: [],
+    monthCounts: MONTHS.map(() => 0),
+    styles: CITY_STYLES.filter((st) => extra.some((p) => STYLE_OF[p.subtype] === st)),
+    months: [],
+    together: {},
+  };
+}
+
