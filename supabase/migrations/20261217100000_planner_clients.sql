@@ -1,4 +1,4 @@
--- Planning with clients (the Planner plan). Builds on pro-planners.sql and planner-profiles-v2.sql.
+-- Planning with clients (the Professional plan, key 'planner'). Builds on pro-planners.sql and planner-profiles-v2.sql.
 --   planner_clients     the people a planner plans trips for (name, email, phone, a private note). Like travel
 --                       friends, but they don't need an account. Only the planner sees them.
 --   trips.client_id     which client a trip is for (one of the owner's clients)
@@ -31,7 +31,7 @@ alter table public.planner_clients enable row level security;
 drop policy if exists "planner clients: own read" on public.planner_clients;
 create policy "planner clients: own read" on public.planner_clients for select to authenticated
   using (planner_id = auth.uid());
--- Adding clients is part of the Planner plan. Editing and removing them stays open, so nothing gets stuck
+-- Adding clients is part of the Professional plan. Editing and removing them stays open, so nothing gets stuck
 -- if the plan lapses.
 drop policy if exists "planner clients: pro insert" on public.planner_clients;
 create policy "planner clients: pro insert" on public.planner_clients for insert to authenticated

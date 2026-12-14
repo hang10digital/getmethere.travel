@@ -5,7 +5,7 @@ import { supabase } from './supabase';
 import type { Category, ItemDetails, ItineraryItem, PlanId } from './types';
 
 /** Plans that include AI trip drafts (keep in step with AI_PLANS in api/plan-trip.ts). */
-export const AI_PLANS: PlanId[] = ['explorer', 'planner'];
+export const AI_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 export const AI_PROMPT_MAX = 1000;
 
 /** Credits needed to start a draft: half a typical draft on the model in use (keep in step with api/_ai.ts). */

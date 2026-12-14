@@ -23,7 +23,7 @@ export function UpgradeCard({
   title: string;
   text: string;
   perks?: string[];
-  /** e.g. "Explorer and Planner plans" */
+  /** e.g. "Explorer and Jetsetter plans" */
   plans: string;
   secondary?: { label: string; href: string };
   compact?: boolean;
@@ -74,12 +74,12 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.two },
 });
 
-/** The points tools upsell: Explorer and Planner. */
+/** The points tools upsell: Explorer and Jetsetter. */
 export function PointsUpsell() {
   return (
     <UpgradeCard
       icon="💳"
-      plans="Explorer and Planner plans"
+      plans="Explorer and Jetsetter plans"
       title="Points tools come with Explorer"
       text="Find where your points go furthest, track your cards and status, and check what a redemption is really worth."
       perks={['Points deals for flights and hotels', 'Your cards, points and status in one wallet', 'Points value and transfer calculators']}

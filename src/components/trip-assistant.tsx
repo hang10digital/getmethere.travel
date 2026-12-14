@@ -58,7 +58,7 @@ const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().
  * The trip's AI assistant: a chat with Claude about this trip. It answers questions and suggests plans as
  * cards that anyone planning the trip adds with one tap. The conversation is shared with everyone planning it.
  */
-/** The assistant comes with Explorer and Planner (ASSISTANT_PLANS); admins always have it. Others see what it does. */
+/** The assistant comes with Explorer and Jetsetter (ASSISTANT_PLANS); admins always have it. Others see what it does. */
 /** "Move ", or "Change dates " when only the end day changes (extend a stay). */
 const changeVerb = (c: PlanChange) => (c.endDay && c.day === c.fromDay && c.time === c.fromTime ? 'Change dates: ' : 'Move ');
 
@@ -79,7 +79,7 @@ export function TripAssistant(props: AssistantProps) {
   return (
     <UpgradeCard
       icon="✨"
-      plans="Explorer and Planner plans"
+      plans="Explorer and Jetsetter plans"
       title="Your trip assistant comes with Explorer"
       text="Ask anything about this trip and get answers that know your plans: what to add, what to move, where to eat near your hotel. Every plan can still draft whole trips with the AI planner."
       perks={['Suggestions you add in one tap', 'Moves and fixes you approve first', 'AI credits every month']}

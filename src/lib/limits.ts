@@ -47,3 +47,12 @@ export function clipFileName(name: string, max: number = LIMITS.fileName) {
 
 /** Counters stay hidden until someone is close to the limit, so forms stay quiet. */
 export const nearLimit = (length: number, max: number) => length >= Math.floor(max * 0.8);
+
+/**
+ * "Slow down" limits against bots and spam (supabase/migrations/20261217110000_slow_down_limits.sql enforces
+ * them; the database refuses with a plain-English message the app shows as it is). Free is tighter; paid is laxer.
+ */
+export const SLOW_DOWN = {
+  free: { savesPerDay: 300, savesTotal: 5000, plansPerTrip: 300, votesPerDay: 200, invitesPerDay: 50 },
+  paid: { savesPerDay: 1000, savesTotal: 25000, plansPerTrip: 1000, votesPerDay: 600, invitesPerDay: 150 },
+} as const;

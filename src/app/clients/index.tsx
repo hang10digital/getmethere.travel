@@ -15,7 +15,7 @@ import { isPro, linkStatus } from '@/lib/pro';
 import { selectAuthReady, useStore } from '@/lib/store';
 
 /**
- * /clients: the people a planner plans trips for (Planner plan). Like travel friends, but they don't need an
+ * /clients: the people a planner plans trips for (Professional plan). Like travel friends, but they don't need an
  * account: each client with their trips, whether they've seen and approved them, and anything new they said.
  * Deliberately not a CRM: no pipeline, no invoices. Tap a client for their trips and to start a new one.
  */

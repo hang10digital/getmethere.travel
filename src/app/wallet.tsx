@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
   pill: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
 });
 
-/** The wallet is a points tool: Explorer and Planner (src/lib/plan-gates.ts). Signed-out people go to sign in. */
+/** The wallet is a points tool: Explorer and Jetsetter (src/lib/plan-gates.ts). Signed-out people go to sign in. */
 export default function WalletScreen() {
   const user = useStore(selectCurrentUser);
   const access = usePointsAccess();

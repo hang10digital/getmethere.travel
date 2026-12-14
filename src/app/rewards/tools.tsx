@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   tierRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: 2 },
 });
 
-/** Points tools come with Explorer and Planner (src/lib/plan-gates.ts); everyone else sees what they'd get. */
+/** Points tools come with Explorer and Jetsetter (src/lib/plan-gates.ts); everyone else sees what they'd get. */
 export default function PointsToolsScreen() {
   const access = usePointsAccess();
   if (access) return <PointsToolsScreenBody />;

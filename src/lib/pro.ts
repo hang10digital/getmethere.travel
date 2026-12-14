@@ -5,7 +5,7 @@ import { supabase } from './supabase';
 import type { Category, ItemDetails, ItineraryItem, PlanId } from './types';
 
 /**
- * Pro travel planners: what the Planner plan adds for people who plan trips for clients. Kept apart from
+ * Pro travel planners: what the Professional plan (key 'planner') adds for people who plan trips for clients. Kept apart from
  * business listings. Tables and functions come from pro-planners.sql:
  *  - planner_profiles: business name, logo, contact, bio, specialties, destinations, listed in /planners
  *  - client_links: a private link per client (/c/<code>) that opens one trip with no account
@@ -905,7 +905,7 @@ export async function saveClient(input: ClientInput, id?: string): Promise<Plann
   }
   const q = id ? supabase.from('planner_clients').update(row).eq('id', id) : supabase.from('planner_clients').insert(row);
   const { data, error } = await q.select('*').single<ClientRow>();
-  if (error && /row-level security/.test(error.message)) throw new Error('Clients are part of the Planner plan.');
+  if (error && /row-level security/.test(error.message)) throw new Error('Clients are part of the Professional plan.');
   failClients(error);
   return toClient(data!);
 }
