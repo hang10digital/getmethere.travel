@@ -7,8 +7,8 @@
 import { citySlug, slug } from './discover';
 import type { Category } from './types';
 
-export type HeartKind = 'place' | 'lounge' | 'city' | 'area' | 'list' | 'day' | 'experience' | 'guide';
-export const HEART_KINDS: HeartKind[] = ['place', 'lounge', 'city', 'area', 'list', 'day', 'experience', 'guide'];
+export type HeartKind = 'place' | 'lounge' | 'city' | 'area' | 'list' | 'day' | 'experience' | 'guide' | 'event';
+export const HEART_KINDS: HeartKind[] = ['place', 'lounge', 'city', 'area', 'list', 'day', 'experience', 'guide', 'event'];
 
 /** The keys of the newer kinds. Areas and days carry their city so a heart can link back. */
 export const cityHeartKey = (cityKey: string) => cityKey;
@@ -16,6 +16,8 @@ export const areaHeartKey = (cityKey: string, areaKey: string) => `${cityKey}|${
 export const dayHeartKey = (cityKey: string, dayId: string) => `${cityKey}|${dayId}`;
 /** An experience ("Whale watching" in San Diego): "<city key>|<group key>", the group key as experience-types.ts makes it. */
 export const experienceHeartKey = (cityKey: string, groupKey: string) => `${cityKey}|${groupKey}`;
+/** A city event: its id, "<city key>|<slug>" (city-events.ts). */
+export const eventHeartKey = (cityKey: string, eventSlug: string) => `${cityKey}|${eventSlug}`;
 /** One of our written guides: the guide's own key, "san diego" or "san diego|little-italy" (guideKey in guides.ts). */
 export const guideHeartKey = (cityKey: string, areaKey?: string) => (areaKey ? `${cityKey}|${areaKey}` : cityKey);
 
@@ -33,6 +35,8 @@ export function heartHref(h: Pick<Heart, 'kind' | 'key'>): string {
       return `/places/${citySlug(city)}/experiences/${slug(rest)}`;
     case 'guide':
       return h.key.includes('|') ? `/places/${citySlug(city)}/areas/${rest}/guide` : `/places/${citySlug(h.key)}/guide`;
+    case 'event':
+      return `/places/${citySlug(city)}/events/${rest}`;
     case 'list':
       return `/lists/${h.key}`;
     case 'lounge':

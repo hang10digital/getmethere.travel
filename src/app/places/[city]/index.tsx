@@ -13,9 +13,7 @@ import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { HotelPriceMap } from '@/components/hotel-price-map';
 import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, listsHref, MONTH_LETTERS, type PlanStat, staysHref, thingsHref, eatHref, experiencesHref, tripsHref, useCity } from '@/components/city-ui';
 import { ExperienceTile } from '@/components/ideas-ui';
-import { FilterRow, Pill } from '@/components/explore-ui';
 import { CardGrid, Photo, PlaceCard } from '@/components/place-card';
-import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { Grid, Screen } from '@/components/ui';
@@ -23,9 +21,9 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { audioToursUrl, openPartner } from '@/lib/affiliate';
 import { placeTickets, ticketRank } from '@/lib/place-booking';
-import { eventsFor, MONTHS_SHORT, type CityEvent } from '@/lib/city-events';
+import { upcoming, useCityEvents } from '@/lib/city-events';
+import { EventCard, eventsHref } from '@/components/event-ui';
 import { citySlug, nightsRange, placeKeyOf, topMonths, type City, type Place } from '@/lib/discover';
-import { MONTH_ORDER } from '@/lib/explore';
 import { cityStays } from '@/lib/stays';
 import { useCityAreas } from '@/lib/areas';
 import { costLabel, costOf } from '@/lib/thing-filters';
@@ -48,7 +46,6 @@ import { HScroll } from '@/components/hscroll';
 export default function CityScreen() {
   const { city, loading, error } = useCity();
   usePageTitle(city?.name);
-  const [month, setMonth] = useState<number>();
   const areas = useCityAreas(city);
   const { lists } = useCityLists(city?.key);
   const cover = useCityCover(city);
@@ -118,6 +115,8 @@ export default function CityScreen() {
       <CitySection title="How people plan it">
         <HowPeoplePlan city={city} stats={stats} />
       </CitySection>
+
+      <UpcomingEvents city={city} />
 
       {areas.length > 0 && (
         <CitySection
@@ -201,8 +200,6 @@ export default function CityScreen() {
         ) : null}
       </CitySection>
 
-      <WhenSection city={city.key} name={city.name} month={month} onMonth={setMonth} />
-
       {city.sampleDays.length > 0 && (
         <CitySection
           title="Sample days"
@@ -240,57 +237,22 @@ export default function CityScreen() {
 
 const PREVIEW = 6;
 
-/** Festivals, events and seasons, with a month picker so people can see what's on when they go. */
-function WhenSection({ city, name, month, onMonth }: { city: string; name: string; month?: number; onMonth: (m?: number) => void }) {
-  const all = eventsFor(city);
-  if (!all.length) return null;
-  const events = eventsFor(city, month);
-  const monthName = month ? MONTH_ORDER[month - 1] : undefined;
+/** The next few of the city's signature events (parades, festivals, big shows), with a link to all of them. */
+function UpcomingEvents({ city }: { city: City }) {
+  const { events } = useCityEvents(city.key);
+  if (!events.length) return null;
+  const next = upcoming(events, 3);
   return (
-    <CitySection title={monthName ? `Happening in ${monthName}` : 'Festivals and seasons'} note="When are you going?">
-      <FilterRow>
-        <Pill label="Any time" selected={!month} onPress={() => onMonth(undefined)} />
-        {MONTHS_SHORT.map((m, i) => (
-          <Pill key={m} label={m} selected={month === i + 1} onPress={() => onMonth(month === i + 1 ? undefined : i + 1)} />
+    <CitySection
+      title="Upcoming events"
+      note={`The festivals, parades and big days ${city.name} is known for.`}
+      more={{ href: eventsHref(city.key), label: `View all ${events.length}` }}>
+      <CardGrid>
+        {next.map((e) => (
+          <EventCard key={e.id} event={e} cityName={city.name} />
         ))}
-      </FilterRow>
-      {events.length === 0 ? (
-        <ThemedText themeColor="textSecondary">
-          Nothing seasonal we know of in {monthName}. The things to do below are good any time.
-        </ThemedText>
-      ) : (
-        <CardGrid wide={3}>
-          {events.map((e) => (
-            <EventCard key={e.id} event={e} location={name} />
-          ))}
-        </CardGrid>
-      )}
+      </CardGrid>
     </CitySection>
-  );
-}
-
-function EventCard({ event, location }: { event: CityEvent; location: string }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.event, { borderColor: theme.backgroundSelected }]}>
-      <View style={styles.eventHead}>
-        <View style={[styles.eventIcon, { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText style={{ fontSize: 22, lineHeight: 28 }}>{event.icon}</ThemedText>
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <ThemedText type="smallBold">{event.title}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {event.kind} · {event.when}
-          </ThemedText>
-        </View>
-      </View>
-      <ThemedText type="small">{event.blurb}</ThemedText>
-      <SaveToTrip
-        label="+ Add to trip"
-        tip={`${event.when}. Check this year's dates.`}
-        place={{ title: event.title, category: event.category, subtype: event.subtype, location }}
-      />
-    </View>
   );
 }
 
@@ -300,9 +262,6 @@ const styles = StyleSheet.create({
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
   chips: { flexDirection: 'row', flexWrap: 'nowrap', gap: Spacing.two },
-  event: { flex: 1, borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
-  eventHead: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
-  eventIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });
 
 /** A thing to do's tickets link, with any admin fix applied (for ordering the preview). */

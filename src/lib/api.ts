@@ -1865,7 +1865,9 @@ export async function toggleHeart(thing: Heartable) {
     }
     if (/hearts_kind_check|hearts_key_check/i.test(error.message)) {
       throw new Error(
-        heart.kind === 'guide'
+        heart.kind === 'event'
+          ? 'Saving events needs a quick database update first: run city-events.sql in Supabase.'
+          : heart.kind === 'guide'
           ? 'Saving guides needs a quick database update first: run guide-saves.sql in Supabase.'
           : heart.kind === 'experience'
           ? 'Saving experiences needs a quick database update first: run experience-votes.sql in Supabase.'

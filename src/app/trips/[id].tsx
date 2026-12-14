@@ -62,6 +62,7 @@ import { groupSummary, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib/group';
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
 import { TripAssistant } from '@/components/trip-assistant';
+import { TripEvents } from '@/components/trip-events';
 import { CheckAction, TripCheckCard, useIgnoredIssues, useTripCheck } from '@/components/trip-check';
 import { hotelSearchUrl } from '@/lib/affiliate';
 import { EmailImports, EmailInboxCard } from '@/components/email-import';
@@ -716,6 +717,7 @@ export default function TripScreen() {
           )}
         />
       ) : null}
+      {tab === 'itinerary' && !trip.archived && (trip.endDate ?? '9999') >= today ? <TripEvents trip={trip} items={items} /> : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={items.filter(mine)} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
       {tab === 'itinerary' && view === 'map' && <TripMap items={items.filter(mine)} onOpen={(i) => setSheetId(i.id)} />}
       {openItem ? (
