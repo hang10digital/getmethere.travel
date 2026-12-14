@@ -311,7 +311,7 @@ function TripPicker({ pick, onClose }: { pick: TripPick; onClose: () => void }) 
   const hidden = total - suggested.length - firstOthers.length - (showAll ? past.length : 0);
 
   const sub = resource
-    ? `Keeps this ${RESOURCE_LABEL[resource.kind].toLowerCase()} with the trip, at the top of its Ideas.`
+    ? `Keeps this ${RESOURCE_LABEL[resource.kind].toLowerCase()} with the trip, under its Resources.`
     : dated
       ? 'It goes onto the trip’s days.'
       : 'It goes into the trip’s Ideas, ready to put on a day.';
@@ -483,17 +483,16 @@ function AddedNote({ note, onPickDay }: { note: Added; onPickDay: () => void }) 
   const theme = useTheme();
   const bg = theme.background;
   const canPickDay = !!schedulable(note);
-  const what = note.day
-    ? `On ${formatDay(note.day)} in`
-    : note.pick.resource || note.pick.items?.some((i) => i.day)
-      ? 'Added to'
-      : 'Added to Ideas in';
+  // Each kind lands in its own tab: reading material under Resources, undated plans under Ideas.
+  const dated = !!note.day || !!note.pick.items?.some((i) => i.day);
+  const tab = note.pick.resource ? 'resources' : dated ? null : 'ideas';
+  const what = dated ? (note.day ? `On ${formatDay(note.day)} in` : 'Added to') : note.pick.resource ? 'Added to Resources in' : 'Added to Ideas in';
   return (
     <View style={styles.noteWrap} pointerEvents="box-none">
       <View style={[styles.note, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
         <ThemedText type="small" numberOfLines={2} style={{ color: bg, flexShrink: 1 }}>
           {what}{' '}
-          <Link href={`/trips/${note.trip.id}`} onPress={() => setAdded(null)}>
+          <Link href={tab ? `/trips/${note.trip.id}?tab=${tab}` : `/trips/${note.trip.id}`} onPress={() => setAdded(null)}>
             <ThemedText type="small" style={{ color: bg, fontWeight: '700', textDecorationLine: 'underline' }}>
               {note.trip.title}
             </ThemedText>
