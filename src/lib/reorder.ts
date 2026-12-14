@@ -1,3 +1,4 @@
+import { itemTime } from './item-types';
 import type { NewItem } from './store';
 import type { ItineraryItem } from './types';
 
@@ -31,8 +32,7 @@ const addDays = (iso: string, n: number) => {
 
 /**
  * Moves a plan to the day before (-1) or after (1), keeping its time, and its length if it spans days
- * (a 3-night stay still has 3 nights). Within a day, plans always run in time order, so there is no
- * reordering inside a day: change a plan's time to move it there. Returns null at the trip's first or last day.
+ * (a 3-night stay still has 3 nights). Returns null at the trip's first or last day.
  */
 export function moveToDay(item: ItineraryItem, dir: -1 | 1, days: string[]): NewItem | null {
   const dayIndex = item.day ? days.indexOf(item.day) : -1;
@@ -40,6 +40,47 @@ export function moveToDay(item: ItineraryItem, dir: -1 | 1, days: string[]): New
   if (!item.day || dayIndex < 0 || !target) return null;
   const endDay = item.details.endDay ? addDays(item.details.endDay, dir) : undefined;
   return asInput(item, { day: target, details: { ...item.details, endDay, sortAt: undefined } });
+}
+
+/** A change to save: an item and its new fields. */
+export type ItemPatch = { item: ItineraryItem; input: NewItem };
+
+const keyMin = (i: ItineraryItem | undefined, fallback: number) => (i ? toMin(itemTime(i)) : fallback);
+const shiftKey = (key: string, by: number) => toKey(Math.min(Math.max(toMin(key) + by, 0), 23 * 60 + 59));
+
+/**
+ * Moves a plan one place earlier (-1) or later (1) within its day. `list` is that day's plans in time
+ * order. Two timed plans swap start times, each keeping its length; an untimed one (a stay, a
+ * "sometime" plan) gets a hidden sort key on the other side of its neighbour, so no real time changes.
+ * Empty at the top or bottom of the day.
+ */
+export function moveWithinDay(item: ItineraryItem, dir: -1 | 1, list: ItineraryItem[]): ItemPatch[] {
+  const i = list.findIndex((x) => x.id === item.id);
+  const other = i < 0 ? undefined : list[i + dir];
+  if (!other) return [];
+  if (item.time && other.time) {
+    const retime = (x: ItineraryItem, to: string): ItemPatch => {
+      const d = x.details;
+      // Keep a same-day end time the same distance after the start.
+      const end = d.endTime && x.time && (!d.endDay || d.endDay === x.day) ? shiftKey(d.endTime, toMin(to) - toMin(x.time)) : d.endTime;
+      return { item: x, input: asInput(x, { time: to, details: { ...d, endTime: end, sortAt: undefined } }) };
+    };
+    return [retime(item, other.time), retime(other, item.time)];
+  }
+  // Move whichever is untimed to the other side of the one that stays put.
+  const moving = item.time ? other : item;
+  const fixed = moving === item ? other : item;
+  const movingGoesDown = moving === item ? dir === 1 : dir === -1;
+  const fixedIndex = list.indexOf(fixed);
+  const at = movingGoesDown
+    ? (keyMin(fixed, 0) + keyMin(list[fixedIndex + 1], 24 * 60)) / 2
+    : (keyMin(list[fixedIndex - 1], 0) + keyMin(fixed, 0)) / 2;
+  return [{ item: moving, input: asInput(moving, { details: { ...moving.details, sortAt: toKey(at) } }) }];
+}
+
+/** Takes a plan off the itinerary and back to Ideas, keeping its time and everything else. */
+export function toIdea(item: ItineraryItem): NewItem {
+  return asInput(item, { day: null, details: { ...item.details, endDay: undefined, sortAt: undefined } });
 }
 
 /** An item's saved fields, for putting it back the way it was. */

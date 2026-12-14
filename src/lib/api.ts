@@ -93,8 +93,9 @@ type ItemRow = {
   title: string;
   details: ItemDetails;
   created_by: string | null;
+  created_at?: string;
 };
-const ITEM_SELECT = 'id, trip_id, category, subtype, day, sort_time, title, details, created_by';
+const ITEM_SELECT = 'id, trip_id, category, subtype, day, sort_time, title, details, created_by, created_at';
 
 // trip_members(*): role and rsvp come with travel-friends.sql; before that only user_id exists.
 const TRIP_SELECT = `*, trip_members(*), owner:profiles!trips_owner_id_fkey(${PROFILE_BASIC})`;
@@ -178,6 +179,7 @@ const toItem = (r: ItemRow): ItineraryItem => ({
   title: r.title,
   details: r.details ?? {},
   createdBy: r.created_by ?? '',
+  createdAt: r.created_at,
 });
 
 function db() {
