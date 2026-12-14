@@ -35,6 +35,7 @@ export function SaveToTrip({
   newTripTitle,
   label = '+ Add to trip',
   quiet,
+  look = 'link',
 }: {
   place?: Saveable;
   /**
@@ -51,6 +52,8 @@ export function SaveToTrip({
   label?: string;
   /** A small grey link instead of the bold teal one, for busy cards. */
   quiet?: boolean;
+  /** `button`: a full-width filled button; `outline`: the same, outlined (a place page's action card). */
+  look?: 'link' | 'button' | 'outline';
 }) {
   const list: NewItem[] = given ?? (places ?? (place ? [{ ...place, tip }] : [])).map(asItem);
   const user = useStore(selectCurrentUser);
@@ -74,7 +77,7 @@ export function SaveToTrip({
 
   if (saved) {
     return (
-      <View style={styles.saved}>
+      <View style={[styles.saved, look !== 'link' && styles.savedWide]}>
         <LineIcon name="check" color={Accent} size={14} />
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
           In{' '}
@@ -85,6 +88,20 @@ export function SaveToTrip({
           </Link>
         </ThemedText>
       </View>
+    );
+  }
+
+  if (look !== 'link') {
+    const filled = look === 'button';
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={open}
+        style={({ pressed }) => [styles.wide, filled ? { backgroundColor: Accent } : { borderWidth: 1.5, borderColor: Accent }, pressed && { opacity: 0.85 }]}>
+        <ThemedText type="smallBold" style={{ color: filled ? '#ffffff' : Accent, fontSize: 16 }}>
+          {label}
+        </ThemedText>
+      </Pressable>
     );
   }
 
@@ -103,4 +120,6 @@ export function SaveToTrip({
 const styles = StyleSheet.create({
   save: { alignSelf: 'flex-start' },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  savedWide: { alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 12 },
+  wide: { borderRadius: 999, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
 });

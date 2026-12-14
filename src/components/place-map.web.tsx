@@ -17,11 +17,11 @@ import { metresBetween, type LatLng } from '@/lib/geocode';
  *   city's own article for "San Diego Zoo", would pin the city centre, so then no map shows at all.
  *   (Google's coordinates themselves can't go on a non-Google map.)
  */
-export function PlaceMap({ googleId, at, googleAt, name }: { googleId: string | null; at: LatLng | null; googleAt?: LatLng; name: string }) {
+export function PlaceMap({ googleId, at, googleAt, name, height }: { googleId: string | null; at: LatLng | null; googleAt?: LatLng; name: string; height?: number }) {
   const embed = googleId ? embedMapUrl(googleId) : null;
   if (embed) {
     return (
-      <View style={styles.frame}>
+      <View style={[styles.frame, height ? { height } : null]}>
         {createElement('iframe', {
           src: embed,
           title: `Map of ${name}`,
@@ -35,10 +35,10 @@ export function PlaceMap({ googleId, at, googleAt, name }: { googleId: string | 
   }
   if (!at) return null;
   if (googleAt && metresBetween(at, googleAt) > 600) return null;
-  return <OsmPin at={at} name={name} />;
+  return <OsmPin at={at} name={name} height={height} />;
 }
 
-function OsmPin({ at, name }: { at: LatLng; name: string }) {
+function OsmPin({ at, name, height }: { at: LatLng; name: string; height?: number }) {
   const scheme = useScheme();
   const holder = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -69,7 +69,7 @@ function OsmPin({ at, name }: { at: LatLng; name: string }) {
     };
   }, [at.lat, at.lng, name, scheme]);
   return (
-    <View style={styles.frame}>
+    <View style={[styles.frame, height ? { height } : null]}>
       {createElement('style', null, '.gmt-tiles-dark{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}')}
       {createElement('div', { ref: holder, style: { width: '100%', height: '100%' } })}
     </View>
