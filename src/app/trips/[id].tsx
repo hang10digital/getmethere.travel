@@ -31,6 +31,8 @@ import { DayPicker } from '@/components/day-picker';
 import { ResourceSheet } from '@/components/resource-sheet';
 import { TripResources } from '@/components/trip-resources-ui';
 import { removeTripResource, sampleDaySource, useTripResources, type TripResource } from '@/lib/trip-resources';
+import { NotFoundView } from '@/components/not-found-view';
+import { TravelLoading } from '@/components/travel-loading';
 import { useLoad } from '@/hooks/use-load';
 import {
   addItem,
@@ -164,14 +166,10 @@ export default function TripScreen() {
   const { loading } = useLoad(() => loadTrip(id), `${id}:${authReady}:${user?.id ?? ''}`);
 
   const canView = trip && (trip.visibility !== 'private' || isOnTrip(trip, user?.id));
-  if (!trip && (loading || !authReady)) return null;
+  // Only say "not found" once sign-in and the trip fetch have both finished.
+  if ((!trip || !canView) && (loading || !authReady)) return <Screen><TravelLoading /></Screen>;
   if (!trip || !canView) {
-    return (
-      <Screen>
-        <ThemedText type="subtitle">Trip not found</ThemedText>
-        <ThemedText themeColor="textSecondary">It may be private, or it was deleted.</ThemedText>
-      </Screen>
-    );
+    return <NotFoundView title="Trip not found" message="It may be private, or it was deleted." />;
   }
 
   const editable = canEditTrip(trip, user?.id ?? null);
