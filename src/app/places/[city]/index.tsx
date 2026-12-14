@@ -36,7 +36,7 @@ import { CUISINES, cuisinesOf, GROUPS, isEating, kindLine, KINDS, kindOf, type K
 import { selectUser, useStore } from '@/lib/store';
 import { PersonRow } from '@/components/person-row';
 import { ThingCard } from '@/components/city-ui';
-import { FeaturedSpot } from '@/components/business-ui';
+import { useFeatured, withFeatured } from '@/components/featured';
 import type { Href } from 'expo-router';
 import { useCityCover } from '@/lib/city-photos';
 import { Comments, VoteArrows } from '@/components/reviews';
@@ -56,6 +56,8 @@ export default function CityScreen() {
   const cover = useCityCover(city);
   const [editingPhoto, setEditingPhoto] = useState(false);
   const votes = useContentVotes('city', city ? cityHeartKey(city.key) : '');
+  const featuredDo = useFeatured(city?.key, 'do');
+  const featuredStay = useFeatured(city?.key, 'stay');
 
   if (!city) {
     return (
@@ -139,11 +141,10 @@ export default function CityScreen() {
           more={{ href: thingsHref(city), label: things.see > PREVIEW ? `View all ${things.see}` : 'Filter' }}>
           <KindChips city={city} group="do" />
           <CardGrid>
-            {seeShown.map((p) => (
-              <PlaceCard key={p.key} place={p} />
+            {withFeatured(seeShown, featuredDo, { all: city.places, keepLength: true }).map(({ place: p, featured }) => (
+              <PlaceCard key={p.key} place={p} featured={featured} />
             ))}
           </CardGrid>
-          <FeaturedSpot city={city.key} section="do" exclude={seeShown.map((p) => `${p.cityKey}/${p.key}`)} />
         </CitySection>
       )}
 
@@ -193,14 +194,13 @@ export default function CityScreen() {
         more={{ href: staysHref(city), label: hotels.length > PREVIEW ? `View all ${hotels.length} and live prices` : hotels.length ? 'Map and live prices' : 'Open full page' }}>
         {hotels.length > 0 ? (
           <CardGrid>
-            {hotels.slice(0, PREVIEW).map((p) => (
-              <PlaceCard key={p.key} place={p} />
+            {withFeatured(hotels.slice(0, PREVIEW), featuredStay, { all: hotels, keepLength: true }).map(({ place: p, featured }) => (
+              <PlaceCard key={p.key} place={p} featured={featured} />
             ))}
           </CardGrid>
         ) : Platform.OS === 'web' ? (
           <HotelPriceMap place={city.country ? `${city.name}, ${city.country}` : city.name} />
         ) : null}
-        <FeaturedSpot city={city.key} section="stay" exclude={hotels.slice(0, PREVIEW).map((p) => `${p.cityKey}/${p.key}`)} />
       </CitySection>
 
       <WhenSection city={city.key} name={city.name} month={month} onMonth={setMonth} />
@@ -403,6 +403,7 @@ function KindChips({ city, group, selected, onSelect }: { city: City; group: Kin
  */
 function EatSection({ city }: { city: City }) {
   const [kind, setKind] = useState<string>();
+  const featuredEat = useFeatured(city.key, 'eat');
   const eats = city.places.filter((p) => isEating(kindOf(p)));
   if (eats.length < 3) return null;
   const shown = (kind ? eats.filter((p) => kindOf(p).value === kind) : eats).slice(0, PREVIEW);
@@ -414,11 +415,10 @@ function EatSection({ city }: { city: City }) {
       more={{ href: { pathname: '/places/[city]/eat-and-drink', params: { city: citySlug(city.key), ...(kind ? { kind } : {}) } } as Href, label: `View all ${eats.length}` }}>
       <KindChips city={city} group="eat" selected={kind} onSelect={setKind} />
       <CardGrid>
-        {shown.map((p) => (
-          <ThingCard key={p.key} place={p} kicker={kindLine(p)} cost={costLabel(costOf(p, undefined)) || undefined} />
+        {withFeatured(shown, featuredEat, { all: city.places, only: kind ? eats.filter((p) => kindOf(p).value === kind) : undefined, keepLength: true }).map(({ place: p, featured }) => (
+          <ThingCard key={p.key} place={p} kicker={kindLine(p)} cost={costLabel(costOf(p, undefined)) || undefined} featured={featured} />
         ))}
       </CardGrid>
-      <FeaturedSpot city={city.key} section="eat" exclude={shown.map((p) => `${p.cityKey}/${p.key}`)} />
       {cuisines.length > 1 ? (
         <ThemedText type="small" themeColor="textSecondary">
           By cuisine:{' '}
