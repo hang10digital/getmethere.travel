@@ -23,7 +23,7 @@ import { PersonRow } from '@/components/person-row';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
-import { ErrorText, Grid, Screen } from '@/components/ui';
+import { Button, ErrorText, Grid, Screen } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
@@ -945,17 +945,15 @@ function BookingCard({
           <ThemedText type="smallBold" style={{ fontSize: 17 }}>
             Book direct
           </ThemedText>
-          <Pressable
+          <Button
+            block
+            label="Book direct ↗"
+            accessibilityLabel={`Book direct with ${name}`}
             onPress={() => {
               logPlaceEvent(placeKey, 'direct_click');
               void Linking.openURL(directUrl);
             }}
-            accessibilityRole="link"
-            style={({ pressed }) => [styles.bookButton, pressed && { opacity: 0.85 }]}>
-            <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 16 }}>
-              Book with {name} ↗
-            </ThemedText>
-          </Pressable>
+          />
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
             Their own booking page, added by the owner. We earn nothing from it.
           </ThemedText>
@@ -977,17 +975,15 @@ function BookingCard({
             </View>
           ) : null}
           <View ref={buttonRef} collapsable={false}>
-            <Pressable
+            <Button
+              block
+              variant={directUrl ? 'secondary' : 'primary'}
+              label={`${book.button} ↗`}
               onPress={() => {
                 logPlaceEvent(placeKey, 'booking_click');
                 openPartner(book.url, 'place');
               }}
-              accessibilityRole="link"
-              style={({ pressed }) => [styles.bookButton, pressed && { opacity: 0.85 }]}>
-              <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 16 }}>
-                {book.button} ↗
-              </ThemedText>
-            </Pressable>
+            />
           </View>
           {add}
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
@@ -1114,7 +1110,6 @@ const styles = StyleSheet.create({
   bookHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   book: { borderWidth: 1, borderRadius: 20, padding: Spacing.four, gap: Spacing.three, boxShadow: '0 6px 24px rgba(0,0,0,0.06)' } as object,
   dates: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  bookButton: { backgroundColor: Accent, borderRadius: Radius.button, paddingVertical: Spacing.three, alignItems: 'center' },
   rule: { height: 1 },
   viewTop: { position: 'absolute', top: 0, left: 0, width: 0, height: 0 },
   bar: {

@@ -655,7 +655,7 @@ function Editor({ business: b }: { business: Business }) {
           />
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
             {b.paid
-              ? 'Shows as a “Book with ' + b.name + '” button at the top of your page’s booking box.'
+              ? 'Shows as a “Book direct” button at the top of your page’s booking box.'
               : 'You can save it now. It shows on your page while you’re on the Business plan.'}
           </ThemedText>
         </View>
