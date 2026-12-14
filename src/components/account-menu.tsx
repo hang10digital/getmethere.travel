@@ -5,6 +5,7 @@ import { Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } fro
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { signOut } from '@/lib/api';
+import { useMyBusinesses } from '@/lib/business';
 import { isPro, loadInquiries } from '@/lib/pro';
 import type { User } from '@/lib/types';
 
@@ -30,6 +31,9 @@ export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }
   // Pro planners: "Plan my trip" requests they haven't opened yet.
   const [newRequests, setNewRequests] = useState(0);
   const pro = isPro(user.plan);
+  // Business owners (or anyone with a claim in) get their dashboard here; nobody else sees business links.
+  const biz = useMyBusinesses(user.id).data;
+  const owner = !!(biz && (biz.businesses.length || biz.claims.length));
   useEffect(() => {
     if (!pro) return;
     let live = true;
@@ -64,7 +68,7 @@ export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }
     // Pro planners: their public profile, branding and trip requests.
     ...(pro ? [{ label: 'Planner profile', href: '/pro', badge: newRequests } as Entry] : []),
     { label: 'Cards & memberships', href: '/wallet' },
-    { label: 'For businesses', href: '/business' },
+    ...(owner ? [{ label: 'Your businesses', href: '/business/dashboard' } as Entry] : []),
     { label: 'Settings', href: '/settings', divider: true },
     { label: 'Plan & billing', href: '/pricing' },
     { label: 'Help & support', href: '/support', badge: supportUnread },

@@ -16,7 +16,8 @@ import { AddToList, InLists, ListsWithPlace } from '@/components/list-ui';
 import { AddPlacePhoto } from '@/components/add-place-photo';
 import { cityHref, Photo, standInFor } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
-import { useThingStats } from '@/components/heart-button';
+import { HeartButton, useThingStats } from '@/components/heart-button';
+import { LineIcon, type LineIconName } from '@/components/line-icon';
 import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
 import { PersonRow } from '@/components/person-row';
 import { SaveToTrip } from '@/components/save-to-trip';
@@ -35,10 +36,11 @@ import { hotelProgramOf } from '@/lib/wallet';
 import { hotelBrandHref, hotelBrandOf, subBrandHref, subBrandOf } from '@/lib/hotel-brands';
 import { rewardsById, rewardsHref } from '@/lib/rewards';
 import { isListedPlace } from '@/lib/travel-place';
-import { deletePlaceRating, loadPlace, rememberPlace, savePlaceInfo, savePlacePhoto, votePlace, type PlaceToRemember } from '@/lib/api';
+import { deletePlaceRating, loadPlace, loadThingCosts, rememberPlace, savePlaceInfo, savePlacePhoto, votePlace, type PlaceToRemember } from '@/lib/api';
 import { cityKeyFromParam, cityKeyOf, itemPlaceId, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type City, type Place, type SampleDay } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { sightLabel } from '@/lib/thing-kinds';
+import { COST_OPTIONS, guessCost } from '@/lib/thing-filters';
 import { useCityAreas, type CityArea } from '@/lib/areas';
 import { metresBetween } from '@/lib/geocode';
 import { cleanWebsite } from '@/lib/google-places';
@@ -103,6 +105,15 @@ export default function PlaceScreen() {
   useEffect(() => {
     if (slug) logPlaceEvent(placeKey, 'view');
   }, [placeKey, slug]);
+  // What travellers paid (thing_costs.sql): only the band, for the card's Cost line.
+  const [costs, setCosts] = useState<Record<string, { band: number }>>({});
+  useEffect(() => {
+    let live = true;
+    if (slug) loadThingCosts([placeKey]).then((c) => live && setCosts(c), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [placeKey, slug]);
 
   const name = place?.title ?? row?.name ?? params.name ?? '';
   usePageTitle(name);
@@ -135,7 +146,10 @@ export default function PlaceScreen() {
   const bookButton = useRef<ViewRef>(null);
   const viewTop = useRef<ViewRef>(null);
   const [pastBook, setPastBook] = useState(false);
-  const wide = useWindowDimensions().width >= 900;
+  const screen = useWindowDimensions();
+  const wide = screen.width >= 900;
+  // The side column (card and map) stays in view while the page scrolls, when the window is tall enough to hold it.
+  const sticky = screen.height >= 820;
   const theme = useTheme();
   const admin = useAdmin();
   // The neighbourhood it's in, when the city has one that names it.
@@ -172,9 +186,11 @@ export default function PlaceScreen() {
       : null;
   // The place's own article ("Balboa Park (San Diego)"), not one that only shares a word with it.
   const ownLead = wikiPhoto && ownArticleFits(name, townName, wiki!.title) && (!storedPhoto || canUpgrade(storedPhoto, name, townName)) ? wikiPhoto : null;
+  // The owner's cover photo leads: the place as they want it shown.
+  if (owner?.cover_photo) photos.push({ url: owner.cover_photo, credit: `${name} (owner)` });
   if (chosen) photos.push(chosen);
-  // The owner's own photos come next: the real place, as they want it shown.
-  for (const url of owner?.photos ?? []) photos.push({ url, credit: `${name} (owner)` });
+  // Then their gallery.
+  for (const url of owner?.photos ?? []) if (url !== owner?.cover_photo) photos.push({ url, credit: `${name} (owner)` });
   if (place?.photoUrl) photos.push({ url: place.photoUrl });
   if (ownLead) photos.push(ownLead);
   if (!place?.photoUrl && storedPhoto && !chosen) photos.push(storedPhoto);
@@ -244,6 +260,17 @@ export default function PlaceScreen() {
   // The hero already says the type and town.
   // A plain Google Maps link (free): with the place's id it opens the exact place.
   const mapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, town].filter(Boolean).join(', '))}${info.googleId ? `&query_place_id=${encodeURIComponent(info.googleId)}` : ''}`;
+  const mapBlock = (
+    <View style={{ gap: Spacing.two }}>
+      <PlaceMap googleId={info.googleId} at={pin} googleAt={g?.location} name={name} height={wide ? 280 : undefined} />
+      <Pressable onPress={() => Linking.openURL(mapsLink)} hitSlop={8}>
+        <ThemedText type="smallBold" style={{ color: Accent }}>
+          📍 Open in Google Maps
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+  const quick = quickFacts({ category, name, subtype, g, osm: info.osm, place, costBand: costs[placeKey]?.band });
 
   return (
     <Screen
@@ -288,24 +315,10 @@ export default function PlaceScreen() {
           .join(' · ')}
         votes={save ? <VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} /> : null}
         trips={n}
-        save={category && CATS.includes(category) ? { kind: 'place', key: placeKey, name, category, subtype, location: town, photoUrl: hero?.url } : undefined}
-      />
-      {inArea || category ? (
-        <View style={{ gap: 4 }}>
-          {inArea ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              In{' '}
-              <Link href={areaHref(inArea)}>
-                <ThemedText type="small" style={{ color: Accent }}>
-                  {inArea.name}
-                </ThemedText>
-              </Link>
-              {inArea.blurb ? ` · ${(inArea.blurb.match(/^[^.]*\.?/)?.[0] ?? '')}` : ''}
-            </ThemedText>
-          ) : null}
-          <InLists placeKey={placeKey} />
-        </View>
-      ) : null}
+        save={category && CATS.includes(category) ? { kind: 'place', key: placeKey, name, category, subtype, location: town, photoUrl: hero?.url } : undefined}>
+        {/* In the facts row, so it takes no line (and no white space) of its own. */}
+        {toRemember ? <AddPlacePhoto place={toRemember} hasPhoto={!!hero} /> : null}
+      </HeroFacts>
 
       {more.length > 0 ? (
         <HScroll contentContainerStyle={{ gap: Spacing.two }}>
@@ -318,11 +331,8 @@ export default function PlaceScreen() {
         </HScroll>
       ) : null}
 
-      {toRemember ? <AddPlacePhoto place={toRemember} hasPhoto={!!hero} /> : null}
-      {toRemember && biz ? <ClaimLine place={toRemember} business={biz} /> : null}
-
       <View style={wide ? styles.cols : styles.stack}>
-        <View style={wide ? styles.side : undefined}>
+        <View style={wide ? [styles.side, sticky && styles.sticky] : undefined}>
           <BookingCard
             book={book}
             buttonRef={bookButton}
@@ -335,25 +345,43 @@ export default function PlaceScreen() {
             website={website}
             direct={owner?.paid && owner.booking_url ? owner.booking_url : undefined}
             compare={category === 'stay' && city ? { href: staysHref(city), label: `Compare hotels in ${city.name}` } : undefined}
+            facts={quick}
             add={
               category ? (
-                <View style={{ gap: Spacing.two }}>
-                  <SaveToTrip
-                    place={{ title: name, category, subtype, location: town ?? '', photoUrl: place?.photoUrl }}
-                    newTripTitle={town ? `${town} trip` : undefined}
-                  />
-                  {CATS.includes(category) ? (
-                    <AddToList
-                      cityKey={placeKey.slice(0, placeKey.indexOf('/'))}
-                      item={{ placeKey, name, category, subtype, location: town, photoUrl: place?.photoUrl }}
-                    />
-                  ) : null}
+                <SaveToTrip
+                  look={book || (owner?.paid && owner.booking_url) ? 'outline' : 'button'}
+                  place={{ title: name, category, subtype, location: town ?? '', photoUrl: place?.photoUrl }}
+                  newTripTitle={town ? `${town} trip` : undefined}
+                />
+              ) : null
+            }
+            more={
+              category && CATS.includes(category) ? (
+                <View style={styles.secondary}>
+                  <View style={[styles.pillBox, { borderColor: theme.backgroundSelected }]}>
+                    <HeartButton thing={{ kind: 'place', key: placeKey, name, category, subtype, location: town, photoUrl: hero?.url }} look="text" withLabel />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 150 }}>
+                    <AddToList pill cityKey={placeKey.slice(0, placeKey.indexOf('/'))} item={{ placeKey, name, category, subtype, location: town, photoUrl: place?.photoUrl }} />
+                  </View>
                 </View>
               ) : null
             }
+            claim={toRemember && biz ? <ClaimLine place={toRemember} business={biz} /> : null}
           />
         </View>
         <View style={styles.main}>
+          {inArea ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              In{' '}
+              <Link href={areaHref(inArea)}>
+                <ThemedText type="small" style={{ color: Accent }}>
+                  {inArea.name}
+                </ThemedText>
+              </Link>
+              {inArea.blurb ? ` · ${(inArea.blurb.match(/^[^.]*\.?/)?.[0] ?? '')}` : ''}
+            </ThemedText>
+          ) : null}
           <Section title="About">
             {wiki?.summary ? (
               <>
@@ -367,18 +395,14 @@ export default function PlaceScreen() {
             ) : (
               <ThemedText>{glance({ name, town, category, subtype, typeLabel, osm: info.osm, trips: n, hearts, dayTrip: place?.dayTrip ? city?.name : undefined, time: timeLabel(place?.timeOfDay) })}</ThemedText>
             )}
+            <InLists placeKey={placeKey} />
           </Section>
 
           {owner ? <OwnerSection business={owner} name={name} onTap={(kind) => logPlaceEvent(placeKey, kind)} /> : null}
 
           <PlaceFacts g={g} osm={info.osm} category={category} name={name} subtype={subtype} owner={owner} onTap={(kind) => logPlaceEvent(placeKey, kind)} />
 
-          <PlaceMap googleId={info.googleId} at={pin} googleAt={g?.location} name={name} />
-          <Pressable onPress={() => Linking.openURL(mapsLink)} hitSlop={8} style={{ marginTop: -Spacing.two }}>
-            <ThemedText type="smallBold" style={{ color: Accent }}>
-              📍 Open in Google Maps
-            </ThemedText>
-          </Pressable>
+          {mapBlock}
         </View>
       </View>
 
@@ -797,6 +821,49 @@ function bookingFor(p: { name: string; town?: string; category?: Category; subty
       : null;
 }
 
+type QuickFact = { icon: LineIconName; label: string; value: string; strong?: string };
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * The card's quick facts, only those we really know: hours (open now when known), cost (what travellers
+ * paid, else a guess from the kind of place, said so), how long travellers give it, and the months they go.
+ */
+function quickFacts(o: { category?: Category; name: string; subtype: string; g: Google; osm: Osm; place: Place | null; costBand?: number }): QuickFact[] {
+  const out: QuickFact[] = [];
+  const { g, osm } = o;
+  if (o.category !== 'stay') {
+    const hours = !g?.hours?.length && osm?.hours ? osm.hours.replace(/\b(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})\b/g, (_m, a, b) => `${formatTime(a)} – ${formatTime(b)}`).replace(/;\s*/g, ' · ') : '';
+    if (g?.openNow !== undefined) out.push({ icon: 'clock', label: 'Hours', value: g.openNow ? 'Open now' : 'Closed now', strong: g.openNow ? Accent : '#D93F3F' });
+    else if (hours) out.push({ icon: 'clock', label: 'Hours', value: hours });
+  }
+  if (o.category === 'stay') {
+    const level = priceLevel({ title: o.name, subtype: o.subtype });
+    if (level) out.push({ icon: 'wallet', label: 'Price guide', value: `${priceLabel(level)} · ${PRICE_LEVELS[level - 1].hint.toLowerCase()}` });
+  } else {
+    const known = o.costBand !== undefined && o.costBand >= 0 && o.costBand <= 3;
+    const band = known ? o.costBand : guessCost({ title: o.name, subtype: o.subtype });
+    if (band !== undefined) {
+      const opt = COST_OPTIONS[band];
+      out.push({ icon: 'wallet', label: known ? 'Cost (what travellers paid)' : 'Cost (rough guide)', value: band === 0 ? 'Free' : `${opt.label} · ${opt.hint.toLowerCase()} a person` });
+    }
+    const time = timeLabel(o.place?.timeOfDay);
+    if (time) out.push({ icon: 'sun', label: 'Time needed', value: time });
+  }
+  // The months travellers went, once a few trips say: the busiest ones, in calendar order.
+  const counts = new Array(12).fill(0) as number[];
+  for (const t of o.place?.trips ?? []) {
+    const m = t.startDate ? Number(t.startDate.slice(5, 7)) - 1 : -1;
+    if (m >= 0 && m < 12) counts[m]++;
+  }
+  const dated = counts.reduce((a, b) => a + b, 0);
+  if (dated >= 2) {
+    const top = Math.max(...counts);
+    const months = counts.map((c, m) => (c >= Math.max(1, top / 2) ? m : -1)).filter((m) => m >= 0);
+    if (months.length <= 4) out.push({ icon: 'calendar', label: 'When travellers go', value: joinWords(months.map((m) => MONTH_NAMES[m])) });
+  }
+  return out;
+}
+
 /** Phones: the booking button again, floating at the bottom once the box has scrolled away. */
 function BookBar({ book, name, placeKey }: { book: Book; name: string; placeKey: string }) {
   const theme = useTheme();
@@ -839,6 +906,9 @@ function BookingCard({
   direct: directUrl,
   compare,
   add,
+  more,
+  facts,
+  claim,
 }: {
   book: Book | null;
   buttonRef: React.RefObject<ViewRef | null>;
@@ -852,7 +922,13 @@ function BookingCard({
   /** The owner's own booking page (paid business plan). */
   direct?: string;
   compare?: { href: Href; label: string };
+  /** Add to trip: the main button (outlined when a booking button leads the card). */
   add: React.ReactNode;
+  /** Save and Add to a list, side by side. */
+  more?: React.ReactNode;
+  facts: QuickFact[];
+  /** "Do you run it? Claim this page" (business-ui.tsx), quietly at the foot of the card. */
+  claim?: React.ReactNode;
 }) {
   const theme = useTheme();
   const { checkIn, checkOut, setCheckIn, setCheckOut } = dates;
@@ -913,13 +989,12 @@ function BookingCard({
               </ThemedText>
             </Pressable>
           </View>
+          {add}
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
             {book.note} We may earn a small commission, at no cost to you.
           </ThemedText>
-          <View style={[styles.rule, { backgroundColor: theme.backgroundSelected }]} />
         </>
-      ) : null}
-      {direct ? (
+      ) : direct ? (
         <>
           <View style={styles.bookHead}>
             <ThemedText type="smallBold" style={{ fontSize: 17 }}>
@@ -943,20 +1018,47 @@ function BookingCard({
               </ThemedText>
             </Pressable>
           ) : null}
-          <View style={[styles.rule, { backgroundColor: theme.backgroundSelected }]} />
+          {add}
         </>
-      ) : null}
-      <View style={styles.bookRow}>
-        {add}
-        {activity && !book ? <AdminEditButton label="Tickets" onPress={() => setEditing(true)} /> : null}
-        {compare ? (
-          <Link href={compare.href}>
-            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
-              {compare.label} →
+      ) : (
+        <>
+          <View style={styles.bookHead}>
+            <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+              {stay ? 'Plan your stay' : 'Plan your visit'}
             </ThemedText>
-          </Link>
-        ) : null}
-      </View>
+            {activity ? <AdminEditButton label="Tickets" onPress={() => setEditing(true)} /> : null}
+          </View>
+          {add}
+        </>
+      )}
+      {more}
+      {facts.length ? (
+        <View style={[styles.quick, { borderColor: theme.backgroundSelected }]}>
+          {facts.map((f) => (
+            <View key={f.label} style={styles.quickRow}>
+              <View style={styles.quickIcon}>
+                <LineIcon name={f.icon} color={theme.textSecondary} size={16} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
+                  {f.label}
+                </ThemedText>
+                <ThemedText type="small" numberOfLines={3} style={f.strong ? { color: f.strong, fontWeight: '600' } : undefined}>
+                  {f.value}
+                </ThemedText>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {compare ? (
+        <Link href={compare.href}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+            {compare.label} →
+          </ThemedText>
+        </Link>
+      ) : null}
+      {claim}
       {editing ? <PlaceBookingEditor kind={stay ? 'stay' : 'tickets'} placeKey={placeKey} name={name} town={town} onClose={() => setEditing(false)} /> : null}
     </View>
   );
@@ -1001,9 +1103,16 @@ const styles = StyleSheet.create({
   cols: { flexDirection: 'row-reverse', gap: Spacing.five, alignItems: 'flex-start' },
   stack: { gap: Spacing.four },
   main: { flex: 1, minWidth: 0, gap: Spacing.four },
-  side: { width: 340, position: 'sticky' as 'relative', top: Spacing.three } as object,
+  // Wide enough for the hotel check-in and check-out fields side by side.
+  side: { width: 380, gap: Spacing.four },
+  sticky: { position: 'sticky' as 'relative', top: Spacing.three } as object,
+  secondary: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'flex-start' },
+  pillBox: { borderWidth: 1, borderRadius: 999, paddingVertical: 7, paddingHorizontal: Spacing.three, alignItems: 'center', justifyContent: 'center', minHeight: 40 },
+  quick: { borderTopWidth: 1, paddingTop: Spacing.three, gap: Spacing.three },
+  quickRow: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
+  quickIcon: { width: 20, paddingTop: 2, alignItems: 'center' },
   bookHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  book: { borderWidth: 1, borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
+  book: { borderWidth: 1, borderRadius: 20, padding: Spacing.four, gap: Spacing.three, boxShadow: '0 6px 24px rgba(0,0,0,0.06)' } as object,
   dates: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   bookButton: { backgroundColor: Accent, borderRadius: 999, paddingVertical: Spacing.three, alignItems: 'center' },
   rule: { height: 1 },
@@ -1023,7 +1132,6 @@ const styles = StyleSheet.create({
     boxShadow: '0 -4px 16px rgba(0,0,0,0.08)',
   } as object,
   barButton: { backgroundColor: Accent, borderRadius: 999, paddingVertical: 12, paddingHorizontal: Spacing.four },
-  bookRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   sectionTitle: { fontSize: 24, lineHeight: 30 },
   facts: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
   factRow: { flexDirection: 'row', gap: Spacing.three },
