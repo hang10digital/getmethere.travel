@@ -164,7 +164,7 @@ export function AiTripDetails({ value, onChange }: { value: TripDetails; onChang
           </Row>
         ) : (
           <ThemedText type="small" themeColor="textSecondary">
-            Add <Link href="/friends" style={{ color: Accent }}>travel friends</Link> and you can plan with what they love too.
+            Add <Link href="/people?tab=friends" style={{ color: Accent }}>travel friends</Link> and you can plan with what they love too.
           </ThemedText>
         ),
       )}
