@@ -12,24 +12,38 @@ import { eventAsPlan, eventHref } from './event-ui';
 import { SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
 
-/** The days a trip spends in each city, from its plans (a stay's nights, an activity's day, where a journey lands). */
-function cityStretches(trip: Trip, items: ItineraryItem[]): Map<string, { from: string; to: string }> {
+/**
+ * The days a trip spends in each city it actually stays in or visits: a stay's nights and a plan's day.
+ * Journeys don't count on their own, and the home city (where the first journey leaves from and the last
+ * one lands) is left out unless the trip sleeps there, so a Mammoth ski weekend from San Diego doesn't get
+ * San Diego's whale season.
+ */
+export function cityStretches(trip: Trip, items: ItineraryItem[]): Map<string, { from: string; to: string }> {
   const out = new Map<string, { from: string; to: string }>();
-  const add = (where: string | undefined, from: string | null | undefined, to?: string | null) => {
-    const key = eventCityOf(where);
+  const dated = items.filter((i) => i.day);
+  const add = (key: string | null | undefined, from: string | null | undefined, to?: string | null) => {
     if (!key || !from) return;
     const end = to && to > from ? to : from;
     const had = out.get(key);
     out.set(key, had ? { from: from < had.from ? from : had.from, to: end > had.to ? end : had.to } : { from, to: end });
   };
-  for (const i of items) {
-    if (i.category === 'travel') add(i.details.to, i.details.endDay ?? i.day);
-    else add(i.details.location, i.day, i.details.endDay);
+  const journeys = dated
+    .filter((i) => i.category === 'travel')
+    .sort((a, b) => `${a.day}${a.time ?? ''}`.localeCompare(`${b.day}${b.time ?? ''}`));
+  const home = new Set(
+    [eventCityOf(journeys[0]?.details.from ?? undefined), eventCityOf(journeys[journeys.length - 1]?.details.to ?? undefined)].filter((k): k is string => !!k),
+  );
+  const slept = new Set(dated.filter((i) => i.category === 'stay').map((i) => eventCityOf(i.details.location)));
+  const counts = (key: string | null | undefined): key is string => !!key && (!home.has(key) || slept.has(key));
+  for (const i of dated) {
+    if (i.category === 'travel') continue;
+    const key = eventCityOf(i.details.location);
+    if (counts(key)) add(key, i.day, i.details.endDay);
   }
   // A trip with dates but few plans yet: its destination for the whole trip.
   if (trip.destination && trip.startDate && trip.endDate) {
     const key = eventCityOf(trip.destination);
-    if (key && !out.has(key)) out.set(key, { from: trip.startDate, to: trip.endDate });
+    if (key && counts(key) && !out.has(key)) add(key, trip.startDate, trip.endDate);
   }
   return out;
 }
@@ -54,7 +68,7 @@ export function TripEvents({ trip, items }: { trip: Trip; items: ItineraryItem[]
       const o = occurrencesBetween(e, s.from, s.to)[0];
       if (!o) continue;
       // The city's name as travellers wrote it ("San Diego"), from a plan there.
-      const named = items.map((i) => (i.category === 'travel' ? i.details.to : i.details.location)).find((w) => eventCityOf(w) === e.cityKey);
+      const named = items.filter((i) => i.category !== 'travel').map((i) => i.details.location).find((w) => eventCityOf(w) === e.cityKey);
       out.push({ event: e, occurrence: o, cityName: named?.split(',')[0].trim() ?? e.cityKey });
     }
     return out.sort((a, b) => b.event.fame - a.event.fame || a.occurrence.start.localeCompare(b.occurrence.start)).slice(0, 6);
@@ -65,7 +79,7 @@ export function TripEvents({ trip, items }: { trip: Trip; items: ItineraryItem[]
     <View style={[styles.card, { borderColor: theme.backgroundSelected }]}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.head}>
         <ThemedText type="smallBold">
-          🎉 Happening while you&apos;re there{hits.length > 1 ? ` (${hits.length})` : ''}
+          Happening while you&apos;re there{hits.length > 1 ? ` (${hits.length})` : ''}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {open ? 'Hide' : 'Show'}

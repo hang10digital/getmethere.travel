@@ -33,7 +33,6 @@ export function CarPrompts({
     <View style={{ gap: Spacing.two }}>
       {prompts.map((p) => (
         <View key={p.itemId} style={[styles.row, { borderColor: theme.backgroundSelected }]}>
-          <ThemedText style={{ fontSize: 18, lineHeight: 24 }}>🚙</ThemedText>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <ThemedText type="smallBold">Need a car in {p.city}?</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
