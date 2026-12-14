@@ -314,6 +314,26 @@ export async function signUp(name: string, email: string, password: string, next
   return data.session ? 'signed-in' : 'confirm-email';
 }
 
+/**
+ * Emails a link to choose a new password. The link opens /reset-password signed in (Supabase's recovery
+ * session), where they pick the new one. The site's address must be in Supabase → Authentication → URL
+ * Configuration → Redirect URLs, as the email confirmation links already need.
+ */
+export async function sendPasswordReset(email: string, captchaToken?: string) {
+  if (!supabase) return;
+  const back = Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: back, captchaToken });
+  fail(error);
+}
+
+/** Sets a new password for whoever is signed in (including someone who arrived from a reset link). */
+export async function setNewPassword(password: string) {
+  if (!supabase) return;
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error && /different from the old/i.test(error.message)) throw new Error('That’s your current password. Pick a new one.');
+  fail(error);
+}
+
 export async function signOut() {
   resetAlerts();
   if (!supabase) return store.signOut();
