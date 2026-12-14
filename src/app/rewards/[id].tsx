@@ -13,6 +13,8 @@ import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
 import { cardsOf, fullName, partnerOf, rewardsById, rewardsMark, transfersInto, type RewardsProgram } from '@/lib/rewards';
 import { centsLabel, dollars, pointValue, STATUS_GOALS } from '@/lib/points';
 import { beginnerFor } from '@/lib/rewards-beginner';
+import { cardGuidesFor } from '@/lib/card-guides';
+import { CardGuideTiles } from '@/components/card-guide-tiles';
 import { learnById } from '@/lib/rewards-learn';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, currenciesOf, statusIn, type Wallet } from '@/lib/wallet';
@@ -81,6 +83,10 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
         </View>
       ),
     });
+  }
+  const cardGuides = cardGuidesFor(r.id);
+  if (cardGuides.length) {
+    sections.push({ id: 'cards', heading: 'Cards that earn it', body: <CardGuideTiles guides={cardGuides} /> });
   }
   sections.push({
     id: 'earn',
