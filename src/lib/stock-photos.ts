@@ -96,7 +96,16 @@ export const STAND_IN: Record<string, string[]> = {
   tours: ['tour guide group', 'guided walking tour group', 'tourists listening to guide'],
   // Eat & drink
   restaurants: ['restaurant dinner table', 'restaurant interior', 'plates of food restaurant'],
-  casual: ['tacos', 'burger and fries', 'pizza slice', 'street food'],
+  // Casual places with no dish in the name: a plate of food, not a street stall (which read as a real scene).
+  casual: ['burger and fries', 'sandwich lunch', 'casual restaurant food'],
+  // A dish in the name picks its own photos (dishFor in place-card.tsx): Pizzeria Luigi shows pizza.
+  pizza: ['pizza', 'wood fired pizza'],
+  tacos: ['tacos', 'mexican food tacos'],
+  burgers: ['burger and fries', 'cheeseburger'],
+  bbq: ['barbecue ribs', 'bbq brisket'],
+  seafood: ['seafood platter', 'grilled fish plate', 'oysters'],
+  sushi: ['sushi', 'sushi platter'],
+  ramen: ['ramen bowl'],
   fine: ['fine dining plate', 'chef plating food'],
   coffee: ['coffee shop', 'latte art cafe', 'bakery pastries'],
   brunch: ['brunch table', 'pancakes breakfast'],

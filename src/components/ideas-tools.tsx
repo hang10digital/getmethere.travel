@@ -4,29 +4,52 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { subtypeOf } from '@/lib/item-types';
+import { experienceOf, planKind } from '@/lib/plan-kind';
+import { kindOf } from '@/lib/thing-kinds';
 import { shortName } from '@/lib/profile';
-import type { Category, ItineraryItem, User } from '@/lib/types';
+import type { ItineraryItem, User } from '@/lib/types';
 
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 
-export type IdeaSort = 'newest' | 'oldest' | 'name' | 'place' | 'type';
-export type IdeaFilters = { type: 'all' | Category; place: string; by: string; q: string; sort: IdeaSort };
+export type IdeaSort = 'newest' | 'oldest' | 'name' | 'place';
+/** What an idea is, for the Ideas tab's sections and chips. */
+export type IdeaGroup = 'eat' | 'do' | 'experiences' | 'loose' | 'stay' | 'travel' | 'other';
+export type IdeaFilters = { type: 'all' | IdeaGroup; place: string; by: string; q: string; sort: IdeaSort };
 export const NO_IDEA_FILTERS: IdeaFilters = { type: 'all', place: '', by: '', q: '', sort: 'newest' };
 
-const TYPES: { value: Category; label: string; group: string }[] = [
-  { value: 'travel', label: 'Travel', group: 'Travel' },
-  { value: 'stay', label: 'Stays', group: 'Stays' },
-  { value: 'activity', label: 'Activities', group: 'Activities' },
-  { value: 'other', label: 'Other', group: 'Other' },
+/** In the order the sections show. */
+const GROUPS: { value: IdeaGroup; label: string }[] = [
+  { value: 'eat', label: 'Food & drink' },
+  { value: 'do', label: 'See & do' },
+  { value: 'experiences', label: 'Experiences & tours' },
+  { value: 'loose', label: 'Loose ideas' },
+  { value: 'stay', label: 'Stays' },
+  { value: 'travel', label: 'Travel' },
+  { value: 'other', label: 'Other' },
 ];
+
+/**
+ * Which section an idea goes in. Eating and drinking first, even a loose "Dinner in Old Town"; then a
+ * tour or bookable experience ("Whale watching"); then other loose plans; then real places to see and do.
+ */
+export function ideaGroup(i: ItineraryItem): IdeaGroup {
+  if (i.category === 'travel') return 'travel';
+  if (i.category === 'stay') return 'stay';
+  if (i.category !== 'activity') return 'other';
+  const pk = planKind(i);
+  const eating = i.subtype === 'food' || i.subtype === 'nightlife';
+  if (eating) return kindOf({ title: i.title, tips: [], subtype: i.subtype }).group === 'do' ? 'do' : 'eat';
+  if (i.subtype === 'tour' || (pk.kind === 'idea' && pk.experience) || experienceOf(i.title)) return 'experiences';
+  if (pk.kind === 'idea') return 'loose';
+  return 'do';
+}
 
 const SORTS: { value: IdeaSort; label: string }[] = [
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
   { value: 'name', label: 'A to Z' },
   { value: 'place', label: 'Group by place' },
-  { value: 'type', label: 'Group by type' },
 ];
 
 /** Where an idea is: the first part of its place ("Old Town" from "Old Town, San Diego, CA"), or travel's destination. */
@@ -44,7 +67,7 @@ const NO_PLACE = 'No place yet';
 export function organizeIdeas(ideas: ItineraryItem[], f: IdeaFilters): { title?: string; items: ItineraryItem[] }[] {
   const q = f.q.trim().toLowerCase();
   const hits = ideas.filter((i) => {
-    if (f.type !== 'all' && i.category !== f.type) return false;
+    if (f.type !== 'all' && ideaGroup(i) !== f.type) return false;
     if (f.place && ideaPlace(i).toLowerCase() !== f.place.toLowerCase()) return false;
     if (f.by && i.createdBy !== f.by) return false;
     if (!q) return true;
@@ -58,11 +81,7 @@ export function organizeIdeas(ideas: ItineraryItem[], f: IdeaFilters): { title?:
   const age = (i: ItineraryItem) => i.createdAt ?? String(order.get(i.id) ?? 0).padStart(8, '0');
   const newest = (a: ItineraryItem, b: ItineraryItem) => age(b).localeCompare(age(a));
   const byName = (a: ItineraryItem, b: ItineraryItem) => a.title.localeCompare(b.title);
-  if (f.sort === 'oldest') return [{ items: [...hits].sort((a, b) => -newest(a, b)) }];
-  if (f.sort === 'name') return [{ items: [...hits].sort(byName) }];
-  if (f.sort === 'type') {
-    return TYPES.map((t) => ({ title: t.group, items: hits.filter((i) => i.category === t.value).sort(newest) })).filter((g) => g.items.length);
-  }
+  const order2 = f.sort === 'oldest' ? (a: ItineraryItem, b: ItineraryItem) => -newest(a, b) : f.sort === 'name' ? byName : newest;
   if (f.sort === 'place') {
     const groups = new Map<string, ItineraryItem[]>();
     for (const i of hits) {
@@ -74,7 +93,10 @@ export function organizeIdeas(ideas: ItineraryItem[], f: IdeaFilters): { title?:
       .map((items) => ({ title: ideaPlace(items[0]) || NO_PLACE, items: items.sort(newest) }))
       .sort((a, b) => (a.title === NO_PLACE ? 1 : b.title === NO_PLACE ? -1 : b.items.length - a.items.length || a.title.localeCompare(b.title)));
   }
-  return [{ items: [...hits].sort(newest) }];
+  // One kind picked: one list. Otherwise a section per kind (Food & drink, See & do, ...), when there's more than one.
+  if (f.type !== 'all') return [{ items: [...hits].sort(order2) }];
+  const sections = GROUPS.map((g) => ({ title: g.label, items: hits.filter((i) => ideaGroup(i) === g.value).sort(order2) })).filter((g) => g.items.length);
+  return sections.length > 1 ? sections : [{ items: [...hits].sort(order2) }];
 }
 
 /** A quiet "Label ▾" with a small menu, like the trip's view switch. */
@@ -150,9 +172,10 @@ export function IdeaTools({
 }) {
   const theme = useTheme();
   const set = (patch: Partial<IdeaFilters>) => onChange({ ...value, ...patch });
+  const groupOf = new Map(ideas.map((i) => [i.id, ideaGroup(i)]));
   const typeTabs = [
     { value: 'all' as const, label: 'All', n: ideas.length },
-    ...TYPES.map((t) => ({ value: t.value, label: t.label, n: ideas.filter((i) => i.category === t.value).length })),
+    ...GROUPS.map((t) => ({ value: t.value, label: t.label, n: ideas.filter((i) => groupOf.get(i.id) === t.value).length })),
   ].filter((t) => t.value === 'all' || t.n > 0 || t.value === value.type);
   const places = new Map<string, { label: string; n: number }>();
   for (const i of ideas) {
@@ -168,6 +191,7 @@ export function IdeaTools({
   if (ideas.length < 2) return null;
   return (
     <View style={styles.wrap}>
+      {typeTabs.length > 2 || value.type !== 'all' ? (
       <View style={styles.types}>
         {typeTabs.map((t) => {
           const on = value.type === t.value;
@@ -185,6 +209,7 @@ export function IdeaTools({
           );
         })}
       </View>
+      ) : null}
       <View style={styles.controls}>
         {ideas.length >= 5 ? (
           <View style={[styles.search, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
@@ -251,6 +276,25 @@ export function IdeaTools({
   );
 }
 
+/** How many ideas a section shows before "Show more": fewer per section when there are several. */
+export const IDEAS_FIRST = { section: 6, list: 12 };
+
+/** "Show N more" under a long section of ideas. */
+export function ShowMoreIdeas({ hidden, onPress }: { hidden: number; onPress: () => void }) {
+  const theme = useTheme();
+  if (hidden <= 0) return null;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.more, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+      <ThemedText type="small" style={{ fontWeight: '600' }}>
+        Show {Math.min(hidden, IDEAS_FIRST.list)} more
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 /** The heading over a group of ideas (a place or a type), with how many are in it. */
 export function IdeaGroupTitle({ title, n }: { title: string; n: number }) {
   return (
@@ -279,5 +323,6 @@ const styles = StyleSheet.create({
   menu: { position: 'absolute', top: 30, right: 0, minWidth: 190, maxHeight: 320, overflow: 'scroll' as 'hidden', borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 2, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   summary: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  more: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
   groupTitle: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, paddingTop: Spacing.two },
 });
