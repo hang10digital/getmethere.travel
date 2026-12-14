@@ -23,7 +23,7 @@ import { PersonRow } from '@/components/person-row';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
-import { ErrorText, Grid, Screen } from '@/components/ui';
+import { Button, ErrorText, Grid, Screen } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
@@ -417,21 +417,23 @@ export default function PlaceScreen() {
       </View>
 
       {daysHere.length > 0 && city ? (
-        <View style={{ gap: Spacing.three }}>
-          <View style={{ gap: 4 }}>
-            <ThemedText type="subtitle" style={styles.sectionTitle}>
-              Days that include {name}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Real days from travellers&apos; itineraries, hour by hour, with what they did before and after.
-            </ThemedText>
-          </View>
-          <SideRow noun="days" minCard={320}>
-            {daysHere.slice(0, 12).map((d) => (
-              <DayTimeline key={d.id} day={d} cityName={city.name} highlight={atPlace} />
-            ))}
-          </SideRow>
-        </View>
+        <SideRow
+          noun="days"
+          minCard={320}
+          head={
+            <View style={{ gap: 4, flexShrink: 1 }}>
+              <ThemedText type="subtitle" style={styles.sectionTitle}>
+                Days that include {name}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Real days from travellers&apos; itineraries, hour by hour, with what they did before and after.
+              </ThemedText>
+            </View>
+          }>
+          {daysHere.slice(0, 12).map((d) => (
+            <DayTimeline key={d.id} day={d} cityName={city.name} highlight={atPlace} />
+          ))}
+        </SideRow>
       ) : null}
 
       {place && place.trips.length > 0 ? <TripsRow trips={place.trips} title={category === 'stay' ? 'Trips that stayed here' : 'Trips that include it'} /> : null}
@@ -546,7 +548,7 @@ function PeopleHere({ trips, stay }: { trips: Trip[]; stay?: boolean }) {
     return [u.homeCity ? `From ${u.homeCity}` : undefined, o.trips > 1 ? `${o.trips} trips` : when ? `Went ${when}` : undefined].filter(Boolean).join(' · ');
   };
   return (
-    <View style={{ gap: Spacing.two }}>
+    <View style={{ gap: Spacing.two, marginTop: Spacing.two, marginBottom: Spacing.two }}>
       <ThemedText type="subtitle" style={styles.sectionTitle}>
         {stay ? 'Travellers who stayed here' : <>People who&apos;ve been here</>}
       </ThemedText>
@@ -945,17 +947,15 @@ function BookingCard({
           <ThemedText type="smallBold" style={{ fontSize: 17 }}>
             Book direct
           </ThemedText>
-          <Pressable
+          <Button
+            block
+            label="Book direct ↗"
+            accessibilityLabel={`Book direct with ${name}`}
             onPress={() => {
               logPlaceEvent(placeKey, 'direct_click');
               void Linking.openURL(directUrl);
             }}
-            accessibilityRole="link"
-            style={({ pressed }) => [styles.bookButton, pressed && { opacity: 0.85 }]}>
-            <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 16 }}>
-              Book with {name} ↗
-            </ThemedText>
-          </Pressable>
+          />
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
             Their own booking page, added by the owner. We earn nothing from it.
           </ThemedText>
@@ -977,17 +977,15 @@ function BookingCard({
             </View>
           ) : null}
           <View ref={buttonRef} collapsable={false}>
-            <Pressable
+            <Button
+              block
+              variant={directUrl ? 'secondary' : 'primary'}
+              label={`${book.button} ↗`}
               onPress={() => {
                 logPlaceEvent(placeKey, 'booking_click');
                 openPartner(book.url, 'place');
               }}
-              accessibilityRole="link"
-              style={({ pressed }) => [styles.bookButton, pressed && { opacity: 0.85 }]}>
-              <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 16 }}>
-                {book.button} ↗
-              </ThemedText>
-            </Pressable>
+            />
           </View>
           {add}
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
@@ -1114,7 +1112,6 @@ const styles = StyleSheet.create({
   bookHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   book: { borderWidth: 1, borderRadius: 20, padding: Spacing.four, gap: Spacing.three, boxShadow: '0 6px 24px rgba(0,0,0,0.06)' } as object,
   dates: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  bookButton: { backgroundColor: Accent, borderRadius: Radius.button, paddingVertical: Spacing.three, alignItems: 'center' },
   rule: { height: 1 },
   viewTop: { position: 'absolute', top: 0, left: 0, width: 0, height: 0 },
   bar: {

@@ -145,7 +145,7 @@ export function OwnerSection({ business, name, onTap }: { business: Owned; name:
             void Linking.openURL(`mailto:${business.contact_email}`);
           }}
           hitSlop={6}>
-          <ThemedText type="small" style={{ color: Accent }}>
+          <ThemedText type="small" style={{ color: Accent }} numberOfLines={1}>
             ✉️ Email {name}
           </ThemedText>
         </Pressable>

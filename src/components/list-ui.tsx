@@ -22,7 +22,7 @@ import { CardStats } from './card-stats';
 import { PlacePhoto, placeHeart } from './place-card';
 import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
-import { Grid } from './ui';
+import { Button, Grid } from './ui';
 
 /** A list's place as something PlacePhoto can find a photo for. */
 export const photoSubject = (i: ListItem) => ({
@@ -232,11 +232,13 @@ export function AddToList({ item, cityKey, quiet, pill }: { item: ListItem; city
 /** "In 3 lists: Best tacos in PB, …" for a place page. Nothing when no list has it. */
 export function InLists({ placeKey }: { placeKey: string }) {
   const { lists } = useListsWithPlace(placeKey);
+  const [all, setAll] = useState(false);
   if (!lists.length) return null;
+  const shown = all ? lists : lists.slice(0, 3);
   return (
     <ThemedText type="small" themeColor="textSecondary">
       In {lists.length} {lists.length === 1 ? 'list' : 'lists'}:{' '}
-      {lists.slice(0, 3).map((l, n) => (
+      {shown.map((l, n) => (
         <ThemedText key={l.id} type="small">
           {n > 0 ? ', ' : ''}
           <Link href={listHref(l.id)}>
@@ -246,7 +248,11 @@ export function InLists({ placeKey }: { placeKey: string }) {
           </Link>
         </ThemedText>
       ))}
-      {lists.length > 3 ? ` and ${lists.length - 3} more` : ''}
+      {lists.length > 3 ? (
+        <ThemedText type="small" style={{ color: Accent }} onPress={() => setAll(!all)} accessibilityRole="button">
+          {all ? ' Show fewer' : ` +${lists.length - 3} more`}
+        </ThemedText>
+      ) : null}
     </ThemedText>
   );
 }
@@ -257,8 +263,9 @@ export function InLists({ placeKey }: { placeKey: string }) {
  */
 export function ListsWithPlace({ placeKey, titleStyle, noun = 'place' }: { placeKey: string; titleStyle?: object; noun?: string }) {
   const { lists } = useListsWithPlace(placeKey);
+  const [all, setAll] = useState(false);
   if (!lists.length) return null;
-  const shown = lists.slice(0, 6);
+  const shown = all ? lists : lists.slice(0, 6);
   return (
     <View style={{ gap: Spacing.three }}>
       <ThemedText type="subtitle" style={titleStyle}>
@@ -272,10 +279,12 @@ export function ListsWithPlace({ placeKey, titleStyle, noun = 'place' }: { place
           <ListCard key={l.id} list={l} />
         ))}
       </Grid>
-      {lists.length > shown.length ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          And {lists.length - shown.length} more {lists.length - shown.length === 1 ? 'list' : 'lists'}.
-        </ThemedText>
+      {lists.length > 6 ? (
+        <Button
+          variant="secondary"
+          label={all ? 'Show fewer' : `Show all ${lists.length} lists`}
+          onPress={() => setAll(!all)}
+        />
       ) : null}
     </View>
   );
