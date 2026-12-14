@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 
 import { LoyaltyBox } from '@/components/brand-ui';
+import { CardStats } from '@/components/card-stats';
+import { useThingStats } from '@/components/heart-button';
 import { CitySection } from '@/components/city-ui';
 import { DealCard } from '@/components/deal-card';
-import { FilterRow, Pill } from '@/components/explore-ui';
+import { FilterRow, Pill, SearchBox } from '@/components/explore-ui';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { openPartner } from '@/lib/affiliate';
 import { publicStaysNamed, tripsByIds } from '@/lib/api';
@@ -27,10 +31,11 @@ import { statusIn } from '@/lib/wallet';
 export const hotelsOf = (name: string) => (/\b(hotels?|resorts?|inns?|suites|collection)$/i.test(name) ? name : `${name} hotels`);
 
 type Hotel = { key: string; name: string; city: string; country?: string; tripIds: Set<string>; pick: boolean };
+export type BrandFound = { hotels: Hotel[]; trips: Trip[] };
 
-export function BrandHotels({ name, words, isOurs }: { name: string; words: string[]; isOurs: (hotel: string) => boolean }) {
-  const [found, setFound] = useState<{ hotels: Hotel[]; trips: Trip[] } | null>(null);
-  const [city, setCity] = useState<string | null>(null);
+/** The hotels our travellers stayed at (and our picks) whose names belong to the page, and the public trips that stayed there. */
+export function useBrandHotels(words: string[], isOurs: (hotel: string) => boolean): BrandFound | null {
+  const [found, setFound] = useState<BrandFound | null>(null);
   const wordsKey = words.join('|');
 
   useEffect(() => {
@@ -60,47 +65,80 @@ export function BrandHotels({ name, words, isOurs }: { name: string; words: stri
     // isOurs follows the words; asking again for the same words would only repeat the same query.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wordsKey]);
+  return found;
+}
 
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * The hotels as calm cards, with a search box (name, city, country or brand) and a row of city filters.
+ * `brandOf` names the brand inside the group ("Moxy"), shown before the city and searched too.
+ */
+export function BrandHotelList({ found, name, brandOf }: { found: BrandFound | null; name: string; brandOf?: (hotel: string) => string | undefined }) {
+  const [city, setCity] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
   const cities = useMemo(() => {
     const n = new Map<string, number>();
     for (const h of found?.hotels ?? []) n.set(h.city, (n.get(h.city) ?? 0) + 1);
     return [...n.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([c]) => c);
   }, [found]);
-  const hotels = (found?.hotels ?? []).filter((h) => !city || h.city === city).slice(0, city ? 30 : 12);
+  const all = found?.hotels ?? [];
+  if (!found) return <ThemedText themeColor="textSecondary">Finding hotels…</ThemedText>;
+  if (!all.length) return <ThemedText themeColor="textSecondary">No one has stayed at {hotelsOf(name)} in a trip here yet.</ThemedText>;
+  const q = fold(query.trim());
+  const matches = all.filter((h) => (!city || h.city === city) && (!q || fold([h.name, h.city, h.country ?? '', brandOf?.(h.name) ?? ''].join(' ')).includes(q)));
+  const shown = matches.slice(0, city || q ? 30 : 12);
+  return (
+    <View style={{ gap: Spacing.three }}>
+      {all.length > 6 ? <SearchBox value={query} onChange={setQuery} placeholder={`Search ${all.length} ${hotelsOf(name)} by name, city or brand`} compact /> : null}
+      {cities.length > 1 ? (
+        <FilterRow>
+          <Pill label="All cities" selected={!city} onPress={() => setCity(null)} />
+          {cities.slice(0, 12).map((c) => (
+            <Pill key={c} label={c} selected={city === c} onPress={() => setCity(city === c ? null : c)} />
+          ))}
+        </FilterRow>
+      ) : null}
+      {shown.length ? (
+        <CardGrid>
+          {shown.map((h) => (
+            <BrandHotelCard key={h.key} h={h} brand={brandOf?.(h.name)} />
+          ))}
+        </CardGrid>
+      ) : (
+        <ThemedText themeColor="textSecondary">No {hotelsOf(name)} match that. Try another name or city.</ThemedText>
+      )}
+      {matches.length > shown.length ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Showing {shown.length} of {matches.length}. Search or pick a city to see the rest.
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
 
+/** The public trips that stayed with the brand, as trip cards. */
+export function BrandTrips({ trips }: { trips: Trip[] }) {
+  return (
+    <TripGrid>
+      {trips.map((t) => (
+        <TripCard key={t.id} trip={t} />
+      ))}
+    </TripGrid>
+  );
+}
+
+export function BrandHotels({ name, words, isOurs, brandOf }: { name: string; words: string[]; isOurs: (hotel: string) => boolean; brandOf?: (hotel: string) => string | undefined }) {
+  const found = useBrandHotels(words, isOurs);
   return (
     <>
       <CitySection title={hotelsOf(name)} note={found && !found.hotels.length ? undefined : 'Where travellers stayed, and our picks. Tap See prices for live rates.'}>
-        {!found ? (
-          <ThemedText themeColor="textSecondary">Finding hotels…</ThemedText>
-        ) : !found.hotels.length ? (
-          <ThemedText themeColor="textSecondary">No one has stayed at {hotelsOf(name)} in a trip here yet.</ThemedText>
-        ) : (
-          <>
-            {cities.length > 1 ? (
-              <FilterRow>
-                <Pill label="All cities" selected={!city} onPress={() => setCity(null)} />
-                {cities.slice(0, 12).map((c) => (
-                  <Pill key={c} label={c} selected={city === c} onPress={() => setCity(city === c ? null : c)} />
-                ))}
-              </FilterRow>
-            ) : null}
-            <CardGrid>
-              {hotels.map((h) => (
-                <BrandHotelCard key={h.key} h={h} />
-              ))}
-            </CardGrid>
-          </>
-        )}
+        <BrandHotelList found={found} name={name} brandOf={brandOf} />
       </CitySection>
 
       {found?.trips.length ? (
         <CitySection title={`Trips that stayed with ${name}`}>
-          <TripGrid>
-            {found.trips.map((t) => (
-              <TripCard key={t.id} trip={t} />
-            ))}
-          </TripGrid>
+          <BrandTrips trips={found.trips} />
         </CitySection>
       ) : null}
     </>
@@ -131,10 +169,13 @@ export function BrandLoyalty({ b, brand }: { b: HotelBrand; brand?: string }) {
   );
 }
 
-function BrandHotelCard({ h }: { h: Hotel }) {
+function BrandHotelCard({ h, brand }: { h: Hotel; brand?: string }) {
   const where = h.country ? `${h.city}, ${h.country}` : h.city;
   const booking = stayBooking({ name: h.name, where, placeKey: h.key });
   const cityKey = cityKeyOf(h.city) ?? h.city.toLowerCase();
+  const key = placeKeyOf(h.name, h.city);
+  const stats = useThingStats('place', key);
+  // The trips count is ours (public trips that stayed); saves and votes come from the store, all as icons.
   const n = h.tripIds.size;
   return (
     <DealCard
@@ -142,13 +183,13 @@ function BrandHotelCard({ h }: { h: Hotel }) {
       photoOf={h.name}
       place={{ title: h.name, location: h.city, category: 'stay', subtype: 'hotel' }}
       icon="🏨"
-      kicker={where}
+      kicker={[brand, where].filter(Boolean).join(' · ')}
+      badge={!n && h.pick ? 'Our pick' : undefined}
       title={h.name}
-      facts={n ? `In ${n} ${n === 1 ? 'trip' : 'trips'}` : 'Our pick'}
+      rows={<CardStats stats={{ ...stats, trips: n }} save={{ kind: 'place', key, name: h.name, category: 'stay', subtype: 'hotel', location: h.city }} />}
       book={booking ? { label: booking.label, onPress: () => openPartner(booking.url, 'hotels') } : undefined}
       tripTitle={`${h.city} trip`}
       items={[{ category: 'stay', subtype: 'hotel', title: h.name, day: null, time: null, details: { location: where } }]}
-      heart={{ kind: 'place', key: placeKeyOf(h.name, h.city), name: h.name, category: 'stay', subtype: 'hotel', location: h.city }}
       href={{
         pathname: '/places/[city]/[place]',
         params: { city: citySlug(cityKey), place: placeId(h.name), name: h.name, cat: 'stay', sub: 'hotel', where: h.city },

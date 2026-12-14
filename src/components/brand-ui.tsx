@@ -104,7 +104,7 @@ export function QuietLinks({ links }: { links: { href: Href; label: string }[] }
 
 /**
  * A brand's logo on a white plate, so square icons and wide wordmarks sit evenly. Falls back to a
- * quiet monogram in the brand's colour when there's no logo or it fails to load.
+ * quiet wordmark (wide plates) or monogram in the brand's colour when there's no logo or it fails to load.
  */
 export function BrandLogo({ uri, name, color = '#3A3F47', width, height }: { uri?: string; name: string; color?: string; width: number; height: number }) {
   const theme = useTheme();
@@ -114,6 +114,20 @@ export function BrandLogo({ uri, name, color = '#3A3F47', width, height }: { uri
     return (
       <View style={[styles.plate, plate, { backgroundColor: '#FFFFFF' }]}>
         <Image source={{ uri }} style={{ width: width - height * 0.3, height: height * 0.7 }} contentFit="contain" onError={() => setFailed(true)} accessibilityLabel={`${name} logo`} />
+      </View>
+    );
+  }
+  // On a wide plate, the name itself as a quiet wordmark in the brand's colour reads better than initials.
+  if (width >= 110 && width > height * 1.4) {
+    const words = name.replace(/^the\s+/i, '').toUpperCase();
+    // Sized so the longest word fits on one line (about 0.8em a capital, with the letter spacing).
+    const longest = Math.max(...words.split(/\s+/).map((w) => w.length));
+    const size = Math.max(8, Math.min(height * 0.2, (width - 20) / (longest * 0.85 + 1)));
+    return (
+      <View style={[styles.plate, plate, { backgroundColor: '#FFFFFF', paddingHorizontal: 8 }]}>
+        <ThemedText numberOfLines={2} style={{ color, fontWeight: '600', fontSize: size, lineHeight: size * 1.2, letterSpacing: 1.5, textAlign: 'center' }}>
+          {words}
+        </ThemedText>
       </View>
     );
   }
