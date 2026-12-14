@@ -218,3 +218,49 @@ export async function skipFromImport(imp: EmailImport, n: number): Promise<Email
 export async function dismissImport(imp: EmailImport) {
   if (supabase) await supabase.from('email_imports').update({ status: 'dismissed', updated_at: new Date().toISOString() }).eq('id', imp.id);
 }
+
+// ---------- Extra addresses people forward from (sender-emails.sql, api/sender-email.ts) ----------
+
+/** An extra address the traveller forwards bookings from. Pending until they type the emailed code. */
+export type SenderEmail = { id: string; email: string; verified: boolean };
+export const MAX_SENDER_EMAILS = 2;
+
+/** The traveller's extra addresses. Empty before the SQL has run or in demo mode. */
+export async function loadSenderEmails(): Promise<SenderEmail[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('account_emails').select('id,email,verified_at').order('created_at');
+  if (error || !data) return [];
+  return (data as { id: string; email: string; verified_at: string | null }[]).map((r) => ({ id: r.id, email: r.email, verified: !!r.verified_at }));
+}
+
+/** Emails a 6-digit code to the address (and adds it as pending). */
+export async function sendSenderCode(email: string) {
+  if (!supabase) throw new Error('Extra emails need the live site.');
+  const session = (await supabase.auth.getSession()).data.session;
+  let res: Response;
+  try {
+    res = await fetch('/api/sender-email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
+      body: JSON.stringify({ email }),
+    });
+  } catch {
+    throw new Error('Couldn’t reach the site. Check your connection and try again.');
+  }
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(body.error ?? 'Couldn’t send the code.');
+}
+
+/** Confirms an address with the code from the email. False when the code is wrong. */
+export async function verifySenderEmail(email: string, code: string): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.rpc('account_email_verify', { p_email: email, p_code: code });
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
+export async function removeSenderEmail(id: string) {
+  if (!supabase) return;
+  const { error } = await supabase.from('account_emails').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}

@@ -49,6 +49,9 @@
     },
     "api/business-claim.ts": {
       "includeFiles": ".env"
+    },
+    "api/sender-email.ts": {
+      "includeFiles": ".env"
     }
   }
 }

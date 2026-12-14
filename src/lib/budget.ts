@@ -26,7 +26,17 @@ export type ItemCost = {
 };
 /** Money one person on the trip gave another to settle up. */
 export type TripPayment = { id: string; tripId: string; from: string; to: string; amount: number; currency: string; createdAt: string };
-export type TripBudget = { tripId: string; currency: string; travellers: number; target: number | null };
+export type TripBudget = {
+  tripId: string;
+  currency: string;
+  travellers: number;
+  target: number | null;
+  /**
+   * Guests not on Getmethere, one entry per guest: the person on the trip they're with, whose share
+   * covers theirs. Null on budgets saved before guests had a person: extra travellers then belong to the owner.
+   */
+  guestHosts?: string[] | null;
+};
 
 /** Currencies offered first. Any other three-letter code can be typed. */
 export const COMMON_CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'MXN', 'CAD', 'AUD', 'CHF'];
@@ -69,20 +79,24 @@ function subscribe(l: () => void) {
 
 type CostRow = { item_id: string; trip_id: string; amount: number | string; currency: string; per_person: boolean; paid_by?: string | null };
 type PaymentRow = { id: string; trip_id: string; from_user: string; to_user: string; amount: number | string; currency: string; created_at: string };
-type BudgetRow = { trip_id: string; currency: string; travellers: number; target: number | string | null };
+type BudgetRow = { trip_id: string; currency: string; travellers: number; target: number | string | null; guest_hosts?: string[] | null };
 
 async function load(tripId: string) {
   if (!supabase) return;
   const client = supabase;
-  const [withPayer, budget, payments] = await Promise.all([
+  const [withPayer, withHosts, payments] = await Promise.all([
     client.from('item_costs').select('item_id, trip_id, amount, currency, per_person, paid_by').eq('trip_id', tripId),
-    client.from('trip_budgets').select('trip_id, currency, travellers, target').eq('trip_id', tripId).maybeSingle(),
+    client.from('trip_budgets').select('trip_id, currency, travellers, target, guest_hosts').eq('trip_id', tripId).maybeSingle(),
     client.from('trip_payments').select('id, trip_id, from_user, to_user, amount, currency, created_at').eq('trip_id', tripId).order('created_at'),
   ]);
   // Before settle-up.sql has been run there's no paid_by column: load prices without it.
   const costs = withPayer.error
     ? await client.from('item_costs').select('item_id, trip_id, amount, currency, per_person').eq('trip_id', tripId)
     : withPayer;
+  // Before guest-hosts.sql has been run there's no guest_hosts column: load the budget without it.
+  const budget = withHosts.error
+    ? await client.from('trip_budgets').select('trip_id, currency, travellers, target').eq('trip_id', tripId).maybeSingle()
+    : withHosts;
   // Before budget.sql has been run the tables don't exist: show no prices rather than an error.
   if (costs.error) return setTrip(tripId, { costs: [], budget: null, payments: [], missingTables: true });
   setTrip(tripId, {
@@ -113,6 +127,7 @@ async function load(tripId: string) {
           currency: (budget.data as BudgetRow).currency,
           travellers: (budget.data as BudgetRow).travellers,
           target: (budget.data as BudgetRow).target === null ? null : Number((budget.data as BudgetRow).target),
+          guestHosts: (budget.data as BudgetRow).guest_hosts ?? null,
         }
       : null,
   });
@@ -148,6 +163,7 @@ export function useTripBudget(tripId: string, enabled: boolean): Entry {
 
 const NEEDS_SQL = 'Prices need a database update first: run budget.sql in the Supabase SQL Editor.';
 
+const NEEDS_GUEST_SQL = 'Guests need a database update first: run guest-hosts.sql in the Supabase SQL Editor.';
 const NEEDS_SETTLE_SQL = 'Settling up needs a database update first: run settle-up.sql in the Supabase SQL Editor.';
 
 /**
@@ -206,10 +222,13 @@ export async function removePayment(tripId: string, id: string) {
 
 export async function saveTripBudget(budget: TripBudget) {
   if (!supabase) return setTrip(budget.tripId, { budget });
-  const { error } = await supabase
-    .from('trip_budgets')
-    .upsert({ trip_id: budget.tripId, currency: budget.currency, travellers: budget.travellers, target: budget.target });
-  if (error) throw new Error(error.code === '42P01' || /trip_budgets/.test(error.message) ? NEEDS_SQL : error.message);
+  const row: Record<string, unknown> = { trip_id: budget.tripId, currency: budget.currency, travellers: budget.travellers, target: budget.target };
+  if (budget.guestHosts) row.guest_hosts = budget.guestHosts;
+  const { error } = await supabase.from('trip_budgets').upsert(row);
+  if (error) {
+    if (/guest_hosts/.test(error.message)) throw new Error(NEEDS_GUEST_SQL);
+    throw new Error(error.code === '42P01' || /trip_budgets/.test(error.message) ? NEEDS_SQL : error.message);
+  }
   setTrip(budget.tripId, { budget });
 }
 
@@ -245,13 +264,15 @@ export function useRates(base: string, needed: boolean): Rates | null {
 /**
  * Who a trip's costs are split between. Named people are the owner and everyone going or maybe (a
  * "maybe" is counted until they say they can't make it). Guests are extra travellers who aren't on
- * Getmethere (a partner, kids): the budget's traveller count above the named people.
+ * Getmethere (a partner, kids), each with someone on the trip whose share covers theirs.
  */
 export type BudgetPeople = {
   /** User ids, owner first. */
   named: string[];
   maybes: Set<string>;
   guests: number;
+  /** Who each guest is with, one entry per guest (always someone in `named`). */
+  guestHosts: string[];
   /** Named people + guests. */
   travellers: number;
   /** Everyone on the trip who isn't coming ("Can't make it"): left out of shared plans. */
@@ -260,19 +281,31 @@ export type BudgetPeople = {
 
 export function budgetPeople(
   trip: Pick<Trip, 'ownerId' | 'memberIds' | 'members'>,
-  budget: Pick<TripBudget, 'travellers'> | null,
+  budget: Pick<TripBudget, 'travellers' | 'guestHosts'> | null,
 ): BudgetPeople {
   const members = membersOf(trip);
   const coming = members.filter((m) => m.rsvp === 'going' || m.rsvp === 'maybe');
   const named = [trip.ownerId, ...coming.map((m) => m.userId).filter((id) => id !== trip.ownerId)];
-  const guests = Math.max(0, (budget?.travellers ?? named.length) - named.length);
+  // A guest whose person has left the trip or can't make it moves to the owner. Older budgets only
+  // had a traveller count: the extra travellers are the owner's guests.
+  const guestHosts = budget?.guestHosts
+    ? budget.guestHosts.map((h) => (named.includes(h) ? h : trip.ownerId))
+    : Array.from({ length: Math.max(0, (budget?.travellers ?? named.length) - named.length) }, () => trip.ownerId);
   return {
     named,
     maybes: new Set(coming.filter((m) => m.rsvp === 'maybe').map((m) => m.userId)),
-    guests,
-    travellers: named.length + guests,
+    guests: guestHosts.length,
+    guestHosts,
+    travellers: named.length + guestHosts.length,
     out: new Set(members.filter((m) => m.rsvp === 'no').map((m) => m.userId)),
   };
+}
+
+/** How many guests each person brings: [[hostId, count], ...] in the order they appear. */
+export function guestsByHost(people: BudgetPeople): [string, number][] {
+  const m = new Map<string, number>();
+  for (const h of people.guestHosts) m.set(h, (m.get(h) ?? 0) + 1);
+  return [...m];
 }
 
 /**
@@ -304,9 +337,12 @@ export type PricedPlan = {
 };
 
 export type PersonShare = {
-  /** A user id, or "guest" for each guest (they all pay the same). */
+  /** A user id, or "guest:<host id>" for each of that person's guests (they all pay the same). */
   key: string;
   userId?: string;
+  /** For guests: the person they're with, and how many. */
+  guestOf?: string;
+  guestCount?: number;
   maybe?: boolean;
   amount: number | null;
   plans: { item: ItineraryItem; amount: number | null }[];
@@ -329,6 +365,8 @@ export type BudgetSummary = {
   /** True when shares differ, because some plans are only for part of the group. */
   uneven: boolean;
   travellers: number;
+  /** How many guests each person brings. */
+  guestHosts: [string, number][];
   priced: number;
   unpriced: number;
   /** True when some amounts were converted at today's rates. */
@@ -396,8 +434,9 @@ export function summarize(
     }
     return s;
   };
+  const hosts = guestsByHost(people);
   for (const id of people.named) row(id, id);
-  if (people.guests) row('guest');
+  for (const [host, count] of hosts) Object.assign(row(`guest:${host}`), { guestOf: host, guestCount: count });
   for (const p of plans) {
     for (const id of p.userIds) {
       const s = row(id, id);
@@ -405,9 +444,11 @@ export function summarize(
       s.plans.push({ item: p.item, amount: p.each });
     }
     if (p.guests) {
-      const s = row('guest');
-      s.amount = add(s.amount, p.each);
-      s.plans.push({ item: p.item, amount: p.each });
+      for (const [host] of hosts) {
+        const s = row(`guest:${host}`);
+        s.amount = add(s.amount, p.each);
+        s.plans.push({ item: p.item, amount: p.each });
+      }
     }
   }
   const shares = [...shareOf.values()];
@@ -428,6 +469,7 @@ export function summarize(
     shares,
     uneven,
     travellers: people.travellers,
+    guestHosts: hosts,
     priced: plans.length + ideas.length,
     unpriced: items.filter((i) => !costOf.has(i.id)).length,
     converted: [...plans, ...ideas].some((p) => p.cost.currency !== currency),
@@ -440,8 +482,10 @@ export type Balance = {
   userId: string;
   /** What they paid for the group, in the trip's currency. */
   paid: number;
-  /** Their share of everything someone has paid for. */
+  /** Their share of everything someone has paid for, their guests' shares included. */
   owes: number;
+  /** How much of `owes` is for their guests. */
+  guestPart: number;
   /** Payments they've made (+) and received (−) to settle up. */
   settled: number;
   /** Above zero: the group owes them. Below zero: they owe the group. */
@@ -455,15 +499,13 @@ export type SettleUp = {
   transfers: Transfer[];
   /** Priced plans on the itinerary that nobody has marked as paid yet. */
   unpaid: number;
-  /** Guests' shares of paid plans, carried by whoever paid (guests aren't on Getmethere). */
-  guestShare: number;
   /** Some amounts couldn't be converted into the trip's currency yet. */
   incomplete: boolean;
 };
 
 /**
  * Who owes whom. Only plans someone has paid count: the payer is owed by everyone on the plan for their
- * share, payments between people square that up, and the result is the smallest set of payments that
+ * share (a guest's share by the person they're with), payments between people square that up, and the result is the smallest set of payments that
  * settles everyone (largest debts first).
  */
 export function settleUp(summary: BudgetSummary, payments: TripPayment[], rates: Rates | null): SettleUp {
@@ -472,12 +514,11 @@ export function settleUp(summary: BudgetSummary, payments: TripPayment[], rates:
   const bal = new Map<string, Balance>();
   const of = (userId: string) => {
     let b = bal.get(userId);
-    if (!b) bal.set(userId, (b = { userId, paid: 0, owes: 0, settled: 0, net: 0 }));
+    if (!b) bal.set(userId, (b = { userId, paid: 0, owes: 0, guestPart: 0, settled: 0, net: 0 }));
     return b;
   };
   for (const s of summary.shares) if (s.userId) of(s.userId);
   let unpaid = 0;
-  let guestShare = 0;
   let incomplete = false;
   for (const p of summary.plans) {
     if (!p.cost.paidBy) {
@@ -490,10 +531,12 @@ export function settleUp(summary: BudgetSummary, payments: TripPayment[], rates:
     }
     of(p.cost.paidBy).paid += p.total;
     for (const id of p.userIds) of(id).owes += p.each;
-    // Guests' parts stay with the payer.
+    // Each guest's part is covered by the person they're with.
     if (p.guests) {
-      of(p.cost.paidBy).owes += p.each * p.guests;
-      guestShare += p.each * p.guests;
+      for (const [host, count] of summary.guestHosts) {
+        of(host).owes += p.each * count;
+        of(host).guestPart += p.each * count;
+      }
     }
   }
   for (const pay of payments) {
@@ -523,7 +566,7 @@ export function settleUp(summary: BudgetSummary, payments: TripPayment[], rates:
     if (d.left < 0.005) debtors.shift();
     if (c.left < 0.005) creditors.shift();
   }
-  return { balances, transfers, unpaid, guestShare, incomplete };
+  return { balances, transfers, unpaid, incomplete };
 }
 
 /** The currency to total a trip in: its setting, else the one most of its prices use, else US dollars. */
