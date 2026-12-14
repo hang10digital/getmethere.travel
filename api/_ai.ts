@@ -42,7 +42,7 @@ export const ITEM_RULES = `How to fill each item:
 - category travel (subtype flight, train, bus, car, ferry): "from" and "to" are cities or airports (use the airport's city name plus code for flights, e.g. "Los Angeles (LAX)"). day/time = departure, endDay/endTime = arrival. Don't invent flight numbers or airlines.
 - category stay (hotel, hostel, rental, camping): title is a real, well-reviewed place to stay or a clear description ("Machiya townhouse in Gion"). day = check-in, endDay = check-out. location = city.
 - category activity (hike, tour, food, beach, museum, nightlife, other): title names a real place when there is one ("Fushimi Inari at sunrise", "Lunch at Nishiki Market"). location = city or town. time when it matters.
-- category other: car-rental, reservation or note.
+- category other: car-rental, reservation or note. A car-rental: title = company or "Rental car", location = pick-up place (airport with its code), day/time = pick-up, endDay/endTime = drop-off.
 - notes: one short, useful tip (booking ahead, best time, what to bring). Empty if nothing useful.
 - Use "" for any field that doesn't apply. Dates are YYYY-MM-DD, times HH:MM (24h).`;
 
