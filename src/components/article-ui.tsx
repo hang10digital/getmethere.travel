@@ -128,20 +128,20 @@ const CALLOUT: Record<'tip' | 'warn' | 'note', { icon: LineIconName; light: stri
 };
 
 /** A tip, a warning or a note: an icon, a short bold title and a line or two. */
-export function Callout({ kind, title, text }: { kind: 'tip' | 'warn' | 'note'; title: string; text: string }) {
+export function Callout({ kind, title, text, label: own }: { kind: 'tip' | 'warn' | 'note'; title: string; text: string; label?: string }) {
   const theme = useTheme();
   const dark = useColorScheme() === 'dark';
   const c = CALLOUT[kind];
   const bg = kind === 'note' ? theme.backgroundElement : dark ? c.dark : c.light;
   const edge = kind === 'note' ? theme.backgroundSelected : c.edge;
-  const label = kind === 'tip' ? 'Tip' : kind === 'warn' ? 'Watch out' : 'Good to know';
+  const label = own ?? (kind === 'tip' ? 'Tip' : kind === 'warn' ? 'Watch out' : 'Good to know');
   return (
     <View style={[styles.callout, { backgroundColor: bg, borderLeftColor: edge }]}>
       <LineIcon name={c.icon} color={kind === 'note' ? theme.textSecondary : c.edge} size={20} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <ThemedText type="smallBold" style={{ fontSize: 15 }}>
           <ThemedText type="smallBold" style={{ fontSize: 15, color: kind === 'note' ? theme.textSecondary : c.edge }}>
-            {label} ·{' '}
+            {title ? `${label} · ` : label}
           </ThemedText>
           {title}
         </ThemedText>
@@ -478,4 +478,43 @@ const listStyles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   row: { flexDirection: 'row', gap: Spacing.three, padding: Spacing.three, alignItems: 'flex-start' },
   disc: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+});
+
+/** Questions and answers, each a quiet row: the question in bold, the answer under it. */
+export function Faq({ items }: { items: { q: string; a: string }[] }) {
+  const theme = useTheme();
+  return (
+    <View style={[listStyles.box, { borderColor: theme.backgroundSelected }]}>
+      {items.map((it, i) => (
+        <View key={it.q} style={[faqStyles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.backgroundSelected }]}>
+          <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+            {it.q}
+          </ThemedText>
+          <Rich text={it.a} small />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A big number with a line under it: "50,000 points ≈ $800". */
+export function StatBox({ big, small, note }: { big: string; small: string; note?: string }) {
+  const theme = useTheme();
+  return (
+    <View style={[faqStyles.stat, { backgroundColor: theme.backgroundElement }]}>
+      <ThemedText style={faqStyles.statBig}>{big}</ThemedText>
+      <ThemedText type="smallBold">{small}</ThemedText>
+      {note ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {note}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+const faqStyles = StyleSheet.create({
+  row: { padding: Spacing.three, gap: 4 },
+  stat: { borderRadius: 14, padding: Spacing.three, gap: 2 },
+  statBig: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: Accent },
 });
