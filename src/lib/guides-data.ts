@@ -75,10 +75,12 @@ San Diego's signature food is Baja-style Mexican: fish and shrimp tacos, carne a
 The city is also one of America's great craft beer towns, with well over a hundred breweries. [[North Park]] is the easiest place to walk between taprooms, and Miramar and Kearny Mesa have clusters of brewery tasting rooms in business parks. [[Little Italy]] has the densest run of sit-down restaurants, and Hillcrest and North Park are good for brunch and casual dinners.
 
 ## A sample day
-- **Morning**: breakfast in Little Italy, then the waterfront walk past the Maritime Museum to the USS Midway.
-- **Midday**: tacos, then the ferry to Coronado for a walk on the beach in front of the Hotel del Coronado.
-- **Afternoon**: back across the bay and up to La Jolla Cove for the sea lions and the cliff path.
-- **Evening**: sunset at Sunset Cliffs or La Jolla, then dinner and drinks in North Park or the Gaslamp.
+Here's one easy way to cover the city's big hitters in a day without much backtracking. Swap the order to suit the weather and your energy.
+- **Morning**: breakfast in [[Little Italy]], then the waterfront walk past the [[Maritime Museum of San Diego]] to the [[USS Midway Museum]].
+- **Midday**: tacos, then the ferry to [[Coronado]] for a walk on the beach in front of the Hotel del Coronado.
+- **Afternoon**: back across the bay and up to [[La Jolla Cove]] for the sea lions and the cliff path.
+- **Evening**: sunset at [[Sunset Cliffs]] or La Jolla, then dinner and drinks in [[North Park]] or the [[Gaslamp Quarter|Gaslamp]].
+It's a full day, and a car or rideshares make it easier. With less time, keep the morning and the cove and save Coronado for another visit.
 
 ## Local tips
 - The Pacific here is colder than people expect, even in summer. Bring a light jacket for evenings by the water.
@@ -132,10 +134,12 @@ Rooftop bars are the downtown speciality, from hotel pools to lounges over the b
 - Take kids to [[The New Children's Museum]], a few blocks from the Gaslamp.
 
 ## A sample day
-- **Morning**: coffee in East Village, then the roof terrace at the Central Library.
-- **Late morning**: walk the Embarcadero to the USS Midway and give it two or three hours.
-- **Afternoon**: lunch by the water, then the ferry to Coronado and back.
-- **Evening**: a rooftop drink at sunset, dinner on a Gaslamp side street, and a game at Petco Park if the Padres are home.
+Downtown rewards a slow day on foot: the bay, the ships and the old streets are all close together.
+- **Morning**: coffee in East Village, then the roof terrace at the [[San Diego Central Library]].
+- **Late morning**: walk the Embarcadero to the [[USS Midway Museum]] and give it two or three hours.
+- **Afternoon**: lunch by the water, then the ferry to [[Coronado]] and back.
+- **Evening**: a rooftop drink at sunset, dinner on a Gaslamp side street, and a game at [[Petco Park]] if the Padres are home.
+Everything here is within a short walk or a short ferry ride, so you can leave the car at the hotel.
 
 ## Local tips
 - The Gaslamp's best side is its buildings. A walking tour with the Gaslamp Museum is the quickest way to understand them.
@@ -177,10 +181,12 @@ There's good coffee on most corners and breweries too, including [[Ballast Point
 - Look into Our Lady of the Rosary church on State Street, the Italian community's parish since the 1920s, known for its painted interior.
 
 ## A sample day
+Little Italy is made for lingering. This day keeps the walking easy and the meals long.
 - **Morning**: coffee and a pastry, then the Saturday Mercato.
-- **Midday**: walk down to Waterfront Park and along the bay to the Maritime Museum.
+- **Midday**: walk down to [[Waterfront Park]] and along the bay to the [[Maritime Museum of San Diego]].
 - **Afternoon**: a long lunch on India Street, then a break back at the hotel.
-- **Evening**: drinks at a brewery, dinner on Kettner Boulevard and gelato on the way home.
+- **Evening**: drinks at a brewery such as [[Ballast Point Little Italy]], dinner on Kettner Boulevard and gelato on the way home.
+If you're not here on a Saturday, the Wednesday market is smaller but still worth a look.
 
 ## Local tips
 - Book dinner for Friday and Saturday nights, and go early on market Saturdays if you want to find parking.
@@ -224,10 +230,12 @@ The village has the area's best fine dining, much of it with ocean views; [[Geor
 - Drive up to [[Mount Soledad National Veterans Memorial]] for a 360-degree view over the coast and the city.
 
 ## A sample day
+La Jolla is best started early, before the crowds and the parking queues.
 - **Early morning**: breakfast in the village, then the coastal walk while it's quiet.
-- **Late morning**: kayak the sea caves or snorkel from La Jolla Shores.
-- **Afternoon**: Birch Aquarium or the Torrey Pines trails, then the Gliderport for the views.
-- **Evening**: sunset from Scripps Park, then dinner on Prospect Street.
+- **Late morning**: kayak the sea caves or snorkel from [[La Jolla Shores]].
+- **Afternoon**: [[Birch Aquarium]] or the [[Torrey Pines State Natural Reserve]] trails, then the [[Torrey Pines Gliderport]] for the views.
+- **Evening**: sunset from [[Ellen Browning Scripps Park]], then dinner on Prospect Street.
+Water days depend on the swell and the tide, so check conditions the day before and keep the trails as your backup.
 
 ## Local tips
 - The sea lions smell strongly at times, especially near the cove. It's part of the experience.
@@ -271,10 +279,12 @@ The restaurant scene is independent and varied: tacos, ramen, Vietnamese, wood-f
 - Wander the side streets to see the historic Craftsman bungalows.
 
 ## A sample day
-- **Morning**: coffee on 30th Street, then a walk across Morley Field into Balboa Park.
-- **Midday**: museums or the zoo in Balboa Park.
+North Park is a neighbourhood for wandering between coffee, beer and vintage shops, with Balboa Park right next door.
+- **Morning**: coffee on 30th Street, then a walk across Morley Field into [[Balboa Park]].
+- **Midday**: museums or the [[San Diego Zoo]] in Balboa Park.
 - **Afternoon**: back to North Park for a brewery and a browse through the vintage shops.
 - **Evening**: dinner on 30th Street and a show at the Observatory, or cocktails along University Avenue.
+Balboa Park museums often close one weekday, so check before you plan the midday.
 
 ## Local tips
 - Use rideshares on brewery days. Taprooms are close together but drinking and driving is not worth it.
@@ -315,10 +325,12 @@ PB's food is casual and fun: fish tacos, burritos, poke, brunch, smoothie bowls 
 - Watch the sunset from [[Kate Sessions Park]] on the hill above PB, with views over the bay, the city and the ocean.
 
 ## A sample day
-- **Morning**: a surf lesson or an early run on the boardwalk.
+Pacific Beach is at its best when you let the sun and the tide set the plan.
+- **Morning**: a surf lesson or an early run on the [[Pacific Beach boardwalk]].
 - **Midday**: fish tacos and a rest on the sand.
-- **Afternoon**: bikes along the boardwalk to Belmont Park, or paddleboarding on Mission Bay.
-- **Evening**: sunset from Kate Sessions Park or the pier, then dinner and drinks on Garnet Avenue.
+- **Afternoon**: bikes along the boardwalk to [[Belmont Park]], or paddleboarding on [[Mission Bay Park]].
+- **Evening**: sunset from [[Kate Sessions Park]] or [[Crystal Pier]], then dinner and drinks on Garnet Avenue.
+Bring a layer for the evening, as the beach cools quickly after sunset.
 
 ## Local tips
 - Alcohol isn't allowed on the beach or boardwalk.
