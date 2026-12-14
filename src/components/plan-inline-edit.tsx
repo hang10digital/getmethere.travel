@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -384,7 +384,17 @@ export function whoLabel(item: ItineraryItem, people: User[]): string {
 export function WhoRow({ item, people, save }: { item: ItineraryItem; people: User[]; save: InlineEdit['save'] }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  // Phones have no room beside the +, so the list drops below it there.
+  const narrow = useWindowDimensions().width < 560;
   const who = item.details.who ?? [];
+  // Big trips: the list scrolls after about 7 people, and a search box shows from 9.
+  const searchable = people.length > 8;
+  const listed = q.trim() ? people.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase())) : people;
+  const toggle = () => {
+    setQ('');
+    setOpen(!open);
+  };
   const picked = who.map((id) => people.find((p) => p.id === id)).filter((u): u is User => !!u);
   const set = (next: string[], what: string) =>
     // Everyone picked is the same as Everyone.
@@ -410,7 +420,8 @@ export function WhoRow({ item, people, save }: { item: ItineraryItem; people: Us
       </ThemedText>
       <View style={styles.whoValue}>
         {picked.length ? (
-          picked.map((p) => (
+          // A long pick shows the first few, then "+N".
+          [...picked.slice(0, picked.length > 5 ? 4 : 5)].map((p) => (
             <View key={p.id} style={styles.face}>
               <Avatar user={p} size={16} />
               <ThemedText type="small">{shortName(p)}</ThemedText>
@@ -419,9 +430,14 @@ export function WhoRow({ item, people, save }: { item: ItineraryItem; people: Us
         ) : (
           <ThemedText type="small">Everyone</ThemedText>
         )}
+        {picked.length > 5 ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            +{picked.length - 4}
+          </ThemedText>
+        ) : null}
         <View>
           <Pressable
-            onPress={() => setOpen(!open)}
+            onPress={toggle}
             accessibilityRole="button"
             accessibilityLabel="Change who's going"
             accessibilityState={{ expanded: open }}
@@ -433,13 +449,32 @@ export function WhoRow({ item, people, save }: { item: ItineraryItem; people: Us
           </Pressable>
           {open ? (
             <>
-              <Pressable style={styles.catcher} onPress={() => setOpen(false)} accessibilityLabel="Close" />
-              <View style={[styles.menu, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]} accessibilityRole="menu">
-                {option('all', 'Everyone', !picked.length, () => picked.length && set([], 'Everyone’s going'))}
-                {people.map((p) => {
-                  const on = who.includes(p.id);
-                  return option(p.id, shortName(p), on, () => set(on ? who.filter((x) => x !== p.id) : [...who, p.id], on ? `Took ${shortName(p)} off` : `Added ${shortName(p)}`), p);
-                })}
+              <Pressable style={styles.catcher} onPress={toggle} accessibilityLabel="Close" />
+              {/* To the right of the +, centred on it. */}
+              <View style={[styles.menu, narrow && styles.menuBelow, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]} accessibilityRole="menu">
+                {searchable ? (
+                  <TextInput
+                    autoFocus
+                    value={q}
+                    onChangeText={setQ}
+                    placeholder="Search people"
+                    placeholderTextColor={theme.textSecondary}
+                    accessibilityLabel="Search people on this trip"
+                    style={[styles.menuSearch, { color: theme.text, borderColor: theme.backgroundSelected }]}
+                  />
+                ) : null}
+                <ScrollView style={styles.menuList}>
+                  {q.trim() ? null : option('all', 'Everyone', !picked.length, () => picked.length && set([], 'Everyone’s going'))}
+                  {listed.map((p) => {
+                    const on = who.includes(p.id);
+                    return option(p.id, shortName(p), on, () => set(on ? who.filter((x) => x !== p.id) : [...who, p.id], on ? `Took ${shortName(p)} off` : `Added ${shortName(p)}`), p);
+                  })}
+                  {!listed.length ? (
+                    <ThemedText type="small" themeColor="textSecondary" style={{ padding: Spacing.three }}>
+                      No one by that name
+                    </ThemedText>
+                  ) : null}
+                </ScrollView>
               </View>
             </>
           ) : null}
@@ -471,6 +506,9 @@ const styles = StyleSheet.create({
   face: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   plus: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   catcher: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 },
-  menu: { position: 'absolute', top: 26, left: 0, minWidth: 190, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 2, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' },
+  menu: { position: 'absolute', top: 10, left: 30, transform: [{ translateY: '-50%' }], minWidth: 200, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 2, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' },
+  menuBelow: { top: 26, left: -120, transform: [] },
+  menuList: { maxHeight: 7 * 34 },
+  menuSearch: { borderWidth: 1, borderRadius: 8, marginHorizontal: Spacing.two, marginTop: Spacing.one, marginBottom: Spacing.one, paddingHorizontal: Spacing.two, paddingVertical: 6, fontSize: 14 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: 7 },
 });
