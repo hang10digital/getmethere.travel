@@ -1,8 +1,9 @@
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { citySlug } from '@/lib/discover';
+import { MONTH_ORDER } from '@/lib/explore';
 import { eventHeartKey, type Heartable } from '@/lib/hearts';
 import {
   costLabel,
@@ -13,7 +14,8 @@ import {
   nextOccurrence,
   rangeLabel,
   isOn,
-  bySoonest,
+  inMonth,
+  todayIso,
   MONTHS_SHORT,
   useCityEvents,
   type CityEvent,
@@ -25,6 +27,7 @@ import { CardStats } from './card-stats';
 import { useThingStats } from './heart-button';
 import { Photo, THING_PHOTO } from './place-card';
 import { AddToTripButton } from './save-to-trip';
+import { Shelf } from './shelf';
 import { ThemedText } from './themed-text';
 
 /** A city's events page, and one event's own page. */
@@ -114,56 +117,114 @@ const styles = StyleSheet.create({
   onNowText: { color: '#1F2937', fontSize: 11, lineHeight: 16, fontWeight: '700' },
 });
 
+/** Days an edition runs, first and last included. */
+const runDays = (o: Occurrence) => Math.round((Date.parse(o.end) - Date.parse(o.start)) / 86400000) + 1;
+
 /**
- * A guide's "When to go": the city's bigger events by month, so the reader can line a trip up with one
- * (or steer clear of the crowds). Links to each event and to the full list.
+ * One event a month for the coming twelve months, this month first: the best known that starts or runs
+ * that month, preferring one that starts then over a long season already under way, and never the same
+ * event twice (so whale season can be January's pick after December Nights takes December).
+ */
+export function eventPerMonth(events: CityEvent[], today = todayIso()) {
+  const [y, m0] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+  const used = new Set<string>();
+  const out: { month: number; year: number; event: CityEvent; occurrence?: Occurrence; more: number }[] = [];
+  for (let i = 0; i < 12; i++) {
+    const month = ((m0 - 1 + i) % 12) + 1;
+    const year = y + Math.floor((m0 - 1 + i) / 12);
+    const here = events.filter((e) => inMonth(e, month, today));
+    const score = (e: CityEvent) => {
+      const o = nextOccurrence(e, today);
+      const starts = !!o && Number(o.start.slice(5, 7)) === month;
+      return e.fame * 10 + (starts ? 3 : 0) + (e.photoUrl ? 1 : 0) - (o && runDays(o) > 45 ? 2 : 0);
+    };
+    const best = here.filter((e) => !used.has(e.id)).sort((a, b) => score(b) - score(a))[0];
+    if (!best || best.fame < 2) continue;
+    used.add(best.id);
+    out.push({ month, year, event: best, occurrence: nextOccurrence(best, today), more: here.length - 1 });
+  }
+  return out;
+}
+
+/**
+ * A guide's events: one big event a month as a sideways row of small photo cards, this month first.
+ * Each card opens the event; "+N more" opens that month on the city's events page.
  */
 export function GuideEvents({ cityKey, cityName }: { cityKey: string; cityName: string }) {
   const { events } = useCityEvents(cityKey);
-  const big = events.filter((e) => e.fame >= 2);
-  if (!big.length) return null;
-  // By the month each one starts, January first (it's a year-round view, not "what's next").
-  const byMonth = new Map<number, CityEvent[]>();
-  for (const e of bySoonest(big)) {
-    const o = nextOccurrence(e);
-    if (!o) continue;
-    const m = Number(o.start.slice(5, 7));
-    byMonth.set(m, [...(byMonth.get(m) ?? []), e]);
-  }
-  const months = [...byMonth.keys()].sort((a, b) => a - b);
+  const picks = eventPerMonth(events);
+  if (picks.length < 3) return null;
   return (
     <View style={guideStyles.guide}>
-      <ThemedText type="smallBold">Big events through the year</ThemedText>
-      {months.map((m) => (
-        <View key={m} style={guideStyles.guideRow}>
-          <ThemedText type="small" themeColor="textSecondary" style={guideStyles.guideMonth}>
-            {MONTHS_SHORT[m - 1]}
-          </ThemedText>
-          <ThemedText type="small" style={{ flex: 1 }}>
-            {byMonth.get(m)!.map((e, i) => (
-              <ThemedText key={e.id} type="small">
-                {i > 0 ? ', ' : ''}
-                <Link href={eventHref(e)}>
-                  <ThemedText type="small" style={{ color: Accent }}>
-                    {e.name}
-                  </ThemedText>
-                </Link>
-              </ThemedText>
-            ))}
-          </ThemedText>
-        </View>
-      ))}
-      <Link href={eventsHref(cityKey)}>
-        <ThemedText type="smallBold" style={{ color: Accent }}>
-          All {events.length} events in {cityName} →
-        </ThemedText>
+      <Shelf
+        title="One big event a month"
+        hint={`Starting with ${MONTH_ORDER[picks[0].month - 1]}`}
+        itemWidth={196}
+        more={{ href: eventsHref(cityKey), label: `All ${events.length} events` }}>
+        {picks.map(({ month, event: e, occurrence, more }) => (
+          <MonthEvent key={e.id} month={month} event={e} occurrence={occurrence} more={more} cityKey={cityKey} cityName={cityName} />
+        ))}
+      </Shelf>
+    </View>
+  );
+}
+
+function MonthEvent({
+  month,
+  event: e,
+  occurrence,
+  more,
+  cityKey,
+  cityName,
+}: {
+  month: number;
+  event: CityEvent;
+  occurrence?: Occurrence;
+  more: number;
+  cityKey: string;
+  cityName: string;
+}) {
+  const kind = eventKind(e.kind);
+  const dates = occurrence ? rangeLabel(occurrence) : e.when;
+  return (
+    <View style={guideStyles.month}>
+      <Link href={eventHref(e)} asChild>
+        <Pressable accessibilityLabel={`${MONTH_ORDER[month - 1]}: ${e.name}, ${dates}`} style={guideStyles.monthPhoto}>
+          <Photo id={e.id} url={e.photoUrl} icon={kind.icon} height={124} now />
+          <View style={guideStyles.monthTag} pointerEvents="none">
+            <ThemedText style={guideStyles.monthTagText}>{MONTHS_SHORT[month - 1]}</ThemedText>
+          </View>
+          <View style={guideStyles.monthOverlay} pointerEvents="none">
+            <ThemedText style={guideStyles.monthName} numberOfLines={2}>
+              {e.name}
+            </ThemedText>
+          </View>
+        </Pressable>
       </Link>
+      <View style={guideStyles.monthMeta}>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {dates}
+          {e.location && e.location !== cityName ? ` · ${e.location}` : ''}
+        </ThemedText>
+        {more > 0 ? (
+          <Link href={`${eventsHref(cityKey)}?month=${month}` as Href}>
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              +{more}
+            </ThemedText>
+          </Link>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const guideStyles = StyleSheet.create({
-  guide: { gap: Spacing.two, marginTop: Spacing.two },
-  guideRow: { flexDirection: 'row', gap: Spacing.three },
-  guideMonth: { width: 36, fontWeight: '700' },
+  guide: { marginTop: Spacing.two },
+  month: { width: 196, gap: 6 },
+  monthPhoto: { borderRadius: 12, overflow: 'hidden' },
+  monthTag: { position: 'absolute', top: 8, left: 8, backgroundColor: '#ffffff', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 },
+  monthTagText: { color: '#1F2937', fontSize: 12, lineHeight: 18, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase' },
+  monthOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.two + 2 },
+  monthName: { color: '#ffffff', fontSize: 15, lineHeight: 19, fontWeight: '700' },
+  monthMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
 });

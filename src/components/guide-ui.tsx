@@ -19,10 +19,11 @@ import { useFeatured, withFeatured } from './featured';
 import { daysHref, eatHref, staysHref, thingsHref } from './city-ui';
 import { HeartButton } from './heart-button';
 import { LineIcon, type LineIconName } from './line-icon';
+import { CityCommunity } from './city-community';
 import { GuideEvents } from './event-ui';
 import { useHighsLabel, WeatherChart, WeatherSpark } from './weather-chart';
 import { SaveToTripLink } from './trip-save';
-import { areaHref } from './area-ui';
+import { AreaPhoto, areaHref } from './area-ui';
 import { CardGrid, PlaceCard, PlacePhoto, placeHref } from './place-card';
 import { ThemedText } from './themed-text';
 import { Button, ErrorText, Field, Row, Segmented } from './ui';
@@ -32,7 +33,7 @@ export const guideHref = (cityKey: string, areaKey?: string) =>
   (areaKey ? `${areaHref({ cityKey, key: areaKey })}/guide` : `/places/${slug(cityKey)}/guide`) as Href;
 
 /** Where a [[mention]] goes: a neighbourhood page, or a place page with its card under the section. */
-type Target = { href: Href; place?: Place };
+type Target = { href: Href; place?: Place; area?: CityArea };
 
 /**
  * Resolves the names a guide mentions against the city's own pages. Neighbourhoods we describe win
@@ -53,7 +54,7 @@ export function useGuideTargets(city: City | undefined, areas: CityArea[], ownAr
       name,
     );
     const place = places.get(slug(name));
-    if (area && area.key !== ownArea && (area.curated || !place)) return { href: areaHref(area) };
+    if (area && area.key !== ownArea && (area.curated || !place)) return { href: areaHref(area), area };
     if (place) return { href: placeHref(place) as Href, place };
     return undefined;
   };
@@ -105,21 +106,54 @@ const dayIcon = (label: string): LineIconName => {
   return DAY_ICON.find(([re]) => re.test(label))?.[1] ?? 'clock';
 };
 
+/** "breakfast in Little Italy" → "Breakfast in Little Italy": each stop reads as its own sentence. */
+const capitalise = (t: string) => t.replace(/^(\s*)([a-z])/, (_, sp: string, c: string) => sp + c.toUpperCase());
+
+/**
+ * The photo for one stop of a sample day: the first place or neighbourhood it names that we have a page
+ * for (linked), else a free photo of the first thing it names (Sunset Cliffs) without a link.
+ */
+function StopThumb({ names, target, cityName }: { names: string[]; target: (name: string) => Target | undefined; cityName: string }) {
+  const known = names.map((n) => ({ n, t: target(n) })).find((x) => x.t?.place || x.t?.area);
+  const name = known?.n ?? names[0];
+  const to = known?.t;
+  const photo = to?.place ? (
+    <PlacePhoto place={to.place} id={to.place.key} height={72} />
+  ) : to?.area ? (
+    <AreaPhoto area={to.area} cityName={cityName} height={72} />
+  ) : (
+    <PlacePhoto place={{ title: name, location: cityName, category: 'activity', subtype: 'tour' }} height={72} />
+  );
+  if (!to) return <View style={styles.dayThumb}>{photo}</View>;
+  return (
+    <Link href={to.href} asChild>
+      <Pressable accessibilityRole="link" accessibilityLabel={to.place?.title ?? to.area?.name ?? name} style={styles.dayThumb}>
+        {photo}
+      </Pressable>
+    </Link>
+  );
+}
+
 /**
  * A guide's "A sample day" as a vertical timeline, the same look as a city page's typical day: a time
- * icon on a thin line, the stop's text with its places linked, and a small photo of the first place named.
+ * icon on a thin line, the stop's text with its places linked, and a small photo of a place it names
+ * (each stop a different one, so the day doesn't repeat a photo).
  * Lines are "- **Morning**: text"; paragraphs around them stay as the section's intro and closing.
  */
-function DayTimeline({ blocks, target }: { blocks: GuideSection['blocks']; target: (name: string) => Target | undefined }) {
+function DayTimeline({ blocks, target, cityName }: { blocks: GuideSection['blocks']; target: (name: string) => Target | undefined; cityName: string }) {
   const theme = useTheme();
   const stops = blocks.filter((b) => b.kind === 'li');
+  const used = new Set<string>();
   return (
     <View style={{ marginVertical: Spacing.two }}>
       {stops.map((b, i) => {
         const label = b.spans[0]?.bold ? b.spans[0].text.replace(/:\s*$/, '') : '';
-        const rest = label ? b.spans.slice(1) : b.spans;
-        if (rest[0]) rest[0] = { ...rest[0], text: rest[0].text.replace(/^:\s*/, '') };
-        const place = b.spans.map((sp) => (sp.mention ? target(sp.mention)?.place : undefined)).find(Boolean);
+        const rest = label ? b.spans.slice(1) : [...b.spans];
+        if (rest[0]) rest[0] = { ...rest[0], text: capitalise(rest[0].text.replace(/^:\s*/, '')) };
+        const names = b.spans.map((sp) => sp.mention).filter((m): m is string => !!m && !used.has(slug(m)));
+        // Prefer a name with a page of ours; remember it so a later stop shows something else.
+        const pick = names.find((n) => target(n)?.place || target(n)?.area) ?? names[0];
+        if (pick) used.add(slug(pick));
         const last = i === stops.length - 1;
         return (
           <View key={i} style={styles.dayRow}>
@@ -139,13 +173,7 @@ function DayTimeline({ blocks, target }: { blocks: GuideSection['blocks']; targe
                 <Spans spans={rest} target={target} />
               </ThemedText>
             </View>
-            {place ? (
-              <Link href={placeHref(place)} asChild>
-                <Pressable accessibilityRole="link" accessibilityLabel={place.title} style={styles.dayThumb}>
-                  <PlacePhoto place={place} id={place.key} height={72} />
-                </Pressable>
-              </Link>
-            ) : null}
+            {pick ? <StopThumb names={[pick]} target={target} cityName={cityName} /> : null}
           </View>
         );
       })}
@@ -187,6 +215,10 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
   const eats = cityGuide ? city.places.filter((p) => !p.operator && isEating(kindOf(p))) : [];
   const sees = cityGuide ? city.places.filter((p) => !p.operator && !p.dayTrip && !isEating(kindOf(p))) : [];
   const stays = cityGuide ? cityStays(city) : [];
+
+  // The month-by-month events row goes under an "Events" section, or under "When to go" in guides without one.
+  const eventsSection = sections.find((s) => /events|festivals/i.test(s.heading)) ?? sections.find((s) => /when to go/i.test(s.heading));
+  const stayId = sections.find((s) => sectionKind(s.heading) === 'stay')?.id;
 
   const article = sections.map((s) => {
     const kind = sectionKind(s.heading);
@@ -241,7 +273,7 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
         {s.blocks.map((b, i) =>
           kind === 'day' && b.kind === 'li' ? (
             // The timeline is drawn once, where the first stop is; the other stops are part of it.
-            s.blocks.findIndex((x) => x.kind === 'li') === i ? <DayTimeline key={i} blocks={s.blocks} target={target} /> : null
+            s.blocks.findIndex((x) => x.kind === 'li') === i ? <DayTimeline key={i} blocks={s.blocks} target={target} cityName={city.name} /> : null
           ) : b.kind === 'li' ? (
             <View key={i} style={styles.li}>
               <ThemedText style={styles.body}>•</ThemedText>
@@ -260,7 +292,8 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
             <WeatherChart climate={climate} cityName={city.name} trips={city.monthCounts} />
           </View>
         ) : null}
-        {cityGuide && /when to go/i.test(s.heading) ? <GuideEvents cityKey={city.key} cityName={city.name} /> : null}
+        {cityGuide && s === eventsSection ? <GuideEvents cityKey={city.key} cityName={city.name} /> : null}
+        {cityGuide && s === sections.find((x) => x.heading) ? <CityCommunity city={city} /> : null}
         {cards.length ? (
           <View style={styles.cards}>
             {caption ? (
@@ -289,7 +322,7 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
   // The date and reading time sit in the quiet line under the cover (guideMeta), so the intro is just the lead.
   const intro = <ThemedText style={styles.dek}>{guide.dek}</ThemedText>;
   // In the side column one fact a line; over the article on smaller screens, two a line so it stays short.
-  const glanceBox = facts.length || climate ? <Glance facts={facts} target={target} climate={climate} twoUp={!wide} /> : null;
+  const glanceBox = facts.length || climate ? <Glance facts={facts} target={target} climate={climate} twoUp={!wide} stayId={stayId} /> : null;
 
   const footnote = (
     <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.three }}>
@@ -372,7 +405,19 @@ const jumpTo = (id: string) => {
 };
 
 /** At a glance: one short line per fact, each with its icon, and the year's weather as tiny bars. */
-function Glance({ facts, target, climate, twoUp }: { facts: Fact[]; target: (name: string) => Target | undefined; climate?: CityClimate; twoUp?: boolean }) {
+function Glance({
+  facts,
+  target,
+  climate,
+  twoUp,
+  stayId,
+}: {
+  facts: Fact[];
+  target: (name: string) => Target | undefined;
+  climate?: CityClimate;
+  twoUp?: boolean;
+  stayId?: string;
+}) {
   const theme = useTheme();
   return (
     <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
@@ -390,6 +435,14 @@ function Glance({ facts, target, climate, twoUp }: { facts: Fact[]; target: (nam
               <ThemedText style={styles.factValue}>
                 <Spans spans={f.spans} target={target} small />
               </ThemedText>
+              {/* "Stay in" stays general; the guide's Where to stay section has the neighbourhoods. */}
+              {stayId && factIcon(f.label) === 'bed' ? (
+                <Pressable onPress={() => jumpTo(stayId)} accessibilityRole="link">
+                  <ThemedText type="small" style={{ color: Accent }}>
+                    Neighbourhoods ↓
+                  </ThemedText>
+                </Pressable>
+              ) : null}
             </View>
           </View>
         ))}
