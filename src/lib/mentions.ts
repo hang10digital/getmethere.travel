@@ -1,14 +1,18 @@
 /**
- * @mentions in trip chat. A message stores a mention as `<@user-id>` so it survives name changes;
- * the composer shows `@Name` while typing and swaps it for the id when the message is sent.
+ * @mentions in trip chat. A message stores a person as `<@user-id>` and a plan on the trip (itinerary
+ * item or idea) as `<#item-id>`, so both survive renames; the composer shows `@Name` / `@Plan title`
+ * while typing and swaps it for the id when the message is sent.
  */
-const MENTION = /<@([0-9a-zA-Z-]+)>/g;
+const MENTION = /<([@#])([0-9a-zA-Z_-]+)>/g;
 
-export type MentionPart = { text: string } | { userId: string };
+export type MentionPart = { text: string } | { userId: string } | { itemId: string };
+
+/** Something picked from the @ list: a person or a plan. */
+export type Picked = { kind: 'person' | 'plan'; id: string; name: string };
 
 /** The people a message mentions. */
 export function mentionsOf(body: string): string[] {
-  return [...body.matchAll(MENTION)].map((m) => m[1]);
+  return [...body.matchAll(MENTION)].filter((m) => m[1] === '@').map((m) => m[2]);
 }
 
 export function mentions(body: string, userId: string | null | undefined): boolean {
@@ -21,17 +25,18 @@ export function splitMentions(body: string): MentionPart[] {
   let last = 0;
   for (const m of body.matchAll(MENTION)) {
     if (m.index! > last) parts.push({ text: body.slice(last, m.index) });
-    parts.push({ userId: m[1] });
+    parts.push(m[1] === '@' ? { userId: m[2] } : { itemId: m[2] });
     last = m.index! + m[0].length;
   }
   if (last < body.length) parts.push({ text: body.slice(last) });
   return parts;
 }
 
-/** Turns the `@Name` mentions picked in the composer into `<@id>`, longest names first. */
-export function encodeMentions(text: string, picked: { id: string; name: string }[]): string {
+/** Turns the `@Name` / `@Plan title` mentions picked in the composer into `<@id>` / `<#id>`, longest names first. */
+export function encodeMentions(text: string, picked: Picked[]): string {
   let out = text;
-  for (const p of [...picked].sort((a, b) => b.name.length - a.name.length)) out = out.split(`@${p.name}`).join(`<@${p.id}>`);
+  for (const p of [...picked].sort((a, b) => b.name.length - a.name.length))
+    out = out.split(`@${p.name}`).join(p.kind === 'plan' ? `<#${p.id}>` : `<@${p.id}>`);
   return out;
 }
 
