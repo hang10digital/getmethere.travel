@@ -4,128 +4,106 @@ import { StyleSheet, View } from 'react-native';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { daysBetween, formatDay } from '@/lib/dates';
-import { formatDistance, tripCountries, tripRoute, useTripDistance } from '@/lib/trip-stats';
+import { tripRoute } from '@/lib/trip-stats';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
+import { isTripOngoing, localToday } from './today-view';
 import { ThemedText } from './themed-text';
 
-type Stat = { value: string; label: string };
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * The trip at a glance: a countdown, a grid of figures, and the route as a timeline with nights.
- * Type-led on purpose: no icon tiles or flags, so the figures read at a glance. On wide screens it sits in a side column; on phones it runs above the plans.
+ * The few facts worth knowing before anything else, in one quiet line under the cover:
+ * when it starts (or which day of it you're on), how long it is, and for planners what's priced so far.
+ * Counts nobody plans by (miles, flights, things to do) are left out on purpose.
  */
-export function TripOverview({
-  trip,
-  items,
-  countdown,
-  budget,
-  emptyText,
-  compact,
-  children,
-}: {
-  trip: Trip;
-  items: ItineraryItem[];
-  countdown: number | null;
-  /** Planners only: the priced total, already formatted. */
-  budget?: string | null;
-  emptyText: string;
-  /** Phones: figures in one strip, route on one line. */
-  compact?: boolean;
-  /** People and actions, shown at the foot of the panel. */
-  children?: ReactNode;
-}) {
+export function TripFacts({ trip, items, budget }: { trip: Trip; items: ItineraryItem[]; budget?: string | null }) {
   const theme = useTheme();
-  const route = tripRoute(items);
-  const destinations = route.filter((s) => !s.home);
-  const countries = tripCountries(destinations.map((s) => s.name));
-  const distance = useTripDistance(items);
-  const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate).length : 0;
-  const activities = items.filter((i) => i.category === 'activity').length;
-  const nights = destinations.reduce((n, s) => n + s.nights, 0);
+  const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
+  const nights = tripRoute(items)
+    .filter((s) => !s.home)
+    .reduce((n, s) => n + s.nights, 0);
+  const today = localToday();
+  const left = trip.startDate ? Math.round((Date.parse(`${trip.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;
 
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const stats: Stat[] = [];
-  if (days) stats.push({ value: String(days), label: days === 1 ? 'day' : 'days' });
-  if (nights) stats.push({ value: String(nights), label: nights === 1 ? 'night' : 'nights' });
-  if (countries.length)
-    stats.push({ value: String(countries.length), label: countries.length === 1 ? 'country' : 'countries' });
-  if (destinations.length) stats.push({ value: String(destinations.length), label: destinations.length === 1 ? 'place' : 'places' });
-  if (activities) stats.push({ value: String(activities), label: activities === 1 ? 'thing to do' : 'things to do' });
-  if (distance && distance >= 20) {
-    const d = formatDistance(distance);
-    stats.push({ value: d.value, label: d.unit });
-  }
-  if (budget) stats.push({ value: budget, label: 'priced so far' });
-  // Keep the grid balanced: when the count is odd, add the next figure this trip has (flights, stays, then people).
-  const flights = items.filter((i) => i.category === 'travel' && i.subtype === 'flight').length;
-  const stays = items.filter((i) => i.category === 'stay').length;
-  const people = (trip.members ?? []).length;
-  const extras: Stat[] = [];
-  if (flights) extras.push({ value: String(flights), label: flights === 1 ? 'flight' : 'flights' });
-  if (stays) extras.push({ value: String(stays), label: stays === 1 ? 'stay' : 'stays' });
-  if (people > 1) extras.push({ value: String(people), label: 'travellers' });
-  const cols = compact ? 3 : 2;
-  for (const e of extras) {
-    if (stats.length % cols === 0) break;
-    stats.push(e);
-  }
-  // Still uneven (a very small trip): pad with an empty cell so the last row keeps its columns.
-  const pad = (cols - (stats.length % cols)) % cols;
+  let when: string | null = null;
+  if (isTripOngoing(trip) && days.length) when = `Day ${days.indexOf(today) + 1} of ${days.length}`;
+  else if (left !== null && left > 1) when = `Starts in ${left} days`;
+  else if (left === 1) when = 'Starts tomorrow';
+  else if (left === 0) when = 'Starts today';
 
-  const when =
-    countdown === null ? null : countdown > 1 ? `Starts in ${countdown} days` : countdown === 1 ? 'Starts tomorrow' : countdown === 0 ? 'Starts today' : null;
+  const parts: { value: string; label: string }[] = [];
+  if (days.length) parts.push({ value: String(days.length), label: days.length === 1 ? 'day' : 'days' });
+  if (nights) parts.push({ value: String(nights), label: nights === 1 ? 'night' : 'nights' });
+  if (budget) parts.push({ value: budget, label: 'priced so far' });
 
+  if (!when && !parts.length) return null;
   return (
-    <View style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }, compact && styles.panelCompact]}>
+    <View style={styles.facts} accessibilityRole="summary">
       {when ? (
-        <View style={styles.countdown}>
+        <View style={styles.when}>
           <View style={[styles.dot, { backgroundColor: Accent }]} />
           <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
             {when}
           </ThemedText>
-          {trip.startDate ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              · {formatDay(trip.startDate)}
-            </ThemedText>
-          ) : null}
         </View>
       ) : null}
+      {parts.map((p, i) => (
+        <View key={p.label} style={styles.when}>
+          {when || i > 0 ? (
+            <ThemedText type="small" style={{ color: theme.backgroundSelected }}>
+              |
+            </ThemedText>
+          ) : null}
+          <ThemedText type="small" themeColor="textSecondary">
+            <ThemedText type="smallBold">{p.value}</ThemedText> {p.label}
+          </ThemedText>
+        </View>
+      ))}
+    </View>
+  );
+}
 
+/**
+ * The side of the trip page: the route as a timeline with nights, then who's going (passed in).
+ * On wide screens it sits in a sticky side column; on phones it runs above the plans, with the route on one line.
+ */
+export function TripOverview({
+  items,
+  emptyText,
+  compact,
+  peopleHeading = "Who's going",
+  children,
+}: {
+  items: ItineraryItem[];
+  /** "Who's going" for people on the trip; "Planned by" for everyone else. */
+  peopleHeading?: string;
+  emptyText: string;
+  /** Phones: the route on one line. */
+  compact?: boolean;
+  /** Who's going, shown under the route. */
+  children?: ReactNode;
+}) {
+  const theme = useTheme();
+  const route = tripRoute(items);
+  const hasRoute = route.length > 1;
+
+  return (
+    <View style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
       {!items.length ? (
         <ThemedText type="small" themeColor="textSecondary">
           {emptyText}
         </ThemedText>
-      ) : (
-        <View style={[styles.stats, compact && styles.statsCompact]}>
-          {stats.map((s) => (
-            <View key={s.label} style={[styles.stat, compact ? styles.statCompact : styles.statWide]}>
-              <ThemedText style={styles.value} numberOfLines={1}>
-                {s.value}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary" style={styles.label} numberOfLines={1}>
-                {s.label}
-              </ThemedText>
-            </View>
-          ))}
-          {Array.from({ length: stats.length ? pad : 0 }, (_, i) => (
-            <View key={`pad${i}`} style={[styles.stat, compact ? styles.statCompact : styles.statWide]} />
-          ))}
-        </View>
-      )}
+      ) : null}
 
-      {route.length > 1 ? (
+      {hasRoute ? (
         compact ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ lineHeight: 20 }}>
-            {route
-              .map((s) => `${s.name}${s.nights ? ` (${plural(s.nights, 'night', 'nights')})` : ''}`)
-              .join('  →  ')}
+            {route.map((s) => `${s.name}${s.nights ? ` (${plural(s.nights, 'night', 'nights')})` : ''}`).join('  →  ')}
           </ThemedText>
         ) : (
-          <View style={[styles.route, { borderColor: theme.backgroundSelected }]}>
-            <ThemedText type="small" themeColor="textSecondary" style={styles.heading}>
-              Route
-            </ThemedText>
+          <View style={styles.route}>
+            <Heading>Route</Heading>
             {route.map((s, i) => (
               <View key={`${s.name}-${i}`} style={styles.stop}>
                 <View style={styles.rail}>
@@ -135,10 +113,7 @@ export function TripOverview({
                 <View style={{ flex: 1, paddingBottom: i < route.length - 1 ? Spacing.two + 2 : 0 }}>
                   <ThemedText type="smallBold">{s.name}</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
-                    {[
-                      s.day ? formatDay(s.day) : '',
-                      s.home ? (i === 0 ? 'Start' : 'Home') : s.nights ? plural(s.nights, 'night', 'nights') : 'Day trip',
-                    ]
+                    {[s.day ? formatDay(s.day) : '', s.home ? (i === 0 ? 'Start' : 'Home') : s.nights ? plural(s.nights, 'night', 'nights') : 'Day trip']
                       .filter(Boolean)
                       .join(' · ')}
                   </ThemedText>
@@ -149,28 +124,35 @@ export function TripOverview({
         )
       ) : null}
 
-      {children ? <View style={[styles.foot, { borderColor: theme.backgroundSelected }]}>{children}</View> : null}
+      {children ? (
+        <View style={[styles.section, (hasRoute || !items.length) && { borderTopWidth: 1, paddingTop: Spacing.three, borderColor: theme.backgroundSelected }]}>
+          {compact ? null : <Heading>{peopleHeading}</Heading>}
+          {children}
+        </View>
+      ) : null}
     </View>
   );
 }
 
+/** The small grey caps heading used in the side column. */
+export function Heading({ children }: { children: ReactNode }) {
+  return (
+    <ThemedText type="small" themeColor="textSecondary" style={styles.heading}>
+      {children}
+    </ThemedText>
+  );
+}
+
 const styles = StyleSheet.create({
-  panel: { borderWidth: 1, borderRadius: 18, padding: Spacing.three, gap: Spacing.three },
-  panelCompact: { padding: Spacing.three },
-  countdown: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.two, rowGap: Spacing.one },
+  when: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.three, columnGap: Spacing.two },
-  statsCompact: { rowGap: Spacing.two },
-  stat: { gap: 0 },
-  statWide: { width: '48%' },
-  statCompact: { width: '31%' },
-  value: { fontSize: 20, lineHeight: 26, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
-  label: { fontSize: 12, lineHeight: 16 },
-  route: { borderTopWidth: 1, paddingTop: Spacing.three, gap: Spacing.two },
+  panel: { borderWidth: 1, borderRadius: 18, padding: Spacing.three, gap: Spacing.three },
+  route: { gap: Spacing.two },
+  section: { gap: Spacing.two },
   heading: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8 },
   stop: { flexDirection: 'row', gap: Spacing.two + 2 },
   rail: { width: 12, alignItems: 'center', paddingTop: 5 },
   node: { width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   line: { width: 2, flex: 1, marginTop: 2 },
-  foot: { borderTopWidth: 1, paddingTop: Spacing.three, gap: Spacing.three },
 });

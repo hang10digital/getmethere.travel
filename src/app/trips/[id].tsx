@@ -17,14 +17,15 @@ import { isTripOngoing, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
-import { TripOverview } from '@/components/trip-overview';
+import { TripFacts, TripOverview } from '@/components/trip-overview';
+import { TripTools } from '@/components/trip-tools';
 import { TripMap } from '@/components/trip-map';
 import { TripFiles } from '@/components/trip-files';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { LIMITS } from '@/lib/limits';
-import { daysBetween, daysUntil, formatDay, formatRange } from '@/lib/dates';
+import { daysBetween, formatDay, formatRange } from '@/lib/dates';
 import { scheduleOn } from '@/lib/suggest-day';
 import { flightDealItems } from '@/lib/deals';
 import { DayPicker } from '@/components/day-picker';
@@ -216,7 +217,6 @@ export default function TripScreen() {
   const dayLabel = hasDays && tab === 'itinerary' ? (isTripOngoing(trip) ? 'Today' : 'Day by day') : undefined;
   const isOwner = user?.id === trip.ownerId;
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
-  const countdown = trip.startDate ? daysUntil(trip.startDate) : null;
   // Group trips: "Just my plans" hides what only other people in the group are doing.
   const isGroup = trip.memberIds.length > 0;
   const hasSplitPlans = items.some((i) => i.details.who?.length);
@@ -472,17 +472,28 @@ export default function TripScreen() {
       ) : null}
     </>
   );
-  const overview = (compact: boolean) => (
-    <TripOverview
+  const print = <PrintTrip trip={trip} items={items} people={people} planner={isPlanner} costs={money.costs} total={budgetLabel} attachments={attachments} />;
+  const tools = (compact: boolean) => (
+    <TripTools
       trip={trip}
       items={items}
-      countdown={countdown}
-      budget={budgetLabel}
+      planner={isPlanner && onTrip}
+      isOwner={isOwner}
       compact={compact}
-      emptyText={editable ? 'Tap + to add flights, stays and things to do.' : 'Nothing planned yet.'}>
-      {peopleRow}
-      <PrintTrip trip={trip} items={items} people={people} planner={isPlanner} costs={money.costs} total={budgetLabel} attachments={attachments} />
-    </TripOverview>
+      print={print}
+      onManageSharing={onTrip ? () => setSharing(true) : undefined}
+      onDuplicate={onTrip ? onCopy : undefined}
+    />
+  );
+  // Route and who's going lead the side column; the small utilities sit in their own card under it.
+  const overview = (compact: boolean) => (
+    <View style={{ gap: Spacing.three }}>
+      <TripOverview items={items} compact={compact} peopleHeading={onTrip ? "Who's going" : 'Planned by'} emptyText={editable ? 'Tap + Add for flights, stays and things to do.' : 'Nothing planned yet.'}>
+        {peopleRow}
+        {compact ? tools(true) : null}
+      </TripOverview>
+      {compact ? null : tools(false)}
+    </View>
   );
 
   const openAdd = (day: string | null, time?: string, idea = false) => {
@@ -583,6 +594,7 @@ export default function TripScreen() {
           <ThemedText style={styles.heroTitle}>{trip.title}</ThemedText>
         </View>
       </TripCover>
+      <TripFacts trip={trip} items={items} budget={budgetLabel} />
 
       <View style={wide ? styles.columns : { gap: Spacing.four }}>
         {wide ? null : overview(true)}

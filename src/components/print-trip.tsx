@@ -101,6 +101,8 @@ export function PrintTrip({
       const files: Record<string, PrintFile[]> = {};
       await Promise.all(
         myFiles.map(async (a) => {
+          // Files kept on the trip itself (not on a plan) have no plan to print under.
+          if (!a.itemId) return;
           const image = PRINTABLE.includes(a.mimeType);
           const url = image && options.ticketImages ? ((await withTimeout(attachmentUrl(a), 8000)) ?? undefined) : undefined;
           (files[a.itemId] ??= []).push({ name: a.name, image, url });
