@@ -89,3 +89,21 @@ export function tripPlaces(items: ItineraryItem[]): string[] {
 /** Is a plan a rental car? Older trips sometimes saved it as a "Drive" called "Pick up the rental". */
 export const isCarRental = (i: Pick<ItineraryItem, 'category' | 'subtype' | 'title'>) =>
   (i.category === 'other' && i.subtype === 'car-rental') || (i.category === 'travel' && i.subtype === 'car' && /rent|hire|pick ?up/i.test(i.title));
+
+/**
+ * The town a trip is in on a day, so place search looks there first: the stay that night, else the trip's
+ * destination, else where that day's plans are, else the first place the trip visits.
+ */
+export function tripTownOn(items: ItineraryItem[], day: string | null, destination?: string): string | undefined {
+  const at = (s?: string) => s?.trim() || undefined;
+  if (day) {
+    const stay = items.find((i) => i.category === 'stay' && i.day && i.day <= day && (i.details.endDay ?? i.day) > day && at(i.details.location));
+    if (stay) return at(stay.details.location);
+  }
+  if (at(destination)) return at(destination);
+  if (day) {
+    const there = items.find((i) => i.day === day && i.category !== 'travel' && at(i.details.location));
+    if (there) return at(there.details.location);
+  }
+  return tripPlaces(items)[0];
+}

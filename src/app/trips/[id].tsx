@@ -58,7 +58,7 @@ import {
 } from '@/lib/api';
 import { type SpanMarker, spanMarkers } from '@/lib/essentials';
 import { itemInput, moveToDay, moveWithinDay, nextFreeTime, toIdea, type ItemPatch } from '@/lib/reorder';
-import { itemTime, tripDates } from '@/lib/item-types';
+import { itemTime, tripDates, tripTownOn } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
 import { budgetPeople, formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
@@ -1433,6 +1433,7 @@ export default function TripScreen() {
               defaultTime={addDefaults.time}
               defaultCurrency={newPriceCurrency}
               group={people}
+              nearFor={(d) => tripTownOn(items, d, trip.destination)}
               tripId={isPlanner ? trip.id : undefined}
               placement={{ days, idea: addDefaults.idea || contributor }}
               contributor={contributor}
@@ -1470,6 +1471,7 @@ export default function TripScreen() {
                 cost={costFor(editingItem.id)}
                 defaultCurrency={newPriceCurrency}
                 group={people}
+                nearFor={(d) => tripTownOn(items.filter((i) => i.id !== editingItem.id), d, trip.destination)}
                 attachments={filesFor(editingItem.id)}
                 contributor={contributor}
                 onCancel={() => setEditingId(null)}
