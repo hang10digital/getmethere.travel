@@ -7,7 +7,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { setItemCost } from '@/lib/budget';
 import { addItem, createTrip, deleteItem, deleteTrip, loadItemsFor, loadMyTrips, PlanLimitError, updateItem } from '@/lib/api';
-import { daysBetween, daysUntil, formatDay } from '@/lib/dates';
+import { daysBetween, daysUntil, formatDay, monthLabel } from '@/lib/dates';
 import { slug } from '@/lib/discover';
 import { canEditTrip, canSuggestTrip, getState, selectCurrentUser, selectMyTrips, useStore, type NewItem, type State } from '@/lib/store';
 import { scheduleOn } from '@/lib/suggest-day';
@@ -149,7 +149,7 @@ function whenLine(t: Trip): string {
   const where = t.destination?.trim();
   let when: string;
   if (isPast(t)) when = new Date(`${t.startDate}T00:00:00Z`).toLocaleDateString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-  else if (!t.startDate) when = 'No dates yet';
+  else if (!t.startDate) when = t.roughMonth ? `Around ${monthLabel(t.roughMonth)}` : 'No dates yet';
   else {
     const n = daysUntil(t.startDate);
     when = n === null || n === 0 ? 'On now' : n === 1 ? 'Tomorrow' : `In ${n} days`;

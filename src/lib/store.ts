@@ -90,7 +90,9 @@ const STORAGE_KEY = 'getmethere-demo-v6';
 /** Sets a trip's start and end date from its items (the database does this with a trigger). */
 function withDates(trip: Trip, items: ItineraryItem[]): Trip {
   const { start, end } = tripDates(items.filter((i) => i.tripId === trip.id));
-  return { ...trip, startDate: start, endDate: end };
+  // Dates picked on the trip itself count too (trip-stages.sql does the same in the database).
+  const days = [start, end, trip.plannedStart, trip.plannedEnd].filter((d): d is string => !!d).sort();
+  return { ...trip, startDate: days[0] ?? null, endDate: days[days.length - 1] ?? null };
 }
 
 /** Demo mode: the sample lounge ratings, spread over the demo travellers. */
@@ -389,7 +391,18 @@ function requireUser(): User {
   return user;
 }
 
-export type NewTrip = { title: string; visibility: Visibility; coverEmoji?: string; coverUrl?: string; destination?: string };
+export type NewTrip = {
+  title: string;
+  visibility: Visibility;
+  coverEmoji?: string;
+  coverUrl?: string;
+  destination?: string;
+  stage?: Trip['stage'];
+  plannedStart?: string;
+  plannedEnd?: string;
+  roughMonth?: string;
+};
+export type TripPatch = Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl' | 'isTemplate' | 'archived' | 'stage' | 'plannedStart' | 'plannedEnd' | 'roughMonth'>>;
 
 export function createTrip(input: NewTrip): Trip {
   const user = requireUser();
@@ -404,8 +417,12 @@ export function createTrip(input: NewTrip): Trip {
     visibility: input.visibility,
     memberIds: [],
     members: [],
-    startDate: null,
-    endDate: null,
+    stage: input.stage,
+    plannedStart: input.plannedStart,
+    plannedEnd: input.plannedStart ? (input.plannedEnd ?? input.plannedStart) : undefined,
+    roughMonth: input.plannedStart ? undefined : input.roughMonth,
+    startDate: input.plannedStart ?? null,
+    endDate: input.plannedStart ? (input.plannedEnd ?? input.plannedStart) : null,
     likes: 0,
     copies: 0,
     createdAt: new Date().toISOString(),
@@ -414,8 +431,8 @@ export function createTrip(input: NewTrip): Trip {
   return trip;
 }
 
-export function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl' | 'isTemplate' | 'archived'>>) {
-  setState({ ...state, trips: state.trips.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+export function updateTrip(id: string, patch: TripPatch) {
+  setState({ ...state, trips: state.trips.map((t) => (t.id === id ? withDates({ ...t, ...patch }, state.items) : t)) });
 }
 
 export function deleteTrip(id: string) {

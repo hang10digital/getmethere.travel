@@ -85,6 +85,11 @@ type TripRow = {
   is_template?: boolean;
   /** trip-archive.sql; undefined until that has been run. */
   archived_at?: string | null;
+  /** trip-stages.sql; undefined until that has been run. */
+  stage?: 'dreaming' | 'planning' | 'booked' | null;
+  planned_start?: string | null;
+  planned_end?: string | null;
+  rough_month?: string | null;
   trip_members?: { user_id: string; role?: TripRole; rsvp?: Rsvp; invited_by?: string | null }[];
   destination?: string | null;
   owner?: ProfileRow | null;
@@ -175,6 +180,10 @@ const toTrip = (r: TripRow): Trip => ({
   featured: !!r.featured_at,
   isTemplate: !!r.is_template,
   archived: !!r.archived_at,
+  stage: r.stage ?? undefined,
+  plannedStart: r.planned_start ?? undefined,
+  plannedEnd: r.planned_end ?? undefined,
+  roughMonth: r.rough_month ?? undefined,
 });
 
 const toItem = (r: ItemRow): ItineraryItem => ({
@@ -1166,6 +1175,8 @@ export async function loadTrip(id: string): Promise<boolean> {
   return true;
 }
 
+export type TripPatch = store.TripPatch;
+
 export async function createTrip(input: store.NewTrip): Promise<Trip> {
   if (!supabase) return store.createTrip(input);
   const user = store.selectCurrentUser(storeSnapshot());
@@ -1179,6 +1190,10 @@ export async function createTrip(input: store.NewTrip): Promise<Trip> {
       cover_emoji: input.coverEmoji ?? '✈️',
       cover_url: input.coverUrl || null,
       destination: input.destination?.trim() || null,
+      // Only sent when picked, so making a trip still works before trip-stages.sql has been run.
+      ...(input.plannedStart ? { planned_start: input.plannedStart, planned_end: input.plannedEnd ?? input.plannedStart, start_date: input.plannedStart, end_date: input.plannedEnd ?? input.plannedStart } : {}),
+      ...(input.roughMonth && !input.plannedStart ? { rough_month: input.roughMonth } : {}),
+      ...(input.stage ? { stage: input.stage } : {}),
     })
     .select(TRIP_SELECT)
     .single<TripRow>();
@@ -1187,7 +1202,7 @@ export async function createTrip(input: store.NewTrip): Promise<Trip> {
   return toTrip(data!);
 }
 
-export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl' | 'isTemplate' | 'archived'>>) {
+export async function updateTrip(id: string, patch: TripPatch) {
   if (!supabase) return store.updateTrip(id, patch);
   const { data, error } = await db()
     .from('trips')
@@ -1198,6 +1213,12 @@ export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' |
       cover_url: patch.coverUrl === undefined ? undefined : patch.coverUrl || null,
       is_template: patch.isTemplate,
       archived_at: patch.archived === undefined ? undefined : patch.archived ? new Date().toISOString() : null,
+      // 'stage' in patch with undefined means "back to automatic".
+      stage: 'stage' in patch ? patch.stage ?? null : undefined,
+      // Same for dates: present but undefined clears them. The database works out start/end from these plus the plans.
+      planned_start: 'plannedStart' in patch ? patch.plannedStart ?? null : undefined,
+      planned_end: 'plannedEnd' in patch ? patch.plannedEnd ?? null : undefined,
+      rough_month: 'roughMonth' in patch ? patch.roughMonth ?? null : undefined,
     })
     .eq('id', id)
     .select(TRIP_SELECT)

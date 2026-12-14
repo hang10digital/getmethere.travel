@@ -182,6 +182,13 @@ export type Trip = {
   isTemplate?: boolean;
   /** Put away by its owner (trip-archive.sql): out of My travel's shelves and Home, still viewable and still counted. */
   archived?: boolean;
+  /** Owner's pick from Trip settings (trip-stages.sql). Unset = worked out from dates and bookings (lib/trip-stage.ts). */
+  stage?: 'dreaming' | 'planning' | 'booked';
+  /** Dates picked on the trip itself (New trip, Trip settings), before or beside any plans (trip-stages.sql). startDate/endDate cover these and every plan's days. */
+  plannedStart?: string;
+  plannedEnd?: string;
+  /** A rough month for a trip without dates yet, "2027-06" (trip-stages.sql). Shown as "~Jun 2027". */
+  roughMonth?: string;
 };
 
 /** A traveller's rating of an airport lounge (1 to 5) with an optional short note. One per person per lounge. */

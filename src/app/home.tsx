@@ -16,7 +16,7 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { findCities, loadHomePool, loadItemsFor, loadMyTrips, loadPeople, type CityHit } from '@/lib/api';
 import { cityKeyOf } from '@/lib/discover';
-import { daysUntil, formatRange } from '@/lib/dates';
+import { daysUntil, formatRange, monthLabel } from '@/lib/dates';
 import type { TripFacts } from '@/lib/explore';
 import {
   citiesForStyles,
@@ -293,7 +293,8 @@ const tripNote = (f?: TripFacts) => f?.places[0] ?? '';
 
 /** "Today · Day 3 of 8", "Tomorrow", "In 23 days", or a prompt to add dates. */
 function countdown(trip: Trip, today: string): { big: string; small: string } {
-  if (!trip.startDate || !trip.endDate) return { big: 'No dates yet', small: 'Add a flight or a stay to set them' };
+  if (!trip.startDate || !trip.endDate)
+    return trip.roughMonth ? { big: `Around ${monthLabel(trip.roughMonth)}`, small: 'No exact dates yet' } : { big: 'No dates yet', small: 'Add a flight or a stay to set them' };
   const range = formatRange(trip.startDate, trip.endDate);
   if (trip.startDate <= today) {
     const total = Math.round((Date.parse(`${trip.endDate}T00:00:00Z`) - Date.parse(`${trip.startDate}T00:00:00Z`)) / 86400000) + 1;

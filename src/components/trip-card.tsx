@@ -4,9 +4,10 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatRange } from '@/lib/dates';
+import { formatRange, monthLabel } from '@/lib/dates';
 import { BUDGETS, mainStyle, STYLE_ICONS, type TripFacts } from '@/lib/explore';
 import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
+import { STAGE_HINT, STAGE_LABEL, type TripStage } from '@/lib/trip-stage';
 import type { Trip } from '@/lib/types';
 
 import { HoverHint } from './hover-hint';
@@ -28,8 +29,11 @@ export function TripCard({
   noteNode,
   facts,
   onCopy,
+  stage,
 }: {
   trip: Trip;
+  /** Your own trips (My travel): a small Dreaming / Planning / Booked / Past label on the photo. */
+  stage?: TripStage;
   /** Makes the copy count, beside `actions`, the copy button (always shown, 0 too). */
   onCopy?: () => void;
   actions?: React.ReactNode;
@@ -49,6 +53,16 @@ export function TripCard({
       <Link href={`/trips/${trip.id}`} asChild>
         <Pressable>
           <TripCover trip={trip} height={260}>
+            {stage ? (
+              <HoverHint label={STAGE_HINT[stage]} style={styles.stageWrap}>
+                <View style={styles.stage}>
+                  <ThemedText style={[styles.stageText, stage === 'booked' && { color: Accent }]}>
+                    {stage === 'booked' ? '✓ ' : ''}
+                    {STAGE_LABEL[stage].toUpperCase()}
+                  </ThemedText>
+                </View>
+              </HoverHint>
+            ) : null}
             <View style={styles.overlay}>
               <ThemedText style={styles.title} numberOfLines={2}>
                 {trip.title}
@@ -127,7 +141,8 @@ function TripStats({ trip, facts, copyButton }: { trip: Trip; facts?: Pick<TripF
   // (copies, then places, then budget, then style). Widths are estimated from the text (13px semibold).
   const [width, setWidth] = useState(0);
   const est = (text: string, icon = true) => (icon ? 18 : 0) + text.length * 7.4;
-  const dateText = dated ? shortRange(trip.startDate!, trip.endDate!) : 'No dates';
+  const rough = !dated && trip.roughMonth ? monthLabel(trip.roughMonth) : '';
+  const dateText = dated ? shortRange(trip.startDate!, trip.endDate!) : rough ? `~${rough}` : 'No dates';
   const daysText = `${days} ${days === 1 ? 'day' : 'days'}`;
   const copiesShown = !copyButton && trip.copies > 0;
   const parts = [
@@ -154,7 +169,7 @@ function TripStats({ trip, facts, copyButton }: { trip: Trip; facts?: Pick<TripF
     <View style={styles.stats} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {dated
         ? <View style={styles.dates}>{chip('calendar', formatRange(trip.startDate!, trip.endDate!), shortRange(trip.startDate!, trip.endDate!))}</View>
-        : <View style={styles.dates}>{chip('calendar', 'Dates not set yet', 'No dates')}</View>}
+        : <View style={styles.dates}>{(rough ? chip('calendar', `Around ${rough}, no exact dates yet`, `~${rough}`) : chip('calendar', 'Dates not set yet', 'No dates'))}</View>}
       {/* Everything else at the right end, so the dates read first. */}
       <View style={styles.statsRight}>
         {days > 0 ? chip('clock', `${days} ${days === 1 ? 'day' : 'days'}`, `${days} ${days === 1 ? 'day' : 'days'}`) : null}
@@ -214,6 +229,9 @@ export function TripGrid({ children }: { children: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   card: { flex: 1, gap: Spacing.one },
+  stageWrap: { position: 'absolute', top: Spacing.three, left: Spacing.three },
+  stage: { backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2 },
+  stageText: { color: '#10302a', fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 0.6 },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   title: { color: '#ffffff', fontSize: 24, lineHeight: 30, fontWeight: '800' },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, paddingHorizontal: 2 },

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import type { TripStage } from '@/lib/trip-stage';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
 import { LineIcon, type LineIconName } from './line-icon';
@@ -31,7 +32,7 @@ export function countdown(trip: Trip, today: string) {
  * The top of My travel: your next (or current) trip, big, with a countdown, what's booked so far and who's
  * going. Wide screens put the details beside the photo; phones stack them.
  */
-export function NextTrip({ trip, items, today }: { trip: Trip; items: ItineraryItem[]; today: string }) {
+export function NextTrip({ trip, items, today, stage }: { trip: Trip; items: ItineraryItem[]; today: string; stage?: TripStage }) {
   const theme = useTheme();
   const [width, setWidth] = useState(0);
   const wide = width >= 760;
@@ -51,7 +52,8 @@ export function NextTrip({ trip, items, today }: { trip: Trip; items: ItineraryI
           <TripCover trip={trip} height={wide ? 300 : 230}>
             <View style={styles.overlay}>
               <View style={styles.badge}>
-                <ThemedText style={styles.badgeText}>{when.big === 'Now' ? 'HAPPENING NOW' : `NEXT UP · ${when.label.toUpperCase()}`}</ThemedText>
+                <ThemedText style={styles.badgeText}>{when.big === 'Now' ? 'HAPPENING NOW' : `NEXT UP · ${when.label.toUpperCase()}`}
+                  {stage === 'booked' ? ' · ✓ BOOKED' : stage === 'planning' ? ' · NOT BOOKED YET' : ''}</ThemedText>
               </View>
               <ThemedText style={[styles.title, !wide && { fontSize: 26, lineHeight: 31 }]} numberOfLines={2}>
                 {trip.title}

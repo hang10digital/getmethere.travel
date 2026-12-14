@@ -16,11 +16,12 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { tripFacts } from '@/lib/explore';
 import { useLoad } from '@/hooks/use-load';
-import { loadMyTrips, loadUnreadComments, setRsvp, updateTrip } from '@/lib/api';
+import { loadItemsFor, loadMyTrips, loadUnreadComments, setRsvp, updateTrip } from '@/lib/api';
 import { memberOf, ROLE_LABEL, RSVP_CHOICES, RSVP_LABEL } from '@/lib/group';
 import { canCreateTrip, planById } from '@/lib/plans';
 import { selectAuthReady, selectCurrentUser, selectMyTripsAll, selectOwnedTripCount, selectUnread, selectUnreadMentions, useStore } from '@/lib/store';
-import type { Trip } from '@/lib/types';
+import { tripStage, type TripStage } from '@/lib/trip-stage';
+import type { ItineraryItem, Trip } from '@/lib/types';
 
 const SORTS = {
   trips: [
@@ -41,21 +42,28 @@ function localToday() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Upcoming (and ongoing) trips nearest first, trips with no dates yet, and past trips newest first. */
-function groupTrips(trips: Trip[], today = localToday()) {
+/**
+ * Trips by stage (lib/trip-stage.ts): Upcoming = booked (nearest first), Planning = dates but nothing booked
+ * (nearest first), Dreaming = no dates yet (newest first), Past (newest first). Owners can pin a stage.
+ */
+function groupTrips(trips: Trip[], items: ItineraryItem[], today = localToday()) {
   const upcoming: Trip[] = [];
+  const planning: Trip[] = [];
   const drafts: Trip[] = [];
   const past: Trip[] = [];
+  const stages = new Map<string, TripStage>();
   for (const t of trips) {
-    const end = t.endDate ?? t.startDate;
-    if (!t.startDate || !end) drafts.push(t);
-    else if (end < today) past.push(t);
-    else upcoming.push(t);
+    const stage = tripStage(t, items, today);
+    stages.set(t.id, stage);
+    (stage === 'booked' ? upcoming : stage === 'planning' ? planning : stage === 'past' ? past : drafts).push(t);
   }
-  upcoming.sort((a, b) => a.startDate!.localeCompare(b.startDate!));
+  // A trip pinned to Booked or Planning may have no dates yet: those go last.
+  const byStart = (a: Trip, b: Trip) => (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999');
+  upcoming.sort(byStart);
+  planning.sort(byStart);
   past.sort((a, b) => (b.endDate ?? b.startDate!).localeCompare(a.endDate ?? a.startDate!));
   drafts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return { upcoming, drafts, past };
+  return { upcoming, planning, drafts, past, stages };
 }
 
 /** Lowercase and without accents, so "sao" finds "São Paulo". */
@@ -95,6 +103,9 @@ export default function MyTravelScreen() {
   const [query, setQuery] = useState('');
   // New chat messages on each trip, shown on its card.
   useLoad(loadUnreadComments, user?.id ?? '');
+  // Plans on each trip: what's booked sets its stage, and the cards show where it goes.
+  const tripIds = allTrips.map((t) => t.id).join(',');
+  useLoad(() => loadItemsFor(allTrips.map((t) => t.id)), tripIds);
   const snapshot = useStore((s) => s);
   const allItems = snapshot.items;
   const saved = useSavedShelves();
@@ -117,7 +128,7 @@ export default function MyTravelScreen() {
   // Trips someone added you to that you haven't answered yet come first.
   const invites = trips.filter((t) => memberOf(t, user.id)?.rsvp === 'invited');
   const today = localToday();
-  const { upcoming, drafts, past } = groupTrips(trips.filter((t) => !invites.includes(t)), today);
+  const { upcoming, planning, drafts, past, stages } = groupTrips(trips.filter((t) => !invites.includes(t)), allItems, today);
   const nameOf = (id?: string) => users.find((u) => u.id === id)?.name.split(' ')[0] ?? 'Someone';
   const noteRow = (t: Trip) => {
     const unread = selectUnread(t.id)(snapshot);
@@ -150,7 +161,7 @@ export default function MyTravelScreen() {
     where: t.destination ?? '',
     date: t.startDate ?? '',
     added: t.createdAt,
-    node: node ?? <TripCard key={t.id} trip={t} noteNode={noteRow(t)} facts={tripFacts(t, allItems.filter((i) => i.tripId === t.id))} />,
+    node: node ?? <TripCard key={t.id} trip={t} stage={stages.get(t.id)} noteNode={noteRow(t)} facts={tripFacts(t, allItems.filter((i) => i.tripId === t.id))} />,
   });
   const inviteCard = (t: Trip) => {
     const m = memberOf(t, user.id)!;
@@ -173,8 +184,9 @@ export default function MyTravelScreen() {
   );
   const mine: TravelGroup[] = [
     { value: 'invites', label: 'Invites', title: "You're invited", entries: invites.map((t) => tripEntry(t, inviteCard(t))) },
-    { value: 'upcoming', label: 'Upcoming', title: 'Upcoming', entries: upcoming.map((t) => tripEntry(t)) },
-    { value: 'drafts', label: 'No dates yet', title: 'No dates yet', hint: "Trips you're still dreaming up. Add a flight or a stay and they move up to Upcoming.", entries: drafts.map((t) => tripEntry(t)) },
+    { value: 'upcoming', label: 'Upcoming', title: 'Upcoming', hint: 'Booked: at least one flight or stay is marked ✓ Booked.', entries: upcoming.map((t) => tripEntry(t)) },
+    { value: 'planning', label: 'Planning', title: 'Planning', hint: 'Dates set, nothing booked yet. Mark a flight or stay ✓ Booked and it moves up to Upcoming.', entries: planning.map((t) => tripEntry(t)) },
+    { value: 'drafts', label: 'Dreaming', title: 'Dreaming', hint: 'No dates yet. Give it dates (Trip settings) or add a flight or stay and it moves up to Planning.', entries: drafts.map((t) => tripEntry(t)) },
     { value: 'past', label: 'Past', title: 'Past trips', entries: past.map((t) => tripEntry(t)) },
     { value: 'archived', label: 'Archived', title: 'Archived', hint: 'Put away from your shelves. They still count towards your trip limit, profile numbers and badges.', entries: archived.map((t) => tripEntry(t, archivedCard(t))) },
   ].filter((g) => g.entries.length > 0);
@@ -204,8 +216,19 @@ export default function MyTravelScreen() {
     ));
 
   // The next (or current) trip leads the page; the Upcoming row then holds the ones after it.
-  const nextTrip = !current && !searching ? upcoming[0] : undefined;
-  const mineShelves = nextTrip ? shownMine.map((g) => (g.value === 'upcoming' ? { ...g, title: 'Also coming up', entries: g.entries.filter((e) => e.id !== nextTrip.id) } : g)) : shownMine;
+  // A trip happening now leads, booked or not; otherwise the next booked trip, else the next one being planned.
+  const dated = (list: Trip[]) => list.filter((t) => !!t.startDate);
+  const nextTrip =
+    !current && !searching
+      ? [...dated(upcoming), ...dated(planning)].find((t) => t.startDate! <= today) ?? dated(upcoming)[0] ?? dated(planning)[0]
+      : undefined;
+  const mineShelves = nextTrip
+    ? shownMine.map((g) =>
+        g.entries.some((e) => e.id === nextTrip.id)
+          ? { ...g, title: g.value === 'upcoming' ? 'Also coming up' : g.title, entries: g.entries.filter((e) => e.id !== nextTrip.id) }
+          : g,
+      )
+    : shownMine;
   const jumps = [
     ...shownMine.filter((g) => g.value !== 'archived').map((g) => ({ id: `mt-${g.value}`, label: g.label, n: g.entries.length })),
     ...(savedCount ? [{ id: 'saved', label: 'Saved', n: total(shownSaved) }] : []),
@@ -265,7 +288,7 @@ export default function MyTravelScreen() {
             sorts={sorts} sort={sort} onSort={(s) => go({ show: current.value, sort: s })} />
         </View>
       ) : nextTrip ? (
-        <NextTrip trip={nextTrip} today={today} items={allItems.filter((i) => i.tripId === nextTrip.id)} />
+        <NextTrip trip={nextTrip} stage={stages.get(nextTrip.id)} today={today} items={allItems.filter((i) => i.tripId === nextTrip.id)} />
       ) : null}
 
       <ErrorText message={rsvpError} />
