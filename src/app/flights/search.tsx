@@ -328,7 +328,7 @@ export default function FlightSearchScreen() {
               title={`Choose your flight ${step === 'out' ? 'out' : 'back'} · ${formatDay(step === 'out' ? asked.depart : (asked.ret ?? asked.depart))}`}
               note={
                 step === 'out'
-                  ? 'Round-trip fares are priced as a pair, so each price is the cheapest round trip with that flight out. You’ll pick the flight back next.'
+                  ? 'Round-trip fares are priced as a pair, so each price is the cheapest round trip with that flight out. You’ll pick the flight back next, or + Add to trip saves just this flight.'
                   : `Each price is the whole round trip${party > 1 ? ` for ${party}` : ''}, both flights. Book or Add to trip covers both.`
               }
             />
@@ -557,6 +557,8 @@ function LegRow({
   ) : null;
   const book = onPick ? (
     <View style={styles.actions}>
+      {/* Just this flight out, with no price: the fare shown is for the round trip. */}
+      {flight ? <AddToTripButton flight={flight} party={party} short={narrow} oneLeg /> : null}
       <View style={styles.pick}>
         <ThemedText style={styles.pickText}>{narrow ? 'Choose ›' : 'Choose flight ›'}</ThemedText>
       </View>
@@ -607,10 +609,12 @@ function LegRow({
           {flight ? (
             <View style={styles.buyNarrow}>
               {price}
-              {book}
+              {onPick ? null : book}
             </View>
           ) : null}
         </View>
+        {/* Choosing a flight out has two buttons, so they get a line of their own. */}
+        {onPick ? <View style={styles.pickRowNarrow}>{book}</View> : null}
       </View>
     );
   }
@@ -712,7 +716,7 @@ function legItem(leg: SearchLeg, airline: string): NewItem {
  * "+ Add to trip": both flights go onto the trip's days with times, airports and flight numbers, and the
  * fare goes on the flight out in the trip's budget. The picker also offers a new trip to the destination.
  */
-function AddToTripButton({ flight: f, party, short }: { flight: SearchFlight; party: number; short: boolean }) {
+function AddToTripButton({ flight: f, party, short, oneLeg }: { flight: SearchFlight; party: number; short: boolean; oneLeg?: boolean }) {
   const theme = useTheme();
   const [inTrip, setInTrip] = useState<string | null>(null);
   const open = () =>
@@ -720,7 +724,7 @@ function AddToTripButton({ flight: f, party, short }: { flight: SearchFlight; pa
       name: f.back ? `Flights to ${cityOf(f.out.to)} and back` : `Flight to ${cityOf(f.out.to)}`,
       where: cityOf(f.out.to),
       items: [legItem(f.out, f.airline), ...(f.back ? [legItem(f.back, f.airline)] : [])],
-      cost: { amount: f.price, currency: f.currency, perPerson: false },
+      cost: oneLeg ? undefined : { amount: f.price, currency: f.currency, perPerson: false },
       newTripTitle: `${cityOf(f.out.to)} trip`,
       onAdded: (t) => setInTrip(t.title),
       onUndone: () => setInTrip(null),
@@ -729,7 +733,7 @@ function AddToTripButton({ flight: f, party, short }: { flight: SearchFlight; pa
     <Pressable
       onPress={open}
       accessibilityRole="button"
-      accessibilityLabel={inTrip ? `Added to ${inTrip}` : `Add to a trip${party > 1 ? ` (price for ${party})` : ''}`}
+      accessibilityLabel={inTrip ? `Added to ${inTrip}` : oneLeg ? 'Add this flight out to a trip' : `Add to a trip${party > 1 ? ` (price for ${party})` : ''}`}
       style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.addTrip,
         { borderColor: inTrip ? Accent : hovered ? theme.textSecondary : theme.backgroundSelected, backgroundColor: theme.background },
@@ -805,6 +809,7 @@ const styles = StyleSheet.create({
   skeleton: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.three },
   bone: { height: 12, borderRadius: 6 },
   fromText: { fontSize: 12, lineHeight: 22, fontWeight: '500' },
+  pickRowNarrow: { flexDirection: 'row', justifyContent: 'flex-end', paddingLeft: 42 },
   pick: { borderWidth: 1, borderColor: Accent, borderRadius: Radius.button, paddingHorizontal: 12, paddingVertical: 5 },
   pickText: { color: Accent, fontSize: 13, lineHeight: 18, fontWeight: '700' },
   stepHeading: { gap: 2, paddingTop: Spacing.one },
