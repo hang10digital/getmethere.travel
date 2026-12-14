@@ -21,31 +21,31 @@ export const PLANS: Plan[] = [
     pricePerYear: 0,
     tripLimit: 10,
     audience: 'Everything to plan a trip',
-    features: ['Up to 10 trips', 'Itinerary, budget and PDF', "Join friends' trips", 'Flight and hotel search', 'Travel map and badges'],
+    features: ['Up to 10 trips', 'Itinerary, budget and PDF', "Join friends' trips", 'Flight and hotel search', '50 MB of files per trip'],
   },
   {
     id: 'traveller',
     name: 'Traveller',
     pricePerYear: 19,
     tripLimit: 100,
-    audience: 'Regular travellers',
-    features: ['Everything in Free', 'Up to 100 trips', 'Invite friends to trips', 'Email bookings into trips'],
+    audience: 'My trips, with my people',
+    features: ['Everything in Free', 'Up to 100 trips', 'Invite friends to trips', 'Email bookings into trips', '250 MB of files per trip', 'Soon: offline trips'],
   },
   {
     id: 'explorer',
     name: 'Explorer',
     pricePerYear: 39,
     tripLimit: 250,
-    audience: 'Frequent travellers',
-    features: ['Everything in Traveller', 'Up to 250 trips', 'Points tools and wallet', 'Soon: offline trips', 'Soon: live flight status'],
+    audience: 'For travel hackers',
+    features: ['Everything in Traveller', 'Up to 250 trips', 'Points tools and wallet', 'AI assistant in your trips', '1 GB of files per trip', 'Soon: live flight status', 'Soon: price-drop alerts'],
   },
   {
     id: 'planner',
     name: 'Planner',
     pricePerYear: 99,
     tripLimit: 1000,
-    audience: 'Travel planners and agents',
-    features: ['Everything in Explorer', 'Up to 1,000 trips', 'Private client links', 'Your branding on trips', 'Listed in planner search'],
+    audience: 'For people who plan for others',
+    features: ['Everything in Explorer', 'Up to 1,000 trips', 'Private client links', 'Your branding on trips', 'Listed in planner search', '2 GB of files per trip', 'Soon: team seats', 'Soon: shared client credits'],
   },
 ];
 
@@ -72,6 +72,7 @@ export const COMPARE: CompareSection[] = [
       { label: 'Ideas with filters, then move them onto a day in one tap', values: all() },
       { label: 'Budget: prices on every plan and the trip total', values: all() },
       { label: 'Files: tickets, boarding passes and bookings', hint: 'Private to the people planning the trip.', values: all() },
+      { label: 'File space per trip', values: { free: '50 MB', traveller: '250 MB', explorer: '1 GB', planner: '2 GB' } },
       { label: 'Print or save the trip as a PDF', values: all() },
       { label: 'Trip templates: save a trip and reuse it with new dates', values: all() },
     ],
@@ -92,7 +93,7 @@ export const COMPARE: CompareSection[] = [
     rows: [
       { label: 'AI credits', values: all('') },
       { label: 'AI trip planner', hint: 'Draft a whole trip, then change it by chat.', values: all() },
-      { label: 'Trip assistant', hint: 'Asks and suggestions inside your trip.', values: all() },
+      { label: 'Trip assistant', hint: 'Ask about your trip; it suggests and fixes plans.', values: pts() },
       { label: 'Forward booking emails into your trips', hint: 'We read flights, stays and tickets and file them for you to add. Uses a few AI credits per email.', values: paid() },
     ],
   },
@@ -134,8 +135,11 @@ export const COMPARE: CompareSection[] = [
   {
     title: 'Coming soon',
     rows: [
-      { label: 'Offline trips', values: { free: false, traveller: false, explorer: 'Soon', planner: 'Soon' } },
+      { label: 'Offline trips', values: { free: false, traveller: 'Soon', explorer: 'Soon', planner: 'Soon' } },
       { label: 'Live flight status', values: { free: false, traveller: false, explorer: 'Soon', planner: 'Soon' } },
+      { label: 'Price-drop alerts on saved flights and hotels', values: { free: false, traveller: false, explorer: 'Soon', planner: 'Soon' } },
+      { label: 'Team seats', values: { free: false, traveller: false, explorer: false, planner: 'Soon' } },
+      { label: 'AI credits shared across clients', values: { free: false, traveller: false, explorer: false, planner: 'Soon' } },
     ],
   },
 ];
@@ -144,6 +148,11 @@ export const COMPARE: CompareSection[] = [
 export const INVITE_PLANS: PlanId[] = ['traveller', 'explorer', 'planner'];
 /** Plans with the points tools (wallet, points deals, calculators). Points guides stay free. */
 export const POINTS_PLANS: PlanId[] = ['explorer', 'planner'];
+/** Plans with the trip assistant inside trips (api/trip-assistant.ts). Every plan keeps the AI trip drafter. */
+export const ASSISTANT_PLANS: PlanId[] = ['explorer', 'planner'];
+/** File space per trip, by the trip owner's plan, in MB (trip-storage-limits.sql). */
+export const STORAGE_MB: Record<PlanId, number> = { free: 50, traveller: 250, explorer: 1024, planner: 2048 };
+export const formatMb = (mb: number) => (mb >= 1024 ? `${+(mb / 1024).toFixed(1)} GB` : `${Math.max(0.1, +mb.toFixed(1))} MB`);
 export const canInviteOnPlan = (plan: PlanId | undefined | null) => !!plan && INVITE_PLANS.includes(plan);
 
 export function planById(id: PlanId): Plan {

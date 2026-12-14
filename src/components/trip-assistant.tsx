@@ -18,6 +18,10 @@ import { ASK_CREDITS, minAskCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatDay } from '@/lib/dates';
 import { shortName } from '@/lib/profile';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
+import { useIsAdmin } from '@/lib/admin';
+import { ASSISTANT_PLANS } from '@/lib/plans';
+
+import { UpgradeCard } from './upgrade-card';
 
 
 const STARTERS = [
@@ -53,7 +57,23 @@ const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().
  * The trip's AI assistant: a chat with Claude about this trip. It answers questions and suggests plans as
  * cards that anyone planning the trip adds with one tap. The conversation is shared with everyone planning it.
  */
-export function TripAssistant({ trip, items, user, people }: { trip: Trip; items: ItineraryItem[]; user: User; people: User[] }) {
+/** The assistant comes with Explorer and Planner (ASSISTANT_PLANS); admins always have it. Others see what it does. */
+export function TripAssistant(props: { trip: Trip; items: ItineraryItem[]; user: User; people: User[] }) {
+  const admin = useIsAdmin(props.user.id);
+  if (ASSISTANT_PLANS.includes(props.user.plan) || admin) return <AssistantChat {...props} />;
+  if (admin === null) return null;
+  return (
+    <UpgradeCard
+      icon="✨"
+      plans="Explorer and Planner plans"
+      title="Your trip assistant comes with Explorer"
+      text="Ask anything about this trip and get answers that know your plans: what to add, what to move, where to eat near your hotel. Every plan can still draft whole trips with the AI planner."
+      perks={['Suggestions you add in one tap', 'Moves and fixes you approve first', 'AI credits every month']}
+    />
+  );
+}
+
+function AssistantChat({ trip, items, user, people }: { trip: Trip; items: ItineraryItem[]; user: User; people: User[] }) {
   const theme = useTheme();
   const settings = useAiSettings();
   const [messages, setMessages] = useState<AssistantMessage[] | null>(null);
