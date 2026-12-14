@@ -1,11 +1,10 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { CitySection } from '@/components/city-ui';
 import { Answer, NumberField, parseAmount, pointsStyles, ProgramPicker, ToolCard } from '@/components/points-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Chip, Grid, Screen } from '@/components/ui';
+import { Chip, Grid } from '@/components/ui';
 import { MarkLogo } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -25,41 +24,15 @@ import {
 } from '@/lib/points';
 import { fullName, partnerOf, rewardsById, rewardsMark, rewardsPrograms, type RewardsProgram } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
-import { PointsUpsell } from '@/components/upgrade-card';
-import { usePointsAccess } from '@/lib/plan-gates';
 
 /**
- * Points tools: four small calculators (is this redemption worth it, what transfers give you, what your
- * points are worth, how far you are from status) and our table of point values. All on bundled data.
- * `?program=<rewards id>` preselects a program, from a guide page.
+ * The points calculators, one per tool page (src/app/rewards/tools/[tool].tsx): is this redemption worth
+ * it, what transfers give you, what your points are worth, how far you are from status, and our table
+ * of point values. All on bundled data. `start` preselects a program, from a guide's `?program=` link.
  */
-function PointsToolsScreenBody() {
-  const { program } = useLocalSearchParams<{ program?: string }>();
-  const start = rewardsById(program);
-  return (
-    <Screen>
-      <Link href="/rewards">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← Rewards
-        </ThemedText>
-      </Link>
-      <View style={{ gap: Spacing.one }}>
-        <ThemedText type="title">Points tools</ThemedText>
-        <ThemedText themeColor="textSecondary">Quick answers before you book with points or move them.</ThemedText>
-      </View>
-      <Grid minWidth={420} max={2} rowGap={Spacing.three}>
-        <ValueTool start={start} />
-        <TransferTool start={start?.kind === 'card' ? start.id : undefined} />
-        <WorthTool />
-        <StatusTool start={start && STATUS_GOALS[start.id] ? start.id : undefined} />
-      </Grid>
-      <ValuesTable />
-    </Screen>
-  );
-}
 
 /** Cents a point for a redemption, against our value for the program. */
-function ValueTool({ start }: { start: RewardsProgram | null }) {
+export function ValueTool({ start }: { start: RewardsProgram | null }) {
   const programs = valuedPrograms();
   const [id, setId] = useState(start && POINT_VALUES[start.id] !== undefined ? start.id : 'chase-ur');
   const [cash, setCash] = useState('');
@@ -94,7 +67,7 @@ function ValueTool({ start }: { start: RewardsProgram | null }) {
 }
 
 /** What card points become at each partner, with an optional transfer bonus. */
-function TransferTool({ start }: { start?: string }) {
+export function TransferTool({ start }: { start?: string }) {
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 520;
   const cards = rewardsPrograms('card');
@@ -164,11 +137,11 @@ function TransferTool({ start }: { start?: string }) {
 }
 
 /** What the reader's balances are worth: from their wallet, or one typed in. */
-function WorthTool() {
+export function WorthTool({ start }: { start?: string }) {
   const wallet = useStore(selectMyWallet);
   const mine = (wallet?.points ?? []).filter((b) => b.balance > 0 && POINT_VALUES[b.id] !== undefined);
   const programs = valuedPrograms();
-  const [id, setId] = useState('chase-ur');
+  const [id, setId] = useState(start && POINT_VALUES[start] !== undefined ? start : 'chase-ur');
   const [amount, setAmount] = useState('');
   const n = parseAmount(amount);
   const total = mine.reduce((s, b) => s + worth(b.id, b.balance), 0);
@@ -206,7 +179,7 @@ function WorthTool() {
 }
 
 /** How far to the next tier, and the pace that gets you there by December. */
-function StatusTool({ start }: { start?: string }) {
+export function StatusTool({ start }: { start?: string }) {
   const theme = useTheme();
   const programs = statusPrograms();
   const [id, setId] = useState(start ?? 'united');
@@ -257,7 +230,7 @@ function StatusTool({ start }: { start?: string }) {
 }
 
 /** Our point values, in three quiet columns. */
-function ValuesTable() {
+export function ValuesTable() {
   const theme = useTheme();
   const kinds = [
     { kind: 'card' as const, title: 'Card points' },
@@ -265,7 +238,7 @@ function ValuesTable() {
     { kind: 'hotel' as const, title: 'Hotels' },
   ];
   return (
-    <CitySection title="What points are worth" note="Our own cautious values, December 2026: what a point usually gets when it’s used well. Not a promise, and a great award can be worth much more.">
+    <View style={{ gap: Spacing.three }}>
       <Grid minWidth={260} max={3} rowGap={Spacing.three}>
         {kinds.map(({ kind, title }) => (
           <View key={kind} style={{ gap: 2 }}>
@@ -294,7 +267,7 @@ function ValuesTable() {
           How we think about point values →
         </ThemedText>
       </Link>
-    </CitySection>
+    </View>
   );
 }
 
@@ -309,15 +282,3 @@ const styles = StyleSheet.create({
   tick: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1 },
   tierRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: 2 },
 });
-
-/** Points tools come with Explorer and Jetsetter (src/lib/plan-gates.ts); everyone else sees what they'd get. */
-export default function PointsToolsScreen() {
-  const access = usePointsAccess();
-  if (access) return <PointsToolsScreenBody />;
-  return (
-    <Screen>
-      <ThemedText type="title">Points tools</ThemedText>
-      {access === false ? <PointsUpsell /> : null}
-    </Screen>
-  );
-}

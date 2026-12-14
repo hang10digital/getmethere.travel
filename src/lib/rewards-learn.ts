@@ -1,5 +1,7 @@
 import type { LineIconName } from '@/components/line-icon';
 
+import { gmailStatementQuery, STATEMENT_SENDERS, STATEMENT_SUBJECTS } from './statement-senders';
+
 /**
  * How-to guides for points and miles, written by us (December 2026). Plain words, no jargon without an
  * explanation, and built from visual blocks (cards, steps, tables, tips) rather than walls of text, with
@@ -51,9 +53,9 @@ export type LearnGuide = {
 
 // The tools we link to, in one place so their wording stays the same everywhere.
 const T = {
-  worth: { href: '/rewards/tools', icon: 'sliders', title: 'Is it worth it?', note: 'Check what each point gets you on an award.' },
-  transfer: { href: '/rewards/tools', icon: 'copy', title: 'Transfer calculator', note: 'See what your card points become with each partner.' },
-  status: { href: '/rewards/tools', icon: 'up', title: 'Status calculator', note: 'How far you are from the next tier.' },
+  worth: { href: '/rewards/tools/award-value', icon: 'sliders', title: 'Is it worth it?', note: 'Check what each point gets you on an award.' },
+  transfer: { href: '/rewards/tools/transfers', icon: 'copy', title: 'Transfer calculator', note: 'See what your card points become with each partner.' },
+  status: { href: '/rewards/tools/status', icon: 'up', title: 'Status calculator', note: 'How far you are from the next tier.' },
   wallet: { href: '/wallet', icon: 'wallet', title: 'Your wallet', note: 'Your cards, points and status in one place.' },
   deals: { href: '/flights/points', icon: 'plane', title: 'Points deals', note: 'Award trips where points go furthest.' },
   hotelPoints: { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Hotels where your points go furthest.' },
@@ -125,7 +127,7 @@ export const LEARN: LearnGuide[] = [
               items: ['Gift cards and merchandise', 'Paying at checkout with online shops', 'Most cash-back options', 'Cheap economy flights you could buy easily'],
             },
           },
-          { kind: 'p', text: 'Not sure? Our [points tools](/rewards/tools) show what an award gets you for each point, against what that program’s points are usually worth.' },
+          { kind: 'p', text: 'Not sure? Our [Is it worth it? tool](/rewards/tools/award-value) shows what an award gets you for each point, against what that program’s points are usually worth.' },
         ],
       },
       {
@@ -189,7 +191,7 @@ export const LEARN: LearnGuide[] = [
               { title: 'Book straight away', text: 'Award seats can disappear while points are on their way, so book as soon as they land.' },
             ],
           },
-          { kind: 'p', text: 'Most partners take points at **1:1**, so 50,000 card points become 50,000 miles. A few use other rates, like 2:1.5 or 5:4, which our [transfer calculator](/rewards/tools) works out for you.' },
+          { kind: 'p', text: 'Most partners take points at **1:1**, so 50,000 card points become 50,000 miles. A few use other rates, like 2:1.5 or 5:4, which our [transfer calculator](/rewards/tools/transfers) works out for you.' },
         ],
       },
       {
@@ -321,7 +323,7 @@ export const LEARN: LearnGuide[] = [
             items: [
               'The seat shows in the program you’ll pay with',
               'You’ve checked the cash part, not just the points',
-              'Each point is worth at least our usual value ([check it](/rewards/tools))',
+              'Each point is worth at least our usual value ([check it](/rewards/tools/point-values))',
               'You’ll move exactly the points you need, then book straight away',
               'The flight goes into your trip, so everyone sees it',
             ],
@@ -456,7 +458,7 @@ export const LEARN: LearnGuide[] = [
             good: { title: 'Worth it if', items: ['You travel often, mostly with one airline or hotel', 'You live near that airline’s hub', 'Bags, seats and lounges matter to you'] },
             poor: { title: 'Skip it if', items: ['You take a few trips a year', 'You always buy the cheapest fare, on any airline', 'You’d fly extra trips just to qualify'] },
           },
-          { kind: 'tip', title: 'Count what you already have', text: 'Add your status to [your wallet](/wallet) and our [status calculator](/rewards/tools) shows how far you are from the next tier.' },
+          { kind: 'tip', title: 'Count what you already have', text: 'Add your status to [your wallet](/wallet) and our [status calculator](/rewards/tools/status) shows how far you are from the next tier.' },
         ],
       },
     ],
@@ -527,6 +529,107 @@ export const LEARN: LearnGuide[] = [
       },
     ],
     tools: [T.hotelPoints, T.worth, T.wallet],
+    updated: 'December 2026',
+  },
+  {
+    id: 'statement-emails',
+    title: 'Keep your Wallet balances up to date by email',
+    blurb: 'Set up a mail filter once, and your points, miles and status update whenever a statement arrives.',
+    cover: { file: 'Airmail_envelopes.jpg', path: 'f/fa', credit: 'SarKaLay, CC0' },
+    glance: [
+      { icon: 'clock', label: 'Set-up', value: 'About 5 minutes, once' },
+      { icon: 'wallet', label: 'Updates', value: 'Balance, status, expiry' },
+      { icon: 'lock', label: 'Kept', value: 'Never the email itself' },
+      { icon: 'up', label: 'Plan', value: 'Explorer and up' },
+    ],
+    sections: [
+      {
+        heading: 'How it works',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Airlines, hotels and card programs email you a statement every month or so with your balance. Your [Wallet](/wallet) has its own private address. Tell your email to pass those statements on to it, and we read the numbers and update your Wallet. No passwords, and no logging in to your accounts.',
+          },
+          {
+            kind: 'cards',
+            items: [
+              { icon: 'check', title: 'What we read', text: 'The program, your balance, your status tier and when your points expire. That’s all.' },
+              { icon: 'lock', title: 'What we keep', text: 'Only those numbers, in your private Wallet. The email is read once and not stored, and we never save member numbers from it.' },
+              { icon: 'sliders', title: 'What it costs', text: 'A statement uses a few AI credits. Mail with no balance in it is skipped for free. If you run out, we still read a few more and take them from your next credits.' },
+            ],
+          },
+          { kind: 'note', title: 'Explorer and up', text: 'Typing balances into your Wallet is free on every plan. Balances that update from email come with [Explorer, Jetsetter and Professional](/pricing).' },
+        ],
+      },
+      {
+        heading: 'Gmail',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Copy your Wallet address', text: 'Open your [Wallet](/wallet) and copy the address under **Update balances by email**. It starts with **points-**.' },
+              { title: 'Add it as a forwarding address', text: 'In Gmail on a computer, open **Settings** (the gear), then **See all settings**, then **Forwarding and POP/IMAP**. Click **Add a forwarding address** and paste it.' },
+              { title: 'Confirm it', text: 'Gmail sends a confirmation code to the new address. Within a minute it shows on your Wallet page. Type it into Gmail and click **Verify**. Leave **Disable forwarding** ticked: the filter does the forwarding, not your whole inbox.' },
+              { title: 'Make the filter', text: 'Copy the **Gmail filter** from your Wallet and paste it into Gmail’s search bar. It finds mail from your programs with a statement word in the subject, like “statement” or “account summary”. Check the results are statements, then click the filter button at the end of the search bar, click **Create filter**, tick **Forward it to**, pick your Wallet address and click **Create filter** again.' },
+            ],
+          },
+          { kind: 'tip', title: 'Statements only', text: 'The subject words keep ads, bookings and offers in your inbox. If one slips through anyway, we see there’s no balance in it and skip it without using credits.' },
+        ],
+      },
+      {
+        heading: 'Outlook',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Open rules', text: 'In Outlook.com or the new Outlook, open **Settings**, then **Mail**, then **Rules**, and click **Add new rule**.' },
+              { title: 'Pick the senders', text: 'Name it “Points statements”. Add the condition **Sender address includes** with your programs’ domains, like **united.com** and **email-marriott.com**.' },
+              { title: 'Only statements', text: 'Add a second condition, **Subject includes**, with the words **statement**, **account summary** and **account update**. Both conditions have to match, so ads stay put.' },
+              { title: 'Redirect it', text: 'For the action, pick **Redirect to** and paste your Wallet address. Redirect keeps the program as the sender, which is how we know the email is real. Click **Save**.' },
+            ],
+          },
+          { kind: 'warn', title: 'Work email', text: 'Many companies block forwarding mail outside the company. If yours does, use a personal email for your loyalty accounts.' },
+        ],
+      },
+      {
+        heading: 'Apple Mail and iCloud',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Use iCloud.com', text: 'Rules made on iCloud.com run in iCloud, so they work even when your Mac and iPhone are off. Sign in at iCloud.com and open **Mail**.' },
+              { title: 'Add a rule', text: 'Click the gear, then **Rules**, then **Add a Rule**. Pick **is from** and type the exact address a past statement came from (open one and look at the sender). Programs send statements from their own address, so ads from the same company aren’t caught.' },
+              { title: 'Forward it', text: 'Pick **Forward to**, paste your Wallet address and click **Done**. Make one rule for each program.' },
+            ],
+          },
+          { kind: 'note', title: 'Mail on a Mac', text: 'Rules in the Mail app on a Mac only run while Mail is open. If you use one, pick **Redirect Message** so the program stays the sender.' },
+        ],
+      },
+      {
+        heading: 'Who the statements come from',
+        blocks: [
+          {
+            kind: 'table',
+            head: ['Program', 'Emails come from'],
+            rows: STATEMENT_SENDERS.map((s) => [s.name, s.domains.join(', ')]),
+            note: 'Mail from these domains or their subdomains (like news.united.com). Checked December 2026. If a program you use isn’t here, or a statement didn’t update your Wallet, [tell us](/support).',
+          },
+          { kind: 'p', text: `Statement subject words we filter on: ${STATEMENT_SUBJECTS.join(', ')}. A Gmail filter for every program at once: ${gmailStatementQuery()}` },
+          { kind: 'warn', title: 'Bank statements', text: 'Chase, Amex, Capital One and Citi often leave the points balance out of their emails. When an email shows it, we update your Wallet. When it doesn’t, nothing changes.' },
+        ],
+      },
+      {
+        heading: 'Without a filter',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'You can also forward one statement by hand, from the email you sign in with, to your Wallet address or to the same plans@ address you send bookings to. We spot that it’s a statement and update your Wallet instead of a trip.',
+          },
+          { kind: 'checklist', items: ['The Wallet shows “Updated from email” and the statement’s date under each balance it changed', 'Typing a new balance yourself always wins until the next statement', 'An older statement never replaces a newer one', 'Get a new Wallet address any time; the old one stops working'] },
+        ],
+      },
+    ],
+    tools: [T.wallet, T.programs, T.worth],
     updated: 'December 2026',
   },
 ];

@@ -9,10 +9,13 @@ import { ALERT_PLANS, POINTS_PLANS } from './plans';
  * - Group budgeting (Per person, who paid, settle up, guests with someone other than the owner): the same
  *   rule as invites (trip_can_invite). Enforced by triggers in paid-group-budget.sql; prices, the total and
  *   your own share stay free.
- * - Points tools (wallet, award deals, calculators): Explorer and Jetsetter. The data behind them costs money.
- *   Program guides and how-to articles stay free.
+ * - Group polls (making options with Add an option / Compare with…): the same rule as invites, checked in the
+ *   trip page (canMakeOptions). Voting and picking are free; Professional planners always can.
+ * - Points tools (award deals, calculators): Explorer and up. The data behind them costs money.
+ *   The Wallet (typed-in cards, status and balances), program guides and how-to articles stay free.
+ * - Wallet balances from forwarded statement emails: Explorer and up (STATEMENT_PLANS, enforced in api/email-in.ts).
  */
-export { ALERT_PLANS, canInviteOnPlan, INVITE_PLANS, POINTS_PLANS } from './plans';
+export { ALERT_PLANS, canInviteOnPlan, INVITE_PLANS, POINTS_PLANS, STATEMENT_PLANS } from './plans';
 
 /** Can the signed-in person use the points tools? null while we check if they're an admin (admins always can). */
 export function usePointsAccess(): boolean | null {

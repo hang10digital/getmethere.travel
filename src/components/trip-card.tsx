@@ -45,7 +45,7 @@ export function TripCard({
 }) {
   const owner = useStore(selectUser(trip.ownerId), trip.ownerId);
   const me = useStore(selectCurrentUser);
-  // Someone else's trip: + keeps it with one of yours (Saved for this trip, on its Ideas), to borrow
+  // Someone else's trip: + keeps it with one of yours (on its Resources tab), to borrow
   // plans from while you plan. Never on a trip you own or are already on.
   const theirs = !me || (trip.ownerId !== me.id && !trip.memberIds.includes(me.id));
   return (

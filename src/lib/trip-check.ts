@@ -92,8 +92,30 @@ function ends(i: Item): [string | undefined, string | undefined] {
   return [i.details.location, i.details.location];
 }
 
+/** The words of each part of a place name, lower case: "The Westin, Mammoth" → [["the","westin"],["mammoth"]]. */
+const placeParts = (s?: string) =>
+  (s ?? '')
+    .toLowerCase()
+    .split(',')
+    .map((p) => p.replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean))
+    .filter((w) => w.length);
+
+/**
+ * Two names for the same town, however they're typed: "mammoth" and "Mammoth Lakes", "Kyoto" and
+ * "Gion, Kyoto". True when every word of one part of a name appears in a part of the other.
+ */
+export function samePlace(a?: string, b?: string): boolean {
+  const pa = placeParts(a);
+  const pb = placeParts(b);
+  const inside = (x: string[], y: string[]) => x.every((w) => y.includes(w));
+  return pa.some((x) => pb.some((y) => inside(x, y) || inside(y, x)));
+}
+
 export function checkTrip(all: Item[], extra: ExtraCoords = {}): TripIssue[] {
-  const where = (text?: string) => bundled(text) ?? (text ? (extra[text.trim()] ?? null) : null);
+  const where = (text?: string) => bundled(text) ?? (text ? (extra[text.trim()] ?? extra[text.trim().toLowerCase()] ?? null) : null);
+  // Looked up on the map rather than known from our list: a bare "mammoth" can land on the wrong
+  // Mammoth, so these are trusted less (see the far-apart check).
+  const guessed = (text?: string) => !!text && !bundled(text);
   const dated = all
     .filter((i) => i.day)
     .sort((a, b) => `${a.day} ${a.time ?? '99'}`.localeCompare(`${b.day} ${b.time ?? '99'}`));
@@ -150,14 +172,20 @@ export function checkTrip(all: Item[], extra: ExtraCoords = {}): TripIssue[] {
 
   // 2. Far apart with nothing between: the end of one plan and the start of the next are 150+ km apart
   // and neither is a journey. Only places we can place on the map count, so it rarely cries wolf.
-  let at: { place: string; pt: [number, number]; item: Item } | null = null;
-  for (const i of dated) {
-    if (i.category === 'other') continue;
+  type Spot = { place: string; pt: [number, number]; item: Item; before?: [number, number] };
+  let at: Spot | null = null as Spot | null;
+  const placed = dated.filter((i) => i.category !== 'other');
+  for (const [n, i] of placed.entries()) {
     const [start, end] = ends(i);
     const startPt = where(start);
-    if (at && startPt && i.category !== 'travel') {
+    if (at && startPt && i.category !== 'travel' && !samePlace(at.place, start)) {
       const d = km(at.pt, startPt);
-      if (d > FAR_KM) {
+      // A map guess that's far from both its neighbours while they're close to each other is the
+      // wrong town of that name (a hotel's "mammoth" between two days in Mammoth Lakes), not a gap.
+      const nextPt = placed.slice(n + 1).map((j) => where(ends(j)[0])).find((p): p is [number, number] => !!p);
+      const wrongHere = guessed(start) && !!nextPt && km(at.pt, nextPt) <= FAR_KM;
+      const wrongBefore = guessed(at.place) && !!at.before && km(at.before, startPt) <= FAR_KM;
+      if (d > FAR_KM && !wrongHere && !wrongBefore) {
         const a = shortPlace(at.place) || town(at.place);
         const b = shortPlace(start) || town(start);
         issues.push({
@@ -175,7 +203,11 @@ export function checkTrip(all: Item[], extra: ExtraCoords = {}): TripIssue[] {
     }
     // A travel item with a start the map knows also bridges from wherever they were.
     const endPt = where(end);
-    if (endPt) at = { place: end!, pt: endPt, item: i };
+    const prev: Spot | null = at;
+    if (endPt && prev && samePlace(prev.place, end)) {
+      // Same town under another name: keep the point we trust more (our list over a map guess).
+      at = guessed(end) && !guessed(prev.place) ? { ...prev, item: i } : { place: end!, pt: endPt, item: i, before: prev.before };
+    } else if (endPt) at = { place: end!, pt: endPt, item: i, before: prev?.pt };
     else if (i.category === 'travel') at = null;
   }
 

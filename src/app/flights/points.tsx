@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { IdeaTile, RewardsTile, ToolTile } from '@/components/award-ui';
 import { CitySection } from '@/components/city-ui';
@@ -19,7 +19,7 @@ import { useLoad } from '@/hooks/use-load';
 import { loadWallet } from '@/lib/api';
 import { dealGoesTo, flightQuery, monthOf, type FlightDeal } from '@/lib/deals';
 import { MONTH_ORDER } from '@/lib/explore';
-import { EMPTY_ALERT, useAlerts, type NewAlert } from '@/lib/fare-alerts';
+import { EMPTY_ALERT, type NewAlert } from '@/lib/fare-alerts';
 import { originCode } from '@/lib/fares';
 import { useFromField, useHomeCode, useHomeFrom } from '@/lib/flight-home';
 import { resolvePlace } from '@/lib/geo';
@@ -94,7 +94,6 @@ function FlightPointsScreenBody() {
   const [have, setHave] = useState<Have[]>([]);
   const [view, setView] = useState<'cards' | 'list'>('cards');
   const [sort, setSort] = useState<Sort>('value');
-  const { alerts } = useAlerts(!!user);
 
   const home = useHomeCode();
   const airport = home ? airportInfo(home) : undefined;
@@ -163,6 +162,19 @@ function FlightPointsScreenBody() {
       <View style={styles.fields}>
         <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" idle={home ? [{ label: home, detail: 'Home' }] : []} />
         <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or region" continents known={toKnown} />
+        {/* View switch and alerts share the search row, so search + filters fit in two rows like Deals. */}
+        <View style={styles.alertBits}>
+          <Segmented
+            accessibilityLabel="View"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'cards', label: 'Cards' },
+              { value: 'list', label: 'List' },
+            ]}
+          />
+          <CreateAlertButton start={alertStart} />
+        </View>
       </View>
       <FilterBar
         count={results.length}
@@ -187,29 +199,6 @@ function FlightPointsScreenBody() {
         {hasBalances ? <MultiSelect label="My points" values={have} options={HAVE_OPTIONS} onChange={setHave} /> : null}
         <SingleSelect label="Seats" value={seats} options={SEAT_OPTIONS} onChange={setSeats} />
       </FilterBar>
-      <View style={styles.viewRow}>
-        <Segmented
-          accessibilityLabel="View"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'cards', label: 'Cards' },
-            { value: 'list', label: 'List' },
-          ]}
-        />
-        <View style={styles.alertBits}>
-          {alerts?.length ? (
-            <Link href="/alerts" asChild>
-              <Pressable hitSlop={6}>
-                <ThemedText type="small" style={{ color: Accent }}>
-                  {`Your alerts (${alerts.length})`}
-                </ThemedText>
-              </Pressable>
-            </Link>
-          ) : null}
-          <CreateAlertButton start={alertStart} />
-        </View>
-      </View>
       {results.length === 0 ? <ThemedText themeColor="textSecondary">No points deals match. Try another place or fewer filters.</ThemedText> : null}
       {view === 'cards' ? (
         <CardGrid>
@@ -251,7 +240,7 @@ function FlightPointsScreenBody() {
         </CitySection>
       ) : null}
 
-      <CitySection title="How-tos" more={{ href: '/rewards/tools', label: 'Points calculators' }}>
+      <CitySection title="How-tos" more={{ href: '/rewards/tools', label: 'Points tools' }}>
         <View style={styles.links}>
           {LEARN.map((g) => (
             <Link key={g.id} href={`/rewards/learn/${g.id}`}>
@@ -276,8 +265,7 @@ function FlightPointsScreenBody() {
 }
 
 const styles = StyleSheet.create({
-  alertBits: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  viewRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
+  alertBits: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, zIndex: 20 },
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
 });

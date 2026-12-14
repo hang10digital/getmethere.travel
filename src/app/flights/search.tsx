@@ -22,7 +22,9 @@ import { CABIN_LABELS, openAirlineSite, useFlightSearch, type Cabin, type RouteS
 import { useFromField } from '@/lib/flight-home';
 import { formatDuration } from '@/lib/flight-times';
 import { formatTime, usePrefs } from '@/lib/prefs';
-import type { NewItem } from '@/lib/store';
+import { getState, selectCurrentUser, type NewItem } from '@/lib/store';
+import { addItem, createTrip, PlanLimitError } from '@/lib/api';
+import { setItemCost } from '@/lib/budget';
 import type { FlightLeg } from '@/lib/types';
 
 type Sort = 'best' | 'cheapest' | 'fastest' | 'earliest';
@@ -530,7 +532,7 @@ function TripReview({
   const asBack = { ...trip, out: trip.back!, back: undefined };
   return (
     <View style={{ gap: Spacing.two }}>
-      <StepHeading step={3} title="Your round trip" note="Book both flights together, or add them to a trip. Each flight also has its own + Add to trip." />
+      <StepHeading step={3} title="Your round trip" note="Book both flights together, start a new trip with them, or add them to a trip you have. Each flight also has its own + Add to trip." />
       <View style={[styles.card, { borderColor: Accent, borderWidth: 1.5, backgroundColor: theme.background, gap: Spacing.one }]}>
         <PickedLeg label="Flight out" flight={{ ...trip, back: undefined }} narrow={narrow} party={party} onChange={onChangeOut} />
         <View style={[styles.reviewRule, { backgroundColor: theme.backgroundSelected }]} />
@@ -550,9 +552,10 @@ function TripReview({
               </Pressable>
             ) : null}
           </View>
-          <View style={styles.reviewActions}>
-            <AddToTripButton flight={trip} party={party} short={false} label="+ Add both to trip" />
-            <Button label="Book round trip ↗" onPress={() => openPartner(trip.link, 'flights')} />
+          <View style={[styles.reviewActions, narrow && styles.reviewActionsNarrow]}>
+            <StartTripButton flight={trip} />
+            <AddToTripButton flight={trip} party={party} short={false} label="+ Add both to a trip" />
+            <Button label="Book round trip ↗" onPress={() => openPartner(trip.link, 'flights')} style={narrow ? { alignSelf: 'stretch' } : undefined} />
           </View>
         </View>
       </View>
@@ -832,7 +835,8 @@ function AddToTripButton({ flight: f, party, short, oneLeg, label }: { flight: S
       where: cityOf(f.out.to),
       items: [legItem(f.out, f.airline), ...(f.back ? [legItem(f.back, f.airline)] : [])],
       cost: oneLeg ? undefined : { amount: f.price, currency: f.currency, perPerson: false },
-      newTripTitle: `${cityOf(f.out.to)} trip`,
+      newTripTitle: tripTitle(f, oneLeg),
+      newTripDates: tripDates(f, oneLeg),
       onAdded: (t) => setInTrip(t.title),
       onUndone: () => setInTrip(null),
     });
@@ -849,6 +853,72 @@ function AddToTripButton({ flight: f, party, short, oneLeg, label }: { flight: S
         {inTrip ? '✓ Added' : (label ?? (short ? '+ Trip' : '+ Add to trip'))}
       </ThemedText>
     </Pressable>
+  );
+}
+
+/** The days a trip with these flights covers: first take-off to last landing. */
+function tripDates(f: SearchFlight, oneLeg?: boolean) {
+  const last = !oneLeg && f.back ? f.back : f.out;
+  return { start: f.out.depart.slice(0, 10), end: (last.arrive ?? last.depart).slice(0, 10) };
+}
+
+/** "Atlanta, Jan 4–11", "Atlanta, Jan 30–Feb 6" or, one way, "Atlanta, Jan 4". */
+function tripTitle(f: SearchFlight, oneLeg?: boolean) {
+  const { start, end } = tripDates(f, oneLeg);
+  const md = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const when = !oneLeg && f.back && end !== start ? (start.slice(0, 7) === end.slice(0, 7) ? `${md(start)}–${Number(end.slice(8))}` : `${md(start)}–${md(end)}`) : md(start);
+  return `${cityOf(f.out.to)}, ${when}`;
+}
+
+/**
+ * "Start a trip with these flights": one tap makes a new trip named for the city and dates, puts both
+ * flights on its days with the fare in the budget, and opens it. (The trip picker's New trip does the
+ * same from + Add to trip, without opening it.)
+ */
+function StartTripButton({ flight: f }: { flight: SearchFlight }) {
+  const theme = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const start = async () => {
+    if (!selectCurrentUser(getState())) return router.push('/sign-in');
+    setBusy(true);
+    setProblem(null);
+    try {
+      const { start: plannedStart, end: plannedEnd } = tripDates(f);
+      const trip = await createTrip({ title: tripTitle(f), visibility: 'private', coverEmoji: '✈️', destination: cityOf(f.out.to), plannedStart, plannedEnd });
+      const legs = [f.out, ...(f.back ? [f.back] : [])];
+      for (const [n, leg] of legs.entries()) {
+        const id = await addItem(trip.id, legItem(leg, f.airline));
+        if (n === 0) await setItemCost(trip.id, id, { amount: f.price, currency: f.currency, perPerson: false }).catch(() => undefined);
+      }
+      router.push({ pathname: '/trips/[id]', params: { id: trip.id } });
+    } catch (e) {
+      if (e instanceof PlanLimitError) router.push('/pricing');
+      else setProblem((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View>
+      <Pressable
+        onPress={start}
+        disabled={busy}
+        accessibilityRole="button"
+        style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
+          styles.addTrip,
+          { borderColor: hovered ? theme.textSecondary : theme.backgroundSelected, backgroundColor: theme.background, opacity: busy ? 0.6 : 1 },
+        ]}>
+        <ThemedText style={[styles.addTripText, { color: theme.text }]} numberOfLines={1}>
+          {busy ? 'Starting your trip…' : '✈︎ Start a new trip with these'}
+        </ThemedText>
+      </Pressable>
+      {problem ? (
+        <ThemedText type="small" style={{ color: '#C2410C' }}>
+          {problem}
+        </ThemedText>
+      ) : null}
+    </View>
   );
 }
 
@@ -909,7 +979,7 @@ const styles = StyleSheet.create({
   tag: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 },
   tagText: { fontSize: 11, lineHeight: 16, fontWeight: '700' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  addTrip: { borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: 12, paddingVertical: 5 },
+  addTrip: { alignItems: 'center', borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: 12, paddingVertical: 5 },
   addTripText: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   book: { backgroundColor: Accent, borderRadius: Radius.button, paddingHorizontal: 14, paddingVertical: 6 },
   bookText: { color: '#ffffff', fontSize: 13, lineHeight: 18, fontWeight: '700' },
@@ -922,6 +992,8 @@ const styles = StyleSheet.create({
   reviewTotal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, paddingVertical: 6 },
   reviewTotalNarrow: { flexDirection: 'column', alignItems: 'stretch' },
   reviewPrice: { fontSize: 24, lineHeight: 30, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  // Phones: full-width buttons, Book on top.
+  reviewActionsNarrow: { flexDirection: 'column-reverse', alignItems: 'stretch', flexWrap: 'nowrap', width: '100%' },
   reviewActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap', justifyContent: 'flex-end' },
   pick: { borderWidth: 1, borderColor: Accent, borderRadius: Radius.button, paddingHorizontal: 12, paddingVertical: 5 },
   pickText: { color: Accent, fontSize: 13, lineHeight: 18, fontWeight: '700' },

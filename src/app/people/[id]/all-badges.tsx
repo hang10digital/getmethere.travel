@@ -2,7 +2,12 @@ import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
-import { BadgeTile, MetalCounts, trackState } from "@/components/badge-ui";
+import {
+  BadgeTile,
+  MetalCounts,
+  trackState,
+  sortByDone,
+} from "@/components/badge-ui";
 import { BackLink } from "@/components/hero-top";
 import { ThemedText } from "@/components/themed-text";
 import { Chip, ErrorText, Grid, Screen } from "@/components/ui";
@@ -28,29 +33,6 @@ const STATES: { value: State; label: string }[] = [
   { value: "progress", label: "In progress" },
   { value: "new", label: "Not started" },
 ];
-
-/** Complete badges by finish then newest, in progress ones closest first, not started ones as listed. */
-function sortTracks(list: BadgeTrack[]): BadgeTrack[] {
-  const order = { complete: 0, progress: 1, new: 2 };
-  return [...list].sort((a, b) => {
-    const sa = trackState(a);
-    const sb = trackState(b);
-    if (sa !== sb) return order[sa] - order[sb];
-    if (sa === "complete")
-      return (
-        b.top!.metal - a.top!.metal ||
-        (b.top!.earnedOn ?? "").localeCompare(a.top!.earnedOn ?? "")
-      );
-    if (sa === "progress")
-      return (
-        (b.top?.level ?? 0) / b.badges.length +
-        progressOf(b) / b.badges.length -
-        ((a.top?.level ?? 0) / a.badges.length +
-          progressOf(a) / a.badges.length)
-      );
-    return 0;
-  });
-}
 
 /**
  * Every badge on one page as small tiles: completed ones first (full colour), then in progress (closest to
@@ -81,7 +63,7 @@ export default function AllBadgesScreen() {
   const inGroup = report.tracks.filter(
     (t) => group === "all" || t.group === group,
   );
-  const sorted = sortTracks(inGroup);
+  const sorted = sortByDone(inGroup);
   const sections = STATES.filter(
     (s) => state === "all" || s.value === state,
   ).map((s) => ({

@@ -10,6 +10,8 @@ import { AreaEditor, areaHeart, areaPageHref, useAreaVotes, AreaPhoto, AreaTags,
 import { CityMissing, CitySection, staysHref, ThingCard, useCity } from '@/components/city-ui';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { GuideTeaser, guideHref } from '@/components/guide-ui';
+import { useAreaFeatured, useAreaScope } from '@/components/area-scope';
+import { withFeatured } from '@/components/featured';
 import { CardGrid, cityHref, placeHeart, placeHref, PlaceCard } from '@/components/place-card';
 import { StaysMap, type MapPin } from '@/components/stays-map';
 import { ThemedText } from '@/components/themed-text';
@@ -43,6 +45,10 @@ export default function AreaScreen() {
   const wiki = useWiki(area && !area.blurb ? area.name : undefined, city?.name);
   const { lists } = useCityLists(city?.key);
   const votes = useAreaVotes(area);
+  const scope = useAreaScope(city, areaParam);
+  const featuredDo = useAreaFeatured(city, scope, 'do');
+  const featuredEat = useAreaFeatured(city, scope, 'eat');
+  const featuredStay = useAreaFeatured(city, scope, 'stay');
   const guide = useGuide(city && area ? guideKey(city.key, area.key) : undefined, area?.name ?? '');
 
   usePageMeta(
@@ -137,8 +143,8 @@ export default function AreaScreen() {
         more={see.length ? { href: areaPageHref(area, 'see-and-do'), label: see.length > PREVIEW ? `View all ${see.length}` : 'Filter' } : undefined}>
         {see.length ? (
           <CardGrid>
-            {see.slice(0, PREVIEW).map((p) => (
-              <PlaceCard key={p.key} place={p} />
+            {withFeatured(see.slice(0, PREVIEW), featuredDo, { all: see, keepLength: true }).map(({ place: p, featured }) => (
+              <PlaceCard key={p.key} place={p} featured={featured} />
             ))}
           </CardGrid>
         ) : (
@@ -151,8 +157,8 @@ export default function AreaScreen() {
           title={`Eat & drink in ${area.name}`}
           more={{ href: areaPageHref(area, 'eat-and-drink'), label: eat.length > PREVIEW ? `View all ${eat.length}` : 'Filter' }}>
           <CardGrid>
-            {eat.slice(0, PREVIEW).map((p) => (
-              <ThingCard key={p.key} place={p} kicker={kindLine(p)} />
+            {withFeatured(eat.slice(0, PREVIEW), featuredEat, { all: eat, keepLength: true }).map(({ place: p, featured }) => (
+              <ThingCard key={p.key} place={p} kicker={kindLine(p)} featured={featured} />
             ))}
           </CardGrid>
         </CitySection>
@@ -168,8 +174,8 @@ export default function AreaScreen() {
         }>
         {stays.length ? (
           <CardGrid>
-            {stays.slice(0, ROW).map((p) => (
-              <PlaceCard key={p.key} place={p} />
+            {withFeatured(stays.slice(0, ROW), featuredStay, { all: stays, keepLength: true }).map(({ place: p, featured }) => (
+              <PlaceCard key={p.key} place={p} featured={featured} />
             ))}
           </CardGrid>
         ) : null}

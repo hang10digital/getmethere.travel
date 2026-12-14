@@ -6,6 +6,8 @@ import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { RewardsTile } from '@/components/award-ui';
 import { LearnTiles } from '@/components/learn-tiles';
+import { CardGuideTiles } from '@/components/card-guide-tiles';
+import { CARD_GUIDES } from '@/lib/card-guides';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { LEARN } from '@/lib/rewards-learn';
@@ -27,10 +29,13 @@ export default function RewardsScreen() {
       </View>
       <Grid minWidth={260} max={2} rowGap={Spacing.three}>
         <HubTile href="/flights/points" title="Points deals" note="Award trips where points go furthest, and tools that find the seats." />
-        <HubTile href="/rewards/tools" title="Points tools" note="Is this award worth it, transfer and status calculators, and what your points are worth." />
+        <HubTile href="/rewards/tools" title="Points tools" note="Five tools, each on its own page: is this award worth it, transfers, status, and what your points are worth." />
       </Grid>
       <CitySection title="Points how-tos" note="Short, visual guides to getting more from your points.">
         <LearnTiles guides={LEARN} />
+      </CitySection>
+      <CitySection title="Card guides" note="The big travel cards: what they earn, the fee against the credits, and who they suit.">
+        <CardGuideTiles guides={CARD_GUIDES} />
       </CitySection>
       {KINDS.map(({ kind, note }) => (
         <CitySection key={kind} title={KIND_TITLES[kind]} note={note}>

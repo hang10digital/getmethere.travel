@@ -96,7 +96,7 @@ export function NothingSaved() {
   return (
     <ThemedText type="small" themeColor="textSecondary">
       Tap the bookmark on a trip, guide, city, neighbourhood, list, day, experience, event, hotel, place or lounge to keep it here.{' '}
-      <Link href="/">
+      <Link href="/discover">
         <ThemedText type="small" style={{ color: Accent }}>
           Explore trips →
         </ThemedText>

@@ -3,12 +3,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CityMissing, SubpageHead, ThingCard, useCity } from '@/components/city-ui';
-import { featuredAsPlace, featuredSlots, useFeatured, withFeatured } from '@/components/featured';
+import { featuredAsPlace, featuredSlots, withFeatured } from '@/components/featured';
 import { ExperienceTile, TicketCard } from '@/components/ideas-ui';
 import { FilterBar, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { placeHeart, PlaceCard } from '@/components/place-card';
 import { type CityArea } from '@/lib/areas';
-import { AreaMissing, areaPlace, useAreaScope } from '@/components/area-scope';
+import { AreaMissing, areaPlace, useAreaFeatured, useAreaScope } from '@/components/area-scope';
 import { areaHref } from '@/components/area-ui';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
@@ -86,7 +86,7 @@ export function ThingsScreen({ view, areaKey }: { view: ThingsView; /** Just one
   const [cuisine, setCuisine] = useState<string[]>(list(params.cuisine));
   const [time, setTime] = useState<TimeOfDay[]>(list(params.time) as TimeOfDay[]);
   const [cost, setCost] = useState<CostBand[]>(list(params.cost).map(Number).filter((n) => n >= 0 && n <= 3) as CostBand[]);
-  const [area, setArea] = useState<string[]>(list(params.area));
+  const [area, setArea] = useState<string[]>(areaKey ? [] : list(params.area)); // inside a neighbourhood page, params.area is its own URL slug, not a filter
   const [who, setWho] = useState<Party[]>(list(params.who) as Party[]);
   const [when, setWhen] = useState<Season[]>(list(params.when) as Season[]);
   const [quick, setQuick] = useState<Quick[]>(list(params.pick) as Quick[]);
@@ -107,7 +107,8 @@ export function ThingsScreen({ view, areaKey }: { view: ThingsView; /** Just one
         cuisine: join(cuisine),
         time: join(time),
         cost: join(cost),
-        area: join(area),
+        // Inside a neighbourhood page `area` is the route's own slug: leave it alone.
+        ...(areaKey ? {} : { area: join(area) }),
         who: join(who),
         when: join(when),
         pick: join(quick),
@@ -117,7 +118,7 @@ export function ThingsScreen({ view, areaKey }: { view: ThingsView; /** Just one
       });
     }, 300);
     return () => clearTimeout(t);
-  }, [view, query, kind, cuisine, time, cost, area, who, when, quick, extras, sort, section]);
+  }, [view, areaKey, query, kind, cuisine, time, cost, area, who, when, quick, extras, sort, section]);
 
   const scope = useAreaScope(city, view === 'experiences' ? undefined : areaKey);
   const inArea = scope.area;
@@ -151,7 +152,7 @@ export function ThingsScreen({ view, areaKey }: { view: ThingsView; /** Just one
   const filterKey = `${query}|${view}|${kind}|${cuisine}|${time}|${cost}|${area}|${who}|${when}|${quick}|${extras}|${sort}`;
   const { page, more, shown, total } = usePaging(places, filterKey, 24);
   // Experiences: single businesses that run them (a cruise line, a surf school) take the featured slots.
-  const featuredHere = useFeatured(city?.key, view === 'experiences' ? 'experience' : group === 'eat' ? 'eat' : 'do');
+  const featuredHere = useAreaFeatured(city, scope, view === 'experiences' ? 'experience' : group === 'eat' ? 'eat' : 'do');
   const where = city ? (inArea ? areaPlace(inArea, city) : city.name) : '';
   const heading = `${TITLES[view]} in ${inArea ? inArea.name : city?.name ?? ''}`;
   usePageTitle(city ? heading : undefined);
@@ -335,7 +336,7 @@ export function ThingsScreen({ view, areaKey }: { view: ThingsView; /** Just one
       ) : (
         <>
           <Grid minWidth={260} max={3} rowGap={Spacing.four}>
-            {withFeatured(page, featuredHere, { all, only: filtered || inArea ? places : undefined }).map(({ place: p, featured }) => {
+            {withFeatured(page, featuredHere, { all, only: filtered ? places : undefined }).map(({ place: p, featured }) => {
               const t = ticketsOf(p);
               return (
                 <ThingCard

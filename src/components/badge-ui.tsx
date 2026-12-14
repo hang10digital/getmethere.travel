@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Link } from "expo-router";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Modal,
   Pressable,
@@ -264,7 +264,7 @@ export function BadgeChip({
     >
       <BadgeMedal icon={badge.icon} metal={badge.metal} size={size} />
       <ThemedText type="smallBold" style={styles.chipName} numberOfLines={2}>
-        {badge.name}
+        {keepLastWordsTogether(badge.name)}
       </ThemedText>
       <ThemedText
         type="small"
@@ -321,6 +321,139 @@ function LevelDots({ track }: { track: BadgeTrack }) {
   );
 }
 
+/**
+ * A little shine for badges with every level done: a soft highlight across the top, a diagonal sheen and
+ * two small sparkles. On a computer the sheen brightens and the card lifts a touch on hover.
+ */
+function Shine({ bright }: { bright?: boolean }) {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <LinearGradient
+        colors={["rgba(255,255,255,0.12)", "rgba(255,255,255,0)"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 0.55 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={[
+          "rgba(255,255,255,0)",
+          bright ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.1)",
+          "rgba(255,255,255,0)",
+        ]}
+        locations={bright ? [0.3, 0.45, 0.6] : [0.4, 0.52, 0.64]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <ThemedText
+        style={[styles.sparkle, { top: 12, right: 16, fontSize: 14 }]}
+      >
+        ✦
+      </ThemedText>
+    </View>
+  );
+}
+
+/** React Native Web adds `hovered` to a Pressable's state; phones never set it. */
+const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
+
+/** A soft white glow behind a finished badge's medallion. */
+function Glow({ size, children }: { size: number; children: ReactNode }) {
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        shadowColor: "#ffffff",
+        shadowOpacity: 0.4,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 0 },
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** Joins the last two words with a no-break space, so a line never ends with one word left on its own. */
+export const keepLastWordsTogether = (text: string) =>
+  text.replace(/ (\S+)$/, "\u00A0$1");
+
+/** First words of badge goals and how they read once done: "Visit 25 countries" → "Visited 25 countries". */
+const PAST: Record<string, string> = {
+  Visit: "Visited",
+  Fly: "Flew",
+  Go: "Went",
+  Drive: "Drove",
+  Take: "Took",
+  See: "Saw",
+  Set: "Set",
+  Stay: "Stayed",
+  Reach: "Reached",
+  Travel: "Travelled",
+  Start: "Started",
+  Plan: "Planned",
+  Have: "Had",
+  Get: "Got",
+  Make: "Made",
+  Share: "Shared",
+  Put: "Put",
+  Add: "Added",
+  Copy: "Copied",
+  Cross: "Crossed",
+  Spend: "Spent",
+  Ride: "Rode",
+  Join: "Joined",
+  Organise: "Organised",
+  Hike: "Hiked",
+  Sleep: "Slept",
+  Eat: "Ate",
+  Try: "Tried",
+  Do: "Did",
+  Catch: "Caught",
+  Use: "Used",
+  Land: "Landed",
+  Book: "Booked",
+  Collect: "Collected",
+  Explore: "Explored",
+  Swim: "Swam",
+  Spot: "Spotted",
+  Walk: "Walked",
+  Camp: "Camped",
+  Sail: "Sailed",
+  Cruise: "Cruised",
+  Pass: "Passed",
+  Follow: "Followed",
+  Help: "Helped",
+  Earn: "Earned",
+  Be: "Were",
+};
+
+/** What a finished badge's top level took, said as done: "Visited every country in the Nordics". */
+export function achieved(goal: string): string {
+  // Collections list their countries after a colon; the card only needs the headline.
+  const [first, ...rest] = goal.split(":")[0].split(" ");
+  const past = PAST[first];
+  return keepLastWordsTogether(
+    past ? [past, ...rest].join(" ") : goal.split(":")[0],
+  );
+}
+
+/** "✓ Gold · All 5 levels · Jul 2026" for a finished badge. */
+function doneTag(t: BadgeTrack): string {
+  const top = t.top!;
+  const levels = t.badges.length;
+  const when = top.earnedOn ? earnedLabel(top).replace("Earned ", "") : "";
+  return [
+    "✓ " + METAL_NAMES[top.metal],
+    levels > 1 ? `All ${levels} levels` : "",
+    when,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** True when every level of a track is done. */
 export const isComplete = (t: BadgeTrack) => !t.next && !!t.top;
 
@@ -328,6 +461,32 @@ export const isComplete = (t: BadgeTrack) => !t.next && !!t.top;
 export function trackState(t: BadgeTrack): "complete" | "progress" | "new" {
   if (isComplete(t)) return "complete";
   return t.value > 0 || t.top ? "progress" : "new";
+}
+
+/**
+ * Badges done first (best finish, then newest), then in progress by how much of the whole badge is done
+ * (levels earned plus progress to the next), then not started, as listed.
+ */
+export function sortByDone(list: BadgeTrack[]): BadgeTrack[] {
+  const order = { complete: 0, progress: 1, new: 2 };
+  return [...list].sort((a, b) => {
+    const sa = trackState(a);
+    const sb = trackState(b);
+    if (sa !== sb) return order[sa] - order[sb];
+    if (sa === "complete")
+      return (
+        b.top!.metal - a.top!.metal ||
+        (b.top!.earnedOn ?? "").localeCompare(a.top!.earnedOn ?? "")
+      );
+    if (sa === "progress")
+      return (
+        (b.top?.level ?? 0) / b.badges.length +
+        progressOf(b) / b.badges.length -
+        ((a.top?.level ?? 0) / a.badges.length +
+          progressOf(a) / a.badges.length)
+      );
+    return 0;
+  });
 }
 
 /**
@@ -349,12 +508,22 @@ export function TrackCard({ track }: { track: BadgeTrack }) {
   const body = (
     <>
       <View style={styles.cardHead}>
-        <BadgeMedal
-          icon={shown.icon}
-          metal={track.top ? track.top.metal : null}
-          size={52}
-          solid={done}
-        />
+        {done ? (
+          <Glow size={52}>
+            <BadgeMedal
+              icon={shown.icon}
+              metal={track.top!.metal}
+              size={52}
+              solid
+            />
+          </Glow>
+        ) : (
+          <BadgeMedal
+            icon={shown.icon}
+            metal={track.top ? track.top.metal : null}
+            size={52}
+          />
+        )}
         <View style={styles.cardText}>
           <ThemedText
             type="small"
@@ -378,8 +547,10 @@ export function TrackCard({ track }: { track: BadgeTrack }) {
             style={[styles.goal, soft]}
           >
             {next
-              ? `${track.top ? "Next: " : ""}${next.goal}`
-              : earnedLabel(track.top!)}
+              ? keepLastWordsTogether(
+                  `${track.top ? "Next: " : ""}${next.goal}`,
+                )
+              : achieved(track.top!.goal)}
           </ThemedText>
         </View>
       </View>
@@ -402,8 +573,7 @@ export function TrackCard({ track }: { track: BadgeTrack }) {
           <View style={styles.progressRow}>
             <View style={styles.doneTag}>
               <ThemedText style={styles.doneTagText}>
-                ✓ {levels > 1 ? `All ${levels} levels · ` : ""}
-                {METAL_NAMES[track.top!.metal]}
+                {doneTag(track)}
               </ThemedText>
             </View>
           </View>
@@ -433,24 +603,28 @@ export function TrackCard({ track }: { track: BadgeTrack }) {
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`${track.title}${done ? ", complete" : ""}: see ${levels === 1 ? "the badge" : `all ${levels} levels`}`}
-        style={[
+        style={(state) => [
           styles.card,
           { backgroundColor: theme.backgroundElement },
           done ? styles.cardDone : null,
+          done && isHovered(state) ? styles.lift : null,
         ]}
       >
-        {done ? (
-          <LinearGradient
-            colors={finishGradient(track.top!.metal)}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.card, styles.fill]}
-          >
-            {body}
-          </LinearGradient>
-        ) : (
-          body
-        )}
+        {(state) =>
+          done ? (
+            <LinearGradient
+              colors={finishGradient(track.top!.metal)}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.card, styles.fill]}
+            >
+              <Shine bright={isHovered(state)} />
+              {body}
+            </LinearGradient>
+          ) : (
+            body
+          )
+        }
       </Pressable>
       <LevelsSheet track={track} open={open} onClose={() => setOpen(false)} />
     </>
@@ -459,32 +633,48 @@ export function TrackCard({ track }: { track: BadgeTrack }) {
 
 /**
  * A small centred tile for a badge: medal on top, name, then the level or progress. Fully earned ones are
- * full colour; in progress ones show a thin bar; not started ones are quiet grey. For the Earned filter and
- * the View all page, where many badges sit side by side.
+ * full colour with a little shine; in progress ones show a thin bar; not started ones are quiet grey. `large`
+ * is the size of the badges page's cards (its Earned filter); the View all page uses the small one.
  */
-export function BadgeTile({ track }: { track: BadgeTrack }) {
+export function BadgeTile({
+  track,
+  large,
+}: {
+  track: BadgeTrack;
+  large?: boolean;
+}) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const done = isComplete(track);
   const shown = track.top ?? track.badges[0];
   const levels = track.badges.length;
   const sub = done
-    ? levels > 1
-      ? `All ${levels} levels`
-      : earnedLabel(track.top!).replace("Earned ", "")
+    ? doneTag(track)
     : track.top
       ? `Level ${track.top.level} of ${levels}`
       : track.value > 0
         ? progressLabel(track, formatShortDistance)
         : "Not started";
+  const medal = large ? 64 : 56;
+  const big = large ? styles.tileLarge : null;
   const inner = (
     <>
-      <BadgeMedal
-        icon={shown.icon}
-        metal={track.top ? track.top.metal : null}
-        size={56}
-        solid={done}
-      />
+      {done ? (
+        <Glow size={medal}>
+          <BadgeMedal
+            icon={shown.icon}
+            metal={track.top!.metal}
+            size={medal}
+            solid
+          />
+        </Glow>
+      ) : (
+        <BadgeMedal
+          icon={shown.icon}
+          metal={track.top ? track.top.metal : null}
+          size={medal}
+        />
+      )}
       {/* One-level badges are often named after their track; don't say it twice. */}
       <ThemedText
         type="small"
@@ -500,12 +690,22 @@ export function BadgeTile({ track }: { track: BadgeTrack }) {
         type="smallBold"
         style={[
           styles.tileName,
+          large ? styles.tileNameLarge : null,
           done ? { color: "#fff" } : !track.top ? { opacity: 0.6 } : null,
         ]}
         numberOfLines={1}
       >
         {track.top ? track.top.name : shown.name}
       </ThemedText>
+      {done ? (
+        <ThemedText
+          type="small"
+          style={[styles.tileDid, large ? styles.tileDidLarge : null]}
+          numberOfLines={2}
+        >
+          {achieved(track.top!.goal)}
+        </ThemedText>
+      ) : null}
       {!done && track.next && (track.top || track.value > 0) ? (
         <View style={{ alignSelf: "stretch", paddingHorizontal: Spacing.two }}>
           <ProgressBar value={progressOf(track)} metal={track.next.metal} />
@@ -515,11 +715,12 @@ export function BadgeTile({ track }: { track: BadgeTrack }) {
         type="small"
         style={[
           styles.tileSub,
+          large ? styles.tileSubLarge : null,
           { color: done ? "rgba(255,255,255,0.9)" : theme.textSecondary },
         ]}
         numberOfLines={1}
       >
-        {done ? `✓ ${sub}` : sub}
+        {sub}
       </ThemedText>
     </>
   );
@@ -529,24 +730,29 @@ export function BadgeTile({ track }: { track: BadgeTrack }) {
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`${track.title}, ${sub}`}
-        style={[
+        style={(state) => [
           styles.tile,
+          big,
           { backgroundColor: theme.backgroundElement },
           done ? styles.cardDone : null,
+          done && isHovered(state) ? styles.lift : null,
         ]}
       >
-        {done ? (
-          <LinearGradient
-            colors={finishGradient(track.top!.metal)}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.tile, styles.fill]}
-          >
-            {inner}
-          </LinearGradient>
-        ) : (
-          inner
-        )}
+        {(state) =>
+          done ? (
+            <LinearGradient
+              colors={finishGradient(track.top!.metal)}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.tile, big, styles.fill]}
+            >
+              <Shine bright={isHovered(state)} />
+              {inner}
+            </LinearGradient>
+          ) : (
+            inner
+          )
+        }
       </Pressable>
       <LevelsSheet track={track} open={open} onClose={() => setOpen(false)} />
     </>
@@ -632,7 +838,7 @@ function LevelsSheet({
                     {b.name}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {b.goal}
+                    {keepLastWordsTogether(b.goal)}
                   </ThemedText>
                 </View>
                 <ThemedText
@@ -759,7 +965,19 @@ export function MetalCounts({
 }
 
 /** Eleven steps, one per rank: done ones solid, the current one filling up, the rest faint. */
-function RankLadder({ report }: { report: BadgeReport }) {
+/**
+ * Eleven steps, one per rank: done ones solid, the current one filling up, the rest faint. Hover a step
+ * (or tap it on a phone) to see that rank's name and points.
+ */
+function RankLadder({
+  report,
+  peek,
+  onPeek,
+}: {
+  report: BadgeReport;
+  peek: number | null;
+  onPeek: (i: number | null) => void;
+}) {
   const r = report.rank;
   const fill = rankProgress(r, report.points);
   return (
@@ -775,22 +993,157 @@ function RankLadder({ report }: { report: BadgeReport }) {
                 : 1
               : 0;
         return (
-          <View
+          <Pressable
             key={x.name}
-            style={[styles.step, { backgroundColor: "rgba(255,255,255,0.22)" }]}
+            onHoverIn={() => onPeek(i)}
+            onHoverOut={() => onPeek(null)}
+            onPress={() => onPeek(peek === i ? null : i)}
+            accessibilityRole="button"
+            accessibilityLabel={`Rank ${lvl}, ${x.name}, ${x.at.toLocaleString("en-US")} points`}
+            style={styles.stepHit}
           >
             <View
-              style={{
-                width: `${Math.round(w * 100)}%`,
-                height: "100%",
-                backgroundColor: "#fff",
-                borderRadius: 3,
-              }}
-            />
-          </View>
+              style={[
+                styles.step,
+                { backgroundColor: "rgba(255,255,255,0.22)" },
+                peek === i ? styles.stepPeek : null,
+              ]}
+            >
+              <View
+                style={{
+                  width: `${Math.round(w * 100)}%`,
+                  height: "100%",
+                  backgroundColor: "#fff",
+                  borderRadius: 3,
+                }}
+              />
+            </View>
+          </Pressable>
         );
       })}
     </View>
+  );
+}
+
+/** "Rank 7 · Navigator · 240 points · 82 to go", for the ladder step being looked at. */
+function peekLabel(i: number, report: BadgeReport): string {
+  const x = RANKS[i];
+  const lvl = i + 1;
+  const status =
+    lvl < report.rank.level
+      ? "reached"
+      : lvl === report.rank.level
+        ? "you’re here"
+        : `${(x.at - report.points).toLocaleString("en-US")} to go`;
+  return `Rank ${lvl} · ${x.name} · ${x.at.toLocaleString("en-US")} points · ${status}`;
+}
+
+/** Every rank with the points it takes, the ones reached ticked and yours highlighted. */
+function RanksSheet({
+  report,
+  open,
+  onClose,
+}: {
+  report: BadgeReport;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const theme = useTheme();
+  const r = report.rank;
+  return (
+    <Modal
+      visible={open}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <Pressable
+        style={styles.backdrop}
+        onPress={onClose}
+        accessibilityLabel="Close"
+      >
+        <Pressable
+          style={[styles.sheet, { backgroundColor: theme.background }]}
+          onPress={() => {}}
+        >
+          <View style={styles.sheetHead}>
+            <View style={{ flex: 1 }}>
+              <ThemedText type="smallBold" style={styles.cardName}>
+                Traveller ranks
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {report.points.toLocaleString("en-US")} points so far. Bronze
+                levels are worth 1, silver 2, gold 3, platinum 5, diamond 8.
+              </ThemedText>
+            </View>
+            <Pressable
+              onPress={onClose}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+            >
+              <ThemedText
+                style={{ fontSize: 22, lineHeight: 24 }}
+                themeColor="textSecondary"
+              >
+                ×
+              </ThemedText>
+            </Pressable>
+          </View>
+          <ScrollView
+            style={{ maxHeight: 480 }}
+            contentContainerStyle={{ gap: Spacing.one }}
+          >
+            {RANKS.map((x, i) => {
+              const lvl = i + 1;
+              const here = lvl === r.level;
+              const reached = lvl <= r.level;
+              return (
+                <View
+                  key={x.name}
+                  style={[
+                    styles.rankRow,
+                    here ? { backgroundColor: theme.backgroundElement } : null,
+                  ]}
+                >
+                  <View style={{ opacity: reached ? 1 : 0.45 }}>
+                    <RankEmblem level={lvl} size={30} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <ThemedText
+                      type="smallBold"
+                      style={{ opacity: reached ? 1 : 0.7 }}
+                    >
+                      {x.name}
+                    </ThemedText>
+                    <ThemedText
+                      type="small"
+                      themeColor="textSecondary"
+                      style={styles.progressText}
+                    >
+                      {x.at
+                        ? `${x.at.toLocaleString("en-US")} points`
+                        : "Where everyone starts"}
+                    </ThemedText>
+                  </View>
+                  <ThemedText
+                    type="small"
+                    themeColor="textSecondary"
+                    style={styles.progressText}
+                  >
+                    {here
+                      ? "You’re here"
+                      : reached
+                        ? "✓ Reached"
+                        : `${(x.at - report.points).toLocaleString("en-US")} to go`}
+                  </ThemedText>
+                </View>
+              );
+            })}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -812,6 +1165,8 @@ export function RankCard({
 }) {
   const r = report.rank;
   const [w, setW] = useState(0);
+  const [peek, setPeek] = useState<number | null>(null);
+  const [ranksOpen, setRanksOpen] = useState(false);
   const wide = w >= 720;
   const pic = compact ? 56 : 92;
   const left = r.next ? r.next.at - report.points : 0;
@@ -901,16 +1256,39 @@ export function RankCard({
         ) : null}
       </View>
       <View style={{ gap: 6 }}>
-        <RankLadder report={report} />
+        <RankLadder report={report} peek={peek} onPeek={setPeek} />
         <View style={styles.ladderLabels}>
-          <ThemedText style={styles.ladderText}>{r.name}</ThemedText>
-          <ThemedText style={styles.ladderText}>
-            {r.next
-              ? `${left.toLocaleString("en-US")} points to ${r.next.name}`
-              : "The top rank. Legendary."}
+          <ThemedText
+            style={[styles.ladderText, { flexShrink: 1 }]}
+            numberOfLines={1}
+          >
+            {peek === null ? r.name : peekLabel(peek, report)}
           </ThemedText>
+          <View style={styles.ladderRight}>
+            {peek === null ? (
+              <ThemedText style={styles.ladderText}>
+                {r.next
+                  ? `${left.toLocaleString("en-US")} points to ${r.next.name}`
+                  : "The top rank. Legendary."}
+              </ThemedText>
+            ) : null}
+            <Pressable
+              onPress={() => setRanksOpen(true)}
+              hitSlop={6}
+              accessibilityRole="button"
+            >
+              <ThemedText style={[styles.ladderText, styles.ladderLink]}>
+                See all ranks ›
+              </ThemedText>
+            </Pressable>
+          </View>
         </View>
       </View>
+      <RanksSheet
+        report={report}
+        open={ranksOpen}
+        onClose={() => setRanksOpen(false)}
+      />
     </LinearGradient>
   );
 }
@@ -1100,6 +1478,30 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     fontWeight: "700",
   },
+  tileDid: {
+    color: "#ffffff",
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: "center",
+    fontWeight: "600",
+  },
+  tileDidLarge: { fontSize: 14, lineHeight: 19 },
+  tileLarge: { minHeight: 168, gap: 6 },
+  tileNameLarge: { fontSize: 17, lineHeight: 22 },
+  tileSubLarge: { fontSize: 13, lineHeight: 18 },
+  lift: {
+    transform: [{ translateY: -2 }],
+    shadowColor: "#000",
+    shadowOpacity: 0.18,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  sparkle: {
+    position: "absolute",
+    color: "#ffffff",
+    lineHeight: 18,
+    opacity: 0.75,
+  },
   tile: {
     flex: 1,
     minHeight: 150,
@@ -1208,8 +1610,28 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: "700",
   },
-  ladder: { flexDirection: "row", gap: 4 },
-  step: { flex: 1, height: 8, borderRadius: 3, overflow: "hidden" },
+  ladder: { flexDirection: "row", gap: 4, marginVertical: -6 },
+  step: { height: 8, borderRadius: 3, overflow: "hidden" },
+  ladderRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.three,
+  },
+  ladderLink: { textDecorationLine: "underline" },
+  stepHit: { flex: 1, paddingVertical: 6 },
+  stepPeek: {
+    outlineWidth: 2,
+    outlineColor: "#ffffff",
+    outlineStyle: "solid",
+    transform: [{ scaleY: 1.4 }],
+  },
+  rankRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.three,
+    padding: Spacing.two,
+    borderRadius: 10,
+  },
   ladderLabels: {
     flexDirection: "row",
     justifyContent: "space-between",

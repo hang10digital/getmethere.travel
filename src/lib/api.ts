@@ -11,7 +11,7 @@ import { forgetInvite, pendingInvite } from './pending-invite';
 import { clip, LIMITS } from './limits';
 import { removeAttachmentFiles } from './attachments';
 import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
-import { itemPlaceName } from './plan-kind';
+import { catalogPlaceOf, itemPlaceName } from './plan-kind';
 import { compile, EMPTY_FILTERS, matches, norm, tripFacts, type Filters, type TripFacts } from './explore';
 import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
 import { searchParams } from './explore-search-params';
@@ -734,24 +734,29 @@ export async function searchCatalog(typed: string, opts: { category?: 'stay' | '
     downs: r.downs ?? 0,
     trips: r.trips ?? 0,
   });
+  const want = opts.limit ?? 6;
+  // A row named like a plan ("Lunch at Liberty Public Market") is the real place twice over: the nightly job
+  // folds it into that place, and until then it isn't offered.
+  const realPlaces = (rows: CatalogRow[]) =>
+    rows.filter((r) => r.category !== 'activity' || !catalogPlaceOf(r.name, r.location?.split(',')[0])).slice(0, want).map(toPlace);
   try {
     const { data, error } = await db().rpc('search_places', {
       p_q: q,
       p_category: opts.category ?? null,
       p_city: opts.near?.trim() || null,
-      p_limit: opts.limit ?? 6,
+      p_limit: want + 2,
     });
-    if (!error) return ((data ?? []) as CatalogRow[]).map(toPlace);
+    if (!error) return realPlaces((data ?? []) as CatalogRow[]);
     if (q.length < 3) return [];
     // place-search.sql not run yet: a simple name match.
     let query = db()
       .from('places')
       .select('city_key, slug, name, category, subtype, location, google_place_id')
       .ilike('name', `%${q.replace(/[%_\\]/g, '')}%`)
-      .limit(opts.limit ?? 6);
+      .limit(want + 2);
     if (opts.category) query = query.eq('category', opts.category);
     const res = await query;
-    return ((res.data ?? []) as CatalogRow[]).map(toPlace);
+    return realPlaces((res.data ?? []) as CatalogRow[]);
   } catch {
     return [];
   }

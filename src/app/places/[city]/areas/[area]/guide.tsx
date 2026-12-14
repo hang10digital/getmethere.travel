@@ -10,6 +10,7 @@ import { CityMissing, useCity } from '@/components/city-ui';
 import { GuideArticle, GuideEditor, GuideEnd, guideHeart, guideMeta, MoreGuides } from '@/components/guide-ui';
 import { cityHref } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
+import { SaveToTripLink } from '@/components/trip-save';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useCityAreas } from '@/lib/areas';
@@ -65,7 +66,12 @@ export default function AreaGuideScreen() {
           Neighbourhood guide · {city.name}
           {guide ? ` · ${guideMeta(guide)}` : ''}
         </ThemedText>
-        {heart ? <CardStats stats={undefined} save={heart} votable={false} /> : null}
+        {heart ? (
+          <View style={styles.actions}>
+            <CardStats stats={undefined} save={heart} votable={false} />
+            <SaveToTripLink thing={heart} label="Add to trip" quiet />
+          </View>
+        ) : null}
       </View>
 
       {guide?.hidden ? (
@@ -96,6 +102,7 @@ export default function AreaGuideScreen() {
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
   facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two, marginTop: -Spacing.two },

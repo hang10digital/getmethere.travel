@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
@@ -34,7 +34,7 @@ const NOTICE: Partial<Record<EmailImport['status'], (imp: EmailImport) => string
   processing: () => 'Reading this email…',
   not_travel: (i) => `No booking found in this email${i.files.length ? `. Its ${fileCount(i)} ${i.files.length === 1 ? 'is' : 'are'} in Files` : ''}.`,
   no_credits: (i) => `Not read: you're out of AI credits${i.files.length ? `. Its ${fileCount(i)} ${i.files.length === 1 ? 'is' : 'are'} in Files` : ''}.`,
-  needs_plan: (i) => `Reading booking emails comes with paid plans${i.files.length ? `. Its ${fileCount(i)} ${i.files.length === 1 ? 'is' : 'are'} in Files` : ''}.`,
+  needs_plan: (i) => `Reading booking emails comes with Explorer and Jetsetter${i.files.length ? `. Its ${fileCount(i)} ${i.files.length === 1 ? 'is' : 'are'} in Files` : ''}.`,
   failed: () => 'Something went wrong reading this email. Try forwarding it again.',
   rejected: (i) => `Not added: ${i.fromEmail} isn't the account email of anyone planning this trip. Forward it from the email you sign in with.`,
 };
@@ -175,7 +175,7 @@ export function EmailImports({
   );
 }
 
-/** Trip settings: the trip's own email address, and how forwarding works. Paid plans only. */
+/** Trip settings: the trip's own email address, and how forwarding works. Explorer and up (EMAIL_IMPORT_PLANS). */
 export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
   const paid = EMAIL_IMPORT_PLANS.includes(user.plan);
   const [address, setAddress] = useState<string | null>(null);
@@ -227,7 +227,7 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
       </ThemedText>
       {!paid ? (
         <ThemedText type="small">
-          Comes with paid plans.{' '}
+          Comes with Explorer and Jetsetter.{' '}
           <Link href="/pricing" style={{ color: Accent, fontWeight: '700' }}>
             See plans
           </Link>
@@ -267,7 +267,7 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
 }
 
 /** An address in a box that reads as something to copy, with a Copy button. */
-function CopyField({ label, value, copied, onCopy }: { label: string; value: string | null; copied: boolean; onCopy: () => void }) {
+export function CopyField({ label, value, copied, onCopy }: { label: string; value: string | null; copied: boolean; onCopy: () => void }) {
   const theme = useTheme();
   return (
     <View style={{ gap: Spacing.one }}>
@@ -439,7 +439,8 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.one },
   notice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
   copyBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 10, paddingLeft: Spacing.three, padding: 4 },
-  copyText: { flex: 1, fontFamily: Fonts.mono, fontSize: 14 },
+  // minWidth 0 and break-all keep a long address from pushing the Copy button off a phone screen.
+  copyText: { flex: 1, minWidth: 0, fontFamily: Fonts.mono, fontSize: 14, ...(Platform.OS === 'web' ? ({ wordBreak: 'break-all' } as object) : null) },
   copyBtn: { borderRadius: 7, paddingVertical: 6, paddingHorizontal: Spacing.three },
   senderRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16 },

@@ -16,14 +16,27 @@ import { TripCover } from './trip-cover';
 import { Button } from './ui';
 
 /** One quiet action in the Trip tools list: grey line icon and grey words, like "Print or save as PDF". */
-export function ToolLink({ icon, label, onPress, hint }: { icon: LineIconName; label: string; onPress: () => void; hint?: string }) {
+export function ToolLink({ icon, label, onPress, hint, badge }: { icon: LineIconName; label: string; onPress: () => void; hint?: string; badge?: number }) {
   const theme = useTheme();
   return (
-    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityHint={hint} style={styles.link}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={badge ? `${label}, ${badge} to look at` : label}
+      accessibilityHint={hint}
+      style={styles.link}>
       <LineIcon name={icon} color={theme.textSecondary} size={16} />
       <ThemedText type="small" themeColor="textSecondary">
         {label}
       </ThemedText>
+      {badge ? (
+        <View style={styles.badge}>
+          <ThemedText type="small" style={styles.badgeText}>
+            {badge}
+          </ThemedText>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -43,6 +56,11 @@ export function TripTools({
   print,
   onManageSharing,
   onDuplicate,
+  onCheck,
+  checkCount,
+  onPolls,
+  pollCount,
+  voteCount,
 }: {
   trip: Trip;
   items: ItineraryItem[];
@@ -56,6 +74,15 @@ export function TripTools({
   /** Opens who's going / sharing settings (owner of a private trip). */
   onManageSharing?: () => void;
   onDuplicate?: () => void;
+  /** Check my trip: runs the trip check on demand (planners). */
+  onCheck?: () => void;
+  /** Trip check issues still open, shown as a small amber count beside Check my trip. */
+  checkCount?: number;
+  /** Open polls (options nobody has picked from yet): opens them all in one sheet. */
+  onPolls?: () => void;
+  pollCount?: number;
+  /** Polls you haven't voted on: the badge beside "Needs your vote". */
+  voteCount?: number;
 }) {
   const [sharing, setSharing] = useState(false);
   const dated = items.some((i) => i.day);
@@ -77,6 +104,16 @@ export function TripTools({
 
   const tools = (
     <>
+      {onCheck ? <ToolLink icon="clipboardCheck" label="Check my trip" hint="Looks for missing nights, gaps and clashes" onPress={onCheck} badge={checkCount} /> : null}
+      {onPolls ? (
+        <ToolLink
+          icon="sliders"
+          label={voteCount ? 'Needs your vote' : `Open polls (${pollCount ?? 0})`}
+          hint="Every choice the group hasn't made yet"
+          onPress={onPolls}
+          badge={voteCount || undefined}
+        />
+      ) : null}
       {print}
       <ToolLink icon="share" label="Share trip" onPress={() => setSharing(true)} />
       {dated && Platform.OS === 'web' ? <ToolLink icon="calendarPlus" label="Add to calendar" hint="Downloads a calendar file with every plan" onPress={addToCalendar} /> : null}
@@ -215,6 +252,8 @@ function ShareTripSheet({
 const styles = StyleSheet.create({
   panel: { borderWidth: 1, borderRadius: 18, padding: Spacing.three, gap: Spacing.two },
   heading: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8 },
+  badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: '#E9B949', alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontSize: 11, lineHeight: 14, fontWeight: '700', color: '#3D2E00' },
   link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, alignSelf: 'flex-start', paddingVertical: Spacing.one },
   row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one },
   card: { gap: Spacing.three, borderRadius: 20, padding: Spacing.four, width: '100%', maxWidth: 480, alignSelf: 'center' },

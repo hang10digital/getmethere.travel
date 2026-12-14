@@ -39,6 +39,7 @@ export function PlaceNameField({
   value,
   onChange,
   onPick,
+  onAddress,
   placeholder,
   label = 'Name',
   mode = 'place',
@@ -50,6 +51,8 @@ export function PlaceNameField({
   /** Typed by hand: the item is no longer tied to a Google place. */
   onChange: (v: string) => void;
   onPick?: (p: PickedPlace) => void;
+  /** Route mode: Google's full address for the pick (for the map pin), once it arrives. */
+  onAddress?: (address: string) => void;
   placeholder: string;
   mode?: 'place' | 'route';
   /** Only places of this kind from our catalog. */
@@ -134,12 +137,13 @@ export function PlaceNameField({
     if (mode === 'route') {
       close(s.name);
       onChange(clipText(s.name));
-      const { town } = await pickedPlace(s.placeId, token);
+      const { town, address } = await pickedPlace(s.placeId, token);
       if (town) {
         const text = routeText(s.name, town);
         setPicked(text);
         onChange(text);
       }
+      if (address) onAddress?.(address);
       return;
     }
     close(s.name);
@@ -236,7 +240,8 @@ export function PlaceNameField({
 const clipText = (s: string) => s.slice(0, LIMITS.itemPlace);
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, minWidth: 200, alignSelf: 'flex-start' },
+  // Same share of the row as DateField, so Name / Where line up with the date columns below.
+  wrap: { flexGrow: 1, flexBasis: 0, minWidth: 160, alignSelf: 'flex-start' },
   // In the flow (not floating), so the end of a pop-up form never cuts it off.
   list: { marginTop: 4, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.one },
   option: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, gap: 1 },

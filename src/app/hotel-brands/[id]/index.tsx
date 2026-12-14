@@ -1,18 +1,32 @@
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Link, useLocalSearchParams } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { BrandHotels, BrandLoyalty } from '@/components/brand-hotels';
+import { ArticleColumns, articleStyles, Callout, InfoTable, ToolsEnd, type ArticleSection, type GlanceFact, type ToolLink } from '@/components/article-ui';
+import { BrandHotelList, BrandTrips, hotelsOf, useBrandHotels } from '@/components/brand-hotels';
 import { BrandLogo, brandStyles } from '@/components/brand-ui';
+import { BackLink } from '@/components/hero-top';
+import { PhotoCredit } from '@/components/photo-credit';
 import { ThemedText } from '@/components/themed-text';
-import { Screen } from '@/components/ui';
-import { Accent } from '@/constants/theme';
+import { Grid, Screen } from '@/components/ui';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { brandLogo, groupLogo, hotelBrandById, hotelBrandOf, searchWords, subBrandHref, subBrandLogo, subBrandsOf, type HotelBrand } from '@/lib/hotel-brands';
+import { GROUP_GUIDE_CHECKED, groupGuide, heroCredit, heroLink, heroUrl, KIND_TIERS, type GroupTier } from '@/lib/hotel-group-guide';
+import { brandLogo, groupLogo, hotelBrandById, hotelBrandOf, searchWords, subBrandHref, subBrandLogo, subBrandOf, subBrandsOf, type HotelBrand } from '@/lib/hotel-brands';
+import { centsLabel, pointValue, STATUS_GOALS } from '@/lib/points';
+import { rewardsById, rewardsHref } from '@/lib/rewards';
+import { beginnerFor } from '@/lib/rewards-beginner';
+import { selectMyWallet, useStore } from '@/lib/store';
+import { statusIn } from '@/lib/wallet';
 
 /**
- * A hotel group's page (Marriott, Hilton, Hyatt…), kept light: what it is, its brands, its loyalty
- * program with the reader's status, its hotels our travellers stayed at (and our picks) by city, each
- * with See prices, and the trips that stayed with it. Bundled data and our own trips only.
+ * A hotel group's page (Marriott, Hilton, Hyatt…), laid out like the airline and city guides: a hero
+ * photo of one of its landmark hotels, then a reading column with At a glance and "In this guide" beside
+ * it on wide screens. Sections: its brands in the group's own tiers with what to expect from each, its
+ * loyalty program in short (value, free nights, status tiers, with the reader's own status), its hotels
+ * our travellers stayed at (search + city filter), and trips that stayed with it. Bundled data and our
+ * own trips only, so a visit costs nothing.
  */
 export default function HotelBrandScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,42 +44,167 @@ export default function HotelBrandScreen() {
   return <BrandPage key={b.id} b={b} />;
 }
 
+/** The group's brands in tiers: its own (Marriott's Luxury, Premium…) or, failing that, by each brand's kind. */
+function tiersOf(b: HotelBrand): GroupTier[] {
+  const own = groupGuide(b.id).tiers;
+  if (own) return own;
+  const subs = subBrandsOf(b);
+  if (subs.length < 2) return [];
+  return KIND_TIERS.map((k) => ({ name: k.name, blurb: k.blurb, brands: subs.filter((s) => s.kind === k.kind).map((s) => s.name) })).filter((t) => t.brands.length);
+}
+
 function BrandPage({ b }: { b: HotelBrand }) {
   const theme = useTheme();
-  const subs = subBrandsOf(b);
+  const guide = groupGuide(b.id);
+  const program = rewardsById(b.program);
+  const beginner = b.program ? beginnerFor(b.program) : undefined;
+  const cents = pointValue(b.program);
+  const wallet = useStore(selectMyWallet);
+  const mine = b.programInfo && wallet ? statusIn(wallet, b.programInfo.id) : undefined;
   const isOurs = (name: string) => hotelBrandOf(name)?.id === b.id;
+  const brandOf = (name: string) => subBrandOf(name, b)?.name;
+  const found = useBrandHotels(searchWords(b), isOurs);
+  const tiers = tiersOf(b);
+  const brandCount = guide.brandCount ?? (b.brands.length > 1 ? `${b.brands.length}` : undefined);
+
+  const glance: GlanceFact[] = [
+    ...(guide.hotels ? [{ icon: 'bed' as const, label: 'Hotels', value: guide.hotels }] : []),
+    ...(brandCount ? [{ icon: 'copy' as const, label: 'Brands', value: brandCount }] : []),
+    ...(guide.based ? [{ icon: 'pin' as const, label: 'Based in', value: guide.based }] : []),
+    ...(guide.founded ? [{ icon: 'calendar' as const, label: 'Founded', value: guide.founded }] : []),
+    { icon: 'wallet', label: 'Loyalty program', value: b.loyalty ?? 'None' },
+    ...(cents !== undefined ? [{ icon: 'sliders' as const, label: 'Points worth', value: `About ${centsLabel(cents)} each` }] : []),
+    ...(program?.tiers?.length ? [{ icon: 'up' as const, label: 'Status tiers', value: `${program.tiers.length}, ${program.tiers[0].name} to ${program.tiers[program.tiers.length - 1].name}` }] : []),
+    ...(found?.hotels.length ? [{ icon: 'luggage' as const, label: 'In our travellers’ trips', value: `${found.hotels.length} ${found.hotels.length === 1 ? 'hotel' : 'hotels'}` }] : []),
+    { icon: 'check', label: 'Checked', value: GROUP_GUIDE_CHECKED },
+  ];
+
+  const sections: ArticleSection[] = [];
+  if (tiers.length) {
+    sections.push({ id: 'brands', heading: `${b.name}’s brands`, body: <Tiers b={b} tiers={tiers} /> });
+  }
+  sections.push({
+    id: 'loyalty',
+    heading: b.loyalty ? `${b.loyalty} in short` : 'Loyalty',
+    body: <Loyalty b={b} mine={mine} freeNights={guide.freeNights} />,
+  });
+  sections.push({
+    id: 'hotels',
+    heading: hotelsOf(b.name)[0].toUpperCase() + hotelsOf(b.name).slice(1),
+    body: (
+      <View style={{ gap: Spacing.two }}>
+        {found?.hotels.length ? (
+          <ThemedText themeColor="textSecondary">Where our travellers stayed, and our picks. Tap See prices for live rates.</ThemedText>
+        ) : null}
+        <BrandHotelList found={found} name={b.name} brandOf={tiers.length ? brandOf : undefined} />
+      </View>
+    ),
+  });
+  if (found?.trips.length) sections.push({ id: 'trips', heading: `Trips that stayed with ${b.name}`, body: <BrandTrips trips={found.trips} /> });
+
+  const tools: ToolLink[] = [
+    ...(program ? [{ href: rewardsHref(program.id), icon: 'wallet' as const, title: `${program.name} guide`, note: 'Earning, status, free nights and the best uses.' }] : []),
+    ...(b.program && STATUS_GOALS[b.program] ? [{ href: `/rewards/tools/status?program=${b.program}`, icon: 'up' as const, title: 'Status calculator', note: `How far you are from the next ${b.loyalty} tier.` }] : []),
+    { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Hotels where your points go furthest.' },
+  ];
 
   return (
     <Screen>
-      <Link href="/hotel-brands">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← All hotel brands
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'All hotel brands', href: '/hotel-brands' }} title={b.name} />
 
-      <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
-        <BrandLogo {...groupLogo(b)} name={b.name} width={132} height={84} />
-        <View style={{ gap: 4, flexShrink: 1 }}>
-          <ThemedText type="title" style={brandStyles.name}>
-            {b.name}
-          </ThemedText>
-          {b.loyalty ? <ThemedText themeColor="textSecondary">{b.loyalty}</ThemedText> : null}
+      {guide.hero ? (
+        <Hero b={b} />
+      ) : (
+        <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
+          <BrandLogo {...groupLogo(b)} name={b.name} width={132} height={84} />
+          <View style={{ gap: 4, flexShrink: 1 }}>
+            <ThemedText type="title" style={brandStyles.name}>
+              {b.name}
+            </ThemedText>
+            {b.loyalty ? <ThemedText themeColor="textSecondary">{b.loyalty}</ThemedText> : null}
+          </View>
         </View>
+      )}
+      <View style={styles.meta}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Hotel group guide · Checked {GROUP_GUIDE_CHECKED}
+        </ThemedText>
+        {guide.site ? (
+          <Pressable onPress={() => Linking.openURL(guide.site!)} accessibilityRole="link">
+            <ThemedText type="small" style={{ color: Accent }}>
+              {guide.site.replace(/^https:\/\/(www\.)?/, '')} ↗
+            </ThemedText>
+          </Pressable>
+        ) : null}
       </View>
 
-      <ThemedText style={brandStyles.summary}>{b.summary}</ThemedText>
+      <ArticleColumns
+        intro={
+          <View style={{ gap: Spacing.three }}>
+            <ThemedText style={articleStyles.dek}>{b.summary}</ThemedText>
+            {guide.bestFor || beginner?.bestFor ? <Callout kind="tip" label="Best for" title="" text={(guide.bestFor ?? beginner?.bestFor)!} /> : null}
+          </View>
+        }
+        glance={glance}
+        sections={sections}
+        end={
+          <>
+            <ToolsEnd items={tools} />
+            <ThemedText type="small" themeColor="textSecondary">
+              A guide to {b.name}, checked {GROUP_GUIDE_CHECKED} against {b.name}&apos;s own pages. Hotels are matched by name, so a few may be missed or belong elsewhere.
+            </ThemedText>
+          </>
+        }
+      />
+    </Screen>
+  );
+}
 
-      {b.brands.length > 1 ? (
-        <View style={{ gap: 6 }}>
-          <ThemedText type="smallBold" themeColor="textSecondary">
-            Its brands
+/** One of the group's landmark hotels, with the group's logo and name over it, and the photo's credit. */
+function Hero({ b }: { b: HotelBrand }) {
+  const { width } = useWindowDimensions();
+  const h = groupGuide(b.id).hero!;
+  const phone = width < 700;
+  return (
+    <View style={[styles.hero, { height: phone ? 240 : 340 }]}>
+      <Image source={{ uri: heroUrl(h) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityLabel={h.caption} />
+      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.1)', 'rgba(0,0,0,0.7)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <View style={styles.heroText} pointerEvents="box-none">
+        <BrandLogo {...groupLogo(b)} name={b.name} width={phone ? 88 : 112} height={phone ? 56 : 70} />
+        <View style={{ gap: 2, flexShrink: 1 }}>
+          <ThemedText type="title" style={[brandStyles.name, styles.white, phone && { fontSize: 28, lineHeight: 34 }]} numberOfLines={1}>
+            {b.name}
           </ThemedText>
-          <View style={styles.brands}>
-            {b.brands.map((n) => {
+          <ThemedText style={styles.white} numberOfLines={1}>
+            {phone ? b.loyalty : [b.loyalty, h.caption].filter(Boolean).join(' · ')}
+          </ThemedText>
+        </View>
+      </View>
+      <PhotoCredit credit={heroCredit(h)} link={heroLink(h)} />
+    </View>
+  );
+}
+
+/** The brands, tier by tier: the tier, what to expect, then its logos (each opens the brand's page). */
+function Tiers({ b, tiers }: { b: HotelBrand; tiers: GroupTier[] }) {
+  const theme = useTheme();
+  const subs = subBrandsOf(b);
+  return (
+    <View style={{ gap: Spacing.three }}>
+      {tiers.map((t) => (
+        <View key={t.name} style={[styles.tier, { borderColor: theme.backgroundSelected }]}>
+          <View style={styles.tierText}>
+            <ThemedText type="smallBold">{t.name}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t.blurb}
+            </ThemedText>
+          </View>
+          <View style={styles.logos}>
+            {t.brands.map((n) => {
               const sub = subs.find((x) => x.name === n);
               const tile = (
                 <>
-                  <BrandLogo {...(sub ? subBrandLogo(sub) : brandLogo(b, n))} name={n} width={120} height={64} />
+                  <BrandLogo {...(sub ? subBrandLogo(sub) : brandLogo(b, n))} name={n} width={112} height={56} />
                   <ThemedText type="small" themeColor={sub ? 'text' : 'textSecondary'} numberOfLines={1} style={{ textAlign: 'center' }}>
                     {n}
                   </ThemedText>
@@ -85,20 +224,77 @@ function BrandPage({ b }: { b: HotelBrand }) {
             })}
           </View>
         </View>
+      ))}
+    </View>
+  );
+}
+
+/** The program in short: what points are worth, how free nights work, the status tiers, and yours. */
+function Loyalty({ b, mine, freeNights }: { b: HotelBrand; mine?: string; freeNights?: string }) {
+  const theme = useTheme();
+  const program = rewardsById(b.program);
+  const cents = pointValue(b.program);
+  if (!b.loyalty) {
+    return <ThemedText>{b.name} doesn&apos;t run a points program. Book direct, or through a travel adviser who can add perks like breakfast and upgrades.</ThemedText>;
+  }
+  const expiry = program?.goodToKnow.find((l) => /expire/i.test(l));
+  const facts = [
+    cents !== undefined ? { big: `≈ ${centsLabel(cents)}`, small: 'What a point is worth, used well' } : null,
+    freeNights ? { big: 'Free nights', small: freeNights } : null,
+    expiry ? { big: 'Expiry', small: expiry } : null,
+  ].filter((f): f is { big: string; small: string } => !!f);
+  return (
+    <View style={{ gap: Spacing.three }}>
+      {mine ? (
+        <Callout kind="note" label="Yours" title="" text={mine === 'member' ? `You're a ${b.loyalty} member, so you earn points at every ${b.name} hotel.` : `You have ${mine} status, so your perks apply at every ${b.name} hotel.`} />
+      ) : !program ? (
+        <ThemedText>Stays at {b.name} hotels earn {b.loyalty} points or perks.</ThemedText>
       ) : null}
-
-      <BrandLoyalty b={b} />
-
-      <BrandHotels name={b.name} words={searchWords(b)} isOurs={isOurs} />
-
-      <ThemedText type="small" themeColor="textSecondary">
-        A light guide to {b.name}, last reviewed December 2026. Hotels are matched by name, so a few may be missed or belong elsewhere.
-      </ThemedText>
-    </Screen>
+      {facts.length ? (
+        <Grid minWidth={200} max={3} rowGap={Spacing.three}>
+          {facts.map((f) => (
+            <View key={f.big} style={[styles.stat, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText type="smallBold" style={{ color: Accent, fontSize: 18, lineHeight: 24 }}>
+                {f.big}
+              </ThemedText>
+              <ThemedText type="small">{f.small}</ThemedText>
+            </View>
+          ))}
+        </Grid>
+      ) : null}
+      {program?.tiers?.length ? (
+        <InfoTable head={['Status', 'You need', 'Key perks']} rows={program.tiers.map((t) => [mine === t.name ? `**${t.name}** ✓` : `**${t.name}**`, t.needs, t.perks])} note={program.tiersNote} />
+      ) : null}
+      <View style={styles.links}>
+        {program ? (
+          <Link href={rewardsHref(program.id)}>
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              How {program.name} works →
+            </ThemedText>
+          </Link>
+        ) : null}
+        {b.programInfo ? (
+          <Link href="/wallet">
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              {mine ? 'See your wallet →' : 'Add it to your wallet →'}
+            </ThemedText>
+          </Link>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  brands: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  brand: { width: 120, gap: 6 },
+  hero: { borderRadius: 20, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#2B2F36' },
+  heroText: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.four, paddingBottom: Spacing.four + 10 },
+  white: { color: '#FFFFFF' },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: Spacing.two },
+  // Text beside the logos when there's room, so a tier with one or two brands stays short.
+  tier: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.three, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  tierText: { gap: 2, flexGrow: 1, flexShrink: 1, flexBasis: 220 },
+  logos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, flexShrink: 1 },
+  brand: { width: 112, gap: 6 },
+  stat: { borderRadius: 14, padding: Spacing.three, gap: 4 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four },
 });

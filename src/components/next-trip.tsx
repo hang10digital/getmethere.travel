@@ -129,7 +129,8 @@ export function NextTrip({ trip, items, today, stage }: { trip: Trip; items: Iti
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.wrap, wide && { flexDirection: 'row' }]}>
       <Link href={href} asChild>
         <Pressable style={wide ? { flex: 1.55 } : undefined} accessibilityLabel={`${trip.title}, ${when.big} ${when.small}`}>
-          <TripCover trip={trip} height={wide ? 340 : 230}>
+          {/* Wide: the photo stretches to the card's height so the two sides line up. */}
+          <TripCover trip={trip} height={wide ? 340 : 230} style={wide ? { height: '100%', minHeight: 300 } : undefined}>
             {badge ? (
               <View style={styles.badge}>
                 <ThemedText style={styles.badgeText}>{badge}</ThemedText>

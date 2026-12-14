@@ -10,7 +10,7 @@ import { openInviteEmail } from '@/lib/invite-email';
 import { UpgradeCard } from './upgrade-card';
 import { canNativeShare, copyText, nativeShare, siteUrl } from '@/lib/share';
 import { friendLists, selectCurrentUser, selectFriendships, useStore } from '@/lib/store';
-import type { Trip, TripRole, User, Visibility } from '@/lib/types';
+import type { Rsvp, Trip, TripMember, TripRole, User, Visibility } from '@/lib/types';
 
 import { Avatar } from './avatar';
 import { PeoplePicker } from './people-picker';
@@ -18,11 +18,58 @@ import { RolePicker } from './role-picker';
 import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Row } from './ui';
 
+/** Below the people going: the undecided, then those who can't make it, each under a small heading. */
+const GROUPS: { key: string; title: string; rsvps: Rsvp[] }[] = [
+  { key: 'maybe', title: 'Maybe or not answered yet', rsvps: ['maybe', 'invited'] },
+  { key: 'no', title: "Can't make it", rsvps: ['no'] },
+];
+
 const VISIBILITY: { value: Visibility; label: string; hint: string }[] = [
   { value: 'private', label: 'Private', hint: 'Only the people on this trip can see it.' },
   { value: 'unlisted', label: 'Link only', hint: 'Anyone with the view link can look, but not edit.' },
   { value: 'public', label: 'Public', hint: 'Shown on Explore for anyone to see and copy.' },
 ];
+
+/**
+ * Who else can see a trip: Private / Link only / Public, the hint for the current choice, and the view link
+ * when it isn't private. Used in the Who's going sheet and in Trip settings. Only the owner can change it.
+ */
+export function VisibilityPicker({ trip, canChange, onError }: { trip: Trip; canChange: boolean; onError: (message: string | null) => void }) {
+  const [copied, setCopied] = useState(false);
+  const viewUrl = siteUrl(`/trips/${trip.id}`);
+  const pick = (visibility: Visibility) => {
+    onError(null);
+    updateTrip(trip.id, { visibility }).catch((e: Error) => onError(e.message));
+  };
+  const copy = async () => {
+    const ok = await copyText(viewUrl);
+    setCopied(ok);
+    if (!ok) onError('Could not copy. Select the link and copy it yourself.');
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="smallBold">Who else can see it</ThemedText>
+      {canChange ? (
+        <Row>
+          {VISIBILITY.map((v) => (
+            <Chip key={v.value} label={v.label} selected={trip.visibility === v.value} onPress={() => pick(v.value)} />
+          ))}
+        </Row>
+      ) : null}
+      <ThemedText type="small" themeColor="textSecondary">
+        {canChange ? '' : `${VISIBILITY.find((v) => v.value === trip.visibility)?.label}. `}
+        {VISIBILITY.find((v) => v.value === trip.visibility)?.hint}
+        {canChange ? '' : ' Only the trip owner can change this.'}
+      </ThemedText>
+      {trip.visibility !== 'private' ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button label={copied ? 'Copied!' : 'Copy view link'} variant="secondary" onPress={copy} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 /** Overlapping profile photos of the people on a trip. Green ring = has the trip open right now. */
 export function PlannerAvatars({ people, online, size = 30, max = 8 }: { people: User[]; online: string[]; size?: number; max?: number }) {
@@ -87,6 +134,8 @@ export function ShareSheet({
   const [busy, setBusy] = useState(false);
   const [newRole, setNewRole] = useState<TripRole>('planner');
   const [linkRole, setLinkRole] = useState<TripRole | null>(null);
+  const [roleSaved, setRoleSaved] = useState(false);
+  const [newLinkMade, setNewLinkMade] = useState(false);
   const [changing, setChanging] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Adding people needs someone planning the trip to be on a paid plan (null while checking).
@@ -108,12 +157,58 @@ export function ShareSheet({
   }, [visible, code, trip.id, planner, canInvite]);
 
   const inviteUrl = code ? siteUrl(`/join/${code}`) : '';
-  const viewUrl = siteUrl(`/trips/${trip.id}`);
   const byId = new Map(people.map((p) => [p.id, p]));
   const members = sortMembers(membersOf(trip));
   const owner = byId.get(trip.ownerId);
 
-  const copy = async (what: 'invite' | 'view', url: string) => {
+  const renderMember = (m: TripMember) => {
+    const p = byId.get(m.userId);
+    if (!p) return null;
+    const self = p.id === user?.id;
+    return (
+      <View key={p.id}>
+        <PersonLine
+            person={p}
+          online={online}
+          self={self}
+          line={`${ROLE_LABEL[m.role]} · ${RSVP_LABEL[m.rsvp]}`}
+          faded={m.rsvp === 'no'}>
+          {isOwner ? (
+            <TextAction label={changing === p.id ? 'Done' : 'Change role'} onPress={() => setChanging(changing === p.id ? null : p.id)} />
+          ) : null}
+          {self && m.rsvp === 'going' ? (
+            <TextAction label="Change answer" onPress={() => run(() => setRsvp(trip.id, 'maybe'))} />
+          ) : null}
+          {isOwner || self ? (
+            <TextAction
+              label={self ? 'Leave' : 'Remove'}
+              onPress={() =>
+                run(async () => {
+                  await removeMember(trip.id, p.id);
+                  if (self) {
+                    onClose();
+                    router.replace('/trips');
+                  }
+                })
+              }
+            />
+          ) : null}
+        </PersonLine>
+        {isOwner && changing === p.id ? (
+          <View style={styles.roleEdit}>
+            <RolePicker value={m.role} onChange={(role) => run(() => setMemberRole(trip.id, p.id, role))} />
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+  const flashSaved = () => {
+    setRoleSaved(true);
+    setTimeout(() => setRoleSaved(false), 2000);
+  };
+  const going = members.filter((m) => m.rsvp === 'going');
+
+  const copy = async (what: 'invite', url: string) => {
     const ok = await copyText(url);
     setCopied(ok ? what : null);
     if (!ok) setError('Could not copy. Select the link and copy it yourself.');
@@ -179,49 +274,20 @@ export function ShareSheet({
 
           <View style={{ gap: Spacing.one }}>
             {owner ? <PersonLine person={owner} online={online} self={owner.id === user?.id} line="Organiser · Going" /> : null}
-            {members.map((m) => {
-              const p = byId.get(m.userId);
-              if (!p) return null;
-              const self = p.id === user?.id;
-              return (
-                <View key={p.id}>
-                <PersonLine
-                  key={p.id}
-                  person={p}
-                  online={online}
-                  self={self}
-                  line={`${ROLE_LABEL[m.role]} · ${RSVP_LABEL[m.rsvp]}`}
-                  faded={m.rsvp === 'no'}>
-                  {isOwner ? (
-                    <TextAction label={changing === p.id ? 'Done' : 'Change role'} onPress={() => setChanging(changing === p.id ? null : p.id)} />
-                  ) : null}
-                  {self && m.rsvp === 'going' ? (
-                    <TextAction label="Change answer" onPress={() => run(() => setRsvp(trip.id, 'maybe'))} />
-                  ) : null}
-                  {isOwner || self ? (
-                    <TextAction
-                      label={self ? 'Leave' : 'Remove'}
-                      onPress={() =>
-                        run(async () => {
-                          await removeMember(trip.id, p.id);
-                          if (self) {
-                            onClose();
-                            router.replace('/trips');
-                          }
-                        })
-                      }
-                    />
-                  ) : null}
-                </PersonLine>
-                {isOwner && changing === p.id ? (
-                  <View style={styles.roleEdit}>
-                    <RolePicker value={m.role} onChange={(role) => run(() => setMemberRole(trip.id, p.id, role))} />
-                  </View>
-                ) : null}
-                </View>
-              );
-            })}
+            {going.map(renderMember)}
           </View>
+          {GROUPS.map(({ key, title, rsvps }) => {
+            const list = members.filter((m) => rsvps.includes(m.rsvp));
+            if (!list.length) return null;
+            return (
+              <View key={key} style={{ gap: Spacing.one }}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.groupHead}>
+                  {title} · {list.length}
+                </ThemedText>
+                {list.map(renderMember)}
+              </View>
+            );
+          })}
 
           {toEmail && user ? (
             <View style={[styles.box, { backgroundColor: AccentTint }]}>
@@ -278,18 +344,34 @@ export function ShareSheet({
             <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
               <ThemedText type="smallBold">Invite link</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                For a group chat: anyone who opens it can join as {linkRole === 'contributor' ? 'a contributor' : linkRole === 'viewer' ? 'a viewer' : 'a planner'}.
+                One link for the whole trip, handy for a group chat. Anyone who opens it can join.
               </ThemedText>
               {isOwner && linkRole ? (
-                <RolePicker
-                  value={linkRole}
-                  onChange={(role) =>
-                    run(async () => {
-                      await setInviteRole(trip.id, role);
-                      setLinkRole(role);
-                    })
-                  }
-                />
+                <View style={{ gap: Spacing.one }}>
+                  <Row style={{ alignItems: 'center' }}>
+                    <ThemedText type="smallBold">People who join with this link become:</ThemedText>
+                    {roleSaved ? (
+                      <ThemedText type="small" style={{ color: Accent }}>
+                        ✓ Saved
+                      </ThemedText>
+                    ) : null}
+                  </Row>
+                  <RolePicker
+                    value={linkRole}
+                    note="The link itself stays the same."
+                    onChange={(role) =>
+                      run(async () => {
+                        await setInviteRole(trip.id, role);
+                        setLinkRole(role);
+                        flashSaved();
+                      })
+                    }
+                  />
+                </View>
+              ) : linkRole ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  People who join with it become {linkRole === 'contributor' ? 'contributors' : linkRole === 'viewer' ? 'viewers' : 'planners'}.
+                </ThemedText>
               ) : null}
               <ThemedText type="small" selectable numberOfLines={1} style={[styles.link, { backgroundColor: theme.background, color: theme.text }]}>
                 {inviteUrl || 'Making a link...'}
@@ -299,31 +381,23 @@ export function ShareSheet({
                 {canNativeShare() && code ? (
                   <Button label="Share..." variant="secondary" onPress={() => nativeShare(trip.title, `Help me plan "${trip.title}" on Getmethere:`, inviteUrl)} />
                 ) : null}
-                <TextAction label="New link" onPress={() => run(async () => setCode(await getInviteCode(trip.id, true)))} />
+                <TextAction
+                  label="New link"
+                  onPress={() =>
+                    run(async () => {
+                      setCode(await getInviteCode(trip.id, true));
+                      setNewLinkMade(true);
+                    })
+                  }
+                />
               </Row>
+              <ThemedText type="small" themeColor="textSecondary">
+                {newLinkMade
+                  ? 'New link made. The old one no longer works, so share this one instead.'
+                  : 'New link turns off the old one, in case it was shared too widely. People already on the trip stay.'}
+              </ThemedText>
             </View>
           ) : null}
-
-          <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} />
-
-          <View style={{ gap: Spacing.two }}>
-            <ThemedText type="smallBold">Who else can see it</ThemedText>
-            {isOwner ? (
-              <Row>
-                {VISIBILITY.map((v) => (
-                  <Chip key={v.value} label={v.label} selected={trip.visibility === v.value} onPress={() => run(() => updateTrip(trip.id, { visibility: v.value }))} />
-                ))}
-              </Row>
-            ) : null}
-            <ThemedText type="small" themeColor="textSecondary">
-              {VISIBILITY.find((v) => v.value === trip.visibility)?.hint}
-            </ThemedText>
-            {trip.visibility !== 'private' ? (
-              <View style={{ alignSelf: 'flex-start' }}>
-                <Button label={copied === 'view' ? 'Copied!' : 'Copy view link'} variant="secondary" onPress={() => copy('view', viewUrl)} />
-              </View>
-            ) : null}
-          </View>
 
           <ErrorText message={error} />
         </ScrollView>
@@ -386,6 +460,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   box: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
   link: { borderRadius: 8, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one + 2 },
+  groupHead: { fontWeight: '600', marginTop: Spacing.two },
   roleEdit: { paddingLeft: 38 + Spacing.three, paddingBottom: Spacing.two },
   person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.one + 2 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap', justifyContent: 'flex-end' },

@@ -1,212 +1,478 @@
-import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Link, Redirect, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ExploreTabs, FilterBar, MultiSelect, ShowMore } from '@/components/explore-ui';
-import { cityHref } from '@/components/place-card';
-import { PlaceField } from '@/components/place-field';
-import { FindPlannerLink } from '@/components/planner-ui';
+import { Avatar } from '@/components/avatar';
+import { FollowButton } from '@/components/follow-button';
+import { EventCard, eventHref, eventsHref } from '@/components/event-ui';
+import { guideHref } from '@/components/guide-ui';
+import { FlightDealCard } from '@/components/flight-deal-card';
+import { IdeaIconRow } from '@/components/home-cards';
+import { GuideCard, guideEntries, HomeSlider, QuickDoors, TripStrip, type Slide } from '@/components/home-feed';
+import { CityCard, PlacePhoto } from '@/components/place-card';
+import { PublicHome } from '@/components/home-public';
+import { Shelf } from '@/components/shelf';
 import { ThemedText } from '@/components/themed-text';
-import { CardAction, TripCard, TripGrid } from '@/components/trip-card';
+import { TripCard } from '@/components/trip-card';
+import { localToday } from '@/components/today-view';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { useKnownCities, useTripSearch } from '@/hooks/use-cities';
-import { useDebounced } from '@/hooks/use-debounced';
 import { useLoad } from '@/hooks/use-load';
-import { copyTrip, exploreFilterOptions, findCities, PlanLimitError, toggleLike, type ExploreOptions } from '@/lib/api';
+import { useTheme } from '@/hooks/use-theme';
+import { findCities, loadHomePool, loadItemsFor, loadMyTrips, loadPeople, type CityHit } from '@/lib/api';
 import { cityKeyOf } from '@/lib/discover';
-import { BUDGETS, LENGTHS, STOPS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLE_ICONS, STYLES, type Filters, type TripFacts } from '@/lib/explore';
-import { resolvePlace } from '@/lib/geo';
-import { selectCurrentUser, selectLiked, selectUser, useStore } from '@/lib/store';
-import type { Trip } from '@/lib/types';
+import { nextDatesLabel, upcoming as upcomingEvents, useEventsFor } from '@/lib/city-events';
+import { cityOf, fromNearHome, isDream, money, percentOff, SAMPLE_FLIGHT_DEALS } from '@/lib/deals';
+import { curatedCover } from '@/lib/city-photos';
+import { originCode, useLiveFares } from '@/lib/fares';
+import { guideFor, readingMinutes } from '@/lib/guides';
+import { tripStage, type TripStage } from '@/lib/trip-stage';
+import type { TripFacts } from '@/lib/explore';
+import {
+  citiesForStyles,
+  dreamWords,
+  exploreStyles,
+  greeting,
+  homeOf,
+  savedIdeas,
+  suggestPeople,
+  tripsFromHome,
+  tripsToDreams,
+  tripsYouMayLike,
+  upcomingTrips,
+} from '@/lib/home';
+import {
+  selectAuthReady,
+  selectCurrentUser,
+  selectFollowingIds,
+  selectMyTrips,
+  useStore,
+  type State,
+} from '@/lib/store';
+import type { ItineraryItem, Trip, User } from '@/lib/types';
 
-type Sort = 'popular' | 'newest' | 'copied' | 'saved';
-const SORTS: { value: Sort; label: string }[] = [
-  { value: 'popular', label: 'Popular' },
-  { value: 'newest', label: 'Newest' },
-  { value: 'saved', label: 'Most saved' },
-  { value: 'copied', label: 'Most copied' },
-];
-
-const EMPTY = EMPTY_FILTERS;
-const NO_KEYS = new Set<string>();
+const selectAllItems = (s: State) => s.items;
+const selectAllUsers = (s: State) => s.users;
+const selectAllTrips = (s: State) => s.trips;
+const SHELF_MAX = 8;
 
 /**
- * Explore → Trips. Two boxes do most of the work: From (a city, country or continent) and To (a place, or
- * anything in a trip). Length, month and style sit behind one Filters link.
+ * Home for signed-in travellers: the trip they're on or going on next, then public trips and cities
+ * picked from their profile (where they live, where they dream of going, how they like to travel),
+ * and the ideas they've saved. Signed-out visitors get PublicHome (no personal rows).
  */
-export default function TripsExploreScreen() {
+export default function HomeScreen() {
   const params = useLocalSearchParams<{ view?: string }>();
   const user = useStore(selectCurrentUser);
-  const [filters, setFilters] = useState<Filters>(EMPTY);
-  const [sort, setSort] = useState<Sort>('popular');
-  const [options, setOptions] = useState<ExploreOptions | null>(null);
-  const [cityNames, setCityNames] = useState<string[]>([]);
+  const authReady = useStore(selectAuthReady);
+  const myTrips = useStore(selectMyTrips);
+  const items = useStore(selectAllItems);
+  const users = useStore(selectAllUsers);
+  const allTrips = useStore(selectAllTrips);
+  const followingIds = useStore(selectFollowingIds);
+
+  // The public trips and cities Home picks from, found by Explore's search (not every public trip).
+  const [pool, setPool] = useState<{ ids: string[]; facts: Map<string, TripFacts> }>({ ids: [], facts: new Map() });
+  const [cities, setCities] = useState<CityHit[]>([]);
+  const poolKey = user ? JSON.stringify([user.id, followingIds, user.homeCity, user.homeAirport, user.dreamDestinations, user.travelStyles]) : '';
   useLoad(async () => {
-    const [o, c] = await Promise.all([exploreFilterOptions(), findCities({}, 0, 300)]);
-    setOptions(o);
-    setCityNames(c.cities.map((x) => x.name));
-  }, 'options');
-  const searched = useDebounced(filters);
-  const found = useTripSearch({ filters: searched, sort });
-  const { trips: shown, facts, total, widened, loading, error } = found;
+    if (!user) return;
+    const styles = exploreStyles(user.travelStyles);
+    const [p, c] = await Promise.all([
+      loadHomePool(user, followingIds, homeOf(user), (user.dreamDestinations ?? []).flatMap(dreamWords), styles),
+      styles.length ? findCities({ style: styles }, 0, 40) : Promise.resolve({ cities: [] as CityHit[], total: 0 }),
+    ]);
+    setPool({ ids: p.trips.map((t) => t.id), facts: p.facts });
+    setCities(c.cities);
+  }, poolKey);
+  const publicTrips = useMemo(() => {
+    const byId = new Map(allTrips.map((t) => [t.id, t]));
+    return pool.ids.map((id) => byId.get(id)).filter((t): t is Trip => !!t && t.visibility === 'public');
+  }, [allTrips, pool]);
+  useLoad(loadMyTrips, user?.id ?? '');
+  const myIds = myTrips.map((t) => t.id).join(',');
+  useLoad(() => loadItemsFor(myTrips.map((t) => t.id)), user ? myIds : '');
+  // Full profiles of everyone with a public trip (and everyone you follow), for "travellers to follow".
+  const peopleIds = [...new Set([...publicTrips.map((t) => t.ownerId), ...followingIds])].sort();
+  useLoad(() => loadPeople(peopleIds), user ? peopleIds.join(',') : '');
+  const [followError, setFollowError] = useState<string | null>(null);
 
-  // Places that have trips rank first in suggestions.
-  const fromKnown = options?.fromKeys ?? NO_KEYS;
-  const toKnown = options?.placeKeys ?? NO_KEYS;
-  const toExtra = cityNames;
-  const home = user?.homeCity?.trim() || user?.homeAirport?.trim();
-  const homeHint = useMemo(() => {
-    const p = home ? resolvePlace(home) : undefined;
-    return home ? [{ label: p?.label ?? home, detail: 'Home' }] : [];
-  }, [home]);
+  // Fares from home (the server picks the nearest airport when there's no home set).
+  const fares = useLiveFares(originCode(user?.homeAirport) ?? originCode(user?.homeCity) ?? '');
+  // Events near home and in the places your trips go.
+  const homeKey = cityKeyOf(user?.homeCity);
+  const tripCityKeys = myTrips.map((t) => cityKeyOf(t.destination)).filter((k): k is string => !!k);
+  const eventCityKeys = [...new Set([homeKey, ...tripCityKeys].filter((k): k is string => !!k))];
+  const { events } = useEventsFor(eventCityKeys);
 
-  const more = {
-    month: MONTH_ORDER.filter((m) => options?.months.includes(m)),
-    style: STYLES.filter((st) => options?.styles.includes(st)),
-    length: LENGTHS.filter((l) => options?.lengths.includes(l.value)),
-    budget: BUDGETS.filter((b) => options?.budgets.includes(b.value)),
-    stops: STOPS.filter((st) => options?.stops.includes(st.value)),
+  const today = localToday();
+  const facts = pool.facts;
+
+  if (!authReady) return null;
+  // Old Discover links (/?view=places) go to Discover. Signed-out visitors get the public front page.
+  if (params.view) return <Redirect href={{ pathname: '/discover', params: { view: params.view } }} />;
+  if (!user)
+    return (
+      <Screen>
+        <PublicHome />
+      </Screen>
+    );
+
+  const mine = new Set(myTrips.map((t) => t.id));
+  // Other people's trips only, and not ones you've already copied.
+  const copied = new Set(myTrips.map((t) => t.copiedFromId).filter(Boolean));
+  const others = publicTrips.filter((t) => !mine.has(t.id) && !copied.has(t.id));
+  // Each trip shows in one row only: the first one it fits.
+  const shown = new Set<string>();
+  const take = <T,>(list: T[], id: (x: T) => string) => {
+    const out = list.filter((x) => !shown.has(id(x))).slice(0, SHELF_MAX);
+    out.forEach((x) => shown.add(id(x)));
+    return out;
   };
-  const query = compile(searched);
 
-  const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
-  const moreCount = (['length', 'month', 'style', 'budget', 'stops'] as const).filter((k) => filters[k].length).length;
-  const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim();
-  const cityKey = cityKeyOf(query.to?.kind === 'city' ? query.to.name : searched.to.trim() || undefined);
-  const known = useKnownCities(cityKey ? [cityKey] : []);
-  const city = cityKey && known.has(cityKey) ? { key: cityKey, name: query.to?.kind === 'city' ? query.to.name : searched.to.trim().split(',')[0] } : undefined;
-  const nothingYet = !loading && !anyFilter && total === 0;
+  const upcoming = upcomingTrips(myTrips, today);
+  const stages = new Map<string, TripStage>(myTrips.map((t) => [t.id, tripStage(t, items, today)]));
+  const ideas = savedIdeas(upcoming, items).slice(0, SHELF_MAX);
 
-  // Links from before Cities had its own page.
-  if (params.view === 'places') return <Redirect href="/cities" />;
+  const followed = followingIds.map((id) => users.find((u) => u.id === id)).filter((u): u is User => !!u);
+  const friendsTrips = take(
+    others.filter((t) => followingIds.includes(t.ownerId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    (t) => t.id,
+  );
+
+  const dreams = user.dreamDestinations ?? [];
+  const dreamTrips = take(dreams.length ? tripsToDreams(dreams, others, facts) : [], (x) => x.trip.id);
+  const home = homeOf(user);
+  const fromHome = home ? tripsFromHome(home, others, facts) : null;
+  const homeTrips = fromHome ? take(fromHome.trips, (t) => t.id) : [];
+  const mayLike = take(tripsYouMayLike(user, others, facts, followingIds), (x) => x.trip.id);
+
+  const publicOwners = new Set(publicTrips.map((t) => t.ownerId));
+  const suggestions = suggestPeople(user, users.filter((u) => publicOwners.has(u.id)), followingIds, home).slice(0, SHELF_MAX);
+
+  // Cities you're already going to don't need suggesting.
+  const going = new Set(
+    items
+      .filter((i) => mine.has(i.tripId))
+      .map((i) => cityKeyOf(i.category === 'travel' ? i.details.to : i.details.location))
+      .filter((k): k is string => !!k),
+  );
+  const styles_ = exploreStyles(user.travelStyles);
+  const styleCities = citiesForStyles(styles_, cities, going).slice(0, SHELF_MAX);
+  const profileGaps = !dreams.length || !home || !styles_.length;
+
+  // Fares: real ones from home when the server has them, else the sample deals that leave from near home.
+  const nearHome = SAMPLE_FLIGHT_DEALS.filter((d) => fromNearHome(user, d));
+  const dealPool = fares.available && fares.deals.length ? fares.deals : nearHome.length ? nearHome : SAMPLE_FLIGHT_DEALS;
+  const deals = [...dealPool]
+    .sort(
+      (a, b) =>
+        Number(isDream(dreams, b.toCity, b.country)) - Number(isDream(dreams, a.toCity, a.country)) ||
+        percentOff(b.price, b.usual) - percentOff(a.price, a.usual) ||
+        a.price - b.price,
+    )
+    .slice(0, SHELF_MAX);
+  const dealsFrom = fares.available && fares.deals.length ? fares.originCity : home?.label;
+  const soon = upcomingEvents(events, SHELF_MAX);
+  const eventPlaces = [...new Set(soon.map((e) => titleCase(e.cityKey)))];
+  const guides = guideEntries(eventCityKeys).slice(0, SHELF_MAX);
+
+  // The slider: one of each kind of thing worth a look, so it reads like a front page and not like My travel.
+  const slides: Slide[] = [];
+  const g = guides[0];
+  const gd = g ? guideFor(g.key, g.name) : null;
+  if (g && gd)
+    slides.push({
+      key: 'guide',
+      kicker: `${g.areaKey ? 'Neighbourhood guide' : 'City guide'} · ${readingMinutes(gd.body)} min read`,
+      title: gd.title,
+      sub: gd.dek,
+      cta: 'Read the guide',
+      href: guideHref(g.cityKey, g.areaKey),
+      city: g.cityName,
+    });
+  const ev = [...soon.slice(0, 5)].sort((a, b) => b.fame - a.fame)[0];
+  if (ev)
+    slides.push({
+      key: 'event',
+      kicker: `Happening soon in ${titleCase(ev.cityKey)} · ${nextDatesLabel(ev)}`,
+      title: ev.name,
+      sub: ev.summary,
+      cta: 'See the event',
+      href: eventHref(ev),
+      photo: ev.photoUrl,
+      city: titleCase(ev.cityKey),
+    });
+  const deal = deals.find((d) => d.usual) ?? deals[0];
+  if (deal) {
+    const off = percentOff(deal.price, deal.usual);
+    slides.push({
+      key: 'deal',
+      kicker: `Flight deal from ${deal.fromCity}${off ? ` · ${off}% off` : ''}`,
+      title: `${cityOf(deal)} from ${money(deal.price)}`,
+      sub: `${deal.stops === 0 ? 'Nonstop' : deal.stops === 1 ? 'One stop' : `${deal.stops} stops`} on ${deal.airline}, ${deal.return ? 'round trip' : 'one way'}. Fares like this don't last long.`,
+      cta: 'See flight deals',
+      href: '/flights',
+      city: `${cityOf(deal)}, ${deal.country}`,
+    });
+  }
+  const liked = mayLike[0] ? { trip: mayLike[0].trip, note: `Trip you may like · ${mayLike[0].why}` } : dreamTrips[0] ? { trip: dreamTrips[0].trip, note: `To your dream list · ${dreamTrips[0].dream}` } : null;
+  if (liked) {
+    const f = facts.get(liked.trip.id);
+    slides.push({
+      key: 'trip',
+      kicker: liked.note,
+      title: liked.trip.title,
+      sub: f?.places.length ? `Through ${listOf(f.places.slice(0, 4))}. Copy it and make it yours.` : 'Copy it and make it yours.',
+      cta: 'See the trip',
+      href: `/trips/${liked.trip.id}`,
+      photo: liked.trip.coverUrl,
+      city: liked.trip.destination || f?.places[0],
+    });
+  }
+  slides.push({
+    key: 'ai',
+    kicker: 'AI Planner',
+    title: 'Say where. Get a whole trip.',
+    sub: 'Tell it the place, the dates and what you like. You get days, stays and things to do you can change, then save as a trip.',
+    cta: 'Plan with AI',
+    href: '/trips/ai',
+    photo: curatedCover('kyoto')?.url,
+  });
+
+  const peopleToFollow = suggestions.length > 0 && (
+    <Shelf title={followed.length ? 'More travellers to follow' : 'Travellers to follow'} hint="Their trips will show up here">
+      {suggestions.map(({ person, why }) => (
+        <PersonCard key={person.id} person={person} why={why} onError={setFollowError} />
+      ))}
+    </Shelf>
+  );
 
   return (
     <Screen>
-      <ExploreTabs active="trips" intro="See where other travellers are going and how they plan it. Copy any trip and make it yours." />
-
-      <View style={{ gap: Spacing.two, zIndex: 10 }}>
-        <View style={styles.fields}>
-          <PlaceField
-            label="From"
-            value={filters.from}
-            onChange={(from) => setFilters((f) => ({ ...f, from }))}
-            placeholder="Anywhere"
-            known={fromKnown}
-            idle={homeHint}
-          />
-          <PlaceField
-            label="To"
-            value={filters.to}
-            onChange={(to) => setFilters((f) => ({ ...f, to }))}
-            placeholder="City, country, continent or anything"
-            continents
-            known={toKnown}
-            extra={toExtra}
-          />
-        </View>
+      <View style={s.hello}>
+        <ThemedText type="subtitle" style={{ fontSize: 26, lineHeight: 32 }}>
+          {greeting()}, {user.name.split(' ')[0]}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {todayLabel(today)}
+        </ThemedText>
       </View>
 
-      <FilterBar
-        count={total}
-        noun={['trip', 'trips']}
-        onClear={anyFilter ? () => setFilters(EMPTY) : undefined}
-        sorts={SORTS}
-        sort={sort}
-        onSort={setSort}>
-        <MultiSelect label="Trip length" values={filters.length} options={more.length} onChange={(v) => set('length', v)} />
-        <MultiSelect label="Month" values={filters.month} options={more.month.map((m) => ({ value: m, label: m }))} onChange={(v) => set('month', v)} />
-        <MultiSelect label="Style" values={filters.style} options={more.style.map((st) => ({ value: st, label: `${STYLE_ICONS[st]} ${st}` }))} onChange={(v) => set('style', v)} />
-        <MultiSelect label="Budget" values={filters.budget} options={more.budget} onChange={(v) => set('budget', v)} />
-        <MultiSelect label="Places" values={filters.stops} options={more.stops} onChange={(v) => set('stops', v)} />
-      </FilterBar>
+      <HomeSlider slides={slides} />
 
-      <ErrorText message={error} />
-      {nothingYet && (
-        <ThemedText themeColor="textSecondary">No public trips yet. Make one of yours public to be the first.</ThemedText>
-      )}
-      {!nothingYet && (
-        <View style={{ gap: Spacing.one }}>
-          {widened && (
-            <ThemedText type="small" themeColor="textSecondary">
-              No trips leave from {query.from?.label ?? searched.from.trim()} yet, so these start elsewhere in {widened}.
+      <QuickDoors />
+
+      <View style={{ gap: Spacing.three }}>
+        <View style={s.headRow}>
+          <ThemedText type="smallBold" style={{ fontSize: 18, lineHeight: 24 }}>
+            Your trips
+          </ThemedText>
+          <Link href="/trips">
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              My travel →
             </ThemedText>
-          )}
-          {city && (
-            <Link href={cityHref(city)}>
-              <ThemedText type="small" style={{ color: Accent }}>
-                Things to do in {city.name} →
-              </ThemedText>
-            </Link>
-          )}
+          </Link>
         </View>
+        {upcoming.length ? (
+          <TripStrip trips={upcoming} items={items} today={today} stages={stages} />
+        ) : (
+          <Link href="/trips/new" asChild>
+            <Pressable style={s.empty}>
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                + Plan your next trip
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Or copy one of the trips below and make it yours.
+              </ThemedText>
+            </Pressable>
+          </Link>
+        )}
+      </View>
+
+      {deals.length > 0 && (
+        <Shelf title={dealsFrom ? `Flight deals from ${dealsFrom.split(',')[0]}` : 'Flight deals'} hint={fares.available && fares.deals.length ? undefined : 'Sample fares for now'} more={{ href: '/flights', label: 'All deals' }}>
+          {deals.map((d) => (
+            <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} />
+          ))}
+        </Shelf>
       )}
-      {!loading && anyFilter && total === 0 && (
-        <ThemedText themeColor="textSecondary">No trips match yet. Try a wider place, like a country or continent.</ThemedText>
+
+      {soon.length > 0 && (
+        <Shelf title="Happening soon" hint={eventPlaces.join(' · ')} more={{ href: eventsHref(soon[0].cityKey), label: 'All events' }}>
+          {soon.map((e) => (
+            <EventCard key={e.id} event={e} cityName={titleCase(e.cityKey)} />
+          ))}
+        </Shelf>
       )}
-      <TripGrid>
-        {shown.map((trip) => (
-          <PublicTrip key={trip.id} trip={trip} facts={facts.get(trip.id)} />
-        ))}
-      </TripGrid>
-      <ShowMore shown={shown.length} total={total} noun="trips" onPress={found.more} />
-      <FindPlannerLink />
+
+      {ideas.length > 0 && (
+        <Shelf title="Ideas you've saved" hint="Not on a day yet">
+          {ideas.map(({ item, trip }) => (
+            <Idea key={item.id} item={item} trip={trip} />
+          ))}
+        </Shelf>
+      )}
+
+      {guides.length > 0 && (
+        <Shelf title="Travel guides" hint="Written guides to cities and neighbourhoods">
+          {guides.map((g) => (
+            <GuideCard key={g.key} entry={g} />
+          ))}
+        </Shelf>
+      )}
+
+      <ErrorText message={followError} />
+      {followed.length > 0 && (
+        <Shelf title="People you follow" itemWidth={96}>
+          {followed.map((p) => (
+            <Friend key={p.id} person={p} trips={others.filter((t) => t.ownerId === p.id).length} />
+          ))}
+        </Shelf>
+      )}
+
+      {friendsTrips.length > 0 && (
+        <Shelf title="From people you follow">
+          {friendsTrips.map((trip) => (
+            <TripCard key={trip.id} trip={trip} />
+          ))}
+        </Shelf>
+      )}
+
+      {!followed.length && peopleToFollow}
+
+      {dreamTrips.length > 0 && (
+        <Shelf title="To your dream destinations" hint={dreams.join(' · ')}>
+          {dreamTrips.map(({ trip, dream }) => (
+            <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={dream} />
+          ))}
+        </Shelf>
+      )}
+
+      {fromHome && homeTrips.length > 0 && (
+        <Shelf title={fromHome.title}>
+          {homeTrips.map((trip) => (
+            <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={tripNote(facts.get(trip.id))} />
+          ))}
+        </Shelf>
+      )}
+
+      {mayLike.length > 0 && (
+        <Shelf title="Trips you may like" more={{ href: '/discover', label: 'Discover' }}>
+          {mayLike.map(({ trip, why }) => (
+            <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={why} />
+          ))}
+        </Shelf>
+      )}
+
+      {styleCities.length > 0 && (
+        <Shelf title={`Cities for ${listOf(styles_.map((x) => x.toLowerCase()))}`} more={{ href: '/cities', label: 'All cities' }}>
+          {styleCities.map((c) => (
+            <CityCard key={c.key} city={c} />
+          ))}
+        </Shelf>
+      )}
+
+      {followed.length > 0 && peopleToFollow}
+
+      {profileGaps && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {!home ? 'Add your home city' : !dreams.length ? 'Add your dream destinations' : 'Add your travel styles'} to see more trips picked for you.{' '}
+          <Link href="/profile/edit">
+            <ThemedText type="small" style={{ color: Accent }}>
+              Edit profile
+            </ThemedText>
+          </Link>
+        </ThemedText>
+      )}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
-  sorts: { flexDirection: 'row', gap: Spacing.three },
-});
-
-function PublicTrip({ trip, facts }: { trip: Trip; facts?: TripFacts }) {
-  const owner = useStore(selectUser(trip.ownerId), trip.ownerId);
-  const user = useStore(selectCurrentUser);
-  const liked = useStore(selectLiked(trip.id), trip.id);
-  const [error, setError] = useState<string | null>(null);
-
-  const requireSignIn = () => {
-    router.push('/sign-in');
-  };
-
-  const onCopy = async () => {
-    if (!user) return requireSignIn();
-    try {
-      const copyId = await copyTrip(trip.id);
-      router.push(`/trips/${copyId}`);
-    } catch (e) {
-      if (e instanceof PlanLimitError) router.push('/pricing');
-      else setError((e as Error).message);
-    }
-  };
-
+/** Someone you follow: their photo and first name. */
+function Friend({ person, trips }: { person: User; trips: number }) {
   return (
-    <View style={{ flex: 1, gap: Spacing.one }}>
-      <TripCard
-        trip={trip}
-        facts={facts}
-        onCopy={onCopy}
-        note={[
-          owner ? `by ${owner.name.split(' ')[0]}` : '',
-          facts?.from ? `from ${facts.from}` : '',
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-        actions={
-          <>
-            <CardAction
-              icon="bookmark"
-              label={`${trip.likes}`}
-              a11y={liked ? `Saved · tap to remove · ${trip.likes} saved` : `Save this trip to My travel · saved by ${trip.likes} ${trip.likes === 1 ? 'traveller' : 'travellers'}`}
-              active={liked}
-              onPress={() => (user ? toggleLike(trip.id).catch((e: Error) => setError(e.message)) : requireSignIn())}
-            />
-          </>
-        }
-      />
-      <ErrorText message={error} />
+    <Link href={`/people/${person.id}`} asChild>
+      <Pressable style={s.friend} accessibilityLabel={person.name}>
+        <Avatar user={person} size={72} />
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {person.name.split(' ')[0]}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {trips} {trips === 1 ? 'trip' : 'trips'}
+        </ThemedText>
+      </Pressable>
+    </Link>
+  );
+}
+
+/** A traveller you might follow: photo, name, why, and a Follow button. */
+function PersonCard({ person, why, onError }: { person: User; why: string; onError: (m: string) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[s.person, { backgroundColor: theme.backgroundElement }]}>
+      <Link href={`/people/${person.id}`} asChild>
+        <Pressable style={{ alignItems: 'center', gap: Spacing.one, width: '100%' }}>
+          <Avatar user={person} size={64} />
+          <ThemedText type="smallBold" numberOfLines={1}>
+            {person.name}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {why}
+          </ThemedText>
+        </Pressable>
+      </Link>
+      <View style={{ alignItems: 'center' }}>
+        <FollowButton userId={person.id} onError={onError} variant="quiet" />
+      </View>
     </View>
   );
 }
+
+const listOf = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+const tripNote = (f?: TripFacts) => f?.places[0] ?? '';
+
+const titleCase = (x: string) => x.replace(/\b\w/g, (c) => c.toUpperCase());
+
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** "Monday, December 14" */
+const todayLabel = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return `${WEEKDAY_NAMES[d.getUTCDay()]}, ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCDate()}`;
+};
+
+/** A saved idea: its photo and name, and which trip it's in. */
+function Idea({ item, trip }: { item: ItineraryItem; trip: Trip }) {
+  return (
+    <Link href={`/trips/${trip.id}`} asChild>
+      <Pressable style={{ gap: Spacing.two }}>
+        <View>
+          <PlacePhoto place={item} id={item.id} height={160} />
+          <View style={s.smallText}>
+            <ThemedText style={s.smallTitle} numberOfLines={2}>
+              {item.title}
+            </ThemedText>
+          </View>
+        </View>
+        <IdeaIconRow item={item} trip={trip} />
+      </Pressable>
+    </Link>
+  );
+}
+
+const s = StyleSheet.create({
+  hello: { gap: 2 },
+  headRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
+  empty: { borderColor: Accent, borderWidth: 1, borderStyle: 'dashed', borderRadius: 20, padding: Spacing.five, gap: Spacing.one, alignItems: 'center' },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
+  kicker: { color: '#ffffff', fontSize: 13, fontWeight: '700', letterSpacing: 1, opacity: 0.95 },
+  heroTitle: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontWeight: '800' },
+  heroSub: { color: '#ffffff', fontSize: 14, opacity: 0.9 },
+  smallText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three },
+  smallTitle: { color: '#ffffff', fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  friend: { width: 96, alignItems: 'center', gap: 2 },
+  person: { width: '100%', borderRadius: 18, paddingHorizontal: Spacing.three, paddingVertical: Spacing.four, gap: Spacing.three, alignItems: 'center' },
+});

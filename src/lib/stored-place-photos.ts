@@ -311,6 +311,15 @@ function sameKind(name: string, title: string): boolean {
   return kinds.some((k) => new RegExp(`\\b${k}\\b`).test(t));
 }
 
+/**
+ * A hotel's page or photo for something that isn't a hotel: "Ski Lake Louise" must not take the Chateau
+ * Lake Louise, nor a ski lesson the resort it starts from. Things to do never match on a lodging title
+ * unless their own name says lodging too ("Palace of Fine Arts", "Hotel del Coronado tour").
+ */
+export function lodgingForNonStay(name: string, title: string): boolean {
+  return LODGING.test(title) && !LODGING.test(name);
+}
+
 function pick(hits: Hit[], name: string, town: string | undefined, near: LatLng | null, stay: boolean): Hit | null {
   for (const h of hits) {
     const dist = h.at && near ? km(h.at, near) : null;
@@ -319,6 +328,7 @@ function pick(hits: Hit[], name: string, town: string | undefined, near: LatLng 
       if (stayFits(name, town, h.title)) return h;
       continue;
     }
+    if (lodgingForNonStay(name, h.title)) continue;
     // Pinned near the town: one word is enough for a short name ("North Park"), half for longer ones.
     const how: Strictness = dist !== null ? (ownWords(name, town) > 2 ? 'half' : 'loose') : 'half';
     if (wordsFit(name, town, h.title, how) && sameKind(name, h.title)) return h;
@@ -397,7 +407,10 @@ function ownWikiPhotoNow(title: string, town?: string, category?: Category, whol
       for (const n of names) {
         const inName = town && words(n).some((w) => words(town).includes(w));
         const hits = (await wikiHits(inName || !town ? n : `${n} ${town}`)).filter(
-          (h) => !(h.at && near && km(h.at, near) > NEAR_KM) && ownArticleFits(n, town, h.title) && (!stay || stayFits(n, town, h.title)),
+          (h) =>
+            !(h.at && near && km(h.at, near) > NEAR_KM) &&
+            ownArticleFits(n, town, h.title) &&
+            (stay ? stayFits(n, town, h.title) : !lodgingForNonStay(n, h.title)),
         );
         // The article named exactly so wins ("San Diego Zoo" over "San Diego Zoo Safari Park"), even when
         // Wikipedia has no pin for it; a near match must be pinned near the town.
@@ -445,7 +458,9 @@ async function lookUp(title: string, town: string | undefined, category: Categor
   // Openverse photos have no map pin, so the name must fit closely (half its own words, all for hotels),
   // and the title with the fewest extra words wins ("Hotel Del Coronado, San Diego" over "Beach, Hotel…").
   for (const n of names.slice(0, 2)) {
-    const hits = (await openverseHits(q(n))).filter((h) => (stay ? stayFits(n, town, h.title) : wordsFit(n, town, h.title, 'half')));
+    const hits = (await openverseHits(q(n))).filter((h) =>
+      stay ? stayFits(n, town, h.title) : wordsFit(n, town, h.title, 'half') && !lodgingForNonStay(n, h.title),
+    );
     const best = hits.sort((a, b) => extraWords(n, town, a.title) - extraWords(n, town, b.title))[0];
     if (best && extraWords(n, town, best.title) <= 4) return { url: best.src, credit: best.credit, link: best.link };
   }

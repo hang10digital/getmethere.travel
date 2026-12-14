@@ -5,6 +5,8 @@
  */
 import { AIRLINE_GUIDE } from './airline-guide-data';
 import { AIRLINE_NAMES } from './airport-guide-data';
+import { AIRLINE_PHOTOS } from './airline-photos-data';
+import { commonsThumb } from './city-photos';
 import { hasAirportPage } from './airport-guide';
 import { LOUNGES, type Lounge } from './lounges';
 import { ALLIANCE_NAMES, PROGRAMS, type Alliance, type Program } from './wallet';
@@ -132,3 +134,18 @@ export function airlinesByAlliance(): { alliance?: Alliance; airlines: AirlineIn
   const groups: (Alliance | undefined)[] = ['star', 'oneworld', 'skyteam', undefined];
   return groups.map((alliance) => ({ alliance, airlines: all.filter((a) => a.alliance === alliance) }));
 }
+
+/** The airline's guide photo (its own plane, from Commons), with the photographer's credit. */
+export function airlinePhoto(code: string): { url: string; credit: string; link: string } | null {
+  const p = AIRLINE_PHOTOS[code];
+  if (!p) return null;
+  const name = encodeURIComponent(p.file.replace(/ /g, '_'));
+  // Commons only serves thumbnails smaller than the original, so small originals are used as they are.
+  const url = p.width > 1280 ? commonsThumb(p.file, p.path, 1280) : `https://upload.wikimedia.org/wikipedia/commons/${p.path}/${name}`;
+  const credit = [p.artist, p.license].filter(Boolean).join(', ');
+  return { url, credit: `${credit ? `${credit} ` : ''}via Wikimedia Commons`, link: `https://commons.wikimedia.org/wiki/File:${name}` };
+}
+
+/** Other guide airlines in the same alliance, for "Alliance and partners". */
+export const allianceMates = (a: AirlineInfo): AirlineInfo[] =>
+  a.alliance ? airlineGuideCodes().filter((c) => c !== a.code).map((c) => airlineInfo(c)!).filter((x) => x.alliance === a.alliance) : [];

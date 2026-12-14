@@ -13,8 +13,7 @@ import { subtypeOf } from '@/lib/item-types';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import type { ItineraryItem } from '@/lib/types';
 import { useCityCover } from '@/lib/city-photos';
-import { STAND_IN, useStandInPool } from '@/lib/stock-photos';
-import { kindOf } from '@/lib/thing-kinds';
+import { standInFor, useStandInPool } from '@/lib/stock-photos';
 import type { CitySummary } from '@/lib/explore-index';
 
 import { useThingStats } from './heart-button';
@@ -66,19 +65,7 @@ export function Photo({ id, url, icon, height, standIn, now }: { id: string; url
   );
 }
 
-/**
- * Which part of the stand-in library a place draws from: stays by type, a lounge as a lounge, and sights
- * and places to eat by their kind from the name ("San Diego Zoo" → zoos, "Hodad's" → casual eats).
- */
-export function standInFor(category: string | undefined, subtype: string | undefined, title?: string): string | undefined {
-  if (category === 'travel') return subtype === 'flight' ? 'flight' : subtype === 'train' ? 'train' : undefined;
-  if (category === 'stay') return subtype && STAND_IN[subtype] ? subtype : 'hotel';
-  if (subtype === 'lounge') return 'lounge';
-  if (category !== 'activity') return undefined;
-  if (/\b(stadium|ballpark|petco park)\b/i.test(title ?? '') && STAND_IN.stadium) return 'stadium';
-  const kind = kindOf({ title: title ?? '', tips: [], subtype: subtype ?? 'other' }).value;
-  return STAND_IN[kind] ? kind : subtype === 'food' ? 'restaurants' : subtype === 'nightlife' ? 'bars' : 'tours';
-}
+export { standInFor };
 
 /**
  * Whether an itinerary item is a real place with its own page: hotels and sights, not rentals, flights,
@@ -192,8 +179,8 @@ export function PlaceCard({ place, showCity, featured }: { place: Place; showCit
   const onFeaturedTap = useFeaturedView(place, featured);
   return (
     <View style={styles.card}>
-      <Link href={placeLink(place)} asChild onPress={onFeaturedTap}>
-        <Pressable>
+      <Link href={placeLink(place)} asChild>
+        <Pressable onPress={onFeaturedTap}>
           <PlacePhoto place={place} id={place.key} height={THING_PHOTO} />
           {featured ? <FeaturedBadge placeKey={`${place.cityKey}/${place.key}`} /> : null}
           <View style={styles.overlay}>

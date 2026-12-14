@@ -9,7 +9,6 @@ import { formatDay } from '@/lib/dates';
 import { costLabel, type ItemCost } from '@/lib/budget';
 import { itemFacts, itemWhen } from '@/lib/essentials';
 import { journey, type Journey } from '@/lib/flight-times';
-import { subtypeOf } from '@/lib/item-types';
 import { useItemPhoto } from '@/lib/place-photos';
 import { accessTo, airportByCode, loungeDetails, loungeOfItem, loungeRules, type Lounge } from '@/lib/lounges';
 import { selectMyWallet, selectUser, useStore } from '@/lib/store';
@@ -20,9 +19,10 @@ import type { ItineraryItem, User } from '@/lib/types';
 import { useInfoHref } from './explore-links';
 import { BookLinks, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
+import { SeatMealReminder } from './travel-docs-ui';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
-import { ItemIcon } from './item-icon';
+import { ItemIcon, planLabel } from './item-icon';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage, itemPlaceHref } from './place-card';
@@ -73,6 +73,7 @@ export function ItemRow({
   onEdit,
   onDelete,
   defaultOpen = false,
+  locked = false,
   badge,
   attachments,
   cost,
@@ -80,6 +81,7 @@ export function ItemRow({
   onComment,
   onSchedule,
   actions,
+  manage,
   votes,
   onVote,
 }: {
@@ -90,6 +92,8 @@ export function ItemRow({
   onVote?: (vote: 1 | -1 | null) => void;
   /** A planner's controls for this plan (edit, move, delete), shown at the top once it's open. */
   actions?: ReactNode;
+  /** Edit / Delete icon buttons, shown beside the pin, paperclip and info icons. */
+  manage?: ReactNode;
   /** Opens the day picker to move an undated idea onto the itinerary (planners only). */
   onSchedule?: () => void;
   /** Trip chat messages about this plan, and opening the chat about it (people on the trip only). */
@@ -102,13 +106,15 @@ export function ItemRow({
   onEdit?: () => void;
   onDelete?: () => void;
   defaultOpen?: boolean;
+  /** Always open, with no collapse arrow: for the pop-up, which closes by tapping outside. */
+  locked?: boolean;
   /** A highlighted label above the title, e.g. "Next up". */
   badge?: string;
 }) {
   const theme = useTheme();
-  const [open, setOpen] = useState(defaultOpen);
+  const [openState, setOpen] = useState(defaultOpen);
+  const open = locked || openState;
   const addedBy = useStore(selectUser(item.createdBy), item.createdBy);
-  const sub = subtypeOf(item.category, item.subtype);
   const wallet = useStore(selectMyWallet);
   const lounge = loungeOfItem(item);
   const place = lounge ? loungePlace(lounge) : itemFacts(item, { booked: false }).join(' · ');
@@ -128,7 +134,8 @@ export function ItemRow({
   const found = useItemPhoto(item);
   const photo = found?.url;
   const mapPlace = item.category === 'travel' ? d.to : d.location;
-  const mapQuery = [item.category === 'travel' ? '' : item.title, mapPlace].filter(Boolean).join(', ');
+  // A street address picked from the suggestions is the exact spot; otherwise search by name and town.
+  const mapQuery = (item.category !== 'travel' && d.address) || [item.category === 'travel' ? '' : item.title, mapPlace].filter(Boolean).join(', ');
   const j = item.category === 'travel' && item.subtype === 'flight' ? journey(item) : null;
   const { width } = useWindowDimensions();
   // Flights give their width to the route; the destination photo shows once the card is open.
@@ -150,10 +157,10 @@ export function ItemRow({
   return (
     <View style={[styles.card, { backgroundColor: theme.background, borderColor: open ? theme.textSecondary : theme.backgroundSelected }]}>
       <Pressable
-        onPress={() => setOpen(!open)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${item.title}, ${open ? 'hide' : 'show'} details`}
+        onPress={locked ? undefined : () => setOpen(!open)}
+        accessibilityRole={locked ? undefined : 'button'}
+        accessibilityState={locked ? undefined : { expanded: open }}
+        accessibilityLabel={locked ? undefined : `${item.title}, ${open ? 'hide' : 'show'} details`}
         style={styles.main}>
         <View style={styles.text}>
           {badge ? (
@@ -170,10 +177,14 @@ export function ItemRow({
               </ThemedText>
             </View>
           ) : (
-            // Type-led: a quiet label says what kind of plan it is, instead of an icon.
-            <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel} numberOfLines={1}>
-              {lounge ? 'Lounge' : sub.label}
-            </ThemedText>
+            // Type-led: a quiet label with the kind's icon (🏨 a stay, 🚗 a drive, 🍽️ dinner), as flights have,
+            // so a hotel never reads as one more activity.
+            <View style={styles.flightHead}>
+              <ItemIcon item={item} size={14} />
+              <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
+                {lounge ? 'Lounge' : planLabel(item)}
+              </ThemedText>
+            </View>
           )}
           {!j || customTitle(item.title, j) ? (
             <ThemedText type="smallBold" style={styles.title}>
@@ -194,9 +205,11 @@ export function ItemRow({
           <WhoFaces item={item} />
         </View>
         {showThumb ? <Image source={{ uri: photo }} style={styles.photo} contentFit="cover" transition={150} /> : null}
-        <ThemedText type="small" themeColor="textSecondary" style={styles.chevron}>
-          {open ? '▴' : '▾'}
-        </ThemedText>
+        {locked ? null : (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.chevron}>
+            {open ? '▴' : '▾'}
+          </ThemedText>
+        )}
       </Pressable>
       {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} /> : null}
 
@@ -225,6 +238,7 @@ export function ItemRow({
               <FlightTimeline j={j} />
             </View>
           ) : null}
+          {j ? <SeatMealReminder /> : null}
           {detailRows(item, !!j, cost, loungeRows).map(([label, value]) => (
             <View key={label} style={styles.detailRow}>
               <ThemedText type="small" themeColor="textSecondary" style={styles.detailLabel}>
@@ -264,6 +278,7 @@ export function ItemRow({
               )
             ) : null}
             {infoHref ? <IconButton icon="info" label={`About ${item.title.trim()}`} onPress={() => router.push(infoHref)} /> : null}
+            {manage}
             <View style={{ flex: 1 }} />
             {addedBy ? (
               <View style={styles.addedBy}>
@@ -325,7 +340,7 @@ export type PlanVotes = { up: User[]; down: User[]; mine: 1 | -1 | 0 };
 const voteSummary = (v: PlanVotes) => [v.up.length ? `👍 ${v.up.length}` : '', v.down.length ? `👎 ${v.down.length}` : ''].filter(Boolean).join(' · ');
 
 /** 👍 n and 👎 n. Tapping one votes; tapping your own again takes it back. Read-only without onVote. */
-function VoteButtons({ votes, onVote, title }: { votes: PlanVotes; onVote?: (vote: 1 | -1 | null) => void; title: string }) {
+export function VoteButtons({ votes, onVote, title, label }: { votes: PlanVotes; onVote?: (vote: 1 | -1 | null) => void; title: string; label?: string | null }) {
   const theme = useTheme();
   const button = (v: 1 | -1) => {
     const on = votes.mine === v;
@@ -337,6 +352,8 @@ function VoteButtons({ votes, onVote, title }: { votes: PlanVotes; onVote?: (vot
         disabled={!onVote}
         onPress={() => onVote?.(on ? null : v)}
         hitSlop={6}
+        // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+        title={v === 1 ? 'I like this plan' : "I'd rather not"}
         accessibilityRole="button"
         accessibilityState={{ selected: on, disabled: !onVote }}
         accessibilityLabel={on ? `Take back your ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label}
@@ -356,7 +373,16 @@ function VoteButtons({ votes, onVote, title }: { votes: PlanVotes; onVote?: (vot
       </Pressable>
     );
   };
-  return <View style={styles.votes}>{[button(1), button(-1)]}</View>;
+  return (
+    <View style={styles.votes}>
+      {label === null ? null : (
+        <ThemedText type="small" themeColor="textSecondary">
+          {label ?? (onVote ? 'Vote on this plan' : 'Votes')}
+        </ThemedText>
+      )}
+      {[button(1), button(-1)]}
+    </View>
+  );
 }
 
 /** "Lufthansa LH467", or "LH467 + LH2034" for a connection. Upper-cased by the label style. */

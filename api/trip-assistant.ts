@@ -25,7 +25,6 @@ import {
   rest,
   rpc,
   signedInUser,
-  ASSISTANT_PLANS,
   type Balance,
   type DraftItem,
 } from './_ai';
@@ -162,14 +161,12 @@ export async function POST(request: Request): Promise<Response> {
   if ((await rpc<boolean>(user, 'can_edit_trip', { t: tripId })) !== true) {
     return reply({ error: 'Only people planning this trip can use its assistant.' }, 403);
   }
-  if (!ASSISTANT_PLANS.includes(user.plan) && (await rpc<boolean>(user, 'is_admin', {})) !== true) {
-    return reply({ error: 'The trip assistant comes with the Explorer and Planner plans.', upgrade: true }, 403);
-  }
+  // Every plan can use the assistant: it runs on AI credits, so the only check is the balance.
 
   const [[balance], model] = await Promise.all([rpc<Balance[]>(user, 'ai_credits_get').then((b) => b ?? []), aiModel(user, 'assistant')]);
   if (!balance) return reply({ error: 'The trip assistant isn’t set up yet.' }, 503);
   const available = balance.monthly_left + balance.extra;
-  if (available < minAskCredits(model)) return reply({ error: 'You’re out of AI credits for now.', upgrade: true, credits: { left: available } }, 402);
+  if (available < minAskCredits(model)) return reply({ error: 'You’re out of AI credits. Top up to keep asking.', upgrade: true, credits: { left: available } }, 402);
 
   const enc = encodeURIComponent(tripId);
   const [trips, items, history] = await Promise.all([
