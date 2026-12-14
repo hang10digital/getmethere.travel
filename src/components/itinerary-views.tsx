@@ -281,6 +281,14 @@ function PhotoTileView({
 }) {
   const time = itemWhen(item);
   const facts = itemFacts(item, { booked: false });
+  const moveButton = !!onSchedule && !item.day;
+  const stockTag = stock ? (
+    <View style={[styles.stockTag, moveButton && { maxWidth: '45%' }]} pointerEvents="none">
+      <ThemedText style={styles.stockText} numberOfLines={1}>
+        Stock photo · {stock.credit}
+      </ThemedText>
+    </View>
+  ) : null;
   return (
     <View style={styles.tile}>
     <Pressable onPress={onPress} style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={item.title}>
@@ -307,14 +315,10 @@ function PhotoTileView({
             </ThemedText>
           </View>
         ) : null}
-        {stock ? (
-          <View style={styles.stockTag} pointerEvents="none">
-            <ThemedText style={styles.stockText} numberOfLines={1}>
-              Stock photo · {stock.credit}
-            </ThemedText>
-          </View>
-        ) : null}
+        {stockTag && !moveButton ? stockTag : null}
         <View style={{ flex: 1 }} />
+        {/* Ideas have Move to itinerary top left, so the credit goes top right. */}
+        {stockTag && moveButton ? stockTag : null}
         {item.details.confirmation ? (
           <View style={styles.tag}>
             <ThemedText type="small" style={styles.tagText}>

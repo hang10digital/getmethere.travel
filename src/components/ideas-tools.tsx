@@ -191,42 +191,24 @@ export function IdeaTools({
   if (ideas.length < 2) return null;
   return (
     <View style={styles.wrap}>
-      {typeTabs.length > 2 || value.type !== 'all' ? (
-      <View style={styles.types}>
-        {typeTabs.map((t) => {
-          const on = value.type === t.value;
-          return (
-            <Pressable
-              key={t.value}
-              onPress={() => set({ type: t.value })}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              style={[styles.type, on && { backgroundColor: theme.backgroundSelected }]}>
-              <ThemedText type="small" style={{ color: on ? theme.text : theme.textSecondary, fontWeight: on ? '700' : '500' }}>
-                {t.label} <ThemedText type="small" themeColor="textSecondary">{t.n}</ThemedText>
-              </ThemedText>
-            </Pressable>
-          );
-        })}
-      </View>
-      ) : null}
-      <View style={styles.controls}>
-        {ideas.length >= 5 ? (
-          <View style={[styles.search, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-            <LineIcon name="search" color={theme.textSecondary} size={14} />
-            <TextInput
-              value={value.q}
-              onChangeText={(q) => set({ q })}
-              placeholder="Search ideas"
-              placeholderTextColor={theme.textSecondary}
-              accessibilityLabel="Search ideas"
-              style={[styles.searchInput, { color: theme.text }]}
-            />
-            {value.q ? (
-              <Pressable onPress={() => set({ q: '' })} hitSlop={8} accessibilityLabel="Clear search">
-                <LineIcon name="x" color={theme.textSecondary} size={14} />
-              </Pressable>
-            ) : null}
+      <View style={styles.topRow}>
+        {typeTabs.length > 2 || value.type !== 'all' ? (
+          <View style={styles.types}>
+            {typeTabs.map((t) => {
+              const on = value.type === t.value;
+              return (
+                <Pressable
+                  key={t.value}
+                  onPress={() => set({ type: t.value })}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  style={[styles.type, on && { backgroundColor: theme.backgroundSelected }]}>
+                  <ThemedText type="small" style={{ color: on ? theme.text : theme.textSecondary, fontWeight: on ? '700' : '500' }}>
+                    {t.label} <ThemedText type="small" themeColor="textSecondary">{t.n}</ThemedText>
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
           </View>
         ) : null}
         <View style={styles.menus}>
@@ -260,6 +242,24 @@ export function IdeaTools({
           />
         </View>
       </View>
+      {ideas.length >= 5 ? (
+        <View style={[styles.search, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+          <LineIcon name="search" color={theme.textSecondary} size={14} />
+          <TextInput
+            value={value.q}
+            onChangeText={(q) => set({ q })}
+            placeholder="Search ideas"
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="Search ideas"
+            style={[styles.searchInput, { color: theme.text }]}
+          />
+          {value.q ? (
+            <Pressable onPress={() => set({ q: '' })} hitSlop={8} accessibilityLabel="Clear search">
+              <LineIcon name="x" color={theme.textSecondary} size={14} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
       {filtered ? (
         <View style={styles.summary}>
           <ThemedText type="small" themeColor="textSecondary">
@@ -311,10 +311,11 @@ export function IdeaGroupTitle({ title, n }: { title: string; n: number }) {
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two, zIndex: 5 },
+  // Chips on the left, place / who / sort menus on the right of the same row.
+  topRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: Spacing.one, zIndex: 5 },
   types: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
   type: { borderRadius: 999, paddingHorizontal: Spacing.two + 2, paddingVertical: 5 },
-  controls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, zIndex: 5 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.two + 2, flexGrow: 1, flexBasis: 220, maxWidth: 360, height: 36 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.two + 2, width: '100%', maxWidth: 360, height: 36 },
   searchInput: { flex: 1, fontSize: 14, height: 34, outlineStyle: 'none' } as object,
   menus: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginLeft: 'auto', zIndex: 5 },
   menuWrap: { position: 'relative', zIndex: 20 },
