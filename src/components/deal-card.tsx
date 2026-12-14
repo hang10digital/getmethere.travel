@@ -45,6 +45,7 @@ export function DealCard({
   photoHeight = 190,
   logo,
   extra,
+  photoBadges,
   book,
   tripTitle,
   items,
@@ -80,6 +81,8 @@ export function DealCard({
   /** A small logo at the start of the first facts line, e.g. the airline's. */
   logo?: string;
   extra?: React.ReactNode;
+  /** Small pills on the bottom-left of the photo, e.g. "2 seats left" and a value badge. */
+  photoBadges?: React.ReactNode;
   /** The booking link, shown first among the quiet actions: "See flights", "See prices". */
   book?: { label: string; onPress: () => void };
   tripTitle: string;
@@ -138,6 +141,11 @@ export function DealCard({
           <View>
             <Photo id={id} url={photoUrl} icon={icon} height={photoHeight} standIn={place ? standInFor(place.category, place.subtype, place.title) : undefined} />
             {off >= 10 ? <OffBadge off={off} /> : null}
+            {photoBadges ? (
+              <View style={styles.photoBadges} pointerEvents="none">
+                {photoBadges}
+              </View>
+            ) : null}
           </View>
         </Linked>
         {/* "Save to a trip" keeps a fare with the trip's saved things; "Add to a trip" puts items on it. */}
@@ -252,6 +260,7 @@ function OffBadge({ off }: { off: number }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
   off: { position: 'absolute', bottom: 12, right: 12, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  photoBadges: { position: 'absolute', left: 12, bottom: 12, right: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   offText: { color: '#fff', fontSize: 13, lineHeight: 16, fontWeight: '700' },
   card: { gap: Spacing.two },
   facts: { flexDirection: 'row', alignItems: 'center', gap: 6 },
