@@ -56,7 +56,7 @@ export default function ResetPasswordScreen() {
         {done ? (
           <>
             <AuthNotice>Next time, sign in with your new password.</AuthNotice>
-            <Button block label="Go to my trips" onPress={() => router.replace('/home')} />
+            <Button block label="Go to my trips" onPress={() => router.replace('/trips')} />
           </>
         ) : (
           <>
