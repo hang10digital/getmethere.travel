@@ -9,7 +9,8 @@ import { membersOf, RSVP_LABEL } from '@/lib/group';
 import { osmDetails } from '@/lib/place-info';
 import { printHtml } from '@/lib/print-html';
 import { siteUrl } from '@/lib/share';
-import { type PrintFile, type PrintOptions, type PrintPlace, tripPrintHtml } from '@/lib/trip-print';
+import { isPro, loadMyPlannerProfile, websiteLabel } from '@/lib/pro';
+import { type PrintBrand, type PrintFile, type PrintOptions, type PrintPlace, tripPrintHtml } from '@/lib/trip-print';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 
 import { ItemSheet } from './itinerary-views';
@@ -38,6 +39,15 @@ async function lookUpStays(items: ItineraryItem[]): Promise<Record<string, Print
     }),
   );
   return Object.fromEntries(found);
+}
+
+/** A pro planner's trip prints with their business name, logo and contact instead of ours. */
+async function plannerBrand(trip: Trip, people: User[]): Promise<PrintBrand | undefined> {
+  const owner = people.find((p) => p.id === trip.ownerId);
+  if (!owner || !isPro(owner.plan)) return undefined;
+  const pp = await withTimeout(loadMyPlannerProfile(owner.id), 4000);
+  if (!pp?.businessName) return undefined;
+  return { name: pp.businessName, logoUrl: pp.logoUrl, contact: [pp.contactEmail, pp.phone, websiteLabel(pp.website)].filter((x): x is string => !!x) };
 }
 
 /**
@@ -99,6 +109,7 @@ export function PrintTrip({
       const prices: Record<string, string> = {};
       if (planner) for (const c of costs) prices[c.itemId] = costLabel(c);
       const places = await lookUpStays(items);
+      const brand = await plannerBrand(trip, people);
       const html = tripPrintHtml({
         trip,
         items,
@@ -109,6 +120,7 @@ export function PrintTrip({
         files,
         places,
         link: siteUrl(`/trips/${trip.id}`).replace(/^https?:\/\//, ''),
+        brand,
       });
       await printHtml(html, `${trip.title} itinerary`);
       setOpen(false);

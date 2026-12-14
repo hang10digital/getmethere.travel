@@ -79,6 +79,8 @@ type TripRow = {
   created_at: string;
   /** Set by admins (admin.sql); undefined until that has been run. */
   featured_at?: string | null;
+  /** pro-planners.sql; undefined until that has been run. */
+  is_template?: boolean;
   trip_members?: { user_id: string; role?: TripRole; rsvp?: Rsvp; invited_by?: string | null }[];
   destination?: string | null;
   owner?: ProfileRow | null;
@@ -167,6 +169,7 @@ const toTrip = (r: TripRow): Trip => ({
   copies: r.copy_count,
   createdAt: r.created_at,
   featured: !!r.featured_at,
+  isTemplate: !!r.is_template,
 });
 
 const toItem = (r: ItemRow): ItineraryItem => ({
@@ -1179,7 +1182,7 @@ export async function createTrip(input: store.NewTrip): Promise<Trip> {
   return toTrip(data!);
 }
 
-export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl'>>) {
+export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' | 'visibility' | 'coverEmoji' | 'coverUrl' | 'isTemplate'>>) {
   if (!supabase) return store.updateTrip(id, patch);
   const { data, error } = await db()
     .from('trips')
@@ -1188,6 +1191,7 @@ export async function updateTrip(id: string, patch: Partial<Pick<Trip, 'title' |
       visibility: patch.visibility,
       cover_emoji: patch.coverEmoji,
       cover_url: patch.coverUrl === undefined ? undefined : patch.coverUrl || null,
+      is_template: patch.isTemplate,
     })
     .eq('id', id)
     .select(TRIP_SELECT)
@@ -1212,6 +1216,20 @@ export async function copyTrip(sourceId: string): Promise<string> {
   const newId = data as string;
   await Promise.all([loadTrip(newId), loadTrip(sourceId)]);
   queueExploreFacts(newId);
+  return newId;
+}
+
+/**
+ * Pro planners: a new private trip from one of your templates, every day moved so it starts on `startOn`
+ * (null keeps the template's dates). Booking codes aren't copied.
+ */
+export async function startFromTemplate(sourceId: string, title: string, startOn: string | null): Promise<string> {
+  if (!supabase) return store.startFromTemplate(sourceId, title, startOn).id;
+  const { data, error } = await db().rpc('use_template', { source: sourceId, new_title: title, start_on: startOn });
+  if (error && /use_template|schema cache/.test(error.message)) throw new Error('Templates need a database update first: run pro-planners.sql.');
+  fail(error);
+  const newId = data as string;
+  await loadTrip(newId);
   return newId;
 }
 
