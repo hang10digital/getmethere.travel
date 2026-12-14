@@ -1,0 +1,601 @@
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { CharCount, Grid } from '@/components/ui';
+import { Accent, coverGradient, Spacing, Radius } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { formatCredits, mainPlace, type AiCredits, type SavedDraft } from '@/lib/ai-trip';
+import { curatedCover } from '@/lib/city-photos';
+import { CITY_COVERS } from '@/lib/city-covers-data';
+import { formatDay } from '@/lib/dates';
+
+/*
+ * The look of the AI Planner's start page: a photo hero with the prompt box, example trips as photo cards,
+ * a How it works strip, recent drafts as cards, and a loading state while a draft is written.
+ * All behaviour lives in src/app/trips/ai.tsx; these only draw it.
+ */
+
+const native = Platform.OS !== 'web';
+const photo = (key: string) => curatedCover(key)?.url;
+
+/** Example trips, each with a hand-picked city cover (city-covers-data.ts) so they load fast and look good. */
+export const AI_EXAMPLES: { place: string; prompt: string; cover: string }[] = [
+  { place: 'Japan', prompt: '10 days in Japan in April, food and hiking', cover: 'kyoto' },
+  { place: 'Lisbon', prompt: 'Long weekend in Lisbon with my wife, great restaurants and views', cover: 'lisbon' },
+  { place: 'Iceland', prompt: 'Two weeks road tripping Iceland in a campervan this summer', cover: 'reykjavík' },
+  { place: 'Bali', prompt: 'Family week in Bali with two kids, beaches, temples and easy days', cover: 'bali' },
+  { place: 'Santorini', prompt: 'Honeymoon in Santorini and the Amalfi Coast in September', cover: 'santorini' },
+  { place: 'Banff', prompt: 'Five days hiking around Banff and Lake Louise, cosy cabins', cover: 'banff' },
+];
+
+/** A photo for a saved draft: the hand-picked cover of its main stay's city, or of a city named in its title or brief. */
+export function draftPhoto(r: SavedDraft): string | undefined {
+  const main = mainPlace(r.draft)?.split(',')[0].trim().toLowerCase();
+  if (main && CITY_COVERS[main]) return photo(main);
+  const text = `${r.draft.title} ${r.prompt}`.toLowerCase();
+  const key = Object.keys(CITY_COVERS).find((k) => k.length > 3 && new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text));
+  return key ? photo(key) : undefined;
+}
+
+/** "✨ 10,493 AI credits · ~1,000 a draft · Get more", as a quiet glassy pill (on the hero) or a plain one. */
+export function CreditsBadge({ credits, used, perDraft, onDark }: { credits: AiCredits; used?: number; perDraft: number; onDark?: boolean }) {
+  const theme = useTheme();
+  const phone = useWindowDimensions().width < 640;
+  const fg = onDark ? '#ffffff' : theme.text;
+  const soft = onDark ? 'rgba(255,255,255,0.8)' : theme.textSecondary;
+  const extra = [
+    used ? `this draft used ${formatCredits(used)}` : `~${formatCredits(perDraft)} a draft`,
+    credits.rollover ? `${formatCredits(credits.rollover)} from last month end this month` : '',
+    credits.monthlyAllowance ? `+${formatCredits(credits.monthlyAllowance)} on the 1st` : '',
+  ].filter(Boolean);
+  return (
+    <Pressable
+      onPress={() => router.push('/pricing')}
+      accessibilityRole="link"
+      accessibilityLabel={`${formatCredits(credits.total)} AI credits. ${extra.join('. ')}. Get more`}
+      style={({ pressed }) => [
+        styles.badge,
+        onDark ? styles.badgeDark : { backgroundColor: theme.backgroundElement },
+        { opacity: pressed ? 0.8 : 1 },
+      ]}>
+      <ThemedText type="small" style={{ color: fg, fontWeight: '700' }}>
+        ✨ {formatCredits(credits.total)} credits
+      </ThemedText>
+      {phone ? null : (
+        <ThemedText type="small" style={{ color: soft, fontSize: 12 }} numberOfLines={1}>
+          {extra.join(' · ')}
+        </ThemedText>
+      )}
+      <ThemedText type="small" style={{ color: onDark ? '#9FF0E2' : Accent, fontWeight: '700', fontSize: 12 }}>
+        Get more
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+/** The photo hero with the big prompt box, the details in use as chips, and the Draft button. */
+export function AiHero({
+  prompt,
+  onPrompt,
+  max,
+  chips,
+  detailsOpen,
+  onDetails,
+  detailCount,
+  action,
+  badge,
+  editing,
+}: {
+  prompt: string;
+  onPrompt: (t: string) => void;
+  max: number;
+  /** Trip details in use: "from SBA", "Adventure"... */
+  chips: string[];
+  detailsOpen: boolean;
+  onDetails: () => void;
+  detailCount: number;
+  /** The Draft button (and Cancel when editing a brief). */
+  action: ReactNode;
+  badge?: ReactNode;
+  /** Editing the brief of an existing draft. */
+  editing?: boolean;
+}) {
+  const theme = useTheme();
+  const width = useWindowDimensions().width;
+  const phone = width < 640;
+  return (
+    <View style={styles.hero}>
+      <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <Image source={{ uri: photo('queenstown') }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
+      <LinearGradient
+        colors={['rgba(4,30,40,0.55)', 'rgba(4,30,40,0.35)', 'rgba(4,30,40,0.8)']}
+        locations={[0, 0.4, 1]}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      <View style={[styles.heroInner, phone && { padding: Spacing.three, paddingTop: Spacing.four }]}>
+        <View style={styles.heroTop}>
+          <ThemedText style={styles.eyebrow}>✨ AI PLANNER</ThemedText>
+          {badge}
+        </View>
+        <View style={{ gap: Spacing.two, maxWidth: 680 }}>
+          <ThemedText style={[styles.headline, phone && { fontSize: 32, lineHeight: 38 }]}>
+            {editing ? 'Start this trip over' : 'Where to next?'}
+          </ThemedText>
+          <ThemedText style={styles.sub}>
+            {editing
+              ? 'Change the brief and get a whole new plan. To tweak the plan you have, use the chat instead.'
+              : 'Say where, roughly when and what you love. You get a full day-by-day plan to edit, and nothing is saved until you say so.'}
+          </ThemedText>
+        </View>
+        <View style={[styles.promptCard, { backgroundColor: theme.background }]}>
+          <TextInput
+            value={prompt}
+            onChangeText={onPrompt}
+            multiline
+            maxLength={max}
+            placeholder="10 days in Japan in April, leaving from LA. We love food and hiking, not too rushed."
+            placeholderTextColor={theme.textSecondary}
+            style={[styles.promptInput, { color: theme.text }, phone && { fontSize: 17, lineHeight: 24, minHeight: 150, padding: Spacing.three }]}
+            accessibilityLabel="Describe your trip"
+          />
+          <View style={[styles.promptBar, { borderTopColor: theme.backgroundSelected }]}>
+            <View style={styles.chips}>
+              {chips.map((c) => (
+                <Pressable key={c} onPress={onDetails} accessibilityRole="button" accessibilityLabel={`Trip detail: ${c}. Edit trip details`} style={[styles.ctxChip, { backgroundColor: theme.backgroundElement }]}>
+                  <ThemedText type="small" style={{ fontSize: 13 }} numberOfLines={1}>
+                    {[chipIcon(c), c].filter(Boolean).join(' ')}
+                  </ThemedText>
+                </Pressable>
+              ))}
+              <Pressable
+                onPress={onDetails}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: detailsOpen }}
+                style={[styles.ctxChip, styles.ctxEdit, { borderColor: detailsOpen ? Accent : theme.backgroundSelected }]}>
+                <ThemedText type="small" style={{ fontSize: 13, color: Accent, fontWeight: '700' }}>
+                  {detailsOpen ? 'Hide trip details ▴' : detailCount ? 'Edit trip details' : '+ Trip details'}
+                </ThemedText>
+              </Pressable>
+            </View>
+            <View style={[styles.promptActions, phone && { width: '100%', justifyContent: 'space-between' }]}>
+              <CharCount value={prompt} max={max} />
+              {action}
+            </View>
+          </View>
+        </View>
+        {editing ? null : (
+          <ThemedText style={styles.tipLine}>
+            ⓘ Best results: say how long, roughly when, who’s going, your pace and one or two must-sees.
+          </ThemedText>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function chipIcon(c: string) {
+  if (c.startsWith('from ')) return '✈️';
+  if (/adult|kid|friend/.test(c)) return '👥';
+  if (/must-do/.test(c)) return '📌';
+  if (/\$/.test(c)) return '💰';
+  if (/day|week|month|spring|summer|autumn|fall|winter|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/i.test(c)) return '🗓️';
+  return '';
+}
+
+/** The big "✨ Draft my trip" button: primary (green), or with quiet a secondary (outlined) one. */
+export function DraftButton({ label, onPress, disabled, quiet }: { label: string; onPress: () => void; disabled?: boolean; quiet?: boolean }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.draftBtn,
+        // quiet = a secondary button (outlined), so only the main action is green.
+        quiet ? { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.textSecondary + '66' } : { backgroundColor: hovered ? '#0B8A78' : Accent },
+        !quiet && styles.draftShadow,
+        { opacity: disabled ? 0.6 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
+      ]}>
+      <ThemedText style={{ color: quiet ? theme.text : '#ffffff', fontWeight: '800', fontSize: 16 }}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
+/** Example trips as photo cards. Tapping one puts it in the prompt box. */
+export function ExampleCards({ selected, onPick }: { selected: string; onPick: (p: string) => void }) {
+  // Two across on phones, so the six fit on about one screen.
+  const phone = useWindowDimensions().width < 640;
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <SectionHead title="Need a spark?" sub="Tap a trip to start from it, then make it yours." />
+      <Grid minWidth={phone ? 140 : 250} max={3} min={phone ? 2 : 1} gap={phone ? Spacing.two : Spacing.three} rowGap={phone ? Spacing.two : Spacing.three}>
+        {AI_EXAMPLES.map((e) => (
+          <PhotoCard key={e.prompt} uri={photo(e.cover)} seed={e.place} height={phone ? 170 : 190} selected={selected === e.prompt} onPress={() => onPick(e.prompt)} label={`Use example: ${e.prompt}`}>
+            <ThemedText style={styles.cardKicker}>{e.place.toUpperCase()}</ThemedText>
+            <ThemedText style={[styles.cardText, phone && { fontSize: 14, lineHeight: 18 }]} numberOfLines={phone ? 4 : 3}>
+              {e.prompt}
+            </ThemedText>
+          </PhotoCard>
+        ))}
+      </Grid>
+    </View>
+  );
+}
+
+function PhotoCard({
+  uri,
+  seed,
+  height,
+  selected,
+  onPress,
+  label,
+  children,
+}: {
+  uri?: string;
+  seed: string;
+  height: number;
+  selected?: boolean;
+  onPress: () => void;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!selected }}>
+      {({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => (
+        <View style={[styles.photoCard, { height }, selected && styles.photoSelected, { transform: [{ scale: pressed ? 0.98 : hovered ? 1.015 : 1 }] }]}>
+          <LinearGradient colors={coverGradient(seed)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} /> : null}
+          <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.15)', 'rgba(0,0,0,0.78)']} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+          <View style={styles.photoText}>{children}</View>
+          {selected ? (
+            <View style={styles.tick}>
+              <ThemedText style={{ color: '#ffffff', fontWeight: '800', fontSize: 13 }}>✓ In your brief</ThemedText>
+            </View>
+          ) : null}
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+function SectionHead({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.three }}>
+      <View style={{ gap: 2, flexShrink: 1 }}>
+        <ThemedText style={styles.sectionTitle}>{title}</ThemedText>
+        {sub ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {sub}
+          </ThemedText>
+        ) : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+const STEPS: [string, string, string][] = [
+  ['💬', 'Tell us the trip', 'A sentence is enough: where, roughly when, who is going and what you love.'],
+  ['🗺️', 'Get a day-by-day draft', 'Flights, places to stay and things to do, mixed with places other travellers rate.'],
+  ['✏️', 'Tweak it, then save', 'Ask for changes in the chat. Save it as your trip when it feels right.'],
+];
+
+/** Three steps from a sentence to a saved trip. */
+export function HowItWorks() {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <SectionHead title="How it works" />
+      <Grid minWidth={240} max={3} rowGap={Spacing.three}>
+        {STEPS.map(([icon, title, text], n) => (
+          <View key={title} style={[styles.step, { backgroundColor: theme.backgroundElement }]}>
+            <View style={styles.stepTop}>
+              <View style={[styles.stepIcon, { backgroundColor: theme.background }]}>
+                <ThemedText style={{ fontSize: 22, lineHeight: 28 }}>{icon}</ThemedText>
+              </View>
+              <ThemedText style={[styles.stepNum, { color: theme.textSecondary }]}>{n + 1}</ThemedText>
+            </View>
+            <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+              {title}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {text}
+            </ThemedText>
+          </View>
+        ))}
+      </Grid>
+    </View>
+  );
+}
+
+const TIPS: [string, string, string][] = [
+  ['🗓️', 'Say how long and when', '“10 days in late April” beats “a trip to Japan”. Exact dates? Add them in Trip details.'],
+  ['👥', 'Say who is going', '“With my wife”, “two kids aged 6 and 9” or “solo” changes the stays, the pace and the evenings.'],
+  ['❤️', 'Name what you love', 'Food, hiking, museums, nightlife, beaches. A few words is plenty.'],
+  ['📌', 'List your must-dos', 'Anything you can’t miss: “sunrise at Fushimi Inari”, “one great sushi dinner”.'],
+  ['🐢', 'Pick a pace', '“Not too rushed” or “pack it in”. Trip details also has a Pace setting.'],
+  ['💬', 'Then chat to tweak it', 'Don’t start over for small things. Ask: “swap day 3 for a beach day” or “cheaper hotel”.'],
+];
+
+/** A short guide to writing a brief that gets a great first draft. */
+export function DraftTips() {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <SectionHead title="Tips for a great draft" sub="The more the planner knows, the less you need to change later." />
+      <Grid minWidth={300} max={3} rowGap={Spacing.two} gap={Spacing.two}>
+        {TIPS.map(([icon, title, text]) => (
+          <View key={title} style={[styles.tip, { borderColor: theme.backgroundSelected }]}>
+            <ThemedText style={{ fontSize: 22, lineHeight: 28 }}>{icon}</ThemedText>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <ThemedText type="smallBold">{title}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {text}
+              </ThemedText>
+            </View>
+          </View>
+        ))}
+      </Grid>
+    </View>
+  );
+}
+
+/** Recent drafts as photo cards: tap to pick the draft back up, × to remove it. */
+export function RecentDraftCards({ drafts, onOpen, onRemove }: { drafts: SavedDraft[]; onOpen: (r: SavedDraft) => void; onRemove: (r: SavedDraft) => void }) {
+  const theme = useTheme();
+  const [all, setAll] = useState(false);
+  const shown = all ? drafts : drafts.slice(0, 6);
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <SectionHead
+        title="Pick up where you left off"
+        sub="Only you see these. We keep your last 20 drafts for 90 days."
+        right={
+          drafts.length > 6 ? (
+            <Pressable onPress={() => setAll((a) => !a)} accessibilityRole="button" hitSlop={6}>
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                {all ? 'Show fewer' : `Show all ${drafts.length}`}
+              </ThemedText>
+            </Pressable>
+          ) : null
+        }
+      />
+      <Grid minWidth={250} max={3} rowGap={Spacing.three}>
+        {shown.map((r) => {
+          const uri = draftPhoto(r);
+          return (
+            <View key={r.id} style={[styles.draftCard, { backgroundColor: theme.backgroundElement }]}>
+              <Pressable onPress={() => onOpen(r)} accessibilityRole="button" accessibilityLabel={`Open draft ${r.draft.title}`}>
+                {(state) => (
+                  <View>
+                    <View style={styles.draftPhoto}>
+                      <LinearGradient colors={coverGradient(r.id)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, styles.center]}>
+                        {!uri ? <ThemedText style={{ fontSize: 40, lineHeight: 48 }}>✨</ThemedText> : null}
+                      </LinearGradient>
+                      {uri ? <Image source={{ uri }} style={[StyleSheet.absoluteFill, { opacity: (state as { hovered?: boolean }).hovered ? 0.9 : 1 }]} contentFit="cover" transition={250} /> : null}
+                      <View style={styles.draftPill}>
+                        <ThemedText style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>{r.draft.items.length} plans</ThemedText>
+                      </View>
+                    </View>
+                    <View style={{ padding: Spacing.three, gap: Spacing.one }}>
+                      <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={1}>
+                        {r.draft.title}
+                      </ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary" numberOfLines={2} style={{ minHeight: 40 }}>
+                        {r.prompt}
+                      </ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                        {formatDay(r.createdAt.slice(0, 10))}
+                        {r.draft.chat?.some((t) => t.role === 'user') ? ' · has a chat' : ''}
+                      </ThemedText>
+                    </View>
+                  </View>
+                )}
+              </Pressable>
+              <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove draft ${r.draft.title}`} hitSlop={8} style={styles.remove}>
+                <ThemedText style={{ color: '#ffffff', fontSize: 14, lineHeight: 16, fontWeight: '700' }}>✕</ThemedText>
+              </Pressable>
+            </View>
+          );
+        })}
+      </Grid>
+    </View>
+  );
+}
+
+const MESSAGES = [
+  'Reading your brief…',
+  'Picking the best base for each night…',
+  'Checking what other travellers loved…',
+  'Pacing your days so nothing feels rushed…',
+  'Finding flights that fit…',
+  'Saving room for a special dinner…',
+  'Adding a few back-up ideas…',
+  'Putting the finishing touches on it…',
+];
+
+/** While a draft is written (about a minute): a plane on its way, what the planner is doing, and the days taking shape. */
+export function DraftingLoader({ brief }: { brief: string }) {
+  const theme = useTheme();
+  const [step, setStep] = useState(0);
+  const [fly] = useState(() => new Animated.Value(0));
+  const [progress] = useState(() => new Animated.Value(0));
+  const [pulse] = useState(() => new Animated.Value(0));
+  const [fade] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(fly, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.quad), useNativeDriver: native }));
+    const glow = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: native }),
+        Animated.timing(pulse, { toValue: 0, duration: 900, useNativeDriver: native }),
+      ]),
+    );
+    // Eases towards the end over about a minute, but never claims to be done.
+    const bar = Animated.timing(progress, { toValue: 0.92, duration: 60000, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    loop.start();
+    glow.start();
+    bar.start();
+    const t = setInterval(() => {
+      Animated.timing(fade, { toValue: 0, duration: 250, useNativeDriver: native }).start(() => {
+        setStep((s) => Math.min(s + 1, MESSAGES.length - 1));
+        Animated.timing(fade, { toValue: 1, duration: 250, useNativeDriver: native }).start();
+      });
+    }, 6500);
+    return () => {
+      loop.stop();
+      glow.stop();
+      bar.stop();
+      clearInterval(t);
+    };
+  }, [fly, progress, pulse, fade]);
+
+  const [track, setTrack] = useState(0);
+  const x = fly.interpolate({ inputRange: [0, 1], outputRange: [24, Math.max(24, track - 72)] });
+  const y = fly.interpolate({ inputRange: [0, 0.5, 1], outputRange: [6, -10, 6] });
+  const skeleton = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] });
+
+  return (
+    <View style={[styles.loader, { backgroundColor: theme.backgroundElement }]} accessibilityLiveRegion="polite" accessibilityLabel="Planning your trip. This takes about a minute.">
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText style={styles.sectionTitle}>Planning your trip</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+          “{brief}”
+        </ThemedText>
+      </View>
+      <View style={styles.flight} onLayout={(e) => setTrack(e.nativeEvent.layout.width)}>
+        <View style={[styles.dashes, { borderColor: theme.textSecondary }]} />
+        <ThemedText style={[styles.pin, { left: 0 }]}>📍</ThemedText>
+        <ThemedText style={[styles.pin, { right: 0 }]}>🏝️</ThemedText>
+        <Animated.View style={[styles.plane, { transform: [{ translateX: x }, { translateY: y }] }]}>
+          <ThemedText style={{ fontSize: 26, lineHeight: 32 }}>✈️</ThemedText>
+        </Animated.View>
+      </View>
+      <View style={[styles.barTrack, { backgroundColor: theme.backgroundSelected }]}>
+        <Animated.View style={[styles.barFill, { width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+      </View>
+      <Animated.View style={{ opacity: fade, flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two }}>
+        <ThemedText type="smallBold">{MESSAGES[step]}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          About a minute
+        </ThemedText>
+      </Animated.View>
+      <Grid minWidth={200} max={3} rowGap={Spacing.three}>
+        {[0, 1, 2].map((d) => (
+          <Animated.View key={d} style={[styles.skelDay, { backgroundColor: theme.background, opacity: skeleton }]}>
+            <View style={[styles.skelPhoto, { backgroundColor: theme.backgroundSelected }]} />
+            <ThemedText type="smallBold" themeColor="textSecondary">
+              Day {d + 1}
+            </ThemedText>
+            <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '85%' }]} />
+            <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '60%' }]} />
+            <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '72%' }]} />
+          </Animated.View>
+        ))}
+      </Grid>
+    </View>
+  );
+}
+
+/** Quiet links at the bottom: a blank trip, or a person to plan it. */
+export function QuietLinks() {
+  const theme = useTheme();
+  const link = { color: theme.textSecondary, textDecorationLine: 'underline' as const };
+  return (
+    <View style={[styles.quiet, { borderTopColor: theme.backgroundSelected }]}>
+      <ThemedText type="small" themeColor="textSecondary">
+        Prefer to start from scratch?{' '}
+        <ThemedText type="small" style={link} onPress={() => router.push('/trips/new')} accessibilityRole="link">
+          Make a blank trip
+        </ThemedText>
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Rather have a person plan it?{' '}
+        <ThemedText type="small" style={link} onPress={() => router.push('/planners')} accessibilityRole="link">
+          Find a travel planner
+        </ThemedText>
+      </ThemedText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#0B5D73' },
+  heroInner: { padding: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four },
+  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
+  eyebrow: { color: '#ffffff', fontSize: 13, fontWeight: '800', letterSpacing: 1.5, opacity: 0.9 },
+  headline: { color: '#ffffff', fontSize: 46, lineHeight: 52, fontWeight: '800', letterSpacing: -0.5 },
+  sub: { color: 'rgba(255,255,255,0.92)', fontSize: 17, lineHeight: 25 },
+  promptCard: {
+    borderRadius: 18,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
+  },
+  promptInput: {
+    minHeight: 120,
+    padding: Spacing.four,
+    paddingBottom: Spacing.three,
+    fontSize: 20,
+    lineHeight: 28,
+    textAlignVertical: 'top',
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
+  },
+  promptBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.three,
+    borderTopWidth: 1,
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, flexShrink: 1, flexGrow: 1, flexBasis: 300 },
+  ctxChip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: 260 },
+  ctxEdit: { borderWidth: 1, backgroundColor: 'transparent' },
+  promptActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap' },
+  draftBtn: { borderRadius: Radius.button + 2, paddingVertical: 14, paddingHorizontal: 26, alignItems: 'center' },
+  draftShadow: { shadowColor: Accent, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, flexShrink: 1 },
+  badgeDark: { backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
+  sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '800' },
+  photoCard: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#1d2a30' },
+  photoSelected: { borderWidth: 3, borderColor: Accent },
+  photoText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
+  cardKicker: { color: '#ffffff', fontSize: 12, fontWeight: '800', letterSpacing: 1.2, opacity: 0.85 },
+  cardText: { color: '#ffffff', fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  tick: { position: 'absolute', top: Spacing.two, right: Spacing.two, backgroundColor: Accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  step: { borderRadius: 18, padding: Spacing.four, gap: Spacing.two, height: '100%' },
+  stepTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.one },
+  stepIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  stepNum: { fontSize: 34, lineHeight: 40, fontWeight: '800', opacity: 0.35 },
+  draftCard: { borderRadius: 18, overflow: 'hidden' },
+  draftPhoto: { height: 140, overflow: 'hidden' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  draftPill: { position: 'absolute', left: Spacing.two, bottom: Spacing.two, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  remove: { position: 'absolute', top: Spacing.two, right: Spacing.two, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
+  loader: { borderRadius: 24, padding: Spacing.four, gap: Spacing.four },
+  flight: { height: 44, justifyContent: 'center' },
+  dashes: { position: 'absolute', left: 28, right: 28, top: 22, borderTopWidth: 2, borderStyle: 'dashed', opacity: 0.35 },
+  pin: { position: 'absolute', top: 8, fontSize: 22, lineHeight: 28 },
+  plane: { position: 'absolute', left: 0, top: 4 },
+  barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  barFill: { height: 8, borderRadius: 4, backgroundColor: Accent },
+  skelDay: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
+  skelPhoto: { height: 90, borderRadius: 12, marginBottom: Spacing.one },
+  skelLine: { height: 10, borderRadius: 5 },
+  tipLine: { color: 'rgba(255,255,255,0.85)', fontSize: 13, lineHeight: 18, marginTop: -Spacing.two },
+  tip: { flexDirection: 'row', gap: Spacing.three, borderWidth: 1, borderRadius: 14, padding: Spacing.three, height: '100%' },
+  quiet: { borderTopWidth: 1, paddingTop: Spacing.three, flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.five, rowGap: Spacing.one },
+});
+

@@ -117,7 +117,6 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
   const featuredStay = useFeatured(cityGuide ? city.key : undefined, 'stay');
   const featuredEat = useFeatured(cityGuide ? city.key : undefined, 'eat');
   const featuredDo = useFeatured(cityGuide ? city.key : undefined, 'do');
-  const updated = updatedLabel(guide.updated);
   const facts = glanceFacts(glance, cityGuide ? city : undefined);
   const contents = sections.filter((s) => s.heading);
   // Weather by month, for city guides with climate data: shown under "When to go".
@@ -192,7 +191,7 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
         )}
         {climate && /when to go|weather|climate/i.test(s.heading) ? (
           <View nativeID="weather">
-            <WeatherChart climate={climate} cityName={city.name} />
+            <WeatherChart climate={climate} cityName={city.name} trips={city.monthCounts} />
           </View>
         ) : null}
         {cards.length ? (
@@ -220,14 +219,8 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
     );
   });
 
-  const intro = (
-    <View style={{ gap: Spacing.three }}>
-      <ThemedText style={styles.dek}>{guide.dek}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {['Getmethere guide', updated, `${readingMinutes(guide.body)} min read`].filter(Boolean).join('  ·  ')}
-      </ThemedText>
-    </View>
-  );
+  // The date and reading time sit in the quiet line under the cover (guideMeta), so the intro is just the lead.
+  const intro = <ThemedText style={styles.dek}>{guide.dek}</ThemedText>;
   // In the side column one fact a line; over the article on smaller screens, two a line so it stays short.
   const glanceBox = facts.length || climate ? <Glance facts={facts} target={target} climate={climate} twoUp={!wide} /> : null;
 
@@ -252,9 +245,14 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
             {article}
             {footnote}
           </View>
-          <View style={[styles.rail, Platform.OS === 'web' ? (styles.sticky as object) : null]}>
+          {/* At a glance scrolls away with the intro; only the contents stay in view while reading. */}
+          <View style={styles.rail}>
             {glanceBox}
-            {contents.length > 2 ? <Contents sections={contents} vertical /> : null}
+            {contents.length > 2 ? (
+              <View style={Platform.OS === 'web' ? (styles.sticky as object) : null}>
+                <Contents sections={contents} vertical />
+              </View>
+            ) : null}
           </View>
         </View>
       ) : (
@@ -484,6 +482,9 @@ export function GuideEnd({ heart, place, href, linkLabel }: { heart: Heartable; 
   );
 }
 
+/** "Updated December 2026 · 4 min read", for the quiet line under a guide's cover. */
+export const guideMeta = (guide: Guide) => [updatedLabel(guide.updated), `${readingMinutes(guide.body)} min read`].filter(Boolean).join(' · ');
+
 /**
  * The guide's standfirst and a quiet link to it, for the top of an area or city page. Admins see a
  * "Write a guide" link where there isn't one yet.
@@ -708,7 +709,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.six,
   },
-  rail: { width: 280, gap: Spacing.four },
+  rail: { width: 280, gap: Spacing.four, alignSelf: 'stretch' },
   sticky: { position: 'sticky' as 'relative', top: Spacing.four },
   box: { borderRadius: 14, padding: Spacing.three, gap: Spacing.three },
   boxTitle: { fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase' },
@@ -741,7 +742,7 @@ const styles = StyleSheet.create({
     columnGap: Spacing.four,
     rowGap: Spacing.two,
   },
-  dek: { fontSize: 20, lineHeight: 30 },
+  dek: { fontSize: 18, lineHeight: 29 },
   section: { gap: Spacing.three, marginTop: Spacing.three },
   heading: { fontSize: 24, lineHeight: 30 },
   body: { fontSize: 17, lineHeight: 28 },

@@ -17,7 +17,7 @@ import { supabase } from './supabase';
 export const BUSINESS_PRICE = 19;
 export const BUSINESS_PRICE_LABEL = `$${BUSINESS_PRICE}/year`;
 
-export const BUSINESS_LIMITS = { about: 1000, contactName: 80, role: 60, phone: 40, note: 1000, url: 600, email: 254, photos: 8 } as const;
+export const BUSINESS_LIMITS = { highlight: 40, highlights: 6, hours: 40, offer: 120, about: 1000, contactName: 80, role: 60, phone: 40, note: 1000, url: 600, email: 254, photos: 8 } as const;
 
 export type PlaceBusiness =
   | { claimed: false; pending?: boolean; id?: undefined }
@@ -30,6 +30,14 @@ export type PlaceBusiness =
       phone: string | null;
       contact_email: string | null;
       photos: string[];
+      cover_photo?: string | null;
+      logo_url?: string | null;
+      highlights?: string[];
+      /** 7 lines, Monday first, or empty. */
+      hours?: string[];
+      /** Only while paid and not expired. */
+      offer?: string | null;
+      offer_until?: string | null;
       paid: boolean;
       booking_url: string | null;
       mine: boolean;
@@ -57,6 +65,12 @@ export type Business = {
   phone: string | null;
   contact_email: string | null;
   photos: string[];
+  cover_photo: string | null;
+  logo_url: string | null;
+  highlights: string[];
+  hours: string[];
+  offer: string | null;
+  offer_until: string | null;
   paid: boolean;
   created_at: string;
 };
@@ -102,6 +116,7 @@ export type FeaturedPlace = {
   section: 'stay' | 'eat' | 'do';
   about: string | null;
   photo_url: string | null;
+  logo_url?: string | null;
 };
 
 export type StatsDay = { day: string; views: number; saves: number; trip_adds: number; clicks: number; featured_views: number; featured_clicks: number };
@@ -112,6 +127,8 @@ export type BusinessStats = {
   clicks_by_kind: Partial<Record<'booking_click' | 'direct_click' | 'website_click' | 'phone_click', number>> | null;
   all_time: { saves: number; trips: number } | null;
   series: StatsDay[] | null;
+  /** The period of the same length just before (complete: the page was counted for all of it). */
+  previous?: (BusinessStats['totals'] & { complete?: boolean }) | null;
 };
 
 export type PlaceEvent = 'view' | 'booking_click' | 'direct_click' | 'website_click' | 'phone_click' | 'featured_view' | 'featured_click';
@@ -301,7 +318,8 @@ export async function cancelClaim(claimId: string) {
 export const myBusinesses = () => call<{ businesses: Business[]; claims: Claim[] }>('my_businesses');
 export const useMyBusinesses = (userId: string | null | undefined) => useBusinessLoad(myBusinesses, userId ? `mine:${userId}` : null);
 
-export type BusinessPatch = Pick<Business, 'about' | 'website' | 'phone' | 'contact_email' | 'booking_url' | 'photos'>;
+export type BusinessPatch = Pick<Business, 'about' | 'website' | 'phone' | 'contact_email' | 'booking_url' | 'photos'> &
+  Partial<Pick<Business, 'cover_photo' | 'logo_url' | 'highlights' | 'hours' | 'offer' | 'offer_until'>>;
 
 export async function updateBusiness(id: string, p: BusinessPatch) {
   await call('update_business', {
@@ -312,6 +330,12 @@ export async function updateBusiness(id: string, p: BusinessPatch) {
     p_contact_email: p.contact_email ?? '',
     p_booking_url: p.booking_url ?? '',
     p_photos: p.photos,
+    // Left out = keep; '' or [] = clear.
+    ...(p.cover_photo !== undefined ? { p_cover_photo: p.cover_photo ?? '' } : {}),
+    ...(p.logo_url !== undefined ? { p_logo_url: p.logo_url ?? '' } : {}),
+    ...(p.highlights !== undefined ? { p_highlights: p.highlights } : {}),
+    ...(p.hours !== undefined ? { p_hours: p.hours.length ? p.hours : Array(7).fill('') } : {}),
+    ...(p.offer !== undefined ? { p_offer: p.offer ?? '', p_offer_until: p.offer_until || null } : {}),
   });
   changed();
 }

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AdminEditButton, useAdmin } from '@/components/admin-edit';
 import { CityMissing, useCity } from '@/components/city-ui';
 import { CardStats } from '@/components/card-stats';
-import { GuideArticle, GuideEditor, GuideEnd, guideHeart, MoreGuides } from '@/components/guide-ui';
+import { GuideArticle, GuideEditor, GuideEnd, guideHeart, guideMeta, MoreGuides } from '@/components/guide-ui';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { PhotoCredit } from '@/components/photo-credit';
 import { cityHref, Photo } from '@/components/place-card';
@@ -57,6 +57,7 @@ export default function CityGuideScreen() {
       <View style={styles.facts}>
         <ThemedText type="small" themeColor="textSecondary">
           City guide{city.country ? ` · ${city.country}` : ''}
+          {guide ? ` · ${guideMeta(guide)}` : ''}
         </ThemedText>
         {heart ? <CardStats stats={undefined} save={heart} votable={false} /> : null}
       </View>

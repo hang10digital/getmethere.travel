@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
@@ -30,6 +31,9 @@ const shuffle = <T,>(a: T[]) => {
   return out;
 };
 
+/** Logos of featured businesses seen this visit, by place key, for the badge. */
+const logos = new Map<string, string>();
+
 /** The paying businesses for one city section, shuffled once per visit (empty until any exist). */
 export function useFeatured(city: string | undefined, section: FeaturedPlace['section']): FeaturedPlace[] {
   const [state, setState] = useState<{ key: string; list: FeaturedPlace[] } | null>(null);
@@ -38,6 +42,7 @@ export function useFeatured(city: string | undefined, section: FeaturedPlace['se
     if (!city) return;
     let live = true;
     void featuredPlaces(city).then((all) => {
+      for (const f of all) if (f.logo_url) logos.set(f.key, f.logo_url);
       if (live) setState({ key, list: shuffle(all.filter((f) => f.section === section && isListedPlace(f.key, f.name))) });
     });
     return () => {
@@ -114,15 +119,21 @@ export function useFeaturedView(place: Place, featured: boolean | undefined) {
   return featured ? () => logPlaceEvent(key, 'featured_click') : undefined;
 }
 
-/** The badge at the top left of a featured card's photo; hover (web) explains it. */
-export function FeaturedBadge() {
+/** The badge at the top left of a featured card's photo, with the business's logo when it has one; hover (web) explains it. */
+export function FeaturedBadge({ placeKey }: { placeKey?: string }) {
+  const logo = placeKey ? logos.get(placeKey) : undefined;
   return (
-    <View style={styles.at} pointerEvents="box-none">
+    <View style={[styles.at, { flexDirection: 'row', alignItems: 'center', gap: 6 }]} pointerEvents="box-none">
       <HoverHint label={FEATURED_HINT} below>
         <View style={styles.badge} accessibilityLabel={FEATURED_HINT}>
           <ThemedText style={styles.text}>FEATURED</ThemedText>
         </View>
       </HoverHint>
+      {logo ? (
+        <View style={styles.logo}>
+          <Image source={{ uri: logo }} style={{ width: '100%', height: '100%' }} contentFit="contain" accessibilityLabel="Logo" />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -130,5 +141,6 @@ export function FeaturedBadge() {
 const styles = StyleSheet.create({
   at: { position: 'absolute', top: Spacing.two, left: Spacing.two, zIndex: 2 },
   badge: { backgroundColor: 'rgba(17,24,39,0.82)', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
+  logo: { width: 26, height: 26, borderRadius: 6, overflow: 'hidden', backgroundColor: '#ffffff' },
   text: { color: '#ffffff', fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8 },
 });

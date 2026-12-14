@@ -1,9 +1,11 @@
 import { Image } from 'expo-image';
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { placeHrefFor, VerifiedTag } from '@/components/business-ui';
+import { Breakdown, change, Funnel, KpiTile, LineChart, SmallBars } from '@/components/biz-charts';
+import { BusinessLogo, OwnerPreview, placeHrefFor, VerifiedTag, WEEKDAYS } from '@/components/business-ui';
+import { FilterRow, Pill } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ErrorText, Field, Grid, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -18,6 +20,7 @@ import {
   useBusinessLoad,
   useMyBusinesses,
   type Business,
+  type StatsDay,
 } from '@/lib/business';
 import { usePageTitle } from '@/lib/nav-trail';
 import { pickAndUploadPhoto } from '@/lib/photos';
@@ -25,7 +28,7 @@ import { selectCurrentUser, useStore } from '@/lib/store';
 
 /** An owner's page for one business: edit what travellers see, photos, the plan, and a peek at stats. */
 export default function BusinessDashboard() {
-  const { id, welcome } = useLocalSearchParams<{ id: string; welcome?: string }>();
+  const { id, welcome, tab } = useLocalSearchParams<{ id: string; welcome?: string; tab?: string }>();
   const user = useStore(selectCurrentUser);
   const mine = useMyBusinesses(user?.id);
   const b = mine.data?.businesses.find((x) => x.id === id);
@@ -46,45 +49,39 @@ export default function BusinessDashboard() {
       </Screen>
     );
   }
-  return <Dashboard key={b.id} business={b} welcome={welcome === '1'} />;
+  return <Dashboard key={b.id} business={b} welcome={welcome === '1'} tab={tab === 'edit' || welcome === '1' ? 'edit' : 'overview'} />;
 }
 
-function Dashboard({ business: b, welcome }: { business: Business; welcome: boolean }) {
-  const theme = useTheme();
-  const views = useBusinessLoad(() => businessStats(b.id, 30), `stats30:${b.id}`);
+const RANGES = [
+  { days: 7, label: '7 days' },
+  { days: 30, label: '30 days' },
+  { days: 90, label: '90 days' },
+  { days: 365, label: 'Year' },
+];
+const CLICK_LABELS = { direct_click: 'Book direct', booking_click: 'See prices / Get tickets', website_click: 'Website and email', phone_click: 'Phone' } as const;
+
+type Tab = 'overview' | 'edit';
+
+function Dashboard({ business: b, welcome, tab: startTab }: { business: Business; welcome: boolean; tab: Tab }) {
+  const [tab, setTab] = useState<Tab>(startTab);
+  const wide = useWindowDimensions().width >= 960;
   const pageHref = placeHrefFor({ city_key: b.city_key, slug: b.slug, name: b.name, category: b.category, subtype: b.subtype, location: b.location });
+  const cover = b.cover_photo ?? b.photos[0] ?? null;
 
   return (
     <Screen>
-      <View style={{ gap: Spacing.one }}>
-        <Link href="/business">
-          <ThemedText type="small" themeColor="textSecondary">
-            ← Your places
-          </ThemedText>
-        </Link>
-        <View style={styles.head}>
-          <ThemedText type="subtitle">{b.name}</ThemedText>
-          <VerifiedTag />
-        </View>
-        <Row style={{ alignItems: 'center' }}>
-          <Link href={pageHref}>
-            <ThemedText type="smallBold" style={{ color: Accent }}>
-              View your page →
-            </ThemedText>
-          </Link>
-          <Link href={`/business/${b.id}/stats` as Href}>
-            <ThemedText type="smallBold" style={{ color: Accent }}>
-              Stats →
-            </ThemedText>
-          </Link>
-        </Row>
-      </View>
+      <Link href={'/business/dashboard' as Href}>
+        <ThemedText type="small" themeColor="textSecondary">
+          ← Your businesses
+        </ThemedText>
+      </Link>
+      <OwnerHeader business={b} cover={cover} pageHref={pageHref} />
 
       {welcome ? (
         <Card style={{ borderLeftWidth: 4, borderLeftColor: Accent }}>
           <ThemedText type="smallBold">You’re verified. Welcome!</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Add a few words and your best photos below. They show on your page straight away.
+            Add a cover photo, your logo and a few words. They show on your page straight away.
           </ThemedText>
         </Card>
       ) : null}
@@ -97,30 +94,293 @@ function Dashboard({ business: b, welcome }: { business: Business; welcome: bool
         </Card>
       ) : null}
 
-      <View style={styles.cols}>
-        <View style={{ flex: 2, minWidth: 300, gap: Spacing.three }}>
-          <Editor business={b} />
+      <View style={styles.tabs}>
+        <TabButton label="Overview" on={tab === 'overview'} onPress={() => setTab('overview')} />
+        <TabButton label="Edit page" on={tab === 'edit'} onPress={() => setTab('edit')} />
+      </View>
+
+      {tab === 'overview' ? (
+        <Overview business={b} wide={wide} onEdit={() => setTab('edit')} />
+      ) : (
+        <View style={[styles.cols, !wide && { flexDirection: 'column' }]}>
+          <View style={{ flex: 2, minWidth: 300, gap: Spacing.three, width: wide ? undefined : '100%' }}>
+            <Editor business={b} />
+          </View>
+          <View style={{ flex: 1, minWidth: 280, gap: Spacing.three, width: wide ? undefined : '100%' }}>
+            <ThemedText type="smallBold">How travellers see it</ThemedText>
+            <OwnerPreview
+              name={b.name}
+              photo={cover}
+              logo={b.logo_url}
+              about={b.about}
+              offer={b.paid ? b.offer : null}
+              highlights={b.highlights}
+              featured={b.paid && b.featured_ok}
+              bookDirect={b.paid && !!b.booking_url}
+              note="Updates when you save"
+            />
+            <PageStrength business={b} onEdit={() => setTab('edit')} />
+          </View>
         </View>
-        <View style={{ flex: 1, minWidth: 280, gap: Spacing.three }}>
-          <Card style={styles.card}>
+      )}
+    </Screen>
+  );
+}
+
+function TabButton({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={[styles.tab, { borderBottomColor: on ? theme.text : 'transparent' }]}>
+      <ThemedText type="smallBold" themeColor={on ? undefined : 'textSecondary'} style={{ fontSize: 16 }}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+/** Cover photo band with the logo, name, verified mark and plan. */
+function OwnerHeader({ business: b, cover, pageHref }: { business: Business; cover: string | null; pageHref: Href }) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <View style={[styles.cover, { backgroundColor: theme.backgroundElement }]}>
+        {cover ? <Image source={{ uri: cover }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : null}
+      </View>
+      <View style={styles.headRow}>
+        <View style={[styles.logoWrap, { backgroundColor: theme.background, borderColor: theme.background }]}>
+          {b.logo_url ? (
+            <BusinessLogo url={b.logo_url} size={72} />
+          ) : (
+            <View style={[styles.logoBlank, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText style={{ fontSize: 28, fontWeight: '700' }} themeColor="textSecondary">
+                {b.name.slice(0, 1)}
+              </ThemedText>
+            </View>
+          )}
+        </View>
+        <View style={{ flex: 1, minWidth: 220, gap: 4 }}>
+          <View style={styles.head}>
+            <ThemedText type="subtitle">{b.name}</ThemedText>
+            <VerifiedTag />
+          </View>
+          <View style={styles.head}>
+            <View style={[styles.planChip, { backgroundColor: b.paid ? `${Accent}1F` : theme.backgroundElement }]}>
+              <ThemedText type="smallBold" style={{ color: b.paid ? Accent : theme.textSecondary, fontSize: 12 }}>
+                {b.paid ? 'Business plan' : 'Free plan'}
+              </ThemedText>
+            </View>
             <ThemedText type="small" themeColor="textSecondary">
-              Last 30 days
+              {[b.location, b.paid && b.featured_ok ? 'In Featured spots' : null].filter(Boolean).join(' · ')}
             </ThemedText>
-            <ThemedText style={styles.big}>{views.data?.totals.views?.toLocaleString() ?? '–'}</ThemedText>
-            <ThemedText type="small">views of your page</ThemedText>
-            <Link href={`/business/${b.id}/stats` as Href}>
-              <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
-                {b.paid ? 'Saves, trip adds and taps →' : 'See saves, trip adds and taps with the Business plan →'}
+            <Link href={pageHref}>
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                View your page →
               </ThemedText>
             </Link>
-          </Card>
-          <PlanCard business={b} />
-          <ThemedText type="small" themeColor="textSecondary" style={{ borderTopWidth: 1, borderColor: theme.backgroundSelected, paddingTop: Spacing.two }}>
-            Votes, saves and rankings on your page come from travellers. They can’t be edited or bought, on any plan.
-          </ThemedText>
+          </View>
         </View>
       </View>
-    </Screen>
+    </View>
+  );
+}
+
+/** Stats first: headline numbers with change, views over time, the funnel, then the details. */
+function Overview({ business: b, wide, onEdit }: { business: Business; wide: boolean; onEdit: () => void }) {
+  const theme = useTheme();
+  const [days, setDays] = useState(30);
+  const stats = useBusinessLoad(() => businessStats(b.id, b.paid ? days : 30), `stats:${b.id}:${b.paid ? days : 30}`);
+  const s = stats.data;
+  const t = s?.totals ?? {};
+  const p = s?.previous ?? undefined;
+  const period = (s?.days ?? days) === 365 ? 'the year before' : `the ${s?.days ?? days} days before`;
+  const series = (key: keyof StatsDay) => (s?.series ?? []).map((d) => ({ day: d.day, value: Number(d[key]) }));
+  // Sparklines: weekly sums so a short tile line isn't noise.
+  const spark = (key: keyof StatsDay) => {
+    const v = series(key).map((d) => d.value);
+    const size = v.length > 60 ? 14 : v.length > 14 ? 3 : 1;
+    const out: number[] = [];
+    for (let i = v.length % size; i < v.length; i += size) out.push(v.slice(i, i + size).reduce((n, x) => n + x, 0));
+    return out;
+  };
+
+  const side = (
+    <View style={{ flex: 1, minWidth: 280, gap: Spacing.three, width: wide ? undefined : '100%' }}>
+      <PageStrength business={b} onEdit={onEdit} />
+      <PlanCard business={b} />
+      <ThemedText type="small" themeColor="textSecondary" style={{ borderTopWidth: 1, borderColor: theme.backgroundSelected, paddingTop: Spacing.two }}>
+        Votes, saves and rankings on your page come from travellers. They can’t be edited or bought, on any plan.
+      </ThemedText>
+    </View>
+  );
+
+  if (stats.error) return <ErrorText message={stats.error} />;
+  if (!s) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        Loading your numbers…
+      </ThemedText>
+    );
+  }
+
+  if (!s.full) {
+    return (
+      <View style={[styles.cols, !wide && { flexDirection: 'column' }]}>
+        <View style={{ flex: 2, minWidth: 300, gap: Spacing.four, width: wide ? undefined : '100%' }}>
+          <View style={styles.kpis}>
+            <KpiTile label="Page views, last 30 days" value={t.views ?? 0} delta={change(t.views ?? 0, p?.views, p?.complete)} periodLabel={period} />
+          </View>
+          <Card style={styles.card}>
+            <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+              See the whole picture with the Business plan · {BUSINESS_PRICE_LABEL}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Views, saves, trip adds and taps on your booking, website and phone links, day by day for up to a year, plus how often your
+              Featured spot was shown and tapped.
+            </ThemedText>
+          </Card>
+        </View>
+        {side}
+      </View>
+    );
+  }
+
+  const clicks = t.clicks ?? 0;
+  return (
+    <View style={{ gap: Spacing.four }}>
+      <View style={styles.rangeRow}>
+        <FilterRow>
+          {RANGES.map((r) => (
+            <Pill key={r.days} label={r.label} selected={days === r.days} onPress={() => setDays(r.days)} />
+          ))}
+        </FilterRow>
+      </View>
+      <View style={styles.kpis}>
+        <KpiTile label="Page views" value={t.views ?? 0} delta={change(t.views ?? 0, p?.views, p?.complete)} periodLabel={period} spark={spark('views')} />
+        <KpiTile label="Saves" value={t.saves ?? 0} delta={change(t.saves ?? 0, p?.saves, p?.complete)} periodLabel={period} spark={spark('saves')} />
+        <KpiTile label="Added to trips" value={t.trip_adds ?? 0} delta={change(t.trip_adds ?? 0, p?.trip_adds, p?.complete)} periodLabel={period} spark={spark('trip_adds')} />
+        <KpiTile label="Link taps" value={clicks} delta={change(clicks, p?.clicks, p?.complete)} periodLabel={period} spark={spark('clicks')} />
+      </View>
+
+      <View style={[styles.cols, !wide && { flexDirection: 'column' }]}>
+        <View style={{ flex: 2, minWidth: 300, gap: Spacing.four, width: wide ? undefined : '100%' }}>
+          <View style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
+            <LineChart data={series('views')} label="Page views" />
+          </View>
+          <View style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
+            <View style={{ gap: 2 }}>
+              <ThemedText type="smallBold">From looking to booking</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Of everyone who opened your page, how many saved it, added it to a trip, or tapped through to you.
+              </ThemedText>
+            </View>
+            <Funnel
+              steps={[
+                { label: 'Page views', value: t.views ?? 0 },
+                { label: 'Saves', value: t.saves ?? 0 },
+                { label: 'Added to trips', value: t.trip_adds ?? 0 },
+                { label: 'Link taps', value: clicks, hint: 'booking, website, phone' },
+              ]}
+            />
+          </View>
+          <View style={[styles.panel, { borderColor: theme.backgroundSelected, flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four }]}>
+            <SmallBars data={series('saves')} label="Saves by day" />
+            <SmallBars data={series('trip_adds')} label="Trip adds by day" />
+          </View>
+          <View style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
+            <ThemedText type="smallBold">Which links people tapped</ThemedText>
+            <Breakdown
+              rows={Object.entries(CLICK_LABELS)
+                .map(([k, label]) => ({ label, value: s.clicks_by_kind?.[k as keyof typeof CLICK_LABELS] ?? 0 }))
+                .filter((r) => r.value > 0 || r.label === 'Book direct')}
+            />
+          </View>
+          <View style={styles.kpis}>
+            <KpiTile
+              label="Featured spot shown"
+              value={t.featured_views ?? 0}
+              delta={change(t.featured_views ?? 0, p?.featured_views, p?.complete)}
+              periodLabel={period}
+              spark={spark('featured_views')}
+            />
+            <KpiTile
+              label="Featured spot tapped"
+              value={t.featured_clicks ?? 0}
+              delta={change(t.featured_clicks ?? 0, p?.featured_clicks, p?.complete)}
+              periodLabel={period}
+              spark={spark('featured_clicks')}
+            />
+          </View>
+          <ThemedText type="small" themeColor="textSecondary">
+            Saves count travellers who saved your place. Trip adds count plans added to any trip, private ones too, without saying whose.
+            {s.all_time ? ` All time: ${s.all_time.saves.toLocaleString()} saves, in ${s.all_time.trips.toLocaleString()} trips.` : ''} We never
+            share who viewed or saved your page.
+          </ThemedText>
+        </View>
+        {side}
+      </View>
+    </View>
+  );
+}
+
+/** What makes a page complete, with what's still missing. */
+function strengthItems(b: Business) {
+  return [
+    { label: 'Cover photo', done: !!b.cover_photo },
+    { label: 'Logo', done: !!b.logo_url },
+    { label: 'About, at least a few lines', done: (b.about ?? '').trim().length >= 80 },
+    { label: '3 or more gallery photos', done: b.photos.length >= 3 },
+    { label: 'Highlights', done: b.highlights.length >= 2 },
+    { label: 'Opening hours', done: b.hours.length === 7 },
+    { label: 'Phone or email', done: !!(b.phone || b.contact_email) },
+    { label: 'Website', done: !!b.website },
+    ...(b.paid ? [{ label: 'Direct booking link', done: !!b.booking_url }] : []),
+  ];
+}
+
+function PageStrength({ business: b, onEdit }: { business: Business; onEdit: () => void }) {
+  const theme = useTheme();
+  const items = strengthItems(b);
+  const done = items.filter((i) => i.done).length;
+  const pct = Math.round((done / items.length) * 100);
+  const todo = items.filter((i) => !i.done);
+  return (
+    <Card style={styles.card}>
+      <View style={styles.spread}>
+        <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+          Page strength
+        </ThemedText>
+        <ThemedText type="smallBold">{pct}%</ThemedText>
+      </View>
+      <View style={[styles.meter, { backgroundColor: theme.backgroundSelected }]}>
+        <View style={[styles.meterFill, { width: `${pct}%`, backgroundColor: Accent }]} />
+      </View>
+      {todo.length ? (
+        <>
+          <ThemedText type="small" themeColor="textSecondary">
+            Complete pages get more saves. Still to add:
+          </ThemedText>
+          {todo.slice(0, 5).map((i) => (
+            <Pressable key={i.label} onPress={onEdit} hitSlop={4} style={styles.todo}>
+              <View style={[styles.todoDot, { borderColor: theme.textSecondary }]} />
+              <ThemedText type="small" style={{ flex: 1 }}>
+                {i.label}
+              </ThemedText>
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+                Add
+              </ThemedText>
+            </Pressable>
+          ))}
+        </>
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary">
+          Everything’s there. Nice work.
+        </ThemedText>
+      )}
+    </Card>
   );
 }
 
@@ -132,6 +392,13 @@ function Editor({ business: b }: { business: Business }) {
   const [email, setEmail] = useState(b.contact_email ?? '');
   const [booking, setBooking] = useState(b.booking_url ?? '');
   const [photos, setPhotos] = useState<string[]>(b.photos ?? []);
+  const [cover, setCover] = useState<string | null>(b.cover_photo);
+  const [logo, setLogo] = useState<string | null>(b.logo_url);
+  const [highlights, setHighlights] = useState<string[]>(b.highlights ?? []);
+  const [newHighlight, setNewHighlight] = useState('');
+  const [hours, setHours] = useState<string[]>(b.hours?.length === 7 ? b.hours : Array(7).fill(''));
+  const [offer, setOffer] = useState(b.offer ?? '');
+  const [offerUntil, setOfferUntil] = useState(b.offer_until ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -143,6 +410,8 @@ function Editor({ business: b }: { business: Business }) {
     try {
       const contact = email.trim().toLowerCase();
       if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)) throw new Error('That email doesn’t look right.');
+      const until = offerUntil.trim();
+      if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) throw new Error('Write the offer’s end date as YYYY-MM-DD, or leave it empty.');
       await updateBusiness(b.id, {
         about,
         website: cleanLink(website, 'Website'),
@@ -150,6 +419,12 @@ function Editor({ business: b }: { business: Business }) {
         contact_email: contact,
         booking_url: cleanLink(booking, 'Booking link'),
         photos,
+        cover_photo: cover,
+        logo_url: logo,
+        highlights: highlights.map((h) => h.trim()).filter(Boolean),
+        hours: hours.some((h) => h.trim()) ? hours.map((h) => h.trim()) : [],
+        offer: offer.trim() || null,
+        offer_until: offer.trim() && until ? until : null,
       });
       setSaved(true);
     } catch (e) {
@@ -159,108 +434,258 @@ function Editor({ business: b }: { business: Business }) {
     }
   };
 
-  const addPhoto = async () => {
+  const upload = async (folder: 'places' | 'avatars', then: (url: string) => void) => {
     setError(null);
     try {
-      const url = await pickAndUploadPhoto('places');
-      if (url) setPhotos((p) => [...p, url].slice(0, BUSINESS_LIMITS.photos));
+      const url = await pickAndUploadPhoto(folder);
+      if (url) then(url);
     } catch (e) {
       setError((e as Error).message);
     }
   };
+  const addHighlight = () => {
+    const h = newHighlight.trim().slice(0, BUSINESS_LIMITS.highlight);
+    if (!h || highlights.includes(h) || highlights.length >= BUSINESS_LIMITS.highlights) return;
+    setHighlights([...highlights, h]);
+    setNewHighlight('');
+  };
 
   return (
-    <Card style={styles.card}>
-      <ThemedText type="smallBold" style={{ fontSize: 17 }}>
-        Your page
-      </ThemedText>
-      <Field
-        label="About (shown as “From the owner”)"
-        placeholder="What makes your place worth a visit, in your own words."
-        value={about}
-        onChangeText={setAbout}
-        maxLength={BUSINESS_LIMITS.about}
-        multiline
-        numberOfLines={5}
-      />
-      <View style={{ gap: Spacing.two }}>
-        <ThemedText type="smallBold">
-          Photos <ThemedText type="small" themeColor="textSecondary">({photos.length}/{BUSINESS_LIMITS.photos}, the first leads your page)</ThemedText>
-        </ThemedText>
-        <Grid minWidth={120} max={4} gap={Spacing.two} rowGap={Spacing.two}>
-          {[
-            ...photos.map((url, i) => (
-              <View key={url} style={styles.thumbBox}>
-                <Image source={{ uri: url }} style={styles.thumb} contentFit="cover" />
+    <View style={{ gap: Spacing.three }}>
+      <Card style={styles.card}>
+        <SectionTitle title="Look" note="Your cover photo leads your page. Your logo shows by your name and on Featured cards." />
+        <View style={styles.lookRow}>
+          <View style={{ flex: 3, minWidth: 220, gap: Spacing.one }}>
+            <ThemedText type="smallBold">Cover photo</ThemedText>
+            {cover ? (
+              <View style={[styles.coverBox]}>
+                <Image source={{ uri: cover }} style={styles.thumb} contentFit="cover" />
                 <View style={styles.thumbActions}>
-                  {i > 0 ? (
-                    <Pressable onPress={() => setPhotos((p) => [url, ...p.filter((x) => x !== url)])} hitSlop={6}>
-                      <ThemedText type="small" style={styles.thumbBtn}>
-                        Make first
-                      </ThemedText>
-                    </Pressable>
-                  ) : (
+                  <Pressable onPress={() => upload('places', setCover)} hitSlop={6}>
                     <ThemedText type="small" style={styles.thumbBtn}>
-                      Lead photo
+                      Change
                     </ThemedText>
-                  )}
-                  <Pressable onPress={() => setPhotos((p) => p.filter((x) => x !== url))} hitSlop={6} accessibilityLabel="Remove photo">
+                  </Pressable>
+                  <Pressable onPress={() => setCover(null)} hitSlop={6} accessibilityLabel="Remove cover photo">
                     <ThemedText type="small" style={styles.thumbBtn}>
                       ✕
                     </ThemedText>
                   </Pressable>
                 </View>
               </View>
-            )),
-            ...(photos.length < BUSINESS_LIMITS.photos
-              ? [
-                  <Pressable
-                    key="add"
-                    onPress={addPhoto}
-                    style={[styles.thumbBox, styles.addPhoto, { borderColor: theme.backgroundSelected }]}
-                    accessibilityRole="button">
-                    <ThemedText type="smallBold" style={{ color: Accent }}>
-                      ＋ Add photo
+            ) : (
+              <Pressable onPress={() => upload('places', setCover)} style={[styles.coverBox, styles.addPhoto, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
+                <ThemedText type="smallBold" style={{ color: Accent }}>
+                  ＋ Add a cover photo
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                  Wide works best
+                </ThemedText>
+              </Pressable>
+            )}
+          </View>
+          <View style={{ width: 130, gap: Spacing.one }}>
+            <ThemedText type="smallBold">Logo</ThemedText>
+            {logo ? (
+              <View style={[styles.logoBox, { borderColor: theme.backgroundSelected, backgroundColor: '#fff' }]}>
+                <Image source={{ uri: logo }} style={styles.thumb} contentFit="contain" />
+                <View style={styles.thumbActions}>
+                  <Pressable onPress={() => upload('avatars', setLogo)} hitSlop={6}>
+                    <ThemedText type="small" style={styles.thumbBtn}>
+                      Change
                     </ThemedText>
-                  </Pressable>,
-                ]
-              : []),
-          ]}
-        </Grid>
-        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-          Only photos you own or have the rights to. Our team may remove ones that aren’t of your place.
-        </ThemedText>
-      </View>
-      <Grid minWidth={220} max={2} gap={Spacing.three} rowGap={Spacing.three}>
-        <Field label="Website" placeholder="https://" value={website} onChangeText={setWebsite} maxLength={BUSINESS_LIMITS.url} autoCapitalize="none" />
-        <Field label="Phone" value={phone} onChangeText={setPhone} maxLength={BUSINESS_LIMITS.phone} keyboardType="phone-pad" />
-        <Field label="Email for guests" value={email} onChangeText={setEmail} maxLength={BUSINESS_LIMITS.email} keyboardType="email-address" autoCapitalize="none" />
-      </Grid>
-      <View style={{ gap: Spacing.one }}>
+                  </Pressable>
+                  <Pressable onPress={() => setLogo(null)} hitSlop={6} accessibilityLabel="Remove logo">
+                    <ThemedText type="small" style={styles.thumbBtn}>
+                      ✕
+                    </ThemedText>
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <Pressable onPress={() => upload('avatars', setLogo)} style={[styles.logoBox, styles.addPhoto, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
+                <ThemedText type="smallBold" style={{ color: Accent }}>
+                  ＋ Logo
+                </ThemedText>
+              </Pressable>
+            )}
+          </View>
+        </View>
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="smallBold">
+            Gallery <ThemedText type="small" themeColor="textSecondary">({photos.length}/{BUSINESS_LIMITS.photos})</ThemedText>
+          </ThemedText>
+          <Grid minWidth={120} max={4} gap={Spacing.two} rowGap={Spacing.two}>
+            {[
+              ...photos.map((url, i) => (
+                <View key={url} style={styles.thumbBox}>
+                  <Image source={{ uri: url }} style={styles.thumb} contentFit="cover" />
+                  <View style={styles.thumbActions}>
+                    {i > 0 ? (
+                      <Pressable onPress={() => setPhotos((p) => [url, ...p.filter((x) => x !== url)])} hitSlop={6}>
+                        <ThemedText type="small" style={styles.thumbBtn}>
+                          Move first
+                        </ThemedText>
+                      </Pressable>
+                    ) : (
+                      <View />
+                    )}
+                    <Pressable onPress={() => setPhotos((p) => p.filter((x) => x !== url))} hitSlop={6} accessibilityLabel="Remove photo">
+                      <ThemedText type="small" style={styles.thumbBtn}>
+                        ✕
+                      </ThemedText>
+                    </Pressable>
+                  </View>
+                </View>
+              )),
+              ...(photos.length < BUSINESS_LIMITS.photos
+                ? [
+                    <Pressable
+                      key="add"
+                      onPress={() => upload('places', (url) => setPhotos((p) => [...p, url].slice(0, BUSINESS_LIMITS.photos)))}
+                      style={[styles.thumbBox, styles.addPhoto, { borderColor: theme.backgroundSelected }]}
+                      accessibilityRole="button">
+                      <ThemedText type="smallBold" style={{ color: Accent }}>
+                        ＋ Add photo
+                      </ThemedText>
+                    </Pressable>,
+                  ]
+                : []),
+            ]}
+          </Grid>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            Only photos you own or have the rights to. Our team may remove ones that aren’t of your place.
+          </ThemedText>
+        </View>
+      </Card>
+
+      <Card style={styles.card}>
+        <SectionTitle title="About" />
         <Field
-          label={b.paid ? 'Direct booking link' : 'Direct booking link (Business plan)'}
-          placeholder="https://your-booking-page"
-          value={booking}
-          onChangeText={setBooking}
-          maxLength={BUSINESS_LIMITS.url}
-          autoCapitalize="none"
+          label="Your words (shown as “From the owner”)"
+          placeholder="What makes your place worth a visit, in your own words."
+          value={about}
+          onChangeText={setAbout}
+          maxLength={BUSINESS_LIMITS.about}
+          multiline
+          numberOfLines={5}
         />
-        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-          {b.paid
-            ? 'Shows as a “Book with ' + b.name + '” button at the top of your page’s booking box.'
-            : 'You can save it now. It shows on your page while you’re on the Business plan.'}
-        </ThemedText>
-      </View>
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="smallBold">
+            Highlights <ThemedText type="small" themeColor="textSecondary">(up to {BUSINESS_LIMITS.highlights}, short)</ThemedText>
+          </ThemedText>
+          {highlights.length ? (
+            <View style={styles.chips}>
+              {highlights.map((h) => (
+                <Pressable key={h} onPress={() => setHighlights(highlights.filter((x) => x !== h))} style={[styles.chip, { backgroundColor: theme.background }]} accessibilityLabel={`Remove ${h}`}>
+                  <ThemedText type="small">✓ {h}  ✕</ThemedText>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {highlights.length < BUSINESS_LIMITS.highlights ? (
+            <View style={styles.addRow}>
+              <TextInput
+                value={newHighlight}
+                onChangeText={setNewHighlight}
+                onSubmitEditing={addHighlight}
+                maxLength={BUSINESS_LIMITS.highlight}
+                placeholder="e.g. Rooftop pool, Dogs welcome, Late kitchen"
+                placeholderTextColor={theme.textSecondary}
+                style={[styles.input, { color: theme.text, backgroundColor: theme.background }]}
+              />
+              <Button label="Add" variant="secondary" onPress={addHighlight} />
+            </View>
+          ) : null}
+        </View>
+      </Card>
+
+      <Card style={styles.card}>
+        <View style={styles.spread}>
+          <SectionTitle title="Opening hours" note="Leave a day empty if you’d rather not say." />
+          <Pressable onPress={() => setHours(Array(7).fill(hours[0]))} hitSlop={6}>
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              Copy Monday to every day
+            </ThemedText>
+          </Pressable>
+        </View>
+        {WEEKDAYS.map((d, i) => (
+          <View key={d} style={styles.hoursRow}>
+            <ThemedText type="small" style={{ width: 100 }}>
+              {d}
+            </ThemedText>
+            <TextInput
+              value={hours[i]}
+              onChangeText={(v) => setHours(hours.map((h, j) => (j === i ? v : h)))}
+              maxLength={BUSINESS_LIMITS.hours}
+              placeholder={i === 0 ? 'e.g. 11 am – 10 pm, or Closed' : ''}
+              placeholderTextColor={theme.textSecondary}
+              style={[styles.input, { color: theme.text, backgroundColor: theme.background }]}
+            />
+          </View>
+        ))}
+      </Card>
+
+      <Card style={styles.card}>
+        <SectionTitle title={b.paid ? 'Special offer' : 'Special offer (Business plan)'} note="One line at the top of your owner section, like “10% off direct bookings” or “Free dessert with dinner on Tuesdays”." />
+        <Field label="Offer" placeholder="Leave empty for none" value={offer} onChangeText={setOffer} maxLength={BUSINESS_LIMITS.offer} />
+        <Field label="Ends on (optional, YYYY-MM-DD)" placeholder="2027-01-31" value={offerUntil} onChangeText={setOfferUntil} maxLength={10} autoCapitalize="none" />
+        {!b.paid ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            You can save it now. It shows on your page while you’re on the Business plan.
+          </ThemedText>
+        ) : null}
+      </Card>
+
+      <Card style={styles.card}>
+        <SectionTitle title="Contact and booking" />
+        <Grid minWidth={220} max={2} gap={Spacing.three} rowGap={Spacing.three}>
+          <Field label="Website" placeholder="https://" value={website} onChangeText={setWebsite} maxLength={BUSINESS_LIMITS.url} autoCapitalize="none" />
+          <Field label="Phone" value={phone} onChangeText={setPhone} maxLength={BUSINESS_LIMITS.phone} keyboardType="phone-pad" />
+          <Field label="Email for guests" value={email} onChangeText={setEmail} maxLength={BUSINESS_LIMITS.email} keyboardType="email-address" autoCapitalize="none" />
+        </Grid>
+        <View style={{ gap: Spacing.one }}>
+          <Field
+            label={b.paid ? 'Direct booking link' : 'Direct booking link (Business plan)'}
+            placeholder="https://your-booking-page"
+            value={booking}
+            onChangeText={setBooking}
+            maxLength={BUSINESS_LIMITS.url}
+            autoCapitalize="none"
+          />
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            {b.paid
+              ? 'Shows as a “Book with ' + b.name + '” button at the top of your page’s booking box.'
+              : 'You can save it now. It shows on your page while you’re on the Business plan.'}
+          </ThemedText>
+        </View>
+      </Card>
+
       <ErrorText message={error} />
       <Row style={{ alignItems: 'center' }}>
-        <Button label={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} />
+        <Button label={busy ? 'Saving…' : 'Save changes'} disabled={busy} onPress={save} />
         {saved ? (
           <ThemedText type="small" style={{ color: Accent }}>
             Saved. It’s on your page now.
           </ThemedText>
         ) : null}
       </Row>
-    </Card>
+    </View>
+  );
+}
+
+function SectionTitle({ title, note }: { title: string; note?: string }) {
+  return (
+    <View style={{ gap: 2, flexShrink: 1 }}>
+      <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+        {title}
+      </ThemedText>
+      {note ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {note}
+        </ThemedText>
+      ) : null}
+    </View>
   );
 }
 
@@ -324,12 +749,34 @@ function PlanCard({ business: b }: { business: Business }) {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, flexWrap: 'wrap', paddingHorizontal: Spacing.three, marginTop: -Spacing.two },
+  cover: { height: 180, borderRadius: 20, overflow: 'hidden' },
+  logoWrap: { borderRadius: 20, borderWidth: 4, marginTop: -48 },
+  logoBlank: { width: 72, height: 72, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  planChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 },
+  tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#8883' },
+  tab: { paddingVertical: Spacing.two, borderBottomWidth: 2, marginBottom: -1 },
+  rangeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  panel: { borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.three },
   cols: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four, alignItems: 'flex-start' },
-  card: { gap: Spacing.two, padding: Spacing.four },
-  big: { fontSize: 34, lineHeight: 40, fontWeight: '700' },
+  card: { gap: Spacing.three, padding: Spacing.four },
+  spread: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.two, flexWrap: 'wrap' },
+  meter: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  meterFill: { height: '100%', borderRadius: 4 },
+  todo: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  todoDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5 },
+  lookRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  coverBox: { height: 130, borderRadius: 12, overflow: 'hidden' },
+  logoBox: { width: 130, height: 130, borderRadius: 16, overflow: 'hidden', borderWidth: 1 },
   thumbBox: { height: 100, borderRadius: 12, overflow: 'hidden' },
   thumb: { width: '100%', height: '100%' },
   thumbActions: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-between', padding: 6, backgroundColor: 'rgba(0,0,0,0.45)' },
   thumbBtn: { color: '#ffffff', fontSize: 12, fontWeight: '600' },
-  addPhoto: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  addPhoto: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  addRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
+  input: { flex: 1, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: 10, fontSize: 15 },
+  hoursRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 });

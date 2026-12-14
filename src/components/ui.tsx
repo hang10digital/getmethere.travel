@@ -1,3 +1,4 @@
+import { Link, type Href } from 'expo-router';
 import { Children, useState, type ReactNode } from 'react';
 import {
   Pressable,
@@ -29,9 +30,31 @@ export function Screen({ children, overlay, onScroll }: { children: ReactNode; o
     <ThemedView style={styles.fill}>
       <ScrollView contentContainerStyle={styles.scroll} onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>
         <View style={styles.content}>{children}</View>
+        <SiteFooter />
       </ScrollView>
       {overlay}
     </ThemedView>
+  );
+}
+
+/** A quiet line at the bottom of every page: where businesses and the curious find their way in. */
+function SiteFooter() {
+  const theme = useTheme();
+  const links: { label: string; href: Href }[] = [
+    { label: 'Plans & pricing', href: '/pricing' },
+    { label: 'For businesses', href: '/business' },
+    { label: 'Help & support', href: '/support' },
+  ];
+  return (
+    <View style={[styles.footer, { borderColor: theme.backgroundSelected }]}>
+      {links.map((l) => (
+        <Link key={l.label} href={l.href}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {l.label}
+          </ThemedText>
+        </Link>
+      ))}
+    </View>
   );
 }
 
@@ -275,6 +298,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { alignItems: 'center', paddingBottom: Spacing.six },
   content: { width: '100%', maxWidth: WideContentWidth, padding: Spacing.four, gap: Spacing.four },
+  footer: { width: '100%', maxWidth: WideContentWidth - Spacing.four * 2, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.four, borderTopWidth: 1, paddingTop: Spacing.three, marginTop: Spacing.four },
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   button: {
     paddingVertical: Spacing.two + 2,

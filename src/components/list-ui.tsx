@@ -141,7 +141,8 @@ export function useListsWithPlace(placeKey: string | undefined) {
  * "+ Add to a list": pick one of your lists in the place's city, or start a new one with the place on
  * it. Quiet like Add to trip.
  */
-export function AddToList({ item, cityKey, quiet }: { item: ListItem; cityKey: string; quiet?: boolean }) {
+export function AddToList({ item, cityKey, quiet, pill }: { item: ListItem; cityKey: string; quiet?: boolean; /** A bordered button filling its row (a place page's action card). */ pill?: boolean }) {
+  const theme = useTheme();
   const user = useStore(selectCurrentUser);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -181,7 +182,11 @@ export function AddToList({ item, cityKey, quiet }: { item: ListItem; cityKey: s
 
   return (
     <View style={{ gap: Spacing.two }}>
-      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => (user ? setOpen(!open) : router.push('/sign-in'))} style={{ alignSelf: 'flex-start' }}>
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={8}
+        onPress={() => (user ? setOpen(!open) : router.push('/sign-in'))}
+        style={pill ? ({ pressed }) => [styles.pill, { borderColor: theme.backgroundSelected }, pressed && { opacity: 0.7 }] : { alignSelf: 'flex-start' }}>
         <ThemedText type={quiet ? 'small' : 'smallBold'} themeColor={quiet ? 'textSecondary' : undefined} style={quiet ? undefined : { color: Accent }}>
           {open ? 'Cancel' : '+ Add to a list'}
         </ThemedText>
@@ -278,5 +283,6 @@ const styles = StyleSheet.create({
   card: { flex: 1, borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
   strip: { flexDirection: 'row', height: 130, gap: 2, overflow: 'hidden' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  pill: { borderWidth: 1, borderRadius: 999, paddingVertical: 9, paddingHorizontal: Spacing.three, alignItems: 'center' },
   option: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.three, paddingVertical: Spacing.two },
 });

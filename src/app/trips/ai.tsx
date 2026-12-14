@@ -1,10 +1,10 @@
-import { Link, Redirect, router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { FindPlannerLink } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, CharCount, Chip, ErrorText, Row, Screen, Segmented } from '@/components/ui';
+import { Button, Card, Chip, ErrorText, Row, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -30,6 +30,7 @@ import {
 } from '@/lib/ai-trip';
 import { changeCredits, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
+import { AiHero, CreditsBadge, DraftButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
 import { ItemRow } from '@/components/item-row';
 import { CompactRow, ItemSheet, PhotoDay } from '@/components/itinerary-views';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
@@ -41,15 +42,6 @@ import type { ItineraryItem } from '@/lib/types';
 import { daysBetween, formatDay } from '@/lib/dates';
 import { PlanLimitError } from '@/lib/api';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
-
-const EXAMPLES = [
-  '10 days in Japan in April, food and hiking',
-  'Long weekend in Lisbon with my wife, great restaurants and views',
-  'Two weeks road tripping Iceland in a campervan this summer',
-  'Family week in Costa Rica with two kids, beaches and wildlife',
-];
-
-type Pane = 'describe' | 'details' | 'recent';
 
 export default function PlanWithAiScreen() {
   const user = useStore(selectCurrentUser);
@@ -74,7 +66,8 @@ export default function PlanWithAiScreen() {
   const [details, setDetails] = useState<TripDetails>(() => profileDetails(user ?? {}));
   const [openItem, setOpenItem] = useState<ItineraryItem | null>(null);
   const [recent, setRecent] = useState<SavedDraft[]>([]);
-  const [pane, setPane] = useState<Pane>('describe');
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const where = draft ? (mainPlace(draft) ?? '') : '';
   const { ideas: covers } = useCoverIdeas(where);
   const coverUrl = covers[0]?.url;
@@ -108,7 +101,6 @@ export default function PlanWithAiScreen() {
     // Places set in Trip details are enough to start from.
     const ask = prompt.trim().length >= 5 ? prompt.trim() : details.destinations.length ? `A trip to ${details.destinations.join(', ')}` : '';
     if (!ask) {
-      setPane('describe');
       return setError('Tell me a bit about the trip first: where, how long, what you like.');
     }
     setBusy('drafting');
@@ -203,6 +195,8 @@ export default function PlanWithAiScreen() {
     setChatText('');
     setChanged(new Set());
     setError(null);
+    setDetailsOpen(false);
+    setConfirmDelete(false);
   };
 
   // A new chat starts from the profile again: each draft keeps its own details (family trip, solo trip...).
@@ -215,7 +209,8 @@ export default function PlanWithAiScreen() {
     setChatText('');
     setChanged(new Set());
     setError(null);
-    setPane('describe');
+    setDetailsOpen(false);
+    setConfirmDelete(false);
   };
 
   const save = async () => {
@@ -258,202 +253,185 @@ export default function PlanWithAiScreen() {
 
   const detailsText = detailsSummary(details);
   const detailCount = detailsText ? detailsText.split(' · ').length : 0;
+  // Each detail as its own chip: "from SBA", "Adventure", "Outdoors"...
+  const chips = detailsText ? detailsText.split(' · ').flatMap((p) => (p.includes(', ') && !p.startsWith('from ') ? p.split(', ') : [p])) : [];
   const items = draft ? draftItems(draft, user.id) : [];
   const days = [...new Set(items.map((i) => i.day).filter((d): d is string => !!d))].sort();
   const ideas = items.filter((i) => !i.day);
+  const perDraft = draftCredits(settings);
+  const perChange = changeCredits(settings);
+  const brief = prompt.trim() || (details.destinations.length ? `A trip to ${details.destinations.join(', ')}` : '');
 
-  return (
-    <Screen>
-      <ThemedText type="subtitle">✨ Plan a trip with AI</ThemedText>
-      <ThemedText themeColor="textSecondary">
-        Say where, roughly when and what you love. You get a full plan to edit, and nothing is saved until you say so.
-      </ThemedText>
-      {draft ? null : <FindPlannerLink compact />}
-      {credits ? <CreditsLine credits={credits} used={draft?.credits?.used} perDraft={draftCredits(settings)} /> : null}
-
-      {draft && !briefOpen ? (
-        <Card style={{ gap: Spacing.one }}>
-          <View style={styles.head}>
-            <ThemedText type="smallBold">Your brief</ThemedText>
-            <Pressable onPress={() => { setBriefOpen(true); setPane('describe'); }} accessibilityRole="button" accessibilityLabel="Edit brief" hitSlop={6}>
-              <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>Edit brief</ThemedText>
-            </Pressable>
-          </View>
-          <ThemedText type="small" numberOfLines={2}>{prompt.trim() || `A trip to ${details.destinations.join(', ')}`}</ThemedText>
-          {detailsText ? (
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>Using: {detailsText}</ThemedText>
-          ) : null}
+  const detailsPanel = (
+    <View style={[styles.panel, { backgroundColor: theme.backgroundElement }]}>
+      <View style={styles.head}>
+        <View style={{ gap: 2, flexShrink: 1 }}>
+          <ThemedText type="smallBold" style={{ fontSize: 17 }}>Trip details</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            To change this plan, use the chat. Edit the brief only to start the plan over.
+            {draft ? 'Change who, when, from where or your style, then update the plan.' : 'Optional. The planner follows these as firm rules.'}
           </ThemedText>
-          <View style={{ flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.one }}>
-            <Button label="New chat" onPress={newChat} disabled={!!busy} variant="secondary" />
-          </View>
-        </Card>
-      ) : (
-      <>
-      <View style={[styles.tabs, { borderColor: theme.backgroundSelected }]}>
-        {(
-          [
-            ['describe', 'Describe your trip'],
-            ['details', detailCount ? `Trip details · ${detailCount}` : 'Trip details'],
-            ...(recent.length ? [['recent', `Recent drafts · ${recent.length}`]] : []),
-          ] as [Pane, string][]
-        ).map(([value, label]) => (
-          <Pressable
-            key={value}
-            onPress={() => setPane(value)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: pane === value }}
-            style={[styles.tab, pane === value && { borderBottomColor: Accent }]}>
-            <ThemedText type="small" style={{ fontWeight: '700', color: pane === value ? Accent : theme.textSecondary }}>
-              {label}
-            </ThemedText>
-          </Pressable>
-        ))}
+        </View>
+        <Pressable onPress={() => setDetailsOpen(false)} accessibilityRole="button" hitSlop={8}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>{draft ? 'Close' : 'Done'}</ThemedText>
+        </Pressable>
       </View>
-
-      {pane === 'describe' ? (
-          <View style={{ gap: Spacing.one }}>
-            <View style={styles.head}>
-              <ThemedText type="smallBold">Your trip</ThemedText>
-              <CharCount value={prompt} max={AI_PROMPT_MAX} />
-            </View>
-            <TextInput
-              value={prompt}
-              onChangeText={setPrompt}
-              multiline
-              maxLength={AI_PROMPT_MAX}
-              placeholder="10 days in Japan in April, leaving from LA. We love food and hiking, not too rushed."
-              placeholderTextColor={theme.textSecondary}
-              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
-              accessibilityLabel="Describe your trip"
-            />
-            {!prompt ? (
-              <Row>
-                {EXAMPLES.map((e) => (
-                  <Chip key={e} label={e} onPress={() => setPrompt(e)} />
-                ))}
-              </Row>
-            ) : null}
-          </View>
-      ) : null}
-
-      {pane === 'details' ? <AiTripDetails value={details} onChange={setDetails} /> : null}
-
-      {pane === 'recent' ? (
-            <View style={{ gap: Spacing.two }}>
-              {recent.map((r) => (
-                <Card key={r.id} style={{ gap: Spacing.one }}>
-                  <View style={styles.head}>
-                    <Pressable
-                      style={{ flexShrink: 1 }}
-                      accessibilityRole="button"
-                      onPress={() => resume(r)}
-                    >
-                      <ThemedText type="smallBold">{r.draft.title}</ThemedText>
-                      <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-                        {r.prompt}
-                      </ThemedText>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {formatDay(r.createdAt.slice(0, 10))} · {r.draft.items.length} plans
-                      </ThemedText>
-                    </Pressable>
-                    <Pressable
-                      hitSlop={6}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove draft ${r.draft.title}`}
-                      onPress={() => {
-                        setRecent((all) => all.filter((x) => x.id !== r.id));
-                        void deleteDraft(r.id);
-                      }}
-                    >
-                      <ThemedText type="small" themeColor="textSecondary">
-                        Remove
-                      </ThemedText>
-                    </Pressable>
-                  </View>
-                </Card>
-              ))}
-              <ThemedText type="small" themeColor="textSecondary">
-                Only you see these. We keep your last 20 drafts for 90 days.
-              </ThemedText>
-            </View>
-      ) : null}
-
-      <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Button label={busy === 'drafting' ? 'Planning...' : draft ? `Redraft whole trip · ~${draftCredits(settings).toLocaleString()} credits` : 'Draft my trip'} onPress={run} disabled={!!busy} variant={draft ? 'secondary' : 'primary'} />
-        {draft ? <Button label="Cancel" onPress={() => setBriefOpen(false)} disabled={!!busy} variant="secondary" /> : null}
-        {!busy && detailsText ? (
-          <Pressable onPress={() => setPane('details')} style={{ flexShrink: 1 }} accessibilityRole="button" accessibilityLabel="Edit trip details">
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-              Using: {detailsText} · <ThemedText type="small" style={{ color: Accent }}>Edit</ThemedText>
-            </ThemedText>
-          </Pressable>
-        ) : null}
-        {busy === 'drafting' ? (
-          <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
-            <ActivityIndicator color={Accent} />
-            <ThemedText type="small" themeColor="textSecondary">
-              Planning your days. This takes about a minute.
-            </ThemedText>
-          </View>
-        ) : null}
-      </View>
-
-      </>
-      )}
-      <ErrorText message={error} />
-
-      {draft && recent.length > 1 ? (
-        <View style={{ gap: Spacing.one }}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Your drafts
-          </ThemedText>
-          <Row>
-            {recent.slice(0, 8).map((r) => (
-              <Chip key={r.id} label={r.draft.title.length > 32 ? `${r.draft.title.slice(0, 30)}…` : r.draft.title} selected={r.id === draft.id} onPress={() => resume(r)} />
-            ))}
-          </Row>
+      <AiTripDetails value={details} onChange={setDetails} />
+      {draft ? (
+        <View style={styles.actions}>
+          <DraftButton
+            label={busy === 'refining' ? 'Updating...' : `Update plan · ~${formatCredits(perChange)} credits`}
+            quiet
+            disabled={!!busy}
+            onPress={() => {
+              setDetailsOpen(false);
+              void refine(`Update the plan to fit my new trip details: ${detailsSummary(details) || 'no special details'}. Keep everything else that still fits.`);
+            }}
+          />
+          <DraftButton label={`Redraft from scratch · ~${formatCredits(perDraft)}`} quiet disabled={!!busy} onPress={() => { setDetailsOpen(false); void run(); }} />
         </View>
       ) : null}
+    </View>
+  );
 
-      {draft ? (
-        <DraftView
-          draft={draft}
-          items={items}
-          days={days}
-          ideas={ideas}
-          where={where}
-          coverUrl={coverUrl}
-          changed={changed}
-          wide={wide}
-          onOpen={setOpenItem}
-          save={<Button label={busy === 'saving' ? 'Saving...' : 'Save as my trip'} onPress={save} disabled={!!busy} />}
-          chat={
-            <DraftChat
-              draft={draft}
-              text={chatText}
-              onText={setChatText}
-              onSend={refine}
-              busy={busy === 'refining'}
-              perChange={changeCredits(settings)}
-              feedback={draft.chat?.length ? <AiFeedbackBar key={`${draft.id}:${draft.chat.length}`} onRate={rateDraft} onRetry={retryDraft} retrying={!!busy} /> : null}
-            />
+  // The start page, or the brief being edited to start a draft over.
+  if (!draft || briefOpen) {
+    // Keyed, so switching between the start page and a draft starts at the top.
+    return (
+      <Screen key="start">
+        {draft ? (
+          <Pressable onPress={() => setBriefOpen(false)} accessibilityRole="link" style={{ alignSelf: 'flex-start' }} hitSlop={6}>
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>← Back to this draft</ThemedText>
+          </Pressable>
+        ) : null}
+        <AiHero
+          prompt={prompt}
+          onPrompt={setPrompt}
+          max={AI_PROMPT_MAX}
+          chips={chips}
+          detailsOpen={detailsOpen}
+          onDetails={() => setDetailsOpen((o) => !o)}
+          detailCount={detailCount}
+          editing={!!draft}
+          badge={credits ? <CreditsBadge credits={credits} perDraft={perDraft} onDark /> : null}
+          action={
+            <View style={styles.actions}>
+              {draft ? <DraftButton label="Cancel" quiet onPress={() => setBriefOpen(false)} disabled={!!busy} /> : null}
+              <DraftButton
+                label={busy === 'drafting' ? 'Planning...' : draft ? `Redraft whole trip · ~${formatCredits(perDraft)}` : '✨ Draft my trip'}
+                onPress={run}
+                disabled={!!busy}
+              />
+            </View>
           }
         />
-      ) : null}
+        {detailsOpen ? detailsPanel : null}
+        <ErrorText message={error} />
+        {busy === 'drafting' ? (
+          <DraftingLoader brief={brief} />
+        ) : draft ? null : (
+          <>
+            {recent.length ? (
+              <RecentDraftCards
+                drafts={recent}
+                onOpen={resume}
+                onRemove={(r) => {
+                  setRecent((all) => all.filter((x) => x.id !== r.id));
+                  void deleteDraft(r.id);
+                }}
+              />
+            ) : null}
+            <ExampleCards selected={prompt} onPick={setPrompt} />
+            <HowItWorks />
+            <DraftTips />
+            <QuietLinks />
+          </>
+        )}
+      </Screen>
+    );
+  }
+
+  // A draft: back link, header, clear actions, the brief in one line, then the plan with its chat.
+  const removeDraft = () => {
+    if (draft.id) {
+      setRecent((all) => all.filter((x) => x.id !== draft.id));
+      void deleteDraft(draft.id);
+    }
+    setConfirmDelete(false);
+    newChat();
+  };
+  return (
+    <Screen key="draft">
+      <View style={styles.topBar}>
+        <Pressable onPress={newChat} disabled={!!busy} accessibilityRole="link" hitSlop={8}>
+          <ThemedText style={{ color: Accent, fontWeight: '700' }}>← All drafts</ThemedText>
+        </Pressable>
+        {credits ? <CreditsBadge credits={credits} used={draft.credits?.used} perDraft={perDraft} /> : null}
+      </View>
+
+      <DraftView
+        draft={draft}
+        items={items}
+        days={days}
+        ideas={ideas}
+        where={where}
+        coverUrl={coverUrl}
+        changed={changed}
+        wide={wide}
+        onOpen={setOpenItem}
+        top={
+          <View style={{ gap: Spacing.three }}>
+            <View style={styles.actions}>
+              <DraftButton label={busy === 'saving' ? 'Saving...' : 'Save as trip'} onPress={save} disabled={!!busy} />
+              <DraftButton label={detailsOpen ? 'Hide details' : 'Edit details'} quiet onPress={() => setDetailsOpen((o) => !o)} disabled={!!busy} />
+              <DraftButton label="Start over" quiet onPress={() => { setDetailsOpen(false); setBriefOpen(true); }} disabled={!!busy} />
+              {confirmDelete ? (
+                <View style={[styles.actions, { gap: Spacing.two }]}>
+                  <ThemedText type="small">Delete this draft?</ThemedText>
+                  <Button label="Delete" variant="danger" onPress={removeDraft} />
+                  <Button label="Keep" variant="secondary" onPress={() => setConfirmDelete(false)} />
+                </View>
+              ) : (
+                <Pressable onPress={() => setConfirmDelete(true)} disabled={!!busy} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: Spacing.two }}>
+                  <ThemedText type="small" style={{ color: '#D93F3F', fontWeight: '700' }}>Delete</ThemedText>
+                </Pressable>
+              )}
+            </View>
+            <View style={[styles.brief, { borderColor: theme.backgroundSelected }]}>
+              <ThemedText type="small" numberOfLines={2}>
+                <ThemedText type="smallBold">Your brief: </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">“{brief}”</ThemedText>
+              </ThemedText>
+              {chips.length ? (
+                <Pressable onPress={() => setDetailsOpen((o) => !o)} accessibilityRole="button" accessibilityLabel="Edit trip details" style={styles.briefChips}>
+                  {chips.map((c) => (
+                    <View key={c} style={[styles.miniChip, { backgroundColor: theme.backgroundElement }]}>
+                      <ThemedText type="small" style={{ fontSize: 12 }}>{c}</ThemedText>
+                    </View>
+                  ))}
+                </Pressable>
+              ) : null}
+            </View>
+            {detailsOpen ? detailsPanel : null}
+            <ErrorText message={error} />
+          </View>
+        }
+        chat={
+          <DraftChat
+            draft={draft}
+            text={chatText}
+            onText={setChatText}
+            onSend={refine}
+            busy={busy === 'refining'}
+            perChange={perChange}
+            feedback={draft.chat?.length ? <AiFeedbackBar key={`${draft.id}:${draft.chat.length}`} onRate={rateDraft} onRetry={retryDraft} retrying={!!busy} /> : null}
+          />
+        }
+      />
 
       {openItem ? (
         <ItemSheet onClose={() => setOpenItem(null)}>
           <ItemRow item={openItem} defaultOpen />
         </ItemSheet>
-      ) : null}
-
-      {!draft && !busy ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Prefer to start from scratch? <Link href="/trips/new" style={{ color: Accent }}>Make a blank trip</Link>
-        </ThemedText>
       ) : null}
     </Screen>
   );
@@ -477,7 +455,7 @@ function DraftView({
   changed,
   wide,
   onOpen,
-  save,
+  top,
   chat,
 }: {
   draft: TripDraft;
@@ -489,7 +467,8 @@ function DraftView({
   changed: Set<string>;
   wide: boolean;
   onOpen: (i: ItineraryItem) => void;
-  save: React.ReactNode;
+  /** Actions, the brief and the details panel, under the cover. */
+  top: React.ReactNode;
   chat: React.ReactNode;
 }) {
   // One photo per plan, no repeats (the cover counts), as on the trip page.
@@ -544,6 +523,7 @@ function DraftView({
             </ThemedText>
           </View>
         </TripCover>
+        {top}
         <DraftStats items={items} days={days} ideas={ideas.length} />
         {draft.summary ? <ThemedText themeColor="textSecondary">{draft.summary}</ThemedText> : null}
         {wide ? (
@@ -551,12 +531,10 @@ function DraftView({
             {plan}
             <View style={[styles.chatCol, Platform.OS === 'web' ? ({ position: 'sticky', top: Spacing.four } as object) : null]}>
               {chat}
-              <View style={{ alignSelf: 'flex-start' }}>{save}</View>
             </View>
           </View>
         ) : (
           <>
-            <View style={{ alignSelf: 'flex-start' }}>{save}</View>
             {chat}
             {plan}
           </>
@@ -624,7 +602,12 @@ function DraftChat({
   const followups = draft.followups?.length ? draft.followups : busy ? [] : ['Make it more relaxed', 'Cheaper places to stay', 'Add a special dinner'];
   return (
     <View style={[styles.chat, { borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="smallBold">✨ Change this plan</ThemedText>
+      <View style={{ gap: 2 }}>
+        <ThemedText type="smallBold" style={{ fontSize: 17 }}>✨ Change this plan</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Tell me what to change: a day, a hotel, the pace. I update the plan and keep the rest.
+        </ThemedText>
+      </View>
       <View style={{ gap: Spacing.two }}>
         {chat.slice(-8).map((t, n) => (
           <View
@@ -686,20 +669,6 @@ function DraftChat({
   );
 }
 
-function CreditsLine({ credits, used, perDraft }: { credits: AiCredits; used?: number; perDraft: number }) {
-  return (
-    <ThemedText type="small" themeColor="textSecondary">
-      ✨ <ThemedText type="smallBold">{formatCredits(credits.total)} AI credits</ThemedText>
-      {used ? ` · this draft used ${formatCredits(used)}` : ` · a trip draft uses about ${formatCredits(perDraft)}`}
-      {credits.rollover ? ` · ${formatCredits(credits.rollover)} from last month expire at the end of this month` : ''}
-      {credits.monthlyAllowance ? ` · ${formatCredits(credits.monthlyAllowance)} more on the 1st` : ''} ·{' '}
-      <Link href="/pricing" style={{ color: Accent }}>
-        Get more
-      </Link>
-    </ThemedText>
-  );
-}
-
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   input: { minHeight: 110, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 16, textAlignVertical: 'top' },
@@ -715,5 +684,11 @@ const styles = StyleSheet.create({
   chat: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.three },
   bubble: { borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, maxWidth: '90%' },
   chatInput: { minHeight: 64, borderWidth: 1, borderRadius: 10, padding: Spacing.two, fontSize: 15, textAlignVertical: 'top' },
+  panel: { borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
+  actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
+  brief: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
+  briefChips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
+  miniChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   heroTitle: { color: '#ffffff', fontSize: 28, lineHeight: 34, fontWeight: '800' },
 });

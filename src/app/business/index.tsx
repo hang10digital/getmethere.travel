@@ -1,19 +1,18 @@
-import { Image } from 'expo-image';
 import { Link, router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { placeHrefFor, VerifiedTag } from '@/components/business-ui';
+import { OwnerPreview, placeHrefFor } from '@/components/business-ui';
 import { SearchBox } from '@/components/explore-ui';
-import { FEATURED_EVERY, FEATURED_FIRST, FeaturedBadge, useFeatured } from '@/components/featured';
+import { FEATURED_EVERY, FEATURED_FIRST, useFeatured } from '@/components/featured';
 import { Check, Eyebrow, Faq, Highlight, SectionHead, Tag, tint } from '@/components/pricing-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Card, ErrorText, Grid, Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
+import { Screen } from '@/components/ui';
+import { Accent, Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageTitle } from '@/lib/nav-trail';
 import { searchCatalog, type CatalogPlace } from '@/lib/api';
-import { BUSINESS_PRICE, useMyBusinesses, type Business, type Claim } from '@/lib/business';
+import { BUSINESS_PRICE, useMyBusinesses } from '@/lib/business';
 import { subtypeOf } from '@/lib/item-types';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
@@ -39,9 +38,29 @@ export default function BusinessHome() {
   const businesses = mine.data?.businesses ?? [];
   const claims = mine.data?.claims ?? [];
   const wide = useWindowDimensions().width >= 900;
+  // "Claim another place" from the dashboard lands on the search.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || window.location.hash !== '#find') return;
+    const t = setTimeout(() => jumpTo('find'), 400);
+    return () => clearTimeout(t);
+  }, []);
 
   return (
     <Screen>
+      {user && (businesses.length > 0 || claims.length > 0) ? (
+        <Link href={'/business/dashboard' as Href} asChild>
+          <Pressable style={[styles.ownerBanner, { borderColor: tint('40'), backgroundColor: tint('0A') }]}>
+            <ThemedText type="small" style={{ flex: 1 }}>
+              {businesses.length
+                ? `You run ${businesses.length === 1 ? businesses[0].name : `${businesses.length} places`} on getmethere.`
+                : 'Your claim is waiting.'}
+            </ThemedText>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              Go to your dashboard →
+            </ThemedText>
+          </Pressable>
+        </Link>
+      ) : null}
       <View style={[styles.hero, wide && styles.heroWide]}>
         <View style={[styles.heroText, wide && { flex: 1.15 }]}>
           <Eyebrow label="For businesses" />
@@ -72,16 +91,6 @@ export default function BusinessHome() {
           <PreviewCard />
         </View>
       </View>
-
-      {user && (businesses.length > 0 || claims.length > 0) ? (
-        <View style={{ gap: Spacing.three }}>
-          <SectionHead title="Your places" />
-          <ErrorText message={mine.error} />
-          <Grid minWidth={300} max={3} rowGap={Spacing.three}>
-            {[...businesses.map((b) => <BusinessCard key={b.id} business={b} />), ...claims.map((c) => <ClaimCard key={c.id} claim={c} />)]}
-          </Grid>
-        </View>
-      ) : null}
 
       <View style={styles.highlights}>
         <Highlight icon="✓" title="Verified owner" basis={220} text="A mark on your page so travellers know the words and photos come from you." />
@@ -186,49 +195,18 @@ function jumpTo(id: string) {
 
 /** What a claimed, featured place looks like: a real paying place from San Diego when there is one. */
 function PreviewCard() {
-  const theme = useTheme();
   const featured = useFeatured('san diego', 'stay');
   const pick = featured.find((f) => f.photo_url) ?? null;
-  const name = pick?.name ?? 'Your hotel';
-  const about = pick?.about ?? 'A few lines in your own words: what makes your place special, and who it’s for.';
   return (
-    <View style={[styles.preview, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-      <View style={[styles.previewPhoto, { backgroundColor: tint('33') }]}>
-        {pick?.photo_url ? (
-          <Image source={{ uri: pick.photo_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} />
-        ) : (
-          <ThemedText style={{ fontSize: 48 }}>🏨</ThemedText>
-        )}
-        <FeaturedBadge />
-      </View>
-      <View style={{ padding: Spacing.three, gap: Spacing.two }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' }}>
-          <ThemedText type="smallBold" style={{ fontSize: 18 }} numberOfLines={1}>
-            {name}
-          </ThemedText>
-          <VerifiedTag />
-        </View>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.fromOwner}>
-          FROM THE OWNER
-        </ThemedText>
-        <ThemedText type="small" numberOfLines={3}>
-          {about}
-        </ThemedText>
-        <View style={{ flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.one }}>
-          <View style={[styles.fakeBtn, { backgroundColor: Accent }]}>
-            <ThemedText type="smallBold" style={{ color: '#fff' }}>
-              Book direct
-            </ThemedText>
-          </View>
-          <View style={[styles.fakeBtn, { backgroundColor: theme.backgroundSelected }]}>
-            <ThemedText type="smallBold">See prices</ThemedText>
-          </View>
-        </View>
-      </View>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.previewNote}>
-        How a claimed place on the Business plan looks
-      </ThemedText>
-    </View>
+    <OwnerPreview
+      name={pick?.name ?? 'Your hotel'}
+      photo={pick?.photo_url}
+      logo={pick?.logo_url}
+      about={pick?.about}
+      featured
+      bookDirect
+      note="How a claimed place on the Business plan looks"
+    />
   );
 }
 
@@ -382,52 +360,6 @@ function FeaturedDiagram() {
   );
 }
 
-function BusinessCard({ business: b }: { business: Business }) {
-  const type = subtypeOf(b.category ?? 'activity', b.subtype ?? 'other');
-  return (
-    <Link href={`/business/${b.id}` as Href} asChild>
-      <Pressable>
-        <Card style={{ gap: 4 }}>
-          <ThemedText type="small" themeColor="textSecondary">
-            {type.icon} {[type.label, b.location].filter(Boolean).join(' · ')}
-          </ThemedText>
-          <ThemedText type="smallBold" style={{ fontSize: 17 }} numberOfLines={1}>
-            {b.name}
-          </ThemedText>
-          <ThemedText type="small" themeColor={b.status === 'active' ? 'textSecondary' : undefined} style={b.status === 'active' ? undefined : { color: '#D93F3F' }}>
-            {b.status !== 'active' ? 'Paused by our team' : b.paid ? 'Business plan' : 'Free plan'} · Manage →
-          </ThemedText>
-        </Card>
-      </Pressable>
-    </Link>
-  );
-}
-
-function ClaimCard({ claim: c }: { claim: Claim }) {
-  const pending = c.status === 'pending';
-  return (
-    <Card style={{ gap: 4 }}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {pending ? 'Claim waiting' : 'Claim not approved'}
-      </ThemedText>
-      <ThemedText type="smallBold" style={{ fontSize: 17 }} numberOfLines={1}>
-        {c.place_name}
-      </ThemedText>
-      {pending ? (
-        <Link href={{ pathname: '/business/claim', params: { claim: c.id } }}>
-          <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
-            {c.email_verified_at ? 'Email verified. Our team is checking →' : c.work_email ? 'Enter your code or wait for our team →' : 'Verify by email or wait for our team →'}
-          </ThemedText>
-        </Link>
-      ) : (
-        <ThemedText type="small" themeColor="textSecondary">
-          {c.reason ?? 'Our team couldn’t confirm it. Reply through Help & support if that’s wrong.'}
-        </ThemedText>
-      )}
-    </Card>
-  );
-}
-
 /** Search our places by name, then open the claim form for one. */
 function FindYourPlace() {
   const [q, setQ] = useState('');
@@ -499,6 +431,7 @@ function FindYourPlace() {
 }
 
 const styles = StyleSheet.create({
+  ownerBanner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, flexWrap: 'wrap' },
   hero: { gap: Spacing.four, paddingTop: Spacing.three },
   heroWide: { flexDirection: 'row', alignItems: 'center', paddingTop: Spacing.five },
   heroText: { gap: Spacing.three },
@@ -506,13 +439,13 @@ const styles = StyleSheet.create({
   heroLead: { maxWidth: 600, fontSize: 18, lineHeight: 27 },
   heroArt: { alignItems: 'center' },
   ctaRow: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
-  cta: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: Spacing.four, alignItems: 'center' },
-  ctaGhost: { borderRadius: 999, paddingVertical: 11, paddingHorizontal: Spacing.four, alignItems: 'center', borderWidth: 1 },
+  cta: { borderRadius: Radius.button, paddingVertical: 12, paddingHorizontal: Spacing.four, alignItems: 'center' },
+  ctaGhost: { borderRadius: Radius.button, paddingVertical: 11, paddingHorizontal: Spacing.four, alignItems: 'center', borderWidth: 1 },
   preview: { width: '100%', maxWidth: 420, borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
   previewPhoto: { height: 200, alignItems: 'center', justifyContent: 'center' },
   previewNote: { textAlign: 'center', paddingBottom: Spacing.three, fontSize: 12 },
   fromOwner: { letterSpacing: 1, fontSize: 11 },
-  fakeBtn: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: Spacing.three },
+  fakeBtn: { borderRadius: Radius.button, paddingVertical: 8, paddingHorizontal: Spacing.three },
   highlights: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, marginTop: Spacing.four },
   section: { gap: Spacing.three, marginTop: Spacing.five + Spacing.two },
   steps: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
