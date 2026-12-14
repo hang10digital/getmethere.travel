@@ -251,7 +251,7 @@ function FlightPointsScreenBody() {
         </CitySection>
       ) : null}
 
-      <CitySection title="How-tos" more={{ href: '/rewards/tools', label: 'Points calculators' }}>
+      <CitySection title="How-tos" more={{ href: '/rewards/tools', label: 'Points tools' }}>
         <View style={styles.links}>
           {LEARN.map((g) => (
             <Link key={g.id} href={`/rewards/learn/${g.id}`}>

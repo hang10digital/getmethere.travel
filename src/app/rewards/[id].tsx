@@ -181,9 +181,9 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
   if (b?.faq.length) sections.push({ id: 'faq', heading: 'Questions people ask', body: <Faq items={b.faq} /> });
 
   const tools: ToolLink[] = [
-    ...(cents !== undefined ? [{ href: `/rewards/tools?program=${r.id}`, icon: 'sliders' as const, title: 'Is it worth it?', note: `Check what your ${r.unit.toLowerCase()} get you on an award.` }] : []),
-    ...(STATUS_GOALS[r.id] ? [{ href: `/rewards/tools?program=${r.id}`, icon: 'up' as const, title: 'Status calculator', note: `How far you are from the next ${r.name} tier.` }] : []),
-    ...(r.kind === 'card' ? [{ href: `/rewards/tools?program=${r.id}`, icon: 'copy' as const, title: 'Transfer calculator', note: 'What your points become with each partner.' }] : []),
+    ...(cents !== undefined ? [{ href: `/rewards/tools/award-value?program=${r.id}`, icon: 'sliders' as const, title: 'Is it worth it?', note: `Check what your ${r.unit.toLowerCase()} get you on an award.` }] : []),
+    ...(STATUS_GOALS[r.id] ? [{ href: `/rewards/tools/status?program=${r.id}`, icon: 'up' as const, title: 'Status calculator', note: `How far you are from the next ${r.name} tier.` }] : []),
+    ...(r.kind === 'card' ? [{ href: `/rewards/tools/transfers?program=${r.id}`, icon: 'copy' as const, title: 'Transfer calculator', note: 'What your points become with each partner.' }] : []),
     r.kind === 'hotel'
       ? { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Hotels where your points go furthest.' }
       : { href: '/flights/points', icon: 'plane', title: 'Points deals', note: 'Award trips where points go furthest.' },
