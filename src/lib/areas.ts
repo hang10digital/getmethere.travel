@@ -87,7 +87,7 @@ export function areaNamed(areas: CityArea[], name: string | undefined): CityArea
  * The area a place's own name puts it in: "La Jolla Cove" → La Jolla, "Old Town San Diego State Park" →
  * Old Town. Short names ("PB") only match exactly.
  */
-function areaInTitle(areas: CityArea[], title: string): CityArea | undefined {
+export function areaInTitle(areas: CityArea[], title: string): CityArea | undefined {
   const t = `-${slug(title)}-`;
   let best: { a: CityArea; len: number } | undefined;
   for (const a of areas) {
