@@ -9,9 +9,9 @@ import { CreateAlertButton } from '@/components/fare-alerts';
 import { PlaceField } from '@/components/place-field';
 import { FlightTabs } from '@/components/flight-tabs';
 import { CardGrid } from '@/components/place-card';
-import { PointsDealCard } from '@/components/points-deal-card';
+import { PointsDealCard, PointsDealRow } from '@/components/points-deal-card';
 import { ThemedText } from '@/components/themed-text';
-import { Grid, Screen } from '@/components/ui';
+import { Grid, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { airportInfo } from '@/lib/airport-guide';
 import { AWARD_TOOLS, FLIGHT_IDEAS } from '@/lib/award-ideas';
@@ -23,8 +23,9 @@ import { EMPTY_ALERT, useAlerts, type NewAlert } from '@/lib/fare-alerts';
 import { originCode } from '@/lib/fares';
 import { useFromField, useHomeCode, useHomeFrom } from '@/lib/flight-home';
 import { resolvePlace } from '@/lib/geo';
-import { bookableWith, dealValue, programLabel, samplePointsDeals, type PointsDeal } from '@/lib/points-deals';
+import { bookableWith, bookPaths, dealValue, programLabel, samplePointsDeals, type PointsDeal } from '@/lib/points-deals';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
+import type { Wallet } from '@/lib/wallet';
 import { LEARN } from '@/lib/rewards-learn';
 import { rewardsForAirline, rewardsPrograms, type RewardsProgram } from '@/lib/rewards';
 import { PointsUpsell } from '@/components/upgrade-card';
@@ -43,6 +44,21 @@ const STOP_OPTIONS = [
   { value: 'stops', label: 'With stops' },
 ];
 const SEAT_OPTIONS = ['1', '2', '3', '4'].map((n) => ({ value: n, label: n === '1' ? 'Any' : `${n}+` }));
+/** "My points": from the balances typed into the Wallet. Nearly = within 20%. */
+type Have = 'have' | 'transfer' | 'nearly';
+const HAVE_OPTIONS: { value: Have; label: string; hint?: string }[] = [
+  { value: 'have', label: 'I have enough', hint: 'In the program' },
+  { value: 'transfer', label: 'Enough with transfers', hint: 'From card points' },
+  { value: 'nearly', label: 'Nearly enough', hint: 'Within 20%' },
+];
+function haveFor(d: PointsDeal, wallet: Wallet | null | undefined): Have | null {
+  const paths = bookPaths(d.pointsProgram, wallet);
+  if (paths.some((p) => p.kind === 'held' && (p.have ?? 0) >= d.points)) return 'have';
+  if (paths.some((p) => p.kind === 'transfer' && (p.have ?? 0) >= d.points)) return 'transfer';
+  if (paths.some((p) => (p.have ?? 0) >= d.points * 0.8)) return 'nearly';
+  return null;
+}
+
 const cents = (d: PointsDeal) => dealValue(d)?.cents ?? 0;
 type Sort = 'value' | 'points' | 'newest' | 'soonest' | 'seats';
 const SORTS: { value: Sort; label: string; compare: (a: PointsDeal, b: PointsDeal) => number }[] = [
@@ -75,6 +91,8 @@ function FlightPointsScreenBody() {
   const [stops, setStops] = useState<string[]>([]);
   const [programs, setPrograms] = useState<string[]>([]);
   const [seats, setSeats] = useState('1');
+  const [have, setHave] = useState<Have[]>([]);
+  const [view, setView] = useState<'cards' | 'list'>('cards');
   const [sort, setSort] = useState<Sort>('value');
   const { alerts } = useAlerts(!!user);
 
@@ -84,6 +102,7 @@ function FlightPointsScreenBody() {
   const query = useMemo(() => flightQuery(from, to), [from, to]);
   const toKnown = useMemo(() => new Set(all.flatMap((d) => resolvePlace(d.to)?.keys ?? [])), [all]);
   const mine = useMemo(() => new Set(bookableWith([...new Set(all.map((d) => d.pointsProgram))], wallet)), [all, wallet]);
+  const hasBalances = !!wallet?.points.length;
   const programIds = [...new Set(all.map((d) => d.pointsProgram))].sort((a, b) => Number(mine.has(b)) - Number(mine.has(a)) || programLabel(a).localeCompare(programLabel(b)));
   const months = MONTH_ORDER.filter((m) => all.some((d) => monthOf(d.depart) === m));
   const cabins = CABINS.filter((c) => all.some((d) => d.cabin === c));
@@ -97,11 +116,12 @@ function FlightPointsScreenBody() {
         (!band.length || band.some((i) => d.points >= POINT_BANDS[i].min && d.points < POINT_BANDS[i].max)) &&
         (!stops.length || stops.includes(d.stops === 0 ? 'nonstop' : 'stops')) &&
         (!programs.length || programs.some((p) => (p === MINE ? mine.has(d.pointsProgram) : p === d.pointsProgram))) &&
+        (!have.length || have.includes(haveFor(d, wallet) as Have)) &&
         d.seats >= Number(seats),
     )
     .sort(SORTS.find((s) => s.value === sort)!.compare);
 
-  const filtered = !!((from.trim() && from !== homeFrom) || to.trim() || month.length || cabin.length || band.length || stops.length || programs.length || seats !== '1');
+  const filtered = !!((from.trim() && from !== homeFrom) || to.trim() || month.length || cabin.length || band.length || stops.length || programs.length || have.length || seats !== '1');
   const clear = () => {
     setFrom(homeFrom);
     setTo('');
@@ -111,6 +131,7 @@ function FlightPointsScreenBody() {
     setStops([]);
     setPrograms([]);
     setSeats('1');
+    setHave([]);
   };
   // "Create alert" starts from the search on screen.
   const alertStart: NewAlert = {
@@ -149,8 +170,7 @@ function FlightPointsScreenBody() {
         onClear={filtered ? clear : undefined}
         sorts={SORTS}
         sort={sort}
-        onSort={setSort}
-        action={<CreateAlertButton start={alertStart} />}>
+        onSort={setSort}>
         <MultiSelect
           label="Program"
           values={programs}
@@ -164,24 +184,46 @@ function FlightPointsScreenBody() {
         <MultiSelect label="Points" values={band} options={POINT_BANDS.map((b, i) => ({ value: i, label: b.label }))} onChange={setBand} />
         <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
         <MultiSelect label="Stops" values={stops} options={STOP_OPTIONS} onChange={setStops} />
+        {hasBalances ? <MultiSelect label="My points" values={have} options={HAVE_OPTIONS} onChange={setHave} /> : null}
         <SingleSelect label="Seats" value={seats} options={SEAT_OPTIONS} onChange={setSeats} />
       </FilterBar>
-      {alerts?.length ? (
-        <Link href="/alerts" asChild>
-          <Pressable hitSlop={6} style={{ alignSelf: 'flex-start' }}>
-            <ThemedText type="small" style={{ color: Accent }}>
-              {`🔔 Your alerts (${alerts.length}) →`}
-            </ThemedText>
-          </Pressable>
-        </Link>
-      ) : null}
-
+      <View style={styles.viewRow}>
+        <Segmented
+          accessibilityLabel="View"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'cards', label: 'Cards' },
+            { value: 'list', label: 'List' },
+          ]}
+        />
+        <View style={styles.alertBits}>
+          {alerts?.length ? (
+            <Link href="/alerts" asChild>
+              <Pressable hitSlop={6}>
+                <ThemedText type="small" style={{ color: Accent }}>
+                  {`Your alerts (${alerts.length})`}
+                </ThemedText>
+              </Pressable>
+            </Link>
+          ) : null}
+          <CreateAlertButton start={alertStart} />
+        </View>
+      </View>
       {results.length === 0 ? <ThemedText themeColor="textSecondary">No points deals match. Try another place or fewer filters.</ThemedText> : null}
-      <CardGrid>
-        {results.map((d) => (
-          <PointsDealCard key={d.id} deal={d} wallet={wallet} sample />
-        ))}
-      </CardGrid>
+      {view === 'cards' ? (
+        <CardGrid>
+          {results.map((d) => (
+            <PointsDealCard key={d.id} deal={d} wallet={wallet} sample />
+          ))}
+        </CardGrid>
+      ) : (
+        <View style={{ gap: Spacing.two }}>
+          {results.map((d) => (
+            <PointsDealRow key={d.id} deal={d} wallet={wallet} sample />
+          ))}
+        </View>
+      )}
 
       <CitySection title="Find award seats" note="These search many programs at once for real seats on your dates.">
         <Grid minWidth={240} max={3} rowGap={Spacing.three}>
@@ -234,6 +276,8 @@ function FlightPointsScreenBody() {
 }
 
 const styles = StyleSheet.create({
+  alertBits: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  viewRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, zIndex: 20 },
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
 });
