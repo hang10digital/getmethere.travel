@@ -209,6 +209,16 @@ export function usePlaceInfo(
       if (stored) {
         // Saved earlier: no Wikipedia or OpenStreetMap calls on this visit.
         set({ wiki: stored.wiki ?? null, osm: stored.osm ?? null, at: stored.wiki?.at ?? stored.osm?.at ?? null });
+        // Catalog imports (Wikidata) store the exact article but not its words: the first visitor reads the
+        // summary once and saves it for everyone after.
+        if (stored.wiki?.title && !stored.wiki.summary) {
+          const exact = await wikiByTitle(`en:${stored.wiki.title}`);
+          if (exact?.summary) {
+            const wiki = { ...exact, photo: stored.wiki.photo ?? exact.photo, at: stored.wiki.at ?? exact.at };
+            set({ wiki });
+            onFound?.({ ...stored, wiki });
+          }
+        }
         set({ loading: false });
         return;
       }

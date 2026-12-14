@@ -2145,6 +2145,42 @@ export async function loadCityTrips(city: string): Promise<string[]> {
   return ids;
 }
 
+export type FamousPlace = {
+  cityKey: string;
+  slug: string;
+  name: string;
+  subtype: string;
+  location: string;
+  photoUrl?: string;
+  description?: string;
+  fame: number;
+};
+
+/**
+ * Well-known places in a town from the free catalog (Wikidata imports), best known first. City pages add
+ * the ones travellers haven't put in a trip yet. Quietly empty until catalog-import.sql has been run.
+ */
+export async function loadFamousPlaces(city: string, limit = 60): Promise<FamousPlace[]> {
+  if (!supabase || !city) return [];
+  try {
+    const { data, error } = await db().rpc('city_catalog_places', { p_city: city, p_limit: limit });
+    if (error) return [];
+    type Row = { city_key: string; slug: string; name: string; subtype: string | null; location: string | null; photo_url: string | null; description: string | null; fame: number | null };
+    return ((data ?? []) as Row[]).map((r) => ({
+      cityKey: r.city_key,
+      slug: r.slug,
+      name: r.name,
+      subtype: r.subtype ?? 'other',
+      location: r.location ?? r.city_key,
+      photoUrl: r.photo_url ?? undefined,
+      description: r.description ?? undefined,
+      fame: r.fame ?? 0,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 // Which cities have a page, asked for in batches so many trip cards cost one request.
 const knownCities = new Map<string, boolean>();
 type AskQueue = { keys: Set<string>; waiters: (() => void)[] };

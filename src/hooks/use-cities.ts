@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 
-import { citiesWithPages, findCities, loadCityTrips, searchPublicTrips, type CityHit, type CitySearch, type TripSearch } from '@/lib/api';
-import { buildCities } from '@/lib/discover';
+import { citiesWithPages, findCities, loadFamousPlaces, loadCityTrips, searchPublicTrips, type FamousPlace, type CityHit, type CitySearch, type TripSearch } from '@/lib/api';
+import { buildCities, citySlug, withCatalog } from '@/lib/discover';
 import { compile, type TripFacts } from '@/lib/explore';
 import type { Trip } from '@/lib/types';
 import { selectPublicTrips, useStore, type State } from '@/lib/store';
@@ -25,9 +25,11 @@ function safeDecode(s: string) {
 export function useCityTrips(city: string | undefined) {
   const param = safeDecode(city ?? '').toLowerCase();
   const [ids, setIds] = useState<{ param: string; ids: Set<string> } | null>(null);
+  const [catalog, setCatalog] = useState<{ param: string; places: FamousPlace[] } | null>(null);
   const { loading, error } = useLoad(async () => {
     if (!param) return;
-    const found = await loadCityTrips(param);
+    const [found, places] = await Promise.all([loadCityTrips(param), loadFamousPlaces(param)]);
+    setCatalog({ param, places });
     setIds({ param, ids: new Set(found) });
   }, param);
   const all = useStore(selectPublicTrips);
@@ -36,8 +38,16 @@ export function useCityTrips(city: string | undefined) {
   const trips = useMemo(() => (mine ? all.filter((t) => mine.has(t.id)) : []), [all, mine]);
   const cities = useMemo(() => {
     const tripIds = new Set(trips.map((t) => t.id));
-    return buildCities(trips, items.filter((i) => tripIds.has(i.tripId)));
-  }, [trips, items]);
+    const built = buildCities(trips, items.filter((i) => tripIds.has(i.tripId)));
+    // Well-known places from the free catalog that travellers haven't added yet (Wikidata imports).
+    const extra = catalog?.param === param ? catalog.places : [];
+    if (!extra.length) return built;
+    const key = extra[0].cityKey;
+    const i = built.findIndex((c) => c.key === key || citySlug(c.key) === param);
+    const merged = withCatalog(i >= 0 ? built[i] : undefined, i >= 0 ? built[i].key : key, extra);
+    if (!merged) return built;
+    return i >= 0 ? built.map((c, n) => (n === i ? merged : c)) : [...built, merged];
+  }, [trips, items, catalog, param]);
   return { trips, cities, loading: loading || !mine, error };
 }
 
