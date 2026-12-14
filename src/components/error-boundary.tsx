@@ -73,27 +73,36 @@ export function ErrorScreen({ error, onRetry }: { error: unknown; onRetry?: () =
 }
 
 type Props = { children: ReactNode; resetKey?: string };
-type State = { error: unknown };
+/** `at` is the page (resetKey) the crash happened on, so the error only clears once they leave it. */
+type State = { error: unknown; at?: string };
 
 /**
  * Catches a crash in one page so the rest of the site (header, navigation) keeps working, instead
  * of React unmounting everything and leaving a white page. When resetKey changes (the person
  * navigates elsewhere) the error clears and the page renders again.
+ *
+ * A crash often happens on the very render that arrives at a new page, so the key has already
+ * changed by then. The page the crash belongs to is remembered and the error clears only when the
+ * key moves away from it. (Comparing with the previous key cleared such errors at once, which
+ * remounted every page and silently dropped the person on the front page.)
  */
 export class PageErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
 
-  static getDerivedStateFromError(error: unknown): State {
-    return { error };
+  static getDerivedStateFromError(error: unknown): Partial<State> {
+    return { error, at: undefined };
+  }
+
+  static getDerivedStateFromProps(props: Props, state: State): Partial<State> | null {
+    if (!state.error) return null;
+    if (state.at === undefined) return { at: props.resetKey ?? '' };
+    if (state.at !== (props.resetKey ?? '')) return { error: null, at: undefined };
+    return null;
   }
 
   componentDidCatch(error: unknown) {
     console.error('[page error]', error);
     if (isChunkLoadError(error)) reloadForNewVersion();
-  }
-
-  componentDidUpdate(prev: Props) {
-    if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null });
   }
 
   retry = () => this.setState({ error: null });

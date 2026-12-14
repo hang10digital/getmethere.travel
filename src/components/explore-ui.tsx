@@ -41,7 +41,7 @@ export function ExploreTabs({ active, intro, sub }: { active: ExploreTab; intro:
   );
 }
 
-export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+export function SearchBox({ value, onChange, placeholder, compact }: { value: string; onChange: (v: string) => void; placeholder: string; /** A slimmer box for page headers. */ compact?: boolean }) {
   const theme = useTheme();
   return (
     <TextInput
@@ -49,7 +49,7 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
       onChangeText={onChange}
       placeholder={placeholder}
       placeholderTextColor={theme.textSecondary}
-      style={[styles.search, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
+      style={[styles.search, compact && styles.searchCompact, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
     />
   );
 }
@@ -76,7 +76,7 @@ export function Pill({ label, selected, onPress }: { label: string; selected: bo
 }
 
 /** A floating menu under a button; a tap anywhere else closes it. */
-function Menu({ open, onClose, children, align = 'left' }: { open: boolean; onClose: () => void; children: React.ReactNode; align?: 'left' | 'right' }) {
+export function Menu({ open, onClose, children, align = 'left' }: { open: boolean; onClose: () => void; children: React.ReactNode; align?: 'left' | 'right' }) {
   const theme = useTheme();
   if (!open) return null;
   return (
@@ -90,7 +90,7 @@ function Menu({ open, onClose, children, align = 'left' }: { open: boolean; onCl
 }
 
 /** The dropdown button: "Month ▾", or "Month: March" / "Month · 3" once something is picked. */
-function DropButton({ text, active, open, onPress, label }: { text: string; active: boolean; open: boolean; onPress: () => void; label: string }) {
+export function DropButton({ text, active, open, onPress, label }: { text: string; active: boolean; open: boolean; onPress: () => void; label: string }) {
   const theme = useTheme();
   return (
     <Pressable
@@ -313,6 +313,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one, alignItems: 'baseline' },
   smallTab: { fontSize: 17, lineHeight: 24 },
   off: { opacity: 0.55 },
+  searchCompact: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, fontSize: 15 },
   search: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 4, fontSize: 16 },
   row: { flexDirection: 'row', gap: Spacing.two },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },

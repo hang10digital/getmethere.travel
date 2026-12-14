@@ -89,7 +89,7 @@ export function TripCard({
 }
 
 /** "Sep 22–28, 2027", or "Sep 30 – Oct 4, 2027" across months. */
-function shortRange(start: string, end: string): string {
+export function shortRange(start: string, end: string): string {
   const s = new Date(`${start}T00:00:00Z`);
   const e = new Date(`${end}T00:00:00Z`);
   const month = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
@@ -99,7 +99,7 @@ function shortRange(start: string, end: string): string {
 }
 
 /** Whole days a trip spans, counting both ends. */
-function tripDays(start: string, end: string): number {
+export function tripDays(start: string, end: string): number {
   return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) + 1;
 }
 

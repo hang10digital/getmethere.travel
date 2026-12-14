@@ -5,7 +5,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { addItem, createTrip, PlanLimitError } from '@/lib/api';
-import { adminCover, curatedCover } from '@/lib/city-photos';
+import { useTheme } from '@/hooks/use-theme';
+import { adminCover, curatedCover, useCityCover } from '@/lib/city-photos';
+import { cityKeyOf, type City } from '@/lib/discover';
+import { useStockPhoto } from '@/lib/stock-photos';
 import { usePlacePhoto } from '@/lib/place-photos';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import { selectCurrentUser, useStore, type NewItem } from '@/lib/store';
@@ -20,8 +23,11 @@ import { pickTripFor } from './trip-save';
 import { ThemedText } from './themed-text';
 
 /**
- * A deal, kept quiet: the photo with only a heart on it, then the name, where, one price line and one
- * line of facts, all below the photo so they're readable on any picture. Actions are small grey links.
+ * A deal: the photo with only a heart on it, then the name and price, where, and the facts (lines of
+ * text, or icon rows), all below the photo so they're readable on any picture. The actions are real
+ * buttons: the booking link filled in our colour, the rest outlined, so the next step is easy to spot.
+ * The photo is the city's cover (an admin's pick, our landmark pick, then its Wikipedia photo), else a
+ * looked-up photo, else a stock photo of the city, so cards don't fall back to emoji tiles.
  */
 export function DealCard({
   id,
@@ -36,6 +42,8 @@ export function DealCard({
   off = 0,
   badge,
   facts,
+  rows,
+  photoHeight = 190,
   logo,
   extra,
   book,
@@ -66,6 +74,10 @@ export function DealCard({
   badge?: string;
   /** One line each; nothing is cut short, so keep them brief. */
   facts?: string | (string | undefined)[];
+  /** Icon rows in place of facts (flight deals). */
+  rows?: React.ReactNode;
+  /** Photo height; 190 unless given. */
+  photoHeight?: number;
   /** A small logo at the start of the first facts line, e.g. the airline's. */
   logo?: string;
   extra?: React.ReactNode;
@@ -92,7 +104,15 @@ export function DealCard({
   // A city's own cover (an admin's pick or our hand-picked landmark) beats a looked-up photo, so San Francisco shows the Golden Gate.
   const cityKey = place ? '' : photoOf.trim().toLowerCase();
   const cover = cityKey ? (adminCover(cityKey) ?? curatedCover(cityKey)) : null;
-  const photo = place ? own : (cover?.url ?? first ?? (photoFallback ? second : null));
+  // Then the city's own cover as City pages show it (its Wikipedia photo), for cities we have no pick for.
+  const cityName = photoOf.split(',')[0].trim();
+  const key = !place && !cover ? cityKeyOf(photoFallback ?? photoOf) : '';
+  const city = key ? ({ key, name: cityName, trips: [], places: [], ideas: [], experiences: [], dayTrips: [], stays: [], nights: [] } as unknown as City) : null;
+  const cityCover = useCityCover(city);
+  const found = (place ? own : (cover?.url ?? cityCover?.url ?? first ?? (photoFallback ? second : null))) ?? null;
+  // Last, a stock photo of the city (only looked up when nothing else turned up).
+  const stock = useStockPhoto(!place && !found && cityName ? `${cityName} city` : null);
+  const photoUrl = typeof found === 'string' ? found : (found?.url ?? stock?.url);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,7 +136,7 @@ export function DealCard({
     <View style={styles.card}>
       <Linked href={href}>
         <View>
-          <Photo id={id} url={photo?.url} icon={icon} height={190} standIn={place ? standInFor(place.category, place.subtype, place.title) : undefined} />
+          <Photo id={id} url={photoUrl} icon={icon} height={photoHeight} standIn={place ? standInFor(place.category, place.subtype, place.title) : undefined} />
           {off >= 10 ? <OffBadge off={off} /> : null}
         </View>
       </Linked>
@@ -142,6 +162,7 @@ export function DealCard({
             </ThemedText>
           ) : null}
         </View>
+        {rows}
         {(Array.isArray(facts) ? facts : [facts]).filter(Boolean).map((line, i) => (
           <View key={i} style={styles.facts}>
             {logo && i === 0 ? <Image source={{ uri: logo }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors /> : null}
@@ -154,24 +175,10 @@ export function DealCard({
       </View>
       <View style={styles.actions}>
         {heart ? <HeartButton thing={heart} look="stat" /> : null}
-        {book ? (
-          <Pressable onPress={book.onPress} hitSlop={8} accessibilityRole="link">
-            <ThemedText type="small" themeColor="textSecondary">
-              {book.label} ↗
-            </ThemedText>
-          </Pressable>
-        ) : null}
-        <Pressable onPress={plan} disabled={busy} hitSlop={8} accessibilityRole="button">
-          <ThemedText type="small" themeColor="textSecondary" style={{ opacity: busy ? 0.5 : 1 }}>
-            {busy ? 'Making your trip…' : 'Plan this trip'}
-          </ThemedText>
-        </Pressable>
+        {book ? <ActionButton label={`${book.label} ↗`} onPress={book.onPress} primary role="link" /> : null}
+        <ActionButton label={busy ? 'Making your trip…' : 'Plan this trip'} onPress={plan} disabled={busy} primary={!book} />
         {save ? (
-          <Pressable onPress={() => (user ? pickTripFor(save) : router.push('/sign-in'))} hitSlop={8} accessibilityRole="button">
-            <ThemedText type="small" themeColor="textSecondary">
-              Save to a trip
-            </ThemedText>
-          </Pressable>
+          <ActionButton label="Save to a trip" onPress={() => (user ? pickTripFor(save) : router.push('/sign-in'))} />
         ) : (
           <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 120 }}>
             <SaveToTrip items={items} newTripTitle={tripTitle} label="Add to a trip" quiet />
@@ -191,6 +198,26 @@ export function DealCard({
         </ThemedText>
       ) : null}
     </View>
+  );
+}
+
+/** A small pill button: filled in our colour for the main action, outlined for the rest. */
+function ActionButton({ label, onPress, primary, disabled, role = 'button' }: { label: string; onPress: () => void; primary?: boolean; disabled?: boolean; role?: 'button' | 'link' }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole={role}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.action,
+        primary ? { backgroundColor: Accent, borderColor: Accent } : { borderColor: hovered ? theme.textSecondary : theme.backgroundSelected, backgroundColor: theme.background },
+        { opacity: disabled ? 0.5 : pressed ? 0.85 : 1 },
+      ]}>
+      <ThemedText style={[styles.actionText, { color: primary ? '#ffffff' : theme.text }]} numberOfLines={1}>
+        {label}
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -233,5 +260,7 @@ const styles = StyleSheet.create({
   card: { gap: Spacing.two },
   facts: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   logo: { width: 16, height: 16, borderRadius: 3 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: Spacing.four },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, marginTop: 2 },
+  action: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  actionText: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
 });

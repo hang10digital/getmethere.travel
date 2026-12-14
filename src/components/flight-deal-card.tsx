@@ -1,6 +1,9 @@
+import { Image } from 'expo-image';
 import { Link } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 
 import { Accent } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { flightSearchUrl, openPartner } from '@/lib/affiliate';
 import { awardIdeaFor } from '@/lib/award-ideas';
 import { airlineLogoUrl } from '@/lib/airlines';
@@ -10,16 +13,20 @@ import { regionNameOf, resolvePlace } from '@/lib/geo';
 import { fareKey, type TripSaveable } from '@/lib/trip-resources';
 
 import { DealCard } from './deal-card';
+import { HoverHint } from './hover-hint';
+import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
 
 /**
- * A fare as a card: where to, price, airline and stops, dates, and See flights (Explore → Flights, airport
- * pages). With `points`, a fare that also makes a good award trip gets one quiet line that leads to Points.
+ * A fare as a card: where to, price, then two icon rows (airline · stops, dates · trip length), and
+ * See flights as the main button (Explore → Flights, airport pages). With `points`, a fare that also makes a good award trip gets one quiet line that leads to Points.
  */
 export function FlightDealCard({ deal: d, dream, points }: { deal: FlightDeal; dream: boolean; points?: boolean }) {
   const idea = points ? awardIdeaFor(resolvePlace(d.from)?.keys, resolvePlace(d.to)?.keys) : undefined;
   const stops = d.stops === 0 ? 'Nonstop' : d.stops === 1 ? '1 stop' : `${d.stops} stops`;
   const when = d.return ? `${formatDay(d.depart)} to ${formatDay(d.return)}` : formatDay(d.depart);
+  const nights = tripNights(d);
+  const theme = useTheme();
   return (
     <DealCard
       id={d.id}
@@ -31,8 +38,26 @@ export function FlightDealCard({ deal: d, dream, points }: { deal: FlightDeal; d
       priceNote={`${d.return ? 'round trip' : 'one way'}${d.cabin === 'Economy' ? '' : `, ${d.cabin.toLowerCase()}`}`}
       off={percentOff(d.price, d.usual)}
       badge={dream ? '★ Dream list' : undefined}
-      facts={[`${d.airline} · ${stops}`, `${d.live ? '' : 'e.g. '}${when}`]}
-      logo={d.airlineCode ? airlineLogoUrl(d.airlineCode) : undefined}
+      photoHeight={170}
+      rows={
+        <View style={{ gap: 4, marginTop: 2 }}>
+          <IconRow
+            left={
+              <View style={styles.chip}>
+                {d.airlineCode ? <Image source={{ uri: airlineLogoUrl(d.airlineCode) }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors /> : <LineIcon name="plane" color={theme.textSecondary} size={14} />}
+                <ThemedText type="small" themeColor="textSecondary" style={styles.text} numberOfLines={1}>
+                  {d.airline}
+                </ThemedText>
+              </View>
+            }
+            right={<Chip icon="plane" label={d.stops ? `${stops} each way` : 'Nonstop'} text={stops} color={d.stops === 0 ? Accent : undefined} />}
+          />
+          <IconRow
+            left={<Chip icon="calendar" label={`${d.live ? '' : 'For example '}${when}`} text={`${d.live ? '' : 'e.g. '}${shortDates(d.depart, d.return)}`} />}
+            right={<Chip icon="clock" label={nights === null ? 'One way' : `${nights} ${nights === 1 ? 'night' : 'nights'} away`} text={nights === null ? 'One way' : `${nights} ${nights === 1 ? 'night' : 'nights'}`} />}
+          />
+        </View>
+      }
       extra={
         idea ? (
           <Link href="/flights/points">
@@ -54,6 +79,43 @@ export function FlightDealCard({ deal: d, dream, points }: { deal: FlightDeal; d
   );
 }
 
+/** Nights between leaving and coming back, or null for a one-way fare. */
+export function tripNights(d: FlightDeal): number | null {
+  if (!d.return) return null;
+  return Math.max(0, Math.round((Date.parse(`${d.return}T00:00:00Z`) - Date.parse(`${d.depart}T00:00:00Z`)) / 864e5));
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Mar 19–21", "Mar 31 – Apr 5", or one date for a one-way fare. */
+function shortDates(start: string, end: string): string {
+  const [, sm, sd] = start.split('-').map(Number);
+  if (!end) return `${MONTHS[sm - 1]} ${sd}`;
+  const [, em, ed] = end.split('-').map(Number);
+  return sm === em ? `${MONTHS[sm - 1]} ${sd}–${ed}` : `${MONTHS[sm - 1]} ${sd} – ${MONTHS[em - 1]} ${ed}`;
+}
+
+/** Left and right groups on one line, like the icon rows on trip cards. */
+function IconRow({ left, right }: { left: React.ReactNode; right: React.ReactNode }) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.left}>{left}</View>
+      <View style={{ flexShrink: 0 }}>{right}</View>
+    </View>
+  );
+}
+
+function Chip({ icon, label, text, color }: { icon: LineIconName; label: string; text: string; color?: string }) {
+  const theme = useTheme();
+  return (
+    <HoverHint label={label} style={styles.chip}>
+      <LineIcon name={icon} color={color ?? theme.textSecondary} size={14} />
+      <ThemedText type="small" style={[styles.text, { color: color ?? theme.textSecondary }]} numberOfLines={1}>
+        {text}
+      </ThemedText>
+    </HoverHint>
+  );
+}
+
 /** A fare to save to a trip: a snapshot of it now, since live prices change. */
 export function flightSave(d: FlightDeal): TripSaveable {
   return {
@@ -71,3 +133,11 @@ function wherePhoto(d: FlightDeal): string {
   const regionName = region ? regionNameOf(region.slice(2)) : undefined;
   return `${cityOf(d)}, ${regionName ?? d.country}`;
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minWidth: 0 },
+  left: { flexShrink: 1, minWidth: 0 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  text: { fontSize: 13, fontWeight: '500', flexShrink: 1 },
+  logo: { width: 16, height: 16, borderRadius: 3 },
+});

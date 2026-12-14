@@ -4,6 +4,7 @@ import { membersOf } from './group';
 import { itemTime } from './item-types';
 import type { Category, ItineraryItem, Trip } from './types';
 import { getPrefs } from './prefs';
+import { watchChannel } from './live-channels';
 import { supabase } from './supabase';
 
 /**
@@ -140,18 +141,18 @@ async function load(tripId: string) {
 export function useTripBudget(tripId: string, enabled: boolean): Entry {
   useEffect(() => {
     if (!enabled || !supabase) return;
-    const client = supabase;
     void load(tripId);
     const reload = () => void load(tripId);
-    const channel = client
-      .channel(`budget:${tripId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'item_costs', filter: `trip_id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'item_costs' }, reload)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_budgets', filter: `trip_id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_payments', filter: `trip_id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_payments' }, reload)
-      .subscribe();
-    return () => void client.removeChannel(channel);
+    return watchChannel(`budget:${tripId}`, (client) =>
+      client
+        .channel(`budget:${tripId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'item_costs', filter: `trip_id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'item_costs' }, reload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_budgets', filter: `trip_id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_payments', filter: `trip_id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_payments' }, reload)
+        .subscribe(),
+    );
   }, [tripId, enabled]);
   const entry = useSyncExternalStore(
     subscribe,
@@ -163,6 +164,9 @@ export function useTripBudget(tripId: string, enabled: boolean): Entry {
 
 const NEEDS_SQL = 'Prices need a database update first: run budget.sql in the Supabase SQL Editor.';
 
+/** The group tools (who paid, payments, other people's guests) need a paid planner on the trip (paid-group-budget.sql). */
+export const PAID_GROUP_PREFIX = 'PAID_GROUP: ';
+const paidGroup = (message: string) => (message.startsWith(PAID_GROUP_PREFIX) ? message.slice(PAID_GROUP_PREFIX.length) : null);
 const NEEDS_GUEST_SQL = 'Guests need a database update first: run guest-hosts.sql in the Supabase SQL Editor.';
 const NEEDS_SETTLE_SQL = 'Settling up needs a database update first: run settle-up.sql in the Supabase SQL Editor.';
 
@@ -182,6 +186,8 @@ export async function setItemCost(tripId: string, itemId: string, cost: Omit<Ite
     if (cost.paidBy !== undefined) row.paid_by = cost.paidBy;
     const { error } = await supabase.from('item_costs').upsert(row);
     if (error) {
+      const paid = paidGroup(error.message);
+      if (paid) throw new Error(paid);
       if (/paid_by/.test(error.message)) throw new Error(NEEDS_SETTLE_SQL);
       throw new Error(error.code === '42P01' || /item_costs/.test(error.message) ? NEEDS_SQL : error.message);
     }
@@ -205,7 +211,7 @@ export async function addPayment(p: Omit<TripPayment, 'id' | 'createdAt'>): Prom
     .insert({ trip_id: p.tripId, from_user: p.from, to_user: p.to, amount: Math.round(p.amount * 100) / 100, currency: p.currency })
     .select('id, created_at')
     .single();
-  if (error) throw new Error(error.code === '42P01' || /trip_payments/.test(error.message) ? NEEDS_SETTLE_SQL : error.message);
+  if (error) throw new Error(paidGroup(error.message) ?? (error.code === '42P01' || /trip_payments/.test(error.message) ? NEEDS_SETTLE_SQL : error.message));
   const saved = { ...local, id: (data as { id: string }).id, createdAt: (data as { created_at: string }).created_at };
   setTrip(p.tripId, { payments: [...(byTrip.get(p.tripId) ?? EMPTY).payments, saved] });
   return saved;
@@ -226,6 +232,8 @@ export async function saveTripBudget(budget: TripBudget) {
   if (budget.guestHosts) row.guest_hosts = budget.guestHosts;
   const { error } = await supabase.from('trip_budgets').upsert(row);
   if (error) {
+    const paid = paidGroup(error.message);
+    if (paid) throw new Error(paid);
     if (/guest_hosts/.test(error.message)) throw new Error(NEEDS_GUEST_SQL);
     throw new Error(error.code === '42P01' || /trip_budgets/.test(error.message) ? NEEDS_SQL : error.message);
   }

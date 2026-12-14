@@ -7,7 +7,8 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteComment, loadComments, markCommentsRead, postComment } from '@/lib/api';
 import { subtypeOf } from '@/lib/item-types';
-import { encodeMentions, mentionQuery, mentions, splitMentions } from '@/lib/mentions';
+import { formatDay } from '@/lib/dates';
+import { encodeMentions, mentionQuery, mentions, splitMentions, type Picked } from '@/lib/mentions';
 import { formatTime } from '@/lib/prefs';
 import { selectComments, selectCurrentUser, useStore, type State } from '@/lib/store';
 import type { ItineraryItem, Trip, TripComment, User } from '@/lib/types';
@@ -61,8 +62,8 @@ export function TripChat({
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(true);
-  // People @mentioned in the draft, swapped for their ids when it's sent.
-  const [picked, setPicked] = useState<{ id: string; name: string }[]>([]);
+  // People and plans @mentioned in the draft, swapped for their ids when it's sent.
+  const [picked, setPicked] = useState<Picked[]>([]);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   // After picking a name, keep typing right after it (applied once the new draft is on screen).
   const caretTo = useRef<number | null>(null);
@@ -83,18 +84,15 @@ export function TripChat({
   const about = aboutId ? items.find((i) => i.id === aboutId) : undefined;
   const person = (id: string): Pick<User, 'id' | 'name' | 'avatarUrl'> => users.find((u) => u.id === id) ?? { id, name: 'Someone' };
 
-  // Typing "@" (or "@an") suggests people on the trip.
+  // Typing "@" (or "@an", "@sunset") suggests people on the trip first, then its plans and ideas.
   const query = mentionQuery(draft);
-  const suggestions =
-    query === null
-      ? []
-      : people
-          .filter((p) => p.id !== me?.id && p.name.toLowerCase().split(' ').some((w) => w.startsWith(query.toLowerCase())))
-          .slice(0, 6);
-  const pick = (p: User) => {
-    const next = draft.replace(/@[^\s@]*$/, `@${p.name} `);
+  const suggestions: Suggestion[] = query === null ? [] : mentionSuggestions(query, people, items, me?.id);
+  const pick = (s: Suggestion) => {
+    const name = s.kind === 'person' ? s.user.name : s.item.title.trim();
+    const next = draft.replace(/@[^\s@]*$/, `@${name} `);
     setDraft(next);
-    setPicked((list) => [...list.filter((x) => x.id !== p.id), { id: p.id, name: p.name }]);
+    const id = s.kind === 'person' ? s.user.id : s.item.id;
+    setPicked((list) => [...list.filter((x) => x.id !== id), { kind: s.kind, id, name }]);
     caretTo.current = next.length;
   };
 
@@ -157,6 +155,7 @@ export function TripChat({
                 mentionsMe={c.userId !== me?.id && mentions(c.body, me?.id)}
                 meId={me?.id}
                 nameOf={(uid) => person(uid).name}
+                planOf={(itemId) => items.find((x) => x.id === itemId)}
                 canDelete={c.userId === me?.id || trip.ownerId === me?.id}
                 onDelete={() => deleteComment(trip.id, c.id).catch((e: Error) => setError(e.message))}
                 onOpenItem={onOpenItem}
@@ -182,16 +181,42 @@ export function TripChat({
           ) : null}
           {suggestions.length ? (
             <View style={styles.suggestions} accessibilityRole="menu">
-              {suggestions.map((p, i) => (
-                <Pressable
-                  key={p.id}
-                  onPress={() => pick(p)}
-                  style={[styles.suggestion, i === 0 && { backgroundColor: theme.backgroundElement }]}
-                  accessibilityRole="menuitem">
-                  <Avatar user={p} size={24} />
-                  <ThemedText type="small">{p.name}</ThemedText>
-                </Pressable>
-              ))}
+              {suggestions.map((s, i) => {
+                const heading =
+                  s.kind !== suggestions[i - 1]?.kind && suggestions.some((x) => x.kind !== s.kind) ? (s.kind === 'person' ? 'People' : 'Plans') : null;
+                return (
+                  <View key={`${s.kind}-${s.kind === 'person' ? s.user.id : s.item.id}`}>
+                    {heading ? (
+                      <ThemedText type="small" themeColor="textSecondary" style={[styles.suggestHeading, i > 0 && { marginTop: Spacing.one }]}>
+                        {heading}
+                      </ThemedText>
+                    ) : null}
+                    <Pressable
+                      onPress={() => pick(s)}
+                      style={[styles.suggestion, i === 0 && { backgroundColor: theme.backgroundElement }]}
+                      accessibilityRole="menuitem">
+                      {s.kind === 'person' ? (
+                        <>
+                          <Avatar user={s.user} size={24} />
+                          <ThemedText type="small">{s.user.name}</ThemedText>
+                        </>
+                      ) : (
+                        <>
+                          <View style={[styles.planIcon, { backgroundColor: theme.backgroundElement }]}>
+                            <ThemedText style={{ fontSize: 13 }}>{subtypeOf(s.item.category, s.item.subtype).icon}</ThemedText>
+                          </View>
+                          <ThemedText type="small" numberOfLines={1} style={{ flexShrink: 1 }}>
+                            {s.item.title}
+                          </ThemedText>
+                          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12, marginLeft: 'auto', paddingLeft: Spacing.two, flexShrink: 0 }}>
+                            {whenOf(s.item)}
+                          </ThemedText>
+                        </>
+                      )}
+                    </Pressable>
+                  </View>
+                );
+              })}
             </View>
           ) : null}
           <View style={styles.composeRow}>
@@ -202,7 +227,7 @@ export function TripChat({
               onChangeText={setDraft}
               onSubmitEditing={send}
               blurOnSubmit={false}
-              placeholder={about ? `Say something about ${about.title}` : 'Message everyone on the trip, @ to mention someone'}
+              placeholder={about ? `Say something about ${about.title}` : 'Message everyone, @ to mention someone or a plan'}
               placeholderTextColor={theme.textSecondary}
               style={[styles.input, { color: theme.text }]}
               accessibilityLabel="Message"
@@ -230,6 +255,7 @@ function Message({
   mentionsMe,
   meId,
   nameOf,
+  planOf,
   canDelete,
   onDelete,
   onOpenItem,
@@ -243,6 +269,8 @@ function Message({
   mentionsMe: boolean;
   meId?: string;
   nameOf: (userId: string) => string;
+  /** The plan a `<#id>` mention points at, or undefined once it's been deleted. */
+  planOf: (itemId: string) => ItineraryItem | undefined;
   canDelete: boolean;
   onDelete: () => void;
   onOpenItem: (item: ItineraryItem) => void;
@@ -281,6 +309,8 @@ function Message({
           {splitMentions(comment.body).map((part, i) =>
             'text' in part ? (
               part.text
+            ) : 'itemId' in part ? (
+              <PlanChip key={i} item={planOf(part.itemId)} onOpen={onOpenItem} />
             ) : (
               <ThemedText
                 key={i}
@@ -303,6 +333,57 @@ function Message({
   );
 }
 
+type Suggestion = { kind: 'person'; user: User } | { kind: 'plan'; item: ItineraryItem };
+
+/** "Fri, Apr 2 · 10:00", or "Idea" for a plan with no day yet. */
+function whenOf(item: ItineraryItem): string {
+  if (!item.day) return 'Idea';
+  return [formatDay(item.day), item.time ? formatTime(item.time) : null].filter(Boolean).join(' · ');
+}
+
+/** Words in a title or name start with what's typed (or, from 3 letters, it appears anywhere in it). */
+function matches(text: string, q: string): boolean {
+  const t = text.toLowerCase();
+  return !q || t.split(/[\s\-/,&()]+/).some((w) => w.startsWith(q)) || (q.length >= 3 && t.includes(q));
+}
+
+/**
+ * Who and what "@query" could mean: people on the trip first (up to 4), then plans and ideas (up to 6),
+ * itinerary in date order before ideas.
+ */
+export function mentionSuggestions(query: string, people: User[], items: ItineraryItem[], meId?: string): Suggestion[] {
+  const q = query.toLowerCase();
+  const who = people.filter((p) => p.id !== meId && matches(p.name, q)).slice(0, q ? 4 : 3);
+  const plans = items
+    .filter((i) => i.title.trim() && matches(i.title, q))
+    .sort((a, b) => (a.day ?? '9999').localeCompare(b.day ?? '9999') || (a.time ?? '99').localeCompare(b.time ?? '99'))
+    .slice(0, q ? 6 : 4);
+  return [...who.map((user) => ({ kind: 'person' as const, user })), ...plans.map((item) => ({ kind: 'plan' as const, item }))];
+}
+
+/**
+ * A plan mentioned in a message: a small chip with its current title that opens the plan.
+ * Once the plan has been deleted it stays as a struck-through "removed plan".
+ */
+function PlanChip({ item, onOpen }: { item?: ItineraryItem; onOpen: (item: ItineraryItem) => void }) {
+  const theme = useTheme();
+  if (!item)
+    return (
+      <ThemedText themeColor="textSecondary" style={[styles.planChip, styles.planGone, { backgroundColor: theme.backgroundElement }]}>
+        removed plan
+      </ThemedText>
+    );
+  return (
+    <ThemedText
+      onPress={() => onOpen(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${item.title}`}
+      style={[styles.planChip, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
+      {subtypeOf(item.category, item.subtype).icon} {item.title}
+    </ThemedText>
+  );
+}
+
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: Spacing.one, padding: Spacing.five, borderRadius: 16 },
   dayLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginVertical: Spacing.three },
@@ -315,7 +396,20 @@ const styles = StyleSheet.create({
   mentioned: { backgroundColor: 'rgba(14,159,139,0.07)', borderRadius: 12, marginHorizontal: -Spacing.two, paddingHorizontal: Spacing.two, paddingBottom: Spacing.two },
   mention: { color: Accent, fontWeight: '600' },
   mentionMe: { backgroundColor: 'rgba(14,159,139,0.14)', borderRadius: 4, paddingHorizontal: 2 },
-  suggestions: { gap: 2 },
+  suggestions: { gap: 2, maxHeight: 340, overflow: 'scroll' as 'hidden' },
+  suggestHeading: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5, paddingHorizontal: Spacing.two, paddingVertical: 2 },
+  planIcon: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  planChip: {
+    fontSize: 14,
+    fontWeight: '600',
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    cursor: 'pointer',
+  } as object,
+  planGone: { textDecorationLine: 'line-through', fontWeight: '400', cursor: 'default' } as object,
   suggestion: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.two, paddingVertical: 6, borderRadius: 10 },
   composeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   input: { flex: 1, fontSize: 15, paddingVertical: Spacing.two, outlineStyle: 'none' } as object,

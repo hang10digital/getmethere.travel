@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { QuietLinks } from '@/components/brand-ui';
 import { SampleNote } from '@/components/deal-card';
 import { airlineHref, airlineInfo, hasAirlinePage } from '@/lib/airline-guide';
-import { FlightDealCard } from '@/components/flight-deal-card';
+import { FlightDealCard, tripNights } from '@/components/flight-deal-card';
 import { FilterBar, MultiSelect } from '@/components/explore-ui';
 import { FlightTabs } from '@/components/flight-tabs';
 import { CardGrid } from '@/components/place-card';
@@ -56,6 +56,14 @@ const PRICE_BANDS = [
   { min: 600, max: 1000, label: '$600 to $1,000' },
   { min: 1000, max: Infinity, label: '$1,000+' },
 ];
+/** How long the trip is, from the fare's dates. Only lengths some fare has are offered. */
+const LENGTHS = [
+  { value: 'weekend', label: 'Weekend', hint: 'Up to 3 nights', test: (n: number | null) => n !== null && n <= 3 },
+  { value: 'week', label: 'About a week', hint: '4 to 8 nights', test: (n: number | null) => n !== null && n >= 4 && n <= 8 },
+  { value: 'long', label: 'Longer', hint: '9+ nights', test: (n: number | null) => n !== null && n >= 9 },
+  { value: 'oneway', label: 'One way', hint: '', test: (n: number | null) => n === null },
+];
+const continentOf = (d: FlightDeal) => resolvePlace(d.to)?.continent ?? '';
 
 /**
  * Explore → Flights → Deals (the default tab, since cash fares earn a commission): cheap fares. Real ones come from Travelpayouts, from the airport or city in From,
@@ -74,6 +82,8 @@ export default function FlightsScreen() {
   const [cabin, setCabin] = useState<FlightDeal['cabin'][]>([]);
   const [price, setPrice] = useState<number[]>([]);
   const [airline, setAirline] = useState<string[]>([]);
+  const [length, setLength] = useState<string[]>([]);
+  const [where, setWhere] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>('drop');
 
   const dreams = user?.dreamDestinations ?? [];
@@ -85,6 +95,8 @@ export default function FlightsScreen() {
   const sorts = live ? (all.some((d) => d.usual) ? [SAMPLE_SORTS[0], ...LIVE_SORTS] : LIVE_SORTS) : SAMPLE_SORTS;
   const by: Sort = sorts.some((s) => s.value === sort) ? sort : sorts[0].value;
   const airlines = [...new Set(all.map((d) => d.airline))].sort();
+  const lengths = LENGTHS.filter((l) => all.some((d) => l.test(tripNights(d))));
+  const continents = [...new Set(all.map(continentOf).filter(Boolean))].sort();
   const months = MONTH_ORDER.filter((m) => all.some((d) => monthOf(d.depart) === m));
   const query = useMemo(() => flightQuery(from, to), [from, to]);
 
@@ -112,7 +124,9 @@ export default function FlightsScreen() {
     (!stops.length || stops.includes(stopsOf(d))) &&
     (!cabin.length || cabin.includes(d.cabin)) &&
     (!price.length || price.some((i) => d.price >= PRICE_BANDS[i].min && d.price < PRICE_BANDS[i].max)) &&
-    (!airline.length || airline.includes(d.airline));
+    (!airline.length || airline.includes(d.airline)) &&
+    (!length.length || LENGTHS.some((l) => length.includes(l.value) && l.test(tripNights(d)))) &&
+    (!where.length || where.includes(continentOf(d)));
   // Real fares already leave from the right place, unless From is a state or country.
   const leaves = (d: FlightDeal) => (live && originCode(from) ? true : dealLeavesFrom(d, query));
   let results = sorted(all.filter((d) => leaves(d) && rest(d)));
@@ -134,7 +148,7 @@ export default function FlightsScreen() {
     .filter((c): c is string => !!c && hasAirlinePage(c))
     .slice(0, 2)
     .map((c) => ({ href: airlineHref(c), label: `About ${airlineInfo(c)!.name}` }));
-  const activeCount = [month, stops, cabin, price, airline].filter((v) => v.length).length;
+  const activeCount = [month, stops, cabin, price, airline, length, where].filter((v) => v.length).length;
   // From on the home airport is the starting point, not a filter.
   const filtered = !!((from.trim() && from !== homeFrom) || to.trim() || activeCount);
   const clear = () => {
@@ -145,6 +159,8 @@ export default function FlightsScreen() {
     setCabin([]);
     setPrice([]);
     setAirline([]);
+    setLength([]);
+    setWhere([]);
   };
 
   return (
@@ -173,7 +189,18 @@ export default function FlightsScreen() {
       </View>
       <FilterBar count={results.length} noun={['deal', 'deals']} onClear={filtered ? clear : undefined} sorts={sorts} sort={by} onSort={setSort}>
         <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
+        {lengths.length > 1 ? (
+          <MultiSelect label="Trip length" values={length} options={lengths.map((l) => ({ value: l.value, label: l.label, hint: l.hint }))} onChange={setLength} />
+        ) : null}
         <MultiSelect label="Stops" values={stops} options={STOP_OPTIONS} onChange={setStops} />
+        {continents.length > 1 ? (
+          <MultiSelect
+            label="Where"
+            values={where}
+            options={continents.map((c) => ({ value: c, label: c, hint: `${all.filter((d) => continentOf(d) === c).length}` }))}
+            onChange={setWhere}
+          />
+        ) : null}
         {live ? null : (
           <MultiSelect label="Cabin" values={cabin} options={CABINS.filter((c) => all.some((d) => d.cabin === c)).map((c) => ({ value: c, label: c }))} onChange={setCabin} />
         )}

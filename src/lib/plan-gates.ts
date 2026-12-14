@@ -6,6 +6,9 @@ import { POINTS_PLANS } from './plans';
  * What each plan unlocks beyond Free, in one place (the pricing page's COMPARE table says the same).
  * - Inviting people to a trip: any paid plan. One paid planner on a trip is enough; anyone can accept.
  *   Enforced by trip_members / friend_invites triggers in paid-invites.sql.
+ * - Group budgeting (Per person, who paid, settle up, guests with someone other than the owner): the same
+ *   rule as invites (trip_can_invite). Enforced by triggers in paid-group-budget.sql; prices, the total and
+ *   your own share stay free.
  * - Points tools (wallet, award deals, calculators): Explorer and Planner. The data behind them costs money.
  *   Program guides and how-to articles stay free.
  */

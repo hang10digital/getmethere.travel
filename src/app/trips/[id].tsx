@@ -44,6 +44,7 @@ import {
   updateItem,
   loadComments,
   setRsvp,
+  tripCanInvite,
   updateTrip,
   watchComments,
   watchTrip,
@@ -125,6 +126,22 @@ export default function TripScreen() {
   const filesFor = (itemId: string) => (isPlanner ? attachments.filter((a) => a.itemId === itemId) : undefined);
   // Prices are private to planners too.
   const money = useTripBudget(id, isPlanner);
+  // Group budgeting (per person, settle up, guests) unlocks with a paid planner on the trip, like invites.
+  const [groupTools, setGroupTools] = useState<boolean | null>(null);
+  const plannerPlans = useStore(
+    (s) => (trip ? [trip.ownerId, ...trip.memberIds].map((uid) => s.users.find((u) => u.id === uid)?.plan ?? '').join(',') : ''),
+    trip ? [trip.ownerId, ...trip.memberIds].join(',') : '',
+  );
+  useEffect(() => {
+    if (!isPlanner) return;
+    let live = true;
+    tripCanInvite(id)
+      .then((ok) => live && setGroupTools(ok))
+      .catch(() => live && setGroupTools(true));
+    return () => {
+      live = false;
+    };
+  }, [id, isPlanner, plannerPlans]);
   // Saved for this trip (guides, neighbourhoods, days, cities): only for the people on it.
   const resources = useTripResources(id, onTrip);
   // Plans from forwarded booking emails, waiting for a planner to add them.
@@ -842,6 +859,7 @@ export default function TripScreen() {
           userId={user?.id ?? null}
           missingTables={money.missingTables}
           missingSettleUp={money.missingSettleUp}
+          groupTools={groupTools}
           onOpen={(i) => setSheetId(i.id)}
           onError={setError}
         />
