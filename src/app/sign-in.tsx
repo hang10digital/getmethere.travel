@@ -33,7 +33,7 @@ export default function SignInScreen() {
     setBusy(true);
     try {
       if (creating) {
-        const result = await signUp(name, email, password);
+        const result = await signUp(name, email, password, params.next ? next : undefined);
         if (result === 'confirm-email') {
           setNotice('Account created. Check your email to confirm it, then sign in.');
           setCreating(false);

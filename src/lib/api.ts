@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 /**
  * The app's backend API. Screens call these functions; each one works in both modes:
  * - Supabase mode: reads and writes the database, then updates the client cache in store.ts.
@@ -6,6 +7,7 @@
 import { canInviteOnPlan } from './plans';
 import * as store from './store';
 import { markActive } from './activity';
+import { forgetInvite, pendingInvite } from './pending-invite';
 import { clip, LIMITS } from './limits';
 import { removeAttachmentFiles } from './attachments';
 import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
@@ -251,8 +253,16 @@ export function startSession(): () => void {
     void loadWallet().catch(() => undefined);
     void loadMyHearts(userId).catch(() => undefined);
     // Invites sent to this email (before they had an account) connect them now; then load their friends.
+    // An invite link they opened before signing up counts now too (it's kept on this device until used).
     void db()
       .rpc('claim_email_invites')
+      .then(async () => {
+        const code = pendingInvite();
+        if (!code) return;
+        const { error } = await db().rpc('accept_friend_invite', { code });
+        // Used, expired or their own link: either way it's done. A network blip leaves it for next time.
+        if (!error || !/fetch|network/i.test(error.message)) forgetInvite();
+      })
       .then(() => loadFriends())
       .then(undefined, () => undefined);
   };
@@ -275,15 +285,17 @@ export async function signIn(email: string, password: string) {
  * Creates an account. Returns 'signed-in', or 'confirm-email' if the Supabase project requires
  * people to confirm their email first (Authentication → Sign In / Providers → Email → Confirm email).
  */
-export async function signUp(name: string, email: string, password: string): Promise<'signed-in' | 'confirm-email'> {
+/** next: where the email confirmation link should bring them back to (for example the invite they came from). */
+export async function signUp(name: string, email: string, password: string, next?: string): Promise<'signed-in' | 'confirm-email'> {
   if (!supabase) {
     store.signIn(name, email);
     return 'signed-in';
   }
+  const back = next && Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}${next}` : undefined;
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
     password,
-    options: { data: name.trim() ? { name: name.trim() } : undefined },
+    options: { data: name.trim() ? { name: name.trim() } : undefined, emailRedirectTo: back },
   });
   fail(error);
   return data.session ? 'signed-in' : 'confirm-email';

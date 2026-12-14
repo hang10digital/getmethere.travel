@@ -57,7 +57,12 @@ begin
   if what = 'plans' then
     select t.owner_id into who from trips t where t.id = new.trip_id;
   elsif what = 'invites' then
-    who := case tg_table_name when 'friend_invites' then new.inviter_id else new.invited_by end;
+    -- Each table names its own field (a CASE naming both fails on friend_invites: fix-invite-link.sql).
+    if tg_table_name = 'friend_invites' then
+      who := (to_jsonb(new) ->> 'inviter_id')::uuid;
+    else
+      who := (to_jsonb(new) ->> 'invited_by')::uuid;
+    end if;
   else
     who := new.user_id;
   end if;

@@ -195,6 +195,7 @@ function InviteBox({ me, onError }: { me: User; onError: (message: string | null
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
   const run = (action: () => Promise<unknown>) => {
     onError(null);
     action().catch((e: Error) => onError(e.message));
@@ -213,10 +214,10 @@ function InviteBox({ me, onError }: { me: User; onError: (message: string | null
   const copyLink = () =>
     run(async () => {
       const code = await friendLink();
-      const ok = await copyText(siteUrl(`/invite/${code}`));
-      setCopied(ok);
-      if (!ok) throw new Error('Could not copy the link.');
-      setTimeout(() => setCopied(false), 2000);
+      const url = siteUrl(`/invite/${code}`);
+      setLink(url);
+      // If the browser blocks copying, the link is still shown below to copy by hand.
+      setCopied(await copyText(url));
     });
 
   return (
@@ -251,6 +252,18 @@ function InviteBox({ me, onError }: { me: User; onError: (message: string | null
           {copied ? 'Link copied ✓' : 'Or copy your invite link to send anywhere'}
         </ThemedText>
       </Pressable>
+      {link ? (
+        <View style={{ gap: 2 }}>
+          <ThemedText type="small" selectable style={{ fontWeight: '600' }}>
+            {link}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {copied ? '' : 'Copy it from here. '}
+            Send it by text, WhatsApp or anywhere. Anyone who opens it and signs up, or signs in, becomes your travel
+            friend. It&apos;s your own link, so share it with as many people as you like.
+          </ThemedText>
+        </View>
+      ) : null}
       {sent ? (
         <ThemedText type="small" themeColor="textSecondary">
           {sent}
