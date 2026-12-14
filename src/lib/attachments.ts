@@ -6,17 +6,19 @@ import { getState, selectCurrentUser } from './store';
 import { supabase } from './supabase';
 
 /**
- * Tickets and files on itinerary items: boarding passes, hotel confirmations, museum tickets.
+ * Tickets and files on itinerary items (boarding passes, hotel confirmations, museum tickets), and
+ * trip-wide files that belong to no item (passports, insurance, visas), shown together on the Files tab.
  *
  * They are private to the trip's planners (owner + co-planners), even on public trips. In Supabase mode
- * they live in the private `trip-attachments` bucket under <trip id>/<item id>/..., row-level security
+ * they live in the private `trip-attachments` bucket under <trip id>/<item id or 'trip'>/..., row-level security
  * on `item_attachments` and on the bucket checks can_edit_trip, and files are only ever shown through
  * short-lived signed links. Copies of a trip don't carry them over. Demo mode keeps them in memory only.
  */
 export type Attachment = {
   id: string;
   tripId: string;
-  itemId: string;
+  /** The plan it's attached to, or null for a trip-wide file. */
+  itemId: string | null;
   path: string;
   name: string;
   mimeType: string;
@@ -47,7 +49,7 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-type Row = { id: string; trip_id: string; item_id: string; path: string; name: string; mime_type: string; size_bytes: number | null };
+type Row = { id: string; trip_id: string; item_id: string | null; path: string; name: string; mime_type: string; size_bytes: number | null };
 const toAttachment = (r: Row): Attachment => ({
   id: r.id,
   tripId: r.trip_id,
@@ -131,10 +133,10 @@ export function useAttachmentUrl(a: Attachment | undefined): string | null {
 // ---------- Adding and removing ----------
 
 /**
- * Lets a planner pick one or more PDFs or photos and attaches them to an item.
- * Returns how many were added (0 if they cancelled).
+ * Lets a planner pick one or more PDFs or photos and attaches them to an item (or to the trip itself
+ * when itemId is null). Returns how many were added (0 if they cancelled).
  */
-export async function pickAndAttach(tripId: string, itemId: string): Promise<number> {
+export async function pickAndAttach(tripId: string, itemId: string | null): Promise<number> {
   return attachFiles(tripId, itemId, await pickFiles());
 }
 
@@ -147,8 +149,8 @@ export async function pickFiles(): Promise<PickedFile[]> {
   return result.canceled ? [] : (result.assets ?? []);
 }
 
-/** Uploads picked files onto an item. Returns how many were added. */
-export async function attachFiles(tripId: string, itemId: string, files: PickedFile[]): Promise<number> {
+/** Uploads picked files onto an item, or onto the trip itself when itemId is null. Returns how many were added. */
+export async function attachFiles(tripId: string, itemId: string | null, files: PickedFile[]): Promise<number> {
   if (!files.length) return 0;
   const result = { assets: files };
   const user = selectCurrentUser(getState());
@@ -161,8 +163,8 @@ export async function attachFiles(tripId: string, itemId: string, files: PickedF
     if (!TYPES.includes(type)) throw new Error(`${asset.name} isn't a PDF or photo.`);
     if (body.size > MAX_BYTES) throw new Error(`${asset.name} is over 10 MB. Try a smaller file.`);
     const ext = extension(asset.name, type);
-    const path = `${tripId}/${itemId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const name = clipFileName(asset.name || `Ticket.${ext}`);
+    const path = `${tripId}/${itemId ?? 'trip'}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const name = clipFileName(asset.name || `${itemId ? 'Ticket' : 'File'}.${ext}`);
 
     if (!supabase) {
       added.push({ id: path, tripId, itemId, path, name, mimeType: type, size: body.size, dataUrl: await blobToDataUrl(body) });
@@ -177,7 +179,7 @@ export async function attachFiles(tripId: string, itemId: string, files: PickedF
       .single();
     if (error) {
       await supabase.storage.from(BUCKET).remove([path]);
-      throw new Error(friendly(error.message));
+      throw new Error(itemId ? friendly(error.message) : friendlyTripFile(error.message));
     }
     added.push(toAttachment(data as Row));
   }
@@ -216,6 +218,13 @@ export async function removeAttachmentFiles(tripId: string, itemId?: string) {
 }
 
 // ---------- Helpers ----------
+
+function friendlyTripFile(message: string): string {
+  // Before trip-files.sql, every file had to belong to a plan.
+  if (/item_id.*not-null|null value in column .item_id|row-level security/i.test(message))
+    return 'Trip files need one more database step: run trip-files.sql in Supabase.';
+  return friendly(message);
+}
 
 function friendly(message: string): string {
   if (/row-level security|not authorized|unauthorized/i.test(message)) return 'Only people planning this trip can add tickets.';

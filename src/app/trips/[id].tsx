@@ -16,6 +16,7 @@ import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
 import { TripOverview } from '@/components/trip-overview';
 import { TripMap } from '@/components/trip-map';
+import { TripFiles } from '@/components/trip-files';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -60,7 +61,7 @@ import { CoverPicker } from '@/components/cover-picker';
 import { canEditTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import type { ItineraryItem, User } from '@/lib/types';
 
-type Tab = 'itinerary' | 'ideas' | 'chat' | 'assistant' | 'budget' | 'settings';
+type Tab = 'itinerary' | 'ideas' | 'chat' | 'assistant' | 'files' | 'budget' | 'settings';
 type Filter = TypeFilterValue;
 
 export default function TripScreen() {
@@ -524,7 +525,13 @@ export default function TripScreen() {
     { value: 'ideas', label: ideaCount + resources.length ? `Ideas (${ideaCount + resources.length})` : 'Ideas' },
     ...(onTrip ? [{ value: 'chat' as Tab, label: unreadMentions ? `Chat · @${unreadMentions}` : unread ? `Chat · ${unread}` : 'Chat' }] : []),
     ...(editable && user ? [{ value: 'assistant' as Tab, label: '✨ Assistant' }] : []),
-    ...(editable ? [{ value: 'budget' as Tab, label: 'Budget' }, { value: 'settings' as Tab, label: 'Trip settings' }] : []),
+    ...(editable
+      ? [
+          { value: 'files' as Tab, label: attachments.length ? `Files (${attachments.length})` : 'Files' },
+          { value: 'budget' as Tab, label: 'Budget' },
+          { value: 'settings' as Tab, label: 'Trip settings' },
+        ]
+      : []),
   ];
 
   // The note after moving an idea or copying a sample day, with Undo.
@@ -828,6 +835,8 @@ export default function TripScreen() {
       )}
 
       {tab === 'assistant' && editable && user && <TripAssistant trip={trip} items={items} user={user} people={people} />}
+
+      {tab === 'files' && editable && <TripFiles trip={trip} items={items} days={days} attachments={attachments} onOpen={(i) => setSheetId(i.id)} />}
 
       {tab === 'budget' && editable && (
         <BudgetView

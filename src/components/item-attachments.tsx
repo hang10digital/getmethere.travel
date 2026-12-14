@@ -34,14 +34,23 @@ export function useAttach(item: ItineraryItem) {
  * these never appear on public trip pages. Tap one to open it full screen. Adding is the paperclip.
  */
 export function ItemAttachments({ attachments }: { attachments: Attachment[] }) {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
   if (!attachments.length) return null;
-
   return (
     <View style={styles.section}>
       <ThemedText type="small" themeColor="textSecondary">
         Tickets & files · only people planning this trip can see these
       </ThemedText>
+      <FileTiles attachments={attachments} />
+    </View>
+  );
+}
+
+/** A row of file tiles; tap one to open it full screen, with arrows between the files in this row. */
+export function FileTiles({ attachments }: { attachments: Attachment[] }) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  if (!attachments.length) return null;
+  return (
+    <>
       <View style={styles.tiles}>
         {attachments.map((a, i) => (
           <AttachmentTile key={a.id} attachment={a} onPress={() => setOpenIndex(i)} />
@@ -55,7 +64,7 @@ export function ItemAttachments({ attachments }: { attachments: Attachment[] }) 
           onClose={() => setOpenIndex(null)}
         />
       )}
-    </View>
+    </>
   );
 }
 
