@@ -269,10 +269,10 @@ export default function TripScreen() {
   const shown = items.filter((i) => (filter === 'all' || i.category === filter) && mine(i));
   // Ideas have their own type tabs, search, place / who filters and sorting.
   // Ideas that are options: an undecided set shows as one "Which one?" poll at the top; a decided set shows its pick.
-  const folded = foldedIds(items);
+  const foldedOptions = foldedIds(items);
   const ideaPolls = openSets(items.filter((i) => !i.day));
   const inIdeaPoll = new Set(ideaPolls.flat().map((i) => i.id));
-  const allIdeas = items.filter((i) => !i.day && mine(i) && !folded.has(i.id) && !inIdeaPoll.has(i.id));
+  const allIdeas = items.filter((i) => !i.day && mine(i) && !foldedOptions.has(i.id) && !inIdeaPoll.has(i.id));
   // Every open poll on the trip (on a day or in Ideas), and the ones you haven't voted on yet.
   const polls = openSets(items);
   const needsMyVote = (set: ItineraryItem[]) => canSuggest && !!user && !set.some((i) => tripVotes.votes.some((v) => v.itemId === i.id && v.userId === user.id));
