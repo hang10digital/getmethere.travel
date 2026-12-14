@@ -49,7 +49,11 @@ export type PrintInput = {
   places?: Record<string, PrintPlace>;
   /** The site's address, printed small in the footer. */
   link?: string;
+  /** Pro planners: their business name, logo and contact, printed in place of our name. */
+  brand?: PrintBrand;
 };
+
+export type PrintBrand = { name: string; logoUrl?: string; contact: string[] };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -390,6 +394,10 @@ const styles = (foot: string) => `
   .ticket ~ .ticket { break-before: page; }
   .ticket img { max-width: 100%; max-height: 225mm; object-fit: contain; }
   .ticket .cap { font-size: 9pt; margin-bottom: 3mm; text-align: left; }
+  .brand { display: flex; align-items: center; gap: 4mm; margin-bottom: 4mm; }
+  .brand img { max-height: 16mm; max-width: 45mm; object-fit: contain; }
+  .brand b { display: block; font-size: 13pt; }
+  .brand span { display: block; font-size: 8.5pt; color: #555; margin-top: 0.5mm; }
   footer { margin-top: 8mm; font-size: 7.5pt; color: #777; border-top: 0.5pt solid #ccc; padding-top: 1.5mm; }
   @media screen { body { padding: 12mm; background: #f2f2f2; } .page { background: #fff; padding: 14mm; box-shadow: 0 1px 6px rgba(0,0,0,0.12); } }
 `;
@@ -438,7 +446,14 @@ export function tripPrintHtml(input: PrintInput): string {
 </head>
 <body>
 <div class="page">
-  <div class="eyebrow"><span>Trip itinerary</span><span>getmethere.travel</span></div>
+  ${
+    input.brand
+      ? `<div class="brand">${input.brand.logoUrl ? `<img src="${esc(input.brand.logoUrl)}" alt="">` : ''}<div><b>${esc(input.brand.name)}</b>${
+          input.brand.contact.length ? `<span>${input.brand.contact.map(esc).join(' · ')}</span>` : ''
+        }</div></div>`
+      : ''
+  }
+  <div class="eyebrow"><span>Trip itinerary</span><span>${input.brand ? `Prepared by ${esc(input.brand.name)}` : 'getmethere.travel'}</span></div>
   <h1>${esc(trip.title)}</h1>
   ${dates ? `<p class="sub">${dates}</p>` : ''}
   ${route.length > 1 ? `<p class="route">${esc(routeText)}</p>` : ''}
@@ -454,7 +469,7 @@ export function tripPrintHtml(input: PrintInput): string {
 
   ${tickets.length ? `<h2 class="section-title">Tickets</h2>${pdfsOnly ? '<p class="muted small">PDF tickets aren\'t included here: print them from the trip on their own.</p>' : ''}${tickets.join('')}` : ''}
 
-  <footer>Printed ${esc(printed)}${input.link ? ` · ${esc(input.link)}` : ''} · Times are local. Check with your airline or hotel for last-minute changes.</footer>
+  <footer>${input.brand ? `${esc(input.brand.name)}${input.brand.contact.length ? ` · ${input.brand.contact.map(esc).join(' · ')}` : ''} · ` : ''}Printed ${esc(printed)}${input.link && !input.brand ? ` · ${esc(input.link)}` : ''} · Times are local. Check with your airline or hotel for last-minute changes.</footer>
 </div>
 </body>
 </html>`;

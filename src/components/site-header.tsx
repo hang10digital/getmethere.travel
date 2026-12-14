@@ -40,6 +40,9 @@ export function SiteHeader() {
     '/trips': user ? myTrips.filter((t) => memberOf(t, user.id)?.rsvp === 'invited').length + mentions : 0,
   };
 
+  // A pro planner's client link (/c/<code>) carries the planner's branding, not ours.
+  if (pathname.startsWith('/c/')) return null;
+
   return (
     <ThemedView type="backgroundElement" style={styles.bar}>
       <View style={styles.inner}>

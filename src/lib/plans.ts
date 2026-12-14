@@ -38,7 +38,7 @@ export const PLANS: Plan[] = [
     id: 'planner',
     name: 'Planner',
     pricePerYear: 99,
-    tripLimit: 250,
+    tripLimit: 1000,
     audience: 'Travel planners and agents',
     features: ['Everything in Explorer', '10,000 AI credits a month (about 5 trip drafts)', 'Plan trips for clients', 'Share with clients who have no account', 'Planner badge'],
   },

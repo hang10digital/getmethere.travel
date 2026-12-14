@@ -178,6 +178,8 @@ export type Trip = {
   createdAt: string;
   /** Picked by an admin to show first on Discover. */
   featured?: boolean;
+  /** Pro planners: kept as a starting point for new client trips (pro-planners.sql). */
+  isTemplate?: boolean;
 };
 
 /** A traveller's rating of an airport lounge (1 to 5) with an optional short note. One per person per lounge. */
