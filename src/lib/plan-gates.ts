@@ -1,6 +1,6 @@
 import { useIsAdmin } from './admin';
 import { selectCurrentUser, useStore } from './store';
-import { POINTS_PLANS } from './plans';
+import { ALERT_PLANS, POINTS_PLANS } from './plans';
 
 /**
  * What each plan unlocks beyond Free, in one place (the pricing page's COMPARE table says the same).
@@ -12,13 +12,22 @@ import { POINTS_PLANS } from './plans';
  * - Points tools (wallet, award deals, calculators): Explorer and Jetsetter. The data behind them costs money.
  *   Program guides and how-to articles stay free.
  */
-export { canInviteOnPlan, INVITE_PLANS, POINTS_PLANS } from './plans';
+export { ALERT_PLANS, canInviteOnPlan, INVITE_PLANS, POINTS_PLANS } from './plans';
 
 /** Can the signed-in person use the points tools? null while we check if they're an admin (admins always can). */
 export function usePointsAccess(): boolean | null {
   const user = useStore(selectCurrentUser);
   const admin = useIsAdmin(user?.id);
   if (user && POINTS_PLANS.includes(user.plan)) return true;
+  if (!user) return false;
+  return admin;
+}
+
+/** Can the signed-in person save fare alerts (Jetsetter and Professional)? null while we check for admin. */
+export function useAlertsAccess(): boolean | null {
+  const user = useStore(selectCurrentUser);
+  const admin = useIsAdmin(user?.id);
+  if (user && ALERT_PLANS.includes(user.plan)) return true;
   if (!user) return false;
   return admin;
 }

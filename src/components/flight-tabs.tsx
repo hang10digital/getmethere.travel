@@ -20,7 +20,7 @@ const TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/sear
  * flight on a route and date), Points (award trips, calculators, programs) and Guides (airports,
  * airlines, how-tos). Each is its own page, so every tab has a link.
  */
-export function FlightTabs({ active, intro }: { active: FlightTab; intro: string }) {
+export function FlightTabs({ active, intro }: { active: FlightTab; intro?: string }) {
   const theme = useTheme();
   return (
     <ExploreTabs

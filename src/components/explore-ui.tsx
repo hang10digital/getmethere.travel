@@ -19,7 +19,7 @@ const TABS: { value: ExploreTab; label: string; href: '/' | '/cities' | '/flight
 export const EXPLORE_PATHS = TABS.map((t) => t.href).filter((h) => h !== '/');
 
 /** The Trips / Cities / Flights / Hotels / Lounges switch at the top of Explore. Each is its own page. */
-export function ExploreTabs({ active, intro, sub }: { active: ExploreTab; intro: string; sub?: React.ReactNode }) {
+export function ExploreTabs({ active, intro, sub }: { active: ExploreTab; /** A line under the tabs; left out when empty. */ intro?: string; sub?: React.ReactNode }) {
   const { width } = useWindowDimensions();
   const small = width < 600 ? styles.smallTab : undefined;
   return (
@@ -36,7 +36,7 @@ export function ExploreTabs({ active, intro, sub }: { active: ExploreTab; intro:
         ))}
       </View>
       {sub}
-      <ThemedText themeColor="textSecondary">{intro}</ThemedText>
+      {intro ? <ThemedText themeColor="textSecondary">{intro}</ThemedText> : null}
     </View>
   );
 }
@@ -230,6 +230,7 @@ export function FilterBar<S extends string>({
   sorts,
   sort,
   onSort,
+  action,
   children,
 }: {
   count: number;
@@ -238,6 +239,8 @@ export function FilterBar<S extends string>({
   sorts: { value: S; label: string }[];
   sort: S;
   onSort: (s: S) => void;
+  /** A button after the sort, e.g. "Create alert" for this search. Drops to its own line on phones. */
+  action?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const fields = Children.toArray(children).filter(Boolean);
@@ -264,6 +267,7 @@ export function FilterBar<S extends string>({
         ) : null}
         {sorts.length > 1 ? <SingleSelect label="Sort" value={sort} options={sorts} onChange={onSort} align="right" /> : null}
       </View>
+      {action}
     </View>
   );
 }
