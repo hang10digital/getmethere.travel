@@ -99,9 +99,12 @@ export function parseSpans(text: string): Span[] {
   return out;
 }
 
+/** A guide body without its "## At a glance" facts (they aren't part of the article's text). */
+const withoutGlance = (body: string) => body.replace(/^## At a glance[^\n]*\n[\s\S]*?(?=^## |(?![\s\S]))/im, '');
+
 /** Plain text of a guide (for word counts and page descriptions). */
 export const plainText = (body: string) =>
-  body
+  withoutGlance(body)
     .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, a: string, b?: string) => b ?? a)
     .replace(/\*\*/g, '')
     .replace(/^## /gm, '');

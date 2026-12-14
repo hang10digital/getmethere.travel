@@ -1,17 +1,23 @@
 import { Link, type Href } from 'expo-router';
-import { Fragment, useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Fragment, useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { areaNamed, type CityArea } from '@/lib/areas';
-import { slug, type City, type Place } from '@/lib/discover';
+import { nightsRange, slug, type City, type Place } from '@/lib/discover';
+import type { Heartable } from '@/lib/hearts';
+import { isEating, kindOf } from '@/lib/thing-kinds';
 import { GUIDE_SEEDS } from '@/lib/guides-data';
 import { guideFor, guideKey, parseGuide, useGuide, readingMinutes, updatedLabel, type Guide, type GuideEdit, type GuideSection, type Span } from '@/lib/guides';
 import { contentEdits, resetContent, saveContent, useContentVersion } from '@/lib/site-content';
 import { cityStays } from '@/lib/stays';
 
 import { EditSheet, useAdmin } from './admin-edit';
+import { FeaturedSpot } from './business-ui';
+import { daysHref, eatHref, staysHref, thingsHref } from './city-ui';
+import { HeartButton } from './heart-button';
+import { SaveToTripLink } from './trip-save';
 import { areaHref } from './area-ui';
 import { CardGrid, PlaceCard, placeHref } from './place-card';
 import { ThemedText } from './themed-text';
@@ -29,11 +35,13 @@ type Target = { href: Href; place?: Place };
  * over a place of the same name ("Little Italy"), except the guide's own area, where the place is meant
  * ("Gaslamp Quarter" in the Gaslamp guide). Unknown names stay plain text.
  */
-function useTargets(city: City, areas: CityArea[], ownArea?: string) {
+export function useGuideTargets(city: City | undefined, areas: CityArea[], ownArea?: string) {
   const places = new Map<string, Place>();
-  for (const p of [...city.places, ...cityStays(city), ...city.dayTrips]) {
-    const k = slug(p.title);
-    if (!places.has(k)) places.set(k, p);
+  if (city) {
+    for (const p of [...city.places, ...cityStays(city), ...city.dayTrips]) {
+      const k = slug(p.title);
+      if (!places.has(k)) places.set(k, p);
+    }
   }
   return (name: string): Target | undefined => {
     const area = areaNamed(
@@ -47,86 +55,238 @@ function useTargets(city: City, areas: CityArea[], ownArea?: string) {
   };
 }
 
+/** Every place a guide names that we have a page for, in the order it names them (for a trip's sheet). */
+export function useGuidePlaces(guide: Guide | null, city: City | undefined, areas: CityArea[], ownArea?: string): Place[] {
+  const target = useGuideTargets(city, areas, ownArea);
+  if (!guide || !city) return [];
+  const out = new Map<string, Place>();
+  for (const s of parseGuide(guide.body)) {
+    for (const m of s.mentions) {
+      const p = target(m)?.place;
+      if (p && !out.has(p.key)) out.set(p.key, p);
+    }
+  }
+  return [...out.values()];
+}
+
+/** The save for a guide: kept in My travel → Saved → Guides, and can be kept with a trip. */
+export const guideHeart = (guide: Pick<Guide, 'key' | 'title'>, cityName: string, photoUrl?: string): Heartable => ({
+  kind: 'guide',
+  key: guide.key,
+  name: guide.title,
+  location: cityName,
+  photoUrl,
+});
+
+/** What a section is about, from its heading, so it can offer the right cards and "all" link. */
+type SectionKind = 'stay' | 'eat' | 'do' | 'day' | null;
+function sectionKind(heading: string): SectionKind {
+  if (/where to stay|staying/i.test(heading)) return 'stay';
+  if (/eat|drink|food/i.test(heading)) return 'eat';
+  if (/sample day|a day in|perfect day/i.test(heading)) return 'day';
+  if (/see|things to do|sights/i.test(heading)) return 'do';
+  return null;
+}
+
+/** "## At a glance" holds the quick facts box, not a section of the article. */
+const isGlance = (s: GuideSection) => /^at a glance$/i.test(s.heading);
+
+/** Cards in the article's column sit two to a row, so a section shows an even number (up to six). */
+const MAX_CARDS = 4;
+const evenOut = <T,>(xs: T[]) => (xs.length > 1 && xs.length % 2 ? xs.slice(0, -1) : xs);
+
 /**
- * A guide as an article: the standfirst, a byline, a short contents line, then each section with the
+ * A guide as an article: the standfirst, a byline, quick facts and contents, then each section with the
  * places it mentions as cards underneath, so every one is a tap from its page, a save or a booking.
+ * On wide screens the facts and contents sit in a column on the right that stays in view while reading,
+ * and the text keeps a comfortable line length. City guides also fill their stay, eat and see sections
+ * with places from travellers' trips, and link to the city's full lists.
  */
 export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; city: City; areas: CityArea[]; ownArea?: string }) {
-  const sections = parseGuide(guide.body);
-  const target = useTargets(city, areas, ownArea);
+  const all = parseGuide(guide.body);
+  const glance = all.find(isGlance);
+  const sections = all.filter((s) => !isGlance(s));
+  const target = useGuideTargets(city, areas, ownArea);
+  const wide = useWindowDimensions().width >= 1000;
+  const cityGuide = !ownArea;
   const shown = new Set<string>();
   const updated = updatedLabel(guide.updated);
+  const facts = glanceFacts(glance, cityGuide ? city : undefined);
+  const contents = sections.filter((s) => s.heading);
+
+  const eats = cityGuide ? city.places.filter((p) => !p.operator && isEating(kindOf(p))) : [];
+  const sees = cityGuide ? city.places.filter((p) => !p.operator && !p.dayTrip && !isEating(kindOf(p))) : [];
+  const stays = cityGuide ? cityStays(city) : [];
+
+  const article = sections.map((s) => {
+    const kind = sectionKind(s.heading);
+    const named = s.mentions.map((m) => target(m)?.place).filter((p): p is Place => !!p && !shown.has(p.key));
+    // Where the writing names few places, travellers' own picks fill the row (city guides only).
+    const pool = kind === 'stay' ? stays : kind === 'eat' ? eats : [];
+    const fill = named.length < 4 ? pool.filter((p) => !shown.has(p.key) && !named.some((n) => n.key === p.key)).slice(0, 4 - named.length) : [];
+    const cards = evenOut([...named, ...fill].slice(0, MAX_CARDS));
+    cards.forEach((p) => shown.add(p.key));
+    const caption = fill.length ? (kind === 'stay' ? 'Hotels travellers stayed at' : named.length ? 'Named above, and where travellers went back to' : 'Where travellers went back to') : '';
+    const more =
+      !cityGuide || !kind
+        ? null
+        : kind === 'stay'
+          ? { href: staysHref(city), label: stays.length > cards.length ? `All ${stays.length} hotels, with a map and live prices` : 'Hotels on a map, with live prices' }
+          : kind === 'eat'
+            ? eats.length > cards.length
+              ? { href: eatHref(city), label: `All ${eats.length} places to eat and drink` }
+              : null
+            : kind === 'do'
+              ? sees.length > cards.length
+                ? { href: thingsHref(city), label: `All ${sees.length} things to see and do` }
+                : null
+              : city.days.length
+                ? { href: daysHref(city), label: `${city.days.length} real days out in ${city.name}, from travellers' trips` }
+                : null;
+    return (
+      <View key={s.id || 'intro'} nativeID={s.id || undefined} style={styles.section}>
+        {s.heading ? (
+          <ThemedText type="subtitle" style={styles.heading}>
+            {s.heading}
+          </ThemedText>
+        ) : null}
+        {s.blocks.map((b, i) =>
+          b.kind === 'li' ? (
+            <View key={i} style={styles.li}>
+              <ThemedText style={styles.body}>•</ThemedText>
+              <ThemedText style={[styles.body, { flex: 1 }]}>
+                <Spans spans={b.spans} target={target} />
+              </ThemedText>
+            </View>
+          ) : (
+            <ThemedText key={i} style={styles.body}>
+              <Spans spans={b.spans} target={target} />
+            </ThemedText>
+          ),
+        )}
+        {cards.length ? (
+          <View style={styles.cards}>
+            {caption ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {caption}
+              </ThemedText>
+            ) : null}
+            <CardGrid wide={2}>
+              {cards.map((p) => (
+                <PlaceCard key={p.key} place={p} />
+              ))}
+            </CardGrid>
+          </View>
+        ) : null}
+        {cityGuide && (kind === 'stay' || kind === 'eat' || kind === 'do') ? (
+          <FeaturedSpot city={city.key} section={kind} exclude={cards.map((p) => `${p.cityKey}/${p.key}`)} />
+        ) : null}
+        {more ? (
+          <Link href={more.href as Href}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              {more.label} →
+            </ThemedText>
+          </Link>
+        ) : null}
+      </View>
+    );
+  });
+
+  const footnote = (
+    <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.three }}>
+      We check these guides against official sources, but things change. Spotted something out of date?{' '}
+      <Link href="/support">
+        <ThemedText type="small" style={{ color: Accent }}>
+          Tell us
+        </ThemedText>
+      </Link>
+    </ThemedText>
+  );
 
   return (
     <View style={styles.article}>
-      <ThemedText style={styles.dek}>{guide.dek}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {['Getmethere guide', updated, `${readingMinutes(guide.body)} min read`].filter(Boolean).join('  ·  ')}
-      </ThemedText>
-      {sections.filter((s) => s.heading).length > 2 ? <Contents sections={sections} /> : null}
-
-      {sections.map((s) => {
-        const cards = s.mentions
-          .map((m) => target(m)?.place)
-          .filter((p): p is Place => !!p && !shown.has(p.key))
-          .slice(0, 4);
-        cards.forEach((p) => shown.add(p.key));
-        return (
-          <View key={s.id || 'intro'} nativeID={s.id || undefined} style={styles.section}>
-            {s.heading ? (
-              <ThemedText type="subtitle" style={styles.heading}>
-                {s.heading}
-              </ThemedText>
-            ) : null}
-            {s.blocks.map((b, i) =>
-              b.kind === 'li' ? (
-                <View key={i} style={styles.li}>
-                  <ThemedText style={styles.body}>•</ThemedText>
-                  <ThemedText style={[styles.body, { flex: 1 }]}>
-                    <Spans spans={b.spans} target={target} />
-                  </ThemedText>
-                </View>
-              ) : (
-                <ThemedText key={i} style={styles.body}>
-                  <Spans spans={b.spans} target={target} />
-                </ThemedText>
-              ),
-            )}
-            {cards.length ? (
-              <View style={styles.cards}>
-                <CardGrid>
-                  {cards.map((p) => (
-                    <PlaceCard key={p.key} place={p} />
-                  ))}
-                </CardGrid>
-              </View>
-            ) : null}
+      <View style={styles.measure}>
+        <ThemedText style={styles.dek}>{guide.dek}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {['Getmethere guide', updated, `${readingMinutes(guide.body)} min read`].filter(Boolean).join('  ·  ')}
+        </ThemedText>
+      </View>
+      {wide ? (
+        <View style={styles.columns}>
+          <View style={[styles.measure, styles.main]}>
+            {article}
+            {footnote}
           </View>
-        );
-      })}
-
-      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.three }}>
-        We check these guides against official sources, but things change. Spotted something out of date?{' '}
-        <Link href="/support">
-          <ThemedText type="small" style={{ color: Accent }}>
-            Tell us
-          </ThemedText>
-        </Link>
-      </ThemedText>
+          <View style={[styles.rail, Platform.OS === 'web' ? (styles.sticky as object) : null]}>
+            {facts.length ? <Glance facts={facts} target={target} /> : null}
+            {contents.length > 2 ? <Contents sections={contents} vertical /> : null}
+          </View>
+        </View>
+      ) : (
+        <View style={styles.main}>
+          {facts.length ? <Glance facts={facts} target={target} /> : null}
+          {contents.length > 2 ? <Contents sections={contents} /> : null}
+          {article}
+          {footnote}
+        </View>
+      )}
     </View>
   );
 }
 
-function Spans({ spans, target }: { spans: Span[]; target: (name: string) => Target | undefined }) {
+type Fact = { label: string; spans: Span[] };
+
+/**
+ * The quick facts: "- **Best time**: September and October" lines from the guide's "## At a glance",
+ * and for a city, how long travellers stay, from their trips.
+ */
+function glanceFacts(glance: GuideSection | undefined, city?: City): Fact[] {
+  const facts: Fact[] = [];
+  for (const b of glance?.blocks ?? []) {
+    const [first, ...rest] = b.spans;
+    if (!first?.bold || first.mention) continue;
+    const spans = rest.map((x, i) => (i === 0 ? { ...x, text: x.text.replace(/^\s*:\s*/, '') } : x)).filter((x) => x.text);
+    facts.push({ label: first.text.replace(/:\s*$/, ''), spans });
+  }
+  const stay = city ? nightsRange(city.nights) : null;
+  if (stay && city && city.nights.length >= 4 && !facts.some((f) => /how long|typical stay/i.test(f.label))) {
+    facts.push({ label: 'Typical stay', spans: [{ text: `${stay}, from ${city.nights.length} travellers' trips` }] });
+  }
+  return facts;
+}
+
+function Glance({ facts, target }: { facts: Fact[]; target: (name: string) => Target | undefined }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
+      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.boxTitle}>
+        At a glance
+      </ThemedText>
+      {facts.map((f) => (
+        <View key={f.label} style={{ gap: 1 }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {f.label}
+          </ThemedText>
+          <ThemedText type="small" style={{ fontSize: 15, lineHeight: 21 }}>
+            <Spans spans={f.spans} target={target} small />
+          </ThemedText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Spans({ spans, target, small }: { spans: Span[]; target: (name: string) => Target | undefined; small?: boolean }) {
+  const base = small ? styles.smallText : styles.body;
   return (
     <>
       {spans.map((s, i) => {
         const to = s.mention ? target(s.mention) : undefined;
         const style = s.bold ? styles.bold : undefined;
-        if (!to) return <Fragment key={i}>{s.bold ? <ThemedText style={[styles.body, style]}>{s.text}</ThemedText> : s.text}</Fragment>;
+        if (!to) return <Fragment key={i}>{s.bold ? <ThemedText style={[base, style]}>{s.text}</ThemedText> : s.text}</Fragment>;
         return (
           <Link key={i} href={to.href}>
-            <ThemedText style={[styles.body, style, styles.link]}>{s.text}</ThemedText>
+            <ThemedText style={[base, style, styles.link]}>{s.text}</ThemedText>
           </Link>
         );
       })}
@@ -134,26 +294,112 @@ function Spans({ spans, target }: { spans: Span[]; target: (name: string) => Tar
   );
 }
 
-/** "In this guide: The vibe · When to go · …", each jumping to its section on the web. */
-function Contents({ sections }: { sections: GuideSection[] }) {
+/** The section being read: the last heading that has scrolled past the top 40% of the screen. */
+function useActiveSection(ids: string[]) {
+  const [active, setActive] = useState<string | undefined>(ids[0]);
+  const key = ids.join('|');
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof IntersectionObserver === 'undefined') return;
+    const els = key
+      .split('|')
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => !!el);
+    if (!els.length) return;
+    const pick = () => {
+      let current = els[0].id;
+      for (const el of els) if (el.getBoundingClientRect().top < window.innerHeight * 0.4) current = el.id;
+      setActive(current);
+    };
+    const io = new IntersectionObserver(pick, { threshold: [0, 1], rootMargin: '0px 0px -60% 0px' });
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [key]);
+  return active;
+}
+
+/**
+ * "In this guide", each heading jumping to its section on the web. A line of links over the article on
+ * small screens; a list in the side column on wide ones, with the section being read marked.
+ */
+function Contents({ sections, vertical }: { sections: GuideSection[]; vertical?: boolean }) {
   const theme = useTheme();
+  const active = useActiveSection(vertical ? sections.map((s) => s.id) : []);
   const jump = (id: string) => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  if (vertical) {
+    return (
+      <View style={{ gap: Spacing.two }}>
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.boxTitle}>
+          In this guide
+        </ThemedText>
+        <View>
+          {sections.map((s) => {
+            const on = s.id === active;
+            return (
+              <Pressable
+                key={s.id}
+                onPress={() => jump(s.id)}
+                accessibilityRole="link"
+                style={[styles.tocItem, { borderColor: on ? Accent : theme.backgroundSelected }]}>
+                <ThemedText type="small" themeColor={on ? undefined : 'textSecondary'} style={on ? { fontWeight: '600' } : undefined}>
+                  {s.heading}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={[styles.contents, { borderColor: theme.backgroundSelected }]}>
       <ThemedText type="smallBold" themeColor="textSecondary">
         In this guide
       </ThemedText>
       <View style={styles.contentsRow}>
-        {sections
-          .filter((s) => s.heading)
-          .map((s) => (
-            <Pressable key={s.id} onPress={() => jump(s.id)} accessibilityRole="link" hitSlop={4}>
-              <ThemedText type="small">{s.heading}</ThemedText>
-            </Pressable>
-          ))}
+        {sections.map((s) => (
+          <Pressable key={s.id} onPress={() => jump(s.id)} accessibilityRole="link" hitSlop={4}>
+            <ThemedText type="small" style={{ color: Accent }}>
+              {s.heading}
+            </ThemedText>
+          </Pressable>
+        ))}
       </View>
+    </View>
+  );
+}
+
+/**
+ * The end of a guide: keep it (Save, and Save to a trip), start a trip there, or go on to the city's
+ * or neighbourhood's own page.
+ */
+export function GuideEnd({ heart, place, href, linkLabel }: { heart: Heartable; place: string; href: Href; linkLabel: string }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.end, { backgroundColor: theme.backgroundElement }]}>
+      <View style={{ gap: 4 }}>
+        <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
+          Going to {place}?
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Save this guide to read again before you go, or keep it with a trip so everyone planning can use it.
+        </ThemedText>
+      </View>
+      <View style={styles.endRow}>
+        <HeartButton thing={heart} look="text" withLabel />
+        <SaveToTripLink thing={heart} />
+        <Link href={{ pathname: '/trips/new', params: { to: place } }}>
+          <ThemedText type="small" style={{ fontWeight: '600', fontSize: 15 }}>
+            ＋ Start a trip to {place}
+          </ThemedText>
+        </Link>
+      </View>
+      <Link href={href}>
+        <ThemedText type="smallBold" style={{ color: Accent }}>
+          {linkLabel} →
+        </ThemedText>
+      </Link>
     </View>
   );
 }
@@ -247,7 +493,7 @@ export function GuideEditor({ guideKey, name, onClose }: { guideKey: string; nam
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="smallBold">Guide</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          &quot;## &quot; starts a section, a blank line a new paragraph, &quot;- &quot; a list line, **bold** is bold. [[Place name]] links a place or neighbourhood we have a page for and shows its card.
+          &quot;## At a glance&quot; with &quot;- **Label**: text&quot; lines makes the quick facts box. &quot;## &quot; starts a section, a blank line a new paragraph, &quot;- &quot; a list line, **bold** is bold. [[Place name]] links a place or neighbourhood we have a page for and shows its card.
         </ThemedText>
         <TextInput
           value={body}
@@ -317,7 +563,13 @@ export function MoreGuides({ city, areas, skip }: { city: Pick<City, 'key' | 'na
   );
 }
 
-const TEMPLATE = `## The vibe and who it suits
+const TEMPLATE = `## At a glance
+- **Best time**:
+- **Getting there**:
+- **Getting around**:
+- **Where to base yourself**:
+
+## The vibe and who it suits
 
 
 ## When to go
@@ -345,6 +597,18 @@ const TEMPLATE = `## The vibe and who it suits
 
 const styles = StyleSheet.create({
   article: { gap: Spacing.three, width: '100%' },
+  // About 75 characters a line at 17px: easier to read than the page's full width.
+  measure: { maxWidth: 720, width: '100%', gap: Spacing.three },
+  main: { flex: 1, minWidth: 0, gap: Spacing.three },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: Spacing.six },
+  rail: { width: 280, gap: Spacing.four, marginTop: Spacing.three },
+  sticky: { position: 'sticky' as 'relative', top: Spacing.four },
+  box: { borderRadius: 14, padding: Spacing.three, gap: Spacing.three },
+  boxTitle: { fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase' },
+  tocItem: { borderLeftWidth: 2, paddingLeft: Spacing.three, paddingVertical: 6 },
+  smallText: { fontSize: 15, lineHeight: 21 },
+  end: { borderRadius: 18, padding: Spacing.four, gap: Spacing.three, marginTop: Spacing.four },
+  endRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two },
   dek: { fontSize: 20, lineHeight: 30 },
   section: { gap: Spacing.three, marginTop: Spacing.three },
   heading: { fontSize: 24, lineHeight: 30 },
@@ -352,7 +616,7 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '700' },
   link: { color: Accent },
   li: { flexDirection: 'row', gap: Spacing.two, paddingLeft: Spacing.one },
-  cards: { marginTop: Spacing.one },
+  cards: { marginTop: Spacing.one, gap: Spacing.two },
   contents: { borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: Spacing.three, gap: Spacing.two },
   contentsRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

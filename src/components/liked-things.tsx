@@ -65,6 +65,7 @@ export function useSavedShelves(): TravelGroup[] {
       entries: trips.map((t) => ({ id: `trip:${t.id}`, name: t.title, where: t.destination ?? '', date: t.startDate ?? '', node: <TripCard key={t.id} trip={t} /> })),
     },
     { value: 'cities', label: 'Cities', title: 'Saved cities', entries: of((h) => h.kind === 'city').map(card('📍', 'landmarks')) },
+    { value: 'guides', label: 'Guides', title: 'Saved guides', hint: 'Our written city and neighbourhood guides, to read again before you go.', entries: of((h) => h.kind === 'guide').map(card('📖', 'landmarks')) },
     { value: 'areas', label: 'Neighbourhoods', title: 'Saved neighbourhoods', entries: of((h) => h.kind === 'area').map(card('🏘️', 'neighbourhoods')) },
     { value: 'lists', label: 'Lists', title: 'Saved lists', hint: "Travellers' lists and guides.", entries: of((h) => h.kind === 'list').map(card('📝', 'landmarks')) },
     { value: 'days', label: 'Days', title: 'Saved days', hint: 'Days out other travellers have had, to borrow for your own trip.', entries: of((h) => h.kind === 'day').map(card('🗓️', 'tours')) },
@@ -90,7 +91,7 @@ export function useSavedShelves(): TravelGroup[] {
 export function NothingSaved() {
   return (
     <ThemedText type="small" themeColor="textSecondary">
-      Tap the bookmark on a trip, city, neighbourhood, list, day, experience, hotel, place or lounge to keep it here.{' '}
+      Tap the bookmark on a trip, guide, city, neighbourhood, list, day, experience, hotel, place or lounge to keep it here.{' '}
       <Link href="/">
         <ThemedText type="small" style={{ color: Accent }}>
           Explore trips →
@@ -107,7 +108,7 @@ export function NothingSaved() {
 function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: string; standIn: string }) {
   const found = usePlacePhotoFor(h.photoUrl || h.kind === 'list' || h.kind === 'day' ? null : { title: h.name, location: h.kind === 'city' ? '' : h.location, category: 'activity', subtype: 'tour' });
   const stats = useThingStats(h.kind, h.key);
-  const kindLabel = { city: 'City', area: 'Neighbourhood', list: 'List', day: 'Day out', experience: 'Experience' }[h.kind as string] ?? '';
+  const kindLabel = { city: 'City', area: 'Neighbourhood', list: 'List', day: 'Day out', experience: 'Experience', guide: h.key.includes('|') ? 'Neighbourhood guide' : 'City guide' }[h.kind as string] ?? '';
   const meta = [kindLabel, h.kind === 'city' ? h.location : h.location && `in ${h.location}`].filter(Boolean).join(' · ');
   return (
     <Link href={heartHref(h) as Href} asChild>

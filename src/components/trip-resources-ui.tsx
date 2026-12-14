@@ -236,6 +236,9 @@ function ResourcePhoto({ resource: r }: { resource: TripResource }) {
       return <CityPhoto resource={r} />;
     case 'area':
       return <AreaResourcePhoto resource={r} />;
+    case 'guide':
+      // A city's guide has the city's cover; a neighbourhood's guide, the neighbourhood's photo.
+      return r.key.includes('|') ? <AreaResourcePhoto resource={r} /> : <CityPhoto resource={{ ...r, name: r.location ?? r.name }} />;
     case 'list':
       return <ListPhoto resource={r} />;
     case 'day':

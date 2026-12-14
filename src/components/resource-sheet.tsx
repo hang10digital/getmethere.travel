@@ -9,6 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { addItem, deleteItem, loadTrip } from '@/lib/api';
 import { useAreaPlaces, useCityAreas } from '@/lib/areas';
 import { formatDay } from '@/lib/dates';
+import { useGuide } from '@/lib/guides';
 import { cityKeyFromParam, type Place } from '@/lib/discover';
 import { dayStop } from '@/lib/day-stops';
 import { heartHref, type HeartKind } from '@/lib/hearts';
@@ -21,6 +22,7 @@ import type { ItineraryItem } from '@/lib/types';
 
 import { StopThumb } from './city-ui';
 import { DayPicker } from './day-picker';
+import { useGuidePlaces } from './guide-ui';
 import { ItemSheet } from './itinerary-views';
 import { LineIcon } from './line-icon';
 import { photoSubject } from './list-ui';
@@ -217,6 +219,7 @@ export function ResourceSheet({
         {r.kind === 'list' ? <ListEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'area' ? <AreaEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'city' ? <CityEntries resource={r} render={renderEntries} /> : null}
+        {r.kind === 'guide' ? <GuideEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'day' ? <DayEntries resource={r} render={renderEntries} editable={editable} onAddWholeDay={onAddWholeDay} /> : null}
 
         {error ? (
@@ -340,6 +343,28 @@ function CityEntries({ resource: r, render }: { resource: TripResource; render: 
           </ThemedText>
         </Pressable>
       ) : null}
+    </>
+  );
+}
+
+/** One of our written guides: the places it names, in the order it names them. */
+function GuideEntries({ resource: r, render }: { resource: TripResource; render: Render }) {
+  const bar = r.key.indexOf('|');
+  const cityKey = bar < 0 ? r.key : r.key.slice(0, bar);
+  const areaKey = bar < 0 ? undefined : r.key.slice(bar + 1);
+  const { city, loading } = useCityByKey(cityKey);
+  const areas = useCityAreas(city);
+  const guide = useGuide(r.key, r.name);
+  const places = useGuidePlaces(guide, city, areas, areaKey);
+  const entries = useMemo(() => places.map(placeEntry), [places]);
+  return (
+    <>
+      {guide ? (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={3}>
+          {guide.dek}
+        </ThemedText>
+      ) : null}
+      {render(loading && !entries.length ? null : entries, 'This guide names no places we have pages for yet.')}
     </>
   );
 }
