@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
@@ -6,6 +5,7 @@ import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { setFollowing } from '@/lib/api';
 import { selectCurrentUser, selectFollows, useStore } from '@/lib/store';
+import { askToJoin } from '@/lib/join-prompt';
 
 import { ThemedText } from './themed-text';
 
@@ -29,7 +29,7 @@ export function FollowButton({
   if (me?.id === userId) return null;
 
   const toggle = async () => {
-    if (!me) return router.push('/sign-in');
+    if (!me) return askToJoin({ reason: 'follow', resume: () => void setFollowing(userId, true).catch(() => undefined) });
     setBusy(true);
     try {
       await setFollowing(userId, !following);

@@ -21,6 +21,7 @@ import { openPartner } from '@/lib/affiliate';
 import { slug, tipKey, type Tip } from '@/lib/discover';
 import { experienceCost, experienceGroups } from '@/lib/experience-types';
 import { moreTickets } from '@/lib/ticket-catalog';
+import { usePageMeta } from '@/lib/page-meta';
 
 /**
  * One kind of experience in a city ("Surf lesson"), whether one business runs it or several: what it
@@ -34,6 +35,7 @@ export default function ExperienceScreen() {
   const groups = useMemo(() => (city ? experienceGroups(city.experiences, moreTickets(city.key), city.key) : []), [city]);
   const group = groups.find((g) => slug(g.key) === param);
   usePageTitle(group?.name);
+  usePageMeta(group ? { title: group.name, description: `${group.name}: tours and experiences, what they cost and how to book.` } : null);
   const votes = useContentVotes('experience', city && group ? experienceHeartKey(city.key, group.key) : '');
 
   if (!city || !group) {

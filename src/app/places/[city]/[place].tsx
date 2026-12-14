@@ -54,6 +54,7 @@ import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, selectUser, useStore, type State } from '@/lib/store';
 import type { Category, Trip } from '@/lib/types';
+import { usePageMeta } from '@/lib/page-meta';
 import { HScroll } from '@/components/hscroll';
 
 type ViewRef = React.ComponentRef<typeof View>;
@@ -120,6 +121,15 @@ export default function PlaceScreen() {
   const category = (place?.category ?? row?.category ?? params.cat) as Category | undefined;
   const subtype = place?.subtype ?? row?.subtype ?? params.sub ?? 'other';
   const town = place?.location || row?.location || params.where || undefined;
+  usePageMeta(
+    name
+      ? {
+          title: town ? `${name}, ${town.split(',')[0]}` : name,
+          description: `${name}${town ? ` in ${town.split(',')[0]}` : ''}: what travellers say, tips, photos, when to go and how to book. Add it to your trip on getmethere.travel.`,
+          image: place?.photoUrl,
+        }
+      : null,
+  );
   const known = row?.googlePlaceId ?? params.gid ?? null;
   const toRemember: PlaceToRemember | null =
     name && category && CATS.includes(category) ? { placeKey, name, category, subtype, location: town } : null;

@@ -20,6 +20,7 @@ import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
 import { useKnownCities } from '@/hooks/use-cities';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { hotelProgramOf, programById, type Wallet } from '@/lib/wallet';
+import { usePageMeta } from '@/lib/page-meta';
 
 type Sort = 'picked';
 /** The big chains, by loyalty program, plus everything else. */
@@ -39,6 +40,7 @@ const SORTS: { value: Sort; label: string }[] = [{ value: 'picked', label: 'Our 
  * There's no hotel price feed, so no prices here: "See prices" opens the hotel on a booking site through Stay22.
  */
 export default function HotelsScreen() {
+  usePageMeta({ title: 'Hotels', description: 'Find hotels by city and neighbourhood, compare prices, and see where travellers actually stayed.' });
   const user = useStore(selectCurrentUser);
   const wallet = useStore(selectMyWallet);
   const [query, setQuery] = useState('');

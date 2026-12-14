@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
@@ -7,6 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { requestThingStats, toggleHeart } from '@/lib/api';
 import type { Heartable } from '@/lib/hearts';
 import { selectCurrentUser, selectHearted, selectThingStats, useStore } from '@/lib/store';
+import { askToJoin } from '@/lib/join-prompt';
 
 import { HoverHint } from './hover-hint';
 import { LineIcon } from './line-icon';
@@ -53,7 +53,7 @@ export function HeartButton({
     // Inside a card link on the web: don't follow the link.
     e.preventDefault?.();
     e.stopPropagation?.();
-    if (!user) return router.push('/sign-in');
+    if (!user) return askToJoin({ reason: 'save', name: thing.name, persist: { kind: 'save', thing } });
     setError(null);
     const saving = !hearted;
     toggleHeart(thing).then(

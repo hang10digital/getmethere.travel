@@ -11,6 +11,7 @@ import { airlineGuideCodes, airlineInfo, hasAirlinePage, type AirlineInfo } from
 import { airportInfo, guideCodes, type AirportInfo } from '@/lib/airport-guide';
 import { useHomeCode } from '@/lib/flight-home';
 import { loungesAt } from '@/lib/lounges';
+import { usePageMeta } from '@/lib/page-meta';
 
 const HOW_TOS: { href: '/rewards/learn/basics' | '/rewards/learn/award-seats' | '/rewards/learn/status' | '/lounges'; title: string; note: string }[] = [
   { href: '/rewards/learn/basics', title: 'Points and miles, the basics', note: 'How earning and spending works, in five minutes.' },
@@ -25,6 +26,7 @@ const HOW_TOS: { href: '/rewards/learn/basics' | '/rewards/learn/award-seats' | 
  * The full lists stay at /airports and /airlines.
  */
 export default function FlightGuidesScreen() {
+  usePageMeta({ title: 'Flight guides', description: 'Guides to airlines, airports, lounges and flying on points.' });
   const home = useHomeCode();
   const homeAirport = home ? airportInfo(home) : undefined;
   const airports = [homeAirport, ...guideCodes().filter((c) => c !== home).map((c) => airportInfo(c))].filter((a): a is AirportInfo => !!a).slice(0, 8);

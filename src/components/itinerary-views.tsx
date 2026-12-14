@@ -18,6 +18,7 @@ import { MoveToItinerary } from './move-to-itinerary';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
+import { LineIcon } from './line-icon';
 import { formatTime } from '@/lib/prefs';
 
 export type ItineraryView = 'day' | 'photos' | 'calendar' | 'map' | 'cards' | 'list';
@@ -45,6 +46,8 @@ export function ViewSwitch({
   onChange,
   dayLabel,
   datedOnly = true,
+  locked,
+  onLocked,
 }: {
   value: ItineraryView;
   onChange: (v: ItineraryView) => void;
@@ -52,6 +55,9 @@ export function ViewSwitch({
   dayLabel?: string;
   /** Views that only make sense for dated plans (calendar, map) are hidden for ideas. */
   datedOnly?: boolean;
+  /** Views that need an account (signed-out visitors): shown with a lock, picking one calls onLocked. */
+  locked?: ItineraryView[];
+  onLocked?: (v: ItineraryView) => void;
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
@@ -81,14 +87,16 @@ export function ViewSwitch({
               <Pressable
                 key={v.value}
                 onPress={() => {
-                  onChange(v.value);
                   setOpen(false);
+                  if (locked?.includes(v.value) && onLocked) onLocked(v.value);
+                  else onChange(v.value);
                 }}
                 accessibilityRole="menuitem"
                 style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: theme.backgroundElement }]}>
                 <ThemedText type="small" style={{ flex: 1, fontWeight: v.value === value ? '700' : '400' }}>
                   {v.label}
                 </ThemedText>
+                {locked?.includes(v.value) ? <LineIcon name="lock" color={theme.textSecondary} size={13} /> : null}
               </Pressable>
             ))}
           </View>

@@ -10,7 +10,7 @@ import { ItemRow, type PlanVotes } from '@/components/item-row';
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
-import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
+import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type ItineraryView, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet, VisibilityPicker } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
@@ -38,6 +38,7 @@ import { TripResources } from '@/components/trip-resources-ui';
 import { CLIENTS_ON_TRIPS, isPro } from '@/lib/pro';
 import { removeTripResource, sampleDaySource, useTripResources, type TripResource } from '@/lib/trip-resources';
 import { NotFoundView } from '@/components/not-found-view';
+import { MakeItYours } from '@/components/join-sheet';
 import { TravelLoading } from '@/components/travel-loading';
 import { useLoad } from '@/hooks/use-load';
 import {
@@ -85,6 +86,8 @@ import { shortName } from '@/lib/profile';
 import { setTripVote, useTripVotes } from '@/lib/trip-votes';
 import { carPlanFrom, type CarPrompt } from '@/lib/rental-cars';
 import type { ItineraryItem, User } from '@/lib/types';
+import { askToJoin } from '@/lib/join-prompt';
+import { usePageMeta } from '@/lib/page-meta';
 
 type Tab = 'itinerary' | 'ideas' | 'resources' | 'chat' | 'assistant' | 'files' | 'budget' | 'clients' | 'settings';
 type Filter = TypeFilterValue;
@@ -93,6 +96,11 @@ export default function TripScreen() {
   const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
   const trip = useStore(selectTrip(id), id);
   usePageTitle(trip?.title);
+  usePageMeta(
+    trip && trip.visibility !== 'private'
+      ? { title: trip.title, description: `${trip.title}: a day-by-day trip plan${trip.destination ? ` for ${trip.destination}` : ''}. Copy it and make it yours on getmethere.travel.`, image: trip.coverUrl }
+      : null,
+  );
   const items = useStore(selectItems(id), id);
   // Options to choose from count once (the pick, or the first until one is picked) everywhere but the day list.
   const plan = useMemo(() => settled(items), [items]);
@@ -261,7 +269,9 @@ export default function TripScreen() {
   const hasDays = !!trip.startDate;
   const itineraryView = (savedView === 'day' && !hasDays ? null : savedView) ?? (isTripOngoing(trip) ? 'day' : defaultView === 'day' && !hasDays ? 'photos' : defaultView);
   // Ideas have no dates, so they can't go day by day, on a calendar or on the route map.
-  const view = tab === 'ideas' && ['day', 'calendar', 'map'].includes(itineraryView) ? 'photos' : itineraryView;
+  // Signed out, the full map and calendar need a free account (the plans themselves stay readable for everyone).
+  const lockedViews: ItineraryView[] = user ? [] : ['map', 'calendar'];
+  const view = (tab === 'ideas' && ['day', 'calendar', 'map'].includes(itineraryView)) || lockedViews.includes(itineraryView) ? 'photos' : itineraryView;
   // These views lay out the whole trip themselves, without day headings or filters.
   const ownLayout = view === 'day' || view === 'map';
   const dayLabel = hasDays && tab === 'itinerary' ? (isTripOngoing(trip) ? 'Today' : 'Day by day') : undefined;
@@ -607,7 +617,7 @@ export default function TripScreen() {
     });
 
   const onCopy = async () => {
-    if (!user) return router.push('/sign-in');
+    if (!user) return askToJoin({ reason: 'copy', name: trip.title, persist: { kind: 'copy-trip', tripId: trip.id } });
     try {
       const copyId = await copyTrip(trip.id);
       router.replace(`/trips/${copyId}`);
@@ -895,6 +905,9 @@ export default function TripScreen() {
         </Row>
       ) : null}
 
+      {/* Signed out: what an account adds to a trip you're reading (the plans below stay open to everyone). */}
+      {!user ? <MakeItYours onCopy={onCopy} onMap={() => askToJoin({ reason: 'map', resume: () => setView('map') })} /> : null}
+
       <View style={{ gap: Spacing.two, zIndex: 10 }}>
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
         {(tab === 'itinerary' || tab === 'ideas') && (
@@ -918,7 +931,14 @@ export default function TripScreen() {
                   </ThemedText>
                 </Pressable>
               ) : null}
-              <ViewSwitch value={view} onChange={setView} dayLabel={dayLabel} datedOnly={tab === 'itinerary'} />
+              <ViewSwitch
+                value={view}
+                onChange={setView}
+                dayLabel={dayLabel}
+                datedOnly={tab === 'itinerary'}
+                locked={lockedViews}
+                onLocked={(v) => askToJoin({ reason: v === 'map' ? 'map' : 'calendar', resume: () => setView(v) })}
+              />
               {tab === 'itinerary' && !ownLayout ? <TypeFilter items={items.filter((i) => i.day)} value={filter} onChange={setFilter} /> : null}
             </View>
           </View>

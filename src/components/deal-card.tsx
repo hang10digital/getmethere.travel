@@ -15,6 +15,7 @@ import { selectCurrentUser, useStore, type NewItem } from '@/lib/store';
 
 import type { Heartable } from '@/lib/hearts';
 import type { TripSaveable } from '@/lib/trip-resources';
+import { askToJoin } from '@/lib/join-prompt';
 
 import { HeartButton } from './heart-button';
 import { Photo, standInFor } from './place-card';
@@ -122,7 +123,10 @@ export function DealCard({
   const [error, setError] = useState<string | null>(null);
 
   const plan = async () => {
-    if (!user) return router.push('/sign-in');
+    if (!user) return askToJoin({ reason: 'plan', resume: () => void makeTrip() });
+    await makeTrip();
+  };
+  const makeTrip = async () => {
     setBusy(true);
     setError(null);
     try {

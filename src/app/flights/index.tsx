@@ -32,6 +32,7 @@ import { originCode, useLiveFares } from '@/lib/fares';
 import { useFromField, useHomeFrom } from '@/lib/flight-home';
 import { resolvePlace } from '@/lib/geo';
 import { selectCurrentUser, useStore } from '@/lib/store';
+import { usePageMeta } from '@/lib/page-meta';
 
 type Sort = 'cheapest' | 'drop' | 'soonest';
 const SAMPLE_SORTS: { value: Sort; label: string }[] = [
@@ -74,6 +75,7 @@ const continentOf = (d: FlightDeal) => resolvePlace(d.to)?.continent ?? '';
  * instead, with From working on them like Explore Trips.
  */
 export default function FlightsScreen() {
+  usePageMeta({ title: 'Flight deals', description: 'Cheap flight deals from your nearest airport, fares below the usual price, and award seats on points.' });
   const user = useStore(selectCurrentUser);
   const params = useLocalSearchParams<{ from?: string }>();
   const [from, setFrom] = useFromField(params.from);

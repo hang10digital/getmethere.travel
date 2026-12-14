@@ -7,6 +7,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { toggleLike } from '@/lib/api';
 import { selectCurrentUser, selectLiked, useStore } from '@/lib/store';
 import type { Trip, User } from '@/lib/types';
+import { askToJoin } from '@/lib/join-prompt';
 
 import { Avatar } from './avatar';
 import { FollowButton } from './follow-button';
@@ -35,7 +36,7 @@ export function TripAuthorBar({
   const [busy, setBusy] = useState(false);
 
   const signedIn = (action: () => Promise<unknown>) => async () => {
-    if (!me) return router.push('/sign-in');
+    if (!me) return askToJoin({ reason: 'save', name: 'this trip' });
     setBusy(true);
     try {
       await action();

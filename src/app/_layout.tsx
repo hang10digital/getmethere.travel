@@ -1,6 +1,7 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect } from 'react';
 
+import { JoinSheetHost } from '@/components/join-sheet';
 import { ErrorScreen, isChunkLoadError, PageErrorBoundary, reloadForNewVersion } from '@/components/error-boundary';
 import { SiteHeader } from '@/components/site-header';
 import { ThemedView } from '@/components/themed-view';
@@ -33,6 +34,8 @@ export default function RootLayout() {
         </PageErrorBoundary>
         {/* "Saved · Add to a trip" after a Save bookmark, and the trip picker. */}
         <TripSaveHost />
+        {/* Signed out: the sign-up sheet for Save, +, Copy... and the gentle banner after some reading. */}
+        <JoinSheetHost />
       </ThemedView>
     </ThemeProvider>
   );

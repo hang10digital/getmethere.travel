@@ -10,6 +10,7 @@ import { useLoad } from '@/hooks/use-load';
 import { cityOptions } from '@/lib/api';
 import { CITY_STYLES, STAY_LENGTHS, type CityFilters } from '@/lib/discover';
 import { MONTH_ORDER, optionsFrom } from '@/lib/explore';
+import { usePageMeta } from '@/lib/page-meta';
 
 type Sort = 'popular' | 'things' | 'az';
 const SORTS: { value: Sort; label: string }[] = [
@@ -21,6 +22,7 @@ const EMPTY: CityFilters = { query: '', continent: [], country: [], style: [], s
 
 /** Explore → Cities: places travellers go, with what they do there, how long they stay and when. */
 export default function CitiesScreen() {
+  usePageMeta({ title: 'City travel guides', description: 'Travel guides for cities around the world: things to do, where to eat and stay, neighbourhoods, sample days and real trips from travellers.' });
   const [filters, setFilters] = useState<CityFilters>(EMPTY);
   const [sort, setSort] = useState<Sort>('popular');
   const [places, setPlaces] = useState<{ continent: string; country: string }[]>([]);

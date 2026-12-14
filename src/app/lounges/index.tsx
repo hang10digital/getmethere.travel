@@ -13,6 +13,7 @@ import { airportHref } from '@/lib/airport-guide';
 import { accessTo, AIRPORTS, airportByCode, LOUNGES, loungeDetails, loungesFor } from '@/lib/lounges';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { walletSize } from '@/lib/wallet';
+import { usePageMeta } from '@/lib/page-meta';
 
 type LoungeSort = 'yours' | 'az' | 'terminal';
 const LOUNGE_SORTS: { value: LoungeSort; label: string }[] = [
@@ -22,6 +23,7 @@ const LOUNGE_SORTS: { value: LoungeSort; label: string }[] = [
 ];
 /** Explore → Lounges: the lounges at an airport, and which ones your cards and status get you into. */
 export default function LoungesScreen() {
+  usePageMeta({ title: 'Airport lounges', description: 'Airport lounges by airport: who gets in with which card, status or ticket, hours and what travellers say.' });
   const params = useLocalSearchParams<{ airport?: string }>();
   const user = useStore(selectCurrentUser);
   const stored = useStore(selectMyWallet);

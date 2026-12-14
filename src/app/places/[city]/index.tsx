@@ -39,6 +39,7 @@ import { Comments, VoteArrows } from '@/components/reviews';
 import { useContentVotes } from '@/hooks/use-content-votes';
 import { cityHeartKey } from '@/lib/hearts';
 import { countryByName, flag } from '@/lib/countries';
+import { usePageMeta } from '@/lib/page-meta';
 import { CityAirports } from '@/components/city-airports';
 import { CityCarLine } from '@/components/rental-car-ui';
 import { GuideIntro } from '@/components/guide-ui';
@@ -47,6 +48,7 @@ import { HScroll } from '@/components/hscroll';
 export default function CityScreen() {
   const { city, loading, error } = useCity();
   usePageTitle(city?.name);
+  usePageMeta(city ? { title: `${city.name} travel guide`, description: `Plan a trip to ${city.name}: things to do, where to eat and stay, neighbourhoods, sample days and real itineraries from travellers.` } : null);
   const areas = useCityAreas(city);
   const { lists } = useCityLists(city?.key);
   const cover = useCityCover(city);
