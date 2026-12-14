@@ -115,17 +115,20 @@ export function TripSaveHost() {
 // ---------- The link on pages ----------
 
 /** "Save to a trip" for a guide, neighbourhood or day page's header. */
-export function SaveToTripLink({ thing, label = 'Save to a trip' }: { thing: TripSaveable; label?: string }) {
+export function SaveToTripLink({ thing, label = 'Save to a trip', quiet }: { thing: TripSaveable; label?: string; quiet?: boolean }) {
   const theme = useTheme();
   const user = useStore(selectCurrentUser);
+  // `quiet`: the small grey version for a meta line (a guide's "Updated … · 5 min read" row).
+  const color = quiet ? theme.textSecondary : theme.text;
   return (
     <Pressable
       onPress={() => (user ? pickTripFor(thing) : router.push('/sign-in'))}
       hitSlop={8}
       accessibilityRole="button"
+      accessibilityLabel={label}
       style={({ pressed }) => [styles.link, pressed && { opacity: 0.6 }]}>
-      <LineIcon name="luggage" color={theme.text} size={17} />
-      <ThemedText type="small" style={{ fontWeight: '600', fontSize: 15 }}>
+      <LineIcon name={quiet ? 'plus' : 'luggage'} color={color} size={quiet ? 14 : 17} />
+      <ThemedText type="small" themeColor={quiet ? 'textSecondary' : undefined} style={quiet ? { fontWeight: '600' } : { fontWeight: '600', fontSize: 15 }}>
         {label}
       </ThemedText>
     </Pressable>
