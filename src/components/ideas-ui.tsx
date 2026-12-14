@@ -13,7 +13,7 @@ import { CUISINES, cuisinesOf, kindOf } from '@/lib/thing-kinds';
 
 import { KIND_LABEL, type TicketKind, type TicketProduct } from '@/lib/ticket-catalog';
 
-import { AreaPhoto } from './area-ui';
+import { AreaPhoto, areaHeart } from './area-ui';
 import { experienceHref } from './city-ui';
 import { CardStats } from './card-stats';
 import { useThingStats } from './heart-button';
@@ -240,6 +240,7 @@ export function AreaCard({ area, city, href, cityArea, photo = false }: { area: 
           ) : (
             head
           )}
+          {cityArea ? <AddToTripButton thing={areaHeart(cityArea, city.name)} /> : null}
         </View>
       ) : null}
       <View style={{ gap: Spacing.three }}>

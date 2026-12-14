@@ -243,6 +243,7 @@ export function CityCard({ city, note }: { city: CitySummary; note?: string }) {
               {city.name}
             </ThemedText>
           </View>
+          <AddToTripButton thing={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }} />
         </View>
         <CardStats
           save={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }}

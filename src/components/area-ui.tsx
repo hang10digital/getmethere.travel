@@ -7,6 +7,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { AREA_TAGS, areaContentKey, type AreaEdit, type AreaTag, type CityArea } from '@/lib/areas';
 import { AREA_SEEDS } from '@/lib/areas-data';
 import { areaHeartKey, type Heartable } from '@/lib/hearts';
+import { AddToTripButton } from './save-to-trip';
 import { PhotoCredit } from './photo-credit';
 import { useThingStats } from './heart-button';
 import { CardStats, type CardNumbers } from './card-stats';
@@ -108,6 +109,7 @@ export function NeighbourhoodCard({ area, cityName, full }: { area: CityArea; ci
               {area.name}
             </ThemedText>
           </View>
+          <AddToTripButton thing={areaHeart(area, cityName)} />
         </View>
         <CardStats stats={numbers} places={area.places.length} save={areaHeart(area, cityName)} />
         <ThemedText type="small" numberOfLines={full ? undefined : 3}>

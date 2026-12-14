@@ -125,13 +125,17 @@ const styles = StyleSheet.create({
   save: { alignSelf: 'flex-start' },
   corner: { position: 'absolute', top: Spacing.two, right: Spacing.two, zIndex: 3 },
   plus: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#ffffff',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.62)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.7)',
     alignItems: 'center',
     justifyContent: 'center',
-    ...(Platform.OS === 'web' ? ({ boxShadow: '0 1px 4px rgba(0,0,0,0.3)', cursor: 'pointer' } as object) : { elevation: 3 }),
+    ...(Platform.OS === 'web'
+      ? ({ backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', boxShadow: '0 1px 3px rgba(0,0,0,0.18)', cursor: 'pointer' } as object)
+      : { elevation: 1 }),
   },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   savedWide: { alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 12 },
@@ -139,7 +143,7 @@ const styles = StyleSheet.create({
 });
 
 /**
- * The round white "+" in the top right corner of a card's photo: the quick way to put the thing in a
+ * The small frosted round "+" in the top right corner of a card's photo: the quick way to put the thing in a
  * trip. It opens the same trip picker as every other Add to trip (Undo and Pick a day included).
  * Give it what to add the way SaveToTrip takes it (place / places / items), or `thing` for a guide, day,
  * list or fare kept with the trip. Sits in the card's top right; Featured badges and stock photo credits
@@ -180,9 +184,9 @@ export function AddToTripButton({
         onPress={open}
         accessibilityRole="button"
         accessibilityLabel="Add to trip"
-        hitSlop={6}
-        style={({ pressed }) => [styles.plus, { opacity: pressed ? 0.8 : 1 }]}>
-        <LineIcon name="plus" color="#1F2937" size={18} />
+        hitSlop={10}
+        style={({ pressed }) => [styles.plus, { opacity: pressed ? 0.7 : 1 }]}>
+        <LineIcon name="plus" color="#1F2937" size={16} />
       </Pressable>
     </HoverHint>
   );
