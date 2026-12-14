@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -17,7 +17,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * when it starts (or which day of it you're on), how long it is, and for planners what's priced so far.
  * Counts nobody plans by (miles, flights, things to do) are left out on purpose.
  */
-export function TripFacts({ trip, items, budget }: { trip: Trip; items: ItineraryItem[]; budget?: string | null }) {
+export function TripFacts({ trip, items, budget, lead }: { trip: Trip; items: ItineraryItem[]; budget?: string | null; lead?: ReactNode }) {
   const theme = useTheme();
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
   const nights = tripRoute(items)
@@ -37,9 +37,10 @@ export function TripFacts({ trip, items, budget }: { trip: Trip; items: Itinerar
   if (nights) parts.push({ value: String(nights), label: nights === 1 ? 'night' : 'nights' });
   if (budget) parts.push({ value: budget, label: 'priced so far' });
 
-  if (!when && !parts.length) return null;
+  if (!when && !parts.length && !lead) return null;
   return (
-    <View style={styles.facts} accessibilityRole="summary">
+    <View style={[styles.facts, lead ? { zIndex: 30 } : null]} accessibilityRole="summary">
+      {lead}
       {when ? (
         <View style={styles.when}>
           <View style={[styles.dot, { backgroundColor: Accent }]} />
@@ -64,9 +65,111 @@ export function TripFacts({ trip, items, budget }: { trip: Trip; items: Itinerar
   );
 }
 
+/** Route stops shown before the rest fold behind "Show all N stops". */
+const ROUTE_FOLD = 6;
+
+const SIDE_KEY = 'getmethere-side-cards';
+const readClosed = (): Record<string, boolean> => {
+  if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return {};
+  try {
+    return JSON.parse(localStorage.getItem(SIDE_KEY) ?? '{}') as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+};
+
 /**
- * The side of the trip page: the route as a timeline with nights, then who's going (passed in).
- * On wide screens it sits in a sticky side column; on phones it runs above the plans, with the route on one line.
+ * A card in the trip page's side column with a heading you can tap to fold it away. Folded cards stay
+ * folded on every trip (remembered in the browser), so people who never look at the route can tuck it away once.
+ */
+export function SideCard({ id, title, right, children }: { id: string; title: string; right?: ReactNode; children: ReactNode }) {
+  const theme = useTheme();
+  const [closed, setClosed] = useState(() => !!readClosed()[id]);
+  const toggle = () => {
+    const next = !closed;
+    setClosed(next);
+    if (Platform.OS === 'web' && typeof localStorage !== 'undefined') localStorage.setItem(SIDE_KEY, JSON.stringify({ ...readClosed(), [id]: next }));
+  };
+  return (
+    <View style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }, closed && { gap: 0 }]}>
+      <View style={styles.cardHead}>
+        <Pressable
+          onPress={toggle}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: !closed }}
+          accessibilityLabel={`${title}, ${closed ? 'show' : 'hide'}`}
+          style={styles.cardToggle}>
+          <Heading>{title}</Heading>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11, lineHeight: 14 }}>
+            {closed ? '▸' : '▾'}
+          </ThemedText>
+        </Pressable>
+        {!closed && right ? right : null}
+      </View>
+      {closed ? null : children}
+    </View>
+  );
+}
+
+/** The route as a timeline with nights. Long routes show the first stops and the last, with the middle folded. */
+function RouteTimeline({ items }: { items: ItineraryItem[] }) {
+  const theme = useTheme();
+  const route = tripRoute(items);
+  const [all, setAll] = useState(false);
+  const long = route.length > ROUTE_FOLD + 1;
+  const hidden = long && !all ? route.length - ROUTE_FOLD : 0;
+  // Folded: the first stops, then "N more stops", then the last stop (usually home).
+  const shown = hidden ? [...route.slice(0, ROUTE_FOLD - 1), null, route[route.length - 1]] : route;
+  return (
+    <View style={styles.route}>
+      {shown.map((s, i) => {
+        const last = i === shown.length - 1;
+        if (!s)
+          return (
+            <View key="more" style={styles.stop}>
+              <View style={styles.rail}>
+                <View style={[styles.line, styles.dashed, { borderColor: theme.textSecondary }]} />
+              </View>
+              <Pressable onPress={() => setAll(true)} hitSlop={6} accessibilityRole="button" style={{ flex: 1, paddingBottom: Spacing.two + 2 }}>
+                <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                  {hidden} more {hidden === 1 ? 'stop' : 'stops'} · Show all {route.length}
+                </ThemedText>
+              </Pressable>
+            </View>
+          );
+        return (
+          <View key={`${s.name}-${i}`} style={styles.stop}>
+            <View style={styles.rail}>
+              <View style={[styles.node, s.home ? { borderColor: theme.textSecondary } : { borderColor: theme.text, backgroundColor: theme.text }]} />
+              {!last ? <View style={[styles.line, { backgroundColor: theme.backgroundSelected }]} /> : null}
+            </View>
+            <View style={{ flex: 1, paddingBottom: !last ? Spacing.two + 2 : 0 }}>
+              <ThemedText type="smallBold">{s.name}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
+                {[s.day ? formatDay(s.day) : '', s.home ? (i === 0 ? 'Start' : 'Home') : s.nights ? plural(s.nights, 'night', 'nights') : 'Day trip']
+                  .filter(Boolean)
+                  .join(' · ')}
+              </ThemedText>
+            </View>
+          </View>
+        );
+      })}
+      {long && all ? (
+        <Pressable onPress={() => setAll(false)} hitSlop={6} accessibilityRole="button">
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontWeight: '600' }}>
+            Show fewer stops
+          </ThemedText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The side of the trip page: the route as a timeline with nights, and who's going, each in its own card
+ * that folds away. On wide screens they sit in a sticky side column; on phones they run above the plans
+ * as one card, with the route on one line.
  */
 export function TripOverview({
   items,
@@ -74,6 +177,7 @@ export function TripOverview({
   compact,
   peopleHeading = "Who's going",
   children,
+  after,
 }: {
   items: ItineraryItem[];
   /** "Who's going" for people on the trip; "Planned by" for everyone else. */
@@ -81,54 +185,54 @@ export function TripOverview({
   emptyText: string;
   /** Phones: the route on one line. */
   compact?: boolean;
-  /** Who's going, shown under the route. */
+  /** Who's going. */
   children?: ReactNode;
+  /** Phones: extra rows (trip tools) at the end of the one card. */
+  after?: ReactNode;
 }) {
   const theme = useTheme();
   const route = tripRoute(items);
   const hasRoute = route.length > 1;
 
-  return (
-    <View style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-      {!items.length ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          {emptyText}
-        </ThemedText>
-      ) : null}
-
-      {hasRoute ? (
-        compact ? (
+  if (compact)
+    return (
+      <View style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+        {!items.length ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {emptyText}
+          </ThemedText>
+        ) : null}
+        {hasRoute ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ lineHeight: 20 }}>
             {route.map((s) => `${s.name}${s.nights ? ` (${plural(s.nights, 'night', 'nights')})` : ''}`).join('  →  ')}
           </ThemedText>
-        ) : (
-          <View style={styles.route}>
-            <Heading>Route</Heading>
-            {route.map((s, i) => (
-              <View key={`${s.name}-${i}`} style={styles.stop}>
-                <View style={styles.rail}>
-                  <View style={[styles.node, s.home ? { borderColor: theme.textSecondary } : { borderColor: theme.text, backgroundColor: theme.text }]} />
-                  {i < route.length - 1 ? <View style={[styles.line, { backgroundColor: theme.backgroundSelected }]} /> : null}
-                </View>
-                <View style={{ flex: 1, paddingBottom: i < route.length - 1 ? Spacing.two + 2 : 0 }}>
-                  <ThemedText type="smallBold">{s.name}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
-                    {[s.day ? formatDay(s.day) : '', s.home ? (i === 0 ? 'Start' : 'Home') : s.nights ? plural(s.nights, 'night', 'nights') : 'Day trip']
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </ThemedText>
-                </View>
-              </View>
-            ))}
+        ) : null}
+        {children ? (
+          <View style={[styles.section, (hasRoute || !items.length) && { borderTopWidth: 1, paddingTop: Spacing.three, borderColor: theme.backgroundSelected }]}>
+            {children}
           </View>
-        )
-      ) : null}
+        ) : null}
+        {after}
+      </View>
+    );
 
-      {children ? (
-        <View style={[styles.section, (hasRoute || !items.length) && { borderTopWidth: 1, paddingTop: Spacing.three, borderColor: theme.backgroundSelected }]}>
-          {compact ? null : <Heading>{peopleHeading}</Heading>}
-          {children}
+  return (
+    <View style={{ gap: Spacing.three }}>
+      {hasRoute ? (
+        <SideCard id="route" title={route.length > 2 ? `Route · ${route.length} stops` : 'Route'}>
+          <RouteTimeline items={items} />
+        </SideCard>
+      ) : !items.length ? (
+        <View style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {emptyText}
+          </ThemedText>
         </View>
+      ) : null}
+      {children ? (
+        <SideCard id="people" title={peopleHeading}>
+          <View style={styles.section}>{children}</View>
+        </SideCard>
       ) : null}
     </View>
   );
@@ -155,4 +259,7 @@ const styles = StyleSheet.create({
   rail: { width: 12, alignItems: 'center', paddingTop: 5 },
   node: { width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   line: { width: 2, flex: 1, marginTop: 2 },
+  dashed: { width: 0, backgroundColor: 'transparent', borderLeftWidth: 2, borderStyle: 'dashed', marginTop: 0 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  cardToggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
 });

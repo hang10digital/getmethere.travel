@@ -1,0 +1,316 @@
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Link, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { AREA_SEEDS } from '@/lib/areas-data';
+import { curatedCover, useCityCover } from '@/lib/city-photos';
+import { cityKeyOf, slug, type City } from '@/lib/discover';
+import { guideFor, readingMinutes } from '@/lib/guides';
+import { GUIDE_SEEDS } from '@/lib/guides-data';
+import { useStockPhoto } from '@/lib/stock-photos';
+import { STAGE_LABEL, type TripStage } from '@/lib/trip-stage';
+import type { ItineraryItem, Trip } from '@/lib/types';
+
+import { guideHref } from './guide-ui';
+import { HomeTripCover } from './home-cards';
+import { LineIcon, type LineIconName } from './line-icon';
+import { countdown } from './next-trip';
+import { ThemedText } from './themed-text';
+import { shortRange } from './trip-card';
+import { STAGE_TONE } from './trip-stage-pill';
+
+// ---- The slider at the top of Home -------------------------------------------------------------------
+
+export type Slide = {
+  key: string;
+  /** Small caps line over the title: "CITY GUIDE · 6 MIN READ". */
+  kicker: string;
+  title: string;
+  sub: string;
+  cta: string;
+  href: Href;
+  /** The photo, when we have one. */
+  photo?: string;
+  /** Else a city to find a cover for (its hand-picked photo, then Wikipedia, then a stock photo). */
+  city?: string;
+};
+
+const SLIDE_MS = 7000;
+
+/** A city's cover for a slide, by name: its hand-picked photo first, then what the city page would show. */
+function useNamedCityCover(name: string | undefined): string | undefined {
+  const key = cityKeyOf(name);
+  const curated = key ? curatedCover(key) : null;
+  const city = !curated && key ? ({ key, name: name!.split(',')[0].trim(), trips: [], places: [], ideas: [], experiences: [], dayTrips: [], stays: [], nights: [] } as unknown as City) : null;
+  const cover = useCityCover(city);
+  const stock = useStockPhoto(!name || curated || cover ? null : `${name.split(',')[0]} city`);
+  return curated?.url ?? cover?.url ?? stock?.url;
+}
+
+function SlidePhoto({ slide }: { slide: Slide }) {
+  const cityUrl = useNamedCityCover(slide.photo ? undefined : slide.city);
+  const url = slide.photo ?? cityUrl;
+  return url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null;
+}
+
+/**
+ * The top of Home: a big photo slider of what's worth a look right now (a guide, an event near home, the
+ * best fare from home, a trip people like, the AI Planner). It moves on by itself every few seconds,
+ * stops while the pointer is over it, and has dots and arrows to pick a slide.
+ */
+export function HomeSlider({ slides }: { slides: Slide[] }) {
+  const { width } = useWindowDimensions();
+  const phone = width < 640;
+  const [at, setAt] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const n = slides.length;
+  const index = n ? at % n : 0;
+  useEffect(() => {
+    if (paused || n < 2) return;
+    const t = setTimeout(() => setAt((i) => (i + 1) % n), SLIDE_MS);
+    return () => clearTimeout(t);
+  }, [at, paused, n]);
+  if (!n) return null;
+  const go = (d: number) => setAt((i) => (i + d + n) % n);
+  const height = width >= 1080 ? 460 : width >= 720 ? 400 : 340;
+  return (
+    <View
+      style={[styles.slider, { height }]}
+      // Pause while the pointer is over it (web), so nobody loses a slide mid-read.
+      {...(Platform.OS === 'web' ? ({ onMouseEnter: () => setPaused(true), onMouseLeave: () => setPaused(false) } as object) : {})}
+      accessibilityRole="none"
+      accessibilityLabel="Featured">
+      {slides.map((s, i) => (
+        <View
+          key={s.key}
+          style={[StyleSheet.absoluteFill, { opacity: i === index ? 1 : 0, zIndex: i === index ? 1 : 0 }, Platform.OS === 'web' ? ({ transition: 'opacity 600ms ease' } as object) : null]}
+          pointerEvents={i === index ? 'auto' : 'none'}
+          accessibilityElementsHidden={i !== index}>
+          <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <SlidePhoto slide={s} />
+          <LinearGradient
+            colors={['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.15)', 'rgba(0,0,0,0.72)']}
+            locations={[0, 0.4, 1]}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+          <Link href={s.href} asChild>
+            <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={`${s.title}. ${s.cta}`} />
+          </Link>
+          <View style={[styles.slideText, phone && { padding: Spacing.four, paddingBottom: Spacing.five + 4 }]} pointerEvents="box-none">
+            <ThemedText style={styles.slideKicker} numberOfLines={1}>
+              {s.kicker.toUpperCase()}
+            </ThemedText>
+            <ThemedText style={[styles.slideTitle, phone && { fontSize: 28, lineHeight: 33 }]} numberOfLines={2}>
+              {s.title}
+            </ThemedText>
+            <ThemedText style={styles.slideSub} numberOfLines={phone ? 2 : 2}>
+              {s.sub}
+            </ThemedText>
+            <Link href={s.href} asChild>
+              <Pressable style={styles.slideCta} accessibilityRole="link">
+                <ThemedText style={styles.slideCtaText}>{s.cta} →</ThemedText>
+              </Pressable>
+            </Link>
+          </View>
+        </View>
+      ))}
+      {n > 1 ? (
+        <View style={[styles.controls, phone && { right: Spacing.three, bottom: Spacing.three }]}>
+          {!phone ? (
+            <Pressable onPress={() => go(-1)} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Previous">
+              <LineIcon name="chevronLeft" size={16} color="#ffffff" />
+            </Pressable>
+          ) : null}
+          <View style={styles.dots}>
+            {slides.map((s, i) => (
+              <Pressable
+                key={s.key}
+                onPress={() => setAt(i)}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`Slide ${i + 1} of ${n}: ${s.title}`}
+                accessibilityState={{ selected: i === index }}
+                style={[styles.dot, i === index && styles.dotOn]}
+              />
+            ))}
+          </View>
+          {!phone ? (
+            <Pressable onPress={() => go(1)} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Next">
+              <LineIcon name="chevronRight" size={16} color="#ffffff" />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+// ---- Your trips, small -------------------------------------------------------------------------------
+
+/**
+ * Your trips as a compact strip on Home (My travel has the big version): a thumbnail, when, the name and
+ * its stage, for the next few trips.
+ */
+export function TripStrip({ trips, items, today, stages }: { trips: Trip[]; items: ItineraryItem[]; today: string; stages: Map<string, TripStage> }) {
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const across = width >= 900 ? 3 : width >= 600 ? 2 : 1;
+  return (
+    <View style={styles.strip}>
+      {trips.slice(0, across).map((t) => {
+        const stage = stages.get(t.id);
+        const when = t.startDate ? countdown(t, today) : null;
+        const tone = stage ? STAGE_TONE[stage] : null;
+        return (
+          <Link key={t.id} href={`/trips/${t.id}`} asChild>
+            <Pressable
+              style={StyleSheet.flatten([styles.mini, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }])}
+              accessibilityLabel={t.title}>
+              <View style={styles.miniThumb}>
+                <HomeTripCover trip={t} items={items} height={64} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                <ThemedText type="small" style={{ color: Accent, fontWeight: '700', fontSize: 12, lineHeight: 16 }} numberOfLines={1}>
+                  {when ? (when.now ? 'Happening now' : `${when.big === 'Tomorrow' ? 'Tomorrow' : `In ${when.big}`}`) : t.roughMonth ? 'Rough dates' : 'No dates yet'}
+                  {t.startDate ? (
+                    <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                      {`  ·  ${shortRange(t.startDate, t.endDate ?? t.startDate)}`}
+                    </ThemedText>
+                  ) : null}
+                </ThemedText>
+                <ThemedText type="smallBold" numberOfLines={1}>
+                  {t.title}
+                </ThemedText>
+                {stage && tone ? (
+                  <View style={styles.miniStage}>
+                    <View style={[styles.stageDot, { backgroundColor: tone.dot }]} />
+                    <ThemedText type="small" style={{ color: tone.fg, fontSize: 12, lineHeight: 16, fontWeight: '600' }}>
+                      {STAGE_LABEL[stage]}
+                    </ThemedText>
+                  </View>
+                ) : null}
+              </View>
+            </Pressable>
+          </Link>
+        );
+      })}
+    </View>
+  );
+}
+
+// ---- Quick ways in ----------------------------------------------------------------------------------
+
+const DOORS: { icon: LineIconName; label: string; hint: string; href: Href }[] = [
+  { icon: 'plane', label: 'Flight deals', hint: 'Cheap fares from home', href: '/flights' },
+  { icon: 'bed', label: 'Hotels', hint: 'Stays and prices', href: '/hotels' },
+  { icon: 'wallet', label: 'Points & miles', hint: 'Award deals and guides', href: '/flights/points' },
+  { icon: 'globe', label: 'Cities', hint: 'Guides, areas, things to do', href: '/cities' },
+  { icon: 'lightbulb', label: 'AI Planner', hint: 'A whole trip in a minute', href: '/trips/ai' },
+];
+
+/** A row of plain tiles into the big sections of the site, like a travel site's front page. */
+export function QuickDoors() {
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const narrow = width < 640;
+  return (
+    <View style={styles.doors}>
+      {DOORS.map((d) => (
+        <Link key={d.label} href={d.href} asChild>
+          <Pressable
+            style={StyleSheet.flatten([styles.door, narrow && styles.doorNarrow, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }])}>
+            <View style={[styles.doorIcon, { backgroundColor: theme.backgroundElement }]}>
+              <LineIcon name={d.icon} size={18} color={theme.text} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <ThemedText type="smallBold" numberOfLines={1}>
+                {d.label}
+              </ThemedText>
+              {!narrow ? (
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12, lineHeight: 16 }}>
+                  {d.hint}
+                </ThemedText>
+              ) : null}
+            </View>
+          </Pressable>
+        </Link>
+      ))}
+    </View>
+  );
+}
+
+// ---- Guides ------------------------------------------------------------------------------------------
+
+const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+
+export type GuideEntry = { key: string; cityKey: string; areaKey?: string; name: string; cityName: string };
+
+/** Every written guide (city and neighbourhood), with the names to show. Ones in `first` cities lead. */
+export function guideEntries(first: string[] = []): GuideEntry[] {
+  const list = Object.keys(GUIDE_SEEDS).map((key) => {
+    const [cityKey, areaKey] = key.split('|');
+    const cityName = titleCase(cityKey);
+    const area = areaKey ? (AREA_SEEDS[cityKey] ?? []).find((a) => slug(a.name) === areaKey) : undefined;
+    return { key, cityKey, areaKey, cityName, name: area ? area.name : cityName };
+  });
+  const rank = (g: GuideEntry) => (first.includes(g.cityKey) ? 0 : 1) + (g.areaKey ? 0.5 : 0);
+  return list.filter((g) => guideFor(g.key, g.name)).sort((a, b) => rank(a) - rank(b));
+}
+
+/** A guide as a card: photo, "City guide · 6 min read", its title and the first lines of its intro. */
+export function GuideCard({ entry }: { entry: GuideEntry }) {
+  const guide = guideFor(entry.key, entry.name);
+  const cityPhoto = useNamedCityCover(entry.areaKey ? undefined : entry.cityName);
+  const areaPhoto = useStockPhoto(entry.areaKey ? `${entry.name} ${entry.cityName}` : null);
+  if (!guide) return null;
+  const url = entry.areaKey ? areaPhoto?.url : cityPhoto;
+  return (
+    <Link href={guideHref(entry.cityKey, entry.areaKey)} asChild>
+      <Pressable style={{ gap: Spacing.two }} accessibilityLabel={guide.title}>
+        <View style={styles.guidePhoto}>
+          <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
+        </View>
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16, fontWeight: '600' }}>
+          {entry.areaKey ? `Neighbourhood guide · ${entry.cityName}` : 'City guide'} · {readingMinutes(guide.body)} min read
+        </ThemedText>
+        <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }} numberOfLines={1}>
+          {guide.title}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+          {guide.dek}
+        </ThemedText>
+      </Pressable>
+    </Link>
+  );
+}
+
+const styles = StyleSheet.create({
+  slider: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#1d2a30' },
+  slideText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.five, paddingBottom: Spacing.five + 8, gap: Spacing.two, maxWidth: 720 },
+  slideKicker: { color: 'rgba(255,255,255,0.9)', fontSize: 12, lineHeight: 16, fontWeight: '800', letterSpacing: 1.3 },
+  slideTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
+  slideSub: { color: 'rgba(255,255,255,0.92)', fontSize: 16, lineHeight: 22 },
+  slideCta: { alignSelf: 'flex-start', marginTop: Spacing.two, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
+  slideCtaText: { color: '#10302a', fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  controls: { position: 'absolute', right: Spacing.four, bottom: Spacing.four, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, zIndex: 5 },
+  arrow: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.5)' },
+  dotOn: { width: 20, backgroundColor: '#ffffff' },
+  strip: { flexDirection: 'row', gap: Spacing.three },
+  mini: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 16, padding: Spacing.two },
+  miniThumb: { width: 64, height: 64, borderRadius: 12, overflow: 'hidden' },
+  miniStage: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  stageDot: { width: 7, height: 7, borderRadius: 4 },
+  doors: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  door: { flexGrow: 1, flexBasis: 170, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
+  doorNarrow: { flexBasis: 140 },
+  doorIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  guidePhoto: { height: 170, borderRadius: 16, overflow: 'hidden' },
+});

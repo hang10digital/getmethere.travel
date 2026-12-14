@@ -1,10 +1,14 @@
 import { Link, Redirect } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { FollowButton } from '@/components/follow-button';
-import { HomeTripCover, IdeaIconRow, TripIconRow } from '@/components/home-cards';
+import { EventCard, eventHref, eventsHref } from '@/components/event-ui';
+import { guideHref } from '@/components/guide-ui';
+import { FlightDealCard } from '@/components/flight-deal-card';
+import { IdeaIconRow } from '@/components/home-cards';
+import { GuideCard, guideEntries, HomeSlider, QuickDoors, TripStrip, type Slide } from '@/components/home-feed';
 import { CityCard, PlacePhoto } from '@/components/place-card';
 import { Shelf } from '@/components/shelf';
 import { ThemedText } from '@/components/themed-text';
@@ -16,7 +20,12 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { findCities, loadHomePool, loadItemsFor, loadMyTrips, loadPeople, type CityHit } from '@/lib/api';
 import { cityKeyOf } from '@/lib/discover';
-import { daysUntil, formatRange, monthLabel } from '@/lib/dates';
+import { nextDatesLabel, upcoming as upcomingEvents, useEventsFor } from '@/lib/city-events';
+import { cityOf, fromNearHome, isDream, money, percentOff, SAMPLE_FLIGHT_DEALS } from '@/lib/deals';
+import { curatedCover } from '@/lib/city-photos';
+import { originCode, useLiveFares } from '@/lib/fares';
+import { guideFor, readingMinutes } from '@/lib/guides';
+import { tripStage, type TripStage } from '@/lib/trip-stage';
 import type { TripFacts } from '@/lib/explore';
 import {
   citiesForStyles,
@@ -86,6 +95,14 @@ export default function HomeScreen() {
   useLoad(() => loadPeople(peopleIds), user ? peopleIds.join(',') : '');
   const [followError, setFollowError] = useState<string | null>(null);
 
+  // Fares from home (the server picks the nearest airport when there's no home set).
+  const fares = useLiveFares(originCode(user?.homeAirport) ?? originCode(user?.homeCity) ?? '');
+  // Events near home and in the places your trips go.
+  const homeKey = cityKeyOf(user?.homeCity);
+  const tripCityKeys = myTrips.map((t) => cityKeyOf(t.destination)).filter((k): k is string => !!k);
+  const eventCityKeys = [...new Set([homeKey, ...tripCityKeys].filter((k): k is string => !!k))];
+  const { events } = useEventsFor(eventCityKeys);
+
   const today = localToday();
   const facts = pool.facts;
 
@@ -105,7 +122,7 @@ export default function HomeScreen() {
   };
 
   const upcoming = upcomingTrips(myTrips, today);
-  const [next, ...later] = upcoming;
+  const stages = new Map<string, TripStage>(myTrips.map((t) => [t.id, tripStage(t, items, today)]));
   const ideas = savedIdeas(upcoming, items).slice(0, SHELF_MAX);
 
   const followed = followingIds.map((id) => users.find((u) => u.id === id)).filter((u): u is User => !!u);
@@ -135,6 +152,85 @@ export default function HomeScreen() {
   const styleCities = citiesForStyles(styles_, cities, going).slice(0, SHELF_MAX);
   const profileGaps = !dreams.length || !home || !styles_.length;
 
+  // Fares: real ones from home when the server has them, else the sample deals that leave from near home.
+  const nearHome = SAMPLE_FLIGHT_DEALS.filter((d) => fromNearHome(user, d));
+  const dealPool = fares.available && fares.deals.length ? fares.deals : nearHome.length ? nearHome : SAMPLE_FLIGHT_DEALS;
+  const deals = [...dealPool]
+    .sort(
+      (a, b) =>
+        Number(isDream(dreams, b.toCity, b.country)) - Number(isDream(dreams, a.toCity, a.country)) ||
+        percentOff(b.price, b.usual) - percentOff(a.price, a.usual) ||
+        a.price - b.price,
+    )
+    .slice(0, SHELF_MAX);
+  const dealsFrom = fares.available && fares.deals.length ? fares.originCity : home?.label;
+  const soon = upcomingEvents(events, SHELF_MAX);
+  const eventPlaces = [...new Set(soon.map((e) => titleCase(e.cityKey)))];
+  const guides = guideEntries(eventCityKeys).slice(0, SHELF_MAX);
+
+  // The slider: one of each kind of thing worth a look, so it reads like a front page and not like My travel.
+  const slides: Slide[] = [];
+  const g = guides[0];
+  const gd = g ? guideFor(g.key, g.name) : null;
+  if (g && gd)
+    slides.push({
+      key: 'guide',
+      kicker: `${g.areaKey ? 'Neighbourhood guide' : 'City guide'} · ${readingMinutes(gd.body)} min read`,
+      title: gd.title,
+      sub: gd.dek,
+      cta: 'Read the guide',
+      href: guideHref(g.cityKey, g.areaKey),
+      city: g.cityName,
+    });
+  const ev = [...soon.slice(0, 5)].sort((a, b) => b.fame - a.fame)[0];
+  if (ev)
+    slides.push({
+      key: 'event',
+      kicker: `Happening soon in ${titleCase(ev.cityKey)} · ${nextDatesLabel(ev)}`,
+      title: ev.name,
+      sub: ev.summary,
+      cta: 'See the event',
+      href: eventHref(ev),
+      photo: ev.photoUrl,
+      city: titleCase(ev.cityKey),
+    });
+  const deal = deals.find((d) => d.usual) ?? deals[0];
+  if (deal) {
+    const off = percentOff(deal.price, deal.usual);
+    slides.push({
+      key: 'deal',
+      kicker: `Flight deal from ${deal.fromCity}${off ? ` · ${off}% off` : ''}`,
+      title: `${cityOf(deal)} from ${money(deal.price)}`,
+      sub: `${deal.stops === 0 ? 'Nonstop' : deal.stops === 1 ? 'One stop' : `${deal.stops} stops`} on ${deal.airline}, ${deal.return ? 'round trip' : 'one way'}. Fares like this don't last long.`,
+      cta: 'See flight deals',
+      href: '/flights',
+      city: `${cityOf(deal)}, ${deal.country}`,
+    });
+  }
+  const liked = mayLike[0] ? { trip: mayLike[0].trip, note: `Trip you may like · ${mayLike[0].why}` } : dreamTrips[0] ? { trip: dreamTrips[0].trip, note: `To your dream list · ${dreamTrips[0].dream}` } : null;
+  if (liked) {
+    const f = facts.get(liked.trip.id);
+    slides.push({
+      key: 'trip',
+      kicker: liked.note,
+      title: liked.trip.title,
+      sub: f?.places.length ? `Through ${listOf(f.places.slice(0, 4))}. Copy it and make it yours.` : 'Copy it and make it yours.',
+      cta: 'See the trip',
+      href: `/trips/${liked.trip.id}`,
+      photo: liked.trip.coverUrl,
+      city: liked.trip.destination || f?.places[0],
+    });
+  }
+  slides.push({
+    key: 'ai',
+    kicker: 'AI Planner',
+    title: 'Say where. Get a whole trip.',
+    sub: 'Tell it the place, the dates and what you like. You get days, stays and things to do you can change, then save as a trip.',
+    cta: 'Plan with AI',
+    href: '/trips/ai',
+    photo: curatedCover('kyoto')?.url,
+  });
+
   const peopleToFollow = suggestions.length > 0 && (
     <Shelf title={followed.length ? 'More travellers to follow' : 'Travellers to follow'} hint="Their trips will show up here">
       {suggestions.map(({ person, why }) => (
@@ -145,29 +241,58 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      <ThemedText type="subtitle">
-        {greeting()}, {user.name.split(' ')[0]}
-      </ThemedText>
+      <View style={s.hello}>
+        <ThemedText type="subtitle" style={{ fontSize: 26, lineHeight: 32 }}>
+          {greeting()}, {user.name.split(' ')[0]}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {todayLabel(today)}
+        </ThemedText>
+      </View>
 
-      {next ? (
-        <NextTrip trip={next} today={today} items={items} />
-      ) : (
-        <Link href="/trips/new" asChild>
-          <Pressable style={s.empty}>
+      <HomeSlider slides={slides} />
+
+      <QuickDoors />
+
+      <View style={{ gap: Spacing.three }}>
+        <View style={s.headRow}>
+          <ThemedText type="smallBold" style={{ fontSize: 18, lineHeight: 24 }}>
+            Your trips
+          </ThemedText>
+          <Link href="/trips">
             <ThemedText type="smallBold" style={{ color: Accent }}>
-              + Plan your next trip
+              My travel →
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Or copy one of the trips below and make it yours.
-            </ThemedText>
-          </Pressable>
-        </Link>
+          </Link>
+        </View>
+        {upcoming.length ? (
+          <TripStrip trips={upcoming} items={items} today={today} stages={stages} />
+        ) : (
+          <Link href="/trips/new" asChild>
+            <Pressable style={s.empty}>
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                + Plan your next trip
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Or copy one of the trips below and make it yours.
+              </ThemedText>
+            </Pressable>
+          </Link>
+        )}
+      </View>
+
+      {deals.length > 0 && (
+        <Shelf title={dealsFrom ? `Flight deals from ${dealsFrom.split(',')[0]}` : 'Flight deals'} hint={fares.available && fares.deals.length ? undefined : 'Sample fares for now'} more={{ href: '/flights', label: 'All deals' }}>
+          {deals.map((d) => (
+            <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} />
+          ))}
+        </Shelf>
       )}
 
-      {later.length > 0 && (
-        <Shelf title="Also coming up" more={{ href: '/trips', label: 'All my trips' }}>
-          {later.slice(0, SHELF_MAX).map((t) => (
-            <SmallTrip key={t.id} trip={t} today={today} items={items} />
+      {soon.length > 0 && (
+        <Shelf title="Happening soon" hint={eventPlaces.join(' · ')} more={{ href: eventsHref(soon[0].cityKey), label: 'All events' }}>
+          {soon.map((e) => (
+            <EventCard key={e.id} event={e} cityName={titleCase(e.cityKey)} />
           ))}
         </Shelf>
       )}
@@ -176,6 +301,14 @@ export default function HomeScreen() {
         <Shelf title="Ideas you've saved" hint="Not on a day yet">
           {ideas.map(({ item, trip }) => (
             <Idea key={item.id} item={item} trip={trip} />
+          ))}
+        </Shelf>
+      )}
+
+      {guides.length > 0 && (
+        <Shelf title="Travel guides" hint="Written guides to cities and neighbourhoods">
+          {guides.map((g) => (
+            <GuideCard key={g.key} entry={g} />
           ))}
         </Shelf>
       )}
@@ -291,67 +424,15 @@ const listOf = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, 
 
 const tripNote = (f?: TripFacts) => f?.places[0] ?? '';
 
-/** "Today · Day 3 of 8", "Tomorrow", "In 23 days", or a prompt to add dates. */
-function countdown(trip: Trip, today: string): { big: string; small: string } {
-  if (!trip.startDate || !trip.endDate)
-    return trip.roughMonth ? { big: `Around ${monthLabel(trip.roughMonth)}`, small: 'No exact dates yet' } : { big: 'No dates yet', small: 'Add a flight or a stay to set them' };
-  const range = formatRange(trip.startDate, trip.endDate);
-  if (trip.startDate <= today) {
-    const total = Math.round((Date.parse(`${trip.endDate}T00:00:00Z`) - Date.parse(`${trip.startDate}T00:00:00Z`)) / 86400000) + 1;
-    const day = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${trip.startDate}T00:00:00Z`)) / 86400000) + 1;
-    return { big: 'Happening now', small: `Day ${day} of ${total} · ${range}` };
-  }
-  const n = daysUntil(trip.startDate) ?? 0;
-  return { big: n === 1 ? 'Tomorrow' : `In ${n} days`, small: range };
-}
+const titleCase = (x: string) => x.replace(/\b\w/g, (c) => c.toUpperCase());
 
-/** The trip you're on or going on next, big. */
-function NextTrip({ trip, today, items }: { trip: Trip; today: string; items: ItineraryItem[] }) {
-  const { width } = useWindowDimensions();
-  const c = countdown(trip, today);
-  return (
-    <Link href={`/trips/${trip.id}`} asChild>
-      <Pressable accessibilityLabel={`${trip.title}, ${c.big}`} style={{ gap: Spacing.two }}>
-        <HomeTripCover trip={trip} items={items} height={width >= 1080 ? 440 : width >= 720 ? 380 : 300}>
-          <View style={s.heroText}>
-            <ThemedText style={s.kicker} numberOfLines={1}>
-              {c.big.toUpperCase()}
-              <ThemedText style={s.heroSub}>{c.small ? `  ·  ${c.small}` : ''}</ThemedText>
-            </ThemedText>
-            <ThemedText style={s.heroTitle} numberOfLines={1}>
-              {trip.title}
-            </ThemedText>
-          </View>
-        </HomeTripCover>
-        <TripIconRow trip={trip} items={items} part="rest-days" />
-      </Pressable>
-    </Link>
-  );
-}
-
-function SmallTrip({ trip, today, items }: { trip: Trip; today: string; items: ItineraryItem[] }) {
-  const c = countdown(trip, today);
-  return (
-    <Link href={`/trips/${trip.id}`} asChild>
-      <Pressable style={{ gap: Spacing.two }}>
-        <HomeTripCover trip={trip} items={items} height={160}>
-          <View style={s.smallText}>
-            <ThemedText style={s.smallTitle} numberOfLines={2}>
-              {trip.title}
-            </ThemedText>
-          </View>
-        </HomeTripCover>
-        <View style={s.countRow}>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 0 }}>
-            {c.big}
-          </ThemedText>
-          <TripIconRow trip={trip} items={items} part="when" />
-        </View>
-        <TripIconRow trip={trip} items={items} part="rest" />
-      </Pressable>
-    </Link>
-  );
-}
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** "Monday, December 14" */
+const todayLabel = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return `${WEEKDAY_NAMES[d.getUTCDay()]}, ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCDate()}`;
+};
 
 /** A saved idea: its photo and name, and which trip it's in. */
 function Idea({ item, trip }: { item: ItineraryItem; trip: Trip }) {
@@ -373,6 +454,8 @@ function Idea({ item, trip }: { item: ItineraryItem; trip: Trip }) {
 }
 
 const s = StyleSheet.create({
+  hello: { gap: 2 },
+  headRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
   empty: { borderColor: Accent, borderWidth: 1, borderStyle: 'dashed', borderRadius: 20, padding: Spacing.five, gap: Spacing.one, alignItems: 'center' },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   kicker: { color: '#ffffff', fontSize: 13, fontWeight: '700', letterSpacing: 1, opacity: 0.95 },
