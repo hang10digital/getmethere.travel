@@ -207,8 +207,9 @@ export default function MyTravelScreen() {
   const nextTrip = !current && !searching ? upcoming[0] : undefined;
   const mineShelves = nextTrip ? shownMine.map((g) => (g.value === 'upcoming' ? { ...g, title: 'Also coming up', entries: g.entries.filter((e) => e.id !== nextTrip.id) } : g)) : shownMine;
   const jumps = [
-    ...shownMine.map((g) => ({ id: `mt-${g.value}`, label: g.label, n: g.entries.length })),
+    ...shownMine.filter((g) => g.value !== 'archived').map((g) => ({ id: `mt-${g.value}`, label: g.label, n: g.entries.length })),
     ...(savedCount ? [{ id: 'saved', label: 'Saved', n: total(shownSaved) }] : []),
+    ...shownMine.filter((g) => g.value === 'archived').map((g) => ({ id: `mt-${g.value}`, label: g.label, n: g.entries.length })),
   ].filter((j) => j.n > 0);
 
   return (
@@ -278,10 +279,10 @@ export default function MyTravelScreen() {
               <ThemedText>No trips yet. Start one, or copy a trip from Discover.</ThemedText>
             </Card>
           )}
-          {shelves(mineShelves)}
+          {shelves(mineShelves.filter((g) => g.value !== 'archived'))}
 
           {(!searching || total(shownSaved) > 0) && (
-            <View nativeID="saved" style={[styles.savedHead, { borderTopColor: theme.backgroundSelected }, !total(mineShelves) && !nextTrip && styles.savedHeadAlone]}>
+            <View nativeID="saved" style={[styles.savedHead, { borderTopColor: theme.backgroundSelected }, !total(mineShelves.filter((g) => g.value !== 'archived')) && !nextTrip && styles.savedHeadAlone]}>
               <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
                 <ThemedText type="subtitle" style={{ fontSize: 24, lineHeight: 30 }}>
                   Saved
@@ -302,6 +303,8 @@ export default function MyTravelScreen() {
             </View>
           )}
           {shelves(shownSaved, (g) => (g.value === 'trips' ? 'Trips' : g.label))}
+          {/* Archived trips sit at the very bottom: put away, but still here. */}
+          {shelves(mineShelves.filter((g) => g.value === 'archived'))}
         </>
       )}
 
