@@ -569,7 +569,7 @@ export default function TripScreen() {
       isOwner={isOwner}
       compact={compact}
       print={print}
-      onManageSharing={onTrip ? () => setSharing(true) : undefined}
+      onManageSharing={isOwner ? () => setTab('settings') : undefined}
       onDuplicate={onTrip ? onCopy : undefined}
       onCheck={editable && user && !trip.archived ? () => setChecking(true) : undefined}
       checkCount={upcomingPlanner ? openIssues.length : 0}
