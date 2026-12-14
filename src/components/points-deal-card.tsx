@@ -35,53 +35,61 @@ const dates = (d: PointsDeal) => (d.return ? `${shortDay(d.depart)} – ${shortD
 /** "3h ago" from "Found 3h ago". */
 const ago = (iso: string) => foundAgo(iso).replace(/^Found /, '');
 
-/** A small filled pill with white text. */
-function Pill({ text, color, label }: { text: string; color: string; label?: string }) {
-  return (
-    <View style={[styles.pill, { backgroundColor: color }]} accessibilityLabel={label}>
-      <ThemedText style={styles.pillText} numberOfLines={1}>
-        {text}
-      </ThemedText>
-    </View>
-  );
-}
-
-/** Value per point (against the cash fare), seats left and how fresh the seats are, as pills. */
-function DealPills({ d }: { d: PointsDeal }) {
-  const value = dealValue(d);
-  const verdict = value ? VERDICT[value.verdict] : undefined;
-  const low = d.seats <= 2;
-  return (
-    <>
-      {value && verdict ? (
-        <Pill text={`${centsLabel(value.cents)}/pt · ${verdict.label}`} color={verdict.color} label={`${centsLabel(value.cents)} a point against ${money(d.cash)} cash: ${verdict.label}`} />
-      ) : null}
-      <Pill text={d.seats >= 9 ? '9+ seats' : d.seats === 1 ? 'Last seat' : `${d.seats} left`} color={low ? '#C4320A' : 'rgba(0,0,0,0.6)'} />
-      <Pill text={`🕒 ${ago(d.foundAt)}`} color="rgba(0,0,0,0.6)" label={foundAgo(d.foundAt)} />
-    </>
-  );
-}
-
 /** How you'd book it from your Wallet ("Chase → Aeroplan · ✓ Enough"), else the program it books through. */
-function BookLine({ d, wallet }: { d: PointsDeal; wallet?: Wallet | null }) {
+function BookLine({ d, wallet, quiet }: { d: PointsDeal; wallet?: Wallet | null; /** Grey text, no bold (List rows). */ quiet?: boolean }) {
   const p = rewardsById(d.pointsProgram);
   if (!p) return null;
   const path = bookPaths(d.pointsProgram, wallet)[0];
   const enough = path?.have !== undefined ? path.have >= d.points : undefined;
   return (
-    <Link href={rewardsHref(p.id)}>
-      <View style={styles.line}>
+    <Link href={rewardsHref(p.id)} style={quiet ? { minWidth: 0, maxWidth: '100%' } : undefined}>
+      <View style={[styles.line, quiet && { flexWrap: 'nowrap', minWidth: 0 }]}>
         <MarkLogo mark={rewardsMark(p)} size={18} />
-        <ThemedText type="small" themeColor={path ? 'text' : 'textSecondary'} numberOfLines={1} style={path ? { fontWeight: '600', flexShrink: 1 } : { flexShrink: 1 }}>
+        <ThemedText type="small" themeColor={path && !quiet ? 'text' : 'textSecondary'} numberOfLines={1} style={path && !quiet ? { fontWeight: '600', flexShrink: 1 } : { flexShrink: 1 }}>
           {path ? path.label : fullName(p)}
         </ThemedText>
         {enough !== undefined ? (
-          <ThemedText type="small" style={{ color: enough ? '#0B7A5C' : '#8A6D1F' }} numberOfLines={1}>
-            {enough ? '✓ Enough' : `${Math.max(1, Math.round((d.points - (path!.have ?? 0)) / 1000))}k short`}
+          <ThemedText type="small" style={quiet ? { flexShrink: 0 } : { color: enough ? '#0B7A5C' : '#8A6D1F' }} themeColor={quiet ? 'textSecondary' : undefined} numberOfLines={1}>
+            {quiet ? (enough ? '✓' : `· ${Math.max(1, Math.round((d.points - (path!.have ?? 0)) / 1000))}k short`) : enough ? '✓ Enough' : `${Math.max(1, Math.round((d.points - (path!.have ?? 0)) / 1000))}k short`}
           </ThemedText>
         ) : null}
       </View>
     </Link>
+  );
+}
+
+/** "Found 9h ago · Last seat": grey, with red only for the last one or two seats. `short` drops "Found". */
+function Freshness({ d, short }: { d: PointsDeal; short?: boolean }) {
+  const low = d.seats <= 2;
+  if (short && !low) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 0 }}>
+        {ago(d.foundAt)}
+      </ThemedText>
+    );
+  }
+  const seats = d.seats === 1 ? 'Last seat' : low ? '2 seats left' : d.seats >= 9 ? '9+ seats' : `${d.seats} seats`;
+  return (
+    <View style={[styles.line, { flexWrap: 'nowrap', flexShrink: 0 }]}>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+        {`${short ? ago(d.foundAt) : foundAgo(d.foundAt)} ·`}
+      </ThemedText>
+      <ThemedText type="small" numberOfLines={1} themeColor={low ? undefined : 'textSecondary'} style={low ? { color: '#C4320A', fontWeight: '600' } : undefined}>
+        {seats}
+      </ThemedText>
+    </View>
+  );
+}
+
+/** "13¢/pt · Great" as quiet coloured text, for List rows. */
+function RowValue({ d }: { d: PointsDeal }) {
+  const value = dealValue(d);
+  const verdict = value ? VERDICT[value.verdict] : undefined;
+  if (!value || !verdict) return null;
+  return (
+    <ThemedText type="small" style={{ color: verdict.color, fontWeight: '600' }} accessibilityLabel={`${centsLabel(value.cents)} a point against ${money(d.cash)} cash: ${verdict.label}`}>
+      {`${centsLabel(value.cents)}/pt · ${verdict.label}`}
+    </ThemedText>
   );
 }
 
@@ -91,11 +99,13 @@ const findSeats = () => {
 };
 
 /**
- * An award fare as a card, the same shape as a cash deal. The photo carries the quick reads as pills
- * (value per point against the cash fare, seats left, when they were found); under it only the city and
- * points, the route and dates, airline · cabin · stops, and how you'd book it from your Wallet.
+ * An award fare as a card, the same shape as a cash deal, with nothing on the photo but the +. Under it,
+ * two balanced columns: city, route and date, airline · cabin · stops and your Wallet path on the left;
+ * points, fees, value per point (in its verdict colour) and freshness/seats on the right. Find seats sits
+ * bottom left and Plan this trip bottom right.
  */
 export function PointsDealCard({ deal: d, wallet, sample }: { deal: PointsDeal; wallet?: Wallet | null; sample?: boolean }) {
+  const logo = d.airlineCode ? airlineLogoUrl(d.airlineCode) : undefined;
   return (
     <DealCard
       id={d.id}
@@ -106,10 +116,26 @@ export function PointsDealCard({ deal: d, wallet, sample }: { deal: PointsDeal; 
       title={d.toCity}
       price={pointsText(d.points)}
       priceNote={`+ ${money(d.price)} fees`}
-      facts={[`${d.airline} · ${d.cabin} · ${stopsText(d.stops)}`]}
-      logo={d.airlineCode ? airlineLogoUrl(d.airlineCode) : undefined}
-      photoBadges={<DealPills d={d} />}
-      extra={<BookLine d={d} wallet={wallet} />}
+      rows={
+        <>
+          <View style={styles.cardRow}>
+            <View style={[styles.line, { flexShrink: 1 }]}>
+              {logo ? <Image source={{ uri: logo }} style={styles.smallLogo} contentFit="contain" accessibilityIgnoresInvertColors /> : null}
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {`${d.airline} · ${d.cabin} · ${stopsText(d.stops)}`}
+              </ThemedText>
+            </View>
+            <RowValue d={d} />
+          </View>
+          <View style={styles.cardRow}>
+            <View style={{ flexShrink: 1, minWidth: 0, overflow: 'hidden' }}>
+              <BookLine d={d} wallet={wallet} quiet />
+            </View>
+            <Freshness d={d} short />
+          </View>
+        </>
+      }
+      spreadActions
       book={AWARD_TOOLS[0] ? { label: 'Find seats', onPress: findSeats } : undefined}
       tripTitle={`${d.toCity} trip`}
       items={flightDealItems(d)}
@@ -119,8 +145,9 @@ export function PointsDealCard({ deal: d, wallet, sample }: { deal: PointsDeal; 
 }
 
 /**
- * The same award as one compact row, like a flight search result: airline, where and when, the pills,
- * your Wallet path, points + fees, and Find seats. Rows wrap onto more lines on phones.
+ * The same award as one compact row, like a flight search result: airline, where and when; your Wallet
+ * path and when the seats were found in quiet grey (red only for the last 1–2 seats); then points, fees and
+ * the value per point in its verdict colour, and Find seats. No pills, so the row stays calm. Rows wrap onto more lines on phones.
  */
 export function PointsDealRow({ deal: d, wallet, sample }: { deal: PointsDeal; wallet?: Wallet | null; sample?: boolean }) {
   const theme = useTheme();
@@ -144,10 +171,8 @@ export function PointsDealRow({ deal: d, wallet, sample }: { deal: PointsDeal; w
         </View>
       </View>
       <View style={styles.middle}>
-        <View style={styles.pills}>
-          <DealPills d={d} />
-        </View>
-        <BookLine d={d} wallet={wallet} />
+        <BookLine d={d} wallet={wallet} quiet />
+        <Freshness d={d} />
       </View>
       <View style={styles.end}>
         <View style={{ alignItems: 'flex-end' }}>
@@ -157,6 +182,7 @@ export function PointsDealRow({ deal: d, wallet, sample }: { deal: PointsDeal; w
           <ThemedText type="small" themeColor="textSecondary">
             {`+ ${money(d.price)} fees`}
           </ThemedText>
+          <RowValue d={d} />
         </View>
         {AWARD_TOOLS[0] ? (
           <Pressable accessibilityRole="link" onPress={findSeats} style={({ pressed }) => [look.container, pressed && { opacity: 0.8 }]}>
@@ -171,9 +197,9 @@ export function PointsDealRow({ deal: d, wallet, sample }: { deal: PointsDeal; w
 }
 
 const styles = StyleSheet.create({
+  cardRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  smallLogo: { width: 16, height: 16, borderRadius: 3 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  pill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  pillText: { color: '#fff', fontSize: 12, lineHeight: 16, fontWeight: '700' },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -188,6 +214,5 @@ const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexGrow: 1, flexBasis: 280, minWidth: 240 },
   logo: { width: 32, height: 32, borderRadius: 6 },
   middle: { gap: 4, flexGrow: 1, flexBasis: 260, minWidth: 220 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   end: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginLeft: 'auto' },
 });

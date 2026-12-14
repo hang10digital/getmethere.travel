@@ -46,6 +46,7 @@ export function DealCard({
   logo,
   extra,
   photoBadges,
+  spreadActions,
   book,
   tripTitle,
   items,
@@ -81,6 +82,8 @@ export function DealCard({
   /** A small logo at the start of the first facts line, e.g. the airline's. */
   logo?: string;
   extra?: React.ReactNode;
+  /** Find seats on the left, Plan this trip on the right, so the bottom of the card is balanced. */
+  spreadActions?: boolean;
   /** Small pills on the bottom-left of the photo, e.g. "2 seats left" and a value badge. */
   photoBadges?: React.ReactNode;
   /** The booking link, shown first among the quiet actions: "See flights", "See prices". */
@@ -184,7 +187,7 @@ export function DealCard({
         ))}
         {extra}
       </View>
-      <View style={styles.actions}>
+      <View style={[styles.actions, spreadActions && { justifyContent: 'space-between' }]}>
         {heart ? <HeartButton thing={heart} look="stat" /> : null}
         {book ? <ActionButton label={`${book.label} ↗`} onPress={book.onPress} primary role="link" /> : null}
         <ActionButton label={busy ? 'Making your trip…' : 'Plan this trip'} onPress={plan} disabled={busy} primary={!book} />
