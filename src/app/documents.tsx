@@ -30,11 +30,19 @@ const Warning = '#B45309';
 const today = () => new Date().toISOString().slice(0, 10);
 const longDate = (iso: string) => `${formatDay(iso)}, ${iso.slice(0, 4)}`;
 
-/** Every program and membership a member number can belong to, airlines first. */
-const MEMBER_PROGRAMS = [
-  ...PROGRAMS.map((p) => ({ id: p.id, name: p.name, mark: programMark(p), kind: p.kind === 'airline' ? 'Airline' : 'Hotel' })),
-  ...MEMBERSHIPS.map((m) => ({ id: m.id, name: m.name, mark: membershipMark(m), kind: 'Membership' })),
+type MemberGroup = 'airlines' | 'hotels' | 'lounges' | 'travel';
+const GROUP_TITLES: { id: MemberGroup; title: string }[] = [
+  { id: 'airlines', title: 'Airlines' },
+  { id: 'hotels', title: 'Hotels' },
+  { id: 'lounges', title: 'Lounges' },
+  { id: 'travel', title: 'Airport security and travel' },
 ];
+
+/** Every program and membership a member number can belong to, in group order. Memberships without lounge perks are PreCheck, Global Entry, CLEAR. */
+const MEMBER_PROGRAMS = [
+  ...PROGRAMS.map((p) => ({ id: p.id, name: p.name, mark: programMark(p), group: (p.kind === 'airline' ? 'airlines' : 'hotels') as MemberGroup })),
+  ...MEMBERSHIPS.map((m) => ({ id: m.id, name: m.name, mark: membershipMark(m), group: (m.perks.length ? 'lounges' : 'travel') as MemberGroup })),
+].sort((a, b) => GROUP_TITLES.findIndex((g) => g.id === a.group) - GROUP_TITLES.findIndex((g) => g.id === b.group));
 
 /**
  * Travel documents: passport expiry, Known Traveler and Redress numbers, seat and meal preferences, and
@@ -539,19 +547,32 @@ function MembersSection({ docs, canEdit, save }: SectionProps) {
               </View>
             </View>
           ) : (
-            <View style={styles.wrap}>
-              {choices.map((p) => (
-                <Pressable
-                  key={p.id}
-                  onPress={() => {
-                    setPickId(p.id);
-                    setDraft('');
-                  }}
-                  style={[styles.pick, { borderColor: theme.backgroundSelected }]}>
-                  <MarkLogo mark={p.mark} size={22} />
-                  <ThemedText type="small">{p.name}</ThemedText>
-                </Pressable>
-              ))}
+            <View style={{ gap: Spacing.three }}>
+              {GROUP_TITLES.map((g) => {
+                const list = choices.filter((p) => p.group === g.id);
+                if (!list.length) return null;
+                return (
+                  <View key={g.id} style={{ gap: Spacing.two }}>
+                    <ThemedText type="small" themeColor="textSecondary" style={styles.groupTitle}>
+                      {g.title}
+                    </ThemedText>
+                    <View style={styles.wrap}>
+                      {list.map((p) => (
+                        <Pressable
+                          key={p.id}
+                          onPress={() => {
+                            setPickId(p.id);
+                            setDraft('');
+                          }}
+                          style={[styles.pick, { borderColor: theme.backgroundSelected }]}>
+                          <MarkLogo mark={p.mark} size={22} />
+                          <ThemedText type="small">{p.name}</ThemedText>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                );
+              })}
             </View>
           )}
           <Row>
@@ -598,6 +619,7 @@ const styles = StyleSheet.create({
   form: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.three },
   editRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  groupTitle: { fontWeight: '700', fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase' },
   pick: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
   input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16 },
 });
