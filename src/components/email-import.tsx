@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
@@ -267,7 +267,7 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
 }
 
 /** An address in a box that reads as something to copy, with a Copy button. */
-function CopyField({ label, value, copied, onCopy }: { label: string; value: string | null; copied: boolean; onCopy: () => void }) {
+export function CopyField({ label, value, copied, onCopy }: { label: string; value: string | null; copied: boolean; onCopy: () => void }) {
   const theme = useTheme();
   return (
     <View style={{ gap: Spacing.one }}>
@@ -439,7 +439,8 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.one },
   notice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
   copyBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 10, paddingLeft: Spacing.three, padding: 4 },
-  copyText: { flex: 1, fontFamily: Fonts.mono, fontSize: 14 },
+  // minWidth 0 and break-all keep a long address from pushing the Copy button off a phone screen.
+  copyText: { flex: 1, minWidth: 0, fontFamily: Fonts.mono, fontSize: 14, ...(Platform.OS === 'web' ? ({ wordBreak: 'break-all' } as object) : null) },
   copyBtn: { borderRadius: 7, paddingVertical: 6, paddingHorizontal: Spacing.three },
   senderRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16 },

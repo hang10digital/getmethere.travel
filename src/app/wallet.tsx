@@ -3,12 +3,11 @@ import { Link, Redirect, type Href } from 'expo-router';
 import { useState } from 'react';
 
 import { MemberNumber } from '@/components/travel-docs-ui';
-import { PointsUpsell } from '@/components/upgrade-card';
-import { usePointsAccess } from '@/lib/plan-gates';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
+import { FromEmailNote, WalletStatements } from '@/components/wallet-statements';
 import { BalanceField, CardTile, MarkLogo, MarkTile, StatusBadge, StatusCard } from '@/components/wallet-ui';
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -22,7 +21,6 @@ import {
   balancesOf,
   cardById,
   cleanWallet,
-  currenciesOf,
   CARDS,
   EMPTY_WALLET,
   MEMBERSHIPS,
@@ -31,6 +29,7 @@ import {
   pointsName,
   programById,
   PROGRAMS,
+  shownCurrencies,
   type Program,
   unitOf,
   type Wallet,
@@ -79,9 +78,14 @@ function WalletBody() {
     save({ ...wallet, points: [...wallet.points.filter((b) => b.id !== id), ...(balance || expires ? [{ id, balance, expires }] : [])] });
   const balanceField = (id: string) => {
     const b = wallet.points.find((x) => x.id === id);
-    return <BalanceField key={`${id}-${b?.balance ?? 0}-${b?.expires ?? ''}`} unit={unitOf(id)} balance={b?.balance} expires={b?.expires} onSave={(n, e) => setBalance(id, n, e)} />;
+    return (
+      <View style={{ gap: 4 }}>
+        <BalanceField key={`${id}-${b?.balance ?? 0}-${b?.expires ?? ''}`} unit={unitOf(id)} balance={b?.balance} expires={b?.expires} onSave={(n, e) => setBalance(id, n, e)} />
+        {b?.from === 'email' ? <FromEmailNote asOf={b.asOf} /> : null}
+      </View>
+    );
   };
-  const currencies = currenciesOf(wallet);
+  const currencies = shownCurrencies(wallet);
 
   // Two cards a row on a phone, four on a wide screen.
   const inner = Math.min(screenWidth, WideContentWidth) - Spacing.four * 2;
@@ -168,6 +172,8 @@ function WalletBody() {
       </View>
 
       <WalletHero wallet={wallet} />
+
+      <WalletStatements user={user} ids={[...wallet.programs.map((p) => p.id), ...currencies.map((c) => c.id)]} />
 
       <Section title="Travel credit cards" hint="Tap a card to add it." onMore={cards.more}>
         <View style={styles.grid}>
@@ -384,15 +390,10 @@ const styles = StyleSheet.create({
   pill: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
 });
 
-/** The wallet is a points tool: Explorer and Jetsetter (src/lib/plan-gates.ts). Signed-out people go to sign in. */
+/**
+ * The Wallet is free on every plan (cards, status and typed-in balances). Balances that update from
+ * statement emails are Explorer and up (WalletStatements). Signed-out people go to sign in.
+ */
 export default function WalletScreen() {
-  const user = useStore(selectCurrentUser);
-  const access = usePointsAccess();
-  if (!user || access) return <WalletBody />;
-  return (
-    <Screen>
-      <ThemedText type="title">Cards & memberships</ThemedText>
-      {access === false ? <PointsUpsell /> : null}
-    </Screen>
-  );
+  return <WalletBody />;
 }

@@ -1,5 +1,7 @@
 import type { LineIconName } from '@/components/line-icon';
 
+import { allStatementDomains, STATEMENT_SENDERS } from './statement-senders';
+
 /**
  * How-to guides for points and miles, written by us (December 2026). Plain words, no jargon without an
  * explanation, and built from visual blocks (cards, steps, tables, tips) rather than walls of text, with
@@ -527,6 +529,106 @@ export const LEARN: LearnGuide[] = [
       },
     ],
     tools: [T.hotelPoints, T.worth, T.wallet],
+    updated: 'December 2026',
+  },
+  {
+    id: 'statement-emails',
+    title: 'Keep your Wallet balances up to date by email',
+    blurb: 'Set up a mail filter once, and your points, miles and status update whenever a statement arrives.',
+    cover: { file: 'Airmail_envelopes.jpg', path: 'f/fa', credit: 'SarKaLay, CC0' },
+    glance: [
+      { icon: 'clock', label: 'Set-up', value: 'About 5 minutes, once' },
+      { icon: 'wallet', label: 'Updates', value: 'Balance, status, expiry' },
+      { icon: 'lock', label: 'Kept', value: 'Never the email itself' },
+      { icon: 'up', label: 'Plan', value: 'Explorer and up' },
+    ],
+    sections: [
+      {
+        heading: 'How it works',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'Airlines, hotels and card programs email you a statement every month or so with your balance. Your [Wallet](/wallet) has its own private address. Tell your email to pass those statements on to it, and we read the numbers and update your Wallet. No passwords, and no logging in to your accounts.',
+          },
+          {
+            kind: 'cards',
+            items: [
+              { icon: 'check', title: 'What we read', text: 'The program, your balance, your status tier and when your points expire. That’s all.' },
+              { icon: 'lock', title: 'What we keep', text: 'Only those numbers, in your private Wallet. The email is read once and not stored, and we never save member numbers from it.' },
+              { icon: 'sliders', title: 'What it costs', text: 'Each statement uses a few AI credits. If you run out, we still read a few more and take them from your next credits.' },
+            ],
+          },
+          { kind: 'note', title: 'Explorer and up', text: 'Typing balances into your Wallet is free on every plan. Balances that update from email come with [Explorer, Jetsetter and Professional](/pricing).' },
+        ],
+      },
+      {
+        heading: 'Gmail',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Copy your Wallet address', text: 'Open your [Wallet](/wallet) and copy the address under **Update balances by email**. It starts with **points-**.' },
+              { title: 'Add it as a forwarding address', text: 'In Gmail on a computer, open **Settings** (the gear), then **See all settings**, then **Forwarding and POP/IMAP**. Click **Add a forwarding address** and paste it.' },
+              { title: 'Confirm it', text: 'Gmail sends a confirmation code to the new address. Within a minute it shows on your Wallet page. Type it into Gmail and click **Verify**. Leave **Disable forwarding** ticked: the filter does the forwarding, not your whole inbox.' },
+              { title: 'Make the filter', text: 'Click the filter button at the end of Gmail’s search bar. In **From**, paste the sender list below (your Wallet has a Copy button for it). Click **Create filter**, tick **Forward it to**, pick your Wallet address and click **Create filter** again.' },
+            ],
+          },
+          { kind: 'tip', title: 'Only the programs you use', text: 'You can shorten the list to your own programs, like **united.com OR marriott.com**. Each email the filter catches uses a few credits, even an ad, so a short list costs less.' },
+        ],
+      },
+      {
+        heading: 'Outlook',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Open rules', text: 'In Outlook.com or the new Outlook, open **Settings**, then **Mail**, then **Rules**, and click **Add new rule**.' },
+              { title: 'Pick the senders', text: 'Name it “Points statements”. For the condition, pick **From** and add the address your statements come from, or pick **Sender address includes** and add domains like **united.com**.' },
+              { title: 'Redirect it', text: 'For the action, pick **Redirect to** and paste your Wallet address. Redirect keeps the program as the sender, which is how we know the email is real. Click **Save**.' },
+            ],
+          },
+          { kind: 'warn', title: 'Work email', text: 'Many companies block forwarding mail outside the company. If yours does, use a personal email for your loyalty accounts.' },
+        ],
+      },
+      {
+        heading: 'Apple Mail and iCloud',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Use iCloud.com', text: 'Rules made on iCloud.com run in iCloud, so they work even when your Mac and iPhone are off. Sign in at iCloud.com and open **Mail**.' },
+              { title: 'Add a rule', text: 'Click the gear, then **Rules**, then **Add a Rule**. Pick **is from** and type the address on one of your statements, like the one a United statement came from.' },
+              { title: 'Forward it', text: 'Pick **Forward to**, paste your Wallet address and click **Done**. Make one rule for each program.' },
+            ],
+          },
+          { kind: 'note', title: 'Mail on a Mac', text: 'Rules in the Mail app on a Mac only run while Mail is open. If you use one, pick **Redirect Message** so the program stays the sender.' },
+        ],
+      },
+      {
+        heading: 'Who the statements come from',
+        blocks: [
+          {
+            kind: 'table',
+            head: ['Program', 'Emails come from'],
+            rows: STATEMENT_SENDERS.map((s) => [s.name, s.domains.join(', ')]),
+            note: 'Mail from these domains or their subdomains (like news.united.com). Checked December 2026. If a program you use isn’t here, or a statement didn’t update your Wallet, [tell us](/support).',
+          },
+          { kind: 'p', text: `For a Gmail filter, all of them at once: ${allStatementDomains().join(' OR ')}` },
+          { kind: 'warn', title: 'Bank statements', text: 'Chase, Amex, Capital One and Citi often leave the points balance out of their emails. When an email shows it, we update your Wallet. When it doesn’t, nothing changes.' },
+        ],
+      },
+      {
+        heading: 'Without a filter',
+        blocks: [
+          {
+            kind: 'p',
+            text: 'You can also forward one statement by hand, from the email you sign in with, to your Wallet address or to the same plans@ address you send bookings to. We spot that it’s a statement and update your Wallet instead of a trip.',
+          },
+          { kind: 'checklist', items: ['The Wallet shows “Updated from email” and the statement’s date under each balance it changed', 'Typing a new balance yourself always wins until the next statement', 'An older statement never replaces a newer one', 'Get a new Wallet address any time; the old one stops working'] },
+        ],
+      },
+    ],
+    tools: [T.wallet, T.programs, T.worth],
     updated: 'December 2026',
   },
 ];
