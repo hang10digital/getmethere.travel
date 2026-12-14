@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -7,6 +7,7 @@ import { airportHref, airportInfo, guideCodes, type AirportInfo } from '@/lib/ai
 import { resolvePlace, sameCityAirports } from '@/lib/geo';
 
 import { ThemedText } from './themed-text';
+import { HScroll } from '@/components/hscroll';
 
 const rank = (code: string) => {
   const i = guideCodes().indexOf(code);
@@ -26,7 +27,7 @@ export function CityAirports({ name, country }: { name: string; country?: string
     .slice(0, 4);
   if (!airports.length) return null;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <HScroll contentContainerStyle={styles.row}>
       <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
         ✈ {airports.length === 1 ? 'Airport' : 'Airports'}
       </ThemedText>
@@ -42,7 +43,7 @@ export function CityAirports({ name, country }: { name: string; country?: string
           </Pressable>
         </Link>
       ))}
-    </ScrollView>
+    </HScroll>
   );
 }
 

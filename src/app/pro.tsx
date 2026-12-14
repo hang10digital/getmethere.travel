@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { PlannerCover, PlannerFace } from '@/components/planner-ui';
@@ -28,6 +28,7 @@ import {
 } from '@/lib/pro';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 import type { User } from '@/lib/types';
+import { HScroll } from '@/components/hscroll';
 
 const PERKS: { icon: string; title: string; text: string }[] = [
   { icon: '🔗', title: 'Client links', text: 'A private link to each trip for your client. No account needed, and you can switch it off any time.' },
@@ -218,7 +219,7 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
               <ThemedText type="small" themeColor="textSecondary">
                 Or pick one of {destList[0] ?? p.basedIn}
               </ThemedText>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
+              <HScroll contentContainerStyle={{ gap: Spacing.two }}>
                 {ideas.map((i) => (
                   <Pressable key={i.url} onPress={() => set({ coverUrl: i.url })} accessibilityLabel={i.credit}>
                     <Image
@@ -228,7 +229,7 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
                     />
                   </Pressable>
                 ))}
-              </ScrollView>
+              </HScroll>
             </View>
           ) : null}
           <View style={styles.slots}>

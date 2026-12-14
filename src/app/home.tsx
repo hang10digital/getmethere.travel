@@ -1,9 +1,10 @@
 import { Link, Redirect } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { FollowButton } from '@/components/follow-button';
+import { HScroll } from '@/components/hscroll';
 import { HomeTripCover, IdeaIconRow, TripIconRow } from '@/components/home-cards';
 import { CityCard, PlacePhoto } from '@/components/place-card';
 import { Shelf as ArrowShelf } from '@/components/shelf';
@@ -301,9 +302,9 @@ function PeopleRow({ title, note, children }: { title: string; note?: string; ch
           </ThemedText>
         ) : null}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.shelf}>
+      <HScroll contentContainerStyle={s.shelf}>
         {children}
-      </ScrollView>
+      </HScroll>
     </View>
   );
 }
@@ -429,13 +430,13 @@ function Shelf({
           </Link>
         ) : null}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.shelf}>
+      <HScroll contentContainerStyle={s.shelf}>
         {width > 0 && children.map((child, i) => (
           <View key={i} style={{ width: cardWidth }}>
             {child}
           </View>
         ))}
-      </ScrollView>
+      </HScroll>
     </View>
   );
 }

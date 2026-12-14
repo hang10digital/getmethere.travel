@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { PeoplePicker } from '@/components/people-picker';
@@ -22,6 +22,7 @@ import { setPendingEmailInvite } from '@/lib/invite-email';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { friendLists, selectAuthReady, selectCurrentUser, selectFriendships, useStore, type State } from '@/lib/store';
 import type { TripRole, User, Visibility } from '@/lib/types';
+import { HScroll } from '@/components/hscroll';
 
 const EMOJIS = ['✈️', '🏝️', '🏔️', '🗺️', '🏙️', '🚗', '🎒', '🌋'];
 const VISIBILITY: { value: Visibility; label: string }[] = [
@@ -135,7 +136,7 @@ export default function NewTripScreen() {
       </Section>
 
       <Section label="Cover">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.covers}>
+        <HScroll contentContainerStyle={styles.covers}>
           {uploaded ? <CoverTile url={uploaded} on={coverUrl === uploaded} onPress={() => setCover(uploaded)} /> : null}
           {ideas.map((p) => (
             <CoverTile key={p.url} url={p.url} credit={p.credit} on={coverUrl === p.url} onPress={() => setCover(p.url)} />
@@ -162,7 +163,7 @@ export default function NewTripScreen() {
               No photo
             </ThemedText>
           </Pressable>
-        </ScrollView>
+        </HScroll>
         {!coverUrl ? (
           <Row>
             {EMOJIS.map((e) => (

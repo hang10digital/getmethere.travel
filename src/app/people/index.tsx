@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { Children, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { FollowButton } from '@/components/follow-button';
@@ -32,6 +32,7 @@ import {
   type State,
 } from '@/lib/store';
 import type { Trip, User } from '@/lib/types';
+import { HScroll } from '@/components/hscroll';
 
 const selectUsers = (s: State) => s.users;
 
@@ -330,7 +331,7 @@ function Section({ title, note, list, card }: { title: string; note?: string; li
 function Tabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string; badge?: number }[]; value: Tab; onChange: (t: Tab) => void }) {
   const theme = useTheme();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
+    <HScroll style={{ flexGrow: 0 }}>
       <View style={[styles.tabs, { borderColor: theme.backgroundSelected }]}>
         {tabs.map((t) => {
           const active = t.value === value;
@@ -348,7 +349,7 @@ function Tabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string; ba
           );
         })}
       </View>
-    </ScrollView>
+    </HScroll>
   );
 }
 

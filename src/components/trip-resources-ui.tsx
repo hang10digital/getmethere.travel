@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Link, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -30,6 +30,7 @@ import { LineIcon } from './line-icon';
 import { photoSubject } from './list-ui';
 import { Photo, PlacePhoto } from './place-card';
 import { ThemedText } from './themed-text';
+import { HScroll } from '@/components/hscroll';
 
 /**
  * Saved for this trip: the guides, neighbourhoods, sample days and cities the people planning a trip
@@ -87,7 +88,7 @@ export function TripResources({
           {resources.length}
         </ThemedText>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.three, paddingBottom: Spacing.one }}>
+      <HScroll contentContainerStyle={{ gap: Spacing.three, paddingBottom: Spacing.one }}>
         {sorted.map((r) => {
           const by = nameOf(r.addedBy);
           return (
@@ -154,7 +155,7 @@ export function TripResources({
             </View>
           );
         })}
-      </ScrollView>
+      </HScroll>
     </View>
   );
 }

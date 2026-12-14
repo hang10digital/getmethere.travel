@@ -6,6 +6,7 @@ import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ThemedText } from './themed-text';
+import { HScroll } from '@/components/hscroll';
 
 export type ExploreTab = 'trips' | 'cities' | 'flights' | 'hotels' | 'lounges' | 'planners';
 const TABS: { value: ExploreTab; label: string; href: '/' | '/cities' | '/flights' | '/hotels' | '/lounges' | '/planners' }[] = [
@@ -56,9 +57,9 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
 
 export function FilterRow({ children }: { children: React.ReactNode }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <HScroll contentContainerStyle={styles.row}>
       {children}
-    </ScrollView>
+    </HScroll>
   );
 }
 
