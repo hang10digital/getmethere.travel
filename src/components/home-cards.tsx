@@ -61,26 +61,36 @@ export function TripIconRow({ trip, items, part = 'all' }: { trip: Trip; items: 
       {days > 0 ? <Chip icon="clock" label={plural(days, 'day')} text={plural(days, 'day')} /> : null}
     </>
   );
+  // Left and right groups so the two rows read as one symmetrical box. If nothing belongs on the right
+  // (no style or budget), the last item moves there instead.
+  const left: React.ReactNode[] = [];
+  const right: React.ReactNode[] = [];
+  if (part === 'rest-days' && days > 0) left.push(<Chip key="days" icon="clock" label={plural(days, 'day')} text={plural(days, 'day')} />);
+  if (facts.places.length)
+    left.push(
+      <Chip
+        key="places"
+        icon="pin"
+        label={`${plural(facts.places.length, 'place')}: ${facts.places.slice(0, 4).join(', ')}${facts.places.length > 4 ? ' and more' : ''}`}
+        text={`${facts.places.length}`}
+      />,
+    );
+  left.push(<Chip key="people" icon="users" label={`${people} going`} text={`${people}`} />);
+  if (flights) left.push(<Chip key="flights" icon="plane" label={plural(flights, 'flight')} text={`${flights}`} />);
+  if (stays) left.push(<Chip key="stays" icon="bed" label={plural(stays, 'stay')} text={`${stays}`} />);
+  if (style)
+    right.push(
+      <HoverHint key="style" label={`${style} trip`} style={styles.chip}>
+        <ThemedText style={styles.styleIcon}>{STYLE_ICONS[style]}</ThemedText>
+      </HoverHint>,
+    );
+  if (budget) right.push(<Chip key="budget" icon={null} label={`Budget: ${budget.label} · ${budget.hint.toLowerCase()}`} text={budget.label} />);
+  if (!right.length && left.length > 2) right.push(left.pop()!);
   const rest = (
-    <>
-      {part === 'rest-days' && days > 0 ? <Chip icon="clock" label={plural(days, 'day')} text={plural(days, 'day')} /> : null}
-      {facts.places.length ? (
-        <Chip
-          icon="pin"
-          label={`${plural(facts.places.length, 'place')}: ${facts.places.slice(0, 4).join(', ')}${facts.places.length > 4 ? ' and more' : ''}`}
-          text={`${facts.places.length}`}
-        />
-      ) : null}
-      <Chip icon="users" label={`${people} going`} text={`${people}`} />
-      {flights ? <Chip icon="plane" label={plural(flights, 'flight')} text={`${flights}`} /> : null}
-      {stays ? <Chip icon="bed" label={plural(stays, 'stay')} text={`${stays}`} /> : null}
-      {style ? (
-        <HoverHint label={`${style} trip`} style={styles.chip}>
-          <ThemedText style={styles.styleIcon}>{STYLE_ICONS[style]}</ThemedText>
-        </HoverHint>
-      ) : null}
-      {budget ? <Chip icon={null} label={`Budget: ${budget.label} · ${budget.hint.toLowerCase()}`} text={budget.label} /> : null}
-    </>
+    <View style={styles.split}>
+      <View style={styles.group}>{left}</View>
+      <View style={[styles.group, { flexShrink: 0 }]}>{right}</View>
+    </View>
   );
   return (
     <View style={styles.row}>
@@ -128,6 +138,8 @@ export function HomeTripCover({ trip, items, height, children }: { trip: Trip; i
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 12, minWidth: 0, flexShrink: 1, overflow: 'hidden' },
+  split: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 12, minWidth: 0, overflow: 'hidden' },
+  group: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 12, minWidth: 0, flexShrink: 1, overflow: 'hidden' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 },
   num: { fontSize: 13, fontWeight: '600' },
   styleIcon: { fontSize: 13, lineHeight: 18, filter: 'grayscale(1)', opacity: 0.75 } as object,

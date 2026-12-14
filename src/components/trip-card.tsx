@@ -1,4 +1,5 @@
 import { Link, router } from 'expo-router';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -23,6 +24,7 @@ export function TripCard({
   trip,
   actions,
   note,
+  noteNode,
   facts,
   onCopy,
 }: {
@@ -31,6 +33,8 @@ export function TripCard({
   onCopy?: () => void;
   actions?: React.ReactNode;
   note?: string;
+  /** An icon row in place of `note` (My travel). Never wraps. */
+  noteNode?: React.ReactNode;
   /** Where it goes and its budget, when the page has worked them out (explore.ts tripFacts). */
   facts?: Pick<TripFacts, 'places' | 'budget' | 'styles'>;
 }) {
@@ -49,6 +53,9 @@ export function TripCard({
         </Pressable>
       </Link>
       <View style={styles.meta}>
+        {noteNode ? (
+          <View style={styles.noteRow}>{noteNode}</View>
+        ) : (
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
           {note ?? (
             <>
@@ -59,6 +66,7 @@ export function TripCard({
             </>
           )}
         </ThemedText>
+        )}
         {actions || onCopy ? (
           <View style={styles.actions}>
             {actions}
@@ -104,6 +112,25 @@ function TripStats({ trip, facts, copyButton }: { trip: Trip; facts?: Pick<TripF
   const budget = BUDGETS.find((b) => b.value === facts?.budget);
   const style = mainStyle(facts?.styles);
   const others = facts?.styles.filter((s) => s !== style) ?? [];
+  // Never wraps: when the dates and icons don't fit the card, drop the lowest priority icon first
+  // (copies, then places, then budget, then style). Widths are estimated from the text (13px semibold).
+  const [width, setWidth] = useState(0);
+  const est = (text: string, icon = true) => (icon ? 18 : 0) + text.length * 7.4;
+  const dateText = dated ? shortRange(trip.startDate!, trip.endDate!) : 'No dates';
+  const daysText = `${days} ${days === 1 ? 'day' : 'days'}`;
+  const copiesShown = !copyButton && trip.copies > 0;
+  const parts = [
+    { key: 'days', w: days > 0 ? est(daysText) : 0 },
+    { key: 'style', w: style ? 20 : 0 },
+    { key: 'budget', w: budget ? est(budget.label, false) : 0 },
+    { key: 'places', w: places.length ? est(`${places.length}`) : 0 },
+    { key: 'copies', w: copiesShown ? est(`${trip.copies}`) : 0 },
+  ];
+  const hidden = new Set<string>();
+  if (width) {
+    const total = () => est(dateText) + 12 + parts.filter((p) => p.w && !hidden.has(p.key)).reduce((n, p) => n + p.w + 10, 0);
+    for (const k of ['copies', 'places', 'budget', 'style']) if (total() > width) hidden.add(k);
+  }
   const chip = (icon: LineIconName | null, label: string, text: string) => (
     <HoverHint label={label} style={styles.chip}>
       {icon ? <LineIcon name={icon} color={theme.textSecondary} size={14} /> : null}
@@ -113,21 +140,21 @@ function TripStats({ trip, facts, copyButton }: { trip: Trip; facts?: Pick<TripF
     </HoverHint>
   );
   return (
-    <View style={styles.stats}>
+    <View style={styles.stats} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {dated
-        ? chip('calendar', formatRange(trip.startDate!, trip.endDate!), shortRange(trip.startDate!, trip.endDate!))
-        : chip('calendar', 'Dates not set yet', 'No dates')}
+        ? <View style={styles.dates}>{chip('calendar', formatRange(trip.startDate!, trip.endDate!), shortRange(trip.startDate!, trip.endDate!))}</View>
+        : <View style={styles.dates}>{chip('calendar', 'Dates not set yet', 'No dates')}</View>}
       {/* Everything else at the right end, so the dates read first. */}
       <View style={styles.statsRight}>
         {days > 0 ? chip('clock', `${days} ${days === 1 ? 'day' : 'days'}`, `${days} ${days === 1 ? 'day' : 'days'}`) : null}
-        {style ? (
+        {style && !hidden.has('style') ? (
           <HoverHint label={others.length ? `${style} trip · also ${others.join(', ').toLowerCase()}` : `${style} trip`} style={styles.chip}>
             <ThemedText style={styles.styleIcon}>{STYLE_ICONS[style]}</ThemedText>
           </HoverHint>
         ) : null}
-        {budget ? chip(null, `Budget: ${budget.label} · ${budget.hint.toLowerCase()}`, budget.label) : null}
-        {places.length ? chip('pin', places.length > 4 ? `${places.length} places: ${places.slice(0, 4).join(', ')} and more` : `${places.length} ${places.length === 1 ? 'place' : 'places'}: ${places.join(', ')}`, `${places.length}`) : null}
-        {copyButton ? null : trip.copies > 0 ? (
+        {budget && !hidden.has('budget') ? chip(null, `Budget: ${budget.label} · ${budget.hint.toLowerCase()}`, budget.label) : null}
+        {places.length && !hidden.has('places') ? chip('pin', places.length > 4 ? `${places.length} places: ${places.slice(0, 4).join(', ')} and more` : `${places.length} ${places.length === 1 ? 'place' : 'places'}: ${places.join(', ')}`, `${places.length}`) : null}
+        {copyButton || hidden.has('copies') ? null : trip.copies > 0 ? (
           chip('copy', `Copied ${trip.copies} ${trip.copies === 1 ? 'time' : 'times'}`, `${trip.copies}`)
         ) : null}
       </View>
@@ -180,11 +207,13 @@ const styles = StyleSheet.create({
   title: { color: '#ffffff', fontSize: 24, lineHeight: 30, fontWeight: '800' },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, paddingHorizontal: 2 },
   // One line, never wrapping: small gaps so dates, days, places, budget and copies fit a three-across card.
-  stats: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 10, minWidth: 0 },
-  statsRight: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 10 },
+  noteRow: { flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 10, minWidth: 0, overflow: 'hidden' },
+  stats: { flex: 1, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 10, minWidth: 0 },
+  statsRight: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: 10, flexShrink: 0 },
   // Quiet, like the line icons: the style's emoji in grey.
   styleIcon: { fontSize: 13, lineHeight: 18, filter: 'grayscale(1)', opacity: 0.75 } as object,
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  dates: { flexShrink: 0 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 },
   num: { fontSize: 13, fontWeight: '600' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
 });

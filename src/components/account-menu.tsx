@@ -58,15 +58,15 @@ export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }
     router.push(href as never);
   };
 
+  // Your own places first, then account housekeeping, then Admin and Sign out.
   const entries: Entry[] = [
-    { label: 'Profile', href: '/account' },
     { label: 'People', href: '/people', badge: friendRequests },
-    { label: 'Settings', href: '/settings' },
-    { label: 'Plan & billing', href: '/pricing' },
     // Pro planners: their public profile, branding and trip requests.
     ...(pro ? [{ label: 'Planner profile', href: '/pro', badge: newRequests } as Entry] : []),
     { label: 'Cards & memberships', href: '/wallet' },
     { label: 'For businesses', href: '/business' },
+    { label: 'Settings', href: '/settings', divider: true },
+    { label: 'Plan & billing', href: '/pricing' },
     { label: 'Help & support', href: '/support', badge: supportUnread },
     ...(isAdmin ? [{ label: 'Admin', href: '/admin', divider: true } as Entry] : []),
     {
@@ -106,13 +106,25 @@ export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }
             style={[
               styles.panel,
               { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
-              phone ? styles.sheet : { position: 'absolute', top, right, width: 240 },
+              phone ? styles.sheet : { position: 'absolute', top, right, width: 260 },
             ]}>
-            <View style={styles.who}>
-              <ThemedText type="smallBold" numberOfLines={1}>
-                {user.name}
-              </ThemedText>
-            </View>
+            {/* Who you are, once: tap to open your profile. */}
+            <Pressable
+              accessibilityRole="menuitem"
+              accessibilityLabel={`${user.name}, view profile`}
+              onPress={() => go('/account')}
+              style={({ pressed }) => [styles.who, (pressed || undefined) && { backgroundColor: theme.backgroundElement }]}>
+              <Avatar user={user} size={40} />
+              <View style={{ flex: 1, gap: 1 }}>
+                <ThemedText type="smallBold" numberOfLines={1}>
+                  {user.name}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 13 }}>
+                  {user.username ? `@${user.username} · ` : ''}View profile
+                </ThemedText>
+              </View>
+            </Pressable>
+            <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} />
             {entries.map((e) => (
               <View key={e.label}>
                 {e.divider ? <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} /> : null}
@@ -143,7 +155,7 @@ const styles = StyleSheet.create({
   backdropPhone: { justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
   panel: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, paddingVertical: Spacing.one, maxWidth: WideContentWidth, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   sheet: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: Spacing.four },
-  who: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  who: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
   item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: Spacing.one },
   badge: { minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
