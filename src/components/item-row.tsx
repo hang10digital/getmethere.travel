@@ -45,6 +45,11 @@ function detailRows(item: ItineraryItem, flight: boolean, cost?: ItemCost, extra
     // The timeline above shows the route, times and flight numbers.
   } else if (item.category === 'travel') {
     rows.push(['Departs', when(item.day, item.time)], ['Arrives', when(d.endDay ?? item.day, d.endTime)]);
+  } else if (item.category === 'other' && item.subtype === 'car-rental') {
+    rows.push(
+      ['Pick up', [when(item.day, item.time), d.location].filter(Boolean).join(' · ')],
+      ['Drop off', [d.endDay ? when(d.endDay, d.endTime) : formatTime(d.endTime), d.dropoff].filter(Boolean).join(' · ')],
+    );
   } else if (item.category === 'stay') {
     rows.push(['Check in', when(item.day, item.time)], ['Check out', d.endDay ? when(d.endDay, d.endTime) : '']);
   } else {

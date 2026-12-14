@@ -65,6 +65,7 @@ import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from
 import { TripChat } from '@/components/trip-chat';
 import { TripAssistant } from '@/components/trip-assistant';
 import { TripEvents } from '@/components/trip-events';
+import { CarPrompts } from '@/components/car-prompt';
 import { CheckAction, TripCheckCard, useIgnoredIssues, useTripCheck } from '@/components/trip-check';
 import { hotelSearchUrl } from '@/lib/affiliate';
 import { EmailImports, EmailInboxCard } from '@/components/email-import';
@@ -74,6 +75,7 @@ import { ClientPanel } from '@/components/client-panel';
 import { canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import { shortName } from '@/lib/profile';
 import { setTripVote, useTripVotes } from '@/lib/trip-votes';
+import { carPlanFrom, type CarPrompt } from '@/lib/rental-cars';
 import type { ItineraryItem, User } from '@/lib/types';
 
 type Tab = 'itinerary' | 'ideas' | 'chat' | 'assistant' | 'files' | 'budget' | 'clients' | 'settings';
@@ -178,7 +180,10 @@ export default function TripScreen() {
   const [adding, setAdding] = useState(false);
   // How the Ideas tab is filtered and sorted (a long list needs organising).
   const [ideaFilters, setIdeaFilters] = useState<IdeaFilters>(NO_IDEA_FILTERS);
-  const [addDefaults, setAddDefaults] = useState<{ day: string | null; time?: string; idea: boolean }>({ day: null, idea: false });
+  const [addDefaults, setAddDefaults] = useState<{ day: string | null; time?: string; idea: boolean; preset?: ReturnType<typeof carPlanFrom> }>({
+    day: null,
+    idea: false,
+  });
   const [coverBusy, setCoverBusy] = useState(false);
   // Moving an idea onto the itinerary: the idea whose day is being picked. Then the last move of any
   // plan (onto a day, a day earlier or later, up or down, back to Ideas), with how things were, for Undo.
@@ -503,6 +508,11 @@ export default function TripScreen() {
     setAddDefaults({ day, time, idea });
     setAdding(true);
   };
+  // "+ Add my rental car" from a Need a car? prompt: the car's pick-up and drop-off are filled in.
+  const openAddCar = (p: CarPrompt) => {
+    setAddDefaults({ day: p.day, time: p.time, idea: false, preset: carPlanFrom(p) });
+    setAdding(true);
+  };
   // The one "+ Add": on the Ideas tab it starts as an idea; on the itinerary, on today during the trip.
   const today = new Date().toISOString().slice(0, 10);
   // Contributors' Add always makes an idea.
@@ -718,6 +728,9 @@ export default function TripScreen() {
             </>
           )}
         />
+      ) : null}
+      {tab === 'itinerary' && editable && user && !trip.archived && (trip.endDate ?? '9999') >= today ? (
+        <CarPrompts items={items} hidden={ignoredIssues} onHide={ignoreIssue} onAdd={openAddCar} />
       ) : null}
       {tab === 'itinerary' && !trip.archived && (trip.endDate ?? '9999') >= today ? <TripEvents trip={trip} items={items} /> : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={items.filter(mine)} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
@@ -1031,7 +1044,8 @@ export default function TripScreen() {
           <View style={styles.sheet}>
             <ItemForm
               sheet
-              key={`${addDefaults.day}-${addDefaults.time}-${addDefaults.idea}`}
+              key={`${addDefaults.day}-${addDefaults.time}-${addDefaults.idea}-${addDefaults.preset ? 'car' : ''}`}
+              preset={addDefaults.preset}
               defaultDay={addDefaults.day}
               defaultTime={addDefaults.time}
               defaultCurrency={newPriceCurrency}

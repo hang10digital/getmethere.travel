@@ -89,6 +89,8 @@ export type ItemDetails = {
   from?: string; // travel
   to?: string; // travel
   location?: string; // stay, activity, other
+  /** Rental cars: where it goes back, when that isn't where it was picked up (`location`). */
+  dropoff?: string;
   airline?: string; // flights
   flightNumber?: string; // flights
   /** IATA codes for flights, when known (e.g. "SAN"). Otherwise worked out from `from` / `to`. */

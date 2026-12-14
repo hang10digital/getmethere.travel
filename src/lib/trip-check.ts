@@ -1,5 +1,6 @@
 import { daysBetween, formatDay } from './dates';
 import { placeOf } from './geo';
+import { isCarRental } from './item-types';
 import { formatTime } from './prefs';
 import { airportCoords } from './travel-stats';
 import type { ItineraryItem } from './types';
@@ -260,7 +261,7 @@ export function checkTrip(all: Item[], extra: ExtraCoords = {}): TripIssue[] {
 
   // 6. A hire car with no drop-off day.
   for (const c of dated) {
-    const hire = (c.category === 'other' && c.subtype === 'car-rental') || (c.category === 'travel' && c.subtype === 'car' && /rent|hire|pick ?up/i.test(c.title));
+    const hire = isCarRental(c);
     if (!hire || c.details.endDay) continue;
     issues.push({
       id: `car:${c.id}`,
