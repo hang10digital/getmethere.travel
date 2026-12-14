@@ -3,6 +3,7 @@ import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { Breakdown, change, Funnel, KpiTile, LineChart, SmallBars } from '@/components/biz-charts';
 import { BusinessLogo, OwnerPreview, placeHrefFor, VerifiedTag, WEEKDAYS } from '@/components/business-ui';
 import { FilterRow, Pill } from '@/components/explore-ui';
@@ -70,11 +71,7 @@ function Dashboard({ business: b, welcome, tab: startTab }: { business: Business
 
   return (
     <Screen>
-      <Link href={'/business/dashboard' as Href}>
-        <ThemedText type="small" themeColor="textSecondary">
-          ← Your businesses
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'Your businesses', href: '/business/dashboard' as Href }} />
       <OwnerHeader business={b} cover={cover} pageHref={pageHref} />
 
       {welcome ? (

@@ -3,6 +3,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { brandStyles, LinkPill, LoyaltyBox, PillRow, PlainPill } from '@/components/brand-ui';
 import { CitySection } from '@/components/city-ui';
 import { FlightDealCard } from '@/components/flight-deal-card';
@@ -51,11 +52,7 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
   const partner = allianceLounges(a);
   return (
     <Screen>
-      <Link href="/airlines">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← All airlines
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'All airlines', href: '/airlines' }} title={a.name} />
 
       <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
         <View style={{ width: 72, height: 72, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>

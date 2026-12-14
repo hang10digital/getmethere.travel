@@ -15,6 +15,7 @@ import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
+import { HeroTop } from '@/components/hero-top';
 import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
 import { TripFacts, TripOverview } from '@/components/trip-overview';
@@ -659,15 +660,16 @@ export default function TripScreen() {
       }>
       <TripPhotosProvider value={photos}>
       <TripCover trip={trip} height={320}>
-        {isOwner && !trip.coverUrl ? (
-          <View style={styles.heroTop}>
+        <HeroTop
+          links={[isOwner || (!!user && trip.memberIds.includes(user.id)) ? { label: 'My travel', href: '/trips' } : { label: 'Home', href: '/' }]}>
+          {isOwner && !trip.coverUrl ? (
             <Pressable onPress={changeCover} style={styles.pill} accessibilityRole="button">
               <ThemedText type="small" style={styles.pillText}>
                 {coverBusy ? 'Uploading...' : '📷 Add a cover photo'}
               </ThemedText>
             </Pressable>
-          </View>
-        ) : null}
+          ) : null}
+        </HeroTop>
         <View style={styles.heroBottom}>
           {trip.startDate && trip.endDate ? (
             <ThemedText style={styles.heroDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText>
@@ -1232,7 +1234,6 @@ const styles = StyleSheet.create({
   plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   invite: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
   plannersLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1, minWidth: 0 },
-  heroTop: { flexDirection: 'row', justifyContent: 'space-between', padding: Spacing.three },
   heroBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
   heroDates: { color: '#ffffff', fontSize: 15, fontWeight: '600', opacity: 0.95 },
   heroTitle: { color: '#ffffff', fontSize: 34, lineHeight: 40, fontWeight: '800' },

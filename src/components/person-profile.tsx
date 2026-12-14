@@ -12,6 +12,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadFollows, loadProfile } from '@/lib/api';
+import { usePageTitle } from '@/lib/nav-trail';
 import { canSeeProfile } from '@/lib/profile';
 import { friendStatus, selectCurrentUser, selectFriendships, selectUser, useStore, type State } from '@/lib/store';
 
@@ -22,6 +23,7 @@ import { friendStatus, selectCurrentUser, selectFriendships, selectUser, useStor
 export function PersonProfile({ id }: { id: string }) {
   const user = useStore(selectUser(id), id);
   const me = useStore(selectCurrentUser);
+  usePageTitle(user?.name);
   const friendships = useStore(selectFriendships);
   const trips = useStore(
     (s: State) =>

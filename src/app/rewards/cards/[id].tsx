@@ -1,6 +1,7 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { ArticleColumns, Callout, Compare, IconCards, InfoTable, ToolsEnd, type ArticleSection, type GlanceFact, type ToolLink } from '@/components/article-ui';
 import { brandStyles } from '@/components/brand-ui';
 import { CardGuideTiles } from '@/components/card-guide-tiles';
@@ -95,11 +96,7 @@ function CardPage({ g, card }: { g: CardGuide; card: (typeof CARDS)[number] }) {
 
   return (
     <Screen>
-      <Link href="/rewards">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← Rewards
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'Rewards', href: '/rewards' }} title={card.name} />
       <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
         <CardTile card={card} width={width < 520 ? 150 : 200} held={mine} />
         <View style={{ gap: 4, flexShrink: 1, flexGrow: 1, flexBasis: 220 }}>

@@ -1,39 +1,34 @@
-import { Link, router, usePathname, type Href } from 'expo-router';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Link, type Href } from 'expo-router';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
-import { previousPage } from '@/lib/nav-trail';
+import { useBack } from '@/lib/nav-trail';
 
 import { ThemedText } from './themed-text';
 
 /** Pulls a detail page's cover up toward the top of the page (the back link now lives on the photo). */
 export const heroUp = { marginTop: -Spacing.two } as const;
 
-const hrefPath = (h: Href) => (typeof h === 'string' ? h : (h as { pathname: string }).pathname).split('?')[0];
-
 /**
  * The strip across the top of a detail page's cover photo: a back button on the left and admin buttons
  * on the right (`children`). The first of `links` is the page's logical parent ("← San Diego"); when the
  * visitor came from somewhere else inside the app (a trip, a search, a list) the button says that instead
- * and goes back there. Any further `links` stay as extra shortcuts. Put it inside the photo's wrapper View.
+ * and goes back there. Any further `links` stay as extra shortcuts. `title` names this page for the next
+ * page's back button. Put it inside the photo's wrapper View.
  */
-export function HeroTop({ links, children }: { links: { label: string; href: Href }[]; children?: React.ReactNode }) {
-  const here = usePathname();
-  const prev = previousPage(here);
+export function HeroTop({ links, title, children }: { links: { label: string; href: Href }[]; title?: string; children?: React.ReactNode }) {
   const parent = links[0];
-  const smart = prev && parent && prev.path !== hrefPath(parent.href) ? prev : undefined;
+  const back = useBack(parent, { title });
   const rest = links.slice(1);
   return (
     <View style={styles.bar} pointerEvents="box-none">
       <View style={styles.links} pointerEvents="box-none">
-        {smart ? (
-          <Pressable accessibilityRole="link" accessibilityLabel={`Back to ${smart.label}`} style={styles.pill} onPress={() => (router.canGoBack() ? router.back() : router.push(smart.path as Href))}>
+        {back.label ? (
+          <Pressable accessibilityRole="link" accessibilityLabel={`Back to ${back.label}`} style={styles.pill} onPress={back.go}>
             <ThemedText type="small" style={styles.label} numberOfLines={1}>
-              ← {smart.label}
+              ← {back.label}
             </ThemedText>
           </Pressable>
-        ) : parent ? (
-          <Pill label={parent.label} href={parent.href} />
         ) : null}
         {rest.map((l) => (
           <Pill key={l.label} label={l.label} href={l.href} />
@@ -45,24 +40,16 @@ export function HeroTop({ links, children }: { links: { label: string; href: Hre
 }
 
 /**
- * A quiet "← Back" line for pages without a cover photo: says where the visitor came from inside the app,
- * or falls back to the page's logical parent.
+ * The quiet "← Back" line every page without a cover photo uses: says where the visitor came from inside
+ * the app and goes back there, or falls back to the page's logical parent. `title` names this page for
+ * the next page's back link.
  */
-export function BackLink({ parent, same = [] }: { parent: { label: string; href: Href }; same?: string[] }) {
-  const here = usePathname();
-  const prev = previousPage(here);
-  // `same` lists other addresses of the parent (a profile is also /u/<handle>): those keep the parent's name.
-  const smart = prev && prev.path !== hrefPath(parent.href) && !same.includes(prev.path) ? prev : undefined;
-  const label = smart ? smart.label : parent.label;
+export function BackLink({ parent, same = [], title, style }: { parent: { label: string; href: Href }; same?: string[]; title?: string; style?: StyleProp<ViewStyle> }) {
+  const back = useBack(parent, { same, title });
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`Back to ${label}`}
-      hitSlop={8}
-      style={{ alignSelf: 'flex-start' }}
-      onPress={() => (smart ? (router.canGoBack() ? router.back() : router.push(smart.path as Href)) : router.push(parent.href))}>
+    <Pressable accessibilityRole="link" accessibilityLabel={`Back to ${back.label}`} hitSlop={8} style={[{ alignSelf: 'flex-start' }, style]} onPress={back.go}>
       <ThemedText type="small" themeColor="textSecondary">
-        ← {label}
+        ← {back.label}
       </ThemedText>
     </Pressable>
   );

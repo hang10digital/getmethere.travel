@@ -1,6 +1,7 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BackLink } from '@/components/hero-top';
 import { BrandHotels, BrandLoyalty } from '@/components/brand-hotels';
 import { BrandLogo, brandStyles, LinkPill, PillRow } from '@/components/brand-ui';
 import { ThemedText } from '@/components/themed-text';
@@ -55,13 +56,7 @@ function SubBrandPage({ b }: { b: SubBrand }) {
 
   return (
     <Screen>
-      <Link href={hotelBrandHref(g.id)} asChild>
-        <Pressable style={StyleSheet.flatten(styles.back)}>
-          <ThemedText type="small" themeColor="textSecondary">
-            ← {g.name}
-          </ThemedText>
-        </Pressable>
-      </Link>
+      <BackLink parent={{ label: g.name, href: hotelBrandHref(g.id) }} title={b.name} style={styles.back} />
 
       <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
         <BrandLogo {...subBrandLogo(b)} name={b.name} width={132} height={84} />
