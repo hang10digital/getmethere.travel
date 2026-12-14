@@ -18,7 +18,7 @@ import { selectMyWallet, useStore } from '@/lib/store';
 import { statusIn } from '@/lib/wallet';
 
 const HOW_TOS: { href: Href; title: string; note: string }[] = [
-  { href: '/rewards/learn/basics', title: 'Points and miles, the basics', note: 'How earning and spending works, in five minutes.' },
+  { href: '/rewards/learn/hotel-points', title: 'Getting more from hotel points', note: 'Free nights on longer stays, and where points go furthest.' },
   { href: '/rewards/learn/status', title: 'Status, and whether to chase it', note: 'Upgrades, late check-out, breakfast: what hotel status brings.' },
   { href: '/rewards/learn/worth', title: 'What points are worth', note: 'When a free night beats paying cash, and when it doesn’t.' },
   { href: '/rewards/learn/transfers', title: 'How transfer partners work', note: 'Moving card points into hotel programs, and when not to.' },

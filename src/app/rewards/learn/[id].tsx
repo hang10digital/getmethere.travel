@@ -1,16 +1,29 @@
-import { Link, useLocalSearchParams, type Href } from 'expo-router';
-import { View } from 'react-native';
+import { Link, useLocalSearchParams } from 'expo-router';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { CitySection } from '@/components/city-ui';
+import { ArticleColumns, articleStyles, sectionId, ToolsEnd } from '@/components/article-ui';
+import { HeroTop, heroUp } from '@/components/hero-top';
+import { LearnBlockView } from '@/components/learn-ui';
+import { LearnTiles } from '@/components/learn-tiles';
+import { PhotoCredit } from '@/components/photo-credit';
+import { Photo } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
+import { CitySection } from '@/components/city-ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { LEARN, learnById } from '@/lib/rewards-learn';
+import { usePageMeta } from '@/lib/page-meta';
+import { LEARN, learnById, learnCover, learnCoverPage, learnMinutes } from '@/lib/rewards-learn';
 
-/** A short points how-to, with the other guides and where to go next at the end. */
+/**
+ * A points how-to, laid out like the city guides: a cover photo, a quiet line of facts, the text in a
+ * reading column with At a glance and a sticky "In this guide" beside it, and the guide built from
+ * cards, steps, tables and tips rather than paragraphs. Ends with our tools and the other how-tos.
+ */
 export default function LearnScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const g = learnById(id);
+  const narrow = useWindowDimensions().width < 600;
+  usePageMeta(g ? { title: `${g.title} · Points how-to`, description: g.blurb, image: learnCover(g, 960) } : null);
   if (!g) {
     return (
       <Screen>
@@ -21,49 +34,64 @@ export default function LearnScreen() {
       </Screen>
     );
   }
-  return (
-    <Screen>
-      <Link href="/rewards">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← Rewards
-        </ThemedText>
-      </Link>
-      <View style={{ gap: Spacing.one }}>
-        <ThemedText type="title">{g.title}</ThemedText>
-        <ThemedText themeColor="textSecondary">{g.blurb}</ThemedText>
-      </View>
-      {g.sections.map((s) => (
-        <CitySection key={s.heading} title={s.heading}>
-          <View style={{ gap: Spacing.three }}>
-            {s.lines.map((l) => (
-              <ThemedText key={l} style={{ fontSize: 17, lineHeight: 27 }}>
-                {l}
-              </ThemedText>
-            ))}
-          </View>
-        </CitySection>
-      ))}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three }}>
-        {g.next.map((n) => (
-          <Link key={n.href} href={n.href as Href}>
-            <ThemedText type="smallBold" style={{ color: Accent }}>
-              {n.label} →
-            </ThemedText>
-          </Link>
+  const sections = g.sections.map((s) => ({
+    id: sectionId(s.heading),
+    heading: s.heading,
+    body: (
+      <View style={{ gap: Spacing.three }}>
+        {s.blocks.map((b, i) => (
+          <LearnBlockView key={i} block={b} />
         ))}
       </View>
-      <CitySection title="More guides">
-        <View style={{ gap: Spacing.two }}>
-          {LEARN.filter((o) => o.id !== g.id).map((o) => (
-            <Link key={o.id} href={`/rewards/learn/${o.id}`}>
-              <ThemedText>
-                <ThemedText style={{ color: Accent }}>{o.title}</ThemedText>
-                <ThemedText themeColor="textSecondary">{`  ${o.blurb}`}</ThemedText>
-              </ThemedText>
-            </Link>
-          ))}
+    ),
+  }));
+
+  return (
+    <Screen>
+      <View style={heroUp}>
+        <Photo id={`learn-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now />
+        <HeroTop links={[{ label: '← Rewards', href: '/rewards' }]} />
+        <View style={styles.heroText}>
+          <ThemedText style={styles.kicker}>Points how-to</ThemedText>
+          <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={3}>
+            {g.title}
+          </ThemedText>
         </View>
+        <PhotoCredit credit={g.cover.credit} link={learnCoverPage(g)} />
+      </View>
+      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -Spacing.two }}>
+        Updated {g.updated} · {learnMinutes(g)} min read
+      </ThemedText>
+
+      <ArticleColumns
+        intro={<ThemedText style={articleStyles.dek}>{g.blurb}</ThemedText>}
+        glance={g.glance}
+        sections={sections}
+        end={
+          <>
+            <ToolsEnd items={g.tools} />
+            <ThemedText type="small" themeColor="textSecondary">
+              We check these guides against the programs&apos; own pages, but programs change often. Spotted something out of date?{' '}
+              <Link href="/support">
+                <ThemedText type="small" style={{ color: Accent }}>
+                  Tell us
+                </ThemedText>
+              </Link>
+            </ThemedText>
+          </>
+        }
+      />
+
+      <CitySection title="More points how-tos" more={{ href: '/rewards', label: 'All rewards guides' }}>
+        <LearnTiles guides={LEARN.filter((o) => o.id !== g.id)} />
       </CitySection>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
+  kicker: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', opacity: 0.9 },
+  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
+  heroTitleSmall: { fontSize: 30, lineHeight: 36 },
+});

@@ -5,7 +5,8 @@ import { CitySection } from '@/components/city-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { RewardsTile } from '@/components/award-ui';
-import { Accent, Spacing } from '@/constants/theme';
+import { LearnTiles } from '@/components/learn-tiles';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { LEARN } from '@/lib/rewards-learn';
 import { KIND_TITLES, rewardsPrograms, type RewardsKind } from '@/lib/rewards';
@@ -28,20 +29,8 @@ export default function RewardsScreen() {
         <HubTile href="/flights/points" title="Points deals" note="Award trips where points go furthest, and tools that find the seats." />
         <HubTile href="/rewards/tools" title="Points tools" note="Is this award worth it, transfer and status calculators, and what your points are worth." />
       </Grid>
-      <CitySection title="Start here" note="Short guides for getting more from your points.">
-        <Grid minWidth={240} max={3} rowGap={Spacing.two}>
-          {LEARN.map((g) => (
-            <Link key={g.id} href={`/rewards/learn/${g.id}`}>
-              <ThemedText>
-                <ThemedText style={{ color: Accent }}>{g.title} →</ThemedText>
-                {'\n'}
-                <ThemedText type="small" themeColor="textSecondary">
-                  {g.blurb}
-                </ThemedText>
-              </ThemedText>
-            </Link>
-          ))}
-        </Grid>
+      <CitySection title="Points how-tos" note="Short, visual guides to getting more from your points.">
+        <LearnTiles guides={LEARN} />
       </CitySection>
       {KINDS.map(({ kind, note }) => (
         <CitySection key={kind} title={KIND_TITLES[kind]} note={note}>

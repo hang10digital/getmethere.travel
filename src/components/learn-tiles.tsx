@@ -1,0 +1,44 @@
+import { Link } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { learnCover, learnMinutes, type LearnGuide } from '@/lib/rewards-learn';
+
+import { Photo } from './place-card';
+import { ThemedText } from './themed-text';
+import { Grid } from './ui';
+
+/** The points how-tos as photo cards: cover, title, one line and the reading time. */
+export function LearnTiles({ guides, max = 3 }: { guides: LearnGuide[]; max?: number }) {
+  const theme = useTheme();
+  return (
+    <Grid minWidth={240} max={max} rowGap={Spacing.four}>
+      {guides.map((g) => (
+        <Link key={g.id} href={`/rewards/learn/${g.id}`} asChild>
+          <Pressable style={styles.tile}>
+            <View style={styles.photo}>
+              <Photo id={`learn-${g.id}`} url={learnCover(g, 960)} icon="✈️" height={150} now />
+            </View>
+            <View style={{ gap: 2 }}>
+              <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={2}>
+                {g.title}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                {g.blurb}
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 12 }}>
+                {learnMinutes(g)} min read
+              </ThemedText>
+            </View>
+          </Pressable>
+        </Link>
+      ))}
+    </Grid>
+  );
+}
+
+const styles = StyleSheet.create({
+  tile: { gap: Spacing.two },
+  photo: { borderRadius: 14, overflow: 'hidden' },
+});
