@@ -9,6 +9,7 @@ import { ItemRow } from '@/components/item-row';
 import { AddHere, EditableRow } from '@/components/edit-controls';
 import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet } from '@/components/share-sheet';
+import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, TodayView } from '@/components/today-view';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
@@ -446,6 +447,7 @@ export default function TripScreen() {
       compact={compact}
       emptyText={editable ? 'Tap + to add flights, stays and things to do.' : 'Nothing planned yet.'}>
       {peopleRow}
+      <PrintTrip trip={trip} items={items} people={people} planner={isPlanner} costs={money.costs} total={budgetLabel} attachments={attachments} />
     </TripOverview>
   );
 
