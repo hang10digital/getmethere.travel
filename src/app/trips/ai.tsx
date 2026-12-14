@@ -4,7 +4,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, useWindo
 
 import { FindPlannerLink } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Chip, CharCount, ErrorText, Row, Screen } from '@/components/ui';
+import { Button, Card, CharCount, Chip, ErrorText, Row, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -509,11 +509,7 @@ function DraftView({
   };
   const plan = (
     <View style={{ gap: Spacing.four, flex: wide ? 1 : undefined, minWidth: 0 }}>
-      <Row>
-        {LAYOUTS.map((l) => (
-          <Chip key={l.value} label={l.label} selected={view === l.value} onPress={() => setView(l.value)} />
-        ))}
-      </Row>
+      <Segmented options={LAYOUTS} value={view} onChange={setView} accessibilityLabel="Layout" />
       {days.map((day, n) => (
         <View key={day} style={{ gap: Spacing.two }}>
           <ThemedText type="smallBold" style={{ fontSize: 16 }}>
@@ -681,7 +677,7 @@ function DraftChat({
         style={[styles.chatInput, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
       />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-        <Button label={busy ? 'Updating...' : 'Update plan'} onPress={() => onSend()} disabled={busy || !text.trim()} />
+        <Button label={busy ? 'Updating...' : 'Update plan'} onPress={() => onSend()} disabled={busy || !text.trim()} variant="secondary" />
         <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
           About {formatCredits(perChange)} credits a change
         </ThemedText>

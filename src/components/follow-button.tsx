@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { setFollowing } from '@/lib/api';
 import { selectCurrentUser, selectFollows, useStore } from '@/lib/store';
@@ -71,5 +71,5 @@ export function FollowButton({
 }
 
 const styles = StyleSheet.create({
-  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, alignSelf: 'flex-start' },
+  pill: { borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, alignSelf: 'flex-start' },
 });

@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { Children, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { Accent, AccentTint, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ThemedText } from './themed-text';
@@ -62,13 +62,16 @@ export function FilterRow({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** A filter pill: the same look as Chip (dark when picked), never green like a primary button. */
 export function Pill({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.pill, { borderColor: selected ? Accent : theme.backgroundSelected, backgroundColor: selected ? Accent : 'transparent' }]}>
-      <ThemedText type="small" style={{ color: selected ? '#ffffff' : theme.text }}>
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={[styles.pill, { borderColor: selected ? theme.text : theme.backgroundSelected, backgroundColor: selected ? theme.text : 'transparent' }]}>
+      <ThemedText type="small" style={{ color: selected ? theme.background : theme.text, fontWeight: selected ? '600' : '400' }}>
         {label}
       </ThemedText>
     </Pressable>
@@ -309,7 +312,7 @@ const styles = StyleSheet.create({
   hint: { flex: 1, minWidth: 0, textAlign: 'right', fontSize: 13, marginLeft: Spacing.three },
   menuFoot: { borderTopWidth: 1, marginTop: Spacing.one, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.one },
   more: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
-  moreButton: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
+  moreButton: { borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one, alignItems: 'baseline' },
   smallTab: { fontSize: 17, lineHeight: 24 },
   off: { opacity: 0.55 },

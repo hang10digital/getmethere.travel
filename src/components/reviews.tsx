@@ -2,7 +2,7 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import { selectUser, useStore } from '@/lib/store';
@@ -322,6 +322,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   input: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, minHeight: 88, fontSize: 15, textAlignVertical: 'top' },
-  button: { alignSelf: 'flex-start', backgroundColor: Accent, borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.four },
+  button: { alignSelf: 'flex-start', backgroundColor: Accent, borderRadius: Radius.button, paddingVertical: Spacing.two, paddingHorizontal: Spacing.four },
   comment: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
 });

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Chip } from '@/components/ui';
+import { Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ILLUSTRATIONS, TRAVEL_PHOTOS } from '@/lib/avatars';
@@ -16,8 +16,11 @@ export function AvatarLibrary({ value, onPick }: { value: string; onPick: (id: s
   return (
     <View style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.tabs}>
-        <Chip label="Illustrations" selected={tab === 'art'} onPress={() => setTab('art')} />
-        <Chip label="Travel photos" selected={tab === 'photos'} onPress={() => setTab('photos')} />
+        <Segmented
+          options={[{ value: 'art', label: 'Illustrations' }, { value: 'photos', label: 'Travel photos' }]}
+          value={tab}
+          onChange={setTab}
+        />
       </View>
       <View style={styles.grid}>
         {list.map((a) => {

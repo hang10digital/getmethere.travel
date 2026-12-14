@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useIsAdmin } from '@/lib/admin';
 import { adminSetPlacePhoto, type PlaceToRemember } from '@/lib/api';
@@ -486,7 +486,7 @@ export function PlaceVisibility({ placeKey, name }: { placeKey: string; name: st
 }
 
 const styles = StyleSheet.create({
-  editPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 4, alignSelf: 'flex-start' },
+  editPill: { borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: Spacing.three, paddingVertical: 4, alignSelf: 'flex-start' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
   backdropWide: { flexDirection: 'row', justifyContent: 'flex-end' },
   sheet: { overflow: 'hidden' },

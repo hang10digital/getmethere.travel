@@ -17,7 +17,7 @@ import { contentEdits, resetContent, saveContent } from '@/lib/site-content';
 import { EditSheet, PhotoField } from './admin-edit';
 import { Photo, THING_PHOTO } from './place-card';
 import { ThemedText } from './themed-text';
-import { Button, Chip, ErrorText, Field, Row } from './ui';
+import { Button, Chip, ErrorText, Field, Row, Segmented } from './ui';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { useStockPhoto } from '@/lib/stock-photos';
 
@@ -220,8 +220,11 @@ export function AreaEditor({ area, cityKey, onClose }: { area: CityArea | null; 
       </ThemedText>
       <PhotoField url={photo} onChange={setPhoto} folder="areas" />
       <Row style={{ flexWrap: 'wrap' }}>
-        <Chip label="Shown" selected={!hidden} onPress={() => setHidden(false)} />
-        <Chip label="Hidden" selected={hidden} onPress={() => setHidden(true)} />
+        <Segmented
+          options={[{ value: 'shown', label: 'Shown' }, { value: 'hidden', label: 'Hidden' }]}
+          value={hidden ? 'hidden' : 'shown'}
+          onChange={(v) => setHidden(v === 'hidden')}
+        />
       </Row>
       <ErrorText message={error} />
       <Row style={{ alignItems: 'center' }}>

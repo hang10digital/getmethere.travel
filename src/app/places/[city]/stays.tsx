@@ -7,7 +7,7 @@ import { placeHeart, placeHref } from '@/components/place-card';
 import { StaysMap, type MapPin } from '@/components/stays-map';
 import { useFeatured, withFeatured } from '@/components/featured';
 import { ThemedText } from '@/components/themed-text';
-import { Grid, Screen } from '@/components/ui';
+import { Grid, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { requestThingStats } from '@/lib/api';
@@ -219,18 +219,11 @@ export default function StaysScreen() {
       </View>
 
       {onWeb && !wide && (
-        <View style={[styles.toggle, { backgroundColor: theme.backgroundElement }]}>
-          {(['List', 'Map'] as const).map((v) => {
-            const on = (v === 'Map') === showMap;
-            return (
-              <Pressable key={v} onPress={() => setShowMap(v === 'Map')} style={[styles.toggleBtn, on && { backgroundColor: theme.background }]}>
-                <ThemedText type="small" style={{ fontWeight: on ? '700' : '400' }}>
-                  {v}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Segmented
+          options={[{ value: 'list', label: 'List' }, { value: 'map', label: 'Map' }]}
+          value={showMap ? 'map' : 'list'}
+          onChange={(v) => setShowMap(v === 'map')}
+        />
       )}
 
       {wide ? (
@@ -258,6 +251,4 @@ const styles = StyleSheet.create({
   mapSide: { width: '46%', position: 'sticky' as 'relative', top: Spacing.three } as object,
   tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: 1 },
   tab: { paddingVertical: Spacing.two, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
-  toggle: { flexDirection: 'row', alignSelf: 'flex-start', borderRadius: 999, padding: 3 },
-  toggleBtn: { borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: 6 },
 });

@@ -2,7 +2,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { Button, Card, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
 import { LIMITS } from '@/lib/limits';
 import { mode, signIn, signUp } from '@/lib/api';
 import { DEMO_USERS } from '@/lib/demo-data';
@@ -54,10 +54,11 @@ export default function SignInScreen() {
     <Screen>
       <ThemedText type="subtitle">{creating ? 'Create your account' : 'Sign in'}</ThemedText>
       <Card>
-        <Row>
-          <Chip label="Sign in" selected={!creating} onPress={() => setCreating(false)} />
-          <Chip label="Create account" selected={creating} onPress={() => setCreating(true)} />
-        </Row>
+        <Segmented
+          options={[{ value: 'in', label: 'Sign in' }, { value: 'new', label: 'Create account' }]}
+          value={creating ? 'new' : 'in'}
+          onChange={(v) => setCreating(v === 'new')}
+        />
         {mode === 'demo' && (
           <ThemedText type="small" themeColor="textSecondary">
             Demo mode: any email and password work.

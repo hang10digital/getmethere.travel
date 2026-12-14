@@ -356,13 +356,14 @@ function KindChips({ city, group, selected, onSelect }: { city: City; group: Kin
   if (!kinds.length) return null;
   const other = GROUPS.find((g) => g.value !== group)!;
   const otherCount = city.places.filter((p) => kindOf(p).group === other.value).length;
-  const chip = (on: boolean) => StyleSheet.flatten([styles.chip, { borderColor: on ? Accent : theme.backgroundSelected, backgroundColor: on ? Accent : 'transparent' }]);
+  // Picked chips go dark like every filter Chip, never green like a primary button.
+  const chip = (on: boolean) => StyleSheet.flatten([styles.chip, { borderColor: on ? theme.text : theme.backgroundSelected, backgroundColor: on ? theme.text : 'transparent' }]);
   // One row: more kinds scroll sideways rather than wrapping onto more lines.
   return (
     <HScroll contentContainerStyle={styles.chips}>
       {onSelect ? (
         <Pressable onPress={() => onSelect(undefined)} style={chip(!selected)}>
-          <ThemedText type="small" style={{ color: !selected ? '#ffffff' : theme.text }}>
+          <ThemedText type="small" style={{ color: !selected ? theme.background : theme.text, fontWeight: !selected ? '600' : '400' }}>
             All
           </ThemedText>
         </Pressable>
@@ -370,8 +371,8 @@ function KindChips({ city, group, selected, onSelect }: { city: City; group: Kin
       {kinds.map((k) => {
         const on = selected === k.value;
         const label = (
-          <ThemedText type="small" style={{ color: on ? '#ffffff' : theme.text }}>
-            {k.label} <ThemedText type="small" style={{ color: on ? '#ffffff' : theme.textSecondary }}>{counts.get(k.value)}</ThemedText>
+          <ThemedText type="small" style={{ color: on ? theme.background : theme.text, fontWeight: on ? '600' : '400' }}>
+            {k.label} <ThemedText type="small" style={{ color: on ? theme.background : theme.textSecondary }}>{counts.get(k.value)}</ThemedText>
           </ThemedText>
         );
         return onSelect ? (

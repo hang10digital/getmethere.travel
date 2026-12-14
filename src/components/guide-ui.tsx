@@ -24,7 +24,7 @@ import { SaveToTripLink } from './trip-save';
 import { areaHref } from './area-ui';
 import { CardGrid, PlaceCard, placeHref } from './place-card';
 import { ThemedText } from './themed-text';
-import { Button, Chip, ErrorText, Field, Row } from './ui';
+import { Button, ErrorText, Field, Row, Segmented } from './ui';
 
 /** /places/san-diego/guide or /places/san-diego/areas/little-italy/guide. */
 export const guideHref = (cityKey: string, areaKey?: string) =>
@@ -604,8 +604,11 @@ export function GuideEditor({ guideKey, name, onClose }: { guideKey: string; nam
         />
       </View>
       <Row style={{ flexWrap: 'wrap' }}>
-        <Chip label="Shown" selected={!hidden} onPress={() => setHidden(false)} />
-        <Chip label="Hidden" selected={hidden} onPress={() => setHidden(true)} />
+        <Segmented
+          options={[{ value: 'shown', label: 'Shown' }, { value: 'hidden', label: 'Hidden' }]}
+          value={hidden ? 'hidden' : 'shown'}
+          onChange={(v) => setHidden(v === 'hidden')}
+        />
       </Row>
       <ErrorText message={error} />
       <Row style={{ alignItems: 'center' }}>

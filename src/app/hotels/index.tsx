@@ -9,7 +9,7 @@ import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { HotelTabs } from '@/components/hotel-tabs';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
-import { Screen } from '@/components/ui';
+import { Screen, useButtonStyle } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { townOf, useHomeCity } from '@/lib/hotel-search';
@@ -107,6 +107,8 @@ export default function HotelsScreen() {
 /** Hotels at home first: the home city's full list and a price search for it, from the profile. */
 function HomeStrip() {
   const theme = useTheme();
+  const primary = useButtonStyle('primary', 'sm');
+  const secondary = useButtonStyle('secondary', 'sm');
   const home = useHomeCity();
   const cityKeys = useKnownCities(home ? [cityKeyOf(home) ?? ''] : []);
   const town = townOf(home);
@@ -124,16 +126,16 @@ function HomeStrip() {
       </View>
       <View style={styles.stripLinks}>
         <Link href={{ pathname: '/hotels/search', params: { where: home } }} asChild>
-          <Pressable style={StyleSheet.flatten([styles.pill, { backgroundColor: Accent }])}>
-            <ThemedText type="smallBold" style={{ color: '#fff' }}>
+          <Pressable style={primary.container}>
+            <ThemedText type="smallBold" style={{ color: primary.text }}>
               Hotel prices in {town}
             </ThemedText>
           </Pressable>
         </Link>
         {cityKeys.has(key) ? (
           <Link href={`/places/${citySlug(key)}/stays`} asChild>
-            <Pressable style={StyleSheet.flatten([styles.pill, { borderColor: theme.backgroundSelected, borderWidth: 1 }])}>
-              <ThemedText type="small">All hotels in {town}</ThemedText>
+            <Pressable style={secondary.container}>
+              <ThemedText type="smallBold" style={{ color: secondary.text }}>All hotels in {town}</ThemedText>
             </Pressable>
           </Link>
         ) : null}
@@ -145,7 +147,6 @@ function HomeStrip() {
 const styles = StyleSheet.create({
   strip: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, borderRadius: 14, padding: Spacing.three },
   stripLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  pill: { borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
 });
 
 function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: HotelDeal; wallet: Wallet | null; dream: boolean; hasCityPage: boolean }) {

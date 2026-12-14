@@ -23,7 +23,7 @@ import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
 import { ErrorText, Grid, Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
@@ -1005,7 +1005,7 @@ const styles = StyleSheet.create({
   bookHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   book: { borderWidth: 1, borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
   dates: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  bookButton: { backgroundColor: Accent, borderRadius: 999, paddingVertical: Spacing.three, alignItems: 'center' },
+  bookButton: { backgroundColor: Accent, borderRadius: Radius.button, paddingVertical: Spacing.three, alignItems: 'center' },
   rule: { height: 1 },
   viewTop: { position: 'absolute', top: 0, left: 0, width: 0, height: 0 },
   bar: {
@@ -1022,7 +1022,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     boxShadow: '0 -4px 16px rgba(0,0,0,0.08)',
   } as object,
-  barButton: { backgroundColor: Accent, borderRadius: 999, paddingVertical: 12, paddingHorizontal: Spacing.four },
+  barButton: { backgroundColor: Accent, borderRadius: Radius.button, paddingVertical: 12, paddingHorizontal: Spacing.four },
   bookRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   sectionTitle: { fontSize: 24, lineHeight: 30 },
   facts: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },

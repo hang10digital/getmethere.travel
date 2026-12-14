@@ -3,7 +3,7 @@ import { Link, router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Radius, Spacing } from '@/constants/theme';
 import { addItem, createTrip, PlanLimitError } from '@/lib/api';
 import { useTheme } from '@/hooks/use-theme';
 import { adminCover, curatedCover, useCityCover } from '@/lib/city-photos';
@@ -261,6 +261,6 @@ const styles = StyleSheet.create({
   facts: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   logo: { width: 16, height: 16, borderRadius: 3 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, marginTop: 2 },
-  action: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  action: { borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: 12, paddingVertical: 5 },
   actionText: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
 });

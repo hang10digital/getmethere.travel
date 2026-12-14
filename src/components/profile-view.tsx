@@ -4,7 +4,7 @@ import { Link, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Accent, AccentTint, coverGradient, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, coverGradient, Radius, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadItemsFor, loadProfileFriends } from '@/lib/api';
@@ -562,5 +562,5 @@ const styles = StyleSheet.create({
   nowDates: { color: '#ffffff', opacity: 0.9 },
   teaser: { alignItems: 'center', gap: Spacing.two, padding: Spacing.six, borderRadius: 20 },
   teaserActions: { flexDirection: 'row', gap: Spacing.four, marginTop: Spacing.two },
-  signIn: { backgroundColor: Accent, paddingVertical: Spacing.two, paddingHorizontal: Spacing.four, borderRadius: 999, marginTop: Spacing.two },
+  signIn: { backgroundColor: Accent, paddingVertical: Spacing.two, paddingHorizontal: Spacing.four, borderRadius: Radius.button, marginTop: Spacing.two },
 });
