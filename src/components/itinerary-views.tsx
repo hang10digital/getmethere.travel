@@ -590,9 +590,10 @@ export function DayHeader({
       accessibilityRole={onToggle ? 'button' : undefined}
       accessibilityState={onToggle ? { expanded: !folded } : undefined}
       style={[styles.dayHead, { backgroundColor: theme.backgroundElement }]}>
-      <View style={[styles.dateTile, { backgroundColor: theme.text }]}>
-        <ThemedText style={[styles.dateMonth, { color: theme.background, opacity: 0.75 }]}>{month}</ThemedText>
-        <ThemedText style={[styles.dateNum, { color: theme.background }]}>{date.getUTCDate()}</ThemedText>
+      {/* A classic calendar page: blue band with the month, light body with the day. Fixed colours so it stays crisp in dark mode. */}
+      <View style={styles.dateTile}>
+        <ThemedText style={styles.dateMonth}>{month}</ThemedText>
+        <ThemedText style={styles.dateNum}>{date.getUTCDate()}</ThemedText>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, flexWrap: 'wrap' }}>
@@ -665,9 +666,9 @@ const styles = StyleSheet.create({
   stockTag: { alignSelf: 'flex-start', maxWidth: '60%', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   stockText: { color: '#ffffff', fontSize: 10, lineHeight: 14, opacity: 0.9 },
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 16, padding: Spacing.two, paddingRight: Spacing.three },
-  dateTile: { width: 48, borderRadius: 12, overflow: 'hidden', alignItems: 'center' },
-  dateMonth: { width: '100%', textAlign: 'center', color: '#8A8F98', fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8, paddingTop: 3 },
-  dateNum: { fontSize: 20, lineHeight: 26, fontWeight: '800', paddingBottom: 2 },
+  dateTile: { width: 54, borderRadius: 12, overflow: 'hidden', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(17,24,28,0.18)', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' },
+  dateMonth: { width: '100%', textAlign: 'center', backgroundColor: '#2563EB', color: '#FFFFFF', fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 1, paddingTop: 2, paddingBottom: 1 },
+  dateNum: { color: '#11181C', fontSize: 24, lineHeight: 30, fontWeight: '800', paddingVertical: 2 },
   dayTitle: { fontSize: 17, lineHeight: 22, fontWeight: '800' },
   typeLabel: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
   compactIcon: { width: 24, alignItems: 'center' },
