@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Linking, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { CharCount, Grid } from '@/components/ui';
@@ -21,6 +21,55 @@ import { formatDay } from '@/lib/dates';
 
 const native = Platform.OS !== 'web';
 const photo = (key: string) => curatedCover(key)?.url;
+
+/**
+ * Hero photos: a different one on each visit, never the same twice in a row. A mix of beaches, cities,
+ * deserts, snow, lakes, jungle and safari (all hand-picked city covers, so they're freely licensed and
+ * credited). Keep them landscape and fairly calm so the white text stays readable. The example cards' cities
+ * (AI_EXAMPLES) are left out so the same photo doesn't show twice on the page.
+ */
+export const HERO_PHOTOS: { key: string; place: string }[] = [
+  { key: 'queenstown', place: 'Queenstown, New Zealand' },
+  { key: 'baa atoll', place: 'Baa Atoll, Maldives' },
+  { key: 'death valley', place: 'Death Valley, California' },
+  { key: 'zermatt', place: 'Zermatt, Switzerland' },
+  { key: 'hong kong', place: 'Hong Kong' },
+  { key: 'positano', place: 'Positano, Italy' },
+  { key: 'uyuni', place: 'Salar de Uyuni, Bolivia' },
+  { key: 'ha long bay', place: 'Ha Long Bay, Vietnam' },
+  { key: 'el calafate', place: 'Perito Moreno Glacier, Argentina' },
+  { key: 'maasai mara', place: 'Maasai Mara, Kenya' },
+  { key: 'raja ampat', place: 'Raja Ampat, Indonesia' },
+  { key: 'cappadocia', place: 'Cappadocia, Türkiye' },
+  { key: 'new york', place: 'New York' },
+  { key: 'san pedro de atacama', place: 'Atacama Desert, Chile' },
+  { key: 'ubud', place: 'Jatiluwih rice terraces, Bali' },
+  { key: 'jasper', place: 'Maligne Lake, Jasper' },
+  { key: 'los cabos', place: 'Cabo San Lucas, Mexico' },
+  { key: 'iguazu', place: 'Iguazú Falls' },
+  { key: 'hallstatt', place: 'Hallstatt, Austria' },
+  { key: 'moab', place: 'Delicate Arch, Utah' },
+].filter((h) => curatedCover(h.key));
+
+const LAST_HERO = 'getmethere-ai-hero';
+
+/** Picks this visit's hero photo once, avoiding the one shown last time. */
+function useHeroPhoto() {
+  const [pick] = useState(() => {
+    let last = -1;
+    try {
+      last = Number(globalThis.localStorage?.getItem(LAST_HERO) ?? -1);
+    } catch {}
+    let i = Math.floor(Math.random() * HERO_PHOTOS.length);
+    if (HERO_PHOTOS.length > 1 && i === last) i = (i + 1 + Math.floor(Math.random() * (HERO_PHOTOS.length - 1))) % HERO_PHOTOS.length;
+    try {
+      globalThis.localStorage?.setItem(LAST_HERO, String(i));
+    } catch {}
+    const h = HERO_PHOTOS[i];
+    return { ...h, cover: curatedCover(h.key)! };
+  });
+  return pick;
+}
 
 /** Example trips, each with a hand-picked city cover (city-covers-data.ts) so they load fast and look good. */
 export const AI_EXAMPLES: { place: string; prompt: string; cover: string }[] = [
@@ -107,10 +156,11 @@ export function AiHero({
   const theme = useTheme();
   const width = useWindowDimensions().width;
   const phone = width < 640;
+  const hero = useHeroPhoto();
   return (
     <View style={styles.hero}>
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      <Image source={{ uri: photo('queenstown') }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
+      <Image source={{ uri: hero.cover.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} accessibilityLabel={hero.place} />
       <LinearGradient
         colors={['rgba(4,30,40,0.55)', 'rgba(4,30,40,0.35)', 'rgba(4,30,40,0.8)']}
         locations={[0, 0.4, 1]}
@@ -173,6 +223,16 @@ export function AiHero({
             ⓘ Best results: say how long, roughly when, who’s going, your pace and one or two must-sees.
           </ThemedText>
         )}
+        <Pressable
+          onPress={() => hero.cover.link && Linking.openURL(hero.cover.link)}
+          accessibilityRole="link"
+          accessibilityLabel={`Photo: ${hero.place}. ${hero.cover.credit ?? ''}`}
+          style={styles.heroCredit}>
+          <ThemedText style={styles.heroCreditText} numberOfLines={1}>
+            📍 {hero.place}
+            {phone ? '' : ` · ${hero.cover.credit ?? ''}`}
+          </ThemedText>
+        </Pressable>
       </View>
     </View>
   );
@@ -527,6 +587,8 @@ export function QuietLinks() {
 
 const styles = StyleSheet.create({
   hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#0B5D73' },
+  heroCredit: { alignSelf: 'flex-end', marginTop: -Spacing.two, maxWidth: '100%' },
+  heroCreditText: { color: 'rgba(255,255,255,0.75)', fontSize: 11, lineHeight: 14 },
   heroInner: { padding: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
   eyebrow: { color: '#ffffff', fontSize: 13, fontWeight: '800', letterSpacing: 1.5, opacity: 0.9 },
