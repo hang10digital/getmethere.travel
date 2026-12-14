@@ -1,6 +1,6 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { type GestureResponderEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { type Place } from '@/lib/discover';
@@ -170,7 +170,10 @@ export function AddToTripButton({
   const list: NewItem[] = given ?? (places ?? (place ? [{ ...place, tip }] : [])).map(asItem);
   const user = useStore(selectCurrentUser);
   const first = list[0];
-  const open = () => {
+  const open = (e?: GestureResponderEvent) => {
+    // Inside a card link on the web: open the picker, don't follow the link.
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
     if (!user) return router.push('/sign-in');
     if (thing) return pickTripFor(thing);
     if (!list.length) return;
