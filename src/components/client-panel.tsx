@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
@@ -7,20 +7,27 @@ import { useTheme } from '@/hooks/use-theme';
 import { PlanLimitError, startFromTemplate, updateTrip } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { LIMITS } from '@/lib/limits';
+import { setOf } from '@/lib/options';
 import {
+  clearApproval,
   type ClientFeedback,
   type ClientLink,
   clientPath,
   isPro,
+  linkStatus,
   loadClientLinks,
+  loadClients,
   makeClientLink,
   markFeedbackSeen,
+  markLinkSent,
+  type PlannerClient,
   setClientLinkOn,
   setFeedbackFeatured,
 } from '@/lib/pro';
 import { canNativeShare, copyText, nativeShare, siteUrl } from '@/lib/share';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 
+import { ClientPicker, StatusPill } from './client-ui';
 import { DateField } from './date-field';
 import { ThemedText } from './themed-text';
 import { Button, Card, ErrorText, Field, Row } from './ui';
@@ -42,6 +49,7 @@ export function ClientPanel({ trip, items, user }: { trip: Trip; items: Itinerar
   if (!isPro(user.plan)) return <ProUpsell />;
   return (
     <>
+      <TripClient trip={trip} />
       <ClientLinks trip={trip} items={items} />
       <TemplateCard trip={trip} />
       <Card>
@@ -54,6 +62,54 @@ export function ClientPanel({ trip, items, user }: { trip: Trip; items: Itinerar
         </View>
       </Card>
     </>
+  );
+}
+
+/** Who the trip is for: one of the planner's clients (their Clients list shows it with the client). */
+function TripClient({ trip }: { trip: Trip }) {
+  const [client, setClient] = useState<PlannerClient | null | undefined>(undefined);
+  const [changing, setChanging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!trip.clientId) return setClient(null);
+      loadClients()
+        .then((list) => setClient(list.find((c) => c.id === trip.clientId) ?? null))
+        .catch(() => setClient(null));
+    }, [trip.clientId]),
+  );
+  const pick = async (c: PlannerClient | null) => {
+    setError(null);
+    try {
+      await updateTrip(trip.id, { clientId: c?.id });
+      setClient(c);
+      setChanging(false);
+    } catch (e) {
+      setError(/client_id|schema cache/.test((e as Error).message) ? 'Clients need a database update first: run planner-clients.sql.' : (e as Error).message);
+    }
+  };
+  if (client === undefined) return null;
+  return (
+    <Card>
+      <View style={styles.switchRow}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <ThemedText type="smallBold">{client ? `For ${client.name}` : 'Who is this trip for?'}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {client
+              ? [client.email, client.phone].filter(Boolean).join(' · ') || 'Their trips and how each one stands are on your Clients page.'
+              : 'Pick a client so this trip shows up with them on your Clients page.'}
+          </ThemedText>
+        </View>
+        {client ? (
+          <Row>
+            <TextAction label="Change" onPress={() => setChanging(!changing)} />
+            <TextAction label="All clients" onPress={() => router.push(`/clients/${client.id}` as never)} />
+          </Row>
+        ) : null}
+      </View>
+      {!client || changing ? <ClientPicker value={client?.id} onChange={(c) => void pick(c)} /> : null}
+      <ErrorText message={error} />
+    </Card>
   );
 }
 
@@ -78,6 +134,13 @@ function ClientLinks({ trip, items }: { trip: Trip; items: ItineraryItem[] }) {
   const [links, setLinks] = useState<ClientLink[] | null>(null);
   const [feedback, setFeedback] = useState<ClientFeedback[]>([]);
   const [client, setClient] = useState('');
+  // The trip's client names the first link.
+  useEffect(() => {
+    if (!trip.clientId) return;
+    loadClients()
+      .then((list) => setClient((had) => had || list.find((c) => c.id === trip.clientId)?.name || ''))
+      .catch(() => undefined);
+  }, [trip.clientId]);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,9 +184,15 @@ function ClientLinks({ trip, items }: { trip: Trip; items: ItineraryItem[] }) {
     }
   };
 
+  // Copying or sharing a link counts as sending it.
+  const sent = (code: string) => {
+    if (links?.find((l) => l.code === code)?.sentAt) return;
+    void markLinkSent(code).then(() => setLinks((list) => list?.map((l) => (l.code === code ? { ...l, sentAt: l.sentAt ?? new Date().toISOString() } : l)) ?? null));
+  };
   const copy = async (code: string) => {
     const ok = await copyText(siteUrl(clientPath(code)));
     setCopied(ok ? code : null);
+    if (ok) sent(code);
     if (!ok) setError('Could not copy. Select the link and copy it yourself.');
     setTimeout(() => setCopied(null), 2000);
   };
@@ -136,8 +205,9 @@ function ClientLinks({ trip, items }: { trip: Trip; items: ItineraryItem[] }) {
       <Card>
         <ThemedText type="smallBold">Share with clients</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          Make a private link for each client. They see the itinerary with your branding, no account needed, and can 👍, 👎 and comment on each
-          plan. Prices, files and the trip chat stay private.
+          Make a private link for each client. They see the itinerary with your branding, no account needed, can 👍, 👎 and comment on each
+          plan, pick between options you offer, and approve the trip. During the trip it opens on today&apos;s plans. Prices, files and the trip chat
+          stay private.
         </ThemedText>
         <View style={styles.makeRow}>
           <View style={{ flex: 1, minWidth: 200 }}>
@@ -158,13 +228,17 @@ function ClientLinks({ trip, items }: { trip: Trip; items: ItineraryItem[] }) {
         </View>
         {links?.map((l) => {
           const url = siteUrl(clientPath(l.code));
+          const status = linkStatus(l);
           return (
             <View key={l.code} style={[styles.link, { borderColor: theme.backgroundSelected, opacity: l.revoked ? 0.55 : 1 }]}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two, flexWrap: 'wrap' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' }}>
                 <ThemedText type="smallBold">{l.clientName || 'Client link'}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {l.revoked ? 'Switched off' : l.opens ? `Opened ${l.opens} ${l.opens === 1 ? 'time' : 'times'}, last ${ago(l.openedAt!)}` : 'Not opened yet'}
-                </ThemedText>
+                <StatusPill status={status} />
+                {status.detail ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {status.detail}
+                  </ThemedText>
+                ) : null}
               </View>
               <ThemedText type="small" selectable numberOfLines={1} style={[styles.url, { backgroundColor: theme.background, color: theme.text }]}>
                 {url}
@@ -174,9 +248,28 @@ function ClientLinks({ trip, items }: { trip: Trip; items: ItineraryItem[] }) {
                   <>
                     <Button label={copied === l.code ? 'Copied!' : 'Copy link'} onPress={() => void copy(l.code)} />
                     {canNativeShare() ? (
-                      <Button label="Share..." variant="secondary" onPress={() => nativeShare(trip.title, `Here's your trip, "${trip.title}":`, url)} />
+                      <Button
+                        label="Share..."
+                        variant="secondary"
+                        onPress={() => {
+                          sent(l.code);
+                          void nativeShare(trip.title, `Here's your trip, "${trip.title}":`, url);
+                        }}
+                      />
                     ) : null}
                     <TextAction label="Preview" onPress={() => router.push(clientPath(l.code) as never)} />
+                    {trip.startDate ? <TextAction label="Preview on the trip" onPress={() => router.push(`${clientPath(l.code)}?view=today` as never)} /> : null}
+                    {l.approvedAt ? (
+                      <TextAction
+                        label="Changed it? Ask to approve again"
+                        onPress={() =>
+                          void run(async () => {
+                            await clearApproval(l.code);
+                            await reload();
+                          })
+                        }
+                      />
+                    ) : null}
                   </>
                 ) : null}
                 <TextAction
@@ -204,14 +297,29 @@ function ClientLinks({ trip, items }: { trip: Trip; items: ItineraryItem[] }) {
         ) : (
           feedback.map((f) => (
             <View key={f.id} style={[styles.feedback, { borderColor: theme.backgroundSelected }]}>
-              <ThemedText style={{ fontSize: 18 }}>{f.comment ? '💬' : f.vote === 1 ? '👍' : '👎'}</ThemedText>
+              <ThemedText style={{ fontSize: 18 }}>{f.kind === 'approve' ? '✅' : f.kind === 'pick' ? '☑️' : f.comment ? '💬' : f.vote === 1 ? '👍' : '👎'}</ThemedText>
               <View style={{ flex: 1, gap: 2 }}>
-                <ThemedText type="small">
-                  <ThemedText type="smallBold">{f.authorName || linkName(f.code)}</ThemedText>
-                  {f.comment ? ' on ' : f.vote === 1 ? ' likes ' : " isn't keen on "}
-                  <ThemedText type="smallBold">{titleOf(f.itemId)}</ThemedText>
-                </ThemedText>
-                {f.comment ? <ThemedText type="small">{f.comment}</ThemedText> : null}
+                {f.kind === 'approve' ? (
+                  <ThemedText type="small">
+                    <ThemedText type="smallBold">{f.authorName || linkName(f.code)}</ThemedText> approved the itinerary
+                  </ThemedText>
+                ) : f.kind === 'pick' ? (
+                  <ThemedText type="small">
+                    <ThemedText type="smallBold">{f.authorName || linkName(f.code)}</ThemedText> picked <ThemedText type="smallBold">{titleOf(f.itemId)}</ThemedText>
+                    {(() => {
+                      const item = items.find((i) => i.id === f.itemId);
+                      const set = item ? setOf(item, items) : null;
+                      return set ? ` from ${set.length} options` : '';
+                    })()}
+                  </ThemedText>
+                ) : (
+                  <ThemedText type="small">
+                    <ThemedText type="smallBold">{f.authorName || linkName(f.code)}</ThemedText>
+                    {f.comment ? ' on ' : f.vote === 1 ? ' likes ' : " isn't keen on "}
+                    <ThemedText type="smallBold">{titleOf(f.itemId)}</ThemedText>
+                  </ThemedText>
+                )}
+                {f.comment && !f.kind ? <ThemedText type="small">{f.comment}</ThemedText> : null}
                 {f.shareOk ? (
                   <View style={styles.featureRow}>
                     <Switch

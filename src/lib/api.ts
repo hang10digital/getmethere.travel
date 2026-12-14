@@ -90,6 +90,8 @@ type TripRow = {
   planned_start?: string | null;
   planned_end?: string | null;
   rough_month?: string | null;
+  /** planner-clients.sql; undefined until that has been run. */
+  client_id?: string | null;
   trip_members?: { user_id: string; role?: TripRole; rsvp?: Rsvp; invited_by?: string | null }[];
   destination?: string | null;
   owner?: ProfileRow | null;
@@ -184,6 +186,7 @@ const toTrip = (r: TripRow): Trip => ({
   plannedStart: r.planned_start ?? undefined,
   plannedEnd: r.planned_end ?? undefined,
   roughMonth: r.rough_month ?? undefined,
+  clientId: r.client_id ?? undefined,
 });
 
 const toItem = (r: ItemRow): ItineraryItem => ({
@@ -1194,6 +1197,7 @@ export async function createTrip(input: store.NewTrip): Promise<Trip> {
       ...(input.plannedStart ? { planned_start: input.plannedStart, planned_end: input.plannedEnd ?? input.plannedStart, start_date: input.plannedStart, end_date: input.plannedEnd ?? input.plannedStart } : {}),
       ...(input.roughMonth && !input.plannedStart ? { rough_month: input.roughMonth } : {}),
       ...(input.stage ? { stage: input.stage } : {}),
+      ...(input.clientId ? { client_id: input.clientId } : {}),
     })
     .select(TRIP_SELECT)
     .single<TripRow>();
@@ -1219,6 +1223,7 @@ export async function updateTrip(id: string, patch: TripPatch) {
       planned_start: 'plannedStart' in patch ? patch.plannedStart ?? null : undefined,
       planned_end: 'plannedEnd' in patch ? patch.plannedEnd ?? null : undefined,
       rough_month: 'roughMonth' in patch ? patch.roughMonth ?? null : undefined,
+      client_id: 'clientId' in patch ? patch.clientId ?? null : undefined,
     })
     .eq('id', id)
     .select(TRIP_SELECT)
