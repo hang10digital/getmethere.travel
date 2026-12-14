@@ -77,9 +77,9 @@ import { EmailImports, EmailInboxCard } from '@/components/email-import';
 import { useEmailImports } from '@/lib/email-import';
 import { CoverPicker } from '@/components/cover-picker';
 import { ClientPanel } from '@/components/client-panel';
-import { OptionFooter, OptionsBox } from '@/components/option-ui';
+import { OptionFooter, OptionsBox, PollCard } from '@/components/option-ui';
 import { CompareSheet, PollsUpsell, TitledSheet } from '@/components/compare-sheet';
-import { dayUnits, foldedIds, markUndecided, leaderOf, newChoiceId, openSets, pickChanges, setOf, settled } from '@/lib/options';
+import { dayUnits, foldedIds, markUndecided, leaderOf, newChoiceId, openSets, pickChanges, pollName, setOf, settled } from '@/lib/options';
 import { canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import { shortName } from '@/lib/profile';
 import { setTripVote, useTripVotes } from '@/lib/trip-votes';
@@ -526,31 +526,51 @@ export default function TripScreen() {
         await setTripVote(trip.id, item.id, user.id, mine ? null : 1);
       });
   };
-  const renderOptions = (set: ItineraryItem[], where: 'day' | 'ideas', key: string) => {
+  // A poll: one row the size of a plan ("Lunch in Mammoth · 4 options") that opens to its options. Client
+  // trips keep the framed list their client link mirrors. `open`: start opened (the Trip tools sheet).
+  const renameSet = (set: ItineraryItem[], name: string) =>
+    run(async () => {
+      for (const i of set) await updateItem(trip.id, i.id, asInput(i, { pollName: name }));
+    });
+  const renderOptions = (set: ItineraryItem[], where: 'day' | 'ideas', key: string, open = false) => {
     const lead = leaderOf(set, scoreOf);
+    const options = set.map((i, n) => (
+      <Fragment key={i.id}>
+        {renderItem(i, {
+          badge: i.id === lead ? `Option ${n + 1} · Group favourite` : `Option ${n + 1}`,
+          footer: (
+            <OptionFooter
+              title={i.title}
+              voters={votesFor(i)?.up}
+              mine={votesFor(i)?.mine === 1}
+              onVote={votePoll(i, set)}
+              onPick={editable ? () => pickOption(i, set, true) : undefined}
+            />
+          ),
+        })}
+      </Fragment>
+    ));
+    if (trip.clientId) {
+      return (
+        <OptionsBox key={key} count={set.length} note={optionsNote(where)}>
+          {options}
+        </OptionsBox>
+      );
+    }
+    const shown = set.some((i) => votesFor(i));
     return (
-      <OptionsBox
+      <PollCard
         key={key}
-        count={set.length}
-        title={trip.clientId ? undefined : `Which one? · ${set.length} options`}
-        note={optionsNote(where)}>
-        {set.map((i, n) => (
-          <Fragment key={i.id}>
-            {renderItem(i, {
-              badge: i.id === lead ? `Option ${n + 1} · Group favourite` : `Option ${n + 1}`,
-              footer: (
-                <OptionFooter
-                  title={i.title}
-                  voters={votesFor(i)?.up}
-                  mine={votesFor(i)?.mine === 1}
-                  onVote={votePoll(i, set)}
-                  onPick={editable ? () => pickOption(i, set, true) : undefined}
-                />
-              ),
-            })}
-          </Fragment>
-        ))}
-      </OptionsBox>
+        name={pollName(set)}
+        options={set}
+        votes={shown ? set.reduce((n, i) => n + scoreOf(i), 0) : undefined}
+        leader={set.find((i) => i.id === lead)}
+        needsVote={shown && needsMyVote(set)}
+        defaultOpen={open}
+        note={optionsNote(where)}
+        onRename={editable ? (name) => renameSet(set, name) : undefined}>
+        {options}
+      </PollCard>
     );
   };
   // A day's plans, with each undecided set of options framed together and a decided set showing its pick.
@@ -981,7 +1001,7 @@ export default function TripScreen() {
                   {set[0].day ? `${days.includes(set[0].day) ? `Day ${days.indexOf(set[0].day) + 1} · ` : ''}${formatDay(set[0].day)}` : 'In Ideas'}
                   {needsMyVote(set) ? '  ·  needs your vote' : ''}
                 </ThemedText>
-                {renderOptions(set, set[0].day ? 'day' : 'ideas', `sp-${set[0].id}`)}
+                {renderOptions(set, set[0].day ? 'day' : 'ideas', `sp-${set[0].id}`, true)}
               </View>
             ))}
         </TitledSheet>

@@ -87,21 +87,21 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
     {
       key: 'unpick',
       icon: 'sliders',
-      label: 'Reopen the poll',
+      label: 'Reopen the vote',
       a11y: `Take back the pick of ${title}`,
       onPress: a.onUnpickOption,
     },
     {
       key: 'option',
       icon: 'copyPlus',
-      label: 'Add an option',
+      label: 'Add a new choice',
       a11y: `Add another option instead of ${title}`,
       onPress: a.onAddOption,
     },
     {
       key: 'compare',
       icon: 'sliders',
-      label: a.inPoll ? 'Add an idea to the poll' : 'Start a poll with…',
+      label: 'Add from my ideas…',
       a11y: `Start a poll: ${title} or another plan or idea`,
       onPress: a.onCompare,
     },
@@ -113,25 +113,81 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
       onPress: a.onLeaveOptions,
     },
   ];
-  const shown = buttons.filter((b) => b.onPress);
-  if (!shown.length) return null;
+  // The poll actions sit behind one "Poll ▾" button so the row stays on one line, each with a line on what it does.
+  const POLL_KEYS = ['pick', 'unpick', 'option', 'compare', 'leave'];
+  const hints: Record<string, string> = {
+    pick: 'Choose this one; the others fold away',
+    unpick: 'Bring back every choice so the group can vote again',
+    option: a.inPoll ? 'Add a new place or plan to vote on' : 'Add a new place or plan; the group votes between them',
+    compare: a.inPoll ? 'Pick one of your saved ideas to vote on too' : 'Pick one of your saved ideas; the group votes between them',
+    leave: 'Take this out of the vote (it stays on the trip)',
+  };
+  const shown = buttons.filter((b) => b.onPress && !POLL_KEYS.includes(b.key));
+  const poll = buttons.filter((b) => b.onPress && POLL_KEYS.includes(b.key));
+  const [pollOpen, setPollOpen] = useState(false);
+  if (!shown.length && !poll.length) return null;
+  const button = (b: { key: string; icon: LineIconName; label: string; a11y: string; onPress?: () => void }) => (
+    <Pressable
+      key={b.key}
+      onPress={b.onPress}
+      accessibilityRole="button"
+      accessibilityLabel={b.a11y}
+      hitSlop={4}
+      style={({ pressed }) => [styles.button, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+      <LineIcon name={b.icon} color={theme.textSecondary} size={14} />
+      <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+        {b.label}
+      </ThemedText>
+    </Pressable>
+  );
   return (
-    <View style={styles.row}>
-      {shown.map((b) => (
-        <Pressable
-          key={b.key}
-          onPress={b.onPress}
-          accessibilityRole="button"
-          accessibilityLabel={b.a11y}
-          hitSlop={4}
-          style={({ pressed }) => [styles.button, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}
-        >
-          <LineIcon name={b.icon} color={theme.textSecondary} size={14} />
-          <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
-            {b.label}
-          </ThemedText>
-        </Pressable>
-      ))}
+    <View style={{ marginBottom: Spacing.two, gap: Spacing.two }}>
+      <View style={[styles.row, { marginBottom: 0 }]}>
+        {shown.map(button)}
+        {poll.length ? (
+          <Pressable
+            onPress={() => setPollOpen(!pollOpen)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: pollOpen }}
+            accessibilityLabel={a.inPoll ? 'Poll choices' : 'Let the group vote'}
+            hitSlop={4}
+            style={({ pressed }) => [
+              styles.button,
+              { borderColor: pollOpen ? theme.textSecondary : theme.backgroundSelected },
+              pressed && { backgroundColor: theme.backgroundElement },
+            ]}>
+            <LineIcon name="sliders" color={theme.textSecondary} size={14} />
+            <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+              {a.inPoll ? 'Poll' : 'Let the group vote'} {pollOpen ? '▴' : '▾'}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
+      {pollOpen ? (
+        <View style={[styles.menu, { borderColor: theme.backgroundSelected }]}>
+          {poll.map((b) => (
+            <Pressable
+              key={b.key}
+              onPress={() => {
+                setPollOpen(false);
+                b.onPress?.();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={b.a11y}
+              style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: theme.backgroundElement }]}>
+              <LineIcon name={b.icon} color={theme.textSecondary} size={15} />
+              <View style={{ flex: 1 }}>
+                <ThemedText type="small" style={{ fontWeight: '600', color: theme.text }}>
+                  {b.label}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {hints[b.key]}
+                </ThemedText>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -170,6 +226,8 @@ const styles = StyleSheet.create({
     height: 32,
     paddingHorizontal: Spacing.two + 2,
   },
+  menu: { borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, alignSelf: 'flex-start', minWidth: 280, maxWidth: 420 },
+  menuItem: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   label: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
 });
 
