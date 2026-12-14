@@ -505,12 +505,16 @@ export function DayHeader({
 }
 
 /** A pop-up holding one item's full card, for views that only show a summary. */
-export function ItemSheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+/**
+ * `panel`: the sheet is itself the rounded card (width and colour given), so its scroll and scrollbar
+ * stay inside the card's edge. Without it, children bring their own card.
+ */
+export function ItemSheet({ children, onClose, panel }: { children: React.ReactNode; onClose: () => void; panel?: { maxWidth: number; backgroundColor: string } }) {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.sheetWrap} pointerEvents="box-none">
-        <ScrollView style={styles.sheet} contentContainerStyle={{ padding: Spacing.three }}>
+        <ScrollView style={[styles.sheet, panel && { ...panel, borderRadius: 18 }]} contentContainerStyle={{ padding: Spacing.three }}>
           {children}
         </ScrollView>
       </View>
