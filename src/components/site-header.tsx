@@ -16,8 +16,8 @@ import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 const LINKS = [
-  { href: '/home', label: 'Home', signedIn: true },
-  { href: '/', label: 'Discover', signedIn: false },
+  { href: '/', label: 'Home', signedIn: true },
+  { href: '/discover', label: 'Discover', signedIn: false },
   { href: '/trips', label: 'My travel', signedIn: false },
   { href: '/trips/ai', label: '✨ AI Planner', signedIn: false },
 ] as const;
@@ -46,7 +46,7 @@ export function SiteHeader() {
   return (
     <ThemedView type="backgroundElement" style={styles.bar}>
       <View style={styles.inner}>
-        <Link href={user ? '/home' : '/'} asChild>
+        <Link href="/" asChild>
           <Pressable>
             <ThemedText type="smallBold" style={styles.brand}>
               getmethere<ThemedText type="smallBold" style={{ color: Accent }}>.travel</ThemedText>
@@ -57,7 +57,9 @@ export function SiteHeader() {
           {LINKS.filter((l) => user || !l.signedIn).map((l) => {
             const active =
               l.href === '/'
-                ? pathname === '/' || pathname.startsWith('/places') || EXPLORE_PATHS.some((p) => pathname.startsWith(p))
+                ? pathname === '/'
+                : l.href === '/discover'
+                ? pathname.startsWith('/discover') || pathname.startsWith('/places') || EXPLORE_PATHS.some((p) => pathname.startsWith(p))
                 : l.href === '/trips'
                   ? pathname.startsWith('/trips') && !pathname.startsWith('/trips/ai')
                   : pathname.startsWith(l.href);

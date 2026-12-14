@@ -1,0 +1,212 @@
+import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { ExploreTabs, FilterBar, MultiSelect, ShowMore } from '@/components/explore-ui';
+import { cityHref } from '@/components/place-card';
+import { PlaceField } from '@/components/place-field';
+import { FindPlannerLink } from '@/components/planner-ui';
+import { ThemedText } from '@/components/themed-text';
+import { CardAction, TripCard, TripGrid } from '@/components/trip-card';
+import { ErrorText, Screen } from '@/components/ui';
+import { Accent, Spacing } from '@/constants/theme';
+import { useKnownCities, useTripSearch } from '@/hooks/use-cities';
+import { useDebounced } from '@/hooks/use-debounced';
+import { useLoad } from '@/hooks/use-load';
+import { copyTrip, exploreFilterOptions, findCities, PlanLimitError, toggleLike, type ExploreOptions } from '@/lib/api';
+import { cityKeyOf } from '@/lib/discover';
+import { BUDGETS, LENGTHS, STOPS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLE_ICONS, STYLES, type Filters, type TripFacts } from '@/lib/explore';
+import { resolvePlace } from '@/lib/geo';
+import { selectCurrentUser, selectLiked, selectUser, useStore } from '@/lib/store';
+import type { Trip } from '@/lib/types';
+
+type Sort = 'popular' | 'newest' | 'copied' | 'saved';
+const SORTS: { value: Sort; label: string }[] = [
+  { value: 'popular', label: 'Popular' },
+  { value: 'newest', label: 'Newest' },
+  { value: 'saved', label: 'Most saved' },
+  { value: 'copied', label: 'Most copied' },
+];
+
+const EMPTY = EMPTY_FILTERS;
+const NO_KEYS = new Set<string>();
+
+/**
+ * Explore → Trips. Two boxes do most of the work: From (a city, country or continent) and To (a place, or
+ * anything in a trip). Length, month and style sit behind one Filters link.
+ */
+export default function TripsExploreScreen() {
+  const params = useLocalSearchParams<{ view?: string }>();
+  const user = useStore(selectCurrentUser);
+  const [filters, setFilters] = useState<Filters>(EMPTY);
+  const [sort, setSort] = useState<Sort>('popular');
+  const [options, setOptions] = useState<ExploreOptions | null>(null);
+  const [cityNames, setCityNames] = useState<string[]>([]);
+  useLoad(async () => {
+    const [o, c] = await Promise.all([exploreFilterOptions(), findCities({}, 0, 300)]);
+    setOptions(o);
+    setCityNames(c.cities.map((x) => x.name));
+  }, 'options');
+  const searched = useDebounced(filters);
+  const found = useTripSearch({ filters: searched, sort });
+  const { trips: shown, facts, total, widened, loading, error } = found;
+
+  // Places that have trips rank first in suggestions.
+  const fromKnown = options?.fromKeys ?? NO_KEYS;
+  const toKnown = options?.placeKeys ?? NO_KEYS;
+  const toExtra = cityNames;
+  const home = user?.homeCity?.trim() || user?.homeAirport?.trim();
+  const homeHint = useMemo(() => {
+    const p = home ? resolvePlace(home) : undefined;
+    return home ? [{ label: p?.label ?? home, detail: 'Home' }] : [];
+  }, [home]);
+
+  const more = {
+    month: MONTH_ORDER.filter((m) => options?.months.includes(m)),
+    style: STYLES.filter((st) => options?.styles.includes(st)),
+    length: LENGTHS.filter((l) => options?.lengths.includes(l.value)),
+    budget: BUDGETS.filter((b) => options?.budgets.includes(b.value)),
+    stops: STOPS.filter((st) => options?.stops.includes(st.value)),
+  };
+  const query = compile(searched);
+
+  const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
+  const moreCount = (['length', 'month', 'style', 'budget', 'stops'] as const).filter((k) => filters[k].length).length;
+  const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim();
+  const cityKey = cityKeyOf(query.to?.kind === 'city' ? query.to.name : searched.to.trim() || undefined);
+  const known = useKnownCities(cityKey ? [cityKey] : []);
+  const city = cityKey && known.has(cityKey) ? { key: cityKey, name: query.to?.kind === 'city' ? query.to.name : searched.to.trim().split(',')[0] } : undefined;
+  const nothingYet = !loading && !anyFilter && total === 0;
+
+  // Links from before Cities had its own page.
+  if (params.view === 'places') return <Redirect href="/cities" />;
+
+  return (
+    <Screen>
+      <ExploreTabs active="trips" intro="See where other travellers are going and how they plan it. Copy any trip and make it yours." />
+
+      <View style={{ gap: Spacing.two, zIndex: 10 }}>
+        <View style={styles.fields}>
+          <PlaceField
+            label="From"
+            value={filters.from}
+            onChange={(from) => setFilters((f) => ({ ...f, from }))}
+            placeholder="Anywhere"
+            known={fromKnown}
+            idle={homeHint}
+          />
+          <PlaceField
+            label="To"
+            value={filters.to}
+            onChange={(to) => setFilters((f) => ({ ...f, to }))}
+            placeholder="City, country, continent or anything"
+            continents
+            known={toKnown}
+            extra={toExtra}
+          />
+        </View>
+      </View>
+
+      <FilterBar
+        count={total}
+        noun={['trip', 'trips']}
+        onClear={anyFilter ? () => setFilters(EMPTY) : undefined}
+        sorts={SORTS}
+        sort={sort}
+        onSort={setSort}>
+        <MultiSelect label="Trip length" values={filters.length} options={more.length} onChange={(v) => set('length', v)} />
+        <MultiSelect label="Month" values={filters.month} options={more.month.map((m) => ({ value: m, label: m }))} onChange={(v) => set('month', v)} />
+        <MultiSelect label="Style" values={filters.style} options={more.style.map((st) => ({ value: st, label: `${STYLE_ICONS[st]} ${st}` }))} onChange={(v) => set('style', v)} />
+        <MultiSelect label="Budget" values={filters.budget} options={more.budget} onChange={(v) => set('budget', v)} />
+        <MultiSelect label="Places" values={filters.stops} options={more.stops} onChange={(v) => set('stops', v)} />
+      </FilterBar>
+
+      <ErrorText message={error} />
+      {nothingYet && (
+        <ThemedText themeColor="textSecondary">No public trips yet. Make one of yours public to be the first.</ThemedText>
+      )}
+      {!nothingYet && (
+        <View style={{ gap: Spacing.one }}>
+          {widened && (
+            <ThemedText type="small" themeColor="textSecondary">
+              No trips leave from {query.from?.label ?? searched.from.trim()} yet, so these start elsewhere in {widened}.
+            </ThemedText>
+          )}
+          {city && (
+            <Link href={cityHref(city)}>
+              <ThemedText type="small" style={{ color: Accent }}>
+                Things to do in {city.name} →
+              </ThemedText>
+            </Link>
+          )}
+        </View>
+      )}
+      {!loading && anyFilter && total === 0 && (
+        <ThemedText themeColor="textSecondary">No trips match yet. Try a wider place, like a country or continent.</ThemedText>
+      )}
+      <TripGrid>
+        {shown.map((trip) => (
+          <PublicTrip key={trip.id} trip={trip} facts={facts.get(trip.id)} />
+        ))}
+      </TripGrid>
+      <ShowMore shown={shown.length} total={total} noun="trips" onPress={found.more} />
+      <FindPlannerLink />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
+  sorts: { flexDirection: 'row', gap: Spacing.three },
+});
+
+function PublicTrip({ trip, facts }: { trip: Trip; facts?: TripFacts }) {
+  const owner = useStore(selectUser(trip.ownerId), trip.ownerId);
+  const user = useStore(selectCurrentUser);
+  const liked = useStore(selectLiked(trip.id), trip.id);
+  const [error, setError] = useState<string | null>(null);
+
+  const requireSignIn = () => {
+    router.push('/sign-in');
+  };
+
+  const onCopy = async () => {
+    if (!user) return requireSignIn();
+    try {
+      const copyId = await copyTrip(trip.id);
+      router.push(`/trips/${copyId}`);
+    } catch (e) {
+      if (e instanceof PlanLimitError) router.push('/pricing');
+      else setError((e as Error).message);
+    }
+  };
+
+  return (
+    <View style={{ flex: 1, gap: Spacing.one }}>
+      <TripCard
+        trip={trip}
+        facts={facts}
+        onCopy={onCopy}
+        note={[
+          owner ? `by ${owner.name.split(' ')[0]}` : '',
+          facts?.from ? `from ${facts.from}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        actions={
+          <>
+            <CardAction
+              icon="bookmark"
+              label={`${trip.likes}`}
+              a11y={liked ? `Saved · tap to remove · ${trip.likes} saved` : `Save this trip to My travel · saved by ${trip.likes} ${trip.likes === 1 ? 'traveller' : 'travellers'}`}
+              active={liked}
+              onPress={() => (user ? toggleLike(trip.id).catch((e: Error) => setError(e.message)) : requireSignIn())}
+            />
+          </>
+        }
+      />
+      <ErrorText message={error} />
+    </View>
+  );
+}
