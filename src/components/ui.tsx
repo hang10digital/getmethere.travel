@@ -296,9 +296,10 @@ export function ErrorText({ message }: { message: string | null }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  scroll: { alignItems: 'center', paddingBottom: Spacing.six },
-  content: { width: '100%', maxWidth: WideContentWidth, padding: Spacing.four, gap: Spacing.four },
-  footer: { width: '100%', maxWidth: WideContentWidth - Spacing.four * 2, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.four, borderTopWidth: 1, paddingTop: Spacing.three, marginTop: Spacing.four },
+  scroll: { alignItems: 'center', paddingBottom: Spacing.six, flexGrow: 1 },
+  // zIndex 1 keeps open dropdowns (place suggestions, menus) above the footer, which comes later in the page.
+  content: { width: '100%', maxWidth: WideContentWidth, padding: Spacing.four, gap: Spacing.four, zIndex: 1 },
+  footer: { width: '100%', maxWidth: WideContentWidth - Spacing.four * 2, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.four, borderTopWidth: 1, paddingTop: Spacing.three, marginTop: 'auto', zIndex: 0 },
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   button: {
     paddingVertical: Spacing.two + 2,
