@@ -13,8 +13,8 @@ import type { Heartable, HeartKind } from './hearts';
 import * as store from './store';
 import { isSupabaseConfigured, supabase } from './supabase';
 
-export type ResourceKind = Extract<HeartKind, 'city' | 'area' | 'list' | 'day'> | 'flight';
-export const RESOURCE_KINDS: ResourceKind[] = ['flight', 'list', 'area', 'day', 'city'];
+export type ResourceKind = Extract<HeartKind, 'city' | 'area' | 'list' | 'day' | 'guide'> | 'flight';
+export const RESOURCE_KINDS: ResourceKind[] = ['flight', 'guide', 'list', 'area', 'day', 'city'];
 export const isResourceKind = (k: string): k is ResourceKind => (RESOURCE_KINDS as string[]).includes(k);
 
 /**
@@ -43,8 +43,9 @@ export type TripResource = {
 };
 
 /** What a trip save is called on its card. */
-export const RESOURCE_LABEL: Record<ResourceKind, string> = { flight: 'Flight', list: 'Guide', area: 'Neighbourhood', day: 'Sample day', city: 'City' };
+export const RESOURCE_LABEL: Record<ResourceKind, string> = { flight: 'Flight', list: 'Guide', area: 'Neighbourhood', day: 'Sample day', city: 'City', guide: 'Travel guide' };
 
+const NEEDS_GUIDES = 'Saving travel guides to a trip needs a quick database update first: run guide-saves.sql in Supabase.';
 const NEEDS_FLIGHTS = 'Saving flights to a trip needs a quick database update first: run trip-resource-flights.sql in Supabase.';
 export const NEEDS_TRIP_RESOURCES = 'Saving to a trip needs a quick database update first: run trip-resources.sql in Supabase.';
 
@@ -166,6 +167,7 @@ export async function addTripResource(tripId: string, thing: TripSaveable & { ki
   );
   if (error) {
     put(tripId, before);
+    if (resource.kind === 'guide' && /kind_check/i.test(error.message)) throw new Error(NEEDS_GUIDES);
     if (resource.kind === 'flight' && /details|kind_check|schema cache/i.test(error.message)) throw new Error(NEEDS_FLIGHTS);
     if (/relation|schema cache|does not exist/i.test(error.message)) throw new Error(NEEDS_TRIP_RESOURCES);
     throw new Error(error.message);

@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AdminEditButton, useAdmin } from '@/components/admin-edit';
-import { AreaPhoto, areaHeart, areaHref, areasHref } from '@/components/area-ui';
+import { AreaPhoto, areaHref, areasHref } from '@/components/area-ui';
+import { CardStats } from '@/components/card-stats';
+import { HeroTop, heroUp } from '@/components/hero-top';
 import { CityMissing, useCity } from '@/components/city-ui';
-import { GuideArticle, GuideEditor, MoreGuides } from '@/components/guide-ui';
+import { GuideArticle, GuideEditor, GuideEnd, guideHeart, MoreGuides } from '@/components/guide-ui';
 import { cityHref } from '@/components/place-card';
-import { SaveToTripLink } from '@/components/trip-save';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -44,37 +45,27 @@ export default function AreaGuideScreen() {
     );
   }
 
+  const heart = guide ? guideHeart(guide, city.name, area.photoUrl) : null;
+
   return (
     <Screen>
-      <View style={styles.top}>
-        <ThemedText type="small" themeColor="textSecondary">
-          <Link href={cityHref(city)}>
-            <ThemedText type="small" themeColor="textSecondary">
-              ← {city.name}
-            </ThemedText>
-          </Link>
-          {'  ·  '}
-          <Link href={areaHref(area)}>
-            <ThemedText type="small" themeColor="textSecondary">
-              {area.name}
-            </ThemedText>
-          </Link>
-        </ThemedText>
-        <AdminEditButton label={guide ? 'Edit guide' : 'Write guide'} onPress={() => setEditing(true)} />
-      </View>
-
-      <View>
+      <View style={heroUp}>
         <AreaPhoto area={area} cityName={city.name} height={340} credit />
+        <HeroTop links={[{ label: `← ${area.name}`, href: areaHref(area) }, { label: city.name, href: cityHref(city) }]}>
+          <AdminEditButton label={guide ? 'Edit guide' : 'Write guide'} onPress={() => setEditing(true)} />
+        </HeroTop>
         <View style={styles.heroText}>
           <ThemedText style={styles.heroTitle} numberOfLines={2}>
             {area.name}
           </ThemedText>
         </View>
       </View>
-
-      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -Spacing.two }}>
-        Neighbourhood guide · {city.name}
-      </ThemedText>
+      <View style={styles.facts}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Neighbourhood guide · {city.name}
+        </ThemedText>
+        {heart ? <CardStats stats={undefined} save={heart} votable={false} /> : null}
+      </View>
 
       {guide?.hidden ? (
         <ThemedText type="small" style={{ color: '#D93F3F' }}>
@@ -85,14 +76,7 @@ export default function AreaGuideScreen() {
       {guide ? (
         <>
           <GuideArticle guide={guide} city={city} areas={areas} ownArea={area.key} />
-          <View style={styles.after}>
-            <SaveToTripLink thing={areaHeart(area, city.name)} />
-            <Link href={areaHref(area)}>
-              <ThemedText type="smallBold" style={{ color: Accent }}>
-                Places, trips and tips in {area.name} →
-              </ThemedText>
-            </Link>
-          </View>
+          {heart ? <GuideEnd heart={heart} place={area.name} href={areaHref(area)} linkLabel={`Places, trips and tips in ${area.name}`} /> : null}
         </>
       ) : (
         <ThemedText themeColor="textSecondary">
@@ -111,8 +95,7 @@ export default function AreaGuideScreen() {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
-  after: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two, marginTop: -Spacing.two },
 });

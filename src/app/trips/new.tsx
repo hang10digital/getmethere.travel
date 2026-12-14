@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -39,8 +39,10 @@ export default function NewTripScreen() {
   const friendships = useStore(selectFriendships);
   const theme = useTheme();
   const wide = useWindowDimensions().width >= 960;
-  const [title, setTitle] = useState('');
-  const [destination, setDestination] = useState('');
+  // ?to=San%20Diego (from a guide's "Start a trip") fills in the destination and a title.
+  const { to } = useLocalSearchParams<{ to?: string }>();
+  const [title, setTitle] = useState(to ? `${to} trip` : '');
+  const [destination, setDestination] = useState(to ?? '');
   // undefined = the best photo for the destination; null = no photo (use the emoji).
   const [cover, setCover] = useState<string | null | undefined>(undefined);
   const [uploaded, setUploaded] = useState<string | null>(null);

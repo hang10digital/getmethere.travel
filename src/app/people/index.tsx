@@ -211,7 +211,7 @@ export default function PeopleScreen() {
   // Cities you've saved something in (a place, a city, an area or a sample day), and who has been there.
   const savedCities = new Map<string, string>();
   for (const h of hearts) {
-    const key = h.kind === 'city' ? h.key : h.kind === 'place' ? h.key.split('/')[0] : h.kind === 'area' || h.kind === 'day' || h.kind === 'experience' ? h.key.split('|')[0] : null;
+    const key = h.kind === 'city' ? h.key : h.kind === 'place' ? h.key.split('/')[0] : h.kind === 'area' || h.kind === 'day' || h.kind === 'experience' || h.kind === 'guide' ? h.key.split('|')[0] : null;
     if (key && !savedCities.has(key)) savedCities.set(key, cityName(key, h));
   }
   const beenThere = savedCities.size

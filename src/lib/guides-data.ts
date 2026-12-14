@@ -5,7 +5,8 @@
  * Keys: "<city key>" for a city's guide, "<city key>|<area slug>" for a neighbourhood's.
  *
  * `dek` is the two or three line standfirst that also shows on the area or city page. `body` is plain
- * text in a tiny Markdown: "## " starts a section, a blank line starts a paragraph, "- " is a list
+ * text in a tiny Markdown. An optional first "## At a glance" section of "- **Label**: text" lines
+ * becomes the quick facts box beside the article instead of a section. "## " starts a section, a blank line starts a paragraph, "- " is a list
  * line, **bold** is bold, and [[Name]] or [[Name|shown text]] links a place or neighbourhood we have a
  * page for (and shows its card under the section). Unknown names are shown as plain text.
  *
@@ -26,7 +27,13 @@ export const GUIDE_SEEDS: Record<string, GuideSeed> = {
     title: 'San Diego travel guide',
     updated: '2026-12',
     dek: 'Seventy miles of coast, a huge park of museums in the middle of the city and the best Mexican food north of the border. How to split your days between the bay, the beaches and the neighbourhoods, and where to base yourself.',
-    body: `## The vibe and who it suits
+    body: `## At a glance
+- **Best time**: September and October, for summer weather with fewer crowds. Whale season runs December to April.
+- **Flying in**: San Diego International (SAN), about ten minutes by car from downtown.
+- **Getting around**: The trolley for downtown, Old Town and the border; a car or rideshares for the beaches.
+- **Base yourself**: [[Downtown & Gaslamp]] or [[Little Italy]] on a first visit without a car.
+
+## The vibe and who it suits
 San Diego is a relaxed, outdoorsy city spread around a deep natural bay, with the Pacific on one side and dry hills and desert behind. It isn't one compact centre. It's a string of very different neighbourhoods and beach towns, each with its own feel, joined by freeways, a trolley and a lot of coastline.
 
 It suits almost anyone who wants sun without extremes: families (the zoo, SeaWorld, calm bay beaches), couples (sunsets, tasting menus, ocean-view hotels), surfers, hikers and craft beer fans. It is less suited to people who want a dense, walk-everywhere city like San Francisco or New York. You will move between areas, and the beaches are a drive or a long bus ride from downtown.

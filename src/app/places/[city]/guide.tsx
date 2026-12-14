@@ -1,19 +1,20 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AdminEditButton, useAdmin } from '@/components/admin-edit';
 import { CityMissing, useCity } from '@/components/city-ui';
-import { GuideArticle, GuideEditor, MoreGuides } from '@/components/guide-ui';
+import { CardStats } from '@/components/card-stats';
+import { GuideArticle, GuideEditor, GuideEnd, guideHeart, MoreGuides } from '@/components/guide-ui';
+import { HeroTop, heroUp } from '@/components/hero-top';
+import { PhotoCredit } from '@/components/photo-credit';
 import { cityHref, Photo } from '@/components/place-card';
-import { SaveToTripLink } from '@/components/trip-save';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useCityAreas } from '@/lib/areas';
 import { useCityCover } from '@/lib/city-photos';
 import { guideKey, plainText, useGuide } from '@/lib/guides';
-import { cityHeartKey } from '@/lib/hearts';
 import { usePageMeta } from '@/lib/page-meta';
 
 /**
@@ -37,35 +38,28 @@ export default function CityGuideScreen() {
     );
   }
 
+  const heart = guide ? guideHeart(guide, city.name, cover?.url) : null;
+
   return (
     <Screen>
-      <View style={styles.top}>
-        <Link href={cityHref(city)}>
-          <ThemedText type="small" themeColor="textSecondary">
-            ← {city.name}
-          </ThemedText>
-        </Link>
-        <AdminEditButton label={guide ? 'Edit guide' : 'Write guide'} onPress={() => setEditing(true)} />
-      </View>
-
-      <View>
+      <View style={heroUp}>
         <Photo id={city.key} url={cover?.url} icon="📍" height={340} />
+        <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }]}>
+          <AdminEditButton label={guide ? 'Edit guide' : 'Write guide'} onPress={() => setEditing(true)} />
+        </HeroTop>
         <View style={styles.heroText}>
           <ThemedText style={styles.heroTitle} numberOfLines={2}>
             {city.name}
           </ThemedText>
         </View>
-        {cover?.credit ? (
-          <Pressable onPress={() => cover.link && Linking.openURL(cover.link)} disabled={!cover.link} style={styles.credit} accessibilityRole="link">
-            <ThemedText style={styles.creditText} numberOfLines={1}>
-              Photo: {cover.credit}
-            </ThemedText>
-          </Pressable>
-        ) : null}
+        <PhotoCredit credit={cover?.credit} link={cover?.link} />
       </View>
-      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -Spacing.two }}>
-        City guide{city.country ? ` · ${city.country}` : ''}
-      </ThemedText>
+      <View style={styles.facts}>
+        <ThemedText type="small" themeColor="textSecondary">
+          City guide{city.country ? ` · ${city.country}` : ''}
+        </ThemedText>
+        {heart ? <CardStats stats={undefined} save={heart} votable={false} /> : null}
+      </View>
 
       {guide?.hidden ? (
         <ThemedText type="small" style={{ color: '#D93F3F' }}>
@@ -76,14 +70,7 @@ export default function CityGuideScreen() {
       {guide ? (
         <>
           <GuideArticle guide={guide} city={city} areas={areas} />
-          <View style={styles.after}>
-            <SaveToTripLink thing={{ kind: 'city', key: cityHeartKey(city.key), name: city.name, location: city.country, photoUrl: cover?.url }} />
-            <Link href={cityHref(city)}>
-              <ThemedText type="smallBold" style={{ color: Accent }}>
-                Places, trips and tips in {city.name} →
-              </ThemedText>
-            </Link>
-          </View>
+          {heart ? <GuideEnd heart={heart} place={city.name} href={cityHref(city)} linkLabel={`Places, trips and tips in ${city.name}`} /> : null}
         </>
       ) : (
         <ThemedText themeColor="textSecondary">
@@ -102,10 +89,7 @@ export default function CityGuideScreen() {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
-  credit: { position: 'absolute', right: 8, bottom: 6, maxWidth: '60%', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  creditText: { color: '#ffffff', fontSize: 10, lineHeight: 13, opacity: 0.9 },
-  after: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two, marginTop: -Spacing.two },
 });
