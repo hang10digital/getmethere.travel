@@ -1,42 +1,76 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
+import { AuthField, AuthHeading, AuthLayout, AuthLink, AuthNotice } from '@/components/auth-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
+import { Button, ErrorText, Row, Screen, Segmented } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { LIMITS } from '@/lib/limits';
-import { mode, signIn, signUp } from '@/lib/api';
+import { mode, sendPasswordReset, signIn, signUp } from '@/lib/api';
 import { DEMO_USERS } from '@/lib/demo-data';
+import { usePageMeta } from '@/lib/page-meta';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
+
+type Mode = 'in' | 'new' | 'forgot';
+
+const HEADINGS: Record<Mode, { title: string; sub: string; page: string }> = {
+  in: { title: 'Welcome back', sub: 'Sign in to pick up your trips where you left off.', page: 'Sign in' },
+  new: { title: 'Create your free account', sub: 'Plan your next trip in minutes. No card needed.', page: 'Create account' },
+  forgot: { title: 'Reset your password', sub: 'Enter your email and we’ll send you a link to choose a new one.', page: 'Reset password' },
+};
 
 export default function SignInScreen() {
   // Where to go after signing in, e.g. back to an invite link. Only paths on this site.
   const params = useLocalSearchParams<{ next?: string; create?: string }>();
   const next = params.next?.startsWith('/') && !params.next.startsWith('//') ? params.next : '/home';
+  const invited = /^\/(invite|join)\//.test(next);
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
-  const [creating, setCreating] = useState(params.create === '1');
+  const [view, setView] = useState<Mode>(params.create === '1' ? 'new' : 'in');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const creating = view === 'new';
+  const heading = HEADINGS[view];
+  usePageMeta({ title: heading.page });
 
   if (!authReady) return null;
   if (user) return <Redirect href={next as never} />;
+
+  const switchTo = (v: Mode) => {
+    setView(v);
+    setError(null);
+    setNotice(null);
+  };
 
   const submit = async () => {
     setError(null);
     setNotice(null);
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Enter a valid email address.');
+    if (view === 'forgot') {
+      setBusy(true);
+      try {
+        await sendPasswordReset(email);
+        setNotice(`If ${email.trim()} has an account, a reset link is on its way. Check your inbox (and spam folder).`);
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (mode === 'supabase' && password.length < 6) return setError('Password must be at least 6 characters.');
     setBusy(true);
     try {
       if (creating) {
         const result = await signUp(name, email, password, params.next ? next : undefined);
         if (result === 'confirm-email') {
-          setNotice('Account created. Check your email to confirm it, then sign in.');
-          setCreating(false);
+          setNotice('Account created. Check your email and tap the link to confirm it, then sign in here.');
+          setView('in');
           return;
         }
       } else {
@@ -50,22 +84,39 @@ export default function SignInScreen() {
     }
   };
 
+  const buttonLabel = busy ? 'Please wait…' : view === 'new' ? 'Create account' : view === 'forgot' ? 'Send reset link' : 'Sign in';
+
   return (
     <Screen>
-      <ThemedText type="subtitle">{creating ? 'Create your account' : 'Sign in'}</ThemedText>
-      <Card>
-        <Segmented
-          options={[{ value: 'in', label: 'Sign in' }, { value: 'new', label: 'Create account' }]}
-          value={creating ? 'new' : 'in'}
-          onChange={(v) => setCreating(v === 'new')}
-        />
-        {mode === 'demo' && (
+      <AuthLayout note={invited ? 'You’ve been invited on a trip' : undefined}>
+        {view !== 'forgot' ? (
+          <Segmented
+            stretch
+            accessibilityLabel="Sign in or create an account"
+            options={[
+              { value: 'in', label: 'Sign in' },
+              { value: 'new', label: 'Create account' },
+            ]}
+            value={view}
+            onChange={switchTo}
+          />
+        ) : null}
+
+        <AuthHeading title={heading.title} sub={heading.sub} />
+
+        {invited && view !== 'forgot' ? (
+          <AuthNotice>{creating ? 'Create your account and you’ll join the trip straight away.' : 'Sign in and you’ll join the trip straight away.'}</AuthNotice>
+        ) : null}
+        {mode === 'demo' ? (
           <ThemedText type="small" themeColor="textSecondary">
             Demo mode: any email and password work.
           </ThemedText>
-        )}
-        {creating && <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" maxLength={LIMITS.name} />}
-        <Field
+        ) : null}
+
+        {creating ? (
+          <AuthField label="Your name" value={name} onChangeText={setName} placeholder="First and last name" autoComplete="name" maxLength={LIMITS.name} />
+        ) : null}
+        <AuthField
           label="Email"
           value={email}
           onChangeText={setEmail}
@@ -74,42 +125,60 @@ export default function SignInScreen() {
           keyboardType="email-address"
           autoComplete="email"
           maxLength={LIMITS.email}
+          onSubmitEditing={view === 'forgot' ? submit : undefined}
         />
-        <Field
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          placeholder={creating ? 'At least 6 characters' : 'Your password'}
-          secureTextEntry
-          autoComplete={creating ? 'new-password' : 'current-password'}
-          onSubmitEditing={submit}
-        />
+        {view !== 'forgot' ? (
+          <AuthField
+            label="Password"
+            action={view === 'in' ? <AuthLink label="Forgot password?" onPress={() => switchTo('forgot')} /> : undefined}
+            value={password}
+            onChangeText={setPassword}
+            placeholder={creating ? 'At least 6 characters' : 'Your password'}
+            secureTextEntry
+            autoComplete={creating ? 'new-password' : 'current-password'}
+            onSubmitEditing={submit}
+          />
+        ) : null}
+
+        {/* Cloudflare Turnstile (PR 240) goes here, between the fields and the button, once it's switched on. */}
+
         <ErrorText message={error} />
-        {notice && <ThemedText type="small">{notice}</ThemedText>}
-        <Button
-          label={busy ? 'Please wait...' : creating ? 'Create account' : 'Sign in'}
-          disabled={busy}
-          onPress={submit}
-        />
-      </Card>
-      {mode === 'demo' && (
-        <Card>
-          <ThemedText type="smallBold">Or try a demo account</ThemedText>
-          <Row>
-            {DEMO_USERS.map((u) => (
-              <Button
-                key={u.id}
-                variant="secondary"
-                label={u.name}
-                onPress={async () => {
-                  await signIn(u.email, '');
-                  router.replace(next as never);
-                }}
-              />
-            ))}
-          </Row>
-        </Card>
-      )}
+        {notice ? <AuthNotice>{notice}</AuthNotice> : null}
+        <Button block label={buttonLabel} disabled={busy} onPress={submit} />
+
+        <View style={{ alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one }}>
+          {view === 'forgot' ? (
+            <AuthLink label="← Back to sign in" onPress={() => switchTo('in')} />
+          ) : (
+            <Row style={{ gap: Spacing.one, justifyContent: 'center' }}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {creating ? 'Already have an account?' : 'New to getmethere.travel?'}
+              </ThemedText>
+              <AuthLink label={creating ? 'Sign in' : 'Create a free account'} onPress={() => switchTo(creating ? 'in' : 'new')} />
+            </Row>
+          )}
+        </View>
+
+        {mode === 'demo' && view !== 'forgot' ? (
+          <View style={{ gap: Spacing.two, marginTop: Spacing.two }}>
+            <ThemedText type="smallBold">Or try a demo account</ThemedText>
+            <Row>
+              {DEMO_USERS.map((u) => (
+                <Button
+                  key={u.id}
+                  variant="secondary"
+                  size="sm"
+                  label={u.name}
+                  onPress={async () => {
+                    await signIn(u.email, '');
+                    router.replace(next as never);
+                  }}
+                />
+              ))}
+            </Row>
+          </View>
+        ) : null}
+      </AuthLayout>
     </Screen>
   );
 }
