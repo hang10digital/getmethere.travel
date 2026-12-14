@@ -12,7 +12,7 @@ export type Plan = {
 /**
  * The plan cards on /pricing. Keep these to what each plan really changes in the code today:
  * the trip cap (enforce_trip_limit), AI credits (Admin → AI, added on the page) and email import
- * (EMAIL_IMPORT_PLANS / api/email-in.ts). Anything not built yet says "Soon".
+ * (EMAIL_IMPORT_PLANS / api/email-in.ts) and the pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
  */
 export const PLANS: Plan[] = [
   {
@@ -45,7 +45,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 99,
     tripLimit: 1000,
     audience: 'Travel planners and agents',
-    features: ['Everything in Explorer', 'Soon: plan trips for clients'],
+    features: ['Everything in Explorer', 'Up to 1,000 trips', 'Private client links, no account needed', 'Your logo and business on client links and PDFs', 'Listed in Find a travel planner'],
   },
 ];
 
@@ -65,13 +65,14 @@ export const COMPARE: CompareSection[] = [
   {
     title: 'Plan your trips',
     rows: [
-      { label: 'Trips you own', hint: 'Trips you were invited to never count.', values: { free: '50', traveller: '250', explorer: '250', planner: '250' } },
+      { label: 'Trips you own', hint: 'Trips you were invited to never count.', values: { free: '50', traveller: '250', explorer: '250', planner: '1,000' } },
       { label: 'Itinerary: day by day, calendar and Today view', values: all() },
       { label: 'Flights, stays and transport with times, codes and layovers', values: all() },
       { label: 'Ideas with filters, then move them onto a day in one tap', values: all() },
       { label: 'Budget: prices on every plan and the trip total', values: all() },
       { label: 'Files: tickets, boarding passes and bookings', hint: 'Private to the people planning the trip.', values: all() },
       { label: 'Print or save the trip as a PDF', values: all() },
+      { label: 'Trip templates: save a trip and reuse it with new dates', values: all() },
     ],
   },
   {
@@ -118,11 +119,18 @@ export const COMPARE: CompareSection[] = [
     ],
   },
   {
+    title: 'For travel planners',
+    rows: [
+      { label: 'Private client links', hint: 'Clients see the trip and leave 👍/👎 and comments without an account.', values: { free: false, traveller: false, explorer: false, planner: true } },
+      { label: 'Your branding on client links and PDFs', values: { free: false, traveller: false, explorer: false, planner: true } },
+      { label: 'Listing in Find a travel planner', values: { free: false, traveller: false, explorer: false, planner: true } },
+    ],
+  },
+  {
     title: 'Coming soon',
     rows: [
       { label: 'Offline trips', values: { free: false, traveller: false, explorer: 'Soon', planner: 'Soon' } },
       { label: 'Live flight status', values: { free: false, traveller: false, explorer: 'Soon', planner: 'Soon' } },
-      { label: 'Plan trips for clients', values: { free: false, traveller: false, explorer: false, planner: 'Soon' } },
     ],
   },
 ];
