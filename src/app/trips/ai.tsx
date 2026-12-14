@@ -248,7 +248,7 @@ export default function PlanWithAiScreen() {
               ? monthly
                 ? `You've used this month's AI credits. You get ${formatCredits(monthly)} more on the 1st, or add a credit pack any time.`
                 : `You're out of AI credits. Paid plans come with credits every month, or add a credit pack any time.`
-              : 'AI trip drafts come with the Explorer and Planner plans.'}
+              : 'AI trip drafts come with the Explorer and Jetsetter plans.'}
           </ThemedText>
           <View style={{ alignSelf: 'flex-start' }}>
             <Button label="See plans and credits" onPress={() => router.push('/pricing')} />

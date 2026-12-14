@@ -20,7 +20,7 @@ import type { PlanId } from './types';
 export const EMAIL_IN_DOMAIN = process.env.EXPO_PUBLIC_EMAIL_IN_DOMAIN || 'in.getmethere.travel';
 export const PLANS_ADDRESS = `plans@${EMAIL_IN_DOMAIN}`;
 /** Plans that include reading booking emails (keep in step with PAID in api/email-in.ts). */
-export const EMAIL_IMPORT_PLANS: PlanId[] = ['traveller', 'explorer', 'planner'];
+export const EMAIL_IMPORT_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
 
 /** A plan the AI found in an email (api/email-in.ts EmailItem). */
 export type EmailItem = DraftItem & {

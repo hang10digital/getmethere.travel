@@ -7,7 +7,7 @@ import { FilterRow, Pill, SearchBox } from '@/components/explore-ui';
 import { StatusTag, UnreadDot } from '@/components/support-ui';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { ago } from '@/lib/admin';
 import { adminTickets, topicLabel, unreadForAdmin, type SupportTicket, type TicketFilter } from '@/lib/support';
 
@@ -72,6 +72,7 @@ export default function AdminSupport() {
                 <View style={styles.dotCol}>{unreadForAdmin(t) ? <UnreadDot /> : null}</View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <ThemedText type="smallBold" numberOfLines={1}>
+                    {t.priority ? <ThemedText type="smallBold" style={{ color: Accent }}>Priority · </ThemedText> : null}
                     {t.subject}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>

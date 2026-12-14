@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
 });
 
-/** Points tools come with Explorer and Planner (src/lib/plan-gates.ts); everyone else sees what they'd get. */
+/** Points tools come with Explorer and Jetsetter (src/lib/plan-gates.ts); everyone else sees what they'd get. */
 export default function FlightPointsScreen() {
   const access = usePointsAccess();
   if (access) return <FlightPointsScreenBody />;
