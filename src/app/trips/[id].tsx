@@ -953,7 +953,7 @@ export default function TripScreen() {
             const empty = dayItems.length === 0 && checkouts.length === 0 && nights.length === 0;
             if (filter !== 'all' && empty) return null;
             return (
-              <View key={day} style={[styles.daySection, index > 0 && { borderTopWidth: 1, borderColor: theme.backgroundSelected }]}>
+              <View key={day} style={[styles.daySection, index > 0 && { marginTop: Spacing.four }]}>
                 <DayHeader
                   index={index}
                   day={day}
@@ -1301,7 +1301,7 @@ const styles = StyleSheet.create({
   // Sticky, and never taller than the window: a long route scrolls inside the column instead of pushing Trip tools off screen.
   sideCol: { width: 330, position: 'sticky' as 'relative', top: Spacing.three, maxHeight: 'calc(100vh - 32px)' as unknown as number, overflowY: 'auto', paddingBottom: Spacing.one } as object,
   settingsDivider: { height: 1, marginVertical: Spacing.one },
-  daySection: { gap: Spacing.two, paddingTop: Spacing.two },
+  daySection: { gap: Spacing.two },
   plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   invite: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
   plannersLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1, minWidth: 0 },

@@ -9,7 +9,6 @@ import { formatDay } from '@/lib/dates';
 import { costLabel, type ItemCost } from '@/lib/budget';
 import { itemFacts, itemWhen } from '@/lib/essentials';
 import { journey, type Journey } from '@/lib/flight-times';
-import { subtypeOf } from '@/lib/item-types';
 import { useItemPhoto } from '@/lib/place-photos';
 import { accessTo, airportByCode, loungeDetails, loungeOfItem, loungeRules, type Lounge } from '@/lib/lounges';
 import { selectMyWallet, selectUser, useStore } from '@/lib/store';
@@ -22,7 +21,7 @@ import { BookLinks, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
-import { ItemIcon, otherTravelLabel } from './item-icon';
+import { ItemIcon, planLabel } from './item-icon';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage, itemPlaceHref } from './place-card';
@@ -115,7 +114,6 @@ export function ItemRow({
   const [openState, setOpen] = useState(defaultOpen);
   const open = locked || openState;
   const addedBy = useStore(selectUser(item.createdBy), item.createdBy);
-  const sub = subtypeOf(item.category, item.subtype);
   const wallet = useStore(selectMyWallet);
   const lounge = loungeOfItem(item);
   const place = lounge ? loungePlace(lounge) : itemFacts(item, { booked: false }).join(' · ');
@@ -183,7 +181,7 @@ export function ItemRow({
             <View style={styles.flightHead}>
               <ItemIcon item={item} size={14} />
               <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
-                {lounge ? 'Lounge' : (otherTravelLabel(item) ?? sub.label)}
+                {lounge ? 'Lounge' : planLabel(item)}
               </ThemedText>
             </View>
           )}
