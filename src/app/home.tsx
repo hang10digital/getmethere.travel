@@ -4,11 +4,11 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 
 import { Avatar } from '@/components/avatar';
 import { FollowButton } from '@/components/follow-button';
-import { CityCard, Photo } from '@/components/place-card';
+import { HomeTripCover, IdeaIconRow, TripIconRow } from '@/components/home-cards';
+import { CityCard, PlacePhoto } from '@/components/place-card';
 import { Shelf as ArrowShelf } from '@/components/shelf';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
-import { TripCover } from '@/components/trip-cover';
 import { localToday } from '@/components/today-view';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -31,7 +31,6 @@ import {
   tripsYouMayLike,
   upcomingTrips,
 } from '@/lib/home';
-import { subtypeOf } from '@/lib/item-types';
 import {
   selectAuthReady,
   selectCurrentUser,
@@ -151,7 +150,7 @@ export default function HomeScreen() {
       </ThemedText>
 
       {next ? (
-        <NextTrip trip={next} today={today} />
+        <NextTrip trip={next} today={today} items={items} />
       ) : (
         <Link href="/trips/new" asChild>
           <Pressable style={s.empty}>
@@ -168,7 +167,7 @@ export default function HomeScreen() {
       {later.length > 0 && (
         <Shelf title="Also coming up" more={{ href: '/trips', label: 'All my trips' }}>
           {later.slice(0, SHELF_MAX).map((t) => (
-            <SmallTrip key={t.id} trip={t} today={today} />
+            <SmallTrip key={t.id} trip={t} today={today} items={items} />
           ))}
         </Shelf>
       )}
@@ -326,13 +325,13 @@ function countdown(trip: Trip, today: string): { big: string; small: string } {
 }
 
 /** The trip you're on or going on next, big. */
-function NextTrip({ trip, today }: { trip: Trip; today: string }) {
+function NextTrip({ trip, today, items }: { trip: Trip; today: string; items: ItineraryItem[] }) {
   const { width } = useWindowDimensions();
   const c = countdown(trip, today);
   return (
     <Link href={`/trips/${trip.id}`} asChild>
-      <Pressable accessibilityLabel={`${trip.title}, ${c.big}`}>
-        <TripCover trip={trip} height={width >= 1080 ? 440 : width >= 720 ? 380 : 300}>
+      <Pressable accessibilityLabel={`${trip.title}, ${c.big}`} style={{ gap: Spacing.two }}>
+        <HomeTripCover trip={trip} items={items} height={width >= 1080 ? 440 : width >= 720 ? 380 : 300}>
           <View style={s.heroText}>
             <ThemedText style={s.kicker} numberOfLines={1}>
               {c.big.toUpperCase()}
@@ -342,27 +341,29 @@ function NextTrip({ trip, today }: { trip: Trip; today: string }) {
               {trip.title}
             </ThemedText>
           </View>
-        </TripCover>
+        </HomeTripCover>
+        <TripIconRow trip={trip} items={items} />
       </Pressable>
     </Link>
   );
 }
 
-function SmallTrip({ trip, today }: { trip: Trip; today: string }) {
+function SmallTrip({ trip, today, items }: { trip: Trip; today: string; items: ItineraryItem[] }) {
   const c = countdown(trip, today);
   return (
     <Link href={`/trips/${trip.id}`} asChild>
       <Pressable style={{ gap: Spacing.two }}>
-        <TripCover trip={trip} height={160}>
+        <HomeTripCover trip={trip} items={items} height={160}>
           <View style={s.smallText}>
             <ThemedText style={s.smallTitle} numberOfLines={2}>
               {trip.title}
             </ThemedText>
           </View>
-        </TripCover>
+        </HomeTripCover>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {c.big}
         </ThemedText>
+        <TripIconRow trip={trip} items={items} />
       </Pressable>
     </Link>
   );
@@ -370,21 +371,18 @@ function SmallTrip({ trip, today }: { trip: Trip; today: string }) {
 
 /** A saved idea: its photo and name, and which trip it's in. */
 function Idea({ item, trip }: { item: ItineraryItem; trip: Trip }) {
-  const where = item.details.location ?? item.details.to;
   return (
     <Link href={`/trips/${trip.id}`} asChild>
       <Pressable style={{ gap: Spacing.two }}>
         <View>
-          <Photo id={item.id} url={item.details.photoUrl} icon={subtypeOf(item.category, item.subtype).icon} height={160} />
+          <PlacePhoto place={item} id={item.id} height={160} />
           <View style={s.smallText}>
             <ThemedText style={s.smallTitle} numberOfLines={2}>
               {item.title}
             </ThemedText>
           </View>
         </View>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {[where, trip.title].filter(Boolean).join(' · ')}
-        </ThemedText>
+        <IdeaIconRow item={item} trip={trip} />
       </Pressable>
     </Link>
   );
