@@ -57,6 +57,34 @@ export function useIgnoredIssues(tripId: string): [Set<string>, (id: string) => 
   return [ignored, add];
 }
 
+const HIDDEN_KEY = 'getmethere-trip-check-hidden';
+
+/**
+ * The Trip check card hidden from the itinerary ("Hide for now"): remembers which issues were showing,
+ * so the card stays away until something new turns up. The issues themselves stay in Check my trip.
+ */
+export function useHiddenCheck(tripId: string): [Set<string>, (ids: string[]) => void] {
+  const read = (): Record<string, string[]> => {
+    if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return {};
+    try {
+      return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(read()[tripId] ?? []));
+  const hide = (ids: string[]) => {
+    setHidden(new Set(ids));
+    if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify({ ...read(), [tripId]: ids.slice(-50) }));
+    } catch {
+      // storage full: kept for this visit
+    }
+  };
+  return [hidden, hide];
+}
+
 const ICONS: Record<TripIssue['kind'], string> = { stay: '🛏️', gap: '🧭', clash: '⏰', connection: '✈️', overstay: '🗓️', car: '🚙' };
 
 /**
@@ -70,6 +98,7 @@ export function TripCheckCard({
   onDismiss,
   busy,
   allClear = true,
+  onHide,
 }: {
   issues: TripIssue[];
   /** The buttons for one issue. */
@@ -81,6 +110,8 @@ export function TripCheckCard({
   busy?: boolean;
   /** Show "✓ Trip check: looks good" when there's nothing to fix. */
   allClear?: boolean;
+  /** "Hide for now": puts the whole card away (the issues stay in Check my trip). */
+  onHide?: () => void;
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(true);
@@ -103,6 +134,13 @@ export function TripCheckCard({
             Gaps people often miss, like a night with nowhere to sleep or no way between two places.
           </ThemedText>
         </Pressable>
+        {onHide ? (
+          <Pressable onPress={onHide} accessibilityRole="button" accessibilityHint="The issues stay in Trip tools, Check my trip" hitSlop={8}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Hide for now
+            </ThemedText>
+          </Pressable>
+        ) : null}
         {fixAll && issues.length > 1 ? (
           <Pressable onPress={fixAll.onPress} disabled={busy} accessibilityRole="button" style={[styles.fixAll, { opacity: busy ? 0.5 : 1 }]}>
             <ThemedText type="small" style={{ color: '#ffffff', fontWeight: '700' }}>

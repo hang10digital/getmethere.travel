@@ -70,7 +70,7 @@ import { TripEvents } from '@/components/trip-events';
 import { CarPrompts } from '@/components/car-prompt';
 import { PassportNotice } from '@/components/travel-docs-ui';
 import { tripCountries, tripDestinations } from '@/lib/trip-stats';
-import { CheckAction, TripCheckCard, useIgnoredIssues, useTripCheck } from '@/components/trip-check';
+import { CheckAction, TripCheckCard, useHiddenCheck, useIgnoredIssues, useTripCheck } from '@/components/trip-check';
 import { hotelSearchUrl } from '@/lib/affiliate';
 import { EmailImports, EmailInboxCard } from '@/components/email-import';
 import { useEmailImports } from '@/lib/email-import';
@@ -112,6 +112,9 @@ export default function TripScreen() {
   const tripIssues = useTripCheck(plan);
   // "Check my trip" from Trip tools: the check on demand, in a sheet.
   const [checking, setChecking] = useState(false);
+  // "Hide for now" on the itinerary's card: the issue ids showing then; the card returns when a new one turns up.
+  const [hiddenCheck, hideCheck] = useHiddenCheck(id);
+  const openIssues = tripIssues.filter((i) => !ignoredIssues.has(i.id));
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [online, setOnline] = useState<string[]>([]);
@@ -562,6 +565,7 @@ export default function TripScreen() {
       onManageSharing={onTrip ? () => setSharing(true) : undefined}
       onDuplicate={onTrip ? onCopy : undefined}
       onCheck={editable && user && !trip.archived ? () => setChecking(true) : undefined}
+      checkCount={upcomingPlanner ? openIssues.length : 0}
     />
   );
   // Route and who's going lead the side column; the small utilities sit in their own card under it.
@@ -622,7 +626,8 @@ export default function TripScreen() {
     return (
       <TripCheckCard
         allClear={inSheet}
-        issues={tripIssues.filter((i) => !ignoredIssues.has(i.id))}
+        issues={openIssues}
+        onHide={inSheet ? undefined : () => hideCheck(openIssues.map((i) => i.id))}
         onDismiss={(i) => ignoreIssue(i.id)}
         actions={(i) => (
           <>
@@ -832,7 +837,9 @@ export default function TripScreen() {
       {tab === 'itinerary' && onTrip && !trip.archived && trip.endDate && trip.endDate >= today ? (
         <PassportNotice end={trip.endDate} countries={tripCountries(tripDestinations(items))} />
       ) : null}
-      {tab === 'itinerary' && upcomingPlanner && tripStage(trip, items, today) === 'booked' ? checkCard(false) : null}
+      {tab === 'itinerary' && upcomingPlanner && tripStage(trip, items, today) === 'booked' && openIssues.some((i) => !hiddenCheck.has(i.id))
+        ? checkCard(false)
+        : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={plan.filter(mine)} renderItem={renderItem} onOpen={(i) => setSheetId(i.id)} />}
       {tab === 'itinerary' && view === 'map' && <TripMap items={plan.filter(mine)} onOpen={(i) => setSheetId(i.id)} />}
       {checking ? (
