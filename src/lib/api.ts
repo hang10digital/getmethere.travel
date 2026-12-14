@@ -18,6 +18,7 @@ import type { NewItem } from './store';
 import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { watchChannel } from './live-channels';
+import { checkHeldVoters, noteAccount } from './vote-trust';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
 import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, ProfileVisibility, Rsvp, Trip, TripComment, TripRole, User, Visibility } from './types';
 
@@ -246,6 +247,8 @@ export function startSession(): () => void {
     );
     void loadWallet().catch(() => undefined);
     void loadMyHearts(userId).catch(() => undefined);
+    // Remembers this account's network and whether its votes count yet (account-trust.sql).
+    void noteAccount(userId);
     // Invites sent to this email (before they had an account) connect them now; then load their friends.
     void db()
       .rpc('claim_email_invites')
@@ -260,27 +263,36 @@ export function startSession(): () => void {
   return () => data.subscription.unsubscribe();
 }
 
-/** Signs in with email and password. In demo mode any password works. */
-export async function signIn(email: string, password: string) {
+/** Signs in with email and password. In demo mode any password works. `captchaToken`: Turnstile's, when it's on. */
+export async function signIn(email: string, password: string, captchaToken?: string) {
   if (!supabase) return void store.signIn('', email);
-  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password, options: captchaToken ? { captchaToken } : undefined });
+  if (error && /captcha/i.test(error.message)) throw new Error("We couldn't check you're a real person. Wait for the check to finish, then try again.");
+  if (error && /email not confirmed/i.test(error.message)) throw new Error('Confirm your email first: open the link we sent when you signed up, then sign in.');
   fail(error);
 }
+
+const THROWAWAY = 'Please use a permanent email address. Throwaway email services can’t be used to make an account.';
 
 /**
  * Creates an account. Returns 'signed-in', or 'confirm-email' if the Supabase project requires
  * people to confirm their email first (Authentication → Sign In / Providers → Email → Confirm email).
  */
-export async function signUp(name: string, email: string, password: string): Promise<'signed-in' | 'confirm-email'> {
+export async function signUp(name: string, email: string, password: string, captchaToken?: string): Promise<'signed-in' | 'confirm-email'> {
   if (!supabase) {
     store.signIn(name, email);
     return 'signed-in';
   }
+  // Throwaway email services are turned away (blocked-email-domains.sql). Before that's run, anyone can join.
+  const blocked = await supabase.rpc('email_domain_blocked', { p_email: email.trim() });
+  if (blocked.data === true) throw new Error(THROWAWAY);
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
     password,
-    options: { data: name.trim() ? { name: name.trim() } : undefined },
+    options: { data: name.trim() ? { name: name.trim() } : undefined, ...(captchaToken ? { captchaToken } : {}) },
   });
+  if (error && /captcha/i.test(error.message)) throw new Error("We couldn't check you're a real person. Wait for the check to finish, then try again.");
+  if (error && /DISPOSABLE_EMAIL|database error saving new user/i.test(error.message)) throw new Error(THROWAWAY);
   fail(error);
   return data.session ? 'signed-in' : 'confirm-email';
 }
@@ -489,6 +501,7 @@ export async function loadLoungeReviews(loungeIds: string[]) {
   const reviews = ((data ?? []) as LoungeReviewRow[]).map(toReview);
   const authors = [...new Set(reviews.map((r) => r.userId))];
   if (authors.length) store.cacheUsers((await fetchProfiles(authors)).map((p) => toUser(p)));
+  await checkHeldVoters(authors);
   store.cacheLoungeReviews(loungeIds, reviews);
 }
 
@@ -609,6 +622,7 @@ export async function loadPlace(placeKey: string) {
   const list = ((reviews.data ?? []) as PlaceReviewRow[]).map(toPlaceReview);
   const authors = [...new Set(list.map((r) => r.userId))];
   if (authors.length) store.cacheUsers((await fetchProfiles(authors)).map((p) => toUser(p)));
+  await checkHeldVoters(authors);
   store.cachePlaceReviews(placeKey, list);
 }
 
@@ -2458,6 +2472,7 @@ export async function loadContentVotes(kind: VoteKind, key: string): Promise<Con
   }));
   const authors = [...new Set(list.map((r) => r.userId))];
   if (authors.length) store.cacheUsers((await fetchProfiles(authors)).map((p) => toUser(p)));
+  await checkHeldVoters(authors);
   return list;
 }
 
@@ -2528,4 +2543,69 @@ export async function publicStaysNamed(words: string[]): Promise<ItineraryItem[]
     .limit(1000);
   fail(error);
   return ((data ?? []) as ItemRow[]).map(toItem);
+}
+
+// ---------- Your votes (My travel → Your votes; account-trust.sql) ----------
+
+/** Something you voted up or down: a place, lounge, city, neighbourhood or experience. */
+export type MyVote = {
+  kind: 'place' | 'lounge' | 'city' | 'area' | 'experience';
+  /** As in hearts: place "<city key>/<slug>", lounge id, city key, area or experience "<city key>|<slug>". */
+  key: string;
+  vote: 1 | -1;
+  hasComment: boolean;
+  votedAt: string;
+  /** From the places table or anyone's save of it; filled from the key when we have neither. */
+  name?: string;
+  category?: Category;
+  subtype?: string;
+  location?: string;
+  photoUrl?: string;
+  /** Whether your votes count toward public scores yet. */
+  counted: boolean;
+};
+type MyVoteRow = {
+  kind: string; key: string; vote: number; has_comment: boolean; voted_at: string;
+  name: string | null; category: string | null; subtype: string | null; location: string | null; photo_url: string | null; counted: boolean;
+};
+
+/** Everything you've voted on, newest first. Empty until account-trust.sql has been run. */
+export async function loadMyVotes(): Promise<MyVote[]> {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) return [];
+  if (!supabase) {
+    // Demo mode: the place and lounge votes kept in this browser.
+    const s = storeSnapshot();
+    const out: MyVote[] = [];
+    for (const list of Object.values(s.placeReviews ?? {})) {
+      for (const r of list) {
+        const v = r.userId === user.id ? voteOf({ vote: r.vote, rating: r.rating || null }) : undefined;
+        if (v) out.push({ kind: 'place', key: r.placeKey, vote: v, hasComment: !!r.note, votedAt: r.createdAt, counted: true });
+      }
+    }
+    for (const list of Object.values(s.loungeReviews ?? {})) {
+      for (const r of list) {
+        const v = r.userId === user.id ? voteOf({ vote: r.vote, rating: r.rating || null }) : undefined;
+        if (v) out.push({ kind: 'lounge', key: r.loungeId, vote: v, hasComment: !!r.note, votedAt: r.createdAt, counted: true });
+      }
+    }
+    return out.sort((a, b) => b.votedAt.localeCompare(a.votedAt));
+  }
+  const { data, error } = await db().rpc('my_votes');
+  if (error) return [];
+  return ((data ?? []) as MyVoteRow[])
+    .filter((r) => r.vote === 1 || r.vote === -1)
+    .map((r) => ({
+      kind: r.kind as MyVote['kind'],
+      key: r.key,
+      vote: r.vote as 1 | -1,
+      hasComment: r.has_comment,
+      votedAt: r.voted_at,
+      name: r.name ?? undefined,
+      category: (r.category as Category | null) ?? undefined,
+      subtype: r.subtype ?? undefined,
+      location: r.location ?? undefined,
+      photoUrl: r.photo_url ?? undefined,
+      counted: r.counted,
+    }));
 }

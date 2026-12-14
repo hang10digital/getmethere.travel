@@ -2,6 +2,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
+import { Turnstile, TURNSTILE_SITE_KEY } from '@/components/turnstile';
 import { Button, Card, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
 import { LIMITS } from '@/lib/limits';
 import { mode, signIn, signUp } from '@/lib/api';
@@ -21,6 +22,10 @@ export default function SignInScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Cloudflare Turnstile's token (when it's switched on). Each one works once, so the check resets after a try.
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaRound, setCaptchaRound] = useState(0);
+  const needsCaptcha = mode === 'supabase' && !!TURNSTILE_SITE_KEY;
 
   if (!authReady) return null;
   if (user) return <Redirect href={next as never} />;
@@ -30,23 +35,25 @@ export default function SignInScreen() {
     setNotice(null);
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Enter a valid email address.');
     if (mode === 'supabase' && password.length < 6) return setError('Password must be at least 6 characters.');
+    if (needsCaptcha && !captcha) return setError('Just a second: we’re checking you’re a real person. Try again when the check below finishes.');
     setBusy(true);
     try {
       if (creating) {
-        const result = await signUp(name, email, password);
+        const result = await signUp(name, email, password, captcha ?? undefined);
         if (result === 'confirm-email') {
-          setNotice('Account created. Check your email to confirm it, then sign in.');
+          setNotice('Account created. Check your email and tap the link to confirm it, then sign in. Saving, voting and commenting need a confirmed email.');
           setCreating(false);
           return;
         }
       } else {
-        await signIn(email, password);
+        await signIn(email, password, captcha ?? undefined);
       }
       router.replace(next as never);
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setBusy(false);
+      if (needsCaptcha) setCaptchaRound((n) => n + 1);
     }
   };
 
@@ -84,6 +91,7 @@ export default function SignInScreen() {
           autoComplete={creating ? 'new-password' : 'current-password'}
           onSubmitEditing={submit}
         />
+        {mode === 'supabase' ? <Turnstile onToken={setCaptcha} resetKey={captchaRound} /> : null}
         <ErrorText message={error} />
         {notice && <ThemedText type="small">{notice}</ThemedText>}
         <Button

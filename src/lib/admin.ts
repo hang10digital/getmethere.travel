@@ -337,3 +337,37 @@ export async function runPlaceJob(): Promise<{ checked: number; added: number; r
   if (!res.ok) throw new Error(body.error ?? 'The job didn’t run. Try again.');
   return body;
 }
+
+// ---------- Safety: fake accounts and vote bursts (account-trust.sql) ----------
+
+export type FlagReason = 'burst' | 'fast' | 'network' | 'held';
+export type FlaggedAccount = {
+  user_id: string;
+  name: string | null;
+  email: string;
+  created_at: string;
+  /** 'trusted' (by the rules), 'held', or 'new' (not decided yet). */
+  status: string;
+  /** Whether its votes count toward public scores right now. */
+  counted: boolean;
+  votes_7d: number;
+  votes_all: number;
+  /** New accounts from the same network in the last 7 days (0 when not flagged for that). */
+  network_accounts: number;
+  reasons: FlagReason[];
+};
+
+const NEEDS_TRUST_SQL = 'Safety tools need a database update first: run account-trust.sql in the Supabase SQL Editor.';
+const trustRpc = <T>(fn: string, args?: Record<string, unknown>) =>
+  rpc<T>(fn, args).catch((e: Error) => {
+    throw /not set up yet/.test(e.message) ? new Error(NEEDS_TRUST_SQL) : e;
+  });
+
+/** Accounts worth a look: vote bursts from new accounts, very fast voters, busy networks, held accounts. */
+export const loadFlaggedAccounts = () => trustRpc<FlaggedAccount[]>('admin_flagged_accounts').then((r) => r ?? []);
+
+/** Trusts accounts (their votes count) or holds them (their votes stop counting). */
+export const trustAccounts = (ids: string[], trusted: boolean) => trustRpc<void>('admin_trust_accounts', { p_users: ids, p_trusted: trusted });
+
+/** Deletes every vote and vote comment from these accounts, and suspends them unless `suspend` is false. */
+export const removeVotes = (ids: string[], suspend = true) => trustRpc<number>('admin_remove_votes', { p_users: ids, p_suspend: suspend });
