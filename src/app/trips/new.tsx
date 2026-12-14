@@ -10,9 +10,13 @@ import { RolePicker } from '@/components/role-picker';
 import { UpgradeCard } from '@/components/upgrade-card';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
-import { Button, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { Button, Chip, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
+import { NO_WHEN, suggestTitle, TripWhenPicker, whenFields, type TripWhen } from '@/components/trip-when';
+import { shortRange } from '@/components/trip-card';
+import { STAGE_LABEL, type TripStage, type TripStageOverride } from '@/lib/trip-stage';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { monthLabel } from '@/lib/dates';
 import { LIMITS } from '@/lib/limits';
 import { useIsAdmin } from '@/lib/admin';
 import { canInviteOnPlan } from '@/lib/plans';
@@ -41,7 +45,10 @@ export default function NewTripScreen() {
   const wide = useWindowDimensions().width >= 960;
   // ?to=San%20Diego (from a guide's "Start a trip") fills in the destination and a title.
   const { to } = useLocalSearchParams<{ to?: string }>();
-  const [title, setTitle] = useState(to ? `${to} trip` : '');
+  // The name follows where and when ("Portugal in June") until you type your own.
+  const [typedTitle, setTypedTitle] = useState<string | null>(null);
+  const [when, setWhen] = useState<TripWhen>(NO_WHEN);
+  const [stage, setStage] = useState<'auto' | TripStageOverride>('auto');
   const [destination, setDestination] = useState(to ?? '');
   // undefined = the best photo for the destination; null = no photo (use the emoji).
   const [cover, setCover] = useState<string | null | undefined>(undefined);
@@ -59,6 +66,15 @@ export default function NewTripScreen() {
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
 
+  const title = typedTitle ?? suggestTitle(destination, when);
+  const dates = whenFields(when);
+  const autoStage: TripStage = dates.plannedStart ? 'planning' : 'dreaming';
+  const shownStage: TripStage = stage === 'auto' ? autoStage : stage;
+  const whenText = dates.plannedStart
+    ? shortRange(dates.plannedStart, dates.plannedEnd ?? dates.plannedStart)
+    : dates.roughMonth
+      ? `Around ${monthLabel(dates.roughMonth, { long: true })}`
+      : '';
   const coverUrl = cover === null ? undefined : (cover ?? uploaded ?? ideas[0]?.url);
   const picked = people.map((id) => users.find((u) => u.id === id)).filter((u): u is User => !!u);
   const going = [user, ...picked];
@@ -80,7 +96,17 @@ export default function NewTripScreen() {
     setBusy(true);
     setError(null);
     try {
-      const trip = await createTrip({ title, visibility, coverEmoji: emoji, coverUrl, destination });
+      const trip = await createTrip({
+        title,
+        visibility,
+        coverEmoji: emoji,
+        coverUrl,
+        destination,
+        stage: stage === 'auto' ? undefined : stage,
+        plannedStart: dates.plannedStart,
+        plannedEnd: dates.plannedEnd,
+        roughMonth: dates.roughMonth,
+      });
       // People are added as invited; they answer Going, Maybe or Can't make it.
       const friends = friendLists(friendships, user.id).friends;
       await addTripPeople(trip.id, people, role);
@@ -100,8 +126,16 @@ export default function NewTripScreen() {
   const preview = (
     <View style={{ gap: Spacing.two }}>
       <TripCover trip={{ id: 'new', coverUrl, coverEmoji: emoji }} height={wide ? 360 : 220}>
+        <View style={styles.stage}>
+          <ThemedText style={[styles.stageText, shownStage === 'booked' && { color: Accent }]}>
+            {shownStage === 'booked' ? '✓ ' : ''}
+            {STAGE_LABEL[shownStage].toUpperCase()}
+          </ThemedText>
+        </View>
         <View style={styles.overlay}>
-          {destination.trim() ? <ThemedText style={styles.where}>📍 {destination.trim()}</ThemedText> : null}
+          {destination.trim() || whenText ? (
+            <ThemedText style={styles.where}>{[destination.trim() ? `📍 ${destination.trim()}` : '', whenText].filter(Boolean).join('  ·  ')}</ThemedText>
+          ) : null}
           <ThemedText style={styles.title}>{title.trim() || 'Your next trip'}</ThemedText>
           <View style={styles.faces}>
             {going.slice(0, 8).map((p, i) => (
@@ -120,9 +154,9 @@ export default function NewTripScreen() {
 
   const form = (
     <View style={{ gap: Spacing.five }}>
-      <Field label="Trip name" value={title} onChangeText={setTitle} placeholder="Summer in Portugal" autoFocus onSubmitEditing={submit} maxLength={LIMITS.tripTitle} />
+      <Field label="Trip name" value={title} onChangeText={setTypedTitle} placeholder="Summer in Portugal" autoFocus onSubmitEditing={submit} maxLength={LIMITS.tripTitle} />
 
-      <Section label="Where to?" hint="The main place you're going. It picks your cover photo; dates and stops fill in as you add plans.">
+      <Section label="Where to?" hint="The main place you're going. It picks your cover photo and a name; stops fill in as you add plans.">
         <View style={{ zIndex: 30 }}>
           <PlaceField
             label="To"
@@ -133,6 +167,26 @@ export default function NewTripScreen() {
             }}
             placeholder="Portugal, Tokyo, Patagonia..."
             continents
+          />
+        </View>
+      </Section>
+
+      <Section label="When?" hint="Optional. Exact dates lay out the days to fill in; plans you add later can stretch them.">
+        <TripWhenPicker value={when} onChange={setWhen} />
+      </Section>
+
+      <Section label="Stage" hint="Sets itself: Dreaming with no dates, Planning once it has dates, Booked once a flight or stay is marked ✓ Booked. Pick one if you'd rather set it.">
+        <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
+          <Segmented
+            accessibilityLabel="Trip stage"
+            value={stage}
+            options={[
+              { value: 'auto', label: `Automatic` },
+              { value: 'dreaming', label: 'Dreaming' },
+              { value: 'planning', label: 'Planning' },
+              { value: 'booked', label: 'Booked' },
+            ]}
+            onChange={setStage}
           />
         </View>
       </Section>
@@ -276,6 +330,8 @@ const styles = StyleSheet.create({
   ai: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 14 },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.six },
   side: { width: 440, position: 'sticky' as 'relative', top: Spacing.three },
+  stage: { position: 'absolute', top: Spacing.three, left: Spacing.three, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  stageText: { color: '#10302a', fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 0.6 },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
   where: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.95 },
   title: { color: '#ffffff', fontSize: 30, lineHeight: 36, fontWeight: '800' },

@@ -44,3 +44,10 @@ export function daysUntil(iso: string, today = new Date()): number | null {
   const diff = Math.round((target - now) / 86_400_000);
   return diff >= 0 ? diff : null;
 }
+
+/** "2027-06" → "Jun 2027" (or "June" with long and no year). */
+export function monthLabel(month: string, opts: { long?: boolean; year?: boolean } = {}): string {
+  const [y, m] = month.split('-').map(Number);
+  const name = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { month: opts.long ? 'long' : 'short', timeZone: 'UTC' });
+  return opts.year === false ? name : `${name} ${y}`;
+}

@@ -20,7 +20,9 @@ import { TripAuthorBar } from '@/components/trip-author';
 import { TripOverview } from '@/components/trip-overview';
 import { TripMap } from '@/components/trip-map';
 import { TripFiles } from '@/components/trip-files';
-import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { Button, Card, Chip, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
+import { autoStage, STAGE_LABEL, type TripStageOverride } from '@/lib/trip-stage';
+import { TripDatesEditor } from '@/components/trip-when';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { LIMITS } from '@/lib/limits';
@@ -926,6 +928,45 @@ export default function TripScreen() {
             <Card>
               <ThemedText type="smallBold">Cover photo</ThemedText>
               <CoverPicker trip={trip} items={items} busy={coverBusy} onUpload={changeCover} onError={setError} />
+            </Card>
+          )}
+          {isOwner && (
+            <Card>
+              <ThemedText type="smallBold">Trip dates</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Optional. Set dates before you have plans, or just a rough month. Plans you add can stretch the trip past them.
+              </ThemedText>
+              <TripDatesEditor key={`${trip.plannedStart}|${trip.plannedEnd}|${trip.roughMonth}`} trip={trip} onSave={(f) => run(() => updateTrip(trip.id, f))} />
+            </Card>
+          )}
+          {isOwner && (
+            <Card>
+              <ThemedText type="smallBold">Trip stage</ThemedText>
+              {autoStage(trip, items, today) === 'past' ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Past: the dates are over.
+                </ThemedText>
+              ) : (
+                <>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Sets itself: Dreaming with no dates, Planning once it has dates, Booked once a flight or stay is marked ✓ Booked. Pick one to set it yourself. My travel sorts trips by it.{' '}
+                    {trip.stage ? `Automatic would be ${STAGE_LABEL[autoStage(trip, items, today)]}.` : `Right now it's ${STAGE_LABEL[autoStage(trip, items, today)]}.`}
+                  </ThemedText>
+                  <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
+                    <Segmented
+                      accessibilityLabel="Trip stage"
+                      value={trip.stage ?? 'auto'}
+                      options={[
+                        { value: 'auto', label: 'Automatic' },
+                        { value: 'dreaming', label: 'Dreaming' },
+                        { value: 'planning', label: 'Planning' },
+                        { value: 'booked', label: 'Booked' },
+                      ]}
+                      onChange={(v) => run(() => updateTrip(trip.id, { stage: v === 'auto' ? undefined : (v as TripStageOverride) }))}
+                    />
+                  </View>
+                </>
+              )}
             </Card>
           )}
           <Card>
