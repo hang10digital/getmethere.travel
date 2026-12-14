@@ -37,6 +37,8 @@ import {
   type TravelList,
 } from '@/lib/lists';
 import { selectCurrentUser, selectMyHearts, selectUser, useStore } from '@/lib/store';
+import { NotFoundView } from '@/components/not-found-view';
+import { TravelLoading } from '@/components/travel-loading';
 import type { Category } from '@/lib/types';
 
 type Params = { id: string; city?: string; add?: string; name?: string; cat?: string; sub?: string; where?: string };
@@ -73,15 +75,11 @@ export default function ListScreen() {
     );
   }
   if (!isNew && !list) {
+    if (!loading && !error) return <NotFoundView title="List not found" message="It may be private, or it was deleted." />;
     return (
       <Screen>
         <ErrorText message={error} />
-        {!loading && (
-          <View style={{ gap: Spacing.two }}>
-            <ThemedText type="subtitle">List not found</ThemedText>
-            <ThemedText themeColor="textSecondary">It may be private, or it was deleted.</ThemedText>
-          </View>
-        )}
+        {loading && <TravelLoading />}
       </Screen>
     );
   }
