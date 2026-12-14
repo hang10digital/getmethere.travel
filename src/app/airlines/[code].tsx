@@ -8,7 +8,7 @@ import { LinkPill, LoyaltyBox, PillRow, PlainPill, QuietLinks } from '@/componen
 import { ArticleColumns, articleStyles, Callout, Compare, Faq, IconCards, InfoTable, Rich, TextCards, type ArticleSection, type GlanceFact } from '@/components/article-ui';
 import { CitySection } from '@/components/city-ui';
 import { FlightDealCard } from '@/components/flight-deal-card';
-import { HeroTop, heroUp } from '@/components/hero-top';
+import { BackLink, HeroTop, heroUp } from '@/components/hero-top';
 import { LoungeCard, LoungeShelf } from '@/components/lounge-card';
 import { PhotoCredit } from '@/components/photo-credit';
 import { CardGrid, Photo } from '@/components/place-card';
@@ -143,11 +143,7 @@ function PlainHero({ a }: { a: AirlineInfo }) {
   const theme = useTheme();
   return (
     <>
-      <Link href="/airlines">
-        <ThemedText type="small" themeColor="textSecondary">
-          ← All airlines
-        </ThemedText>
-      </Link>
+      <BackLink parent={{ label: 'All airlines', href: '/airlines' }} />
       <View style={[styles.plainHero, { backgroundColor: theme.backgroundElement }]}>
         <View style={styles.plainLogo}>
           <Image source={{ uri: airlineLogoUrl(a.code) }} style={{ width: 52, height: 52 }} contentFit="contain" />
