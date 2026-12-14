@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Accent, AccentTint, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   addPayment,
@@ -780,7 +780,7 @@ function Step({ label, more, onPress }: { label: string; more: boolean; onPress:
 
 const styles = StyleSheet.create({
   upsell: { borderRadius: 16, borderWidth: 1, padding: Spacing.three, gap: Spacing.two },
-  upsellButton: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
+  upsellButton: { alignSelf: 'flex-start', borderRadius: Radius.button, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
   notice: { borderRadius: 12, padding: Spacing.three },
   hero: { borderRadius: 18, padding: Spacing.four, gap: 2 },
   kicker: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
@@ -798,7 +798,7 @@ const styles = StyleSheet.create({
   sharePlan: { flexDirection: 'row', gap: Spacing.two },
   transfers: { borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
   transfer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
-  smallButton: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: Spacing.two + 2, paddingVertical: 4 },
+  smallButton: { borderWidth: 1.5, borderRadius: Radius.button, paddingHorizontal: Spacing.two + 2, paddingVertical: 4 },
   balance: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
   guestRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap', paddingVertical: Spacing.one, borderBottomWidth: 1 },
   payment: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 4 },

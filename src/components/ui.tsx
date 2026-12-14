@@ -12,7 +12,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
+import { Accent, Danger, Radius, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { nearLimit } from '@/lib/limits';
 import type { User } from '@/lib/types';
@@ -108,27 +108,61 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   );
 }
 
+/**
+ * The app's buttons. A button does something; to pick between options use Chip or Segmented instead.
+ * - primary: filled green, bold. One per view, for the main action (Save, Update plan, Book).
+ * - secondary: outlined, for other actions beside it (Cancel, Edit, Share).
+ * - tertiary: text only, for small or low-stakes actions (Try again, Show more).
+ * - danger: filled red, for deleting or leaving. `dangerOutline` is the quieter red version.
+ */
+export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'danger' | 'dangerOutline';
+
+/** The look of a button, for a Pressable that can't be a Button (a Link with asChild, custom content). */
+export function useButtonStyle(variant: ButtonVariant = 'primary', size: 'md' | 'sm' = 'md') {
+  const theme = useTheme();
+  const filled = variant === 'primary' || variant === 'danger';
+  const color = variant === 'danger' || variant === 'dangerOutline' ? Danger : Accent;
+  const container: ViewStyle = {
+    ...(variant === 'tertiary' ? styles.tertiary : size === 'sm' ? styles.buttonSm : styles.button),
+    backgroundColor: filled ? color : 'transparent',
+    borderWidth: variant === 'secondary' || variant === 'dangerOutline' ? 1 : 0,
+    borderColor: variant === 'secondary' ? theme.textSecondary + '66' : color,
+  };
+  const text = filled ? '#ffffff' : variant === 'secondary' ? theme.text : color;
+  return { container, text };
+}
+
 export function Button({
   label,
   onPress,
   variant = 'primary',
+  size = 'md',
   disabled,
+  icon,
+  style,
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: ButtonVariant;
+  size?: 'md' | 'sm';
   disabled?: boolean;
+  /** A short symbol before the label, e.g. "+" or "↻". */
+  icon?: string;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
 }) {
-  const theme = useTheme();
-  const bg = variant === 'primary' ? Accent : variant === 'danger' ? '#D93F3F' : theme.backgroundSelected;
-  const fg = variant === 'secondary' ? theme.text : '#ffffff';
+  const look = useButtonStyle(variant, size);
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }]}>
-      <ThemedText type="smallBold" style={{ color: fg }}>
+      style={({ pressed }) => [look.container, { opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}>
+      <ThemedText type="smallBold" style={{ color: look.text, fontWeight: '700' }}>
+        {icon ? `${icon} ` : ''}
         {label}
       </ThemedText>
     </Pressable>
@@ -143,7 +177,7 @@ export function CharCount({ value, max }: { value: string | undefined; max: numb
   return (
     <ThemedText
       type="small"
-      style={{ color: n >= max ? '#D93F3F' : nearLimit(n, max) ? theme.text : theme.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] }}
+      style={{ color: n >= max ? Danger : nearLimit(n, max) ? theme.text : theme.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] }}
       accessibilityLabel={`${n} of ${max} characters`}
       accessibilityLiveRegion="polite">
       {n}/{max}
@@ -168,7 +202,11 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
-/** A pill to pick. With `user`, their small profile photo sits before the name, to tell people apart. */
+/**
+ * A pill to pick or filter with. Picked chips go dark (light in dark mode), never green, so they can't be
+ * mistaken for a primary Button. Without `selected` it's a suggestion: an outlined pill you can tap.
+ * With `user`, their small profile photo sits before the name, to tell people apart.
+ */
 export function Chip({
   label,
   selected,
@@ -180,18 +218,66 @@ export function Chip({
   onPress?: () => void;
   user?: Pick<User, 'id' | 'name' | 'avatarUrl'>;
 }) {
-  const theme = useTheme();
+  const look = useChipStyle(!!selected);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
-      style={[styles.chip, user && styles.personChip, { backgroundColor: selected ? Accent : theme.backgroundSelected }]}>
+      style={({ pressed }) => [look.container, user && styles.personChip, pressed && { opacity: 0.8 }]}>
       {user ? <Avatar user={user} size={20} /> : null}
-      <ThemedText type="small" style={{ color: selected ? '#ffffff' : theme.text }}>
+      <ThemedText type="small" style={{ color: look.text, fontWeight: selected ? '600' : '400' }}>
         {label}
       </ThemedText>
     </Pressable>
+  );
+}
+
+/** The look of a Chip, for pickers that draw their own pill (counts, icons, links). */
+export function useChipStyle(selected: boolean) {
+  const theme = useTheme();
+  const container: ViewStyle = {
+    ...styles.chip,
+    backgroundColor: selected ? theme.text : 'transparent',
+    borderColor: selected ? theme.text : theme.backgroundSelected,
+  };
+  return { container, text: selected ? theme.background : theme.text };
+}
+
+/**
+ * A segmented switch for 2 to 5 views of the same thing (Cards / Photos / List). The picked segment is a
+ * raised white tile on a grey track, so it reads as a switch, not a button.
+ */
+export function Segmented<V extends string>({
+  options,
+  value,
+  onChange,
+  accessibilityLabel,
+}: {
+  options: { value: V; label: string }[];
+  value: V;
+  onChange: (v: V) => void;
+  accessibilityLabel?: string;
+}) {
+  const theme = useTheme();
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={[styles.segTrack, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            onPress={() => onChange(o.value)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            style={[styles.seg, on && [styles.segOn, { backgroundColor: theme.background }]]}>
+            <ThemedText type="small" themeColor={on ? 'text' : 'textSecondary'} style={{ fontWeight: on ? '700' : '500' }}>
+              {o.label}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -202,7 +288,7 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
 export function ErrorText({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <ThemedText type="small" style={{ color: '#D93F3F' }}>
+    <ThemedText type="small" style={{ color: Danger }}>
       {message}
     </ThemedText>
   );
@@ -216,15 +302,28 @@ const styles = StyleSheet.create({
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   button: {
     paddingVertical: Spacing.two + 2,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
+    paddingHorizontal: Spacing.three + 2,
+    borderRadius: Radius.button,
     alignItems: 'center',
+    justifyContent: 'center',
     alignSelf: 'flex-start',
   },
+  buttonSm: {
+    paddingVertical: Spacing.one + 2,
+    paddingHorizontal: Spacing.three - 4,
+    borderRadius: Radius.button - 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
+  tertiary: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.half, alignItems: 'center', alignSelf: 'flex-start' },
   field: { gap: Spacing.one, flexGrow: 1, minWidth: 160 },
   fieldHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: Spacing.two },
   input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16 },
-  chip: { paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: 999 },
+  chip: { paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: Radius.pill, borderWidth: 1 },
+  segTrack: { flexDirection: 'row', alignSelf: 'flex-start', padding: 3, borderRadius: Radius.control, borderWidth: 1, gap: 2 },
+  seg: { paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: Radius.control - 3 },
+  segOn: { boxShadow: '0 1px 3px rgba(0,0,0,0.12)' },
   personChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingLeft: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'flex-end' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },

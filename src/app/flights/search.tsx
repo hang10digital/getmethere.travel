@@ -9,7 +9,7 @@ import { openTripPicker } from '@/components/trip-picker';
 import { FlightSearchForm, TripOptions, type SearchFormValue } from '@/components/flight-search-form';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
 import { airlineLogoUrl } from '@/lib/airlines';
@@ -674,9 +674,9 @@ const styles = StyleSheet.create({
   tag: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 },
   tagText: { fontSize: 11, lineHeight: 16, fontWeight: '700' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  addTrip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  addTrip: { borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: 12, paddingVertical: 5 },
   addTripText: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
-  book: { backgroundColor: Accent, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
+  book: { backgroundColor: Accent, borderRadius: Radius.button, paddingHorizontal: 14, paddingVertical: 6 },
   bookText: { color: '#ffffff', fontSize: 13, lineHeight: 18, fontWeight: '700' },
   skeleton: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.three },
   bone: { height: 12, borderRadius: 6 },

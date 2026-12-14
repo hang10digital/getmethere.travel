@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { Link, router, type Href } from 'expo-router';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { PlaceBusiness, PlaceEvent } from '@/lib/business';
 import { citySlug } from '@/lib/discover';
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
   preview: { width: '100%', maxWidth: 420, borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
   previewPhoto: { height: 190, alignItems: 'center', justifyContent: 'center' },
   previewNote: { textAlign: 'center', paddingBottom: Spacing.three, fontSize: 12 },
-  fakeBtn: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: Spacing.three },
+  fakeBtn: { borderRadius: Radius.button, paddingVertical: 8, paddingHorizontal: Spacing.three },
   badgeAt: { position: 'absolute', top: Spacing.two, left: Spacing.two },
   badge: { backgroundColor: 'rgba(17,24,39,0.82)', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
   badgeText: { color: '#ffffff', fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8 },

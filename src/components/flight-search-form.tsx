@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Accent, AccentTint, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import { CABIN_LABELS, type Cabin } from '@/lib/flight-search';
@@ -375,6 +375,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%` as `${number}%`, height: 38, alignItems: 'center', justifyContent: 'center' },
   day: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  go: { backgroundColor: Accent, borderRadius: 999, paddingHorizontal: Spacing.five ?? 28, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  go: { backgroundColor: Accent, borderRadius: Radius.button, paddingHorizontal: Spacing.five ?? 28, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
   goPhone: { alignSelf: 'stretch' },
 });

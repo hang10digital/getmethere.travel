@@ -6,7 +6,7 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, TextInput, useWindow
 
 import { ThemedText } from '@/components/themed-text';
 import { CharCount, Grid } from '@/components/ui';
-import { Accent, coverGradient, Spacing } from '@/constants/theme';
+import { Accent, coverGradient, Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatCredits, mainPlace, type AiCredits, type SavedDraft } from '@/lib/ai-trip';
 import { curatedCover } from '@/lib/city-photos';
@@ -187,7 +187,7 @@ function chipIcon(c: string) {
   return '';
 }
 
-/** The big "✨ Draft my trip" button. */
+/** The big "✨ Draft my trip" button: primary (green), or with quiet a secondary (outlined) one. */
 export function DraftButton({ label, onPress, disabled, quiet }: { label: string; onPress: () => void; disabled?: boolean; quiet?: boolean }) {
   const theme = useTheme();
   return (
@@ -197,7 +197,8 @@ export function DraftButton({ label, onPress, disabled, quiet }: { label: string
       accessibilityRole="button"
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.draftBtn,
-        quiet ? { backgroundColor: theme.backgroundSelected } : { backgroundColor: hovered ? '#0B8A78' : Accent },
+        // quiet = a secondary button (outlined), so only the main action is green.
+        quiet ? { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.textSecondary + '66' } : { backgroundColor: hovered ? '#0B8A78' : Accent },
         !quiet && styles.draftShadow,
         { opacity: disabled ? 0.6 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
       ]}>
@@ -563,7 +564,7 @@ const styles = StyleSheet.create({
   ctxChip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: 260 },
   ctxEdit: { borderWidth: 1, backgroundColor: 'transparent' },
   promptActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap' },
-  draftBtn: { borderRadius: 999, paddingVertical: 14, paddingHorizontal: 26, alignItems: 'center' },
+  draftBtn: { borderRadius: Radius.button + 2, paddingVertical: 14, paddingHorizontal: 26, alignItems: 'center' },
   draftShadow: { shadowColor: Accent, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, flexShrink: 1 },
   badgeDark: { backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },

@@ -71,6 +71,14 @@ export const WideContentWidth = 1180;
 export const Accent = '#0E9F8B';
 /** Light tint of the accent, for icon circles and tags. */
 export const AccentTint = '#E2F4F1';
+/** Destructive actions and errors. */
+export const Danger = '#D93F3F';
+
+/**
+ * Corner radii. Buttons (things that do something) are squarer than pills and chips (things you pick),
+ * so the two never look alike. See Button, Chip and Segmented in components/ui.tsx.
+ */
+export const Radius = { button: 10, control: 10, pill: 999 } as const;
 
 /** Fallback cover gradients for trips without a photo, picked by trip id. */
 export const CoverGradients: [string, string][] = [

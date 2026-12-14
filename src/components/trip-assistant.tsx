@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react
 import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, ErrorText, Row } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, deleteAssistantMessage, loadAssistant, type AssistantMessage, type PlanChange } from '@/lib/ai-assistant';
 import { AiPlanError, afterSpend, draftInput, draftItems, formatCredits, getAiCredits, type AiCredits, type DraftItem } from '@/lib/ai-trip';
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '85%', borderRadius: 16, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
   changes: { alignSelf: 'stretch', borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
   change: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.two, borderTopWidth: StyleSheet.hairlineWidth },
-  applyBtn: { borderWidth: 1.5, borderRadius: 999, paddingVertical: 4, paddingHorizontal: Spacing.three },
+  applyBtn: { borderWidth: 1.5, borderRadius: Radius.button, paddingVertical: 4, paddingHorizontal: Spacing.three },
   addRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.one },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two, borderWidth: 1, borderRadius: 14, padding: Spacing.two },
   input: { flex: 1, minHeight: 44, maxHeight: 160, fontSize: 16, padding: Spacing.one },

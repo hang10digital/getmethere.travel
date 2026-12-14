@@ -11,7 +11,7 @@ import { selectCurrentUser, useStore } from '@/lib/store';
 
 import { EditSheet } from './admin-edit';
 import { ThemedText } from './themed-text';
-import { Button, Chip, ErrorText, Field, Row } from './ui';
+import { Button, ErrorText, Field, Row, Segmented } from './ui';
 
 /**
  * "Add a photo" on a place page, for travellers who took one. (Owners claim the page instead and add
@@ -102,8 +102,11 @@ function AddPhotoSheet({
       note="A clear, wide photo of the place itself works best: the outside, the room, the view. We check every photo before it shows."
       onClose={onClose}>
       <Row>
-        <Chip label="I took this photo" selected={role === 'traveller'} onPress={() => setRole('traveller')} />
-        <Chip label="This is my place" selected={role === 'owner'} onPress={() => setRole('owner')} />
+        <Segmented
+          options={[{ value: 'traveller', label: 'I took this photo' }, { value: 'owner', label: 'This is my place' }]}
+          value={role}
+          onChange={setRole}
+        />
       </Row>
       <View style={[styles.preview, { backgroundColor: theme.backgroundElement }]}>
         {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}

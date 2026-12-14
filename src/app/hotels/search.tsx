@@ -10,7 +10,7 @@ import { HotelTabs } from '@/components/hotel-tabs';
 import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { cityStaysUrl, openPartner } from '@/lib/affiliate';
 import { formatDay } from '@/lib/dates';
@@ -271,5 +271,5 @@ const styles = StyleSheet.create({
   priceCol: { alignItems: 'flex-end', gap: Spacing.two, minWidth: 130 },
   priceColNarrow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   price: { fontSize: 22, lineHeight: 28 },
-  book: { borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  book: { borderRadius: Radius.button, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
 });

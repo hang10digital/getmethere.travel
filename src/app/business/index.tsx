@@ -8,7 +8,7 @@ import { FEATURED_EVERY, FEATURED_FIRST, useFeatured } from '@/components/featur
 import { Check, Eyebrow, Faq, Highlight, SectionHead, Tag, tint } from '@/components/pricing-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageTitle } from '@/lib/nav-trail';
 import { searchCatalog, type CatalogPlace } from '@/lib/api';
@@ -439,13 +439,13 @@ const styles = StyleSheet.create({
   heroLead: { maxWidth: 600, fontSize: 18, lineHeight: 27 },
   heroArt: { alignItems: 'center' },
   ctaRow: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
-  cta: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: Spacing.four, alignItems: 'center' },
-  ctaGhost: { borderRadius: 999, paddingVertical: 11, paddingHorizontal: Spacing.four, alignItems: 'center', borderWidth: 1 },
+  cta: { borderRadius: Radius.button, paddingVertical: 12, paddingHorizontal: Spacing.four, alignItems: 'center' },
+  ctaGhost: { borderRadius: Radius.button, paddingVertical: 11, paddingHorizontal: Spacing.four, alignItems: 'center', borderWidth: 1 },
   preview: { width: '100%', maxWidth: 420, borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
   previewPhoto: { height: 200, alignItems: 'center', justifyContent: 'center' },
   previewNote: { textAlign: 'center', paddingBottom: Spacing.three, fontSize: 12 },
   fromOwner: { letterSpacing: 1, fontSize: 11 },
-  fakeBtn: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: Spacing.three },
+  fakeBtn: { borderRadius: Radius.button, paddingVertical: 8, paddingHorizontal: Spacing.three },
   highlights: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, marginTop: Spacing.four },
   section: { gap: Spacing.three, marginTop: Spacing.five + Spacing.two },
   steps: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },

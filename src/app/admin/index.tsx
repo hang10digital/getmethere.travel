@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { compact, KpiTile, PeriodBars, SectionHead, TileRow } from '@/components/admin-dashboard-ui';
 import { AdminNav, BarList } from '@/components/admin-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
+import { Button, Card, Chip, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { formatDate, loadDashboard, type Dashboard } from '@/lib/admin';
@@ -59,9 +59,7 @@ export default function AdminOverview() {
       {/* Filters: one row, scoping everything below. */}
       <View style={{ gap: Spacing.two }}>
         <Row>
-          {RANGES.map((x) => (
-            <Chip key={x.id} label={x.label} selected={range === x.id} onPress={() => pick(x.id)} />
-          ))}
+          <Segmented options={RANGES.map((x) => ({ value: x.id, label: x.label }))} value={range} onChange={pick} accessibilityLabel="Date range" />
           <View style={{ flex: 1 }} />
           <Chip
             label={`${samples ? '✓ ' : ''}Include sample accounts${data?.sample_accounts ? ` (${data.sample_accounts})` : ''}`}

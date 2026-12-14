@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SenderEmails } from '@/components/email-import';
 import { ThemedText } from '@/components/themed-text';
 import { CardAction } from '@/components/trip-card';
-import { Button, Chip, ErrorText, Row, Screen } from '@/components/ui';
+import { Button, Chip, ErrorText, Row, Screen, Segmented } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { mode, savePreferences, signOut, updateProfile } from '@/lib/api';
@@ -187,16 +187,25 @@ function PreferencesSection() {
         How times, dates, distances and prices are shown to you, and which itinerary layout trips open on (during a trip they open on Today). Starts from your device&apos;s settings.
       </ThemedText>
       <PrefRow label="Time">
-        <Chip label="1:30 PM" selected={prefs.timeFormat === '12h'} onPress={() => pick({ ...prefs, timeFormat: '12h' })} />
-        <Chip label="13:30" selected={prefs.timeFormat === '24h'} onPress={() => pick({ ...prefs, timeFormat: '24h' })} />
+        <Segmented
+          options={[{ value: '12h', label: '1:30 PM' }, { value: '24h', label: '13:30' }]}
+          value={prefs.timeFormat}
+          onChange={(v) => pick({ ...prefs, timeFormat: v })}
+        />
       </PrefRow>
       <PrefRow label="Date">
-        <Chip label="Fri, Apr 2" selected={prefs.dateOrder === 'md'} onPress={() => pick({ ...prefs, dateOrder: 'md' })} />
-        <Chip label="Fri, 2 Apr" selected={prefs.dateOrder === 'dm'} onPress={() => pick({ ...prefs, dateOrder: 'dm' })} />
+        <Segmented
+          options={[{ value: 'md', label: 'Fri, Apr 2' }, { value: 'dm', label: 'Fri, 2 Apr' }]}
+          value={prefs.dateOrder}
+          onChange={(v) => pick({ ...prefs, dateOrder: v })}
+        />
       </PrefRow>
       <PrefRow label="Distance">
-        <Chip label="Miles" selected={prefs.distance === 'mi'} onPress={() => pick({ ...prefs, distance: 'mi' })} />
-        <Chip label="Kilometres" selected={prefs.distance === 'km'} onPress={() => pick({ ...prefs, distance: 'km' })} />
+        <Segmented
+          options={[{ value: 'mi', label: 'Miles' }, { value: 'km', label: 'Kilometres' }]}
+          value={prefs.distance}
+          onChange={(v) => pick({ ...prefs, distance: v })}
+        />
       </PrefRow>
       <PrefRow label="Itinerary view">
         {ITINERARY_VIEW_OPTIONS.map((o) => (

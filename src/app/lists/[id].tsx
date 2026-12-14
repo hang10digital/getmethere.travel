@@ -13,7 +13,7 @@ import { SaveToTrip } from '@/components/save-to-trip';
 import { SaveToTripLink } from '@/components/trip-save';
 import { StaysMap, type MapPin } from '@/components/stays-map';
 import { ThemedText } from '@/components/themed-text';
-import { Button, CharCount, Chip, ErrorText, Field, Grid, Row, Screen } from '@/components/ui';
+import { Button, CharCount, ErrorText, Field, Grid, Row, Screen, Segmented } from '@/components/ui';
 import { LIMITS } from '@/lib/limits';
 import { Accent, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
@@ -587,11 +587,17 @@ function ListEditor({
           />
         </View>
         <Row style={{ flexWrap: 'wrap' }}>
-          <Chip label="Ranked 1, 2, 3…" selected={ranked} onPress={() => setRanked(true)} />
-          <Chip label="In no order" selected={!ranked} onPress={() => setRanked(false)} />
+          <Segmented
+            options={[{ value: 'ranked', label: 'Ranked 1, 2, 3…' }, { value: 'loose', label: 'In no order' }]}
+            value={ranked ? 'ranked' : 'loose'}
+            onChange={(v) => setRanked(v === 'ranked')}
+          />
           <View style={{ width: Spacing.three }} />
-          <Chip label="Public" selected={isPublic} onPress={() => setPublic(true)} />
-          <Chip label="Only me" selected={!isPublic} onPress={() => setPublic(false)} />
+          <Segmented
+            options={[{ value: 'public', label: 'Public' }, { value: 'me', label: 'Only me' }]}
+            value={isPublic ? 'public' : 'me'}
+            onChange={(v) => setPublic(v === 'public')}
+          />
         </Row>
       </View>
 

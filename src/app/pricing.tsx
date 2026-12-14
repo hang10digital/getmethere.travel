@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Check, Eyebrow, Faq, Highlight, SectionHead, Tag, tint } from '@/components/pricing-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, minHeight: 26 },
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
   price: { fontSize: 44, lineHeight: 50, fontWeight: '700', letterSpacing: -1 },
-  cta: { borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
+  cta: { borderRadius: Radius.button, paddingVertical: 12, alignItems: 'center' },
   checkRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   checkMark: { width: 18, textAlign: 'center' },
   section: { gap: Spacing.three, marginTop: Spacing.five + Spacing.two },
