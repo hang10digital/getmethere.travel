@@ -12,7 +12,7 @@ export type Plan = {
 /**
  * The plan cards on /pricing. Keep these to what each plan really changes in the code today:
  * the trip cap (enforce_trip_limit), AI credits (Admin → AI, added on the page) and email import
- * (EMAIL_IMPORT_PLANS / api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools (POINTS_PLANS) and the pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
+ * (EMAIL_IMPORT_PLANS / api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools (POINTS_PLANS), travel documents (DOCS_PLANS, travel-documents.sql) and the pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
  */
 export const PLANS: Plan[] = [
   {
@@ -29,7 +29,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 100,
     audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 100 trips', 'Invite friends to trips', 'Split costs and settle up', 'Email bookings into trips', '250 MB of files per trip', 'Soon: offline trips'],
+    features: ['Everything in Free', 'Up to 100 trips', 'Invite friends to trips', 'Split costs and settle up', 'Email bookings into trips', 'Travel documents and member numbers', '250 MB of files per trip', 'Soon: offline trips'],
   },
   {
     id: 'explorer',
@@ -113,6 +113,7 @@ export const COMPARE: CompareSection[] = [
       { label: 'Rewards program guides and how-tos', values: all() },
       { label: 'Lounge finder', values: all() },
       { label: 'Wallet: your cards, points and status', values: pts() },
+      { label: 'Travel documents: passport expiry, Known Traveler and member numbers', hint: 'Text only, encrypted and private to you. Reminds you when a passport runs short for a trip.', values: paid() },
       { label: 'Points deals for flights and hotels', values: pts() },
       { label: 'Points value and transfer calculators', values: pts() },
     ],
@@ -144,6 +145,9 @@ export const COMPARE: CompareSection[] = [
     ],
   },
 ];
+
+/** Plans that can save travel documents (travel-documents.sql checks plan <> 'free'). */
+export const DOCS_PLANS: PlanId[] = ['traveller', 'explorer', 'planner'];
 
 /** Plans that can invite people to trips (paid-invites.sql enforces it). Anyone can accept an invite. */
 export const INVITE_PLANS: PlanId[] = ['traveller', 'explorer', 'planner'];
