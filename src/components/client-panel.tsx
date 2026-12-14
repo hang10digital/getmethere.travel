@@ -16,6 +16,7 @@ import {
   makeClientLink,
   markFeedbackSeen,
   setClientLinkOn,
+  setFeedbackFeatured,
 } from '@/lib/pro';
 import { canNativeShare, copyText, nativeShare, siteUrl } from '@/lib/share';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
@@ -211,6 +212,24 @@ function ClientLinks({ trip, items }: { trip: Trip; items: ItineraryItem[] }) {
                   <ThemedText type="smallBold">{titleOf(f.itemId)}</ThemedText>
                 </ThemedText>
                 {f.comment ? <ThemedText type="small">{f.comment}</ThemedText> : null}
+                {f.shareOk ? (
+                  <View style={styles.featureRow}>
+                    <Switch
+                      value={!!f.featured}
+                      onValueChange={(v) =>
+                        void run(async () => {
+                          await setFeedbackFeatured(f.id, v);
+                          setFeedback((list) => list.map((x) => (x.id === f.id ? { ...x, featured: v } : x)));
+                        })
+                      }
+                      trackColor={{ true: Accent }}
+                      accessibilityLabel="Show on my planner profile"
+                    />
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {f.featured ? 'Shown on your planner profile' : 'They said you can quote this. Show on your profile?'}
+                    </ThemedText>
+                  </View>
+                ) : null}
                 <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
                   {ago(f.createdAt)}
                   {f.authorName && links && links.length > 1 ? ` · ${linkName(f.code)} link` : ''}
@@ -315,4 +334,5 @@ const styles = StyleSheet.create({
   feedback: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start', borderTopWidth: 1, paddingTop: Spacing.two },
   newPill: { borderRadius: 999, paddingHorizontal: Spacing.two, paddingVertical: 2 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  featureRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
 });

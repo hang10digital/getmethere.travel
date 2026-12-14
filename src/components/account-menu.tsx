@@ -5,6 +5,7 @@ import { Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } fro
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { signOut } from '@/lib/api';
+import { isPro, loadInquiries } from '@/lib/pro';
 import type { User } from '@/lib/types';
 
 import { Avatar } from './avatar';
@@ -26,6 +27,17 @@ export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }
   const [top, setTop] = useState(56);
   const [right, setRight] = useState<number>(Spacing.four);
   const anchor = useRef<React.ComponentRef<typeof View>>(null);
+  // Pro planners: "Plan my trip" requests they haven't opened yet.
+  const [newRequests, setNewRequests] = useState(0);
+  const pro = isPro(user.plan);
+  useEffect(() => {
+    if (!pro) return;
+    let live = true;
+    void loadInquiries(user.id).then((list) => live && setNewRequests(list.filter((q) => !q.seen).length));
+    return () => {
+      live = false;
+    };
+  }, [pro, user.id, open]);
 
   useEffect(() => {
     if (!open || Platform.OS !== 'web') return;
@@ -51,6 +63,8 @@ export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }
     { label: 'People', href: '/people', badge: friendRequests },
     { label: 'Settings', href: '/settings' },
     { label: 'Plan & billing', href: '/pricing' },
+    // Pro planners: their public profile, branding and trip requests.
+    ...(pro ? [{ label: 'Planner profile', href: '/pro', badge: newRequests } as Entry] : []),
     { label: 'Cards & memberships', href: '/wallet' },
     { label: 'Travel friends', href: '/friends' },
     { label: 'For businesses', href: '/business' },

@@ -1,16 +1,31 @@
 import { Image } from 'expo-image';
-import { Link, Redirect, router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Redirect, router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { PlannerCover, PlannerFace } from '@/components/planner-ui';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLoad } from '@/hooks/use-load';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { planById } from '@/lib/plans';
-import { isPro, loadMyPlannerProfile, PRO_PLAN, type PlannerProfile, savePlannerProfile, SPECIALTIES } from '@/lib/pro';
+import { useCoverIdeas } from '@/lib/cover-ideas';
+import { formatDay } from '@/lib/dates';
+import {
+  isPro,
+  LANGUAGE_CHOICES,
+  loadInquiries,
+  loadMyPlannerProfile,
+  markInquiriesSeen,
+  type PlannerInquiry,
+  type PlannerProfile,
+  PRICE_LEVELS,
+  PRO_PLAN,
+  savePlannerProfile,
+  SPECIALTIES,
+} from '@/lib/pro';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 import type { User } from '@/lib/types';
 
@@ -18,7 +33,7 @@ const PERKS: { icon: string; title: string; text: string }[] = [
   { icon: '🔗', title: 'Client links', text: 'A private link to each trip for your client. No account needed, and you can switch it off any time.' },
   { icon: '👍', title: 'Client feedback', text: 'Clients tap 👍 or 👎 and comment on each plan. You see it all in the trip’s Clients tab.' },
   { icon: '🏷️', title: 'Your branding', text: 'Your business name, logo and contact on client links and on the printed PDF.' },
-  { icon: '🧭', title: 'Find a travel planner', text: 'A profile in our planner directory with your specialties and destinations.' },
+  { icon: '🧭', title: 'Find a travel planner', text: 'A photo-led profile in our planner directory, with client reviews and trip requests.' },
   { icon: '📋', title: 'Templates', text: 'Turn any trip into a template and reuse it for the next client with new dates.' },
   { icon: '✨', title: 'More room', text: 'Up to 1,000 trips and the most AI planner credits of any plan.' },
 ];
@@ -80,7 +95,7 @@ function ProIntro({ user }: { user: User }) {
   );
 }
 
-const EMPTY = (userId: string): PlannerProfile => ({ userId, businessName: '', specialties: [], destinations: [], listed: false });
+const EMPTY = (userId: string): PlannerProfile => ({ userId, businessName: '', specialties: [], destinations: [], languages: [], listed: false });
 
 function PlannerProfileForm({ user }: { user: User }) {
   const [profile, setProfile] = useState<PlannerProfile | null>(null);
@@ -89,26 +104,76 @@ function PlannerProfileForm({ user }: { user: User }) {
   return <ProfileEditor initial={profile} user={user} />;
 }
 
+/** A square or wide photo slot with an upload button. */
+function PhotoSlot({
+  label,
+  url,
+  shape,
+  onUpload,
+  onRemove,
+  busy,
+}: {
+  label: string;
+  url?: string;
+  shape: 'logo' | 'face';
+  onUpload: () => void;
+  onRemove: () => void;
+  busy: boolean;
+}) {
+  const theme = useTheme();
+  const round = shape === 'face' ? 44 : 14;
+  return (
+    <View style={styles.slot}>
+      <View style={[styles.slotBox, { borderRadius: round, borderColor: theme.backgroundSelected, backgroundColor: shape === 'logo' ? '#ffffff' : theme.background }]}>
+        {url ? (
+          <Image source={{ uri: url }} style={{ width: '100%', height: '100%' }} contentFit={shape === 'logo' ? 'contain' : 'cover'} />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            {label}
+          </ThemedText>
+        )}
+      </View>
+      <View style={{ gap: Spacing.one, flexShrink: 1 }}>
+        <ThemedText type="smallBold">{label}</ThemedText>
+        <Row style={{ alignItems: 'center' }}>
+          <Button label={busy ? 'Uploading...' : url ? 'Change' : 'Upload'} variant="secondary" disabled={busy} onPress={onUpload} />
+          {url ? (
+            <Pressable onPress={onRemove} hitSlop={6}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Remove
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </Row>
+      </View>
+    </View>
+  );
+}
+
 function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User }) {
   const theme = useTheme();
   const [p, setP] = useState(initial);
   const [destinations, setDestinations] = useState(initial.destinations.join(', '));
+  const [years, setYears] = useState(initial.yearsPlanning ? String(initial.yearsPlanning) : '');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<'logo' | 'face' | 'cover' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<PlannerProfile>) => {
     setP((x) => ({ ...x, ...patch }));
     setSaved(false);
   };
-  const toggleSpecialty = (s: string) => set({ specialties: p.specialties.includes(s) ? p.specialties.filter((x) => x !== s) : [...p.specialties, s] });
+  const toggleIn = (key: 'specialties' | 'languages', v: string) => set({ [key]: p[key].includes(v) ? p[key].filter((x) => x !== v) : [...p[key], v] });
+  const destList = destinations.split(',').map((d) => d.trim()).filter(Boolean);
+  // Cover ideas: photos of the first place they plan for (other travellers' covers and Wikipedia).
+  const { ideas } = useCoverIdeas(destList[0] ?? p.basedIn ?? '');
 
   const save = async () => {
     setError(null);
     if (p.listed && !p.businessName.trim()) return setError('Add your business name before listing yourself.');
     setSaving(true);
     try {
-      await savePlannerProfile({ ...p, destinations: destinations.split(',') });
+      await savePlannerProfile({ ...p, destinations: destList, yearsPlanning: Number(years) || undefined });
       setSaved(true);
     } catch (e) {
       setError((e as Error).message);
@@ -117,50 +182,65 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
     }
   };
 
-  const uploadLogo = async () => {
+  const upload = async (what: 'logo' | 'face' | 'cover') => {
     setError(null);
-    setUploading(true);
+    setUploading(what);
     try {
-      const url = await pickAndUploadPhoto('avatars');
-      if (url) set({ logoUrl: url });
+      const url = await pickAndUploadPhoto(what === 'cover' ? 'covers' : 'avatars');
+      if (url) set(what === 'logo' ? { logoUrl: url } : what === 'face' ? { headshotUrl: url } : { coverUrl: url });
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   };
+
+  const preview = { ...p, destinations: destList, name: user.name, avatarUrl: user.avatarUrl || undefined };
 
   return (
     <View style={styles.columns}>
       <View style={styles.main}>
         <Card>
           <ThemedText type="smallBold" style={{ fontSize: 17 }}>
-            Your business
+            Photos
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Shown on client links, printed itineraries and your listing.
+            A big cover photo and a friendly headshot make your listing stand out. Your logo shows on client links and printouts.
           </ThemedText>
-          <View style={styles.logoRow}>
-            <View style={[styles.logoBox, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-              {p.logoUrl ? (
-                <Image source={{ uri: p.logoUrl }} style={{ width: '100%', height: '100%' }} contentFit="contain" />
-              ) : (
-                <ThemedText type="small" themeColor="textSecondary">
-                  Logo
-                </ThemedText>
-              )}
+          <PlannerCover planner={preview} height={170} radius={14}>
+            <View style={styles.coverButtons}>
+              <Button label={uploading === 'cover' ? 'Uploading...' : 'Upload cover'} variant="secondary" disabled={!!uploading} onPress={() => void upload('cover')} />
+              {p.coverUrl ? <Button label="Remove" variant="secondary" onPress={() => set({ coverUrl: undefined })} /> : null}
             </View>
-            <View style={{ gap: Spacing.two }}>
-              <Button label={uploading ? 'Uploading...' : p.logoUrl ? 'Change logo' : 'Upload logo'} variant="secondary" disabled={uploading} onPress={() => void uploadLogo()} />
-              {p.logoUrl ? (
-                <Pressable onPress={() => set({ logoUrl: undefined })} hitSlop={6}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    Remove logo
-                  </ThemedText>
-                </Pressable>
-              ) : null}
+          </PlannerCover>
+          {ideas.length ? (
+            <View style={{ gap: Spacing.one }}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Or pick one of {destList[0] ?? p.basedIn}
+              </ThemedText>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
+                {ideas.map((i) => (
+                  <Pressable key={i.url} onPress={() => set({ coverUrl: i.url })} accessibilityLabel={i.credit}>
+                    <Image
+                      source={{ uri: i.url }}
+                      style={[styles.idea, { borderColor: p.coverUrl === i.url ? Accent : 'transparent' }]}
+                      contentFit="cover"
+                    />
+                  </Pressable>
+                ))}
+              </ScrollView>
             </View>
+          ) : null}
+          <View style={styles.slots}>
+            <PhotoSlot label="Headshot" shape="face" url={p.headshotUrl} busy={uploading === 'face'} onUpload={() => void upload('face')} onRemove={() => set({ headshotUrl: undefined })} />
+            <PhotoSlot label="Logo" shape="logo" url={p.logoUrl} busy={uploading === 'logo'} onUpload={() => void upload('logo')} onRemove={() => set({ logoUrl: undefined })} />
           </View>
+        </Card>
+
+        <Card>
+          <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+            Your business
+          </ThemedText>
           <Field label="Business name" value={p.businessName} onChangeText={(t) => set({ businessName: t })} maxLength={80} placeholder="Wanderwell Travel" />
           <Field label="One line about you" value={p.tagline ?? ''} onChangeText={(t) => set({ tagline: t })} maxLength={120} placeholder="Slow, food-first trips to Italy and Portugal" />
           <Field
@@ -170,9 +250,25 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
             maxLength={1500}
             multiline
             numberOfLines={6}
-            placeholder="How you plan, who you plan for, and what you love."
+            placeholder="How you plan, who you plan for, what you love, and a favourite trip you've planned."
           />
-          <Field label="Based in" value={p.basedIn ?? ''} onChangeText={(t) => set({ basedIn: t })} maxLength={80} placeholder="San Diego, California" />
+          <Row>
+            <View style={styles.half}>
+              <Field label="Based in" value={p.basedIn ?? ''} onChangeText={(t) => set({ basedIn: t })} maxLength={80} placeholder="San Diego, California" />
+            </View>
+            <View style={styles.half}>
+              <Field
+                label="Years planning trips"
+                value={years}
+                onChangeText={(t) => {
+                  setYears(t.replace(/[^\d]/g, '').slice(0, 2));
+                  setSaved(false);
+                }}
+                keyboardType="number-pad"
+                placeholder="8"
+              />
+            </View>
+          </Row>
         </Card>
 
         <Card>
@@ -184,7 +280,7 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
           </ThemedText>
           <Row>
             {SPECIALTIES.map((s) => (
-              <Chip key={s} label={s} selected={p.specialties.includes(s)} onPress={() => toggleSpecialty(s)} />
+              <Chip key={s} label={s} selected={p.specialties.includes(s)} onPress={() => toggleIn('specialties', s)} />
             ))}
           </Row>
           <Field
@@ -196,15 +292,55 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
             }}
             placeholder="Italy, Portugal, Japan"
           />
+          <ThemedText type="small" themeColor="textSecondary">
+            Languages you plan in
+          </ThemedText>
+          <Row>
+            {LANGUAGE_CHOICES.map((l) => (
+              <Chip key={l} label={l} selected={p.languages.includes(l)} onPress={() => toggleIn('languages', l)} />
+            ))}
+          </Row>
+          <ThemedText type="small" themeColor="textSecondary">
+            The budgets you usually plan for
+          </ThemedText>
+          <Row>
+            {PRICE_LEVELS.map((l) => (
+              <Chip key={l.value} label={`${l.label} ${l.hint}`} selected={p.priceLevel === l.value} onPress={() => set({ priceLevel: p.priceLevel === l.value ? undefined : l.value })} />
+            ))}
+          </Row>
+          <Field
+            label="Your fees"
+            value={p.feeNote ?? ''}
+            onChangeText={(t) => set({ feeNote: t })}
+            maxLength={160}
+            placeholder="Planning fee from $250 per trip, taken off your booking"
+          />
         </Card>
 
         <Card>
           <ThemedText type="smallBold" style={{ fontSize: 17 }}>
             How clients reach you
           </ThemedText>
-          <Field label="Email" value={p.contactEmail ?? ''} onChangeText={(t) => set({ contactEmail: t })} maxLength={200} keyboardType="email-address" autoCapitalize="none" />
-          <Field label="Phone" value={p.phone ?? ''} onChangeText={(t) => set({ phone: t })} maxLength={40} keyboardType="phone-pad" />
+          <Row>
+            <View style={styles.half}>
+              <Field label="Email" value={p.contactEmail ?? ''} onChangeText={(t) => set({ contactEmail: t })} maxLength={200} keyboardType="email-address" autoCapitalize="none" />
+            </View>
+            <View style={styles.half}>
+              <Field label="Phone" value={p.phone ?? ''} onChangeText={(t) => set({ phone: t })} maxLength={40} keyboardType="phone-pad" />
+            </View>
+          </Row>
           <Field label="Website" value={p.website ?? ''} onChangeText={(t) => set({ website: t })} maxLength={200} autoCapitalize="none" placeholder="wanderwell.travel" />
+          <Row>
+            <View style={styles.third}>
+              <Field label="Instagram" value={p.instagram ?? ''} onChangeText={(t) => set({ instagram: t })} maxLength={60} autoCapitalize="none" placeholder="@wanderwell" />
+            </View>
+            <View style={styles.third}>
+              <Field label="TikTok" value={p.tiktok ?? ''} onChangeText={(t) => set({ tiktok: t })} maxLength={60} autoCapitalize="none" placeholder="@wanderwell" />
+            </View>
+            <View style={styles.third}>
+              <Field label="Facebook page" value={p.facebook ?? ''} onChangeText={(t) => set({ facebook: t })} maxLength={200} autoCapitalize="none" placeholder="facebook.com/wanderwell" />
+            </View>
+          </Row>
         </Card>
       </View>
 
@@ -214,38 +350,117 @@ function ProfileEditor({ initial, user }: { initial: PlannerProfile; user: User 
             <View style={{ flex: 1, gap: 2 }}>
               <ThemedText type="smallBold">List me in Find a travel planner</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Travellers can find your profile by destination or specialty. Your public template trips show as samples.
+                Travellers find you under Discover → Planners and can send you trip requests.
               </ThemedText>
             </View>
             <Switch value={p.listed} onValueChange={(v) => set({ listed: v })} trackColor={{ true: Accent }} accessibilityLabel="List me in Find a travel planner" />
           </View>
           <Row style={{ alignItems: 'center' }}>
             <Button label={saving ? 'Saving...' : 'Save'} disabled={saving} onPress={() => void save()} />
+            {initial.listed || (saved && p.listed) ? <Button label="View my profile" variant="secondary" onPress={() => router.push(`/planners/${user.id}`)} /> : null}
             {saved ? (
               <ThemedText type="small" themeColor="textSecondary">
                 Saved
               </ThemedText>
             ) : null}
           </Row>
-          {saved && p.listed ? (
-            <Link href={`/planners/${user.id}`} style={{ color: Accent, fontWeight: '600' }}>
-              See your listing
-            </Link>
-          ) : null}
           <ErrorText message={error} />
         </Card>
+
+        <View style={[styles.previewCard, { borderColor: theme.backgroundSelected }]}>
+          <PlannerCover planner={preview} height={110} radius={0} />
+          <View style={{ marginTop: -34, marginLeft: Spacing.three }}>
+            <PlannerFace planner={preview} size={60} />
+          </View>
+          <View style={{ padding: Spacing.three, paddingTop: Spacing.one, gap: 2 }}>
+            <ThemedText type="smallBold" style={{ fontSize: 17 }} numberOfLines={1}>
+              {p.businessName || user.name}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+              {p.tagline || 'Your one line shows here.'}
+            </ThemedText>
+          </View>
+        </View>
+
+        <TripRequests userId={user.id} />
+
         <View style={[styles.tip, { backgroundColor: AccentTint }]}>
           <ThemedText type="smallBold" style={{ color: '#0B5D52' }}>
-            Sharing a trip with a client
+            Getting reviews
           </ThemedText>
           <ThemedText type="small" style={{ color: '#2d5a54' }}>
-            Open the trip and go to its Clients tab. Make a link for each client, then send it however you like. Their feedback shows up in the same
-            tab.
+            When a client leaves a note on their trip link they can tick &quot;You can quote this&quot;. Those notes get a &quot;Show on my
+            profile&quot; switch in the trip&apos;s Clients tab.
           </ThemedText>
         </View>
-        <Perks />
       </View>
     </View>
+  );
+}
+
+/** "Plan my trip" requests from your public profile, newest first. */
+function TripRequests({ userId }: { userId: string }) {
+  const theme = useTheme();
+  const [list, setList] = useState<PlannerInquiry[] | null>(null);
+  const [fresh, setFresh] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    void loadInquiries(userId).then((l) => {
+      if (!live) return;
+      setList(l);
+      const unseen = l.filter((q) => !q.seen).map((q) => q.id);
+      setFresh(unseen);
+      void markInquiriesSeen(unseen);
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+  return (
+    <Card>
+      <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+        Trip requests{list?.length ? ` (${list.length})` : ''}
+      </ThemedText>
+      {!list?.length ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          When someone taps &quot;Plan my trip&quot; on your profile, their request shows up here. Reply to them by email.
+        </ThemedText>
+      ) : (
+        list.map((q) => (
+          <View key={q.id} style={[styles.request, { borderColor: theme.backgroundSelected }]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two }}>
+              <ThemedText type="smallBold" style={{ flexShrink: 1 }}>
+                {q.name}
+                {q.destination ? ` · ${q.destination}` : ''}
+              </ThemedText>
+              {fresh.includes(q.id) ? (
+                <View style={[styles.newPill, { backgroundColor: AccentTint }]}>
+                  <ThemedText type="small" style={{ color: '#0B5D52', fontWeight: '700', fontSize: 11 }}>
+                    New
+                  </ThemedText>
+                </View>
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                  {formatDay(q.createdAt.slice(0, 10))}
+                </ThemedText>
+              )}
+            </View>
+            <ThemedText type="small" themeColor="textSecondary">
+              {[q.dates, q.travellers, q.budget].filter(Boolean).join(' · ')}
+            </ThemedText>
+            {q.message ? <ThemedText type="small">{q.message}</ThemedText> : null}
+            <Pressable
+              onPress={() => Linking.openURL(`mailto:${q.email}?subject=${encodeURIComponent(`Your trip${q.destination ? ` to ${q.destination}` : ''}`)}`)}
+              hitSlop={6}
+              style={{ alignSelf: 'flex-start' }}>
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+                Reply to {q.email}
+              </ThemedText>
+            </Pressable>
+          </View>
+        ))
+      )}
+    </Card>
   );
 }
 
@@ -253,10 +468,18 @@ const styles = StyleSheet.create({
   perks: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   perk: { flexGrow: 1, flexBasis: 220, borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.one },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four, alignItems: 'flex-start' },
-  main: { flexGrow: 3, flexBasis: 420, gap: Spacing.four },
-  side: { flexGrow: 2, flexBasis: 300, gap: Spacing.four },
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  logoBox: { width: 88, height: 88, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', padding: 6 },
+  main: { flexGrow: 3, flexShrink: 1, flexBasis: 420, gap: Spacing.four, minWidth: 0 },
+  side: { flexGrow: 2, flexShrink: 1, flexBasis: 300, gap: Spacing.four, minWidth: 0 },
+  coverButtons: { position: 'absolute', right: Spacing.two, bottom: Spacing.two, flexDirection: 'row', gap: Spacing.two },
+  idea: { width: 120, height: 72, borderRadius: 10, borderWidth: 3 },
+  slots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four },
+  slot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexGrow: 1, flexBasis: 220 },
+  slotBox: { width: 88, height: 88, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', padding: 0 },
+  half: { flexGrow: 1, flexBasis: 200 },
+  third: { flexGrow: 1, flexBasis: 160 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  previewCard: { borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
+  request: { borderTopWidth: 1, paddingTop: Spacing.two, gap: 2 },
+  newPill: { borderRadius: 999, paddingHorizontal: Spacing.two, paddingVertical: 2 },
   tip: { borderRadius: 16, padding: Spacing.three, gap: Spacing.one },
 });
