@@ -340,7 +340,7 @@ export type PlanVotes = { up: User[]; down: User[]; mine: 1 | -1 | 0 };
 const voteSummary = (v: PlanVotes) => [v.up.length ? `👍 ${v.up.length}` : '', v.down.length ? `👎 ${v.down.length}` : ''].filter(Boolean).join(' · ');
 
 /** 👍 n and 👎 n. Tapping one votes; tapping your own again takes it back. Read-only without onVote. */
-function VoteButtons({ votes, onVote, title }: { votes: PlanVotes; onVote?: (vote: 1 | -1 | null) => void; title: string }) {
+export function VoteButtons({ votes, onVote, title, label }: { votes: PlanVotes; onVote?: (vote: 1 | -1 | null) => void; title: string; label?: string | null }) {
   const theme = useTheme();
   const button = (v: 1 | -1) => {
     const on = votes.mine === v;
@@ -375,9 +375,11 @@ function VoteButtons({ votes, onVote, title }: { votes: PlanVotes; onVote?: (vot
   };
   return (
     <View style={styles.votes}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {onVote ? 'Vote on this plan' : 'Votes'}
-      </ThemedText>
+      {label === null ? null : (
+        <ThemedText type="small" themeColor="textSecondary">
+          {label ?? (onVote ? 'Vote on this plan' : 'Votes')}
+        </ThemedText>
+      )}
       {[button(1), button(-1)]}
     </View>
   );

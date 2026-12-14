@@ -89,3 +89,34 @@ export function pickChanges(item: ItineraryItem, set: ItineraryItem[], pick: boo
     .map((i) => ({ item: i, picked: pick && i.id === item.id }))
     .filter(({ item: i, picked }) => !!i.details.picked !== picked);
 }
+
+/** Sets nobody has picked from yet: the trip's open polls. */
+export const openSets = (items: ItineraryItem[]) => [...optionSets(items).values()].filter((s) => !s.some((i) => i.details.picked));
+
+/** Options that lost: every plan in a decided set except the pick. They fold away (the pick shows instead). */
+export function foldedIds(items: ItineraryItem[]): Set<string> {
+  const out = new Set<string>();
+  for (const set of optionSets(items).values()) {
+    if (set.some((i) => i.details.picked)) for (const i of set) if (!i.details.picked) out.add(i.id);
+  }
+  return out;
+}
+
+/** The option the group likes best (most 👍 minus 👎), or null when nobody's ahead. */
+export function leaderOf(set: ItineraryItem[], scoreOf: (item: ItineraryItem) => number): string | null {
+  const scored = set.map((i) => ({ id: i.id, s: scoreOf(i) })).sort((a, b) => b.s - a.s);
+  return scored[0] && scored[0].s > 0 && (!scored[1] || scored[1].s < scored[0].s) ? scored[0].id : null;
+}
+
+/**
+ * For views with one spot per plan (calendar, map): an undecided set's stand-in says it's still a choice,
+ * "Cervejaria Ramiro · or 2 others", so it isn't mistaken for the plan.
+ */
+export function markUndecided(list: ItineraryItem[], all: ItineraryItem[]): ItineraryItem[] {
+  const open = new Map(openSets(all).map((s) => [s[0].id, s.length]));
+  if (!open.size) return list;
+  return list.map((i) => {
+    const n = open.get(i.id);
+    return n ? { ...i, title: `${i.title} · or ${n - 1 === 1 ? '1 other' : `${n - 1} others`}` } : i;
+  });
+}

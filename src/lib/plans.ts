@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 50,
     audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends to trips', 'Split costs and settle up', 'Travel documents and member numbers', '250 MB of files per trip'],
+    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends to trips', 'Group polls: vote on options', 'Split costs and settle up', 'Travel documents and member numbers', '250 MB of files per trip'],
   },
   {
     id: 'explorer',
@@ -111,6 +111,7 @@ export const COMPARE: CompareSection[] = [
       { label: "Join trips you're invited to", values: all() },
       { label: 'Invite people to your trips', hint: 'One paid planner is enough for the whole group.', values: paid() },
       { label: 'Group budget: each person’s share, who paid and settle up', hint: 'Guests not on Getmethere, covered by their person. One paid planner unlocks it for the whole group.', values: paid() },
+      { label: 'Group polls: put options side by side, everyone votes, a planner picks', hint: 'Anyone on the trip can vote. One paid planner unlocks polls for the whole group.', values: paid() },
       { label: 'Roles: Viewer, Contributor or Planner', values: all() },
       { label: '👍 / 👎 votes and comments on plans', values: all() },
       { label: 'Share a trip publicly, or copy one', values: all() },

@@ -58,6 +58,9 @@ export function TripTools({
   onDuplicate,
   onCheck,
   checkCount,
+  onPolls,
+  pollCount,
+  voteCount,
 }: {
   trip: Trip;
   items: ItineraryItem[];
@@ -75,6 +78,11 @@ export function TripTools({
   onCheck?: () => void;
   /** Trip check issues still open, shown as a small amber count beside Check my trip. */
   checkCount?: number;
+  /** Open polls (options nobody has picked from yet): opens them all in one sheet. */
+  onPolls?: () => void;
+  pollCount?: number;
+  /** Polls you haven't voted on: the badge beside "Needs your vote". */
+  voteCount?: number;
 }) {
   const [sharing, setSharing] = useState(false);
   const dated = items.some((i) => i.day);
@@ -97,6 +105,15 @@ export function TripTools({
   const tools = (
     <>
       {onCheck ? <ToolLink icon="clipboardCheck" label="Check my trip" hint="Looks for missing nights, gaps and clashes" onPress={onCheck} badge={checkCount} /> : null}
+      {onPolls ? (
+        <ToolLink
+          icon="sliders"
+          label={voteCount ? 'Needs your vote' : `Open polls (${pollCount ?? 0})`}
+          hint="Every choice the group hasn't made yet"
+          onPress={onPolls}
+          badge={voteCount || undefined}
+        />
+      ) : null}
       {print}
       <ToolLink icon="share" label="Share trip" onPress={() => setSharing(true)} />
       {dated && Platform.OS === 'web' ? <ToolLink icon="calendarPlus" label="Add to calendar" hint="Downloads a calendar file with every plan" onPress={addToCalendar} /> : null}
