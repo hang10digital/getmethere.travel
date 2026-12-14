@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { Link, router } from 'expo-router';
-import { createElement, type MouseEvent, type PointerEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { createElement, type KeyboardEvent as KeyEvent, type MouseEvent, type PointerEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -152,7 +152,32 @@ function loadDetail() {
   return detailCache;
 }
 
-type Hint = { x: number; y: number; kind: 'country' | 'city'; id: string; tap?: boolean };
+/** Countries whose states or provinces are drawn once zoomed in (see scripts/build-map-regions.mjs). */
+const REGION_NOUN: Record<string, [string, string]> = {
+  US: ['state', 'states'],
+  CA: ['province or territory', 'provinces and territories'],
+  AU: ['state or territory', 'states and territories'],
+  MX: ['state', 'states'],
+  BR: ['state', 'states'],
+  IN: ['state or territory', 'states and territories'],
+  DE: ['state', 'states'],
+};
+type Regions = Record<string, Record<string, { name: string; d: string }>>;
+/** Regions that count towards "3 of 50 states": not DC, not the bits Natural Earth has no code for. */
+const counts = (code: string) => !code.includes('~') && code !== 'US-DC';
+
+let regionsCache: Promise<Regions | null> | null = null;
+function loadRegions() {
+  regionsCache ??= fetch('/assets/world-map-regions.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => {
+      regionsCache = null;
+      return null;
+    });
+  return regionsCache;
+}
+
+type Hint = { x: number; y: number; kind: 'country' | 'city' | 'region'; id: string; tap?: boolean };
 const WORLD: Box = { x: WORLD_X, y: 0, w: WORLD_WIDTH, h: WORLD_HEIGHT };
 
 function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pins: CityPin[]; countryTrips: Trips }) {
@@ -162,6 +187,7 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
   const [hover, setHover] = useState<string | null>(null);
   const [hint, setHint] = useState<Hint | null>(null);
   const [detail, setDetail] = useState<Record<string, string> | null>(null);
+  const [regions, setRegions] = useState<Regions | null>(null);
   const been = useMemo(() => new Set(visited.map((c) => c.toUpperCase())), [visited]);
   const known = useKnownCities(pins.map((p) => p.name.toLowerCase()));
 
@@ -219,6 +245,15 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
       live = false;
     };
   }, [zoom, detail]);
+  // Zoomed in to the US (or Canada, Australia...), the states come in too, the visited ones filled.
+  useEffect(() => {
+    if (!zoom || !REGION_NOUN[zoom] || regions) return;
+    let live = true;
+    loadRegions().then((r) => live && r && setRegions(r));
+    return () => {
+      live = false;
+    };
+  }, [zoom, regions]);
   useEffect(() => {
     if (!zoom) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setZoom(null);
@@ -240,15 +275,18 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
   }, [hint]);
 
   const target = (e: { target: unknown }) => {
-    const el = (e.target as Element | null)?.closest?.('[data-city],[data-code]');
+    const el = (e.target as Element | null)?.closest?.('[data-city],[data-region],[data-code]');
     if (!el) return null;
     const city = el.getAttribute('data-city');
-    return city ? { kind: 'city' as const, id: city } : { kind: 'country' as const, id: el.getAttribute('data-code')! };
+    const region = el.getAttribute('data-region');
+    if (city) return { kind: 'city' as const, id: city };
+    if (region) return { kind: 'region' as const, id: region };
+    return { kind: 'country' as const, id: el.getAttribute('data-code')! };
   };
   const onMove = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
     const t = target(e);
-    setHover(t?.kind === 'country' ? t.id : null);
+    setHover(t && t.kind !== 'city' ? t.id : null);
     setHint(t ? { ...t, x: e.clientX, y: e.clientY } : null);
   };
   const onLeave = () => {
@@ -266,7 +304,9 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
       if (zoom !== pin.country) {
         e.preventDefault();
         setZoom(pin.country);
-      } else if (known.has(pin.name.toLowerCase())) {
+      } else if (known.has(pin.name.toLowerCase()) && (!touch || (hint?.kind === 'city' && hint.id === pin.key))) {
+        // On a phone the first tap names the pin (a tap meant for the state beside it can land on it);
+        // a second tap opens the city.
         e.preventDefault();
         router.push(`/places/${citySlug(pin.name.toLowerCase())}`);
         return;
@@ -279,11 +319,16 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
   };
 
   const fine = !!zoom && !!detail;
+  const states = zoom && regions?.[zoom] ? Object.entries(regions[zoom]) : null;
+  const statesBeen = useMemo(() => new Set(placed.map((p) => p.region).filter((r): r is string => !!r)), [placed]);
   const shapes = useMemo(() => Object.entries(fine && detail ? detail : WORLD_SHAPES), [fine, detail]);
   const ease = 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)';
   const land = theme.backgroundSelected;
   const zoomed = zoom ? countryByCode(zoom) : null;
   const zoomTrips = zoom ? tripsIn(zoom) : [];
+  const noun = zoom ? REGION_NOUN[zoom] : undefined;
+  const stateTotal = states ? states.filter(([code]) => counts(code)).length : 0;
+  const stateCount = states ? states.filter(([code]) => counts(code) && statesBeen.has(code)).length : 0;
   const zoomCities = zoom ? placed.filter((p) => p.country === zoom).sort((a, b) => a.name.localeCompare(b.name)) : [];
 
   const svg = createElement(
@@ -297,6 +342,11 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
       onPointerMove: onMove,
       onPointerLeave: onLeave,
       onClick,
+      onKeyDown: (e: KeyEvent) => {
+        const city = (e.target as Element).getAttribute?.('data-city');
+        const pin = city ? placed.find((p) => p.key === city) : undefined;
+        if (e.key === 'Enter' && pin) router.push(`/places/${citySlug(pin.name.toLowerCase())}`);
+      },
     },
     createElement(
       'g',
@@ -305,6 +355,8 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
         'g',
         { stroke: theme.background, strokeWidth: 0.6, transform: fine ? 'scale(0.1)' : undefined },
         shapes.map(([code, d]) => {
+          // Its states are drawn instead.
+          if (states && code === zoom) return null;
           const on = been.has(code);
           return createElement('path', {
             key: code,
@@ -320,6 +372,24 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
           });
         }),
       ),
+      states
+        ? createElement(
+            'g',
+            { stroke: theme.background, strokeWidth: 0.6, transform: 'scale(0.1)' },
+            states.map(([code, r]) => {
+              const on = statesBeen.has(code);
+              return createElement('path', {
+                key: code,
+                d: r.d,
+                'data-region': code,
+                fill: Accent,
+                fillOpacity: on ? (hover === code ? 0.8 : 1) : hover === code ? 0.32 : 0.2,
+                vectorEffect: 'non-scaling-stroke',
+                style: { transition: 'fill-opacity 150ms' },
+              });
+            }),
+          )
+        : null,
       Object.entries(WORLD_DOTS)
         .filter(([code]) => been.has(code) && !(fine && detail?.[code]))
         .map(([code, [x, y]]) =>
@@ -331,14 +401,17 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
         ),
       placed.map((p) => {
         const link = known.has(p.name.toLowerCase());
+        // A plain group, not a link: phones snap a nearby tap onto links, which would steal taps meant
+        // for the state next to a pin. Clicks (and Enter) go through onClick / onKeyDown instead.
         return createElement(
-          'a',
+          'g',
           {
             key: p.key,
             'data-city': p.key,
-            href: link ? `/places/${citySlug(p.name.toLowerCase())}` : undefined,
+            role: link ? 'link' : undefined,
+            tabIndex: link ? 0 : undefined,
             'aria-label': p.name,
-            style: { transform: `translate(${p.at[0]}px,${p.at[1]}px) scale(${unit})`, transition: ease, cursor: 'pointer' },
+            style: { transform: `translate(${p.at[0]}px,${p.at[1]}px) scale(${unit})`, transition: ease, cursor: 'pointer', outline: 'none' },
           },
           createElement('circle', { r: 10, fill: 'transparent' }),
           createElement('circle', { r: zoom ? 4.5 : 3, fill: theme.text, stroke: theme.background, strokeWidth: 1.5 }),
@@ -387,6 +460,9 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
           <ThemedText type="smallBold">
             {flag(zoomed.code)} {zoomed.name}
             {zoomTrips.length ? <ThemedText type="small" themeColor="textSecondary">{`  ·  ${plural(zoomTrips.length, 'trip')}`}</ThemedText> : null}
+            {noun && stateCount ? (
+              <ThemedText type="small" themeColor="textSecondary">{`  ·  ${stateCount} of ${stateTotal} ${noun[1]}`}</ThemedText>
+            ) : null}
           </ThemedText>
           {zoomTrips.length ? (
             <View style={styles.links}>
@@ -410,30 +486,47 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
           ) : null}
         </View>
       ) : null}
-      {hint && typeof document !== 'undefined' ? createPortal(<HintBubble hint={hint} placed={placed} been={been} tripsIn={tripsIn} />, document.body) : null}
+      {hint && typeof document !== 'undefined' ? createPortal(<HintBubble hint={hint} placed={placed} been={been} tripsIn={tripsIn} regions={regions} openable={hint.kind === 'city' && known.has(placed.find((p) => p.key === hint.id)?.name.toLowerCase() ?? '')} />, document.body) : null}
     </View>
   );
 }
 
-/** The small dark label by the pointer: a country with its flag, trips and cities, or a city and its trips. */
+/**
+ * The small dark label by the pointer: a country with its flag, trips and cities; a state with its trips
+ * and cities; or a city and its trips.
+ */
 function HintBubble({
   hint,
   placed,
   been,
   tripsIn,
+  regions,
+  openable,
 }: {
   hint: Hint;
+  regions: Regions | null;
+  /** The pin's city has a page. */
+  openable: boolean;
   placed: (CityPin & { at: [number, number] })[];
   been: Set<string>;
   tripsIn: (code: string) => { id: string; title: string }[];
 }) {
   let title: string;
   let sub: string | null = null;
-  if (hint.kind === 'city') {
+  if (hint.kind === 'region') {
+    const region = regions?.[hint.id.split('-')[0]]?.[hint.id];
+    if (!region) return null;
+    title = region.name;
+    const here = placed.filter((p) => p.region === hint.id);
+    const trips = new Set(here.flatMap((p) => p.trips.map((t) => t.id))).size;
+    const shown = here.map((p) => p.name).slice(0, 3).join(', ') + (here.length > 3 ? ` +${here.length - 3}` : '');
+    if (here.length) sub = `${plural(trips, 'trip')} · ${shown}`;
+  } else if (hint.kind === 'city') {
     const p = placed.find((x) => x.key === hint.id);
     if (!p) return null;
     title = `${flag(p.country)} ${p.name}`;
     sub = p.trips.map((t) => t.title).slice(0, 2).join(' · ') + (p.trips.length > 2 ? ` +${p.trips.length - 2}` : '');
+    if (hint.tap && openable) sub += ' · tap again to open';
   } else {
     const c = countryByCode(hint.id);
     if (!c) return null;
