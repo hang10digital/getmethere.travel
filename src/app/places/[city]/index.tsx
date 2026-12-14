@@ -28,15 +28,13 @@ import { citySlug, nightsRange, placeKeyOf, topMonths, type City, type Place } f
 import { MONTH_ORDER } from '@/lib/explore';
 import { cityStays } from '@/lib/stays';
 import { useCityAreas } from '@/lib/areas';
-import { cityKeyOf } from '@/lib/discover';
 import { costLabel, costOf } from '@/lib/thing-filters';
 import { experienceGroups } from '@/lib/experience-types';
 import { moreTickets } from '@/lib/ticket-catalog';
 import { CUISINES, cuisinesOf, GROUPS, isEating, kindLine, KINDS, kindOf, type KindGroup } from '@/lib/thing-kinds';
-import { selectUser, useStore } from '@/lib/store';
-import { PersonRow } from '@/components/person-row';
+import { PeopleGrid, peopleHref, useCityPeople } from '@/components/city-people';
 import { ThingCard } from '@/components/city-ui';
-import { useFeatured, withFeatured } from '@/components/featured';
+import { featuredAsPlace, featuredSlots, useFeatured, withFeatured } from '@/components/featured';
 import type { Href } from 'expo-router';
 import { useCityCover } from '@/lib/city-photos';
 import { Comments, VoteArrows } from '@/components/reviews';
@@ -302,8 +300,6 @@ const styles = StyleSheet.create({
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
   chips: { flexDirection: 'row', flexWrap: 'nowrap', gap: Spacing.two },
-  people: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.five },
-  person: { flexGrow: 1, flexBasis: 300 },
   event: { flex: 1, borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
   eventHead: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
   eventIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
@@ -318,6 +314,9 @@ const ticketsOfPlace = (p: Place) => placeTickets({ placeKey: placeKeyOf(p.title
  */
 function ExperiencesSection({ city }: { city: City }) {
   const groups = useMemo(() => experienceGroups(city.experiences, moreTickets(city.key), city.key), [city]);
+  // A featured slot for one business that runs experiences (a cruise line, a surf school), not a kind of
+  // experience with several operators to compare. Random among paying businesses, like every featured spot.
+  const featuredExp = useFeatured(city.key, 'experience');
   if (!groups.length) return null;
   return (
     <CitySection
@@ -325,9 +324,13 @@ function ExperiencesSection({ city }: { city: City }) {
       note="Tours, cruises and lessons you book with someone who runs them. Ones you can book tickets for first, then the ones travellers did most."
       more={{ href: experiencesHref(city), label: groups.length > PREVIEW ? `View all ${groups.length}` : 'More detail' }}>
       <Grid minWidth={260} max={3} rowGap={Spacing.four}>
-        {groups.slice(0, PREVIEW).map((g) => (
-          <ExperienceTile key={g.key} group={g} city={city} />
-        ))}
+        {featuredSlots(groups.slice(0, PREVIEW), featuredExp, true).map((s) =>
+          s.featured ? (
+            <PlaceCard key={`featured:${s.featured.key}`} place={featuredAsPlace(s.featured, city.places)} featured />
+          ) : (
+            <ExperienceTile key={s.item.key} group={s.item} city={city} />
+          ),
+        )}
       </Grid>
       <Pressable onPress={() => openPartner(audioToursUrl(city.name), 'city')} accessibilityRole="link" style={{ alignSelf: 'flex-start' }}>
         <ThemedText type="small" themeColor="textSecondary">
@@ -439,50 +442,16 @@ function EatSection({ city }: { city: City }) {
   );
 }
 
-/**
- * Travellers with public trips here (trip owners only: people added to someone's trip didn't choose to
- * be shown). Locals and visitors mixed, most trips first. Follow them to see where they go next.
- */
+/** A few of the travellers with public trips here; "See who's visited" opens all of them. */
 function PeopleSection({ city }: { city: City }) {
-  const byOwner = new Map<string, { trips: number; last?: string }>();
-  for (const t of city.trips) {
-    const o = byOwner.get(t.ownerId) ?? { trips: 0 };
-    o.trips++;
-    if (t.startDate && (!o.last || t.startDate > o.last)) o.last = t.startDate;
-    byOwner.set(t.ownerId, o);
-  }
-  const ids = [...byOwner.keys()];
-  const users = useStore((s) => ids.map((id) => selectUser(id)(s)).filter((u): u is NonNullable<typeof u> => !!u), ids.join('|'));
-  if (users.length < 2) return null;
-  const local = (homeCity?: string) => !!homeCity && cityKeyOf(homeCity) === city.key;
-  // Whoever went most first; then a mix of locals and visitors, so it isn't all one or the other.
-  const ranked = [...users].sort((a, b) => byOwner.get(b.id)!.trips - byOwner.get(a.id)!.trips);
-  const locals = ranked.filter((u) => local(u.homeCity));
-  const visitors = ranked.filter((u) => !local(u.homeCity));
-  const people: typeof users = [];
-  while (locals.length || visitors.length) {
-    const next = visitors.length && (!locals.length || people.length % 2 === 1) ? visitors.shift()! : locals.shift()!;
-    people.push(next);
-  }
-  const note = (u: (typeof users)[number]) => {
-    const o = byOwner.get(u.id)!;
-    const when = o.last ? new Date(`${o.last}T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : undefined;
-    return [local(u.homeCity) ? `Lives in ${city.name}` : u.homeCity ? `From ${u.homeCity}` : undefined, o.trips > 1 ? `${o.trips} trips here` : when ? `Went ${when}` : undefined]
-      .filter(Boolean)
-      .join(' · ');
-  };
+  const { people, note } = useCityPeople(city);
+  if (people.length < 2) return null;
   return (
     <CitySection
       title={`People who've been to ${city.name}`}
       note="Travellers who shared their trips here. Follow them to see where they go next."
-      more={people.length > PEOPLE ? { href: tripsHref(city), label: `See all ${city.trips.length} trips` } : undefined}>
-      <View style={styles.people}>
-        {people.slice(0, PEOPLE).map((u) => (
-          <View key={u.id} style={styles.person}>
-            <PersonRow person={u} note={note(u)} />
-          </View>
-        ))}
-      </View>
+      more={people.length > PEOPLE ? { href: peopleHref(city), label: "See who's visited" } : undefined}>
+      <PeopleGrid people={people.slice(0, PEOPLE)} note={note} />
       {people.length > PEOPLE ? (
         <ThemedText type="small" themeColor="textSecondary">
           And {people.length - PEOPLE} more {people.length - PEOPLE === 1 ? 'traveller' : 'travellers'}.

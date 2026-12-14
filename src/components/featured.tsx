@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Spacing } from '@/constants/theme';
 import { featuredPlaces, logPlaceEvent, type FeaturedPlace } from '@/lib/business';
 import type { Place } from '@/lib/discover';
+import { operatorOf } from '@/lib/plan-kind';
 import { isListedPlace } from '@/lib/travel-place';
 
 import { HoverHint } from './hover-hint';
@@ -34,8 +35,19 @@ const shuffle = <T,>(a: T[]) => {
 /** Logos of featured businesses seen this visit, by place key, for the badge. */
 const logos = new Map<string, string>();
 
+/**
+ * Where a featured business shows. The database files activities under 'do'; ones that are a single business
+ * running an experience (a cruise line, a surf school, a tour company) are featured under Experiences
+ * instead, never in See & do (which leaves operators out), the same rule as plan-kind.ts operatorOf.
+ */
+export type FeaturedSection = FeaturedPlace['section'] | 'experience';
+export const isOperatorBusiness = (f: Pick<FeaturedPlace, 'name' | 'subtype' | 'section'>) =>
+  f.section === 'do' && (f.subtype === 'tour' || !!operatorOf(f.name));
+const inSection = (f: FeaturedPlace, section: FeaturedSection) =>
+  section === 'experience' ? isOperatorBusiness(f) : f.section === section && !(section === 'do' && isOperatorBusiness(f));
+
 /** The paying businesses for one city section, shuffled once per visit (empty until any exist). */
-export function useFeatured(city: string | undefined, section: FeaturedPlace['section']): FeaturedPlace[] {
+export function useFeatured(city: string | undefined, section: FeaturedSection): FeaturedPlace[] {
   const [state, setState] = useState<{ key: string; list: FeaturedPlace[] } | null>(null);
   const key = `${city}|${section}`;
   useEffect(() => {
@@ -43,7 +55,7 @@ export function useFeatured(city: string | undefined, section: FeaturedPlace['se
     let live = true;
     void featuredPlaces(city).then((all) => {
       for (const f of all) if (f.logo_url) logos.set(f.key, f.logo_url);
-      if (live) setState({ key, list: shuffle(all.filter((f) => f.section === section && isListedPlace(f.key, f.name))) });
+      if (live) setState({ key, list: shuffle(all.filter((f) => inSection(f, section) && isListedPlace(f.key, f.name))) });
     });
     return () => {
       live = false;
@@ -93,6 +105,30 @@ export function withFeatured<P extends Place>(
   return out;
 }
 
+/**
+ * Featured slots in a list of anything (Experiences cards): the same positions as withFeatured (3rd, then
+ * every 9th), each filled with a paying business's own card. `keepLength`: a preview row keeps its size.
+ */
+export function featuredSlots<T>(list: T[], featured: FeaturedPlace[], keepLength = false): ({ item: T; featured?: undefined } | { featured: FeaturedPlace; item?: undefined })[] {
+  const out: ({ item: T; featured?: undefined } | { featured: FeaturedPlace; item?: undefined })[] = [];
+  let r = 0;
+  let k = 0;
+  const slot = (i: number) => i >= FEATURED_FIRST && (i - FEATURED_FIRST) % FEATURED_EVERY === 0;
+  const total = keepLength ? list.length : list.length + featured.length;
+  if (list.length < FEATURED_FIRST) return list.map((item) => ({ item }));
+  while (out.length < total && (r < list.length || k < featured.length)) {
+    if (k < featured.length && slot(out.length)) out.push({ featured: featured[k++] });
+    else if (r < list.length) out.push({ item: list[r++] });
+    else break;
+  }
+  return out;
+}
+
+/** A featured business as a place card: its own card when travellers have been, else one made from its listing. */
+export function featuredAsPlace<P extends Place>(f: FeaturedPlace, all: P[] = []): P {
+  return all.find((p) => `${p.cityKey}/${p.key}` === f.key) ?? (toPlace(f) as P);
+}
+
 /** A card for a paying business that no traveller's public trip includes yet. */
 function toPlace(f: FeaturedPlace): Place {
   const i = f.key.indexOf('/');
@@ -126,6 +162,7 @@ export function FeaturedBadge({ placeKey }: { placeKey?: string }) {
     <View style={[styles.at, { flexDirection: 'row', alignItems: 'center', gap: 6 }]} pointerEvents="box-none">
       <HoverHint label={FEATURED_HINT} below>
         <View style={styles.badge} accessibilityLabel={FEATURED_HINT}>
+          <ThemedText style={styles.star}>★</ThemedText>
           <ThemedText style={styles.text}>FEATURED</ThemedText>
         </View>
       </HoverHint>
@@ -140,7 +177,20 @@ export function FeaturedBadge({ placeKey }: { placeKey?: string }) {
 
 const styles = StyleSheet.create({
   at: { position: 'absolute', top: Spacing.two, left: Spacing.two, zIndex: 2 },
-  badge: { backgroundColor: 'rgba(17,24,39,0.82)', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
+  // A touch more presence than a photo credit (Mark, 2026-12-14): darker, a hairline edge, a soft shadow and a gold star.
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(17,24,39,0.9)',
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.35)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
+  },
+  star: { color: '#FBBF24', fontSize: 11, lineHeight: 14, fontWeight: '700' },
   logo: { width: 26, height: 26, borderRadius: 6, overflow: 'hidden', backgroundColor: '#ffffff' },
-  text: { color: '#ffffff', fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8 },
+  text: { color: '#ffffff', fontSize: 10.5, lineHeight: 14, fontWeight: '800', letterSpacing: 0.9 },
 });

@@ -156,7 +156,10 @@ export function AddToTripButton({
   items: given,
   newTripTitle,
   tip,
+  label = 'Add to trip',
 }: {
+  /** Hover label and screen reader name. */
+  label?: string;
   thing?: TripSaveable;
   place?: Saveable;
   places?: Saveable[];
@@ -179,11 +182,11 @@ export function AddToTripButton({
     });
   };
   return (
-    <HoverHint label="Add to trip" below align="right" style={styles.corner}>
+    <HoverHint label={label} below align="right" style={styles.corner}>
       <Pressable
         onPress={open}
         accessibilityRole="button"
-        accessibilityLabel="Add to trip"
+        accessibilityLabel={label}
         hitSlop={10}
         style={({ pressed }) => [styles.plus, { opacity: pressed ? 0.7 : 1 }]}>
         <LineIcon name="plus" color="#1F2937" size={16} />

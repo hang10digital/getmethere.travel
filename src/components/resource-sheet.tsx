@@ -12,12 +12,11 @@ import { formatDay } from '@/lib/dates';
 import { useGuide } from '@/lib/guides';
 import { cityKeyFromParam, type Place } from '@/lib/discover';
 import { dayStop } from '@/lib/day-stops';
-import { heartHref, type HeartKind } from '@/lib/hearts';
 import { subtypeOf } from '@/lib/item-types';
 import { loadList, type ListItem } from '@/lib/lists';
 import { formatTime } from '@/lib/prefs';
-import { selectItems, useStore, type NewItem } from '@/lib/store';
-import { RESOURCE_LABEL, sampleDaySource, type TripResource } from '@/lib/trip-resources';
+import { selectItems, selectTrip, selectUser, useStore, type NewItem } from '@/lib/store';
+import { RESOURCE_LABEL, resourceHref, sampleDaySource, type TripResource } from '@/lib/trip-resources';
 import type { ItineraryItem } from '@/lib/types';
 
 import { StopThumb } from './city-ui';
@@ -220,6 +219,7 @@ export function ResourceSheet({
         {r.kind === 'area' ? <AreaEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'city' ? <CityEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'guide' ? <GuideEntries resource={r} render={renderEntries} /> : null}
+        {r.kind === 'trip' ? <TripEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'day' ? <DayEntries resource={r} render={renderEntries} editable={editable} onAddWholeDay={onAddWholeDay} /> : null}
 
         {error ? (
@@ -228,7 +228,7 @@ export function ResourceSheet({
           </ThemedText>
         ) : null}
 
-        <Link href={heartHref({ kind: r.kind as HeartKind, key: r.key }) as Href} asChild>
+        <Link href={resourceHref(r) as Href} asChild>
           <Pressable hitSlop={8} accessibilityRole="link" style={{ alignSelf: 'flex-start' }}>
             <ThemedText type="small" themeColor="textSecondary">
               Open full page ↗
@@ -365,6 +365,55 @@ function GuideEntries({ resource: r, render }: { resource: TripResource; render:
         </ThemedText>
       ) : null}
       {render(loading && !entries.length ? null : entries, 'This guide names no places we have pages for yet.')}
+    </>
+  );
+}
+
+/** The plans copied from an item: the plan itself, at its time, not the other traveller's notes, bookings or group. */
+const planOf = (i: ItineraryItem): Entry['plan'] => {
+  const d = i.details;
+  return {
+    category: i.category,
+    subtype: i.subtype,
+    title: i.title,
+    time: i.time,
+    details: { location: d.location, photoUrl: d.photoUrl, googlePlaceId: d.googlePlaceId, everyday: d.everyday, endTime: d.endTime, placeName: d.placeName, idea: d.idea },
+  };
+};
+
+/**
+ * Someone else's public trip kept with yours: its plans day by day (then its loose ideas), each ready to
+ * go onto your itinerary. Flights, transport and stays are theirs to book, so only things to do are listed.
+ */
+function TripEntries({ resource: r, render }: { resource: TripResource; render: Render }) {
+  const { loading } = useLoad(() => loadTrip(r.key), r.key);
+  const trip = useStore(selectTrip(r.key), r.key);
+  const owner = useStore(selectUser(trip?.ownerId ?? ''), trip?.ownerId ?? '');
+  const all = useStore(selectItems(r.key), r.key);
+  const days = [...new Set(all.map((i) => i.day).filter((d): d is string => !!d))].sort();
+  const plans = all
+    .filter((i) => i.category === 'activity' || i.category === 'other')
+    .sort((a, b) => (a.day ?? '9999').localeCompare(b.day ?? '9999') || (a.time ?? '99').localeCompare(b.time ?? '99'));
+  const entries = plans.map((i): Entry => {
+    const stop = dayStop(i, i.details.location ?? r.location ?? '');
+    return {
+      id: i.id,
+      name: stop.idea ? i.title : stop.name,
+      line: [i.day ? `Day ${days.indexOf(i.day) + 1}` : 'Idea', i.time ? formatTime(i.time) : null, stop.doing ?? (stop.idea ? 'Loose plan' : stop.label)]
+        .filter(Boolean)
+        .join(' · '),
+      thumb: <StopThumb stop={stop} width={THUMB} height={THUMB} radius={0} />,
+      plan: planOf(i),
+    };
+  });
+  return (
+    <>
+      {owner ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {`${owner.name}'s trip`}{days.length ? `, ${days.length} ${days.length === 1 ? 'day' : 'days'}` : ''}. Add any of their plans to your days.
+        </ThemedText>
+      ) : null}
+      {render(loading && !all.length ? null : entries, "This trip isn't public any more, or has nothing to do in it yet.")}
     </>
   );
 }

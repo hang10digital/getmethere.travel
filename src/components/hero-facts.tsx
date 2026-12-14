@@ -22,7 +22,7 @@ export function HeroFacts({
   aside,
   children,
 }: {
-  /** Sits on its own line under the facts row (a city's airports). */
+  /** Sits at the right end of the facts row (a city's airports): kept to one line, never wraps. */
   aside?: React.ReactNode;
   kicker?: React.ReactNode;
   /** The page's VoteArrows (off-photo look). */
@@ -45,14 +45,15 @@ export function HeroFacts({
         {votes}
         <CardStats stats={{ trips }} things={things} time={time} save={save} votable={false} />
         {children}
+        {/* Pinned right (margin auto), so votes changing the row's width never push it around. */}
+        {aside ? <View style={styles.aside}>{aside}</View> : null}
       </View>
-      {/* Own line, so votes changing the facts row's width can never push it around. */}
-      {aside ? <View>{aside}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: 6, marginTop: -Spacing.two },
+  aside: { marginLeft: 'auto', flexShrink: 1, minWidth: 0, maxWidth: '100%' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two },
 });

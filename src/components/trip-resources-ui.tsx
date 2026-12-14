@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { heartHref, type HeartKind } from '@/lib/hearts';
 import { loadTrip } from '@/lib/api';
 import type { CityArea } from '@/lib/areas';
 import { AREA_SEEDS } from '@/lib/areas-data';
@@ -14,8 +13,8 @@ import { contentEdits, useContentVersion } from '@/lib/site-content';
 import { useCityCover } from '@/lib/city-photos';
 import { dayStop } from '@/lib/day-stops';
 import { loadList, type ListItem } from '@/lib/lists';
-import { selectItems, useStore } from '@/lib/store';
-import { RESOURCE_KINDS, RESOURCE_LABEL, sampleDaySource, type SavedFare, type TripResource } from '@/lib/trip-resources';
+import { selectItems, selectTrip, useStore } from '@/lib/store';
+import { RESOURCE_KINDS, RESOURCE_LABEL, resourceHref, sampleDaySource, type SavedFare, type TripResource } from '@/lib/trip-resources';
 import { flightSearchUrl, openPartner } from '@/lib/affiliate';
 import { formatDay } from '@/lib/dates';
 import { cityOf, money } from '@/lib/deals';
@@ -30,6 +29,7 @@ import { LineIcon } from './line-icon';
 import { photoSubject } from './list-ui';
 import { Photo, PlacePhoto } from './place-card';
 import { ThemedText } from './themed-text';
+import { TripCover } from './trip-cover';
 import { HScroll } from '@/components/hscroll';
 
 /**
@@ -65,7 +65,7 @@ export function TripResources({
       <View style={[styles.empty, { borderColor: theme.backgroundSelected }]}>
         <LineIcon name="bookmark" color={theme.textSecondary} size={16} />
         <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-          Keep guides, neighbourhoods, sample days and flight fares with this trip: tap Save on one, then Add to a trip.
+          Keep guides, neighbourhoods, sample days, flight fares and other travellers&apos; trips with this trip: tap Save or + on one, then pick this trip.
         </ThemedText>
       </View>
     ) : null;
@@ -171,7 +171,7 @@ function OpenCard({ resource: r, onOpen, children }: { resource: TripResource; o
     );
   }
   return (
-    <Link href={heartHref({ kind: r.kind as HeartKind, key: r.key }) as Href} asChild>
+    <Link href={resourceHref(r) as Href} asChild>
       <Pressable style={style}>{children}</Pressable>
     </Link>
   );
@@ -229,6 +229,8 @@ const PHOTO_HEIGHT = 120;
  * their own (most plans have none stored), so it's looked up here.
  */
 function ResourcePhoto({ resource: r }: { resource: TripResource }) {
+  // A trip's cover keeps its colour underneath, so a slow or missing photo never leaves a blank card.
+  if (r.kind === 'trip') return <TripPhoto resource={r} />;
   if (r.photoUrl) return <Image source={{ uri: r.photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />;
   switch (r.kind) {
     case 'flight':
@@ -291,6 +293,13 @@ function ListPhoto({ resource: r }: { resource: TripResource }) {
       ))}
     </View>
   );
+}
+
+/** A saved trip's own cover (loaded, since covers can change after it was saved). */
+function TripPhoto({ resource: r }: { resource: TripResource }) {
+  useLoad(() => loadTrip(r.key), r.key);
+  const trip = useStore(selectTrip(r.key), r.key);
+  return <TripCover trip={trip ?? { id: r.key, coverEmoji: '🧳', coverUrl: r.photoUrl }} height={PHOTO_HEIGHT} style={{ borderRadius: 0 }} />;
 }
 
 function DayPhoto({ resource: r }: { resource: TripResource }) {
