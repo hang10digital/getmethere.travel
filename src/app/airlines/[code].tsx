@@ -1,33 +1,42 @@
 import { Image } from 'expo-image';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { BackLink } from '@/components/hero-top';
-import { brandStyles, LinkPill, LoyaltyBox, PillRow, PlainPill } from '@/components/brand-ui';
+import { LinkPill, LoyaltyBox, PillRow, PlainPill, QuietLinks } from '@/components/brand-ui';
+import { ArticleColumns, articleStyles, Callout, Compare, Faq, IconCards, InfoTable, Rich, TextCards, type ArticleSection, type GlanceFact } from '@/components/article-ui';
 import { CitySection } from '@/components/city-ui';
 import { FlightDealCard } from '@/components/flight-deal-card';
+import { BackLink, HeroTop, heroUp } from '@/components/hero-top';
 import { LoungeCard, LoungeShelf } from '@/components/lounge-card';
-import { CardGrid } from '@/components/place-card';
+import { PhotoCredit } from '@/components/photo-credit';
+import { CardGrid, Photo } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
-import { Accent } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { airlineInfo, airlineLounges, allianceLabel, allianceLounges, type AirlineInfo } from '@/lib/airline-guide';
+import { airlineHref, airlineInfo, airlineLounges, airlinePhoto, allianceLabel, allianceLounges, allianceMates, type AirlineInfo } from '@/lib/airline-guide';
+import { airlineFull, type AirlineFull } from '@/lib/airline-guide-full';
+import { airlineLight, type AirlineLight } from '@/lib/airline-guide-light';
 import { airlineCodeOf, airlineLogoUrl } from '@/lib/airlines';
 import { airportHref, airportInfo, hasAirportPage } from '@/lib/airport-guide';
 import { publicFlightsOn } from '@/lib/api';
 import type { FlightDeal } from '@/lib/deals';
 import { loadFareDeals } from '@/lib/fares';
 import { journey } from '@/lib/flight-times';
-import { selectMyWallet, useStore } from '@/lib/store';
+import { usePageMeta } from '@/lib/page-meta';
 import { rewardsForAirline, rewardsHref } from '@/lib/rewards';
+import { selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, allianceStatus, statusIn } from '@/lib/wallet';
 
 /**
- * An airline's own page, kept light like the airport pages: what it is, its hubs, its loyalty program
- * (with the reader's status), cheap fares on it, the routes our travellers fly on it and its lounges.
- * Everything comes from bundled data, our own trips and the cached fares feed, so a visit costs nothing.
+ * An airline's guide, laid out like the city and program guides: a photo of its plane, At a glance, an
+ * "In this guide" contents column, then fares and what's included, cabins and seats, the fleet, where it
+ * flies, lounges, loyalty, partners, tips and a short FAQ. The airlines people fly most have a full,
+ * fact-checked guide (airline-guide-full.ts); the rest get a lighter one built from what we know.
+ * Cheap fares on the airline and the routes travellers fly on it come from the cached fares feed and
+ * our own trips, so a visit costs nothing.
  */
 export default function AirlineScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
@@ -45,29 +54,266 @@ export default function AirlineScreen() {
   return <AirlinePage key={a.code} a={a} />;
 }
 
+/** "Southwest Airlines'", "Delta's". */
+const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
+
+const KIND_LABEL = { full: 'Full-service airline', low: 'Low-cost airline' } as const;
+
 function AirlinePage({ a }: { a: AirlineInfo }) {
-  const theme = useTheme();
-  const hubs = a.hubs.filter((c) => airportInfo(c));
-  const own = airlineLounges(a);
-  const partner = allianceLounges(a);
+  const full = airlineFull(a.code);
+  const light = full ? undefined : airlineLight(a.code);
+  const photo = airlinePhoto(a.code);
+  const narrow = useWindowDimensions().width < 600;
+  const site = full?.site ?? light?.site;
+  const checked = full?.checked ?? (a.inGuide ? 'December 2026' : undefined);
+  usePageMeta({
+    title: `${a.name} guide: fares, bags, seats and lounges`,
+    description: a.summary ?? `Fares, cabins, lounges and loyalty on ${a.name}.`,
+    image: photo?.url,
+  });
+
+  const sections = full ? fullSections(a, full) : lightSections(a, light);
+  const glance = glanceFor(a, full, light);
+
   return (
     <Screen>
-      <BackLink parent={{ label: 'All airlines', href: '/airlines' }} title={a.name} />
+      {photo ? (
+        <View style={heroUp}>
+          <Photo id={`airline-${a.code}`} url={photo.url} icon="✈️" height={340} now />
+          {/* A soft shade at the bottom so the name reads on any photo. */}
+          <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']} style={styles.shade} pointerEvents="none" />
+          <HeroTop links={[{ label: '← All airlines', href: '/airlines' }]} title={a.name} />
+          <View style={styles.heroText} pointerEvents="none">
+            <View style={styles.logo}>
+              <Image source={{ uri: airlineLogoUrl(a.code) }} style={{ width: 40, height: 40 }} contentFit="contain" />
+            </View>
+            <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={2}>
+              {a.name}
+            </ThemedText>
+          </View>
+          <PhotoCredit credit={photo.credit} link={photo.link} />
+        </View>
+      ) : (
+        <PlainHero a={a} />
+      )}
+      <View style={styles.meta}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {[full ? 'Airline guide' : 'Airline guide (short)', a.code, a.country, checked ? `Checked ${checked}` : ''].filter(Boolean).join(' · ')}
+        </ThemedText>
+        {site ? (
+          <Pressable onPress={() => Linking.openURL(site)} accessibilityRole="link">
+            <ThemedText type="small" style={{ color: Accent }}>
+              {a.name} website ↗
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
 
-      <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
-        <View style={{ width: 72, height: 72, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+      <ArticleColumns
+        intro={
+          <View style={{ gap: Spacing.three }}>
+            {a.summary ? <ThemedText style={articleStyles.dek}>{a.summary}</ThemedText> : null}
+            {full ? (
+              <>
+                <Callout kind="tip" label="Best for" title="" text={full.bestFor} />
+                <Compare good={{ title: 'Why people like it', items: full.pros }} poor={{ title: 'Watch out for', items: full.cons }} />
+              </>
+            ) : null}
+          </View>
+        }
+        glance={glance}
+        sections={sections}
+        end={
+          <ThemedText type="small" themeColor="textSecondary">
+            {full
+              ? `Checked ${full.checked} against ${possessive(a.name)} own fare, bag and on-board pages. Airlines change fares, fees and cabins often, so check with ${a.name} before you book.`
+              : `A short guide to ${a.name}, last reviewed December 2026. Fares, bags and alliances change, so check with ${a.name} before you book.`}
+          </ThemedText>
+        }
+      />
+
+      <Fares a={a} />
+      <MoreAirlines a={a} />
+    </Screen>
+  );
+}
+
+/** The old logo header, for an airline with no photo yet (airlines outside the guide). */
+function PlainHero({ a }: { a: AirlineInfo }) {
+  const theme = useTheme();
+  return (
+    <>
+      <BackLink parent={{ label: 'All airlines', href: '/airlines' }} title={a.name} />
+      <View style={[styles.plainHero, { backgroundColor: theme.backgroundElement }]}>
+        <View style={styles.plainLogo}>
           <Image source={{ uri: airlineLogoUrl(a.code) }} style={{ width: 52, height: 52 }} contentFit="contain" />
         </View>
         <View style={{ gap: 4, flexShrink: 1 }}>
-          <ThemedText type="title" style={brandStyles.name}>
+          <ThemedText type="title" style={{ fontSize: 32, lineHeight: 38 }}>
             {a.name}
           </ThemedText>
           <ThemedText themeColor="textSecondary">{[a.code, a.country, a.inGuide ? allianceLabel(a.alliance) : ''].filter(Boolean).join(' · ')}</ThemedText>
         </View>
       </View>
+    </>
+  );
+}
 
-      {a.summary ? <ThemedText style={brandStyles.summary}>{a.summary}</ThemedText> : null}
+function glanceFor(a: AirlineInfo, full?: AirlineFull, light?: AirlineLight): GlanceFact[] {
+  const hubs = a.hubs.filter((c) => airportInfo(c));
+  const facts: GlanceFact[] = [];
+  if (a.inGuide) facts.push({ icon: 'globe', label: 'Alliance', value: allianceLabel(a.alliance) });
+  if (hubs.length) facts.push({ icon: 'pin', label: hubs.length === 1 ? 'Hub' : 'Main hubs', value: hubs.slice(0, 3).map((c) => airportInfo(c)!.city).join(', ') });
+  if (a.loyalty) facts.push({ icon: 'wallet', label: 'Loyalty', value: a.loyalty });
+  if (full) {
+    facts.push({ icon: 'plane', label: 'Fleet', value: full.fleetShort });
+    facts.push({ icon: 'link', label: 'Wi-Fi', value: full.wifiShort });
+    facts.push({ icon: 'luggage', label: 'Cheapest fare', value: firstCell(full) });
+  } else if (light) {
+    facts.push({ icon: 'info', label: 'Type', value: KIND_LABEL[light.kind] });
+    facts.push({ icon: 'users', label: 'Cabins', value: light.cabins.join(', ') });
+  }
+  if (a.inGuide) facts.push({ icon: 'check', label: 'Checked', value: full?.checked ?? 'December 2026' });
+  return facts;
+}
 
+/** "Basic Economy", from the first fare row's bold name. */
+const firstCell = (f: AirlineFull) => f.fares.rows[0][0].replace(/\*\*/g, '').split(',')[0];
+
+// ── Full guides ──────────────────────────────────────────────────────────────────────────────────
+
+function fullSections(a: AirlineInfo, f: AirlineFull): ArticleSection[] {
+  return [
+    {
+      id: 'fares',
+      heading: 'Fares and what’s included',
+      body: (
+        <View style={{ gap: Spacing.three }}>
+          <Rich text={f.faresIntro} />
+          <InfoTable head={f.fares.head} rows={f.fares.rows} note={f.fares.note} />
+        </View>
+      ),
+    },
+    {
+      id: 'cabins',
+      heading: 'Cabins and seats',
+      body: (
+        <View style={{ gap: Spacing.three }}>
+          <IconCards items={f.cabins} />
+          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.subhead}>
+            On board
+          </ThemedText>
+          <IconCards
+            items={[
+              { icon: 'link', title: 'Wi-Fi', text: f.wifi },
+              { icon: 'sun', title: 'Screens and power', text: f.screens },
+              { icon: 'heart', title: 'Food and drink', text: f.food },
+            ]}
+          />
+        </View>
+      ),
+    },
+    { id: 'fleet', heading: 'The fleet', body: <Rich text={f.fleet} /> },
+    { id: 'where', heading: 'Where it flies', body: <Where a={a} text={f.where} /> },
+    { id: 'lounges', heading: 'Lounges', body: <Lounges a={a} text={f.lounges} /> },
+    { id: 'loyalty', heading: 'Loyalty', body: <Loyalty a={a} text={f.loyalty} /> },
+    { id: 'partners', heading: 'Alliance and partners', body: <Partners a={a} text={f.partners} /> },
+    { id: 'tips', heading: 'Tips', body: <TextCards items={f.tips} /> },
+    { id: 'faq', heading: 'Questions people ask', body: <Faq items={f.faq} /> },
+  ];
+}
+
+// ── Lighter guides ───────────────────────────────────────────────────────────────────────────────
+
+function lightSections(a: AirlineInfo, l?: AirlineLight): ArticleSection[] {
+  const low = l?.kind === 'low';
+  const sections: ArticleSection[] = [];
+  if (l) {
+    sections.push({
+      id: 'fares',
+      heading: 'Fares and what’s included',
+      body: (
+        <View style={{ gap: Spacing.three }}>
+          <Rich
+            text={
+              low
+                ? `${a.name} is a low-cost airline: the cheapest fare usually covers only a small bag that fits under the seat. A bigger cabin bag, checked bags, choosing a seat and food are extras, often cheaper when you add them at booking than at the airport.`
+                : `${a.name} sells its seats as a few fare types, from a basic fare with the fewest extras up to flexible fares you can change or refund. The basic fare may not include a checked bag or a free seat choice, especially on short flights.`
+            }
+          />
+          <Callout kind="warn" title="Check before you book" text={`Bags, seats and change rules differ by fare and route. The fare details on ${possessive(a.name)} website, or in the booking, say exactly what's included.`} />
+        </View>
+      ),
+    });
+    sections.push({
+      id: 'cabins',
+      heading: 'Cabins',
+      body: (
+        <View style={{ gap: Spacing.three }}>
+          <PillRow>
+            {l.cabins.map((c) => (
+              <PlainPill key={c} label={c} />
+            ))}
+          </PillRow>
+          <ThemedText type="small" themeColor="textSecondary">
+            {l.cabins.length === 1 ? 'One cabin on every flight.' : 'Not every cabin is on every plane or route; the seat map shows what your flight has.'}
+          </ThemedText>
+        </View>
+      ),
+    });
+  }
+  sections.push({ id: 'where', heading: 'Where it flies', body: <Where a={a} text="" /> });
+  if (airlineLounges(a).length || allianceLounges(a).length) sections.push({ id: 'lounges', heading: 'Lounges', body: <Lounges a={a} text="" /> });
+  if (a.loyalty || a.alliance) sections.push({ id: 'loyalty', heading: 'Loyalty', body: <Loyalty a={a} text="" /> });
+  sections.push({
+    id: 'partners',
+    heading: 'Alliance and partners',
+    body: (
+      <Partners
+        a={a}
+        text={
+          a.alliance
+            ? `${a.name} is in **${ALLIANCE_NAMES[a.alliance]}**, so you can earn and spend miles from other ${ALLIANCE_NAMES[a.alliance]} airlines on its flights, and alliance status gets you perks like lounges and priority boarding on international trips.`
+            : `${a.name} isn't in an alliance. It may still have partner airlines for connections and earning points; its website lists them.`
+        }
+      />
+    ),
+  });
+  if (l) sections.push({ id: 'tips', heading: 'Tips', body: <TextCards items={low ? LOW_TIPS : FULL_TIPS} /> });
+  sections.push({ id: 'faq', heading: 'Questions people ask', body: <Faq items={lightFaq(a, l)} /> });
+  return sections;
+}
+
+const LOW_TIPS = [
+  'Measure your bag: low-cost airlines are strict about the free under-seat size and charge at the gate.',
+  'Add bags and seats when you book; they usually cost more later and most at the airport.',
+  'Check which airport it flies to: low-cost airlines often use secondary airports further from town.',
+  'Check in online in good time; some charge for check-in at the airport.',
+];
+
+const FULL_TIPS = [
+  'Compare the basic fare with the next one up: a checked bag and a seat are often included for a little more.',
+  'Join the loyalty program before you fly so the miles count, even if you fly rarely.',
+  'Pick your seat early on long flights, especially if you are travelling together.',
+];
+
+function lightFaq(a: AirlineInfo, l?: AirlineLight): { q: string; a: string }[] {
+  const hubs = a.hubs.filter((c) => airportInfo(c)).map((c) => `${airportInfo(c)!.city} (${c})`);
+  const faq: { q: string; a: string }[] = [];
+  faq.push({ q: `Is ${a.name} in an alliance?`, a: a.alliance ? `Yes, ${ALLIANCE_NAMES[a.alliance]}.` : 'No.' });
+  if (hubs.length) faq.push({ q: `Where is ${a.name} based?`, a: `Its main ${hubs.length === 1 ? 'hub is' : 'hubs are'} ${hubs.slice(0, 4).join(', ')}.` });
+  if (a.loyalty) faq.push({ q: `What is ${possessive(a.name)} loyalty program?`, a: `${a.loyalty}.` });
+  if (l?.kind === 'low') faq.push({ q: `Does ${a.name} include a carry-on bag?`, a: 'Usually only a small under-seat bag on the cheapest fare; a bigger cabin bag costs extra.' });
+  return faq;
+}
+
+// ── Shared pieces ────────────────────────────────────────────────────────────────────────────────
+
+function Where({ a, text }: { a: AirlineInfo; text: string }) {
+  const hubs = a.hubs.filter((c) => airportInfo(c));
+  return (
+    <View style={{ gap: Spacing.three }}>
+      {text ? <Rich text={text} /> : null}
       {hubs.length ? (
         <View style={{ gap: 6 }}>
           <ThemedText type="smallBold" themeColor="textSecondary">
@@ -75,67 +321,89 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
           </ThemedText>
           <PillRow>
             {hubs.map((c) =>
-              hasAirportPage(c) ? (
-                <LinkPill key={c} href={airportHref(c)} label={`${c} · ${airportInfo(c)!.city}`} />
-              ) : (
-                <PlainPill key={c} label={c} />
-              ),
+              hasAirportPage(c) ? <LinkPill key={c} href={airportHref(c)} label={`${c} · ${airportInfo(c)!.city}`} /> : <PlainPill key={c} label={`${c} · ${airportInfo(c)!.city}`} />,
             )}
           </PillRow>
         </View>
       ) : null}
-
-      <Loyalty a={a} />
-      <Fares a={a} />
       <Routes a={a} />
+    </View>
+  );
+}
 
+function Lounges({ a, text }: { a: AirlineInfo; text: string }) {
+  const own = airlineLounges(a);
+  const partner = allianceLounges(a);
+  return (
+    <View style={{ gap: Spacing.three }}>
+      {text ? <Rich text={text} /> : null}
       {own.length ? (
-        <CitySection title={`${a.name} lounges`}>
-          <LoungeShelf title="">
-            {own.map((l) => (
-              <LoungeCard key={l.id} lounge={l} note={l.airport} />
-            ))}
-          </LoungeShelf>
-        </CitySection>
+        <LoungeShelf title={`${a.name} lounges in our guide`}>
+          {own.map((l) => (
+            <LoungeCard key={l.id} lounge={l} note={l.airport} />
+          ))}
+        </LoungeShelf>
       ) : null}
       {partner.length ? (
-        <CitySection title={`${ALLIANCE_NAMES[a.alliance!]} lounges`} note={`Lounges where ${ALLIANCE_NAMES[a.alliance!]} status gets you in when you fly ${a.name} or its partners.`}>
-          <LoungeShelf title="">
-            {partner.map((l) => (
-              <LoungeCard key={l.id} lounge={l} note={l.airport} />
-            ))}
-          </LoungeShelf>
-        </CitySection>
+        <LoungeShelf title={`${ALLIANCE_NAMES[a.alliance!]} lounges`} hint={`${ALLIANCE_NAMES[a.alliance!]} status gets you in when you fly ${a.name} or its partners.`}>
+          {partner.map((l) => (
+            <LoungeCard key={l.id} lounge={l} note={l.airport} />
+          ))}
+        </LoungeShelf>
       ) : null}
-
-      <ThemedText type="small" themeColor="textSecondary">
-        A light guide to the airline, last reviewed December 2026. Hubs, alliances and programs change, so check with {a.name} before you fly.
-      </ThemedText>
-    </Screen>
+    </View>
   );
 }
 
 /** The loyalty program, and what the reader's wallet says about it. */
-function Loyalty({ a }: { a: AirlineInfo }) {
+function Loyalty({ a, text }: { a: AirlineInfo; text: string }) {
   const wallet = useStore(selectMyWallet);
-  if (!a.loyalty && !a.alliance) return null;
   const lines: string[] = [];
   const mine = a.program && wallet ? statusIn(wallet, a.program.id) : undefined;
   if (mine) lines.push(mine === 'member' ? `You're a member.` : `You have ${mine} status.`);
   const partner = a.alliance && wallet ? allianceStatus(wallet)[a.alliance] : undefined;
   if (partner && !mine) lines.push(`Your ${partner.level} (from ${partner.via}) counts on ${a.name}.`);
-  if (a.alliance) lines.push(`${a.name} is in ${ALLIANCE_NAMES[a.alliance]}, so you can earn and use miles with its partners.`);
-  else if (!a.loyalty) return null;
-  const title = a.loyalty ? `Loyalty program: ${a.loyalty}` : ALLIANCE_NAMES[a.alliance!];
   const guide = rewardsForAirline(a.code);
+  if (!a.loyalty && !text) return null;
   return (
-    <LoyaltyBox
-      title={title}
-      lines={lines}
-      walletLabel={a.program && !mine ? 'Add it to your wallet' : mine ? 'See your wallet' : undefined}
-      guide={guide ? { href: rewardsHref(guide.id), label: `How ${guide.name} works` } : undefined}
-    />
+    <View style={{ gap: Spacing.three }}>
+      {text ? <Rich text={text} /> : null}
+      <LoyaltyBox
+        title={a.loyalty ? `Loyalty program: ${a.loyalty}` : ALLIANCE_NAMES[a.alliance!]}
+        lines={lines}
+        walletLabel={a.program && !mine ? 'Add it to your wallet' : mine ? 'See your wallet' : undefined}
+        guide={guide ? { href: rewardsHref(guide.id), label: `Read the ${guide.name} guide` } : undefined}
+      />
+    </View>
   );
+}
+
+function Partners({ a, text }: { a: AirlineInfo; text: string }) {
+  const mates = allianceMates(a);
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <Rich text={text} />
+      {mates.length ? (
+        <View style={{ gap: 6 }}>
+          <ThemedText type="smallBold" themeColor="textSecondary">
+            {ALLIANCE_NAMES[a.alliance!]} airlines in our guide
+          </ThemedText>
+          <PillRow>
+            {mates.map((m) => (
+              <LinkPill key={m.code} href={airlineHref(m.code)} label={m.name} />
+            ))}
+          </PillRow>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Quiet links to the airline index and the rewards guides. */
+function MoreAirlines({ a }: { a: AirlineInfo }) {
+  const links: { href: Href; label: string }[] = [{ href: '/airlines', label: 'All airline guides' }];
+  if (a.alliance) links.push({ href: '/rewards', label: 'Rewards program guides' });
+  return <QuietLinks links={links} />;
 }
 
 /**
@@ -214,12 +482,27 @@ function Routes({ a }: { a: AirlineInfo }) {
   if (!routes?.length) return null;
   const total = routes.reduce((n, r) => n + r.trips, 0);
   return (
-    <CitySection title={`Where travellers fly ${a.name}`} note={`From ${total} ${total === 1 ? 'flight' : 'flights'} in trips on getmethere.`}>
+    <View style={{ gap: 6 }}>
+      <ThemedText type="smallBold" themeColor="textSecondary">
+        Where travellers fly {a.name} · {total} {total === 1 ? 'flight' : 'flights'} in trips on getmethere
+      </ThemedText>
       <PillRow>
         {routes.map((r) => (
           <LinkPill key={`${r.from}-${r.to}`} href={airportHref(r.from)} label={`${r.from} → ${r.to}${r.trips > 1 ? ` · ${r.trips}` : ''}`} />
         ))}
       </PillRow>
-    </CitySection>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.two, flexDirection: 'row', alignItems: 'center' },
+  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', flexShrink: 1, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12 },
+  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 170, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
+  heroTitleSmall: { fontSize: 30, lineHeight: 35 },
+  logo: { width: 56, height: 56, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: 4, marginTop: -Spacing.two },
+  subhead: { fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase', marginTop: Spacing.two },
+  plainHero: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.four, borderRadius: 20 },
+  plainLogo: { width: 72, height: 72, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+});
