@@ -21,6 +21,7 @@ import { useThingStats } from './heart-button';
 import { cityHeartKey, voteBadge } from '@/lib/hearts';
 import { CardStats, type CardNumbers } from './card-stats';
 import { FeaturedBadge, useFeaturedView } from './featured';
+import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 
@@ -202,6 +203,7 @@ export function PlaceCard({ place, showCity, featured }: { place: Place; showCit
           </View>
         </Pressable>
       </Link>
+      <AddToTripButton place={place} />
       <View style={styles.metaRow}>
         <CardStats stats={numbers} time={place.timeOfDay} save={placeHeart(place)}>
           {showCity ? (
