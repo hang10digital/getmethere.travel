@@ -258,15 +258,21 @@ export function Segmented<V extends string>({
   value,
   onChange,
   accessibilityLabel,
+  stretch,
 }: {
   options: { value: V; label: string }[];
   value: V;
   onChange: (v: V) => void;
   accessibilityLabel?: string;
+  /** Fill the container's width, segments shared equally (e.g. Sign in / Create account). */
+  stretch?: boolean;
 }) {
   const theme = useTheme();
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={[styles.segTrack, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
+      style={[styles.segTrack, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }, stretch && { alignSelf: 'stretch' }]}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -275,7 +281,7 @@ export function Segmented<V extends string>({
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            style={[styles.seg, on && [styles.segOn, { backgroundColor: theme.background }]]}>
+            style={[styles.seg, stretch && styles.segStretch, on && [styles.segOn, { backgroundColor: theme.background }]]}>
             <ThemedText type="small" themeColor={on ? 'text' : 'textSecondary'} style={{ fontWeight: on ? '700' : '500' }}>
               {o.label}
             </ThemedText>
@@ -331,6 +337,7 @@ const styles = StyleSheet.create({
   chip: { paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: Radius.pill, borderWidth: 1 },
   segTrack: { flexDirection: 'row', alignSelf: 'flex-start', padding: 3, borderRadius: Radius.control, borderWidth: 1, gap: 2 },
   seg: { paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: Radius.control - 3 },
+  segStretch: { flex: 1, alignItems: 'center', paddingVertical: Spacing.two },
   segOn: { boxShadow: '0 1px 3px rgba(0,0,0,0.12)' },
   personChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingLeft: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'flex-end' },
