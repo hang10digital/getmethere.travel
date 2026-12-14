@@ -1,6 +1,6 @@
 import type { LineIconName } from '@/components/line-icon';
 
-import { allStatementDomains, STATEMENT_SENDERS } from './statement-senders';
+import { gmailStatementQuery, STATEMENT_SENDERS, STATEMENT_SUBJECTS } from './statement-senders';
 
 /**
  * How-to guides for points and miles, written by us (December 2026). Plain words, no jargon without an
@@ -555,7 +555,7 @@ export const LEARN: LearnGuide[] = [
             items: [
               { icon: 'check', title: 'What we read', text: 'The program, your balance, your status tier and when your points expire. That’s all.' },
               { icon: 'lock', title: 'What we keep', text: 'Only those numbers, in your private Wallet. The email is read once and not stored, and we never save member numbers from it.' },
-              { icon: 'sliders', title: 'What it costs', text: 'Each statement uses a few AI credits. If you run out, we still read a few more and take them from your next credits.' },
+              { icon: 'sliders', title: 'What it costs', text: 'A statement uses a few AI credits. Mail with no balance in it is skipped for free. If you run out, we still read a few more and take them from your next credits.' },
             ],
           },
           { kind: 'note', title: 'Explorer and up', text: 'Typing balances into your Wallet is free on every plan. Balances that update from email come with [Explorer, Jetsetter and Professional](/pricing).' },
@@ -570,10 +570,10 @@ export const LEARN: LearnGuide[] = [
               { title: 'Copy your Wallet address', text: 'Open your [Wallet](/wallet) and copy the address under **Update balances by email**. It starts with **points-**.' },
               { title: 'Add it as a forwarding address', text: 'In Gmail on a computer, open **Settings** (the gear), then **See all settings**, then **Forwarding and POP/IMAP**. Click **Add a forwarding address** and paste it.' },
               { title: 'Confirm it', text: 'Gmail sends a confirmation code to the new address. Within a minute it shows on your Wallet page. Type it into Gmail and click **Verify**. Leave **Disable forwarding** ticked: the filter does the forwarding, not your whole inbox.' },
-              { title: 'Make the filter', text: 'Click the filter button at the end of Gmail’s search bar. In **From**, paste the sender list below (your Wallet has a Copy button for it). Click **Create filter**, tick **Forward it to**, pick your Wallet address and click **Create filter** again.' },
+              { title: 'Make the filter', text: 'Copy the **Gmail filter** from your Wallet and paste it into Gmail’s search bar. It finds mail from your programs with a statement word in the subject, like “statement” or “account summary”. Check the results are statements, then click the filter button at the end of the search bar, click **Create filter**, tick **Forward it to**, pick your Wallet address and click **Create filter** again.' },
             ],
           },
-          { kind: 'tip', title: 'Only the programs you use', text: 'You can shorten the list to your own programs, like **united.com OR marriott.com**. Each email the filter catches uses a few credits, even an ad, so a short list costs less.' },
+          { kind: 'tip', title: 'Statements only', text: 'The subject words keep ads, bookings and offers in your inbox. If one slips through anyway, we see there’s no balance in it and skip it without using credits.' },
         ],
       },
       {
@@ -583,7 +583,8 @@ export const LEARN: LearnGuide[] = [
             kind: 'steps',
             items: [
               { title: 'Open rules', text: 'In Outlook.com or the new Outlook, open **Settings**, then **Mail**, then **Rules**, and click **Add new rule**.' },
-              { title: 'Pick the senders', text: 'Name it “Points statements”. For the condition, pick **From** and add the address your statements come from, or pick **Sender address includes** and add domains like **united.com**.' },
+              { title: 'Pick the senders', text: 'Name it “Points statements”. Add the condition **Sender address includes** with your programs’ domains, like **united.com** and **email-marriott.com**.' },
+              { title: 'Only statements', text: 'Add a second condition, **Subject includes**, with the words **statement**, **account summary** and **account update**. Both conditions have to match, so ads stay put.' },
               { title: 'Redirect it', text: 'For the action, pick **Redirect to** and paste your Wallet address. Redirect keeps the program as the sender, which is how we know the email is real. Click **Save**.' },
             ],
           },
@@ -597,7 +598,7 @@ export const LEARN: LearnGuide[] = [
             kind: 'steps',
             items: [
               { title: 'Use iCloud.com', text: 'Rules made on iCloud.com run in iCloud, so they work even when your Mac and iPhone are off. Sign in at iCloud.com and open **Mail**.' },
-              { title: 'Add a rule', text: 'Click the gear, then **Rules**, then **Add a Rule**. Pick **is from** and type the address on one of your statements, like the one a United statement came from.' },
+              { title: 'Add a rule', text: 'Click the gear, then **Rules**, then **Add a Rule**. Pick **is from** and type the exact address a past statement came from (open one and look at the sender). Programs send statements from their own address, so ads from the same company aren’t caught.' },
               { title: 'Forward it', text: 'Pick **Forward to**, paste your Wallet address and click **Done**. Make one rule for each program.' },
             ],
           },
@@ -613,7 +614,7 @@ export const LEARN: LearnGuide[] = [
             rows: STATEMENT_SENDERS.map((s) => [s.name, s.domains.join(', ')]),
             note: 'Mail from these domains or their subdomains (like news.united.com). Checked December 2026. If a program you use isn’t here, or a statement didn’t update your Wallet, [tell us](/support).',
           },
-          { kind: 'p', text: `For a Gmail filter, all of them at once: ${allStatementDomains().join(' OR ')}` },
+          { kind: 'p', text: `Statement subject words we filter on: ${STATEMENT_SUBJECTS.join(', ')}. A Gmail filter for every program at once: ${gmailStatementQuery()}` },
           { kind: 'warn', title: 'Bank statements', text: 'Chase, Amex, Capital One and Citi often leave the points balance out of their emails. When an email shows it, we update your Wallet. When it doesn’t, nothing changes.' },
         ],
       },

@@ -27,7 +27,7 @@ import { waitUntil } from '@vercel/functions';
 import { aiModel, creditsFor, fallbackOptions, ITEM_RULES, ITEM_SCHEMA, linkPlaces, minAskCredits, rest, rpc, runClaude, type DraftItem, type Me } from './_ai';
 import { supabaseConfig } from './_profile';
 import { BANK_CURRENCIES, PROGRAMS } from '../src/lib/wallet';
-import { EMAIL_OVERDRAFT, GMAIL_CONFIRM_SENDER, senderProgram } from '../src/lib/statement-senders';
+import { EMAIL_OVERDRAFT, GMAIL_CONFIRM_SENDER, looksLikeStatement, senderProgram } from '../src/lib/statement-senders';
 
 export const DOMAIN = (process.env.EMAIL_IN_DOMAIN || 'in.getmethere.travel').toLowerCase();
 const RESEND = 'https://api.resend.com';
@@ -391,6 +391,8 @@ async function handleWalletEmail(db: Me, emailId: string, token: string): Promis
     let notes: StatementNote[] = [];
     let credits = 0;
     if (!STATEMENT_PLANS.includes(owner.plan)) status = 'needs_plan';
+    // Free check first: ads and bookings a broad filter lets through are skipped without an AI read or credits.
+    else if (!looksLikeStatement(subject, body)) status = 'skipped';
     else if (!(await canRead(db, owner.user_id, STATEMENT_MODEL))) status = 'no_credits';
     else {
       const read = await readStatements(db, owner.user_id, subject, body, program?.name);
@@ -399,8 +401,9 @@ async function handleWalletEmail(db: Me, emailId: string, token: string): Promis
       if (!notes.length) status = 'not_travel';
     }
     await patch(db, `email_imports?id=eq.${importId}`, {
-      status,
-      summary: notes.length ? statementSummary(notes) : '',
+      // 'skipped' is kept as not_travel (the table's statuses) with a summary that says no credits were used.
+      status: status === 'skipped' ? 'not_travel' : status,
+      summary: notes.length ? statementSummary(notes) : status === 'skipped' ? 'Skipped: no balance in it, no credits used' : '',
       items: notes.length ? notes : WALLET_MARK,
       credits,
       updated_at: new Date().toISOString(),

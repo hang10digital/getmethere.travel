@@ -47,6 +47,32 @@ export function senderProgram(address: string): StatementSender | undefined {
   return STATEMENT_SENDERS.find((s) => s.domains.some((d) => domain === d || domain.endsWith(`.${d}`)));
 }
 
+/**
+ * Subject words statements use. United's and Delta's monthly emails say "statement" ("Your November SkyMiles
+ * Statement Is Here"), Marriott's is a "Member Account Update"; the rest cover summaries and expiry
+ * warnings. Used in the mail filter so a program's ads and bookings aren't forwarded.
+ */
+export const STATEMENT_SUBJECTS = ['statement', 'account summary', 'account update', 'points summary', 'miles summary', 'balance', 'expiring', 'expire'];
+
+const orList = (xs: string[]) => xs.map((x) => (x.includes(' ') ? `"${x}"` : x)).join(' OR ');
+
+/** A Gmail search (and filter) for just the statements: from these programs, with a statement word in the subject. */
+export const gmailStatementQuery = (ids?: string[]) => `from:(${orList(allStatementDomains(ids))}) subject:(${orList(STATEMENT_SUBJECTS)})`;
+
+/**
+ * A free check before any AI read: does this email look like it shows a balance? It needs a statement word
+ * and a number of 3+ digits near "points", "miles" or "balance". Ads and bookings that slip through a filter
+ * are skipped without using credits. (Plenty of program emails show the balance in their header, and
+ * those count: the balance is real.)
+ */
+export function looksLikeStatement(subject: string, body: string): boolean {
+  const text = `${subject}\n${body}`.slice(0, 60_000);
+  if (!/statement|account (summary|update|activity)|summary|balance|available (points|miles)|total (points|miles)|expir/i.test(text)) return false;
+  const num = String.raw`\d{1,3}(?:[,.\s]\d{3})+|\d{3,}`;
+  const unit = String.raw`points?|pts|miles|avios|balance|punkte|meilen`;
+  return new RegExp(String.raw`(?:${num})[^\n]{0,40}?\b(?:${unit})\b|\b(?:${unit})\b[^\n]{0,60}?(?:${num})`, 'i').test(text);
+}
+
 /** Every domain, for a mail filter: "united.com OR delta.com OR …". */
 export const allStatementDomains = (ids?: string[]) =>
   [...new Set(STATEMENT_SENDERS.filter((s) => !ids || ids.includes(s.id)).flatMap((s) => s.domains))];
