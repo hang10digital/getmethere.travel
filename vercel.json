@@ -13,6 +13,10 @@
       "destination": "/api/profile-page?id=:id"
     },
     {
+      "source": "/trips/:id",
+      "destination": "/api/trip-page?id=:id"
+    },
+    {
       "source": "/((?!_expo/|assets/|api/).*)",
       "destination": "/index.html"
     }
@@ -56,6 +60,9 @@
     "api/promote-places.ts": {
       "includeFiles": ".env",
       "maxDuration": 300
+    },
+    "api/trip-page.ts": {
+      "includeFiles": ".env"
     }
   },
   "crons": [
