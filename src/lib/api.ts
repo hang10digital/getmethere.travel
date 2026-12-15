@@ -256,7 +256,7 @@ export function startSession(): () => void {
     const [profile, { data: likes }, { data: follows }] = await Promise.all([
       fetchProfiles([userId]).then((rows) => rows[0]).catch(() => undefined),
       // Oldest first, so the newest heart is last (My trips → Liked shows newest first).
-      db().from('trip_likes').select('trip_id').eq('user_id', userId).order('created_at'),
+      db().from('trip_likes').select('trip_id, created_at').eq('user_id', userId).order('created_at'),
       // Empty until follows.sql has been run.
       db().from('follows').select('followee_id').eq('follower_id', userId),
     ]);
@@ -275,6 +275,7 @@ export function startSession(): () => void {
       user,
       (likes ?? []).map((l) => l.trip_id as string),
       (follows ?? []).map((f) => f.followee_id as string),
+      Object.fromEntries((likes ?? []).map((l) => [l.trip_id as string, (l as { created_at?: string }).created_at ?? ''])),
     );
     void loadWallet().catch(() => undefined);
     void loadMyHearts(userId).catch(() => undefined);

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { SavedCard, SavedPlaceCard, type Entry, type TravelGroup } from './liked-things';
 import { LineIcon } from './line-icon';
 import { LoungeCard } from './lounge-card';
+import { PhotoTagBelowBadge } from './place-card';
 import { ThemedText } from './themed-text';
 import { Accent } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -58,7 +59,7 @@ function VoteBadge({ vote, comment }: { vote: 1 | -1; comment: boolean }) {
 function withBadge(v: MyVote, card: ReactNode) {
   return (
     <View key={`${v.kind}:${v.key}`}>
-      {card}
+      <PhotoTagBelowBadge.Provider value>{card}</PhotoTagBelowBadge.Provider>
       <VoteBadge vote={v.vote} comment={v.hasComment} />
     </View>
   );

@@ -33,7 +33,7 @@ const MAX_PICKS = 6;
 const JUDGE_MODEL = DEFAULT_MODEL;
 /** Credits a traveller needs to start a judge (about one typical judge). */
 const JUDGE_HOLD = 100;
-const PAGES = ['cities', 'trips', 'lists', 'days', 'flights', 'hotels', 'flightpoints', 'hotelpoints'] as const;
+const PAGES = ['cities', 'trips', 'lists', 'days', 'flights', 'hotels', 'flightpoints', 'hotelpoints', 'saved'] as const;
 type Page = (typeof PAGES)[number];
 
 const ABOUT: Record<Page, string> = {
@@ -45,6 +45,7 @@ const ABOUT: Record<Page, string> = {
   hotels: 'Discover → Hotels: a hand-picked list of hotels worth a trip, by brand and country.',
   flightpoints: 'Discover → Flights → Points: award seats bookable with airline points and miles, with points price, cabin, seats left and the value of a point (cents per point vs the cash fare).',
   hotelpoints: 'Discover → Hotels → Points: hotel award nights bookable with hotel points, with points per night, award category, perks and the value of a point.',
+  saved: 'My travel → All saved: everything this traveller has saved for later (other travellers\' trips, cities, guides, neighbourhoods, lists, sample days, experiences, events, stays, places to eat and drink, sights and things to do, airport lounges). It is private to them: only they see it.',
 };
 
 type Option = { value: string; label: string };

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
@@ -29,7 +29,10 @@ import { Grid } from './ui';
  * `standIn` (a kind of place, see STAND_IN) shows a free stock photo of that kind when there's no photo
  * of the place itself, marked as such, so a card isn't a bare icon.
  */
-export function Photo({ id, url, icon, height, standIn, now }: { id: string; url?: string; icon: string; height: number; standIn?: string; now?: boolean }) {
+/** Cards with a badge over the photo's top-left corner (Your votes) push the stock photo credit below it. */
+export const PhotoTagBelowBadge = createContext(false);
+
+export function Photo({ id, url, icon, height, standIn, now, tag = true }: { id: string; url?: string; icon: string; height: number; standIn?: string; now?: boolean; /** Off for small thumbnails, where the stock photo credit can't fit. */ tag?: boolean }) {
   // `now`: nothing else is looking for a photo (an experience, not a place), so don't wait for one.
   const [waited, setWaited] = useState(!!now);
   // Give the place's own photo a moment to be found before showing a stand-in.
@@ -42,6 +45,7 @@ export function Photo({ id, url, icon, height, standIn, now }: { id: string; url
   // Different cards of one kind get different photos.
   const stock = !url && pool.length ? pool[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % pool.length] : null;
   const shown = url ?? stock?.url;
+  const belowBadge = useContext(PhotoTagBelowBadge);
   return (
     <View style={[styles.photo, { height }]}>
       <LinearGradient colors={coverGradient(id)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fallback}>
@@ -54,8 +58,8 @@ export function Photo({ id, url, icon, height, standIn, now }: { id: string; url
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
-      {stock ? (
-        <View style={styles.stockTag} pointerEvents="none">
+      {stock && tag ? (
+        <View style={[styles.stockTag, belowBadge && { top: 44 }]} pointerEvents="none">
           <ThemedText style={styles.stockText} numberOfLines={1}>
             Stock photo · {stock.credit}
           </ThemedText>
