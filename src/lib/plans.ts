@@ -24,7 +24,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 0,
     tripLimit: 10,
     audience: 'Everything to plan a trip',
-    features: ['Up to 10 trips', 'Itinerary, budget and PDF', 'Trip check and calendar', "Join friends' trips", 'AI planner and trip assistant', 'Flight and hotel search', '1 fare deal alert', 'Wallet: cards, status and balances', '50 MB of files per trip'],
+    features: ['Up to 10 trips', 'Itinerary, budget, PDF', 'Trip check, calendar', "Join friends' trips", 'AI planner and Ask AI', 'Flight and hotel search', '1 fare alert', 'Wallet: cards and status', '50 MB files per trip'],
   },
   {
     id: 'traveller',
@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 50,
     audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends, up to 10 a trip', 'Group polls: vote on options', 'Split costs and settle up', 'Travel documents and member numbers', 'Live flight prices on every search', '3 fare deal alerts', '250 MB of files per trip'],
+    features: ['Everything in Free', 'Up to 50 trips', 'Invite up to 10 a trip', 'Group polls', 'Split costs, settle up', 'Travel documents', 'Live flight prices', '3 fare alerts', '250 MB files per trip'],
   },
   {
     id: 'explorer',
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 150,
     audience: 'For travel hackers',
-    features: ['Everything in Traveller', 'Up to 150 trips', 'Up to 20 people a trip', 'Email bookings into trips', 'AI reads uploaded tickets', 'Wallet balances from statements', 'Points calculators and award deals', '25 fare deal alerts', '1 GB of files per trip', 'Soon: offline trips'],
+    features: ['Everything in Traveller', 'Up to 150 trips', 'Up to 20 people a trip', 'Email bookings in', 'AI reads your tickets', 'Wallet from statements', 'Points deals and tools', '25 fare alerts', '1 GB files per trip', 'Soon: offline trips'],
   },
   {
     id: 'jetsetter',
@@ -48,7 +48,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 99,
     tripLimit: 500,
     audience: 'For points and miles pros',
-    features: ['Everything in Explorer', 'Up to 500 trips', 'Any number of people a trip', 'Priority support', '2 GB of files per trip', 'Points seat alerts (sending soon)', 'Soon: live flight status'],
+    features: ['Everything in Explorer', 'Up to 500 trips', 'No limit on people', 'Most flight searches', 'Priority support', '2 GB files per trip', 'Soon: points seat alerts', 'Soon: live flight status'],
   },
   {
     id: 'planner',
@@ -93,16 +93,16 @@ export const COMPARE: CompareSection[] = [
     title: 'Plan your trips',
     rows: [
       { label: 'Trips you own', hint: 'Trips you were invited to never count.', values: { free: '10', traveller: '50', explorer: '150', jetsetter: '500', planner: '1,000' } },
-      { label: 'Itinerary: day by day, calendar and Today view', values: all() },
-      { label: 'Flights, stays and transport with times, codes and layovers', values: all() },
-      { label: 'Ideas with filters, then move them onto a day in one tap', values: all() },
-      { label: 'Budget: prices on every plan, the trip total and your share', values: all() },
-      { label: 'Files: tickets, boarding passes and bookings', hint: 'Private to the people planning the trip.', values: all() },
+      { label: 'Itinerary: day by day, calendar, Today', values: all() },
+      { label: 'Flights, stays and transport', hint: 'With times, codes, terminals and layovers.', values: all() },
+      { label: 'Ideas, moved onto a day in one tap', values: all() },
+      { label: 'Budget: prices, total and your share', values: all() },
+      { label: 'Files: tickets and bookings', hint: 'Tickets, boarding passes and bookings, private to the people planning the trip.', values: all() },
       { label: 'File space per trip', values: { free: '50 MB', traveller: '250 MB', explorer: '1 GB', jetsetter: '2 GB', planner: '5 GB' } },
-      { label: 'Trip check: nights with no stay, gaps between towns and clashes', values: all() },
+      { label: 'Trip check', hint: 'Finds nights with no stay, gaps between towns and clashes.', values: all() },
       { label: 'Print or save the trip as a PDF', values: all() },
       { label: 'Add the trip to your calendar', hint: 'Google, Apple or Outlook.', values: all() },
-      { label: 'Trip templates: save a trip and reuse it with new dates', values: all() },
+      { label: 'Trip templates', hint: 'Save a trip and reuse it with new dates.', values: all() },
     ],
   },
   {
@@ -116,8 +116,8 @@ export const COMPARE: CompareSection[] = [
         hint: 'Counts you and everyone invited, except people who can’t make it. Set by the best plan among the trip’s planners. Joining is free on every plan.',
         values: { free: 'Just you', traveller: '10', explorer: '20', jetsetter: 'No limit', planner: 'No limit' },
       },
-      { label: 'Group budget: each person’s share, who paid and settle up', hint: 'Guests not on Getmethere, covered by their person. One paid planner unlocks it for the whole group.', values: paid() },
-      { label: 'Group polls: put options side by side, everyone votes, a planner picks', hint: 'Anyone on the trip can vote. One paid planner unlocks polls for the whole group.', values: paid() },
+      { label: 'Split costs and settle up', hint: 'Each person’s share and who paid. Guests not on Getmethere, covered by their person. One paid planner unlocks it for the whole group.', values: paid() },
+      { label: 'Group polls', hint: 'Put options side by side, everyone votes and a planner picks. Anyone on the trip can vote. One paid planner unlocks polls for the whole group.', values: paid() },
       { label: 'Roles: Viewer, Contributor or Planner', values: all() },
       { label: '👍 / 👎 votes and comments on plans', values: all() },
       { label: 'Share a trip publicly, or copy one', values: all() },
@@ -128,16 +128,17 @@ export const COMPARE: CompareSection[] = [
     rows: [
       { label: 'Travel credits included', hint: 'Anyone can top up with a credit pack, Free included.', values: all('') },
       { label: 'AI trip planner', hint: 'Draft a whole trip, then change it by chat.', values: all() },
+      { label: 'Ask AI: travel questions', hint: 'Answers with real flights, hotels and places, from the ✨ bubble on every page. They link to our guides and your own trips.', values: all() },
       { label: 'Trip assistant', hint: 'Ask about your trip; it suggests and fixes plans.', values: all() },
-      { label: 'Forward booking emails into your trips', hint: 'We read flights, stays and tickets and file them for you to add. Uses a few Travel credits per email.', values: pts() },
+      { label: 'Forward booking emails into trips', hint: 'We read flights, stays and tickets and file them for you to add. Uses a few Travel credits per email.', values: pts() },
       { label: 'Turn uploaded tickets into plans', hint: 'AI reads e-tickets and confirmations (PDFs or photos) in a trip’s Files and finds the plans. A few Travel credits per file.', values: pts() },
-      { label: 'Wallet balances from forwarded statements', hint: 'Set up a mail filter once and your points, miles and status update themselves. A few Travel credits per statement.', values: pts() },
+      { label: 'Wallet balances from statements', hint: 'Set up a mail filter once and your points, miles and status update themselves. A few Travel credits per statement.', values: pts() },
     ],
   },
   {
     title: 'Find and book',
     rows: [
-      { label: 'City guides, neighbourhoods, lists and sample days', values: all() },
+      { label: 'City guides, lists and sample days', values: all() },
       { label: 'Flight search and deals', hint: 'Searching flights needs a free account.', values: all() },
       { label: 'Flight search prices', hint: 'Free searches reuse results up to 6 hours old (24 hours for dates more than 2 weeks away). Paid plans search live every time.', values: { free: 'Up to 24 h old', traveller: 'Live', explorer: 'Live', jetsetter: 'Live', planner: 'Live' } },
       {
@@ -159,9 +160,8 @@ export const COMPARE: CompareSection[] = [
     rows: [
       { label: 'Rewards program guides and how-tos', values: all() },
       { label: 'Lounge finder', values: all() },
-      { label: 'Wallet: your cards, points and status, typed in', values: all() },
-      { label: 'Wallet balances that update from statement emails', values: pts() },
-      { label: 'Travel documents: passport expiry, Known Traveler and member numbers', hint: 'Text only, encrypted and private to you. Reminds you when a passport runs short for a trip.', values: paid() },
+      { label: 'Wallet: cards, points and status', hint: 'Typed in by you.', values: all() },
+      { label: 'Travel documents', hint: 'Passport expiry, Known Traveler and member numbers. Text only, encrypted and private to you. Reminds you when a passport runs short for a trip.', values: paid() },
       { label: 'Points deals for flights and hotels', values: pts() },
       { label: 'Points value and transfer calculators', values: pts() },
       { label: 'Fare deal alerts', hint: 'Watch a route or region with your own price cap. Cheap cash fares land in your 🔔 and by email.', values: { free: '1', traveller: '3', explorer: '25', jetsetter: '25', planner: '25' } },
@@ -172,7 +172,7 @@ export const COMPARE: CompareSection[] = [
     title: 'Your travel profile',
     rows: [
       { label: 'Public profile and share cards', values: all() },
-      { label: 'Interactive travel map with states and provinces', values: all() },
+      { label: 'Travel map with states and provinces', values: all() },
       { label: 'Travel badges and traveller rank', values: all() },
     ],
   },
@@ -263,3 +263,33 @@ export function canCreateTrip(plan: PlanId, ownedTripCount: number): boolean {
   const limit = planById(plan).tripLimit;
   return limit === null || ownedTripCount < limit;
 }
+
+/**
+ * The ⓘ explanation for a plan card line (/pricing, /pro, Plan & billing), keyed by the line's exact words
+ * ("Soon: …" lines without the "Soon: "). Card lines stay short enough for one line; anything that needs more
+ * words goes here. Keep it to what the code does today.
+ */
+const n = (v: number) => v.toLocaleString('en-US');
+const A = MONTHLY_ALLOWANCE;
+export const FEATURE_HINTS: Record<string, string> = {
+  'Up to 10 trips': 'Trips you own. Trips you were invited to never count.',
+  "Join friends' trips": 'Joining a trip is free on every plan. Inviting people needs a paid plan.',
+  'AI planner and Ask AI': 'Draft a whole trip, ask travel questions and let the trip assistant fix plans. Runs on Travel credits on every plan.',
+  'Flight and hotel search': `Flight prices may be a few hours old (up to 24 h). ${n(A.flight_search.free)} live searches and ${n(A.flight_lookup.free)} flight number lookups a month.`,
+  '1 fare alert': 'Watch a route or region with your own price cap. Cheap cash fares land in your 🔔 and by email.',
+  'Wallet: cards and status': 'Type in your cards, points, miles and status. Explorer updates balances from statement emails.',
+  'Invite up to 10 a trip': 'Up to 10 people on a trip, you included. One paid planner covers the whole group.',
+  'Group polls': 'Put options side by side, everyone votes and a planner picks.',
+  'Split costs, settle up': 'Each person’s share, who paid and who owes whom, guests included.',
+  'Travel documents': 'Passport expiry, Known Traveler and member numbers. Text only, encrypted, private to you.',
+  'Live flight prices': `Fresh prices on every search: ${n(A.flight_search.traveller)} a month, ${n(A.flight_lookup.traveller)} flight number lookups. Past that, ${USE_CREDITS.flight_search} credits a search.`,
+  'Up to 20 people a trip': 'You included. Set by the best plan among the trip’s planners.',
+  'Email bookings in': 'Forward flight, hotel and ticket emails to your trip and AI lines them up for you to add. A few credits per email.',
+  'AI reads your tickets': 'Upload a PDF or photo of a ticket or confirmation and AI finds the plans in it. A few credits per file.',
+  'Wallet from statements': 'Forward statement emails and your points, miles and status update themselves.',
+  'Points deals and tools': 'Points deals for flights and hotels, plus points value and transfer calculators.',
+  'Most flight searches': `${n(A.flight_search.jetsetter)} live flight searches and ${n(A.flight_lookup.jetsetter)} flight number lookups a month.`,
+  'offline trips': 'Your trips on your phone without signal.',
+  'points seat alerts': 'Watch award seats by route, cabin and program. You can save alerts now; sending starts when live award seat data is on.',
+  'live flight status': 'Delays, gates and changes for flights on your trips.',
+};

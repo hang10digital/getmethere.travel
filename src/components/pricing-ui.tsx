@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+import { InfoHint } from './info-hint';
 import { ThemedText } from './themed-text';
 
 /** Pieces shared by the pricing pages (/pricing for travellers, /business for places). */
@@ -53,15 +54,19 @@ export function Tag({ label, solid }: { label: string; solid?: boolean }) {
   );
 }
 
-export function Check({ text, strong }: { text: string; strong?: boolean }) {
+/** One line on a plan card, with an ⓘ after it when it needs explaining. */
+export function Check({ text, strong, hint }: { text: string; strong?: boolean; hint?: string }) {
   return (
     <View style={styles.checkRow}>
       <View style={[styles.checkDot, { backgroundColor: tint('24') }]}>
         <ThemedText style={{ color: Accent, fontSize: 11, lineHeight: 14, fontWeight: '800' }}>✓</ThemedText>
       </View>
-      <ThemedText type={strong ? 'smallBold' : 'small'} style={{ flex: 1 }}>
-        {text}
-      </ThemedText>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
+        <ThemedText type={strong ? 'smallBold' : 'small'} style={{ flexShrink: 1 }}>
+          {text}
+        </ThemedText>
+        {hint ? <InfoHint label={hint} /> : null}
+      </View>
     </View>
   );
 }

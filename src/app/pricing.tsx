@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Check, Eyebrow, Faq, Highlight, SectionHead, Tag, tint } from '@/components/pricing-ui';
+import { InfoHint } from '@/components/info-hint';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, Screen } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
@@ -11,7 +12,7 @@ import { BUSINESS_PRICE_LABEL } from '@/lib/business';
 import { creditsInPlainTerms, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
 import { canSwitchPlanInApp, setPlan } from '@/lib/api';
-import { COMPARE, MONTHLY_ALLOWANCE, planById, TRAVELLER_PLANS as PLANS, USE_CREDITS, type CompareValue, type Plan } from '@/lib/plans';
+import { COMPARE, FEATURE_HINTS, MONTHLY_ALLOWANCE, planById, TRAVELLER_PLANS as PLANS, USE_CREDITS, type CompareValue, type Plan } from '@/lib/plans';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import type { PlanId } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
@@ -35,9 +36,14 @@ export default function PricingScreen() {
   }, [show]);
 
   // The AI line on each plan comes from the admin's AI settings.
-  const aiLine = (id: PlanId) => {
-    if (id === 'free') return `${formatCredits(ai.trial)} Travel credits to try`;
-    return `${formatCredits(ai.monthly[id])} credits a month, ${creditsInPlainTerms(ai.monthly[id], ai).replace(/ or .*/, '')}`;
+  const aiLine = (id: PlanId) => (id === 'free' ? `${formatCredits(ai.trial)} credits to try` : `${formatCredits(ai.monthly[id])} credits a month`);
+  const aiHint = (id: PlanId) => {
+    const n = id === 'free' ? ai.trial : ai.monthly[id];
+    const plain = creditsInPlainTerms(n, ai);
+    const what = plain.charAt(0).toUpperCase() + plain.slice(1);
+    return id === 'free'
+      ? `${what}, once, when you join. Top up with a pack any time; pack credits never expire.`
+      : `${what}. Unused plan credits roll over for one month, and you can top up with a pack.`;
   };
 
   return (
@@ -50,8 +56,8 @@ export default function PricingScreen() {
           Plan every trip for free.
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.heroLead}>
-          Itineraries, budgets, tickets, search and the AI planner are free for everyone. Upgrade to plan with friends,
-          forward booking emails, unlock points tools and get Travel credits every month.
+          Itineraries, budgets, tickets and search are free for everyone, and the AI runs on Travel credits on every plan.
+          Upgrade to plan with friends, forward booking emails, unlock points tools and get credits every month.
         </ThemedText>
       </View>
 
@@ -67,6 +73,7 @@ export default function PricingScreen() {
             key={p.id}
             plan={p}
             lines={[...p.features.filter((f) => !f.startsWith('Soon:')), aiLine(p.id)]}
+            hints={{ ...FEATURE_HINTS, [aiLine(p.id)]: aiHint(p.id) }}
             soon={p.features.filter((f) => f.startsWith('Soon:')).map((f) => f.replace(/^Soon:\s*/, ''))}
             current={user?.plan === p.id}
             signedIn={!!user}
@@ -175,6 +182,7 @@ function PlanCard({
   plan: p,
   lines,
   soon,
+  hints,
   current,
   signedIn,
   recommended,
@@ -182,6 +190,7 @@ function PlanCard({
   plan: Plan;
   lines: string[];
   soon: string[];
+  hints: Record<string, string>;
   current: boolean;
   signedIn: boolean;
   recommended: boolean;
@@ -239,16 +248,19 @@ function PlanCard({
 
       <View style={{ gap: Spacing.two }}>
         {lines.map((f) => (
-          <Check key={f} text={f} strong={f.startsWith('Everything in')} />
+          <Check key={f} text={f} strong={f.startsWith('Everything in')} hint={hints[f]} />
         ))}
         {soon.map((f) => (
           <View key={f} style={styles.checkRow}>
             <ThemedText type="small" themeColor="textSecondary" style={styles.checkMark}>
               ○
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-              Soon: {f}
-            </ThemedText>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
+              <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
+                Soon: {f}
+              </ThemedText>
+              {hints[f] ? <InfoHint label={hints[f]} /> : null}
+            </View>
           </View>
         ))}
       </View>
@@ -340,13 +352,11 @@ function CompareTable({ aiCell }: { aiCell: (id: PlanId) => string }) {
               <View
                 key={row.label}
                 style={[styles.row, i < section.rows.length - 1 && { borderBottomWidth: 1, borderColor: theme.backgroundElement }]}>
-                <View style={styles.label}>
-                  <ThemedText type="small">{row.label}</ThemedText>
-                  {row.hint ? (
-                    <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
-                      {row.hint}
-                    </ThemedText>
-                  ) : null}
+                <View style={[styles.label, { flexDirection: 'row', alignItems: 'flex-start', gap: 4 }]}>
+                  <ThemedText type="small" style={{ flexShrink: 1 }}>
+                    {row.label}
+                  </ThemedText>
+                  {row.hint ? <InfoHint label={row.hint} /> : null}
                 </View>
                 {shown.map((p) => (
                   <View key={p.id} style={styles.col}>
