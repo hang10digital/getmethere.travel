@@ -694,6 +694,38 @@ export async function loadPlace(placeKey: string) {
   store.cachePlaceReviews(placeKey, list);
 }
 
+const placeRowJobs = new Set<string>();
+
+/**
+ * Loads just a place's row (name, details from free sources), without its ratings: for an opened plan that
+ * wants its place's address. Once per place per visit; a missing row is cached as null.
+ */
+export async function loadPlaceRowLite(placeKey: string) {
+  if (!supabase || placeRowJobs.has(placeKey) || store.getState().placeRows?.[placeKey] !== undefined) return;
+  placeRowJobs.add(placeKey);
+  const k = splitKey(placeKey);
+  const { data, error } = await db()
+    .from('places')
+    .select('name, category, subtype, location, google_place_id, info')
+    .eq('city_key', k.city_key)
+    .eq('slug', k.slug)
+    .maybeSingle<PlaceRow>();
+  if (error) return store.cachePlaceRow(placeKey, null);
+  store.cachePlaceRow(
+    placeKey,
+    data
+      ? {
+          name: data.name,
+          category: data.category ?? undefined,
+          subtype: data.subtype ?? undefined,
+          location: data.location ?? undefined,
+          googlePlaceId: data.google_place_id ?? undefined,
+          info: data.info ?? undefined,
+        }
+      : null,
+  );
+}
+
 /**
  * Saves a place's details from free sources (OpenStreetMap, Wikipedia) so later visitors read them from
  * the database (place-info.sql). Fills or refreshes only (180 days); best effort, signed-in only.

@@ -383,6 +383,9 @@ export function ItemForm({
           location: category !== 'travel' ? (clean(location) ?? (category === 'stay' || category === 'activity' ? clean(near ?? '') : undefined)) : undefined,
           address: category !== 'travel' && (location.trim() || place) ? clean(address) : undefined,
           dropoff: carRental ? clean(dropoff) : undefined,
+          // Street addresses added on the opened plan stay while the towns they're in do.
+          fromAddress: category === 'travel' && clean(from) === d.from ? d.fromAddress : undefined,
+          toAddress: (category === 'travel' && clean(multi ? last.to ?? '' : to) === d.to) || (carRental && (clean(dropoff) ?? null) === (d.dropoff ?? null)) ? d.toAddress : undefined,
           airline: subtype === 'flight' ? clean(airline) : undefined,
           flightNumber: subtype === 'flight' ? clean(flightNumber.toUpperCase()) : undefined,
           endDay: category === 'travel' ? itemEndDay : endDay || undefined,

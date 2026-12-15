@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -163,6 +163,108 @@ export function EditableRow({
         <LineIcon name={value ? 'pencil' : 'plus'} color={theme.textSecondary} size={13} />
       </View>
     </Pressable>
+  );
+}
+
+/**
+ * A street address on an opened plan. Tapping the address opens directions in Maps (Apple Maps on iPhones,
+ * Google Maps elsewhere); the pencil beside it changes it in place, for people who can edit the plan. An
+ * address found for the plan's place (not typed for this plan) says it's from OpenStreetMap.
+ */
+export function AddressRow({
+  label,
+  value,
+  found,
+  directions,
+  open,
+  onOpen,
+  children,
+}: {
+  label: string;
+  value: string;
+  /** Borrowed from the place's OpenStreetMap details rather than saved on the plan. */
+  found?: boolean;
+  /** The Maps link the address opens. */
+  directions: string;
+  open: boolean;
+  /** Left out for people who can't change the plan. */
+  onOpen?: () => void;
+  /** The editor, shown while open. */
+  children?: ReactNode;
+}) {
+  const theme = useTheme();
+  const [hover, setHover] = useState(false);
+  const narrow = useNarrow();
+  if (open && onOpen) {
+    return (
+      <View style={[styles.editing, { borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {label}
+        </ThemedText>
+        {children}
+      </View>
+    );
+  }
+  const link = (
+    <Pressable
+      onPress={() => void Linking.openURL(directions)}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      accessibilityRole="link"
+      accessibilityLabel={`${label}: ${value}. Get directions in Maps`}
+      // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+      title="Get directions in Maps"
+      style={styles.value}>
+      <ThemedText type="small" selectable={false} style={{ textDecorationLine: hover ? 'underline' : 'none' }}>
+        {value}
+        {found ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
+            {'  '}OpenStreetMap
+          </ThemedText>
+        ) : null}
+      </ThemedText>
+    </Pressable>
+  );
+  return (
+    <View style={styles.row}>
+      {narrow ? (
+        <View style={styles.value}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.stackLabel}>
+            {label}
+          </ThemedText>
+          {link}
+        </View>
+      ) : (
+        <>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+            {label}
+          </ThemedText>
+          {link}
+        </>
+      )}
+      <Pressable
+        onPress={() => void Linking.openURL(directions)}
+        accessibilityRole="link"
+        accessibilityLabel={`Directions to ${value}`}
+        hitSlop={6}
+        // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+        title="Directions"
+        style={{ opacity: 0.7 }}>
+        <LineIcon name="pin" color={theme.textSecondary} size={13} />
+      </Pressable>
+      {onOpen ? (
+        <Pressable
+          onPress={onOpen}
+          accessibilityRole="button"
+          accessibilityLabel={`Change ${label.toLowerCase()}`}
+          hitSlop={6}
+          // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+          title={`Change ${label.toLowerCase()}`}
+          style={{ opacity: Platform.OS === 'web' ? 0.6 : 1 }}>
+          <LineIcon name="pencil" color={theme.textSecondary} size={13} />
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -793,6 +895,7 @@ function WhoPicker({ who, people, commit, close }: { who: string[]; people: User
 export const NOTE_LIMIT = LIMITS.itemNotes;
 export const CONFIRMATION_LIMIT = LIMITS.confirmation;
 export const TITLE_LIMIT = LIMITS.itemTitle;
+export const ADDRESS_LIMIT = LIMITS.itemPlace;
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 8, paddingVertical: 3, paddingHorizontal: 6, marginHorizontal: -6 },
