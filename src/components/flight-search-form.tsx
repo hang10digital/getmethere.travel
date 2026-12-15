@@ -48,7 +48,7 @@ export function FlightSearchForm({
         {/* From and To with the swap button between them (on phones, at the right between the two). */}
         <View style={[styles.places, phone && styles.placesPhone, { zIndex: 25 }]}>
           <View style={[styles.place, { zIndex: 2 }]}>
-            <PlaceField label="From" value={v.from} onChange={(from) => onChange({ from })} placeholder="City or airport" />
+            <PlaceField airports label="From" value={v.from} onChange={(from) => onChange({ from })} placeholder="City or airport" />
           </View>
           <Pressable
             onPress={() => onChange({ from: v.to, to: v.from })}
@@ -64,7 +64,7 @@ export function FlightSearchForm({
             <ThemedText style={{ fontSize: 16, lineHeight: 18, color: theme.textSecondary, transform: phone ? [{ rotate: '90deg' }] : undefined }}>⇄</ThemedText>
           </Pressable>
           <View style={[styles.place, { zIndex: 1 }]}>
-            <PlaceField label="To" value={v.to} onChange={(to) => onChange({ to })} placeholder="City or airport" />
+            <PlaceField airports label="To" value={v.to} onChange={(to) => onChange({ to })} placeholder="City or airport" />
           </View>
         </View>
         <DateRange

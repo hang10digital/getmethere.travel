@@ -8,6 +8,8 @@ import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 
 import { apiBase } from './affiliate';
+import { formatDay } from './dates';
+import { sameCityAirports } from './geo';
 
 export type SearchLeg = {
   from: string;
@@ -86,6 +88,66 @@ export function useFlightSearch(s: RouteSearch | null): { loading: boolean; answ
   }, [key]);
   if (!s) return { loading: false };
   return got?.key === key ? { loading: false, answer: got.answer } : { loading: true };
+}
+
+export type Adjusted = { search: RouteSearch; note: string };
+
+const shiftDay = (iso: string, days: number) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+/** What to try when a route and date have no flights: the city's other airports, then dates a little either side. */
+function alternatives(s: RouteSearch): Adjusted[] {
+  const out: Adjusted[] = [];
+  const todayIso = new Date().toISOString().slice(0, 10);
+  for (const to of sameCityAirports(s.to).filter((c) => c !== s.to).slice(0, 2)) {
+    out.push({ search: { ...s, to }, note: `No flights into ${s.to} on those dates, so this is ${to}, the same city’s other airport.` });
+  }
+  for (const from of sameCityAirports(s.from).filter((c) => c !== s.from).slice(0, 1)) {
+    out.push({ search: { ...s, from }, note: `No flights out of ${s.from} on those dates, so this is ${from}, the same city’s other airport.` });
+  }
+  for (const d of [1, -1, 2, -2, 3, -3]) {
+    const depart = shiftDay(s.depart, d);
+    if (depart < todayIso) continue;
+    const ret = s.ret ? shiftDay(s.ret, d) : undefined;
+    out.push({
+      search: { ...s, depart, ret },
+      note: `No flights on ${formatDay(s.depart)}${s.ret ? ` to ${formatDay(s.ret)}` : ''}, so these are ${formatDay(depart)}${ret ? ` to ${formatDay(ret)}` : ''}, the closest dates with flights.`,
+    });
+  }
+  return out;
+}
+
+/**
+ * Like useFlightSearch, but when a search finds no flights it quietly tries the city's other airports
+ * and nearby dates, and says what it changed in `adjusted` (whose `search` is the one that was shown).
+ */
+export function useFlightSearchWithFallback(s: RouteSearch | null): { loading: boolean; answer?: SearchAnswer; adjusted?: Adjusted } {
+  const first = useFlightSearch(s);
+  const key = s ? `${s.from}-${s.to}-${s.depart}-${s.ret ?? ''}-${s.adults ?? 1}-${s.cabin ?? 'economy'}` : '';
+  const [fb, setFb] = useState<{ key: string; answer?: SearchAnswer; adjusted?: Adjusted } | null>(null);
+  const needs = !!s && !first.loading && !!first.answer && !first.answer.flights?.length && !first.answer.error?.startsWith('bad');
+  useEffect(() => {
+    if (!s || !needs) return;
+    let live = true;
+    (async () => {
+      for (const alt of alternatives(s)) {
+        const a = await load(alt.search);
+        if (!live) return;
+        if (a.flights?.length) return setFb({ key, answer: a, adjusted: alt });
+      }
+      if (live) setFb({ key });
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, needs]);
+  if (!needs) return first;
+  if (fb?.key === key) return fb.adjusted ? { loading: false, answer: fb.answer, adjusted: fb.adjusted } : first;
+  return { loading: true };
 }
 
 type BookingLink = { provider: string; airline: boolean; fare: string; price?: number; url: string };

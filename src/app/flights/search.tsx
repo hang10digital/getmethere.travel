@@ -18,7 +18,7 @@ import { formatDay } from '@/lib/dates';
 import { airportWhere } from '@/lib/geo';
 import { money } from '@/lib/deals';
 import { originCode } from '@/lib/fares';
-import { CABIN_LABELS, openAirlineSite, useFlightSearch, type Cabin, type RouteSearch, type SearchFlight, type SearchLeg } from '@/lib/flight-search';
+import { CABIN_LABELS, openAirlineSite, useFlightSearchWithFallback, type Cabin, type RouteSearch, type SearchFlight, type SearchLeg } from '@/lib/flight-search';
 import { useFromField } from '@/lib/flight-home';
 import { formatDuration } from '@/lib/flight-times';
 import { formatTime, usePrefs } from '@/lib/prefs';
@@ -149,11 +149,13 @@ export default function FlightSearchScreen() {
   const narrow = width < 700;
 
   // The search that ran is the one in the URL, so Back and reloads keep it.
-  const asked: RouteSearch | null =
+  const requested: RouteSearch | null =
     params.from && params.to && params.depart
       ? { from: params.from, to: params.to, depart: params.depart, ret: params.return || undefined, adults: askedAdults, cabin: askedCabin }
       : null;
-  const { loading, answer } = useFlightSearch(asked);
+  // With no flights it tries nearby dates and the city's other airports; `asked` is what is on screen then.
+  const { loading, answer, adjusted } = useFlightSearchWithFallback(requested);
+  const asked = adjusted?.search ?? requested;
 
   /** Runs the search in the form, with any just-changed trip options (which can't wait for state). */
   const search = (over: Partial<SearchFormValue> = {}) => {
@@ -326,6 +328,11 @@ export default function FlightSearchScreen() {
                       }.`
                 }`}
           </ThemedText>
+          {adjusted ? (
+            <ThemedText type="small" style={{ color: Accent }}>
+              {adjusted.note}
+            </ThemedText>
+          ) : null}
           {loading ? <Skeleton /> : null}
           {!loading && !results.length ? (
             <View style={{ gap: Spacing.two, alignItems: 'flex-start' }}>

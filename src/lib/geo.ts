@@ -233,13 +233,19 @@ export function placeOf(text?: string): Place | undefined {
   return found;
 }
 
+/** The main airport of cities with several big ones, so they lead (London → Heathrow, not Gatwick). */
+const MAIN_AIRPORTS = new Set(
+  'LHR JFK CDG HND MXP ORD IAD FCO SVO IST KIX ICN GRU EZE PVG PEK BKK IAH DFW LAX MIA ARN BER GIG CGK YYZ YUL OSL CPH HEL WAW BUH OTP BOM DEL SJO SAL MEX TXL BSB SSA'.split(' '),
+);
+const airportRank = (code: string) => (MAIN_AIRPORTS.has(code) ? 10 : 0) + (data().airports.get(code)?.size ?? 0);
+
 const KIND_ORDER: Record<PlaceKind, number> = { continent: 0, country: 1, city: 2, airport: 3, region: 4 };
 
 /**
  * Places to suggest as someone types, best first. Exact matches lead, then places that have trips
  * (`known` holds keys found in trips), then bigger places. Typing a code ("SAN") puts that airport first.
  */
-export function searchPlaces(typed: string, opts: { continents?: boolean; known?: Set<string>; limit?: number } = {}): Place[] {
+export function searchPlaces(typed: string, opts: { continents?: boolean; known?: Set<string>; limit?: number; airports?: boolean } = {}): Place[] {
   const q = norm(typed);
   if (!q) return [];
   const { airports, countries, regions, cities } = data();
@@ -256,7 +262,7 @@ export function searchPlaces(typed: string, opts: { continents?: boolean; known?
   const code = typed.trim().toUpperCase();
   if (/^[a-z]{3}$/.test(q) && airports.has(code)) {
     const p = airportPlace(airports.get(code)!);
-    const caps = typed.trim() === code;
+    const caps = typed.trim() === code || !!opts.airports;
     out.push({ p, score: caps ? -10 : 100 + (opts.known?.has(p.key) ? 0 : 50) + KIND_ORDER.airport * 3 - p.size });
   }
   if (opts.continents) for (const c of Object.values(CONTINENTS)) add(continentPlace(c), norm(c));
@@ -269,11 +275,27 @@ export function searchPlaces(typed: string, opts: { continents?: boolean; known?
   for (const r of regions.values()) if (norm(r.name).startsWith(q)) add(regionPlace(r), norm(r.name));
 
   const seen = new Set<string>();
-  return out
+  const ranked = out
     .sort((a, b) => a.score - b.score)
     .map((o) => o.p)
-    .filter((p) => !seen.has(p.label) && seen.add(p.label))
-    .slice(0, opts.limit ?? 6);
+    .filter((p) => !seen.has(p.label) && seen.add(p.label));
+  if (!opts.airports) return ranked.slice(0, opts.limit ?? 6);
+
+  // For flights, a city with several airports reads "London · all airports" and is followed by each airport
+  // (London (LHR), London (LGW)…), biggest first, so either can be picked.
+  const flat: Place[] = [];
+  for (const p of ranked) {
+    const codes = p.kind === 'city' ? p.keys.filter((k) => k.startsWith('a:')).map((k) => k.slice(2)) : [];
+    if (codes.length < 2) {
+      flat.push(p);
+      continue;
+    }
+    codes.sort((x, y) => airportRank(y) - airportRank(x));
+    flat.push({ ...p, detail: `City · all airports (${codes.join(', ')})` });
+    for (const c of codes) if (flat.length < (opts.limit ?? 6) + 4) flat.push(airportPlace(airports.get(c)!));
+  }
+  const seen2 = new Set<string>();
+  return flat.filter((p) => !seen2.has(p.label) && seen2.add(p.label)).slice(0, opts.limit ?? 6);
 }
 
 /** "US-CA" → "California". */
@@ -287,7 +309,7 @@ export function sameCityAirports(code: string): string[] {
   const a = airports.get(code.toUpperCase());
   if (!a) return [];
   const city = cities.get(`${a.country}:${norm(a.city)}`);
-  return [...(city?.airports ?? [a.code])].sort((x, y) => (airports.get(y)?.size ?? 0) - (airports.get(x)?.size ?? 0));
+  return [...(city?.airports ?? [a.code])].sort((x, y) => airportRank(y) - airportRank(x));
 }
 
 /** The city, state and country an airport is in, by name: SAN → San Diego, California, United States. */
