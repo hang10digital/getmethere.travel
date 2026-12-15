@@ -54,7 +54,7 @@ export const HERO_PHOTOS: { key: string; place: string }[] = [
 const LAST_HERO = 'getmethere-ai-hero';
 
 /** Picks this visit's hero photo once, avoiding the one shown last time. */
-function useHeroPhoto() {
+export function useHeroPhoto() {
   const [pick] = useState(() => {
     let last = -1;
     try {
@@ -91,13 +91,13 @@ export function draftPhoto(r: SavedDraft): string | undefined {
 }
 
 /** "✨ 10,493 AI credits · ~1,000 a draft · Get more", as a quiet glassy pill (on the hero) or a plain one. */
-export function CreditsBadge({ credits, used, perDraft, onDark }: { credits: AiCredits; used?: number; perDraft: number; onDark?: boolean }) {
+export function CreditsBadge({ credits, used, perDraft, onDark, unit = 'a draft' }: { credits: AiCredits; used?: number; perDraft: number; onDark?: boolean; unit?: string }) {
   const theme = useTheme();
   const phone = useWindowDimensions().width < 640;
   const fg = onDark ? '#ffffff' : theme.text;
   const soft = onDark ? 'rgba(255,255,255,0.8)' : theme.textSecondary;
   const extra = [
-    used ? `this draft used ${formatCredits(used)}` : `~${formatCredits(perDraft)} a draft`,
+    used ? `this draft used ${formatCredits(used)}` : `~${formatCredits(perDraft)} ${unit}`,
     credits.rollover ? `${formatCredits(credits.rollover)} from last month end this month` : '',
     credits.monthlyAllowance ? `+${formatCredits(credits.monthlyAllowance)} on the 1st` : '',
   ].filter(Boolean);
@@ -138,6 +138,7 @@ export function AiHero({
   action,
   badge,
   editing,
+  tabs,
 }: {
   prompt: string;
   onPrompt: (t: string) => void;
@@ -152,6 +153,8 @@ export function AiHero({
   badge?: ReactNode;
   /** Editing the brief of an existing draft. */
   editing?: boolean;
+  /** Plan a trip / Ask anything switch, in place of the eyebrow. */
+  tabs?: ReactNode;
 }) {
   const theme = useTheme();
   const width = useWindowDimensions().width;
@@ -169,7 +172,7 @@ export function AiHero({
       />
       <View style={[styles.heroInner, phone && { padding: Spacing.three, paddingTop: Spacing.four }]}>
         <View style={styles.heroTop}>
-          <ThemedText style={styles.eyebrow}>✨ AI PLANNER</ThemedText>
+          {tabs ?? <ThemedText style={styles.eyebrow}>✨ AI PLANNER</ThemedText>}
           {badge}
         </View>
         <View style={{ gap: Spacing.two, maxWidth: 680 }}>
@@ -245,6 +248,34 @@ function chipIcon(c: string) {
   if (/\$/.test(c)) return '💰';
   if (/day|week|month|spring|summer|autumn|fall|winter|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/i.test(c)) return '🗓️';
   return '';
+}
+
+/**
+ * The AI Planner's two modes as a frosted switch on the hero photo: plan a whole trip (/trips/ai) or
+ * ask anything about travel (/ask). Each is its own page, so links and Back work as usual.
+ */
+export function AiModeTabs({ current }: { current: 'plan' | 'ask' }) {
+  const tabs = [
+    { key: 'plan', label: '✨ Plan a trip', href: '/trips/ai' },
+    { key: 'ask', label: '💬 Ask anything', href: '/ask' },
+  ] as const;
+  return (
+    <View style={styles.modeTabs} accessibilityRole="tablist">
+      {tabs.map((t) => {
+        const on = t.key === current;
+        return (
+          <Pressable
+            key={t.key}
+            onPress={() => !on && router.replace(t.href)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.modeTab, on ? styles.modeTabOn : hovered ? { backgroundColor: 'rgba(255,255,255,0.12)' } : null]}>
+            <ThemedText style={[styles.modeText, on && { color: '#0B3D4A' }]}>{t.label}</ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 /** The big "✨ Draft my trip" button: primary (green), or with quiet a secondary (outlined) one. */
@@ -591,6 +622,10 @@ const styles = StyleSheet.create({
   heroCreditText: { color: 'rgba(255,255,255,0.75)', fontSize: 11, lineHeight: 14 },
   heroInner: { padding: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
+  modeTabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
+  modeTab: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  modeTabOn: { backgroundColor: '#ffffff' },
+  modeText: { color: '#ffffff', fontSize: 14, fontWeight: '800' },
   eyebrow: { color: '#ffffff', fontSize: 13, fontWeight: '800', letterSpacing: 1.5, opacity: 0.9 },
   headline: { color: '#ffffff', fontSize: 46, lineHeight: 52, fontWeight: '800', letterSpacing: -0.5 },
   sub: { color: 'rgba(255,255,255,0.92)', fontSize: 17, lineHeight: 25 },

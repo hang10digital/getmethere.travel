@@ -16,18 +16,16 @@ import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
 import { airlineLogoFallbackUrl, airlineLogoUrl } from '@/lib/airlines';
 import { formatDay } from '@/lib/dates';
-import { airportWhere } from '@/lib/geo';
 import { money } from '@/lib/deals';
 import { originCode } from '@/lib/fares';
-import { CABIN_LABELS, openAirlineSite, adjustedNote, checkedLabel, useFlightSearch, type Cabin, type RouteSearch, type SearchFlight, type SearchLeg } from '@/lib/flight-search';
+import { CABIN_LABELS, cityOf, legItem, tripDates, tripTitle, openAirlineSite, adjustedNote, checkedLabel, useFlightSearch, type Cabin, type RouteSearch, type SearchFlight, type SearchLeg } from '@/lib/flight-search';
 import { useFromField } from '@/lib/flight-home';
 import { formatDuration } from '@/lib/flight-times';
 import { formatTime, usePrefs } from '@/lib/prefs';
-import { getState, selectCurrentUser, useStore, type NewItem } from '@/lib/store';
+import { getState, selectCurrentUser, useStore } from '@/lib/store';
 import { LIVE_FLIGHT_PLANS } from '@/lib/plans';
 import { addItem, createTrip, PlanLimitError } from '@/lib/api';
 import { setItemCost } from '@/lib/budget';
-import type { FlightLeg } from '@/lib/types';
 import { askToJoin } from '@/lib/join-prompt';
 import { usePageMeta } from '@/lib/page-meta';
 
@@ -827,40 +825,6 @@ function BookButton({ onPress }: { onPress: () => void }) {
 }
 
 /** An airport's city for item titles ("Salt Lake City"), or its code when we don't know it. */
-const cityOf = (code: string) => airportWhere(code)?.city ?? code;
-
-/** A searched flight as one itinerary item: first take-off to last landing, with each connection as a leg. */
-function legItem(leg: SearchLeg, airline: string): NewItem {
-  const stops = [leg.from, ...leg.via, leg.to];
-  const legs: FlightLeg[] | undefined =
-    leg.flights.length > 1
-      ? leg.flights.map((flightNumber, i) => ({
-          fromCode: stops[i],
-          toCode: stops[i + 1],
-          airline,
-          flightNumber,
-          ...(i === 0 ? { day: leg.depart.slice(0, 10), time: leg.depart.slice(11, 16) } : {}),
-          ...(i === leg.flights.length - 1 && leg.arrive ? { endDay: leg.arrive.slice(0, 10), endTime: leg.arrive.slice(11, 16) } : {}),
-        }))
-      : undefined;
-  return {
-    category: 'travel',
-    subtype: 'flight',
-    title: `Fly ${cityOf(leg.from)} to ${cityOf(leg.to)}`,
-    day: leg.depart.slice(0, 10),
-    time: leg.depart.slice(11, 16),
-    details: {
-      from: cityOf(leg.from),
-      to: cityOf(leg.to),
-      fromCode: leg.from,
-      toCode: leg.to,
-      airline: airline || undefined,
-      flightNumber: leg.flights.join(', ') || undefined,
-      ...(leg.arrive ? { endDay: leg.arrive.slice(0, 10), endTime: leg.arrive.slice(11, 16) } : {}),
-      ...(legs ? { legs } : {}),
-    },
-  };
-}
 
 /**
  * "+ Add to trip": both flights go onto the trip's days with times, airports and flight numbers, and the
@@ -916,18 +880,6 @@ function AddToTripButton({ flight: f, party, oneLeg, label }: { flight: SearchFl
 }
 
 /** The days a trip with these flights covers: first take-off to last landing. */
-function tripDates(f: SearchFlight, oneLeg?: boolean) {
-  const last = !oneLeg && f.back ? f.back : f.out;
-  return { start: f.out.depart.slice(0, 10), end: (last.arrive ?? last.depart).slice(0, 10) };
-}
-
-/** "Atlanta, Jan 4–11", "Atlanta, Jan 30–Feb 6" or, one way, "Atlanta, Jan 4". */
-function tripTitle(f: SearchFlight, oneLeg?: boolean) {
-  const { start, end } = tripDates(f, oneLeg);
-  const md = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const when = !oneLeg && f.back && end !== start ? (start.slice(0, 7) === end.slice(0, 7) ? `${md(start)}–${Number(end.slice(8))}` : `${md(start)}–${md(end)}`) : md(start);
-  return `${cityOf(f.out.to)}, ${when}`;
-}
 
 /**
  * "Start a trip with these flights": one tap makes a new trip named for the city and dates, puts both

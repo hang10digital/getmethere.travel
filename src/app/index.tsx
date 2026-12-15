@@ -8,6 +8,7 @@ import { EventCard, eventHref, eventsHref } from '@/components/event-ui';
 import { guideHref } from '@/components/guide-ui';
 import { FlightDealCard } from '@/components/flight-deal-card';
 import { IdeaIconRow } from '@/components/home-cards';
+import { AskBox } from '@/components/ask-box';
 import { GuideCard, guideEntries, HomeSlider, QuickDoors, TripStrip, type Slide } from '@/components/home-feed';
 import { CityCard, PlacePhoto } from '@/components/place-card';
 import { PublicHome } from '@/components/home-public';
@@ -264,6 +265,8 @@ export default function HomeScreen() {
       <HomeSlider slides={slides} />
 
       <QuickDoors />
+
+      <AskBox />
 
       <View style={{ gap: Spacing.three }}>
         <View style={s.headRow}>

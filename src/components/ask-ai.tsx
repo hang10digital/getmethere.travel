@@ -1,0 +1,840 @@
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Link, router, type Href } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+
+import { AiFeedbackBar } from '@/components/ai-feedback-bar';
+import { AiModeTabs, CreditsBadge, useHeroPhoto } from '@/components/ai-planner-home';
+import { guideHref } from '@/components/guide-ui';
+import { LineIcon } from '@/components/line-icon';
+import { Photo } from '@/components/place-card';
+import { AddToTripButton } from '@/components/save-to-trip';
+import { ThemedText } from '@/components/themed-text';
+import { TopUpCredits } from '@/components/top-up-credits';
+import { openTripPicker } from '@/components/trip-picker';
+import { ErrorText } from '@/components/ui';
+import { Accent, Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { openPartner } from '@/lib/affiliate';
+import { ASK_MESSAGE_MAX, askAi, deleteAskMessage, deleteChat, loadChat, newChatId, recentChats, type AskCard, type AskChat, type AskMessage } from '@/lib/ai-ask';
+import { rateAi } from '@/lib/ai-feedback';
+import { ASK_CREDITS, minAskCredits, useAiSettings } from '@/lib/ai-settings';
+import { AiPlanError, afterSpend, formatCredits, getAiCredits, type AiCredits } from '@/lib/ai-trip';
+import { airlineLogoUrl } from '@/lib/airlines';
+import { formatDay } from '@/lib/dates';
+import { money } from '@/lib/deals';
+import { citySlug } from '@/lib/discover';
+import { directionsUrl } from '@/lib/directions';
+import { cityOf, legItem, tripDates, tripTitle, useFlightSearch, type Cabin, type SearchFlight } from '@/lib/flight-search';
+import { formatDuration } from '@/lib/flight-times';
+import { useHotelSearch } from '@/lib/hotel-search';
+import { formatTime } from '@/lib/prefs';
+import { standInFor } from '@/lib/stock-photos';
+import type { User } from '@/lib/types';
+
+/*
+ * Ask AI (/ask): a general travel chat. A photo hero with a big question box and example questions, then
+ * the conversation: the answer as a bubble, our own trips/places/experiences/guides as cards with + Add to
+ * trip, live flight and hotel searches, a directions button, and follow-up questions to tap.
+ * The AI work happens in api/ask.ts; this only draws it.
+ */
+
+/** Example questions, with the asker's home town where it makes them personal. */
+function starters(home?: string) {
+  const town = home?.split(',')[0].trim();
+  return [
+    town ? `Honeymoon ideas from ${town}` : 'Where should we go for our honeymoon?',
+    town ? `Most-saved trips from ${town}` : 'What are the most-saved trips right now?',
+    'How do I get from my hotel to the beach?',
+    'Best time to visit Japan?',
+    town ? `Cheap long weekends from ${town}` : 'Ideas for a cheap long weekend',
+    'What should I pack for Iceland in winter?',
+  ];
+}
+
+const MORE = ['Any hidden gems nearby?', 'What do people book ahead?', 'Where should I stay?', 'Plan me a rainy day', 'Best food to try there?'];
+
+export function AskAi({ user, chat, q }: { user: User; chat?: string; q?: string }) {
+  const theme = useTheme();
+  const settings = useAiSettings();
+  const phone = useWindowDimensions().width < 640;
+  const [chatId, setChatId] = useState(() => chat ?? newChatId());
+  const [messages, setMessages] = useState<AskMessage[]>([]);
+  const [loading, setLoading] = useState(!!chat);
+  const [recent, setRecent] = useState<AskChat[]>([]);
+  const [credits, setCredits] = useState<AiCredits | null | undefined>(undefined);
+  const [text, setText] = useState(q ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [upgrade, setUpgrade] = useState(false);
+  const lastQuestion = useRef<unknown>(null);
+
+  useEffect(() => {
+    let live = true;
+    getAiCredits(user.plan)
+      .then((c) => live && setCredits(c))
+      .catch(() => live && setCredits(null));
+    recentChats().then((r) => live && setRecent(r));
+    return () => {
+      live = false;
+    };
+  }, [user.plan]);
+
+  // Opening a saved conversation (?chat=…). Not the one on screen (its id goes into the link after the first answer).
+  const shown = useRef<string | null>(chat ? null : chatId);
+  useEffect(() => {
+    if (!chat || chat === shown.current) return;
+    shown.current = chat;
+    let live = true;
+    setLoading(true);
+    setChatId(chat);
+    loadChat(chat).then((m) => {
+      if (!live) return;
+      setMessages(m);
+      setLoading(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [chat]);
+
+  // Keep the newest question in view while its answer arrives (web).
+  const scrollToLatest = () =>
+    setTimeout(() => (lastQuestion.current as unknown as HTMLElement | null)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50);
+
+  // replacing: the answer Try again replaces.
+  const send = async (message = text, regenerate = false, replacing?: string) => {
+    const m = message.trim();
+    if (!m || busy) return;
+    setBusy(true);
+    setError(null);
+    setUpgrade(false);
+    if (!regenerate) {
+      setText('');
+      setMessages((all) => [...all, { id: 'pending', role: 'user', content: m, cards: [], createdAt: new Date().toISOString() }]);
+      scrollToLatest();
+    }
+    try {
+      const res = await askAi(chatId, m, regenerate);
+      setMessages((all) => (regenerate ? [...all.filter((x) => x.id !== replacing), res.answer] : [...all.filter((x) => x.id !== 'pending'), res.question, res.answer]));
+      if (credits && res.credits) setCredits(afterSpend(credits, res.credits.left));
+      if (!messages.length && !regenerate) setRecent((r) => [{ chatId, title: m, messages: 2, lastAt: new Date().toISOString() }, ...r.filter((x) => x.chatId !== chatId)]);
+      if (Platform.OS === 'web' && !chat) router.setParams({ chat: chatId, q: undefined });
+    } catch (e) {
+      if (!regenerate) {
+        setMessages((all) => all.filter((x) => x.id !== 'pending'));
+        setText(m);
+      }
+      setError((e as Error).message);
+      setUpgrade(e instanceof AiPlanError && e.upgrade);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A question from elsewhere (?q=… from Home or a city page) is asked straight away.
+  const askedQ = useRef(false);
+  useEffect(() => {
+    if (!q || askedQ.current || credits === undefined) return;
+    askedQ.current = true;
+    void send(q);
+    // send is recreated each render; this only runs once per page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, credits === undefined]);
+
+  const lastAnswerId = [...messages].reverse().find((x) => x.role === 'assistant')?.id;
+  const questionOf = (m: AskMessage) => {
+    const i = messages.findIndex((x) => x.id === m.id);
+    return [...messages.slice(0, i)].reverse().find((x) => x.role === 'user')?.content ?? '';
+  };
+  const feedback = (m: AskMessage, rating: 1 | -1, reason?: string, regenerated = false) =>
+    void rateAi(user.id, {
+      kind: 'ask',
+      rating,
+      ref: `${chatId}:${m.id}`,
+      prompt: questionOf(m),
+      answer: { reply: m.content, cards: m.cards.map((c) => c.kind) },
+      model: m.model,
+      reason,
+      regenerated,
+    });
+  const retry = () => {
+    const old = messages.find((x) => x.id === lastAnswerId);
+    if (!old || busy) return;
+    feedback(old, -1, undefined, true);
+    void deleteAskMessage(old.id);
+    void send(questionOf(old), true, old.id);
+  };
+
+  const newChat = () => {
+    if (busy) return;
+    const id = newChatId();
+    shown.current = id;
+    setChatId(id);
+    setMessages([]);
+    setText('');
+    setError(null);
+    router.setParams({ chat: undefined, q: undefined });
+  };
+  const openChat = (c: AskChat) => router.setParams({ chat: c.chatId, q: undefined });
+  const removeChat = (c: AskChat) => {
+    setRecent((all) => all.filter((x) => x.chatId !== c.chatId));
+    void deleteChat(c.chatId);
+    if (c.chatId === chatId) newChat();
+  };
+
+  const outOfCredits = upgrade || (credits ? credits.total < minAskCredits(settings) : false);
+  const perAsk = ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–');
+  const started = messages.length > 0 || loading;
+
+  const composer = (big: boolean) =>
+    outOfCredits ? (
+      <TopUpCredits monthly={settings.monthly[user.plan]} what="keep asking" />
+    ) : (
+      <View style={[big ? styles.promptCard : styles.composer, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          multiline
+          maxLength={ASK_MESSAGE_MAX}
+          placeholder={big ? 'Ask anything: where to go, how to get there, what people love…' : 'Ask a follow-up…'}
+          placeholderTextColor={theme.textSecondary}
+          style={[big ? styles.promptInput : styles.input, { color: theme.text }, big && phone && { fontSize: 17, minHeight: 90 }]}
+          accessibilityLabel="Ask AI a travel question"
+          onKeyPress={(e) => {
+            const ev = e.nativeEvent as { key: string; shiftKey?: boolean };
+            if (ev.key === 'Enter' && !ev.shiftKey) {
+              (e as unknown as { preventDefault?: () => void }).preventDefault?.();
+              void send();
+            }
+          }}
+        />
+        <Pressable
+          onPress={() => send()}
+          disabled={busy || !text.trim()}
+          accessibilityRole="button"
+          accessibilityLabel="Ask"
+          style={({ pressed }) => [styles.sendBtn, { opacity: busy || !text.trim() ? 0.45 : pressed ? 0.8 : 1 }, big && styles.sendBig]}>
+          {big ? <ThemedText style={{ color: '#ffffff', fontWeight: '800', fontSize: 16 }}>Ask</ThemedText> : null}
+          <LineIcon name="arrowUp" color="#ffffff" size={big ? 18 : 20} />
+        </Pressable>
+      </View>
+    );
+
+  if (!started) {
+    return (
+      <View style={{ gap: Spacing.five }}>
+        <AskHero phone={phone} badge={credits ? <CreditsBadge credits={credits} perDraft={ASK_CREDITS[settings.assistantModel][1]} unit="a question" onDark /> : null}>
+          {composer(true)}
+          <View style={styles.starters}>
+            {starters(user.homeCity).map((s) => (
+              <Pressable key={s} onPress={() => send(s)} disabled={busy || outOfCredits} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.starter, hovered && { backgroundColor: 'rgba(255,255,255,0.28)' }]}>
+                <ThemedText style={styles.starterText}>{s}</ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        </AskHero>
+        <ErrorText message={error} />
+        <WhatItKnows />
+        {recent.length ? <RecentChats chats={recent} onOpen={openChat} onRemove={removeChat} /> : null}
+      </View>
+    );
+  }
+
+  const followups = (() => {
+    const last = messages[messages.length - 1];
+    if (last?.role === 'assistant' && last.followups?.length) return last.followups;
+    const asked = new Set(messages.filter((m) => m.role === 'user').map((m) => m.content.toLowerCase()));
+    return MORE.filter((p) => !asked.has(p.toLowerCase())).slice(0, 3);
+  })();
+  const lastUserId = [...messages].reverse().find((m) => m.role === 'user')?.id;
+
+  return (
+    <View style={{ gap: Spacing.four, paddingBottom: Spacing.four }}>
+      <View style={styles.topBar}>
+        <Pressable onPress={newChat} disabled={busy} accessibilityRole="button" hitSlop={8}>
+          <ThemedText style={{ color: Accent, fontWeight: '700' }}>＋ New question</ThemedText>
+        </Pressable>
+        <View style={styles.topRight}>
+          {phone ? null : (
+            <Pressable onPress={() => router.push('/trips/ai')} accessibilityRole="link" hitSlop={8}>
+              <ThemedText type="small" themeColor="textSecondary">
+                ✨ Plan a whole trip
+              </ThemedText>
+            </Pressable>
+          )}
+          {credits ? <CreditsBadge credits={credits} perDraft={ASK_CREDITS[settings.assistantModel][1]} unit="a question" /> : null}
+        </View>
+      </View>
+
+      {loading ? <ActivityIndicator color={Accent} /> : null}
+
+      {messages.map((m) =>
+        m.role === 'user' ? (
+          <View key={m.id} ref={m.id === lastUserId || m.id === 'pending' ? (el: unknown) => void (lastQuestion.current = el) : undefined} style={styles.userRow}>
+            <View style={[styles.userBubble, { backgroundColor: Accent }]}>
+              <ThemedText style={{ color: '#ffffff', fontSize: 16, lineHeight: 23 }}>{m.content}</ThemedText>
+            </View>
+          </View>
+        ) : (
+          <View key={m.id} style={styles.answer}>
+            <View style={styles.answerHead}>
+              {phone ? null : (
+                <View style={styles.avatar}>
+                  <ThemedText style={{ fontSize: 15 }}>✨</ThemedText>
+                </View>
+              )}
+              <View style={[styles.aiBubble, { backgroundColor: theme.backgroundElement }]}>
+                <AnswerText text={m.content} />
+              </View>
+            </View>
+            {m.cards.length ? <AnswerCards cards={m.cards} /> : null}
+            {!m.id.startsWith('a-') ? (
+              <View style={{ paddingLeft: phone ? 0 : 44 }}>
+                <AiFeedbackBar key={`fb-${m.id}`} onRate={(rating, reason) => feedback(m, rating, reason)} onRetry={m.id === lastAnswerId ? retry : undefined} retrying={busy} />
+              </View>
+            ) : null}
+          </View>
+        ),
+      )}
+
+      {busy ? <Thinking /> : null}
+      <ErrorText message={error} />
+
+      {!busy && !outOfCredits && followups.length ? (
+        <View style={[styles.followups, { paddingLeft: phone ? 0 : 44 }]}>
+          {followups.map((f) => (
+            <Pressable key={f} onPress={() => send(f)} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.followup, { borderColor: hovered ? Accent : theme.backgroundSelected, backgroundColor: theme.background }]}>
+              <ThemedText type="small" style={{ fontWeight: '600' }}>
+                {f}
+              </ThemedText>
+              <LineIcon name="arrowUp" color={Accent} size={14} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      <View style={[styles.composerWrap, { backgroundColor: theme.background }]}>
+        {composer(false)}
+        {credits && !outOfCredits ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
+            {phone ? `About ${perAsk} credits a question · Check times and prices before you book.` : `A question uses about ${perAsk} credits · Answers can be wrong, so check times and prices before you book.`}
+          </ThemedText>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+// ---------- Start page pieces ----------
+
+function AskHero({ phone, badge, children }: { phone: boolean; badge: ReactNode; children: ReactNode }) {
+  const hero = useHeroPhoto();
+  return (
+    <View style={styles.hero}>
+      <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <Image source={{ uri: hero.cover.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} accessibilityLabel={hero.place} />
+      <LinearGradient colors={['rgba(4,30,40,0.6)', 'rgba(4,30,40,0.4)', 'rgba(4,30,40,0.85)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <View style={[styles.heroInner, phone && { padding: Spacing.three, paddingTop: Spacing.four }]}>
+        <View style={styles.heroTop}>
+          <AiModeTabs current="ask" />
+          {badge}
+        </View>
+        <View style={{ gap: Spacing.two, maxWidth: 680 }}>
+          <ThemedText style={[styles.headline, phone && { fontSize: 32, lineHeight: 38 }]}>Ask anything about travel</ThemedText>
+          <ThemedText style={styles.sub}>Where to go, how to get around, when to book. Answers use what real travellers saved on getmethere, live flight and hotel prices, and your own trips.</ThemedText>
+        </View>
+        {children}
+        <ThemedText style={styles.credit} numberOfLines={1}>
+          📍 {hero.place}
+        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
+const KNOWS: { icon: string; title: string; text: string }[] = [
+  { icon: '🧭', title: 'Real trips', text: 'Trips other travellers shared, ranked by how often they were saved.' },
+  { icon: '📍', title: 'Places people love', text: 'Sights, food and stays from our catalog, with saves and votes.' },
+  { icon: '✈️', title: 'Live flights and hotels', text: 'Real fares and prices, ready to book or add to a trip.' },
+  { icon: '🧳', title: 'Your trips', text: 'Ask about your own plans: “how do I get from my hotel to…”. Only you see your chat.' },
+];
+
+function WhatItKnows() {
+  const theme = useTheme();
+  const wide = useWindowDimensions().width >= 900;
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <ThemedText style={styles.sectionTitle}>What it knows</ThemedText>
+      <View style={[styles.knowsGrid, { flexDirection: wide ? 'row' : 'column' }]}>
+        {KNOWS.map((k) => (
+          <View key={k.title} style={[styles.know, { backgroundColor: theme.backgroundElement }, wide && { flex: 1 }]}>
+            <ThemedText style={{ fontSize: 26 }}>{k.icon}</ThemedText>
+            <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+              {k.title}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {k.text}
+            </ThemedText>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function RecentChats({ chats, onOpen, onRemove }: { chats: AskChat[]; onOpen: (c: AskChat) => void; onRemove: (c: AskChat) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText style={styles.sectionTitle}>Your recent questions</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Private to you. We keep your last 30.
+      </ThemedText>
+      <View style={{ gap: Spacing.one }}>
+        {chats.slice(0, 12).map((c) => (
+          <View key={c.chatId} style={[styles.recentRow, { borderColor: theme.backgroundSelected }]}>
+            <Pressable onPress={() => onOpen(c)} accessibilityRole="link" style={{ flex: 1, flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
+              <LineIcon name="chat" color={theme.textSecondary} size={16} />
+              <ThemedText numberOfLines={1} style={{ flex: 1 }}>
+                {c.title}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {formatDay(c.lastAt.slice(0, 10))}
+              </ThemedText>
+            </Pressable>
+            <Pressable onPress={() => onRemove(c)} accessibilityRole="button" accessibilityLabel={`Delete “${c.title}”`} hitSlop={8}>
+              <LineIcon name="trash" color={theme.textSecondary} size={15} />
+            </Pressable>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// ---------- The answer ----------
+
+/** The reply text: paragraphs and "- " lists, nothing fancier. */
+function AnswerText({ text }: { text: string }) {
+  const blocks = text.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  return (
+    <View style={{ gap: Spacing.two }}>
+      {blocks.map((b, i) => {
+        const lines = b.split('\n');
+        if (lines.every((l) => /^\s*[-•]\s+/.test(l))) {
+          return (
+            <View key={i} style={{ gap: 4 }}>
+              {lines.map((l, j) => (
+                <View key={j} style={{ flexDirection: 'row', gap: Spacing.two }}>
+                  <ThemedText style={styles.answerText}>•</ThemedText>
+                  <ThemedText style={[styles.answerText, { flex: 1 }]}>{l.replace(/^\s*[-•]\s+/, '')}</ThemedText>
+                </View>
+              ))}
+            </View>
+          );
+        }
+        return (
+          <ThemedText key={i} style={styles.answerText}>
+            {b}
+          </ThemedText>
+        );
+      })}
+    </View>
+  );
+}
+
+const PLANE_STEPS = ['Reading your question', 'Looking through saved trips', 'Checking places travellers love', 'Putting it together'];
+
+function Thinking() {
+  const theme = useTheme();
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setStep((s) => Math.min(s + 1, PLANE_STEPS.length - 1)), 2600);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <View style={styles.answerHead}>
+      <View style={styles.avatar}>
+        <ThemedText style={{ fontSize: 15 }}>✨</ThemedText>
+      </View>
+      <View style={[styles.aiBubble, styles.thinking, { backgroundColor: theme.backgroundElement }]}>
+        <ActivityIndicator color={Accent} size="small" />
+        <ThemedText type="small" themeColor="textSecondary">
+          {PLANE_STEPS[step]}…
+        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
+/** Cards under an answer: photo cards scroll sideways; searches and directions take the full width. */
+function AnswerCards({ cards }: { cards: AskCard[] }) {
+  const phone = useWindowDimensions().width < 640;
+  const photo = cards.filter((c) => c.kind === 'trip' || c.kind === 'place' || c.kind === 'experience' || c.kind === 'guide' || c.kind === 'airport');
+  const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions');
+  return (
+    <View style={{ gap: Spacing.three, paddingLeft: phone ? 0 : 44 }}>
+      {photo.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.three, paddingRight: Spacing.three }}>
+          {photo.map((c, i) => (
+            <PhotoCard key={i} card={c} />
+          ))}
+        </ScrollView>
+      ) : null}
+      {wide.map((c, i) =>
+        c.kind === 'flights' ? <FlightsCard key={`w${i}`} card={c} /> : c.kind === 'hotels' ? <HotelsCard key={`w${i}`} card={c} /> : c.kind === 'directions' ? <DirectionsCard key={`w${i}`} card={c} /> : null,
+      )}
+    </View>
+  );
+}
+
+const CARD_W = 236;
+
+function PhotoCard({ card }: { card: AskCard }) {
+  const theme = useTheme();
+  let href: Href | null = null;
+  let kicker = '';
+  let title = '';
+  let sub = '';
+  let image: ReactNode = null;
+  let plus: ReactNode = null;
+  let onPress: (() => void) | undefined;
+  if (card.kind === 'trip') {
+    href = `/trips/${card.id}`;
+    kicker = 'TRIP';
+    title = card.title;
+    sub = [card.days ? `${card.days} days` : '', card.saves ? `♥ ${card.saves} saves` : '', card.places.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+    image = card.cover ? <Image source={{ uri: card.cover }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#0B5D73', '#0E9F8B']} style={StyleSheet.absoluteFill} />;
+    plus = <AddToTripButton label="Save to one of your trips" thing={{ kind: 'trip', key: card.id, name: card.title, location: card.destination, photoUrl: card.cover }} />;
+  } else if (card.kind === 'place') {
+    href = `/places/${citySlug(card.cityKey)}/${card.slug}` as Href;
+    kicker = card.category === 'stay' ? 'STAY' : (card.subtype ?? 'PLACE').toUpperCase();
+    title = card.name;
+    sub = [card.location, card.saves ? `♥ ${card.saves}` : ''].filter(Boolean).join(' · ');
+    image = <Photo id={`${card.cityKey}/${card.slug}`} url={card.photo} icon={card.category === 'stay' ? '🛏️' : '📍'} height={150} standIn={standInFor(card.category, card.subtype, card.name)} />;
+    plus = <AddToTripButton place={{ title: card.name, category: card.category as 'stay' | 'activity', subtype: card.subtype ?? 'other', location: card.location ?? card.cityKey, photoUrl: card.photo }} />;
+  } else if (card.kind === 'experience') {
+    kicker = card.label.toUpperCase();
+    title = card.title;
+    sub = `by ${card.provider} · Get tickets`;
+    onPress = () => openPartner(card.url);
+    image = <Photo id={`exp:${card.url}`} icon="🎟️" height={150} standIn={standInFor('activity', 'tour', card.title)} now />;
+    plus = <AddToTripButton place={{ title: card.title, category: 'activity', subtype: 'tour', location: card.city }} />;
+  } else if (card.kind === 'guide') {
+    href = guideHref(card.cityKey, card.areaKey);
+    kicker = 'GUIDE';
+    title = card.title;
+    sub = card.dek;
+    image = <LinearGradient colors={['#1d3b4a', '#0E9F8B']} style={StyleSheet.absoluteFill} />;
+    plus = <AddToTripButton thing={{ kind: 'guide', key: card.areaKey ? `${card.cityKey}|${card.areaKey}` : card.cityKey, name: card.title, location: card.cityKey }} />;
+  } else if (card.kind === 'airport') {
+    href = `/airports/${card.code}` as Href;
+    kicker = 'AIRPORT';
+    title = `${card.name} (${card.code})`;
+    sub = card.toTown ?? card.place;
+    image = <LinearGradient colors={['#20304a', '#3b6fa8']} style={StyleSheet.absoluteFill} />;
+  }
+  const body = (
+    <Pressable onPress={onPress} accessibilityRole="link" style={StyleSheet.flatten([styles.photoCard, { backgroundColor: theme.backgroundElement }])}>
+      <View style={styles.cardPhoto}>
+        {image}
+        <View style={styles.kicker}>
+          <ThemedText style={styles.kickerText} numberOfLines={1}>
+            {kicker}
+          </ThemedText>
+        </View>
+      </View>
+      <View style={styles.cardBody}>
+        <ThemedText type="smallBold" numberOfLines={2} style={{ fontSize: 15, lineHeight: 20 }}>
+          {title}
+        </ThemedText>
+        {sub ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+            {sub}
+          </ThemedText>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+  return (
+    <View style={{ width: CARD_W }}>
+      {href ? (
+        <Link href={href} asChild>
+          {body}
+        </Link>
+      ) : (
+        body
+      )}
+      {plus}
+    </View>
+  );
+}
+
+function WideCard({ icon, title, sub, children, more }: { icon: string; title: string; sub?: string; children?: ReactNode; more?: { label: string; onPress: () => void } }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.wide, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+      <View style={styles.wideHead}>
+        <ThemedText style={{ fontSize: 20 }}>{icon}</ThemedText>
+        <View style={{ flex: 1, gap: 2 }}>
+          <ThemedText type="smallBold" style={{ fontSize: 15 }}>
+            {title}
+          </ThemedText>
+          {sub ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {sub}
+            </ThemedText>
+          ) : null}
+        </View>
+        {more ? (
+          <Pressable onPress={more.onPress} accessibilityRole="link" hitSlop={6}>
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+              {more.label} →
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function FlightsCard({ card }: { card: Extract<AskCard, { kind: 'flights' }> }) {
+  const theme = useTheme();
+  const { loading, answer } = useFlightSearch({ from: card.from, to: card.to, depart: card.depart, ret: card.return, adults: card.adults, cabin: card.cabin as Cabin | undefined });
+  const flights = [...(answer?.flights ?? [])].sort((a, b) => a.price - b.price).slice(0, 3);
+  const q = new URLSearchParams({ from: card.from, to: card.to, depart: card.depart, ...(card.return ? { return: card.return } : {}), ...(card.adults ? { adults: String(card.adults) } : {}) });
+  const party = card.adults ?? 1;
+  return (
+    <WideCard
+      icon="✈️"
+      title={`${cityOf(card.from)} → ${cityOf(card.to)}`}
+      sub={`${formatDay(card.depart)}${card.return ? ` to ${formatDay(card.return)}` : ', one way'}${party > 1 ? ` · ${party} travellers` : ''}`}
+      more={{ label: 'All flights', onPress: () => router.push(`/flights/search?${q.toString()}` as Href) }}>
+      {loading ? (
+        <View style={styles.wideRow}>
+          <ActivityIndicator color={Accent} size="small" />
+          <ThemedText type="small" themeColor="textSecondary">
+            Checking fares…
+          </ThemedText>
+        </View>
+      ) : flights.length ? (
+        flights.map((f) => <FlightRow key={f.id} f={f} party={party} border={theme.backgroundSelected} />)
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary">
+          {answer?.error === 'slow-down' ? 'You’ve searched a lot of flights this hour. Open All flights in a bit.' : 'No fares found for those dates. Try All flights to change them.'}
+        </ThemedText>
+      )}
+    </WideCard>
+  );
+}
+
+function FlightRow({ f, party, border }: { f: SearchFlight; party: number; border: string }) {
+  const theme = useTheme();
+  const t = (iso?: string) => (iso ? formatTime(iso.slice(11, 16)) : '');
+  const add = () =>
+    openTripPicker({
+      name: f.back ? `Flights to ${cityOf(f.out.to)} and back` : `Flight to ${cityOf(f.out.to)}`,
+      where: cityOf(f.out.to),
+      items: [legItem(f.out, f.airline), ...(f.back ? [legItem(f.back, f.airline)] : [])],
+      cost: { amount: f.price, currency: f.currency, perPerson: false },
+      newTripTitle: tripTitle(f),
+      newTripDates: tripDates(f),
+    });
+  return (
+    <View style={[styles.flightRow, { borderTopColor: border }]}>
+      {f.airlineCode ? <Image source={{ uri: airlineLogoUrl(f.airlineCode) }} style={styles.logo} contentFit="contain" /> : <View style={styles.logo} />}
+      <View style={{ flex: 1, gap: 2 }}>
+        <ThemedText type="smallBold">
+          {t(f.out.depart)}
+          {f.out.arrive ? ` – ${t(f.out.arrive)}` : ''}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {[f.airline, f.out.minutes ? formatDuration(f.out.minutes) : '', f.out.stops ? `${f.out.stops} stop${f.out.stops > 1 ? 's' : ''}` : 'Nonstop'].filter(Boolean).join(' · ')}
+        </ThemedText>
+      </View>
+      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          {money(Math.round(f.price))}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {f.back ? 'round trip' : 'one way'}
+          {party > 1 ? `, ${party}` : ''}
+        </ThemedText>
+      </View>
+      <Pressable onPress={add} accessibilityRole="button" accessibilityLabel="Add to trip" hitSlop={6} style={[styles.iconBtn, { borderColor: theme.backgroundSelected }]}>
+        <LineIcon name="plus" color={theme.text} size={16} />
+      </Pressable>
+      <Pressable onPress={() => openPartner(f.link)} accessibilityRole="link" style={styles.bookBtn}>
+        <ThemedText type="small" style={{ color: '#ffffff', fontWeight: '800' }}>
+          Book
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
+function HotelsCard({ card }: { card: Extract<AskCard, { kind: 'hotels' }> }) {
+  const theme = useTheme();
+  const { loading, answer } = useHotelSearch({ where: card.where, checkin: card.checkin, checkout: card.checkout, adults: card.adults });
+  const hotels = (answer?.hotels ?? []).filter((h) => h.total || h.nightly).slice(0, 3);
+  const q = new URLSearchParams({ where: card.where, checkin: card.checkin, checkout: card.checkout, adults: String(card.adults) });
+  const open = () => router.push(`/hotels/search?${q.toString()}` as Href);
+  return (
+    <WideCard icon="🛏️" title={`Hotels in ${card.where.split(',')[0]}`} sub={`${formatDay(card.checkin)} to ${formatDay(card.checkout)} · ${card.adults} adult${card.adults === 1 ? '' : 's'}`} more={{ label: 'All hotels', onPress: open }}>
+      {loading ? (
+        <View style={styles.wideRow}>
+          <ActivityIndicator color={Accent} size="small" />
+          <ThemedText type="small" themeColor="textSecondary">
+            Checking prices…
+          </ThemedText>
+        </View>
+      ) : hotels.length ? (
+        hotels.map((h) => (
+          <View key={h.id} style={[styles.flightRow, { borderTopColor: theme.backgroundSelected }]}>
+            {h.photo ? <Image source={{ uri: h.photo }} style={styles.hotelPhoto} contentFit="cover" /> : <View style={[styles.hotelPhoto, { backgroundColor: theme.backgroundElement }]} />}
+            <View style={{ flex: 1, gap: 2 }}>
+              <ThemedText type="smallBold" numberOfLines={1}>
+                {h.name}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                {[h.stars ? `${h.stars}★` : '', h.rating ? `${h.rating.toFixed(1)}/10` : '', h.freeCancellation ? 'Free cancellation' : ''].filter(Boolean).join(' · ')}
+              </ThemedText>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                {money(Math.round(h.nightly ?? h.total ?? 0))}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {h.nightly ? 'a night' : 'total'}
+              </ThemedText>
+            </View>
+            <Pressable
+              onPress={() =>
+                openTripPicker({
+                  name: h.name,
+                  where: card.where.split(',')[0],
+                  items: [{ category: 'stay', subtype: 'hotel', title: h.name, day: card.checkin, time: null, details: { location: card.where.split(',')[0], endDay: card.checkout, ...(h.address ? { address: h.address } : {}) } }],
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${h.name} to a trip`}
+              hitSlop={6}
+              style={[styles.iconBtn, { borderColor: theme.backgroundSelected }]}>
+              <LineIcon name="plus" color={theme.text} size={16} />
+            </Pressable>
+            <Pressable onPress={() => openPartner(h.url)} accessibilityRole="link" style={styles.bookBtn}>
+              <ThemedText type="small" style={{ color: '#ffffff', fontWeight: '800' }}>
+                See price
+              </ThemedText>
+            </Pressable>
+          </View>
+        ))
+      ) : (
+        <Pressable onPress={open} accessibilityRole="link" style={[styles.wideRow, { paddingTop: Spacing.one }]}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+            Compare prices on the hotel map →
+          </ThemedText>
+        </Pressable>
+      )}
+    </WideCard>
+  );
+}
+
+const MODE_LABEL = { transit: 'by public transport', driving: 'by car', walking: 'on foot' } as const;
+
+function DirectionsCard({ card }: { card: Extract<AskCard, { kind: 'directions' }> }) {
+  const url = `${directionsUrl(card.to, card.from)}${directionsUrl(card.to, card.from).includes('google.com') ? `&travelmode=${card.mode}` : card.mode === 'transit' ? '&dirflg=r' : card.mode === 'walking' ? '&dirflg=w' : ''}`;
+  return (
+    <WideCard icon="🧭" title={`Directions ${MODE_LABEL[card.mode]}`} sub={`${card.from} → ${card.to}`}>
+      <Pressable onPress={() => openPartner(url)} accessibilityRole="link" style={[styles.bookBtn, { alignSelf: 'flex-start', paddingHorizontal: Spacing.four, paddingVertical: 10 }]}>
+        <ThemedText type="small" style={{ color: '#ffffff', fontWeight: '800' }}>
+          Open in Maps
+        </ThemedText>
+      </Pressable>
+    </WideCard>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#0B5D73' },
+  heroInner: { padding: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four },
+  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
+  headline: { color: '#ffffff', fontSize: 46, lineHeight: 52, fontWeight: '800', letterSpacing: -0.5 },
+  sub: { color: 'rgba(255,255,255,0.92)', fontSize: 17, lineHeight: 25 },
+  credit: { color: 'rgba(255,255,255,0.75)', fontSize: 11, lineHeight: 14, alignSelf: 'flex-end' },
+  promptCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.two,
+    borderRadius: 18,
+    padding: Spacing.two,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
+  },
+  promptInput: {
+    flex: 1,
+    minHeight: 64,
+    maxHeight: 200,
+    padding: Spacing.three,
+    fontSize: 20,
+    lineHeight: 28,
+    textAlignVertical: 'top',
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
+  },
+  sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
+  sendBig: { width: 'auto', height: 52, borderRadius: Radius.button + 2, flexDirection: 'row', gap: Spacing.two, paddingHorizontal: 22, margin: 4 },
+  starters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  starter: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+  starterText: { color: '#ffffff', fontSize: 14, fontWeight: '600' },
+  sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '800' },
+  knowsGrid: { gap: Spacing.three },
+  know: { borderRadius: 18, padding: Spacing.four, gap: Spacing.one },
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexShrink: 1 },
+  userRow: { alignItems: 'flex-end' },
+  userBubble: { maxWidth: '80%', borderRadius: 20, borderBottomRightRadius: 6, paddingVertical: Spacing.two + 2, paddingHorizontal: Spacing.three + 2 },
+  answer: { gap: Spacing.three },
+  answerHead: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
+  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  aiBubble: { flexShrink: 1, maxWidth: 760, borderRadius: 20, borderTopLeftRadius: 6, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three + 2 },
+  answerText: { fontSize: 16, lineHeight: 24 },
+  thinking: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  followups: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  followup: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  composerWrap: { gap: Spacing.two, paddingTop: Spacing.two, paddingBottom: Spacing.three, ...(Platform.OS === 'web' ? ({ position: 'sticky', bottom: 0, zIndex: 5 } as object) : null) },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: 26,
+    padding: 6,
+    paddingLeft: Spacing.three,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  input: { flex: 1, minHeight: 44, maxHeight: 160, fontSize: 16, paddingVertical: 11, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  photoCard: { borderRadius: 18, overflow: 'hidden', height: 250 },
+  cardPhoto: { height: 150, overflow: 'hidden', backgroundColor: '#1d2a30' },
+  kicker: { position: 'absolute', left: Spacing.two, bottom: Spacing.two, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, maxWidth: CARD_W - 60 },
+  kickerText: { color: '#ffffff', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  cardBody: { padding: Spacing.three, gap: 4 },
+  wide: { borderWidth: 1, borderRadius: 18, padding: Spacing.three, gap: Spacing.two, maxWidth: 760 },
+  wideHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  wideRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  flightRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.two, borderTopWidth: StyleSheet.hairlineWidth },
+  logo: { width: 28, height: 28, borderRadius: 6 },
+  hotelPhoto: { width: 44, height: 44, borderRadius: 8 },
+  iconBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  bookBtn: { backgroundColor: Accent, borderRadius: Radius.button, paddingHorizontal: Spacing.three, paddingVertical: 8, alignItems: 'center' },
+});
