@@ -7,11 +7,14 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type RewardsTab = 'airlines' | 'hotels' | 'cards' | 'how-tos' | 'tools';
+export type RewardsTab = 'airlines' | 'hotels' | 'cards' | 'transfers' | 'bonuses' | 'sweet-spots' | 'how-tos' | 'tools';
 const TABS: { value: RewardsTab; label: string; href: Href }[] = [
   { value: 'airlines', label: 'Airlines', href: '/rewards' },
   { value: 'hotels', label: 'Hotels', href: '/rewards/hotels' },
   { value: 'cards', label: 'Cards', href: '/rewards/cards' },
+  { value: 'transfers', label: 'Transfers', href: '/rewards/transfers' },
+  { value: 'bonuses', label: 'Bonuses', href: '/rewards/bonuses' },
+  { value: 'sweet-spots', label: 'Sweet spots', href: '/rewards/sweet-spots' },
   { value: 'how-tos', label: 'How-tos', href: '/rewards/learn' },
   { value: 'tools', label: 'Tools', href: '/rewards/tools' },
 ];
@@ -19,7 +22,8 @@ const TABS: { value: RewardsTab; label: string; href: Href }[] = [
 /**
  * Explore → Rewards, the fifth Discover tab, with its own quiet second row like Flights and Hotels:
  * Airlines and Hotels (program guides and their co-brand cards), Cards (bank points and every card
- * side by side), How-tos and Tools. Each is its
+ * side by side), Transfers (the partner chart), Bonuses (live transfer bonuses and card offers ending),
+ * Sweet spots, How-tos and Tools. Each is its
  * own page. The row scrolls sideways when it's too long for a phone.
  */
 export function RewardsTabs({ active, intro }: { active: RewardsTab; intro?: string }) {

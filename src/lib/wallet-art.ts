@@ -114,7 +114,7 @@ const AIRLINE_WORDMARKS: Record<string, string> = {
   AS: C('6/67/Alaska_Airlines_Logo.svg'),
 };
 
-const airlineMark = (code: string): Mark =>
+export const airlineMark = (code: string): Mark =>
   AIRLINE_WORDMARKS[code]
     ? { logo: AIRLINE_WORDMARKS[code], text: code, color: AIRLINE_COLORS[code] ?? '#3A3F47', wide: true }
     : { logo: airlineLogoUrl(code), text: code, color: AIRLINE_COLORS[code] ?? '#3A3F47' };

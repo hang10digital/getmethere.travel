@@ -22,13 +22,13 @@ export const ALLIANCES: AllianceRow[] = [
   {
     name: 'Star Alliance',
     members: ['United', 'Air Canada', 'Lufthansa', 'Swiss', 'Austrian', 'ANA', 'Singapore', 'Turkish', 'TAP', 'EVA Air', 'Avianca', 'Copa', 'Air India', 'ITA'],
-    programs: ['united', 'aeroplan', 'avianca LifeMiles', 'Turkish Airlines Miles&Smiles', 'Singapore KrisFlyer', 'ANA Mileage Club'],
+    programs: ['united', 'aeroplan', 'lifemiles', 'turkish', 'singapore', 'ana'],
     note: 'The biggest alliance. LifeMiles adds no fuel surcharges and Aeroplan adds few, so they’re the usual way in.',
   },
   {
     name: 'oneworld',
     members: ['American', 'Alaska', 'Hawaiian', 'British Airways', 'Iberia', 'Qatar', 'Cathay Pacific', 'JAL', 'Qantas', 'Finnair', 'Royal Air Maroc', 'Malaysia', 'Fiji Airways'],
-    programs: ['american', 'alaska', 'british-airways', 'Iberia Club', 'Qatar Airways Privilege Club', 'Cathay Pacific Asia Miles', 'JAL Mileage Bank'],
+    programs: ['american', 'alaska', 'british-airways', 'iberia', 'qatar', 'cathay', 'JAL Mileage Bank'],
     note: 'Strong for US flyers: American and Alaska both book Qatar, JAL and Cathay. Avios are shared by BA, Iberia, Aer Lingus and Qatar.',
   },
   {
@@ -63,3 +63,48 @@ export const HOTEL_ROWS: HotelRow[] = [
   { id: 'ihg', worth: 'Low per point, prices move with demand', expiry: 'After 12 months with no activity (not for elites)' },
   { id: 'accor', worth: 'Fixed: 2,000 points take €40 off', expiry: 'After 12 months with no activity' },
 ];
+
+// ── Transfer chart ────────────────────────────────────────────────────────────────────────────────
+
+export const BANK_IDS = BANKS;
+
+export type ChartRow = { to: string; kind: 'airline' | 'hotel'; ratios: Partial<Record<(typeof BANKS)[number], string>> };
+
+/** Hotel partners named only by text in the transfer lists. */
+const HOTEL_NAMES = /hotel|hyatt|marriott|hilton|ihg|accor|wyndham|choice|prefer/i;
+
+/** Every partner any bank transfers to, with each bank's ratio; airlines first, most banks first. */
+export function transferChart(): ChartRow[] {
+  const rows = new Map<string, ChartRow>();
+  for (const b of BANKS) {
+    for (const t of REWARDS.find((r) => r.id === b)?.transfers ?? []) {
+      const r = REWARDS.find((x) => x.id === t.to);
+      const kind: 'airline' | 'hotel' = r ? (r.kind === 'hotel' ? 'hotel' : 'airline') : HOTEL_NAMES.test(t.to) ? 'hotel' : 'airline';
+      const row = rows.get(t.to) ?? { to: t.to, kind, ratios: {} };
+      row.ratios[b] = t.ratio;
+      rows.set(t.to, row);
+    }
+  }
+  const count = (r: ChartRow) => Object.keys(r.ratios).length;
+  return [...rows.values()].sort((a, b) => (a.kind === b.kind ? count(b) - count(a) : a.kind === 'airline' ? -1 : 1));
+}
+
+// ── Which points book this airline ────────────────────────────────────────────────────────────────
+
+export type BookWay = { program: string; why: 'own' | 'alliance'; banks: { bank: (typeof BANKS)[number]; ratio: string }[] };
+
+const ALLIANCE_ROW: Record<string, string> = { star: 'Star Alliance', oneworld: 'oneworld', skyteam: 'SkyTeam' };
+
+/**
+ * Programs that can book an airline: its own (by rewards guide, or its program's name), then its
+ * alliance's best booking programs. Partners outside the alliances are left to each program's guide.
+ */
+export function waysToBook(code: string, alliance: string | undefined, ownName: string | undefined): BookWay[] {
+  const ownGuide = REWARDS.find((r) => r.airlines?.includes(code));
+  const own = ownGuide?.id ?? ownName;
+  const out: BookWay[] = [];
+  if (own) out.push({ program: own, why: 'own', banks: banksInto(own) });
+  const row = alliance ? ALLIANCES.find((a) => a.name === ALLIANCE_ROW[alliance]) : undefined;
+  for (const p of row?.programs ?? []) if (p !== own) out.push({ program: p, why: 'alliance', banks: banksInto(p) });
+  return out;
+}

@@ -1102,6 +1102,16 @@ function PhotoCard({ card, onOpen }: { card: LookCard; onOpen: () => void }) {
     title = card.name;
     sub = `by ${card.by}`;
     image = <LinearGradient colors={['#6b4e10', '#c8962a']} style={StyleSheet.absoluteFill} />;
+  } else if (card.kind === 'card') {
+    kicker = 'CARD GUIDE';
+    title = card.name;
+    sub = [card.fee, card.offer ? card.offer.split(' (')[0] : ''].filter(Boolean).join(' · ');
+    image = <LinearGradient colors={['#1d2b3a', '#4a6a8a']} style={StyleSheet.absoluteFill} />;
+  } else if (card.kind === 'howto') {
+    kicker = 'POINTS HOW-TO';
+    title = card.title;
+    sub = card.blurb;
+    image = <LinearGradient colors={['#0f4a44', '#0E9F8B']} style={StyleSheet.absoluteFill} />;
   } else {
     kicker = 'AIRPORT';
     title = `${card.name} (${card.code})`;
