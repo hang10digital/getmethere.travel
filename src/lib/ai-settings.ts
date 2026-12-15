@@ -63,13 +63,13 @@ export type AiLimits = {
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   model: 'claude-sonnet-5-5',
   assistantModel: 'claude-haiku-5-5',
-  monthly: { free: 0, traveller: 1500, explorer: 4000, jetsetter: 8000, planner: 15000 },
+  monthly: { free: 0, traveller: 2500, explorer: 5000, jetsetter: 12500, planner: 25000 },
   trial: 2500,
   packs: [
     { price: 5, credits: 12000 },
     { price: 10, credits: 25000 },
-    { price: 20, credits: 52000 },
-    { price: 50, credits: 135000 },
+    { price: 20, credits: 55000 },
+    { price: 50, credits: 150000 },
   ],
   custom: { creditsPerDollar: 2400, minDollars: 5 },
   places: { googleCapUsd: 10, minPeople: 3, minTrips: 2 },
@@ -85,6 +85,15 @@ export const ASK_CREDITS: Record<AiModelId, [number, number]> = {
   'claude-opus-5-5': [300, 800],
   'claude-haiku-5-5': [10, 40],
 };
+/** A credit amount in plain terms: "about 2 trip drafts or 100 questions". */
+export function creditsInPlainTerms(credits: number, s: AiSettings): string {
+  const drafts = Math.floor(credits / DRAFT_CREDITS[s.model]);
+  const [lo, hi] = ASK_CREDITS[s.assistantModel];
+  const questions = Math.round(credits / ((lo + hi) / 2) / 10) * 10;
+  const q = questions.toLocaleString('en-US');
+  return drafts >= 1 ? `about ${drafts} trip draft${drafts === 1 ? '' : 's'} or ${q} questions` : `about ${q} questions`;
+}
+
 /** Credits needed to ask the assistant (keep in step with minAskCredits in api/_ai.ts). */
 export const minAskCredits = (s: AiSettings) => ({ 'claude-sonnet-5-5': 200, 'claude-opus-5-5': 400, 'claude-haiku-5-5': 20 })[s.assistantModel];
 
