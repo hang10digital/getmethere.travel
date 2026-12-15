@@ -17,7 +17,8 @@ import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 /**
  * Settings → Alerts: every fare alert the traveller saved, points seats and cash fares, with Pause, Change
  * and Delete, and buttons to add one. Jetsetter and Professional; others see what the plan adds (and can
- * still pause or delete alerts they made on it). Delivery is by email once a live feed runs: "Sending soon".
+ * still pause or delete alerts they made on it). Cash alerts are checked daily (api/alerts-check.ts); matches go to the 🔔
+ * and by email. Each alert has Check now and Send test.
  */
 export default function AlertsScreen() {
   const user = useStore(selectCurrentUser);
@@ -80,7 +81,7 @@ export default function AlertsScreen() {
       <View style={[styles.how, { borderColor: theme.backgroundSelected }]}>
         <ThemedText type="smallBold">How alerts reach you</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {`By email to ${user.email ?? 'your account email'}, at most once a day per alert. Sending starts when live seat and fare data is switched on; your alerts are saved and ready.`}
+          {`Cash fare alerts are checked every morning against fares travellers found in the last few days. New matches show up in your 🔔 and, if the alert says so, by email to ${user.email ?? 'your account email'} (at most once a day per alert). Points alerts start sending once live award seat data is switched on.`}
         </ThemedText>
       </View>
 

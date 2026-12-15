@@ -9,6 +9,7 @@ import {
   ALERT_CABINS,
   alertDetails,
   alertRoute,
+  checkAlertNow,
   createAlert,
   deleteAlert,
   EMPTY_ALERT,
@@ -117,7 +118,9 @@ export function AlertSheet({ start, editing, onClose }: { start: NewAlert; editi
               </ThemedText>
               <ThemedText type="small">{`${alertRoute(a)} · ${alertDetails(a, programLabel)}`}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Alerts start going out by email as soon as live seat data is switched on. Yours is ready.
+                {points
+                  ? 'Points alerts start sending as soon as live award seat data is switched on. Yours is saved and ready.'
+                  : 'We’re checking fares for it now, then every morning. Matches show up in your 🔔' + (a.email !== false ? ' and by email.' : '.')}
               </ThemedText>
               <Row>
                 <Button label="Done" onPress={onClose} size="sm" />
@@ -200,8 +203,14 @@ export function AlertSheet({ start, editing, onClose }: { start: NewAlert; editi
                 </Part>
               </View>
 
+              <Part title="How to tell you">
+                <Chip label="🔔 In the app" selected onPress={() => {}} />
+                <Chip label="✉️ Email me too" selected={a.email !== false} onPress={() => patch({ email: a.email === false })} />
+              </Part>
               <ThemedText type="small" themeColor="textSecondary">
-                Sending soon: we&apos;ll email you when something matches, once live seat data is on.
+                {points
+                  ? 'Points alerts start sending once live award seat data is on. Save it now and it’s ready.'
+                  : 'We check fares every morning and tell you about new ones once, unless the price drops again.'}
               </ThemedText>
               <ErrorText message={error} />
               <Row style={{ justifyContent: 'flex-end' }}>
@@ -237,7 +246,39 @@ export function AlertRow({ alert: a }: { alert: FareAlert }) {
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'check' | 'test' | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
   const run = (f: () => Promise<void>) => f().catch((e: Error) => setError(e.message));
+  const check = async (test: boolean) => {
+    setBusy(test ? 'test' : 'check');
+    setError(null);
+    setSaid(null);
+    try {
+      const r = await checkAlertNow(a.id, test);
+      setSaid(
+        test
+          ? `Test sent to your 🔔${r.emailed ? ' and email' : ''}.`
+          : r.sent
+            ? `${r.sent} new fare${r.sent > 1 ? 's' : ''}: see your 🔔${r.emailed ? ' and email' : ''}.`
+            : r.recent
+              ? 'Checked a moment ago.'
+              : r.matches
+                ? 'No new fares since we last told you.'
+                : null,
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const status = a.paused
+    ? 'Paused'
+    : a.checkNote
+      ? `${a.checkNote}${a.lastCheckedAt ? ` · checked ${new Date(a.lastCheckedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}`
+      : a.kind === 'points'
+        ? 'Waiting for live award seat data'
+        : 'Checking every morning';
   return (
     <View style={[styles.row, { borderColor: theme.backgroundSelected, opacity: a.paused ? 0.65 : 1 }]}>
       <ThemedText style={{ fontSize: 22 }}>{a.kind === 'points' ? '💳' : '🏷️'}</ThemedText>
@@ -246,12 +287,24 @@ export function AlertRow({ alert: a }: { alert: FareAlert }) {
         <ThemedText type="small" themeColor="textSecondary">
           {alertDetails(a, programLabel)}
         </ThemedText>
-        <ThemedText type="small" style={{ color: a.paused ? undefined : Accent, fontSize: 12 }} themeColor={a.paused ? 'textSecondary' : undefined}>
-          {a.paused ? 'Paused' : a.lastSentAt ? `Last match ${new Date(a.lastSentAt).toLocaleDateString()}` : 'Sending soon'}
+        <ThemedText
+          type="small"
+          style={{ color: a.paused || a.kind === 'points' ? undefined : Accent, fontSize: 12 }}
+          themeColor={a.paused || a.kind === 'points' ? 'textSecondary' : undefined}>
+          {`${status}${!a.paused && a.email ? ' · 🔔 + email' : !a.paused ? ' · 🔔 only' : ''}`}
         </ThemedText>
+        {said ? (
+          <ThemedText type="small" style={{ fontSize: 12 }}>
+            {said}
+          </ThemedText>
+        ) : null}
         <ErrorText message={error} />
       </View>
       <Row>
+        {a.kind === 'cash' && !a.paused ? (
+          <Button label={busy === 'check' ? 'Checking…' : 'Check now'} variant="tertiary" size="sm" disabled={!!busy} onPress={() => void check(false)} />
+        ) : null}
+        <Button label={busy === 'test' ? 'Sending…' : 'Send test'} variant="tertiary" size="sm" disabled={!!busy} onPress={() => void check(true)} />
         <Button label={a.paused ? 'Resume' : 'Pause'} variant="tertiary" size="sm" onPress={() => run(() => updateAlert(a.id, { paused: !a.paused }))} />
         <Button label="Change" variant="secondary" size="sm" onPress={() => setEditing(true)} />
         <Button label="Delete" variant="dangerOutline" size="sm" onPress={() => run(() => deleteAlert(a.id))} />
