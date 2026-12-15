@@ -13,7 +13,7 @@ import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon, itemEmoji, planLabel } from './item-icon';
-import { customTitle, flightLabel, planFacts, usePlanExtras } from './plan-line';
+import { customTitle, flightLabel, planExtraFacts, planFacts, usePlanExtras } from './plan-line';
 import { MoveToItinerary } from './move-to-itinerary';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
@@ -225,7 +225,7 @@ const pickFor = <T,>(id: string, list: T[]): T => list[[...id].reduce((h, c) => 
 export function PhotoTile({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
   const choice = useTripPhotoChoice(item);
   const photo = useItemPhoto(item);
-  const kind = item.category === 'activity' ? standInFor(item.category, item.subtype, item.title) : undefined;
+  const kind = item.category === 'activity' || item.category === 'stay' ? standInFor(item.category, item.subtype, item.title) : undefined;
   const pool = useStandInPool(kind, choice !== null);
   const stock = choice === null && pool.length ? pickFor(item.id, pool) : null;
   if (choice === null && !stock) return <PlainTile item={item} onPress={onPress} onSchedule={onSchedule} />;
@@ -288,7 +288,12 @@ function PhotoTileView({
   onSchedule?: () => void;
 }) {
   // Booked and Idea are tags on the photo; the type follows the time, since a photo has no type line.
-  const facts = planFacts(item, usePlanExtras(item), { label: true, booked: false, idea: false });
+  const extras = usePlanExtras(item);
+  // Wide photos are short: the name and when/what/where sit at the left, who's going and the price at
+  // the right, so the text doesn't pile up. Phones keep it stacked.
+  const wide = useWindowDimensions().width >= 640;
+  const facts = planFacts(item, extras, { label: true, booked: false, idea: false, extras: !wide });
+  const side = wide ? planExtraFacts(item, extras, { booked: false }) : [];
   const moveButton = !!onSchedule && !item.day;
   const stockTag = stock ? (
     <View style={[styles.stockTag, moveButton && { maxWidth: '45%' }]} pointerEvents="none">
@@ -335,18 +340,30 @@ function PhotoTileView({
           </View>
         ) : null}
       </View>
-      <View style={styles.tileText}>
-        {/* Two lines at most on a photo: the title, then time, type and place on one line. */}
-        <ThemedText style={styles.tileTitle} numberOfLines={1}>
-          {item.title}
-        </ThemedText>
-        <View style={styles.tileMeta}>
-          <ThemedText style={styles.tileEmoji}>{itemEmoji(item)}</ThemedText>
-          <ThemedText style={[styles.tileTime, { flex: 1 }]} numberOfLines={1}>
-            {facts.join('  ·  ')}
+      <View style={[styles.tileText, wide && styles.tileTextWide]}>
+        {/* Time, type and place on one line, then the name (two lines at most) last, at the bottom left. */}
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          {wide ? null : <WhoFaces item={item} light />}
+          <View style={styles.tileMeta}>
+            <ThemedText style={styles.tileEmoji}>{itemEmoji(item)}</ThemedText>
+            <ThemedText style={[styles.tileTime, { flex: 1 }]} numberOfLines={1}>
+              {facts.join('  ·  ')}
+            </ThemedText>
+          </View>
+          <ThemedText style={styles.tileTitle} numberOfLines={2}>
+            {item.title}
           </ThemedText>
         </View>
-        <WhoFaces item={item} light />
+        {wide ? (
+          <View style={styles.tileSide}>
+            <WhoFaces item={item} light />
+            {side.length ? (
+              <ThemedText style={[styles.tileTime, { textAlign: 'right' }]} numberOfLines={1}>
+                {side.join('  ·  ')}
+              </ThemedText>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </Pressable>
     {onSchedule && !item.day ? (
@@ -470,6 +487,36 @@ function PhotoRun({ children, opened, renderOpen }: { children: ReactNode; opene
   );
 }
 
+/**
+ * A stay on its check-in day: a full-width photo like a thing to do, so every stay reads the same: the
+ * hotel's own picture, else a stock photo of the kind of stay (tagged "Stock photo"), else (no stock
+ * library) its compact row. Later nights stay as Tonight bands. `open` gives the opened card: under the photo, or in place of the row.
+ */
+function StayEntry({
+  item,
+  onPress,
+  onSchedule,
+  open,
+}: {
+  item: ItineraryItem;
+  onPress: () => void;
+  onSchedule?: () => void;
+  open?: (from: 'tile' | 'row') => ReactNode;
+}) {
+  const choice = useTripPhotoChoice(item);
+  const found = useItemPhoto(item);
+  const own = choice === undefined ? found?.url : typeof choice === 'string' && choice !== 'loading' ? choice : null;
+  const pool = useStandInPool(standInFor(item.category, item.subtype, item.title), !!own || choice === 'loading');
+  // No photo of its own: a stock photo of the kind of stay (tagged "Stock photo"), so every stay reads the same.
+  const stock = own || choice === 'loading' ? null : pool.length ? pickFor(item.id, pool) : null;
+  if (!own && !stock) return <>{open ? open('row') : <PlanRow item={item} onPress={onPress} onSchedule={onSchedule} />}</>;
+  return (
+    <PhotoRun opened={open ? 0 : undefined} renderOpen={open ? (x) => <Expander pointAt={x}>{open('tile')}</Expander> : undefined}>
+      <PhotoTileView item={item} photo={stock ?? { url: own! }} stock={stock} loading={false} onPress={onPress} onSchedule={onSchedule} />
+    </PhotoRun>
+  );
+}
+
 /** Lays out one day's items in the photo view: one full-width photo per row, in time order, travel as slim strips. */
 export function PhotoDay({
   items,
@@ -516,6 +563,17 @@ export function PhotoDay({
         const first = run[0];
         if (first.category === 'travel')
           return opened(first) ?? ring(first, <TransitStrip key={first.id} item={first} onPress={() => onOpen(first)} />);
+        if (first.category === 'stay')
+          return ring(
+            first,
+            <StayEntry
+              key={first.id}
+              item={first}
+              onPress={() => onOpen(first)}
+              onSchedule={onSchedule ? () => onSchedule(first) : undefined}
+              open={renderOpen && openId === first.id ? (from) => renderOpen(first, from) : undefined}
+            />,
+          );
         if (!photo(first))
           return (
             opened(first) ??
@@ -736,8 +794,9 @@ const styles = StyleSheet.create({
   planThumb: { width: 64, height: 64, borderRadius: 10 },
   tileMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tileEmoji: { fontSize: 13, lineHeight: 18 },
-  stockTag: { alignSelf: 'flex-start', maxWidth: '60%', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  stockText: { color: '#ffffff', fontSize: 10, lineHeight: 14, opacity: 0.9 },
+  // The stock photo credit stays honest but quiet: small, dim, no heavy box.
+  stockTag: { alignSelf: 'flex-start', maxWidth: '60%', backgroundColor: 'rgba(0,0,0,0.25)', borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
+  stockText: { color: '#ffffff', fontSize: 9, lineHeight: 12, opacity: 0.7 },
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 16, padding: Spacing.two, paddingRight: Spacing.three },
   dateTile: { width: 54, borderRadius: 12, overflow: 'hidden', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(17,24,28,0.18)', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' },
   dateMonth: { width: '100%', textAlign: 'center', backgroundColor: '#2563EB', color: '#FFFFFF', fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 1, paddingTop: 2, paddingBottom: 1 },
@@ -755,6 +814,8 @@ const styles = StyleSheet.create({
   tag: { backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 999, paddingHorizontal: Spacing.two, paddingVertical: 2 },
   tagText: { color: '#11181C', fontSize: 12, lineHeight: 18, fontWeight: '600' },
   tileText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
+  tileTextWide: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.four },
+  tileSide: { alignItems: 'flex-end', gap: 4, maxWidth: '40%', flexShrink: 0 },
   tileTime: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.95 },
   tileTitle: { color: '#ffffff', fontSize: 20, lineHeight: 25, fontWeight: '800' },
   strip: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.three },

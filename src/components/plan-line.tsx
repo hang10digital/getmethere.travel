@@ -46,6 +46,8 @@ export function planFacts(
     idea?: boolean;
     /** Leave out what the open card shows in full below (Booked, files, comments, votes). */
     open?: boolean;
+    /** Leave out the price, Booked, files, comments and votes (shown apart: planExtraFacts). */
+    extras?: boolean;
   } = {},
 ): string[] {
   const { label = false, when = true, flightDrawn = false, booked = true, idea = true, open = false } = opts;
@@ -56,13 +58,20 @@ export function planFacts(
     : lounge
       ? [[lounge.airport, lounge.terminal].filter(Boolean).join(' · ')]
       : itemFacts(item, { booked: false });
-  const files = extras.files ?? 0;
-  const comments = extras.comments ?? 0;
   return [
     when && !flightDrawn ? itemWhen(item) : '',
     label ? planLabel(item) : '',
     ...facts,
     idea && !item.day ? 'Idea' : '',
+    ...(opts.extras === false ? [] : planExtraFacts(item, extras, { booked, open })),
+  ].filter(Boolean);
+}
+
+/** The tail of the facts line: price · ✓ Booked · files · comments · votes (a wide photo shows these at its right). */
+export function planExtraFacts(item: ItineraryItem, extras: PlanExtras, { booked = true, open = false }: { booked?: boolean; open?: boolean } = {}): string[] {
+  const files = extras.files ?? 0;
+  const comments = extras.comments ?? 0;
+  return [
     extras.cost ? costLabel(extras.cost) : '',
     booked && !open && item.details.confirmation ? '✓ Booked' : '',
     !open && files ? (files === 1 ? 'Ticket attached' : `${files} files`) : '',
