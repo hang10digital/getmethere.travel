@@ -8,12 +8,13 @@ import { FlightSearchEmpty, rememberSearch } from '@/components/flight-search-em
 import { FlightTabs } from '@/components/flight-tabs';
 import { openTripPicker } from '@/components/trip-picker';
 import { FlightSearchForm, TripOptions, type SearchFormValue } from '@/components/flight-search-form';
+import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
-import { airlineLogoUrl } from '@/lib/airlines';
+import { airlineLogoFallbackUrl, airlineLogoUrl } from '@/lib/airlines';
 import { formatDay } from '@/lib/dates';
 import { airportWhere } from '@/lib/geo';
 import { money } from '@/lib/deals';
@@ -380,8 +381,8 @@ export default function FlightSearchScreen() {
               title={`Choose your flight ${step === 'out' ? 'out' : 'back'} · ${formatDay(step === 'out' ? asked.depart : (asked.ret ?? asked.depart))}`}
               note={
                 step === 'out'
-                  ? 'Round-trip fares are priced as a pair, so each price is the cheapest round trip with that flight out. Choose one to see the flights back, or + Add to trip saves just this flight.'
-                  : `Each price is the whole round trip${party > 1 ? ` for ${party}` : ''}. Choose one to see both flights together, then book or add them to a trip. + Add to trip here saves just this flight back.`
+                  ? 'Round-trip fares are priced as a pair, so each price is the cheapest round trip with that flight out. Choose one to see the flights back, or tap + to add just this flight to a trip.'
+                  : `Each price is the whole round trip${party > 1 ? ` for ${party}` : ''}. Choose one to see both flights together, then book or add them to a trip. The + here adds just this flight back to a trip.`
               }
             />
           ) : null}
@@ -562,7 +563,7 @@ function TripReview({
   const asBack = { ...trip, out: trip.back!, back: undefined };
   return (
     <View style={{ gap: Spacing.two }}>
-      <StepHeading step={3} title="Your round trip" note="Book both flights together, start a new trip with them, or add them to a trip you have. Each flight also has its own + Add to trip." />
+      <StepHeading step={3} title="Your round trip" note="Book both flights together, start a new trip with them, or add them to a trip you have. Each flight also has its own + button." />
       <View style={[styles.card, { borderColor: Accent, borderWidth: 1.5, backgroundColor: theme.background, gap: Spacing.one }]}>
         <PickedLeg label="Flight out" flight={{ ...trip, back: undefined }} narrow={narrow} party={party} onChange={onChangeOut} />
         <View style={[styles.reviewRule, { backgroundColor: theme.backgroundSelected }]} />
@@ -799,11 +800,20 @@ function Track({ leg, narrow }: { leg: SearchLeg; narrow: boolean }) {
   );
 }
 
+/** The airline's logo; if the first source has none, the second; if neither, its two-letter code. */
 function Logo({ code }: { code: string }) {
   const theme = useTheme();
+  const [failed, setFailed] = useState(0);
+  const uri = failed === 0 ? airlineLogoUrl(code) : failed === 1 ? airlineLogoFallbackUrl(code) : null;
   return (
     <View style={[styles.logoBox, { backgroundColor: theme.backgroundElement }]}>
-      {code ? <Image source={{ uri: airlineLogoUrl(code) }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors /> : null}
+      {code && uri ? (
+        <Image key={uri} source={{ uri }} style={styles.logo} contentFit="contain" onError={() => setFailed((n) => n + 1)} accessibilityIgnoresInvertColors />
+      ) : code ? (
+        <ThemedText type="small" themeColor="textSecondary" style={styles.logoCode}>
+          {code}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }
@@ -856,7 +866,7 @@ function legItem(leg: SearchLeg, airline: string): NewItem {
  * "+ Add to trip": both flights go onto the trip's days with times, airports and flight numbers, and the
  * fare goes on the flight out in the trip's budget. The picker also offers a new trip to the destination.
  */
-function AddToTripButton({ flight: f, party, short, oneLeg, label }: { flight: SearchFlight; party: number; short: boolean; oneLeg?: boolean; label?: string }) {
+function AddToTripButton({ flight: f, party, oneLeg, label }: { flight: SearchFlight; party: number; short?: boolean; oneLeg?: boolean; label?: string }) {
   const theme = useTheme();
   const [inTrip, setInTrip] = useState<string | null>(null);
   const open = () =>
@@ -870,17 +880,36 @@ function AddToTripButton({ flight: f, party, short, oneLeg, label }: { flight: S
       onAdded: (t) => setInTrip(t.title),
       onUndone: () => setInTrip(null),
     });
+  const tip = oneLeg ? `Add this ${f.out.from} to ${f.out.to} flight to a trip` : 'Add to trip';
+  const asked = inTrip ? `Added to ${inTrip}` : oneLeg ? `Add the ${f.out.from} to ${f.out.to} flight to a trip` : `Add to a trip${party > 1 ? ` (price for ${party})` : ''}`;
+  // On result rows it is the small + used elsewhere (the name shows on hover), which leaves room for the price.
+  if (!label) {
+    return (
+      <Pressable
+        onPress={open}
+        accessibilityRole="button"
+        accessibilityLabel={asked}
+        // The browser's own hover tooltip (react-native-web doesn't pass `title` on, so set it on the element).
+        ref={(el) => (el as unknown as HTMLElement | null)?.setAttribute?.('title', inTrip ? `Added to ${inTrip}` : tip)}
+        style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
+          styles.addIcon,
+          { borderColor: inTrip ? Accent : hovered ? theme.textSecondary : theme.backgroundSelected, backgroundColor: theme.background },
+        ]}>
+        <LineIcon name={inTrip ? 'check' : 'plus'} color={inTrip ? Accent : theme.text} size={16} />
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       onPress={open}
       accessibilityRole="button"
-      accessibilityLabel={inTrip ? `Added to ${inTrip}` : oneLeg ? `Add the ${f.out.from} to ${f.out.to} flight to a trip` : `Add to a trip${party > 1 ? ` (price for ${party})` : ''}`}
+      accessibilityLabel={asked}
       style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.addTrip,
         { borderColor: inTrip ? Accent : hovered ? theme.textSecondary : theme.backgroundSelected, backgroundColor: theme.background },
       ]}>
       <ThemedText style={[styles.addTripText, { color: inTrip ? Accent : theme.text }]} numberOfLines={1}>
-        {inTrip ? '✓ Added' : (label ?? (short ? '+ Trip' : '+ Add to trip'))}
+        {inTrip ? '✓ Added' : label}
       </ThemedText>
     </Pressable>
   );
@@ -987,6 +1016,7 @@ const styles = StyleSheet.create({
   buyNarrow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },
   logoBox: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   logo: { width: 26, height: 26 },
+  logoCode: { fontSize: 11, fontWeight: '700' },
   timeline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexGrow: 1, flexShrink: 1, flexBasis: 380, maxWidth: 480, minWidth: 0 },
   timelineNarrow: { flex: 1, flexBasis: 'auto', maxWidth: undefined },
   // Fixed widths so every row's line starts and ends in the same place.
@@ -1012,6 +1042,7 @@ const styles = StyleSheet.create({
   tag: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 },
   tagText: { fontSize: 11, lineHeight: 16, fontWeight: '700' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  addIcon: { alignItems: 'center', justifyContent: 'center', width: 34, height: 34, borderWidth: 1, borderRadius: Radius.button },
   addTrip: { alignItems: 'center', borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: 12, paddingVertical: 5 },
   addTripText: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   book: { backgroundColor: Accent, borderRadius: Radius.button, paddingHorizontal: 14, paddingVertical: 6 },
