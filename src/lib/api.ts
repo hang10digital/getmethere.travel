@@ -4,7 +4,8 @@ import { Platform } from 'react-native';
  * - Supabase mode: reads and writes the database, then updates the client cache in store.ts.
  * - Demo mode: delegates to the in-browser demo store.
  */
-import { canInviteOnPlan } from './plans';
+import { membersOf } from './group';
+import { canInviteOnPlan, PEOPLE_CAP } from './plans';
 import * as store from './store';
 import { markActive } from './activity';
 import { forgetInvite, pendingInvite } from './pending-invite';
@@ -234,7 +235,7 @@ function db() {
 function fail(error: { message: string } | null): never | void {
   if (!error) return;
   if (error.message.includes('PLAN_LIMIT')) throw new store.PlanLimitError();
-  throw new Error(error.message.replace(/^PAID_INVITE: /, ''));
+  throw new Error(error.message.replace(/^(PAID_INVITE|TRIP_FULL): /, ''));
 }
 
 function cacheTripRows(rows: TripRow[]) {
@@ -1394,6 +1395,23 @@ export async function tripCanInvite(tripId: string): Promise<boolean> {
   const { data, error } = await db().rpc('trip_can_invite', { trip: tripId });
   if (error) return canInviteOnPlan(me?.plan) || /function|schema cache/i.test(error.message);
   return data === true;
+}
+
+/**
+ * How many people are on a trip and how many its plan allows (trip-people-cap.sql). cap null = no limit.
+ * Counts the owner and everyone except "Can't make it", plus email invites still waiting.
+ * Demo mode and databases without that SQL count from the trip itself with the owner's plan.
+ */
+export async function tripPeople(trip: Trip): Promise<{ count: number; cap: number | null }> {
+  const local = () => {
+    const owner = store.selectUser(trip.ownerId)(storeSnapshot());
+    const counted = 1 + membersOf(trip).filter((m) => m.rsvp !== 'no').length;
+    return { count: counted, cap: owner ? PEOPLE_CAP[owner.plan] : null };
+  };
+  if (!supabase) return local();
+  const { data, error } = await db().rpc('trip_people', { trip: trip.id });
+  if (error || !data) return { count: local().count, cap: null };
+  return data as { count: number; cap: number | null };
 }
 
 /** What the trip's invite link makes people who join through it (planners can read it). */

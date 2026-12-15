@@ -4,6 +4,8 @@ import { ALERT_PLANS, POINTS_PLANS } from './plans';
 
 /**
  * What each plan unlocks beyond Free, in one place (the pricing page's COMPARE table says the same).
+ * - People on one trip (you included): Traveller 10, Explorer 20, Jetsetter and Professional no limit (PEOPLE_CAP),
+ *   by the best plan among the trip's planners. Enforced by trip-people-cap.sql triggers; joining stays free.
  * - Inviting people to a trip: any paid plan. One paid planner on a trip is enough; anyone can accept.
  *   Enforced by trip_members / friend_invites triggers in paid-invites.sql.
  * - Group budgeting (Per person, who paid, settle up, guests with someone other than the owner): the same

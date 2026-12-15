@@ -14,12 +14,12 @@ import { Button, Chip, ErrorText, Field, Row, Screen, Segmented } from '@/compon
 import { NO_WHEN, suggestTitle, TripWhenPicker, whenFields, type TripWhen } from '@/components/trip-when';
 import { shortRange } from '@/components/trip-card';
 import { STAGE_LABEL, type TripStage, type TripStageOverride } from '@/lib/trip-stage';
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Danger, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { monthLabel } from '@/lib/dates';
 import { LIMITS } from '@/lib/limits';
 import { useIsAdmin } from '@/lib/admin';
-import { canInviteOnPlan } from '@/lib/plans';
+import { canInviteOnPlan, PEOPLE_CAP } from '@/lib/plans';
 import { addTripPeople, createTrip, inviteByEmail, PlanLimitError, requestFriend } from '@/lib/api';
 import { useCoverIdeas } from '@/lib/cover-ideas';
 import { setPendingEmailInvite } from '@/lib/invite-email';
@@ -82,6 +82,9 @@ export default function NewTripScreen() {
   const coverUrl = cover === null ? undefined : (cover ?? uploaded ?? ideas[0]?.url);
   const picked = people.map((id) => users.find((u) => u.id === id)).filter((u): u is User => !!u);
   const going = [user, ...picked];
+  // Everyone on the trip counts toward the plan's people cap (trip-people-cap.sql); admins have none.
+  const peopleCap = admin ? null : PEOPLE_CAP[user.plan];
+  const overCap = peopleCap !== null && 1 + people.length + emails.length > peopleCap;
 
   const upload = async () => {
     try {
@@ -97,6 +100,7 @@ export default function NewTripScreen() {
 
   const submit = async () => {
     if (!title.trim()) return setError('Give your trip a name.');
+    if (overCap) return setError(`Your plan fits ${peopleCap} people on a trip, you included. Take some off, or upgrade for more.`);
     setBusy(true);
     setError(null);
     try {
@@ -250,6 +254,12 @@ export default function NewTripScreen() {
             <PeoplePicker selected={people} onChange={setPeople} emails={emails} onEmailsChange={setEmails} />
             {people.length || emails.length ? (
               <RolePicker value={role} onChange={setRole} note="You can change this for each person later." />
+            ) : null}
+            {peopleCap !== null && (overCap || 1 + people.length + emails.length >= peopleCap - 2) ? (
+              <ThemedText type="small" style={overCap ? { color: Danger } : undefined} themeColor={overCap ? undefined : 'textSecondary'}>
+                {1 + people.length + emails.length} of {peopleCap} people, you included.
+                {overCap ? ` That’s more than your plan fits on one trip. ${peopleCap < 20 ? 'Explorer fits 20 and Jetsetter has no limit.' : 'Jetsetter has no limit.'}` : ''}
+              </ThemedText>
             ) : null}
           </>
         ) : (

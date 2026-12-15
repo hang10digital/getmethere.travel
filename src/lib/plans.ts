@@ -13,7 +13,7 @@ export type Plan = {
  * Every plan. /pricing shows the traveller plans (TRAVELLER_PLANS); the Professional plan ('planner') has its
  * own sales page at /pro. Keep the cards to what each plan really changes in the code today: the trip cap
  * (enforce_trip_limit), AI credits (Admin → AI, added on the page; the AI planner and assistant work on every
- * plan while there are credits), email import, reading uploaded files (api/file-read.ts) and Wallet balances from statement emails (Explorer and up: EMAIL_IMPORT_PLANS, STATEMENT_PLANS / api/email-in.ts), invites (paid-invites.sql), group budgeting (paid-group-budget.sql), points tools
+ * plan while there are credits), email import, reading uploaded files (api/file-read.ts) and Wallet balances from statement emails (Explorer and up: EMAIL_IMPORT_PLANS, STATEMENT_PLANS / api/email-in.ts), invites (paid-invites.sql), people per trip (PEOPLE_CAP, trip-people-cap.sql), group budgeting (paid-group-budget.sql), points tools
  * (POINTS_PLANS), travel documents (DOCS_PLANS, travel-documents.sql), file space (STORAGE_MB), priority support (PRIORITY_SUPPORT_PLANS, Admin → Support) and the
  * pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
  */
@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 50,
     audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends to trips', 'Group polls: vote on options', 'Split costs and settle up', 'Travel documents and member numbers', '250 MB of files per trip'],
+    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends, up to 10 a trip', 'Group polls: vote on options', 'Split costs and settle up', 'Travel documents and member numbers', '250 MB of files per trip'],
   },
   {
     id: 'explorer',
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 150,
     audience: 'For travel hackers',
-    features: ['Everything in Traveller', 'Up to 150 trips', 'Email bookings into trips', 'AI reads uploaded tickets', 'Wallet balances from statements', 'Points calculators and award deals', '1 GB of files per trip', 'Soon: offline trips'],
+    features: ['Everything in Traveller', 'Up to 150 trips', 'Up to 20 people a trip', 'Email bookings into trips', 'AI reads uploaded tickets', 'Wallet balances from statements', 'Points calculators and award deals', '1 GB of files per trip', 'Soon: offline trips'],
   },
   {
     id: 'jetsetter',
@@ -48,7 +48,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 99,
     tripLimit: 500,
     audience: 'For points and miles pros',
-    features: ['Everything in Explorer', 'Up to 500 trips', 'Priority support', '2 GB of files per trip', 'Soon: award seat alerts', 'Soon: fare drop alerts', 'Soon: live flight status'],
+    features: ['Everything in Explorer', 'Up to 500 trips', 'Any number of people a trip', 'Priority support', '2 GB of files per trip', 'Soon: award seat alerts', 'Soon: fare drop alerts', 'Soon: live flight status'],
   },
   {
     id: 'planner',
@@ -59,6 +59,7 @@ export const PLANS: Plan[] = [
     features: [
       'Everything in Jetsetter',
       'Up to 1,000 trips',
+      'Any number of people a trip',
       'Private client links with feedback',
       'Your branding on links and PDFs',
       'A profile in Find a travel planner',
@@ -110,6 +111,11 @@ export const COMPARE: CompareSection[] = [
       { label: 'Travel friends', values: all() },
       { label: "Join trips you're invited to", values: all() },
       { label: 'Invite people to your trips', hint: 'One paid planner is enough for the whole group.', values: paid() },
+      {
+        label: 'People on one trip',
+        hint: 'Counts you and everyone invited, except people who can’t make it. Set by the best plan among the trip’s planners. Joining is free on every plan.',
+        values: { free: 'Just you', traveller: '10', explorer: '20', jetsetter: 'No limit', planner: 'No limit' },
+      },
       { label: 'Group budget: each person’s share, who paid and settle up', hint: 'Guests not on Getmethere, covered by their person. One paid planner unlocks it for the whole group.', values: paid() },
       { label: 'Group polls: put options side by side, everyone votes, a planner picks', hint: 'Anyone on the trip can vote. One paid planner unlocks polls for the whole group.', values: paid() },
       { label: 'Roles: Viewer, Contributor or Planner', values: all() },
@@ -203,6 +209,11 @@ export const PRIORITY_SUPPORT_PLANS: PlanId[] = ['jetsetter', 'planner'];
 /** File space per trip, by the trip owner's plan, in MB (trip-storage-limits.sql). */
 export const STORAGE_MB: Record<PlanId, number> = { free: 50, traveller: 250, explorer: 1024, jetsetter: 2048, planner: 5120 };
 export const formatMb = (mb: number) => (mb >= 1024 ? `${+(mb / 1024).toFixed(1)} GB` : `${Math.max(0.1, +mb.toFixed(1))} MB`);
+/**
+ * How many people can be on one trip (you included), by the best plan among the people planning it. null = no limit.
+ * Keep in step with trip_people_cap in trip-people-cap.sql. Joining someone's trip is free on every plan.
+ */
+export const PEOPLE_CAP: Record<PlanId, number | null> = { free: 1, traveller: 10, explorer: 20, jetsetter: null, planner: null };
 export const canInviteOnPlan = (plan: PlanId | undefined | null) => !!plan && INVITE_PLANS.includes(plan);
 
 export function planById(id: PlanId): Plan {

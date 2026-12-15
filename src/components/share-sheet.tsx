@@ -2,9 +2,9 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Accent, AccentTint, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, Danger, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { addTripPeople, getInviteCode, tripCanInvite, getInviteRole, inviteByEmail, removeMember, requestFriend, setInviteRole, setMemberRole, setRsvp, updateTrip } from '@/lib/api';
+import { addTripPeople, getInviteCode, tripCanInvite, tripPeople, getInviteRole, inviteByEmail, removeMember, requestFriend, setInviteRole, setMemberRole, setRsvp, updateTrip } from '@/lib/api';
 import { groupSummary, isPlannerOf, memberOf, membersOf, ROLE_LABEL, RSVP_CHOICES, RSVP_LABEL, sortMembers } from '@/lib/group';
 import { openInviteEmail } from '@/lib/invite-email';
 import { UpgradeCard } from './upgrade-card';
@@ -140,11 +140,27 @@ export function ShareSheet({
   const [error, setError] = useState<string | null>(null);
   // Adding people needs someone planning the trip to be on a paid plan (null while checking).
   const [canInvite, setCanInvite] = useState<boolean | null>(null);
+  // People on the trip and how many its plan allows (null cap = no limit).
+  const [headcount, setHeadcount] = useState<{ count: number; cap: number | null } | null>(null);
 
   useEffect(() => {
     if (!visible || !planner) return;
     tripCanInvite(trip.id).then(setCanInvite).catch(() => setCanInvite(true));
   }, [visible, planner, trip.id]);
+
+  const memberKey = (trip.members ?? []).map((m) => `${m.userId}:${m.rsvp}`).join(',') + trip.memberIds.join(',');
+  useEffect(() => {
+    if (!visible || !planner) return;
+    tripPeople(trip)
+      .then(setHeadcount)
+      .catch(() => setHeadcount(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, planner, trip.id, memberKey, toEmail]);
+
+  const cap = canInvite && headcount?.cap && headcount.cap > 1 ? headcount.cap : null;
+  const spotsLeft = cap && headcount ? Math.max(0, cap - headcount.count) : null;
+  const full = spotsLeft === 0;
+  const tooMany = spotsLeft !== null && picked.length + emails.length > spotsLeft;
 
   useEffect(() => {
     if (!visible || code || !planner || !canInvite) return;
@@ -250,6 +266,7 @@ export function ShareSheet({
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 {groupSummary(trip)}
+                {cap && headcount ? ` · ${headcount.count} of ${cap} people` : ''}
               </ThemedText>
             </View>
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close">
@@ -316,16 +333,37 @@ export function ShareSheet({
             />
           ) : null}
 
-          {planner && canInvite ? (
+          {planner && canInvite && full && headcount ? (
+            <UpgradeCard
+              compact
+              icon="👥"
+              plans={cap! < 20 ? 'Explorer and Jetsetter' : 'Jetsetter'}
+              title={`This trip is full: ${headcount.count} of ${cap} people`}
+              text={
+                cap! < 20
+                  ? 'Explorer fits 20 people on a trip and Jetsetter has no limit. Or make room: people who say they can’t make it don’t count. Joining stays free for everyone.'
+                  : 'Jetsetter has no limit on people. Or make room: people who say they can’t make it don’t count. Joining stays free for everyone.'
+              }
+            />
+          ) : null}
+
+          {planner && canInvite && !full ? (
             adding ? (
               <View style={{ gap: Spacing.three, zIndex: 20 }}>
                 <ThemedText type="smallBold">Add people</ThemedText>
                 <PeoplePicker selected={picked} onChange={setPicked} emails={emails} onEmailsChange={setEmails} exclude={[trip.ownerId, ...trip.memberIds]} />
                 {picked.length + emails.length ? <RolePicker value={newRole} onChange={setNewRole} note="You can change this for each person later." /> : null}
+                {spotsLeft !== null ? (
+                  <ThemedText type="small" style={tooMany ? { color: Danger } : undefined} themeColor={tooMany ? undefined : 'textSecondary'}>
+                    {tooMany
+                      ? `Only ${spotsLeft} more ${spotsLeft === 1 ? 'person fits' : 'people fit'} on this trip, which allows ${cap}. Take some off, or upgrade for more.`
+                      : `${spotsLeft} more ${spotsLeft === 1 ? 'person fits' : 'people fit'} on this trip.`}
+                  </ThemedText>
+                ) : null}
                 <Row>
                   <Button
                     label={busy ? 'Adding...' : `Add ${picked.length + emails.length || ''}`.trim()}
-                    disabled={busy || !(picked.length + emails.length)}
+                    disabled={busy || !(picked.length + emails.length) || tooMany}
                     onPress={addPeople}
                   />
                   <Button label="Cancel" variant="secondary" onPress={() => setAdding(false)} />
@@ -340,7 +378,7 @@ export function ShareSheet({
             )
           ) : null}
 
-          {planner && canInvite ? (
+          {planner && canInvite && !full ? (
             <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
               <ThemedText type="smallBold">Invite link</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
