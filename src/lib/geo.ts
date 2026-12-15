@@ -28,6 +28,8 @@ export type Place = {
   size: number;
   /** A small tag beside a suggestion, like "Main airport". */
   badge?: string;
+  /** An airport listed under its city (indented in the flight search list). */
+  child?: boolean;
 };
 
 const CONTINENTS: Record<string, Continent> = {
@@ -296,13 +298,13 @@ export function searchPlaces(typed: string, opts: { continents?: boolean; known?
     }
     codes.sort((x, y) => airportRank(y) - airportRank(x));
     const [main, ...others] = codes;
-    flat.push({ ...p, detail: `City · searches ${main}, also ${others.join(', ')}` });
+    flat.push({ ...p, detail: `${p.detail.replace(/^City · /, '')} · all airports, searches ${main} (also ${others.join(', ')})` });
     codes.forEach((c, i) => {
       if (flat.length >= (opts.limit ?? 6) + 4) return;
       const a = airportPlace(airports.get(c)!);
       const where = a.detail.replace(/^Airport · /, '');
-      if (i === 0) flat.push({ ...a, badge: 'Main airport', detail: `Airport · ${where}` });
-      else flat.push({ ...a, detail: `Airport · ${BUDGET_AIRPORTS.has(c) ? 'Secondary, often budget airlines' : 'Secondary airport'} · ${where}` });
+      if (i === 0) flat.push({ ...a, child: true, badge: 'Main airport', detail: where });
+      else flat.push({ ...a, child: true, detail: `${BUDGET_AIRPORTS.has(c) ? 'Secondary airport, often budget airlines' : 'Secondary airport'} · ${where}` });
     });
   }
   const seen2 = new Set<string>();
