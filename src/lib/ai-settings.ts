@@ -38,6 +38,21 @@ export type AiSettings = {
     /** ...or once it's in this many real trips. */
     minTrips: number;
   };
+  /** Abuse and cost limits, enforced by the database before every AI call (ai-guard.sql). */
+  limits: AiLimits;
+};
+
+export type AiLimits = {
+  /** AI requests one person can start in a minute (all AI features together). */
+  perMinute: number;
+  /** ...and in a day (UTC). */
+  perDay: number;
+  /** New trip drafts one person can make in a day. */
+  draftsPerDay: number;
+  /** When the day's total Claude cost for the whole site reaches this, AI pauses until midnight UTC. 0 = no cap. */
+  dailyBudgetUsd: number;
+  /** Off-topic asks the AI turns down that are free each day; after that they're charged like any other. */
+  freeOffTopic: number;
 };
 
 /**
@@ -58,6 +73,8 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   ],
   custom: { creditsPerDollar: 2400, minDollars: 5 },
   places: { googleCapUsd: 10, minPeople: 3, minTrips: 2 },
+  // Keep in step with the fallbacks in ai-guard.sql (ai_begin, ai_finish).
+  limits: { perMinute: 6, perDay: 100, draftsPerDay: 20, dailyBudgetUsd: 50, freeOffTopic: 5 },
 };
 
 /** About how many credits a trip draft uses on each model (measured from real drafts; tune as usage data comes in). */
@@ -96,6 +113,13 @@ export function aiSettings(): AiSettings {
       googleCapUsd: Math.round(num(raw.places?.googleCapUsd, d.places.googleCapUsd, 10000)),
       minPeople: Math.max(1, Math.round(num(raw.places?.minPeople, d.places.minPeople, 1000))),
       minTrips: Math.max(1, Math.round(num(raw.places?.minTrips, d.places.minTrips, 1000))),
+    },
+    limits: {
+      perMinute: Math.max(1, Math.round(num(raw.limits?.perMinute, d.limits.perMinute, 1000))),
+      perDay: Math.max(1, Math.round(num(raw.limits?.perDay, d.limits.perDay, 100000))),
+      draftsPerDay: Math.max(1, Math.round(num(raw.limits?.draftsPerDay, d.limits.draftsPerDay, 10000))),
+      dailyBudgetUsd: Math.round(num(raw.limits?.dailyBudgetUsd, d.limits.dailyBudgetUsd, 1000000)),
+      freeOffTopic: Math.round(num(raw.limits?.freeOffTopic, d.limits.freeOffTopic, 1000)),
     },
   };
 }

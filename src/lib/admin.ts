@@ -310,6 +310,36 @@ export type AiUser = {
 export const loadAiUser = (id: string) => rpc<AiUser>('admin_ai_user', { target: id });
 export const grantAiCredits = (id: string, amount: number, note: string) => rpc<void>('admin_grant_ai_credits', { target: id, amount, note });
 
+/** Admin → Safety "AI use": today's totals and the heaviest AI users (ai-guard.sql). Credits are 1/100 cent. */
+export type AiUsageUser = {
+  user_id: string;
+  name: string | null;
+  email: string | null;
+  plan: string | null;
+  suspended: boolean;
+  requests: number;
+  today: number;
+  /** What Claude cost us, in credits. */
+  cost: number;
+  charged: number;
+  /** Cost past their balance that we absorbed. */
+  unpaid: number;
+  off_topic: number;
+  refused: number;
+  /** Times a limit turned them away (logged at most once a minute). */
+  blocked: number;
+  last_at: string;
+};
+export type AiUsage = {
+  budget: number;
+  today: { requests: number; cost: number; charged: number; blocked: number; off_topic: number; people: number };
+  users: AiUsageUser[];
+};
+export const loadAiUsage = (days = 7) =>
+  rpc<AiUsage>('admin_ai_usage', { p_days: days }).catch((e: Error) => {
+    throw /not set up yet/.test(e.message) ? new Error('AI use needs a database update first: run ai-guard.sql in the Supabase SQL Editor.') : e;
+  });
+
 /** Admin → AI "AI-suggested places": the nightly job that adds popular AI suggestions to the catalog (place-candidates.sql). */
 export type PlaceCandidateRun = { at: string; checked: number; added: number; rejected: number; exceptions: number; google_calls: number; hidden: number; note: string | null };
 export type PlaceCandidateException = { id: number; name: string; location: string; category: string; match: string | null; googleId: string | null; note: string | null; people: number; trips: number };
