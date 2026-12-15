@@ -59,9 +59,21 @@ export const takeBubbleAsk = () => {
 /** The conversation on screen in the panel (null before the first question), for "Full page". */
 let panelChat: string | null = null;
 export const setPanelChat = (id: string | null) => {
+  if (panelChat === id) return;
   panelChat = id;
+  emit();
 };
 export const panelChatId = () => panelChat;
+/** Whether the panel has a conversation on screen (its header then offers "New question"). */
+export const usePanelHasChat = () => useSyncExternalStore(subscribe, () => panelChat !== null, () => false);
+
+/** The panel header's "New question": the conversation in the panel clears when this changes. */
+let newChats = 0;
+export const newPanelChat = () => {
+  newChats++;
+  emit();
+};
+export const useNewPanelChat = () => useSyncExternalStore(subscribe, () => newChats, () => 0);
 
 /** Hides the bubble while `hide` is true and the calling component is on screen. */
 export function useHideAskBubble(hide = true) {
@@ -145,3 +157,21 @@ export function pageStarters(page: AskPage): string[] {
   if (parts[0] === 'hotels') return ['Which area should I stay in?', 'Is a hotel or a rental better?', 'How do I get a room upgrade?'];
   return [];
 }
+
+/**
+ * Ask AI's "Make this change": the trip page opens its ✨ Assistant tab and asks it this. Kept until that
+ * trip's page takes it, so it also works when the page opens afterwards.
+ */
+let tripAsk: { tripId: string; text: string; n: number } | null = null;
+let tripAsks = 0;
+export const askTripAssistant = (tripId: string, text: string) => {
+  tripAsk = { tripId, text, n: ++tripAsks };
+  emit();
+};
+export const useTripAssistantAsk = (tripId: string) => useSyncExternalStore(subscribe, () => (tripAsk?.tripId === tripId ? tripAsk.n : 0), () => 0);
+export const takeTripAssistantAsk = (tripId: string) => {
+  if (tripAsk?.tripId !== tripId) return null;
+  const t = tripAsk.text;
+  tripAsk = null;
+  return t;
+};

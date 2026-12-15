@@ -13,7 +13,7 @@ import { ResourcePreview } from '@/components/resource-sheet';
 import { asItem } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { openTripPicker } from '@/components/trip-picker';
-import { pickTripFor } from '@/components/trip-save';
+import { pickTripFor, TripSaveBar } from '@/components/trip-save';
 import { Button } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -156,6 +156,7 @@ export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards
           {frame}
         </View>
       )}
+      <TripSaveBar />
     </Modal>
   );
 }

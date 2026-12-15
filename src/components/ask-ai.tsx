@@ -12,12 +12,13 @@ import { AskQuickLook, type LookCard } from '@/components/ask-quick-look';
 import { AddToTripButton } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TopUpCredits } from '@/components/top-up-credits';
+import { ResourceCover } from '@/components/trip-resources-ui';
 import { openTripPicker } from '@/components/trip-picker';
 import { ErrorText } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
-import { ASK_MESSAGE_MAX, askAi, deleteAskMessage, deleteChat, loadChat, newChatId, recentChats, type AskCard, type AskChat, type AskMessage } from '@/lib/ai-ask';
+import { ASK_MESSAGE_MAX, askAi, deleteAskMessage, deleteChat, loadAskNotes, loadChat, newChatId, recentChats, saveAskNotes, shareAnswer, type SharedAnswer, type AskCard, type AskChat, type AskMessage } from '@/lib/ai-ask';
 import { rateAi } from '@/lib/ai-feedback';
 import { ASK_CREDITS, minAskCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiPlanError, afterSpend, formatCredits, getAiCredits, type AiCredits } from '@/lib/ai-trip';
@@ -33,7 +34,8 @@ import { askToJoin } from '@/lib/join-prompt';
 import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
 import { PHOTO_CARD_KINDS } from '@/lib/ask-cards';
-import { setPanelChat, takeBubbleAsk, useBubbleAsk, type AskPage } from '@/lib/ask-bubble';
+import { dictationSupported, useDictation } from '@/lib/dictation';
+import { askTripAssistant, setPanelChat, takeBubbleAsk, useBubbleAsk, useNewPanelChat, type AskPage } from '@/lib/ask-bubble';
 import type { User } from '@/lib/types';
 
 /*
@@ -135,9 +137,13 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     setTimeout(() => (lastQuestion.current as unknown as HTMLElement | null)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50);
 
   // replacing: the answer Try again replaces.
+  // Voice: the mic shows only where the browser can turn speech into text.
+  const [canTalk] = useState(dictationSupported);
+  const dictation = useDictation(setText);
   const send = async (message = text, regenerate = false, replacing?: string) => {
     const m = message.trim();
     if (!m || busy) return;
+    dictation.stop();
     setBusy(true);
     setError(null);
     setUpgrade(false);
@@ -209,6 +215,17 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     setError(null);
     if (!panel) router.setParams({ chat: undefined, q: undefined });
   };
+  // The panel header's "New question".
+  const newAsked = useNewPanelChat();
+  const newSeen = useRef(newAsked);
+  useEffect(() => {
+    if (!panel || newAsked === newSeen.current) return;
+    newSeen.current = newAsked;
+    const t = setTimeout(newChat, 0);
+    return () => clearTimeout(t);
+    // newChat is recreated each render; this runs only when the header asks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newAsked]);
   // The panel: a question from an ask box elsewhere on the page starts a new conversation (once the one on
   // screen is cleared and credits are known).
   const bubbleAsk = useBubbleAsk();
@@ -257,6 +274,21 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
   const perAsk = ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–');
   const started = messages.length > 0 || loading;
 
+  const mic = canTalk ? (
+    <Pressable
+      onPress={() => (dictation.listening ? dictation.stop() : dictation.start(text))}
+      disabled={busy}
+      accessibilityRole="button"
+      accessibilityLabel={dictation.listening ? 'Stop listening' : 'Ask by voice'}
+      hitSlop={6}
+      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.micBtn,
+        { backgroundColor: dictation.listening ? '#E5484D' : hovered ? theme.backgroundSelected : 'transparent' },
+      ]}>
+      <LineIcon name="mic" color={dictation.listening ? '#ffffff' : theme.textSecondary} size={20} />
+    </Pressable>
+  ) : null;
+
   const composer = (big: boolean) =>
     outOfCredits ? (
       <TopUpCredits monthly={settings.monthly[user.plan]} what="keep asking" />
@@ -267,7 +299,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
           onChangeText={setText}
           multiline
           maxLength={ASK_MESSAGE_MAX}
-          placeholder={big ? 'Ask anything: where to go, how to get there, what people love…' : messages.length ? 'Ask a follow-up…' : 'Ask anything about travel…'}
+          placeholder={dictation.listening ? 'Listening… say your question' : big ? 'Ask anything: where to go, how to get there, what people love…' : messages.length ? 'Ask a follow-up…' : 'Ask anything about travel…'}
           placeholderTextColor={theme.textSecondary}
           style={[big ? styles.promptInput : [styles.input, { height: inputH }], { color: theme.text }, big && phone && { fontSize: 17, minHeight: 90 }]}
           numberOfLines={big ? undefined : 1}
@@ -284,6 +316,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
             }
           }}
         />
+        {mic}
         <Pressable
           onPress={() => send()}
           disabled={busy || !text.trim()}
@@ -306,8 +339,9 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
             <PanelStarter key={s} text={s} disabled={busy || outOfCredits} onPress={() => send(s)} />
           ))}
         </View>
-        <ErrorText message={error} />
+        <ErrorText message={error ?? dictation.error} />
         {composer(false)}
+        <RememberedNotes userId={user.id} compact />
         {recent.length ? <RecentChats chats={recent.slice(0, 5)} onOpen={openChat} onRemove={removeChat} compact /> : null}
       </View>
     );
@@ -329,7 +363,8 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
             <ThemedText style={[styles.creditLine, { color: 'rgba(255,255,255,0.75)', textAlign: 'left' }]}>{`About ${perAsk} credits a question. AI can be wrong, so check details before you book.`}</ThemedText>
           ) : null}
         </AskHero>
-        <ErrorText message={error} />
+        <ErrorText message={error ?? dictation.error} />
+        <RememberedNotes userId={user.id} />
         <WhatItKnows />
         {recent.length ? <RecentChats chats={recent} onOpen={openChat} onRemove={removeChat} /> : null}
       </View>
@@ -346,20 +381,23 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
 
   return (
     <View style={{ gap: Spacing.four, paddingBottom: Spacing.four }}>
-      <View style={styles.topBar}>
-        <Pressable onPress={newChat} disabled={busy} accessibilityRole="button" hitSlop={8}>
-          <ThemedText style={{ color: Accent, fontWeight: '700' }}>＋ New question</ThemedText>
-        </Pressable>
-        <View style={styles.topRight}>
-          {phone ? null : (
-            <Pressable onPress={() => router.push('/trips/ai')} accessibilityRole="link" hitSlop={8}>
-              <ThemedText type="small" themeColor="textSecondary">
-                ✨ Plan a whole trip
-              </ThemedText>
-            </Pressable>
-          )}
+      {panel ? null : (
+        // Stays at the top while the conversation scrolls, so a new question is always one tap away.
+        <View style={[styles.topBar, styles.topBarSticky, { backgroundColor: theme.background }]}>
+          <Pressable onPress={newChat} disabled={busy} accessibilityRole="button" hitSlop={8}>
+            <ThemedText style={{ color: Accent, fontWeight: '700' }}>＋ New question</ThemedText>
+          </Pressable>
+          <View style={styles.topRight}>
+            {phone ? null : (
+              <Pressable onPress={() => router.push('/trips/ai')} accessibilityRole="link" hitSlop={8}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  ✨ Plan a whole trip
+                </ThemedText>
+              </Pressable>
+            )}
+          </View>
         </View>
-      </View>
+      )}
 
       {loading ? <ActivityIndicator color={Accent} /> : null}
 
@@ -383,9 +421,25 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
               </View>
             </View>
             {m.cards.length ? <AnswerCards cards={m.cards} narrow={phone} inPanel={!!panel} /> : null}
+            <View style={{ paddingLeft: phone ? 0 : 44, gap: Spacing.one }}>
+              <AnswerSources cards={m.cards} />
+              {m.remembered?.length ? (
+                <Remembered
+                  userId={user.id}
+                  notes={m.remembered}
+                  onUndone={() => setMessages((all) => all.map((x) => (x.id === m.id ? { ...x, remembered: [] } : x)))}
+                />
+              ) : null}
+            </View>
             {!m.id.startsWith('a-') ? (
               <View style={{ paddingLeft: phone ? 0 : 44 }}>
-                <AiFeedbackBar key={`fb-${m.id}`} onRate={(rating, reason) => feedback(m, rating, reason)} onRetry={m.id === lastAnswerId ? retry : undefined} retrying={busy} />
+                <AiFeedbackBar
+                  key={`fb-${m.id}`}
+                  onRate={(rating, reason) => feedback(m, rating, reason)}
+                  onRetry={m.id === lastAnswerId ? retry : undefined}
+                  retrying={busy}
+                  extra={<ShareAnswerLink question={questionOf(m)} answer={m} />}
+                />
               </View>
             ) : null}
           </View>
@@ -393,7 +447,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
       )}
 
       {busy ? <Thinking /> : null}
-      <ErrorText message={error} />
+      <ErrorText message={error ?? dictation.error} />
 
       {!busy && !outOfCredits && followups.length ? (
         <View style={[styles.followups, { paddingLeft: phone ? 0 : 44 }]}>
@@ -584,6 +638,179 @@ const KNOWS: { icon: string; title: string; text: string }[] = [
   { icon: '🧳', title: 'Your trips', text: 'Ask about your own plans: “how do I get from my hotel to…”. Only you see your chat.' },
 ];
 
+/**
+ * Share: makes a read-only link to this question and answer (/answers/<id>) and copies it (or opens the
+ * phone's share sheet). Whoever opens it sees the saved answer; it never calls the AI or uses credits.
+ */
+function ShareAnswerLink({ question, answer }: { question: string; answer: AskMessage }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'copied' | 'shown'>('idle');
+  const [link, setLink] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const share = async () => {
+    setError(null);
+    setState('busy');
+    try {
+      const url = link ?? `${typeof window !== 'undefined' ? window.location.origin : 'https://getmethere.travel'}/answers/${await shareAnswer(question, answer)}`;
+      setLink(url);
+      const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: (d: { title?: string; url: string }) => Promise<void> }) : null;
+      const touch = Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+      if (touch && nav?.share) {
+        await nav.share({ title: question.slice(0, 80), url }).catch(() => {});
+        setState('idle');
+      } else if (nav?.clipboard) {
+        await nav.clipboard.writeText(url);
+        setState('copied');
+        setTimeout(() => setState('idle'), 3000);
+      } else {
+        setState('shown');
+      }
+    } catch (e) {
+      setError((e as Error).message);
+      setState('idle');
+    }
+  };
+  return (
+    <>
+      <Pressable onPress={() => void share()} disabled={state === 'busy'} hitSlop={6} accessibilityRole="button" accessibilityLabel="Share this answer as a link" style={styles.shareBtn}>
+        <LineIcon name="share" color={Accent} size={13} />
+        <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+          {state === 'busy' ? 'Making link…' : state === 'copied' ? 'Link copied' : 'Share'}
+        </ThemedText>
+      </Pressable>
+      {state === 'shown' && link ? (
+        <ThemedText type="small" selectable themeColor="textSecondary">
+          {link}
+        </ThemedText>
+      ) : null}
+      {error ? (
+        <ThemedText type="small" style={{ color: '#E5484D' }}>
+          {error}
+        </ThemedText>
+      ) : null}
+    </>
+  );
+}
+
+/** A shared answer (/answers/<id>): the question, the answer and its cards, read-only. */
+export function SharedAnswerView({ shared }: { shared: SharedAnswer }) {
+  const theme = useTheme();
+  const phone = useWindowDimensions().width < 640;
+  return (
+    <View style={{ gap: Spacing.four }}>
+      <View style={styles.userRow}>
+        <View style={[styles.userBubble, { backgroundColor: Accent }]}>
+          <ThemedText style={{ color: '#ffffff', fontSize: 16, lineHeight: 23 }}>{shared.question}</ThemedText>
+        </View>
+      </View>
+      <View style={styles.answer}>
+        <View style={styles.answerHead}>
+          {phone ? null : (
+            <View style={styles.avatar}>
+              <ThemedText style={{ fontSize: 15 }}>✨</ThemedText>
+            </View>
+          )}
+          <View style={[styles.aiBubble, { backgroundColor: theme.backgroundElement }]}>
+            <AnswerText text={shared.reply} />
+          </View>
+        </View>
+        {shared.cards.length ? <AnswerCards cards={shared.cards.filter((c) => c.kind !== 'tripchange')} narrow={phone} /> : null}
+        <View style={{ paddingLeft: phone ? 0 : 44 }}>
+          <AnswerSources cards={shared.cards} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Under an answer: what it drew on (our data, live prices, their trips) or that it's general knowledge. */
+function AnswerSources({ cards }: { cards: AskCard[] }) {
+  const src = cards.find((c): c is Extract<AskCard, { kind: 'sources' }> => c.kind === 'sources');
+  // Answers from before this line existed have none: say nothing rather than guess.
+  if (!src) return null;
+  return (
+    <View style={styles.sourceRow}>
+      <LineIcon name={src.from.length ? 'check' : 'info'} color={src.from.length ? Accent : '#8a8f98'} size={13} />
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13, lineHeight: 18, flexShrink: 1 }}>
+        {src.from.length ? `Based on ${listJoin(src.from)} on getmethere.` : 'From general travel knowledge, not our data. Check details before you book.'}
+      </ThemedText>
+    </View>
+  );
+}
+const listJoin = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** "Noted for next time: …" when an answer picked up a lasting preference, with Undo. */
+function Remembered({ userId, notes, onUndone }: { userId: string; notes: string[]; onUndone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const undo = async () => {
+    setBusy(true);
+    try {
+      const all = await loadAskNotes(userId);
+      const drop = new Set(notes.map((n) => n.toLowerCase()));
+      await saveAskNotes(userId, all.filter((n) => !drop.has(n.toLowerCase())));
+      onUndone();
+    } catch {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={styles.sourceRow}>
+      <LineIcon name="bookmark" color={Accent} size={13} />
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13, lineHeight: 18, flexShrink: 1 }}>
+        Noted for next time: {notes.join(', ').toLowerCase()}.{' '}
+        <ThemedText type="small" onPress={busy ? undefined : () => void undo()} style={{ fontSize: 13, color: Accent, fontWeight: '700' }}>
+          Undo
+        </ThemedText>
+      </ThemedText>
+    </View>
+  );
+}
+
+/** What Ask AI remembers about them, each removable. Hidden when there's nothing. */
+function RememberedNotes({ userId, compact }: { userId: string; compact?: boolean }) {
+  const theme = useTheme();
+  const [notes, setNotes] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadAskNotes(userId).then((n) => live && setNotes(n));
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+  if (!notes.length) return null;
+  const forget = async (note: string) => {
+    const before = notes;
+    const next = notes.filter((n) => n !== note);
+    setNotes(next);
+    setError(null);
+    try {
+      await saveAskNotes(userId, next);
+    } catch (e) {
+      setNotes(before);
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText style={compact ? styles.panelHeading : styles.sectionTitle}>What Ask AI remembers about you</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Picked up from your questions and used in later answers. Private to you. Tap × to forget one.
+      </ThemedText>
+      <View style={styles.noteChips}>
+        {notes.map((n) => (
+          <View key={n} style={[styles.noteChip, { borderColor: theme.backgroundSelected }]}>
+            <ThemedText type="small">{n}</ThemedText>
+            <Pressable onPress={() => void forget(n)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Forget “${n}”`}>
+              <LineIcon name="x" color={theme.textSecondary} size={13} />
+            </Pressable>
+          </View>
+        ))}
+      </View>
+      <ErrorText message={error} />
+    </View>
+  );
+}
+
 function WhatItKnows() {
   const theme = useTheme();
   const wide = useWindowDimensions().width >= 900;
@@ -747,7 +974,7 @@ function AnswerCards({ cards, narrow, inPanel }: { cards: AskCard[]; narrow?: bo
   const phone = useWindowDimensions().width < 640 || !!narrow;
   const [open, setOpen] = useState<number | null>(null);
   const photo = cards.filter((c): c is LookCard => (PHOTO_CARD_KINDS as readonly string[]).includes(c.kind));
-  const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions');
+  const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions' || c.kind === 'compare' || c.kind === 'tripchange');
   return (
     <View style={{ gap: Spacing.three, paddingLeft: phone ? 0 : 44 }}>
       {photo.length ? (
@@ -759,7 +986,11 @@ function AnswerCards({ cards, narrow, inPanel }: { cards: AskCard[]; narrow?: bo
       ) : null}
       {open !== null ? <AskQuickLook cards={photo} index={open} onIndex={setOpen} onClose={() => setOpen(null)} beside={inPanel} /> : null}
       {wide.map((c, i) =>
-        c.kind === 'flights' ? <FlightsCard key={`w${i}`} card={c} /> : c.kind === 'hotels' ? <HotelsCard key={`w${i}`} card={c} /> : c.kind === 'directions' ? <DirectionsCard key={`w${i}`} card={c} /> : null,
+        c.kind === 'flights' ? <FlightsCard key={`w${i}`} card={c} /> : c.kind === 'hotels' ? <HotelsCard key={`w${i}`} card={c} /> : c.kind === 'directions' ? <DirectionsCard key={`w${i}`} card={c} /> : c.kind === 'compare' ? (
+          <CompareCard key={`w${i}`} card={c} narrow={phone} />
+        ) : c.kind === 'tripchange' ? (
+          <TripChangeCard key={`w${i}`} card={c} />
+        ) : null,
       )}
     </View>
   );
@@ -849,19 +1080,19 @@ function PhotoCard({ card, onOpen }: { card: LookCard; onOpen: () => void }) {
     kicker = card.ranked ? 'RANKED LIST' : 'LIST';
     title = card.title;
     sub = [`${card.places} places`, card.saves ? `♥ ${card.saves}` : ''].filter(Boolean).join(' · ');
-    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#5b3b8c', '#0E9F8B']} style={StyleSheet.absoluteFill} />;
+    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <ResourceCover kind="list" id={card.id} name={card.title} cityKey={card.cityKey} height={150} />;
     plus = <AddToTripButton thing={{ kind: 'list', key: card.id, name: card.title, location: card.cityKey }} />;
   } else if (card.kind === 'day') {
     kicker = 'SAMPLE DAY';
     title = card.title;
     sub = card.stops.slice(0, 3).join(' → ');
-    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#8a4b16', '#E0A030']} style={StyleSheet.absoluteFill} />;
+    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <ResourceCover kind="day" id={dayHeartKey(card.cityKey, card.dayId)} name={card.title} cityKey={card.cityKey} height={150} />;
     plus = <AddToTripButton thing={{ kind: 'day', key: dayHeartKey(card.cityKey, card.dayId), name: card.title, location: card.cityKey }} />;
   } else if (card.kind === 'area') {
     kicker = 'NEIGHBOURHOOD';
     title = card.name;
     sub = card.blurb;
-    image = <LinearGradient colors={['#0B5D73', '#3b8fa8']} style={StyleSheet.absoluteFill} />;
+    image = <ResourceCover kind="area" id={areaHeartKey(card.cityKey, card.areaKey)} name={card.name} cityKey={card.cityKey} height={150} />;
     plus = <AddToTripButton thing={{ kind: 'area', key: areaHeartKey(card.cityKey, card.areaKey), name: card.name, location: card.cityKey }} />;
   } else if (card.kind === 'airline') {
     kicker = 'AIRLINE';
@@ -956,6 +1187,72 @@ function WideCard({ icon, title, sub, children, more }: { icon: string; title: s
       </View>
       {children}
     </View>
+  );
+}
+
+/** "Make this change": hands it to the trip assistant on that trip, which shows the edits to apply (with Undo). */
+function TripChangeCard({ card }: { card: Extract<AskCard, { kind: 'tripchange' }> }) {
+  const go = () => {
+    askTripAssistant(card.tripId, card.change);
+    // On another page: open the trip, which picks the change up.
+    if (typeof window === 'undefined' || !window.location.pathname.startsWith(`/trips/${card.tripId}`)) router.push(`/trips/${card.tripId}` as never);
+  };
+  return (
+    <WideCard icon="✏️" title={`Change ${card.tripTitle}`} sub={card.change}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap' }}>
+        <Pressable onPress={go} accessibilityRole="button" style={[styles.bookBtn, { paddingHorizontal: Spacing.three }]}>
+          <ThemedText type="small" style={{ color: '#ffffff', fontWeight: '700' }}>
+            ✨ Make this change
+          </ThemedText>
+        </Pressable>
+        <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
+          The trip assistant shows the exact edits first. Nothing changes until you apply them.
+        </ThemedText>
+      </View>
+    </WideCard>
+  );
+}
+
+/** "X vs Y": one column per option (photo and name, tap for its page), a row per point, then the verdict. */
+function CompareCard({ card, narrow }: { card: Extract<AskCard, { kind: 'compare' }>; narrow: boolean }) {
+  const theme = useTheme();
+  const colW = narrow ? 150 : Math.max(150, Math.floor(560 / card.options.length));
+  const labelW = narrow ? 96 : 120;
+  return (
+    <WideCard icon="⚖️" title={card.title}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View>
+          <View style={styles.cmpRow}>
+            <View style={{ width: labelW }} />
+            {card.options.map((o) => (
+              <Pressable key={o.name} disabled={!o.path} onPress={() => o.path && router.push(o.path as never)} style={[styles.cmpHead, { width: colW }]} accessibilityRole={o.path ? 'link' : undefined}>
+                {o.photo ? <Image source={{ uri: o.photo }} style={styles.cmpPhoto} contentFit="cover" /> : null}
+                <ThemedText type="smallBold" numberOfLines={2} style={o.path ? { color: Accent } : undefined}>
+                  {o.name}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
+          {card.rows.map((r, n) => (
+            <View key={r.label} style={[styles.cmpRow, { borderTopColor: theme.backgroundSelected, borderTopWidth: StyleSheet.hairlineWidth }, n % 2 === 0 && { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText type="small" themeColor="textSecondary" style={[styles.cmpCell, { width: labelW, fontWeight: '600' }]}>
+                {r.label}
+              </ThemedText>
+              {r.values.map((v, i) => (
+                <ThemedText key={i} type="small" style={[styles.cmpCell, { width: colW }]}>
+                  {v}
+                </ThemedText>
+              ))}
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+      {card.verdict ? (
+        <ThemedText type="small" style={{ fontWeight: '600' }}>
+          {card.verdict}
+        </ThemedText>
+      ) : null}
+    </WideCard>
   );
 }
 
@@ -1149,6 +1446,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
   },
+  micBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
   sendBig: { width: 'auto', height: 52, borderRadius: Radius.button + 2, flexDirection: 'row', gap: Spacing.two, paddingHorizontal: 22, margin: 4 },
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
@@ -1161,6 +1459,16 @@ const styles = StyleSheet.create({
   know: { borderRadius: 18, padding: Spacing.four, gap: Spacing.one },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
+  // Web only: React Native has no sticky; the page itself scrolls on /ask.
+  topBarSticky: Platform.OS === 'web' ? ({ position: 'sticky', top: 0, zIndex: 5, paddingVertical: Spacing.two } as object) : {},
+  cmpRow: { flexDirection: 'row', alignItems: 'stretch' },
+  cmpHead: { gap: 6, paddingHorizontal: Spacing.two, paddingBottom: Spacing.two },
+  cmpPhoto: { width: '100%', height: 84, borderRadius: 10 },
+  cmpCell: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.two, lineHeight: 19 },
+  shareBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  sourceRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingTop: 2 },
+  noteChips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  noteChip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexShrink: 1 },
   userRow: { alignItems: 'flex-end' },
   userBubble: { maxWidth: '80%', borderRadius: 20, borderBottomRightRadius: 6, paddingVertical: Spacing.two + 2, paddingHorizontal: Spacing.three + 2 },

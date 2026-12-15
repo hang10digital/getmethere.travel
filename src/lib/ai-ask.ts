@@ -1,6 +1,7 @@
 import type { AskCard } from './ask-cards';
 import type { AskPage } from './ask-bubble';
 import { AiPlanError, localToday } from './ai-trip';
+import { getPrefs } from './prefs';
 import { supabase } from './supabase';
 
 export type { AskCard };
@@ -14,6 +15,8 @@ export type AskMessage = {
   cards: AskCard[];
   /** Next questions to tap (latest answer only; not saved). */
   followups?: string[];
+  /** Preferences Ask AI noted from this question (latest answer only; not saved with it). */
+  remembered?: string[];
   model?: string;
   createdAt: string;
 };
@@ -81,7 +84,7 @@ export async function askAi(chatId: string, message: string, regenerate = false,
     res = await fetch('/api/ask', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
-      body: JSON.stringify({ chatId, message, today: localToday(), regenerate, ...(page ? { page } : {}) }),
+      body: JSON.stringify({ chatId, message, today: localToday(), regenerate, prefs: askPrefs(), ...(page ? { page } : {}) }),
     });
   } catch {
     throw new AiPlanError('Couldn’t reach Ask AI. Check your connection and try again.');
@@ -90,7 +93,7 @@ export async function askAi(chatId: string, message: string, regenerate = false,
     error?: string;
     upgrade?: boolean;
     question?: { id?: number; createdAt?: string };
-    answer?: { id?: number; createdAt?: string; reply?: string; cards?: AskCard[]; followups?: string[]; model?: string };
+    answer?: { id?: number; createdAt?: string; reply?: string; cards?: AskCard[]; followups?: string[]; remembered?: string[]; model?: string };
     credits?: { used: number; left: number };
   };
   if (!res.ok || !body.answer?.reply) throw new AiPlanError(body.error ?? 'Ask AI hit a problem. Please try again.', !!body.upgrade);
@@ -103,9 +106,56 @@ export async function askAi(chatId: string, message: string, regenerate = false,
       content: body.answer.reply,
       cards: body.answer.cards ?? [],
       followups: body.answer.followups ?? [],
+      remembered: body.answer.remembered ?? [],
       model: body.answer.model,
       createdAt: body.answer.createdAt ?? now,
     },
     credits: body.credits,
   };
+}
+
+/** The units and currency answers should use. */
+function askPrefs() {
+  const p = getPrefs();
+  return { distance: p.distance, timeFormat: p.timeFormat, currency: p.currency };
+}
+
+/** What Ask AI remembers about them (empty before ai-traveller-notes.sql is run). */
+export async function loadAskNotes(userId: string): Promise<string[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('ai_traveller_notes').select('notes').eq('user_id', userId).maybeSingle<{ notes: string[] }>();
+  return error ? [] : (data?.notes ?? []);
+}
+
+/** Forgets one note (or puts the list back, for Undo). */
+export async function saveAskNotes(userId: string, notes: string[]): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from('ai_traveller_notes').upsert({ user_id: userId, notes: notes.slice(-12), updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+  if (error) throw new Error('Couldn’t update what Ask AI remembers. Try again.');
+}
+
+// ---------- Shared answers (/answers/<id>): read-only copies, never call the AI ----------
+
+export type SharedAnswer = { id: string; question: string; reply: string; cards: AskCard[]; createdAt: string };
+
+const shareId = () => {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const bytes = new Uint8Array(10);
+  globalThis.crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => abc[b % abc.length]).join('');
+};
+
+/** Makes a read-only link to one question and its answer. Returns the link's id. */
+export async function shareAnswer(question: string, answer: AskMessage): Promise<string> {
+  if (!supabase) throw new Error('Sharing needs the live database.');
+  const id = shareId();
+  const { error } = await supabase.from('ai_ask_shares').insert({ id, question: question.slice(0, 1000) || 'A travel question', reply: answer.content.slice(0, 8000), cards: answer.cards.filter((c) => c.kind !== 'tripchange') });
+  if (error) throw new Error(/ai_ask_shares|schema cache/.test(error.message) ? 'Sharing answers needs a quick database update first (ask-ai-v2.sql).' : 'Couldn’t make a link. Try again.');
+  return id;
+}
+
+export async function loadSharedAnswer(id: string): Promise<SharedAnswer | null> {
+  if (!supabase || !/^[A-Za-z0-9]{10}$/.test(id)) return null;
+  const { data } = await supabase.from('ai_ask_shares').select('id,question,reply,cards,created_at').eq('id', id).maybeSingle<{ id: string; question: string; reply: string; cards: AskCard[] | null; created_at: string }>();
+  return data ? { id: data.id, question: data.question, reply: data.reply, cards: data.cards ?? [], createdAt: data.created_at } : null;
 }

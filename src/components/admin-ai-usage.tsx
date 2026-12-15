@@ -93,6 +93,16 @@ export function AiUsage() {
 const KIND_LABEL = { draft: 'Trip draft', change: 'Draft change', assistant: 'Assistant', ask: 'Ask AI' } as const;
 const MODEL_LABEL = (m: string | null) => (m ? m.replace('claude-', '').replace(/-(\d)-(\d)$/, ' $1.$2') : '');
 
+/** An answer as it read: Ask AI's reply and the kinds of cards under it; other kinds as raw JSON. */
+function answerText(a: unknown): string {
+  const ask = a as { reply?: unknown; cards?: unknown } | null;
+  if (ask && typeof ask.reply === 'string') {
+    const cards = Array.isArray(ask.cards) ? ask.cards.filter((c) => c !== 'sources') : [];
+    return `${ask.reply.slice(0, 3000)}${cards.length ? `\n\nCards: ${cards.join(', ')}` : '\n\nNo cards.'}`;
+  }
+  return JSON.stringify(a, null, 1).slice(0, 3000);
+}
+
 /** 👍 / 👎 on AI answers for the range, and the latest thumbs-down with what was asked and why. */
 function AiFeedbackList({ days }: { days: number }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadAiFeedback>> | null>(null);
@@ -126,7 +136,7 @@ function AiFeedbackList({ days }: { days: number }) {
                 {f.reason ? <ThemedText type="small">“{f.reason}”</ThemedText> : null}
                 {open === f.id ? (
                   <ThemedText type="small" themeColor="textSecondary">
-                    {JSON.stringify(f.answer, null, 1).slice(0, 3000)}
+                    {answerText(f.answer)}
                   </ThemedText>
                 ) : null}
               </View>

@@ -275,7 +275,18 @@ function CityPhoto({ resource: r }: { resource: TripResource }) {
   return <Photo id={r.key} url={cover?.url} icon="🏙️" height={PHOTO_HEIGHT} />;
 }
 
-function AreaResourcePhoto({ resource: r }: { resource: TripResource }) {
+/**
+ * The cover a list, sample day or neighbourhood gets on its own cards, for cards elsewhere (Ask AI answers)
+ * that only know its key: a list's first places, a day's first stop, a neighbourhood's photo.
+ */
+export function ResourceCover({ kind, id, name, cityKey, height }: { kind: 'list' | 'day' | 'area'; id: string; name: string; cityKey: string; height: number }) {
+  const r: TripResource = { tripId: '', kind, key: id, name, location: cityKey, addedBy: '', createdAt: '' };
+  if (kind === 'list') return <ListPhoto resource={r} height={height} />;
+  if (kind === 'day') return <DayPhoto resource={r} height={height} />;
+  return <AreaResourcePhoto resource={r} height={height} />;
+}
+
+function AreaResourcePhoto({ resource: r, height = PHOTO_HEIGHT }: { resource: TripResource; height?: number }) {
   const bar = r.key.indexOf('|');
   const cityKey = r.key.slice(0, bar);
   const key = r.key.slice(bar + 1);
@@ -290,10 +301,10 @@ function AreaResourcePhoto({ resource: r }: { resource: TripResource }) {
     aliases: edit?.aliases ?? seed?.aliases ?? [],
     photoUrl: edit?.photoUrl || undefined,
   } as unknown as CityArea;
-  return <AreaPhoto area={area} cityName={r.location ?? ''} height={PHOTO_HEIGHT} />;
+  return <AreaPhoto area={area} cityName={r.location ?? ''} height={height} />;
 }
 
-function ListPhoto({ resource: r }: { resource: TripResource }) {
+function ListPhoto({ resource: r, height = PHOTO_HEIGHT }: { resource: TripResource; height?: number }) {
   const [items, setItems] = useState<ListItem[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -304,12 +315,12 @@ function ListPhoto({ resource: r }: { resource: TripResource }) {
   }, [r.key]);
   // Like the guide's own card: its first places side by side (ones with a photo of their own first).
   const shown = [...(items ?? [])].sort((a, b) => Number(!!b.photoUrl) - Number(!!a.photoUrl)).slice(0, 2);
-  if (!shown.length) return <Photo id={r.key} icon="📍" height={PHOTO_HEIGHT} />;
+  if (!shown.length) return <Photo id={r.key} icon="📍" height={height} />;
   return (
     <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', gap: 2 }]}>
       {shown.map((i) => (
         <View key={i.placeKey} style={{ flex: 1, overflow: 'hidden' }}>
-          <PlacePhoto place={photoSubject(i)} id={i.placeKey} height={PHOTO_HEIGHT} />
+          <PlacePhoto place={photoSubject(i)} id={i.placeKey} height={height} />
         </View>
       ))}
     </View>
@@ -323,17 +334,19 @@ function TripPhoto({ resource: r }: { resource: TripResource }) {
   return <TripCover trip={trip ?? { id: r.key, coverEmoji: '🧳', coverUrl: r.photoUrl }} height={PHOTO_HEIGHT} style={{ borderRadius: 0 }} />;
 }
 
-function DayPhoto({ resource: r }: { resource: TripResource }) {
+function DayPhoto({ resource: r, height = PHOTO_HEIGHT }: { resource: TripResource; height?: number }) {
   const src = sampleDaySource(r.key);
   const tripId = src?.tripId ?? '';
   useLoad(() => (tripId ? loadTrip(tripId) : Promise.resolve()), tripId);
   const stops = useStore(selectItems(tripId), tripId).filter((i) => i.day === src?.day);
   const city = r.location ?? '';
-  const stop = stops.map((i) => dayStop(i, city)).find((s) => s.place);
-  if (!stop) return <Photo id={r.key} icon="☀️" height={PHOTO_HEIGHT} />;
+  // A stop with a photo of its own first (a surf school with none would leave the card blank).
+  const withPlace = stops.map((i) => dayStop(i, city)).filter((s) => s.place);
+  const stop = withPlace.find((s) => s.place?.photoUrl?.startsWith('https://')) ?? withPlace[0];
+  if (!stop) return <Photo id={r.key} icon="☀️" height={height} />;
   return (
     <View style={StyleSheet.absoluteFill}>
-      <StopThumb stop={stop} width="100%" height={PHOTO_HEIGHT} radius={0} />
+      <StopThumb stop={stop} width="100%" height={height} radius={0} />
     </View>
   );
 }

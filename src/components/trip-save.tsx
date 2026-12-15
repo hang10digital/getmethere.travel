@@ -67,6 +67,19 @@ export function pickTripFor(thing: TripSaveable) {
 
 /** Mounted once in the root layout: the bar after a save, and the trip picker. */
 export function TripSaveHost() {
+  return (
+    <>
+      <TripSaveBar />
+      <TripPickerHost />
+    </>
+  );
+}
+
+/**
+ * The "Saved X · Add to a trip" bar after a save. The root layout has one; a pop-up (Modal) that has its
+ * own Save button shows one too, since the page's bar sits behind the pop-up.
+ */
+export function TripSaveBar() {
   const theme = useTheme();
   const current = useSyncExternalStore(subscribe, () => offer, () => null);
   useEffect(() => {
@@ -80,9 +93,7 @@ export function TripSaveHost() {
     return () => clearTimeout(t);
   }, [current]);
 
-  return (
-    <>
-      {current ? (
+  return current ? (
         <View style={styles.barWrap} pointerEvents="box-none">
           <View style={[styles.bar, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
             <LineIcon name="bookmark" color={theme.background} fill={theme.background} size={16} />
@@ -106,10 +117,7 @@ export function TripSaveHost() {
             </Pressable>
           </View>
         </View>
-      ) : null}
-      <TripPickerHost />
-    </>
-  );
+      ) : null;
 }
 
 // ---------- The link on pages ----------
