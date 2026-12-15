@@ -1,13 +1,13 @@
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { BackLink } from '@/components/hero-top';
 import { CitySection } from '@/components/city-ui';
 import { LearnTiles } from '@/components/learn-tiles';
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { PointsUpsell } from '@/components/upgrade-card';
+import { RewardsTabs } from '@/components/rewards-tabs';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageMeta } from '@/lib/page-meta';
@@ -30,11 +30,7 @@ export default function PointsToolsHub() {
   const guides = ['basics', 'worth', 'transfers'].map(learnById).filter((g): g is LearnGuide => g !== null);
   return (
     <Screen>
-      <BackLink parent={{ label: 'Rewards', href: '/rewards' }} />
-      <View style={{ gap: Spacing.one, maxWidth: 720 }}>
-        <ThemedText type="title">Points tools</ThemedText>
-        <ThemedText themeColor="textSecondary">Quick answers before you book with points or move them. Each tool has its own page, with how to use it and the guides that go with it.</ThemedText>
-      </View>
+      <RewardsTabs active="tools" intro="Quick answers before you book with points or move them. Each tool has its own page, with how to use it and the guides that go with it." />
       <Grid minWidth={300} max={3} rowGap={Spacing.three}>
         {POINTS_TOOLS.map((t) => (
           <ToolTile key={t.slug} tool={t} program={t.takes ? program : undefined} />

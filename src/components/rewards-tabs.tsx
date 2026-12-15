@@ -1,0 +1,56 @@
+import { Link, type Href } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
+
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+import { ExploreTabs } from './explore-ui';
+import { ThemedText } from './themed-text';
+
+export type RewardsTab = 'airlines' | 'hotels' | 'cards' | 'how-tos' | 'tools';
+const TABS: { value: RewardsTab; label: string; href: Href }[] = [
+  { value: 'airlines', label: 'Airlines', href: '/rewards' },
+  { value: 'hotels', label: 'Hotels', href: '/rewards/hotels' },
+  { value: 'cards', label: 'Cards', href: '/rewards/cards' },
+  { value: 'how-tos', label: 'How-tos', href: '/rewards/learn' },
+  { value: 'tools', label: 'Tools', href: '/rewards/tools' },
+];
+
+/**
+ * Explore → Rewards, the fifth Discover tab, with its own quiet second row like Flights and Hotels:
+ * Airlines and Hotels (program guides and their co-brand cards), Cards (bank points and every card
+ * side by side), How-tos and Tools. Each is its
+ * own page. The row scrolls sideways when it's too long for a phone.
+ */
+export function RewardsTabs({ active, intro }: { active: RewardsTab; intro?: string }) {
+  const theme = useTheme();
+  return (
+    <ExploreTabs
+      active="rewards"
+      intro={intro}
+      sub={
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
+          {TABS.map((t) => {
+            const on = t.value === active;
+            return (
+              <Link key={t.value} href={t.href} asChild>
+                <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.tab, on ? styles.on : undefined])}>
+                  <ThemedText type={on ? 'smallBold' : 'small'} themeColor={on ? 'text' : 'textSecondary'}>
+                    {t.label}
+                  </ThemedText>
+                </Pressable>
+              </Link>
+            );
+          })}
+        </ScrollView>
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { flexGrow: 0, borderBottomWidth: 1, marginTop: Spacing.one, marginBottom: Spacing.one },
+  row: { flexDirection: 'row', gap: Spacing.four },
+  tab: { paddingTop: Spacing.one, paddingBottom: Spacing.two, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  on: { borderBottomColor: Accent },
+});

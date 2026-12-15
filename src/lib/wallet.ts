@@ -67,6 +67,15 @@ export const CARDS: CardProduct[] = [
   { id: 'marriott-brilliant', name: 'Marriott Bonvoy Brilliant', issuer: 'American Express', perks: [{ network: 'priority-pass' }] },
   { id: 'hilton-aspire', name: 'Hilton Honors Aspire', issuer: 'American Express', perks: [] },
   { id: 'world-of-hyatt', name: 'World of Hyatt Card', issuer: 'Chase', perks: [] },
+  { id: 'citi-strata-premier', name: 'Strata Premier', issuer: 'Citi', perks: [] },
+  { id: 'chase-freedom-unlimited', name: 'Freedom Unlimited', issuer: 'Chase', perks: [] },
+  { id: 'citi-double-cash', name: 'Double Cash', issuer: 'Citi', perks: [] },
+  { id: 'amex-blue-business-plus', name: 'Blue Business Plus', issuer: 'American Express', perks: [] },
+  { id: 'southwest-priority', name: 'Southwest Rapid Rewards Priority', issuer: 'Chase', perks: [] },
+  { id: 'hilton-honors', name: 'Hilton Honors Card', issuer: 'American Express', perks: [] },
+  { id: 'hilton-surpass', name: 'Hilton Honors Surpass', issuer: 'American Express', perks: [] },
+  { id: 'marriott-boundless', name: 'Marriott Bonvoy Boundless', issuer: 'Chase', perks: [] },
+  { id: 'ihg-premier', name: 'IHG One Rewards Premier', issuer: 'Chase', perks: [] },
 ];
 
 export type ProgramKind = 'airline' | 'hotel';
@@ -274,10 +283,10 @@ export type WalletProgram = { id: string; tier?: string };
 export type BankCurrency = { id: string; name: string; cards: string[] };
 
 export const BANK_CURRENCIES: BankCurrency[] = [
-  { id: 'amex-mr', name: 'Amex Membership Rewards', cards: ['amex-platinum', 'amex-gold'] },
+  { id: 'amex-mr', name: 'Amex Membership Rewards', cards: ['amex-platinum', 'amex-gold', 'amex-blue-business-plus'] },
   { id: 'chase-ur', name: 'Chase Ultimate Rewards', cards: ['chase-sapphire-reserve', 'chase-sapphire-preferred'] },
   { id: 'capital-one-miles', name: 'Capital One Miles', cards: ['capital-one-venture-x', 'capital-one-venture'] },
-  { id: 'citi-ty', name: 'Citi ThankYou Points', cards: ['citi-strata-elite'] },
+  { id: 'citi-ty', name: 'Citi ThankYou Points', cards: ['citi-strata-elite', 'citi-strata-premier'] },
   { id: 'bilt-points', name: 'Bilt Points', cards: ['bilt'] },
 ];
 

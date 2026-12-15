@@ -7,15 +7,14 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type FlightTab = 'deals' | 'search' | 'points' | 'lounges' | 'airports' | 'airlines' | 'rewards';
-const TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/search' | '/flights/points' | '/flights/lounges' | '/flights/airports' | '/flights/airlines' | '/flights/rewards' }[] = [
+export type FlightTab = 'deals' | 'search' | 'points' | 'lounges' | 'airports' | 'airlines';
+const TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/search' | '/flights/points' | '/flights/lounges' | '/flights/airports' | '/flights/airlines' }[] = [
   { value: 'deals', label: 'Deals', href: '/flights' },
   { value: 'search', label: 'Search', href: '/flights/search' },
   { value: 'points', label: 'Points', href: '/flights/points' },
   { value: 'lounges', label: 'Lounges', href: '/flights/lounges' },
   { value: 'airports', label: 'Airports', href: '/flights/airports' },
   { value: 'airlines', label: 'Airlines', href: '/flights/airlines' },
-  { value: 'rewards', label: 'Rewards', href: '/flights/rewards' },
 ];
 
 /**

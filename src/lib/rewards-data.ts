@@ -301,6 +301,7 @@ export const REWARDS: RewardsProgram[] = [
     by: 'Southwest Airlines',
     unit: 'points',
     airlines: ['WN'],
+    cards: ['southwest-priority'],
     summary:
       'Southwest’s program. Award prices follow the cash fare, so a fare sale is an award sale too, and points never expire. The Companion Pass, which lets someone fly with you for just the taxes, is the big prize.',
     earn: [
@@ -359,7 +360,7 @@ export const REWARDS: RewardsProgram[] = [
     name: 'Marriott Bonvoy',
     by: 'Marriott International',
     unit: 'points',
-    cards: ['marriott-brilliant'],
+    cards: ['marriott-brilliant', 'marriott-boundless'],
     summary: 'The biggest hotel program, across 30-odd brands from Courtyard and Moxy to Westin, W, Ritz-Carlton and St. Regis.',
     earn: [
       '10 points a dollar at most hotels (5 at Residence Inn, TownePlace Suites and Element), plus a status bonus.',
@@ -384,7 +385,7 @@ export const REWARDS: RewardsProgram[] = [
     name: 'Hilton Honors',
     by: 'Hilton',
     unit: 'points',
-    cards: ['hilton-aspire'],
+    cards: ['hilton-aspire', 'hilton-surpass', 'hilton-honors'],
     summary: 'Hilton’s program, across about two dozen brands from Hampton and Hilton Garden Inn to Conrad and Waldorf Astoria. Points are worth less each, but you earn a lot of them.',
     earn: [
       '10 points a dollar at most hotels, plus a status bonus of 20% to 120%.',
@@ -434,6 +435,7 @@ export const REWARDS: RewardsProgram[] = [
     name: 'IHG One Rewards',
     by: 'IHG Hotels & Resorts',
     unit: 'points',
+    cards: ['ihg-premier'],
     summary: 'IHG’s program, from Holiday Inn Express to InterContinental, Kimpton, Regent and Six Senses.',
     earn: [
       '10 points a dollar at most hotels (5 at Staybridge Suites and Candlewood Suites), plus 20% to 100% with status.',
@@ -482,7 +484,7 @@ export const REWARDS: RewardsProgram[] = [
     name: 'Membership Rewards',
     by: 'American Express',
     unit: 'points',
-    cards: ['amex-platinum', 'amex-gold'],
+    cards: ['amex-platinum', 'amex-gold', 'amex-blue-business-plus'],
     summary: 'American Express’s points, from the Platinum, Gold and Green cards. Lots of airline partners, and the only bank points that move to Delta.',
     earn: ['Gold Card: 4 points a dollar at restaurants and US supermarkets (up to yearly caps).', 'Platinum Card: 5 points a dollar on flights booked with airlines or through Amex Travel.'],
     transfers: [
@@ -518,7 +520,7 @@ export const REWARDS: RewardsProgram[] = [
     name: 'Ultimate Rewards',
     by: 'Chase',
     unit: 'points',
-    cards: ['chase-sapphire-reserve', 'chase-sapphire-preferred'],
+    cards: ['chase-sapphire-reserve', 'chase-sapphire-preferred', 'chase-freedom-unlimited'],
     summary: 'Chase’s points. They move to partners only from the Sapphire cards and Ink Business Preferred; points from Freedom cards can be pooled into those first.',
     earn: ['Sapphire Reserve: 8 points a dollar through Chase Travel, 4 on flights and hotels booked direct.', 'Sapphire Preferred: 3 points a dollar on dining, 2 on travel.'],
     transfers: [
@@ -590,7 +592,7 @@ export const REWARDS: RewardsProgram[] = [
     name: 'ThankYou Points',
     by: 'Citi',
     unit: 'points',
-    cards: ['citi-strata-elite'],
+    cards: ['citi-strata-elite', 'citi-strata-premier', 'citi-double-cash'],
     summary: 'Citi’s points, from the Strata Premier and Strata Elite cards (full 1:1 transfers) and no-fee cards (lower rates). The only bank points that move to American AAdvantage.',
     earn: ['Strata Elite and Strata Premier earn extra on travel booked through Citi Travel, dining and more.', 'No-fee ThankYou cards earn points too, but transfer at 10:7 and not to American.'],
     transfers: [
