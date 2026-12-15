@@ -318,13 +318,11 @@ export function BudgetView({
           title="Prices"
           hint={
             planned.length
-              ? [
-                  'Type a price next to each plan, or 0 if it’s free.',
-                  isGroup ? 'Total is the whole plan, Each is per person.' : '',
-                  canSettle && !missingSettleUp ? 'Tap the faces under Who owes or Paid by to see the split or set custom amounts.' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')
+              ? narrow
+                ? 'Type each plan’s price, 0 if it’s free.'
+                : ['Type a price next to each plan, or 0 if it’s free.', isGroup || payerColumn ? 'Rest on a column name to see what it means.' : '']
+                    .filter(Boolean)
+                    .join(' ')
               : undefined
           }
           right={null}>
@@ -353,7 +351,18 @@ export function BudgetView({
                   ]}
                 />
               ) : null}
-              {free.length ? <Chip label={`Hide free (${free.length})`} selected={hideFree} onPress={() => setHideFree(!hideFree)} /> : null}
+              {free.length ? (
+                <Segmented
+                  small
+                  value={hideFree ? 'hide' : 'show'}
+                  onChange={(v) => setHideFree(v === 'hide')}
+                  accessibilityLabel="Free plans"
+                  options={[
+                    { value: 'show', label: 'Show free' },
+                    { value: 'hide', label: `Hide free (${free.length})` },
+                  ]}
+                />
+              ) : null}
             </View>
           ) : null}
           {planned.length && !narrow ? (
@@ -1027,52 +1036,74 @@ function PriceRow({
     </View>
   );
 
-  return (
-    <View style={[styles.priceRow, { borderColor: theme.backgroundSelected }]}>
-      <View style={{ flex: 1, gap: Spacing.one }}>
-        <Pressable onPress={onOpen} style={styles.priceItem} accessibilityRole="button" accessibilityLabel={`Open ${item.title}`}>
-          <View style={[styles.icon, { backgroundColor: AccentTint }]}>
-            <ItemIcon item={item} size={14} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <ThemedText type="small" numberOfLines={1} style={{ fontWeight: '600' }}>
-              {item.title}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }} numberOfLines={narrow ? 2 : 1}>
-              {[item.day ? formatDay(item.day) : 'Idea', going ? '' : who, priced?.custom ? 'custom split' : maths].filter(Boolean).join(' · ')}
-            </ThemedText>
-            {splitWarning ? (
-              <ThemedText type="small" style={{ fontSize: 12, color: RED }}>
-                Custom amounts don&apos;t add up to the price any more
-              </ThemedText>
+  const plan = (
+    <Pressable onPress={onOpen} style={styles.priceItem} accessibilityRole="button" accessibilityLabel={`Open ${item.title}`}>
+      <View style={[styles.icon, { backgroundColor: AccentTint }]}>
+        <ItemIcon item={item} size={14} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <ThemedText type="small" numberOfLines={1} style={{ fontWeight: '600' }}>
+          {item.title}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }} numberOfLines={narrow ? 2 : 1}>
+          {[item.day ? formatDay(item.day) : 'Idea', going ? '' : who, priced?.custom ? 'custom split' : maths].filter(Boolean).join(' · ')}
+        </ThemedText>
+        {splitWarning ? (
+          <ThemedText type="small" style={{ fontSize: 12, color: RED }}>
+            Custom amounts don&apos;t add up to the price any more
+          </ThemedText>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+  if (narrow) {
+    // Phones: the plan and its price on top, then the split controls on their own line, each with a small
+    // label (there are no column headers here).
+    const controls = cost && (owes || toggle || payer);
+    return (
+      <View style={[styles.priceRow, styles.priceRowPhone, { borderColor: theme.backgroundSelected }]}>
+        <View style={styles.controls}>
+          <View style={{ flex: 1 }}>{plan}</View>
+          {priceBox}
+        </View>
+        {controls ? (
+          <View style={styles.phoneControls}>
+            {owes ? (
+              <View style={styles.phoneControl}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.phoneLabel}>
+                  Owes
+                </ThemedText>
+                {owes}
+              </View>
+            ) : null}
+            {toggle}
+            {payer ? (
+              <View style={styles.phoneControl}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.phoneLabel}>
+                  Paid by
+                </ThemedText>
+                {payer}
+              </View>
             ) : null}
           </View>
-        </Pressable>
-        {narrow && owes ? <View style={{ paddingLeft: 38, alignItems: 'flex-start' }}>{owes}</View> : null}
+        ) : null}
       </View>
-      {narrow ? (
-        <View style={styles.stack}>
-          {priceBox}
-          {toggle || payer ? (
-            <View style={styles.controls}>
-              {toggle}
-              {payer}
-            </View>
-          ) : null}
-        </View>
-      ) : (
-        // Fixed-width columns, so every row lines up under the headers.
-        <View style={styles.controls}>
-          {going ? (
-            <>
-              <View style={{ width: GOING_W, alignItems: 'flex-start' }}>{owes}</View>
-              <View style={{ width: TOGGLE_W, alignItems: 'center' }}>{toggle}</View>
-            </>
-          ) : null}
-          {priceBox}
-          {payerColumn ? <View style={{ width: PAYER_W, alignItems: 'center' }}>{payer}</View> : null}
-        </View>
-      )}
+    );
+  }
+  return (
+    <View style={[styles.priceRow, { borderColor: theme.backgroundSelected }]}>
+      <View style={{ flex: 1 }}>{plan}</View>
+      {/* Fixed-width columns, so every row lines up under the headers. */}
+      <View style={styles.controls}>
+        {going ? (
+          <>
+            <View style={{ width: GOING_W, alignItems: 'flex-start' }}>{owes}</View>
+            <View style={{ width: TOGGLE_W, alignItems: 'center' }}>{toggle}</View>
+          </>
+        ) : null}
+        {priceBox}
+        {payerColumn ? <View style={{ width: PAYER_W, alignItems: 'center' }}>{payer}</View> : null}
+      </View>
     </View>
   );
 }
@@ -1693,6 +1724,10 @@ const styles = StyleSheet.create({
   menuDone: { alignItems: 'flex-end', paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.one },
   menuSplit: { borderTopWidth: 1, marginTop: Spacing.one, paddingTop: Spacing.one },
   splitInput: { width: 96, textAlign: 'right', paddingVertical: 4 },
+  priceRowPhone: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two },
+  phoneControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
+  phoneControl: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  phoneLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   colHeadHint: { textDecorationLine: 'underline', textDecorationStyle: 'dotted' },
   menuItem: {
     flexDirection: 'row',
