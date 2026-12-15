@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { airlineHref, allianceLabel, type AirlineInfo } from '@/lib/airline-guide';
-import { airlineLogoUrl } from '@/lib/airlines';
+import { airlineWideLogoUrl } from '@/lib/airlines';
 import { airportHref, type AirportInfo } from '@/lib/airport-guide';
 import { passengersShort } from '@/lib/airport-rank';
 import { loungesAt } from '@/lib/lounges';
@@ -35,7 +35,7 @@ export function AirportTile({ a }: { a: AirportInfo }) {
           {a.name}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {[a.country, a.passengers ? `${passengersShort(a.passengers)} a year` : '', lounges ? `${lounges} ${lounges === 1 ? 'lounge' : 'lounges'}` : '']
+          {[a.country, a.passengers ? `${passengersShort(a.passengers)}/yr` : '', lounges ? `${lounges} ${lounges === 1 ? 'lounge' : 'lounges'}` : '']
             .filter(Boolean)
             .join(' · ')}
         </ThemedText>
@@ -52,9 +52,9 @@ export function AirlineTile({ a }: { a: AirlineInfo }) {
       <Link href={airlineHref(a.code)} asChild>
         <Pressable style={styles.airlineTile}>
           <View style={styles.logoBox}>
-            <Image source={{ uri: airlineLogoUrl(a.code) }} style={styles.logo} contentFit="contain" />
+            <Image source={{ uri: airlineWideLogoUrl(a.code) }} style={styles.logo} contentFit="contain" contentPosition="left" />
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ gap: 2 }}>
             <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={1}>
               {a.name}
             </ThemedText>
@@ -89,8 +89,8 @@ const styles = StyleSheet.create({
   badge: { marginLeft: 'auto', alignSelf: 'center', backgroundColor: AccentTint, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { color: Accent, fontSize: 11, lineHeight: 14, fontWeight: '700' },
   airlineBox: { borderWidth: 1, borderRadius: 14, height: '100%', overflow: 'hidden' },
-  airlineTile: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingTop: Spacing.two + 4, paddingBottom: Spacing.two + 4, flexGrow: 1 },
+  airlineTile: { gap: Spacing.two, paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.two + 4, flexGrow: 1 },
   program: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two + 2, paddingTop: 0 },
-  logoBox: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  logo: { width: 32, height: 32 },
+  logoBox: { height: 40, alignSelf: 'flex-start', borderRadius: 10, backgroundColor: '#fff', paddingHorizontal: 8, paddingVertical: 4, justifyContent: 'center' },
+  logo: { width: 120, height: 32 },
 });

@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 
-import { FilterBar, FilterRow, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { FlightTabs } from '@/components/flight-tabs';
 import { AirportTile } from '@/components/guide-tiles';
 import { ThemedText } from '@/components/themed-text';
-import { Grid, Screen } from '@/components/ui';
+import { Chip, Grid, Screen } from '@/components/ui';
 import { airlineLabel, airportInfo, type AirportInfo } from '@/lib/airport-guide';
 import { allAirportCodes } from '@/lib/airport-rank';
 import { norm } from '@/lib/geo';
+import { loungesAt } from '@/lib/lounges';
 import { usePageMeta } from '@/lib/page-meta';
 
 const CONTINENTS = ['North America', 'Europe', 'Asia', 'Oceania', 'South America', 'Africa'] as const;
@@ -22,7 +23,20 @@ const SORTS: { value: Sort; label: string }[] = [
 /** Where an airport sits in "busiest first": its passengers a year, else a rough guess from its size. */
 const busy = (a: AirportInfo) => a.passengers?.count ?? [0, 20_000, 200_000, 2_000_000][a.size] ?? 0;
 
-type Row = { a: AirportInfo; text: string };
+/** How big an airport is, by passengers a year (or the size guess above when we don't know). */
+type Kind = 'hub' | 'big' | 'mid' | 'regional';
+const KINDS: { value: Kind; label: string; hint: string }[] = [
+  { value: 'hub', label: 'Major hub', hint: '20M+ a year' },
+  { value: 'big', label: 'Big airport', hint: '5–20M' },
+  { value: 'mid', label: 'Mid-size', hint: '1–5M' },
+  { value: 'regional', label: 'Regional', hint: 'under 1M' },
+];
+const kindOf = (a: AirportInfo): Kind => {
+  const n = busy(a);
+  return n >= 20_000_000 ? 'hub' : n >= 5_000_000 ? 'big' : n >= 1_000_000 ? 'mid' : 'regional';
+};
+
+type Row = { a: AirportInfo; text: string; kind: Kind; lounges: boolean };
 
 /**
  * Flights → Airports: every airport in the world with scheduled passenger flights (about 4,000), busiest
@@ -34,8 +48,11 @@ export default function AirportsScreen() {
     description: 'Every airport with passenger flights: where it is, airlines, lounges, cheap flights out and full guides to the busiest.',
   });
   const [query, setQuery] = useState('');
-  const [continent, setContinent] = useState<string | null>(null);
+  const [continents, setContinents] = useState<string[]>([]);
   const [countries, setCountries] = useState<string[]>([]);
+  const [kinds, setKinds] = useState<Kind[]>([]);
+  const [lounges, setLounges] = useState(false);
+  const [guides, setGuides] = useState(false);
   const [sort, setSort] = useState<Sort>('busiest');
 
   const all = useMemo<Row[]>(
@@ -43,22 +60,35 @@ export default function AirportsScreen() {
       allAirportCodes()
         .map((c) => airportInfo(c))
         .filter((a): a is AirportInfo => !!a)
-        .map((a) => ({ a, text: norm([a.code, a.city, a.name, a.country ?? '', a.region ?? '', ...a.airlines.map(airlineLabel)].join(' ')) })),
+        .map((a) => ({
+          a,
+          text: norm([a.code, a.city, a.name, a.country ?? '', a.region ?? '', ...a.airlines.map(airlineLabel)].join(' ')),
+          kind: kindOf(a),
+          lounges: loungesAt(a.code).length > 0,
+        })),
     [],
   );
 
-  // Countries to pick from: the ones on the picked continent, with how many airports each has.
+  // Countries to pick from: the ones on the picked continents, with how many airports each has.
   const countryOptions = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const { a } of all) if (a.country && (!continent || a.continent === continent)) counts.set(a.country, (counts.get(a.country) ?? 0) + 1);
+    for (const { a } of all) if (a.country && (!continents.length || continents.includes(a.continent ?? ''))) counts.set(a.country, (counts.get(a.country) ?? 0) + 1);
     return [...counts].sort((x, y) => x[0].localeCompare(y[0])).map(([c, n]) => ({ value: c, label: c, hint: `${n}` }));
-  }, [all, continent]);
+  }, [all, continents]);
 
   const q = norm(query);
   const shown = useMemo(() => {
     const words = q.split(' ').filter(Boolean);
     const list = all
-      .filter(({ a, text }) => (!continent || a.continent === continent) && (!countries.length || countries.includes(a.country ?? '')) && words.every((w) => text.includes(w)))
+      .filter(
+        (r) =>
+          (!continents.length || continents.includes(r.a.continent ?? '')) &&
+          (!countries.length || countries.includes(r.a.country ?? '')) &&
+          (!kinds.length || kinds.includes(r.kind)) &&
+          (!lounges || r.lounges) &&
+          (!guides || r.a.fullGuide) &&
+          words.every((w) => r.text.includes(w)),
+      )
       .map((r) => r.a);
     const byBusy = (x: AirportInfo, y: AirportInfo) => busy(y) - busy(x) || x.code.localeCompare(y.code);
     list.sort(
@@ -76,56 +106,42 @@ export default function AirportsScreen() {
       if (i > 0) list.unshift(...list.splice(i, 1));
     }
     return list;
-  }, [all, q, continent, countries, sort]);
+  }, [all, q, continents, countries, kinds, lounges, guides, sort]);
 
-  const resetKey = [q, continent, countries.join(','), sort].join('|');
+  const resetKey = [q, continents.join(','), countries.join(','), kinds.join(','), lounges, guides, sort].join('|');
   const { page, more, shown: count, total } = usePaging(shown, resetKey, 48);
-  const guides = useMemo(() => all.filter((r) => r.a.fullGuide).length, [all]);
+  const guideCount = useMemo(() => all.filter((r) => r.a.fullGuide).length, [all]);
+  const filtered = !!(query || continents.length || countries.length || kinds.length || lounges || guides);
+  const clear = () => {
+    setQuery('');
+    setContinents([]);
+    setCountries([]);
+    setKinds([]);
+    setLounges(false);
+    setGuides(false);
+  };
 
   return (
     <Screen>
       <FlightTabs
         active="airports"
-        intro={`All ${all.length.toLocaleString('en-US')} airports with passenger flights, busiest first: where each one is, its airlines, lounges and cheap flights out. ${guides} have a full guide.`}
+        intro={`All ${all.length.toLocaleString('en-US')} airports with passenger flights, busiest first: where each one is, its airlines, lounges and cheap flights out. ${guideCount} have a full guide.`}
       />
       <SearchBox value={query} onChange={setQuery} placeholder="Code, city, airport or airline, e.g. SAN, Tokyo, Delta" />
-      <FilterRow>
-        <Pill
-          label="All"
-          selected={!continent}
-          onPress={() => {
-            setContinent(null);
+      <FilterBar count={total} noun={['airport', 'airports']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+        <MultiSelect
+          label="Continent"
+          values={continents}
+          options={CONTINENTS.map((c) => ({ value: c, label: c }))}
+          onChange={(v) => {
+            setContinents(v);
             setCountries([]);
           }}
         />
-        {CONTINENTS.map((c) => (
-          <Pill
-            key={c}
-            label={c}
-            selected={continent === c}
-            onPress={() => {
-              setContinent(continent === c ? null : c);
-              setCountries([]);
-            }}
-          />
-        ))}
-      </FilterRow>
-      <FilterBar
-        count={total}
-        noun={['airport', 'airports']}
-        onClear={
-          query || continent || countries.length
-            ? () => {
-                setQuery('');
-                setContinent(null);
-                setCountries([]);
-              }
-            : undefined
-        }
-        sorts={SORTS}
-        sort={sort}
-        onSort={setSort}>
         <MultiSelect label="Country" values={countries} options={countryOptions} onChange={setCountries} />
+        <MultiSelect label="Size" values={kinds} options={KINDS} onChange={setKinds} />
+        <Chip label="Has lounges" selected={lounges} onPress={() => setLounges(!lounges)} />
+        <Chip label="Full guide" selected={guides} onPress={() => setGuides(!guides)} />
       </FilterBar>
       {page.length ? (
         <Grid minWidth={240} max={4}>
