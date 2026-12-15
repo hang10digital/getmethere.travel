@@ -5,8 +5,18 @@ import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimension
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  addExpense,
   addPayment,
   type BudgetPeople,
+  EXPENSE_KINDS,
+  type Expense,
+  type ExpenseKind,
+  expenseCost,
+  expenseItem,
+  expenseKind,
+  isExpense,
+  removeExpense,
+  updateExpense,
   type BudgetSummary,
   COMMON_CURRENCIES,
   formatMoney,
@@ -29,7 +39,7 @@ import {
   tripCurrency,
   useRates,
 } from '@/lib/budget';
-import { formatDay } from '@/lib/dates';
+import { daysBetween, formatDay } from '@/lib/dates';
 import { planById } from '@/lib/plans';
 import { categoryOf, itemTime } from '@/lib/item-types';
 import { shortName } from '@/lib/profile';
@@ -57,8 +67,10 @@ const GREEN = '#1E9E5A';
  */
 export function BudgetView({
   trip,
-  items,
-  costs,
+  items: planItems,
+  costs: planCosts,
+  expenses = [],
+  missingExpenses,
   budget,
   payments,
   people,
@@ -75,6 +87,10 @@ export function BudgetView({
   trip: Trip;
   items: ItineraryItem[];
   costs: ItemCost[];
+  /** Costs that aren't plans (gas, groceries, an Uber): listed and counted like plans, never on the itinerary. */
+  expenses?: Expense[];
+  /** trip-expenses.sql hasn't been run yet. */
+  missingExpenses?: boolean;
   budget: TripBudget | null;
   payments: TripPayment[];
   /** Who the costs are split between. */
@@ -95,6 +111,16 @@ export function BudgetView({
   onError: (message: string | null) => void;
 }) {
   const theme = useTheme();
+  // Expenses join the list as made-up plans with their own prices, so every column and total treats them alike.
+  const items = [...planItems, ...expenses.map(expenseItem)];
+  const costs = [...planCosts, ...expenses.map(expenseCost)];
+  const expenseById = new Map(expenses.map((e) => [e.id, e]));
+  /** The expense being changed, or 'new' while adding one. */
+  const [editing, setEditing] = useState<Expense | 'new' | null>(null);
+  const open = (item: ItineraryItem) => {
+    const e = expenseById.get(item.id);
+    return e ? setEditing(e) : onOpen(item);
+  };
   const currency = tripCurrency(budget, costs);
   const target = budget?.target ?? null;
   const needsRates = costs.some((c) => c.currency !== currency) || payments.some((p) => p.currency !== currency);
@@ -148,9 +174,22 @@ export function BudgetView({
 
   const pricedById = new Map([...sum.plans, ...sum.ideas].map((p) => [p.item.id, p]));
   const ordered = [...items].sort((a, b) => `${a.day ?? '9999'}${itemTime(a)}`.localeCompare(`${b.day ?? '9999'}${itemTime(b)}`));
-  const planned = ordered.filter((i) => i.day);
-  const ideas = ordered.filter((i) => !i.day);
-  const maxCat = Math.max(1, ...sum.byCategory.map((c) => c.total ?? 0));
+  const planned = ordered.filter((i) => i.day || isExpense(i));
+  const ideas = ordered.filter((i) => !i.day && !isExpense(i));
+  const realPlans = planned.filter((i) => !isExpense(i));
+  const pricedPlans = sum.plans.filter((p) => !isExpense(p.item)).length;
+  // Expense bars sit with the plan category bars under the total.
+  const expenseBars = EXPENSE_KINDS.map((k) => {
+    const list = sum.plans.filter((p) => isExpense(p.item) && expenseById.get(p.item.id)?.kind === k.key);
+    return {
+      key: k.key,
+      label: k.label,
+      icon: k.icon,
+      count: list.length,
+      total: list.reduce<number | null>((t, p) => (t === null || p.total === null ? null : t + p.total), 0),
+    };
+  }).filter((b) => b.count);
+  const maxCat = Math.max(1, ...sum.byCategory.map((c) => c.total ?? 0), ...expenseBars.map((c) => c.total ?? 0));
   const totalText = sum.total !== null ? formatMoney(sum.total, currency) : sum.byCurrency.map((c) => formatMoney(c.amount, c.currency)).join(' + ');
   const spentShare = target && sum.total !== null ? Math.min(1, sum.total / target) : null;
   const mine = sum.shares.find((s) => s.userId && s.userId === userId);
@@ -176,7 +215,7 @@ export function BudgetView({
       priced={pricedById.get(item.id)}
       currency={currency}
       people={people}
-      showPayer={canSettle && !missingSettleUp && !!item.day}
+      showPayer={canSettle && !missingSettleUp && (!!item.day || isExpense(item))}
       payerColumn={payerColumn}
       missingPayers={missingPayers}
       going={
@@ -194,7 +233,8 @@ export function BudgetView({
       narrow={narrow}
       nameOf={nameOf}
       userOf={userOf}
-      onOpen={() => onOpen(item)}
+      expense={expenseById.get(item.id)}
+      onOpen={() => open(item)}
       onError={onError}
     />
   );
@@ -305,7 +345,14 @@ export function BudgetView({
         ) : null}
         {sum.plans.length || (sum.ideas.length && sum.ideasTotal !== null) ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.one }}>
-            {sum.plans.length ? `${sum.plans.length} of ${planned.length} ${planned.length === 1 ? 'plan' : 'plans'} priced` : ''}
+            {sum.plans.length
+              ? [
+                  realPlans.length ? `${pricedPlans} of ${realPlans.length} ${realPlans.length === 1 ? 'plan' : 'plans'} priced` : '',
+                  expenses.length ? `${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : ''}
             {sum.ideas.length && sum.ideasTotal !== null
               ? `${sum.plans.length ? ' · ' : ''}${formatMoney(sum.ideasTotal, currency)} more in priced ideas, not counted until they're on the itinerary`
               : ''}
@@ -318,29 +365,32 @@ export function BudgetView({
       {/* Where the money goes. */}
       {sum.plans.length ? (
         <View style={{ gap: Spacing.two }}>
-          {sum.byCategory
-            .filter((c) => c.count)
-            .map((c) => (
-              <View key={c.category} style={styles.catRow}>
-                <ThemedText type="small" style={[styles.catLabel, narrow && { width: 96 }]}>
-                  {categoryOf(c.category).icon} {LABELS[c.category]}
-                </ThemedText>
-                <View style={[styles.bar, styles.catBar, { backgroundColor: theme.backgroundElement }]}>
-                  <View
-                    style={[
-                      styles.barFill,
-                      {
-                        width: `${((c.total ?? 0) / maxCat) * 100}%`,
-                        backgroundColor: Accent,
-                      },
-                    ]}
-                  />
-                </View>
-                <ThemedText type="smallBold" style={styles.catAmount}>
-                  {c.total !== null ? formatMoney(c.total, currency) : '—'}
-                </ThemedText>
+          {[
+            ...sum.byCategory
+              .filter((c) => c.count)
+              .map((c) => ({ key: c.category, label: LABELS[c.category], icon: categoryOf(c.category).icon, total: c.total })),
+            ...expenseBars,
+          ].map((c) => (
+            <View key={c.key} style={styles.catRow}>
+              <ThemedText type="small" numberOfLines={1} style={[styles.catLabel, narrow && { width: 96 }]}>
+                {c.icon} {c.label}
+              </ThemedText>
+              <View style={[styles.bar, styles.catBar, { backgroundColor: theme.backgroundElement }]}>
+                <View
+                  style={[
+                    styles.barFill,
+                    {
+                      width: `${((c.total ?? 0) / maxCat) * 100}%`,
+                      backgroundColor: Accent,
+                    },
+                  ]}
+                />
               </View>
-            ))}
+              <ThemedText type="smallBold" style={styles.catAmount}>
+                {c.total !== null ? formatMoney(c.total, currency) : '—'}
+              </ThemedText>
+            </View>
+          ))}
         </View>
       ) : null}
 
@@ -352,12 +402,27 @@ export function BudgetView({
             planned.length
               ? narrow
                 ? 'Type each plan’s price, 0 if it’s free.'
-                : ['Type a price next to each plan, or 0 if it’s free.', isGroup || payerColumn ? 'Rest on a column name to see what it means.' : '']
+                : [
+                    'Type a price next to each plan, or 0 if it’s free.',
+                    'Add an expense for anything that isn’t a plan.',
+                    isGroup || payerColumn ? 'Rest on a column name to see what it means.' : '',
+                  ]
                     .filter(Boolean)
                     .join(' ')
               : undefined
           }
-          right={null}>
+          right={
+            missingTables ? null : (
+              <Button
+                label={narrow ? 'Add expense' : 'Add an expense'}
+                icon="+"
+                size="sm"
+                variant="secondary"
+                onPress={() => setEditing('new')}
+                accessibilityLabel="Add an expense that isn't a plan, like gas, groceries or a taxi"
+              />
+            )
+          }>
           {sum.plans.length ? (
             <View style={styles.toolbar}>
               <Segmented
@@ -568,7 +633,209 @@ export function BudgetView({
           />
         </View>
       </View>
+      {editing ? (
+        <ExpenseSheet
+          key={editing === 'new' ? 'new' : editing.id}
+          trip={trip}
+          expense={editing === 'new' ? null : editing}
+          currency={currency}
+          people={together ? people.named : []}
+          userOf={userOf}
+          nameOf={nameOf}
+          missing={!!missingExpenses}
+          onClose={() => setEditing(null)}
+          onError={onError}
+        />
+      ) : null}
     </View>
+  );
+}
+
+/** Adding or changing an expense: what it was, how much, what kind, which day and who it's for. */
+function ExpenseSheet({
+  trip,
+  expense,
+  currency,
+  people,
+  userOf,
+  nameOf,
+  missing,
+  onClose,
+  onError,
+}: {
+  trip: Trip;
+  expense: Expense | null;
+  currency: string;
+  /** People it can be split between (empty on solo trips). */
+  people: string[];
+  userOf: (id: string) => User | undefined;
+  nameOf: (id: string) => string;
+  missing: boolean;
+  onClose: () => void;
+  onError: (message: string | null) => void;
+}) {
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const phone = width < 600;
+  const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
+  const today = new Date().toISOString().slice(0, 10);
+  const [title, setTitle] = useState(expense?.title ?? '');
+  const [amount, setAmount] = useState(expense ? String(expense.amount) : '');
+  const [cur, setCur] = useState(expense?.currency ?? currency);
+  const [kind, setKind] = useState<ExpenseKind>(expense?.kind ?? 'food');
+  const [day, setDay] = useState<string | null>(expense ? expense.day : days.includes(today) ? today : null);
+  const [who, setWho] = useState<string[] | null>(expense?.who ?? null);
+  const [busy, setBusy] = useState(false);
+  const value = Number(amount.replace(/[^0-9.]/g, ''));
+  const ok = title.trim().length > 0 && amount.trim() !== '' && Number.isFinite(value) && /^[A-Z]{3}$/.test(cur);
+  const going = who ?? people;
+  const toggleWho = (id: string) => {
+    const next = going.includes(id) ? going.filter((x) => x !== id) : [...going, id];
+    if (!next.length) return;
+    setWho(next.length === people.length ? null : people.filter((p) => next.includes(p)));
+  };
+  const run = async (p: Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await p;
+      onError(null);
+      onClose();
+    } catch (e) {
+      onError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  const submit = () => {
+    if (!ok || busy) return;
+    const fields = { title: title.trim(), kind, day, who, amount: value, currency: cur };
+    void run(
+      expense
+        ? updateExpense(trip.id, expense.id, fields)
+        : addExpense({ ...fields, tripId: trip.id, perPerson: false, paidBy: null, payers: null, oweSplit: null, paidSplit: null, guests: null }),
+    );
+  };
+  const label = (text: string) => (
+    <ThemedText type="small" themeColor="textSecondary" style={styles.phoneLabel}>
+      {text}
+    </ThemedText>
+  );
+  return (
+    <Modal visible transparent animationType={phone ? 'slide' : 'fade'} onRequestClose={onClose}>
+      <Pressable style={[styles.backdrop, styles.backdropPhone, !phone && styles.backdropCenter]} onPress={onClose} accessibilityLabel="Close">
+        <Pressable
+          onPress={() => {}}
+          style={[
+            styles.menu,
+            styles.expenseSheet,
+            { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
+            phone ? styles.sheet : { width: 460 },
+          ]}>
+          <ScrollView contentContainerStyle={{ gap: Spacing.three, padding: Spacing.three }}>
+            <View style={{ gap: 2 }}>
+              <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                {expense ? 'Change expense' : 'Add an expense'}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                For anything that isn’t a plan: gas, groceries, a taxi, something paid after the fact. It counts toward the total and settling up, and stays off
+                the itinerary.
+              </ThemedText>
+            </View>
+            {missing ? (
+              <View style={[styles.notice, { backgroundColor: theme.backgroundElement }]}>
+                <ThemedText type="small">Expenses need a quick database update first: run trip-expenses.sql in the Supabase SQL Editor.</ThemedText>
+              </View>
+            ) : null}
+            <View style={{ gap: Spacing.one }}>
+              {label('What for')}
+              <TextInput
+                value={title}
+                onChangeText={setTitle}
+                placeholder="e.g. Groceries for the apartment"
+                placeholderTextColor={theme.textSecondary}
+                maxLength={120}
+                autoFocus={!expense && !phone}
+                accessibilityLabel="What the expense was for"
+                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+              />
+            </View>
+            <View style={{ gap: Spacing.one }}>
+              {label('Amount')}
+              <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+                <TextInput
+                  value={amount}
+                  onChangeText={setAmount}
+                  onSubmitEditing={submit}
+                  placeholder="0.00"
+                  placeholderTextColor={theme.textSecondary}
+                  keyboardType="decimal-pad"
+                  accessibilityLabel="Amount"
+                  style={[styles.input, { flex: 1, color: theme.text, borderColor: theme.backgroundSelected }]}
+                />
+                <TextInput
+                  value={cur}
+                  onChangeText={(t) =>
+                    setCur(
+                      t
+                        .toUpperCase()
+                        .replace(/[^A-Z]/g, '')
+                        .slice(0, 3),
+                    )
+                  }
+                  autoCapitalize="characters"
+                  accessibilityLabel="Currency"
+                  style={[styles.input, { width: 72, textAlign: 'center', color: theme.text, borderColor: theme.backgroundSelected }]}
+                />
+              </View>
+            </View>
+            <View style={{ gap: Spacing.one }}>
+              {label('Kind')}
+              <View style={styles.chips}>
+                {EXPENSE_KINDS.map((k) => (
+                  <Chip key={k.key} label={`${k.icon} ${k.key === 'other' ? 'Other' : k.label}`} selected={kind === k.key} onPress={() => setKind(k.key)} />
+                ))}
+              </View>
+            </View>
+            {days.length ? (
+              <View style={{ gap: Spacing.one }}>
+                {label('Day')}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                  <Chip label="No day" selected={day === null} onPress={() => setDay(null)} />
+                  {days.map((d) => (
+                    <Chip key={d} label={formatDay(d)} selected={day === d} onPress={() => setDay(d)} />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
+            {people.length > 1 ? (
+              <View style={{ gap: Spacing.one }}>
+                {label('Who it’s for')}
+                <View style={styles.chips}>
+                  <Chip label="Everyone" selected={who === null} onPress={() => setWho(null)} />
+                  {people.map((id) => {
+                    const u = userOf(id);
+                    return <Chip key={id} label={nameOf(id)} user={u} selected={who !== null && going.includes(id)} onPress={() => toggleWho(id)} />;
+                  })}
+                </View>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Pick who paid and any guests from the list once it’s added, like any plan.
+                </ThemedText>
+              </View>
+            ) : null}
+            <View style={[styles.controls, { justifyContent: 'space-between' }]}>
+              {expense ? (
+                <Button label="Remove" variant="dangerOutline" size="sm" onPress={() => void run(removeExpense(trip.id, expense.id))} disabled={busy} />
+              ) : (
+                <View />
+              )}
+              <View style={[styles.controls, { gap: Spacing.two }]}>
+                <Button label="Cancel" variant="tertiary" size="sm" onPress={onClose} />
+                <Button label={expense ? 'Save' : 'Add expense'} size="sm" onPress={submit} disabled={!ok || busy || missing} />
+              </View>
+            </View>
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -977,10 +1244,13 @@ function PriceRow({
   narrow,
   nameOf,
   userOf,
+  expense,
   onOpen,
   onError,
 }: {
   item: ItineraryItem;
+  /** Set when this row is an expense rather than a plan. */
+  expense?: Expense;
   cost?: ItemCost;
   priced?: PricedPlan;
   currency: string;
@@ -1130,14 +1400,24 @@ function PriceRow({
   const plan = (
     <Pressable onPress={onOpen} style={styles.priceItem} accessibilityRole="button" accessibilityLabel={`Open ${item.title}`}>
       <View style={[styles.icon, { backgroundColor: AccentTint }]}>
-        <ItemIcon item={item} size={14} />
+        {expense ? <ThemedText style={{ fontSize: 13 }}>{expenseKind(expense.kind).icon}</ThemedText> : <ItemIcon item={item} size={14} />}
       </View>
       <View style={{ flex: 1 }}>
         <ThemedText type="small" numberOfLines={1} style={{ fontWeight: '600' }}>
           {item.title}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }} numberOfLines={narrow ? 2 : 1}>
-          {[item.day ? formatDay(item.day) : 'Idea', going ? '' : who, priced?.custom ? 'custom split' : maths].filter(Boolean).join(' · ')}
+          {[
+            expense
+              ? [item.day ? formatDay(item.day) : '', expenseKind(expense.kind).label].filter(Boolean).join(' · ')
+              : item.day
+                ? formatDay(item.day)
+                : 'Idea',
+            going ? '' : who,
+            priced?.custom ? 'custom split' : maths,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </ThemedText>
         {splitWarning ? (
           <ThemedText type="small" style={{ fontSize: 12, color: RED }}>
@@ -1749,7 +2029,7 @@ const styles = StyleSheet.create({
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 3 },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  catLabel: { width: 120 },
+  catLabel: { width: 150 },
   catBar: { flex: 1, height: 8 },
   catAmount: { width: 96, textAlign: 'right', fontVariant: ['tabular-nums'] },
   money: { textAlign: 'right', fontVariant: ['tabular-nums'] },
@@ -1816,6 +2096,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backdrop: { flex: 1, backgroundColor: 'transparent' },
+  backdropCenter: { justifyContent: 'center', alignItems: 'center' },
+  expenseSheet: { maxHeight: '90%', paddingVertical: 0 },
   backdropPhone: {
     justifyContent: 'flex-end',
     backgroundColor: 'rgba(0,0,0,0.35)',

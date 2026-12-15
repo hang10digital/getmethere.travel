@@ -63,7 +63,7 @@ import { type SpanMarker, spanMarkers } from '@/lib/essentials';
 import { itemInput, moveToDay, moveWithinDay, nextFreeTime, toIdea, type ItemPatch } from '@/lib/reorder';
 import { itemTime, tripDates, tripTownOn } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
-import { budgetPeople, formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
+import { budgetPeople, expenseCost, expenseItem, formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { getPrefs, usePrefs } from '@/lib/prefs';
@@ -191,7 +191,7 @@ export default function TripScreen() {
   // Plans from forwarded booking emails, waiting for a planner to add them.
   const emailImports = useEmailImports(id, isPlanner);
   const costFor = (itemId: string) => (isPlanner ? money.costs.find((c) => c.itemId === itemId) : undefined);
-  const currency = tripCurrency(money.budget, money.costs);
+  const currency = tripCurrency(money.budget, [...money.costs, ...money.expenses.map(expenseCost)]);
   // New prices: the trip's budget currency if one was set, else the traveller's own (profile preferences).
   const newPriceCurrency = money.budget?.currency ?? getPrefs().currency;
   const saveCost = (itemId: string, cost: CostDraft) => {
@@ -202,7 +202,7 @@ export default function TripScreen() {
   };
   // Costs split across everyone going (and maybes), plus any guests the budget adds.
   const splitPeople = trip ? budgetPeople(trip, money.budget) : null;
-  const rates = useRates(currency, isPlanner && money.costs.some((c) => c.currency !== currency));
+  const rates = useRates(currency, isPlanner && [...money.costs, ...money.expenses].some((c) => c.currency !== currency));
   // One photo per stay and activity across the trip: nothing repeats, and the cover counts.
   const photos = useTripPhotos(items, trip?.coverUrl);
   // Wide screens get a side column with the trip's figures, route and people.
@@ -313,7 +313,18 @@ export default function TripScreen() {
   const ideaCount = items.filter((i) => !i.day).length;
   const byTime = (a: ItineraryItem, b: ItineraryItem) => itemTime(a).localeCompare(itemTime(b));
 
-  const priced = isPlanner && money.costs.length && splitPeople ? summarize(plan, money.costs, currency, splitPeople, [trip.ownerId, ...trip.memberIds], rates) : null;
+  // The total counts expenses (gas, groceries...) as well as priced plans.
+  const priced =
+    isPlanner && (money.costs.length || money.expenses.length) && splitPeople
+      ? summarize(
+          [...plan, ...money.expenses.map(expenseItem)],
+          [...money.costs, ...money.expenses.map(expenseCost)],
+          currency,
+          splitPeople,
+          [trip.ownerId, ...trip.memberIds],
+          rates,
+        )
+      : null;
   const budgetLabel = priced?.total ? formatMoney(priced.total, currency) : null;
 
   const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
@@ -1432,6 +1443,8 @@ export default function TripScreen() {
           trip={trip}
           items={plan}
           costs={money.costs}
+          expenses={money.expenses}
+          missingExpenses={money.missingExpenses}
           budget={money.budget}
           payments={money.payments}
           people={budgetPeople(trip, money.budget)}

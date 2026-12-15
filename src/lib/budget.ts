@@ -34,6 +34,61 @@ export type ItemCost = {
   guests?: string[] | null;
 };
 
+/** Kinds of expense that aren't itinerary plans, each with its own bar under the total. */
+export const EXPENSE_KINDS = [
+  { key: 'food', label: 'Food & groceries', icon: '🛒' },
+  { key: 'gas', label: 'Gas & parking', icon: '⛽' },
+  { key: 'transport', label: 'Taxis & transit', icon: '🚕' },
+  { key: 'shopping', label: 'Shopping', icon: '🛍️' },
+  { key: 'fees', label: 'Fees & tips', icon: '🧾' },
+  { key: 'other', label: 'Other spending', icon: '💸' },
+] as const;
+export type ExpenseKind = (typeof EXPENSE_KINDS)[number]['key'];
+export const expenseKind = (key: string | undefined) => EXPENSE_KINDS.find((k) => k.key === key) ?? EXPENSE_KINDS[EXPENSE_KINDS.length - 1];
+
+/**
+ * A cost on the Budget tab that isn't an itinerary plan: gas, groceries, an Uber, something paid after the
+ * fact. It has the same price fields as a plan's ItemCost (itemId = the expense id) and never shows on the
+ * itinerary. Stored in trip_expenses (trip-expenses.sql), private to planners like prices.
+ */
+export type Expense = Omit<ItemCost, 'itemId'> & {
+  id: string;
+  title: string;
+  kind: ExpenseKind;
+  /** YYYY-MM-DD, or null when it isn't tied to a day. */
+  day: string | null;
+  /** Who it's for (user ids). Null: everyone on the trip. */
+  who: string[] | null;
+};
+
+/** Expenses' made-up itinerary items have this subtype, so the price list and totals can treat them like plans. */
+export const EXPENSE_SUBTYPE = 'expense';
+export const isExpense = (item: Pick<ItineraryItem, 'subtype'>) => item.subtype === EXPENSE_SUBTYPE;
+/** An expense as an itinerary item (never saved as one): it sorts by day and counts toward the total even without a day. */
+export const expenseItem = (e: Expense): ItineraryItem => ({
+  id: e.id,
+  tripId: e.tripId,
+  category: 'other',
+  subtype: EXPENSE_SUBTYPE,
+  title: e.title,
+  day: e.day,
+  time: null,
+  details: e.who?.length ? { who: e.who } : {},
+  createdBy: '',
+});
+export const expenseCost = (e: Expense): ItemCost => ({
+  itemId: e.id,
+  tripId: e.tripId,
+  amount: e.amount,
+  currency: e.currency,
+  perPerson: e.perPerson,
+  paidBy: e.paidBy ?? null,
+  payers: e.payers ?? null,
+  oweSplit: e.oweSplit ?? null,
+  paidSplit: e.paidSplit ?? null,
+  guests: e.guests ?? null,
+});
+
 /** A custom split with at least one amount, or null for an even one. */
 export const customSplit = (split: Record<string, number> | null | undefined) => (split && Object.keys(split).length ? split : null);
 
@@ -93,6 +148,10 @@ type Entry = {
   costs: ItemCost[];
   budget: TripBudget | null;
   payments: TripPayment[];
+  /** Costs that aren't plans (gas, groceries...). */
+  expenses: Expense[];
+  /** trip-expenses.sql hasn't been run yet: no expenses. */
+  missingExpenses?: boolean;
   missingTables?: boolean;
   /** settle-up.sql hasn't been run yet: no "Paid by" or payments. */
   missingSettleUp?: boolean;
@@ -103,7 +162,7 @@ type Entry = {
 };
 const byTrip = new Map<string, Entry>();
 const listeners = new Set<() => void>();
-const EMPTY: Entry = { costs: [], budget: null, payments: [] };
+const EMPTY: Entry = { costs: [], budget: null, payments: [], expenses: [] };
 
 function setTrip(tripId: string, patch: Partial<Entry>) {
   byTrip.set(tripId, { ...(byTrip.get(tripId) ?? EMPTY), ...patch });
@@ -126,6 +185,24 @@ type CostRow = {
   paid_split?: Record<string, number> | null;
   guests?: string[] | null;
 };
+type ExpenseRow = Omit<CostRow, 'item_id'> & { id: string; title: string; kind: string; day: string | null; who: string[] | null };
+const EXPENSE_COLUMNS = 'id, trip_id, title, kind, day, who, amount, currency, per_person, paid_by, payers, owe_split, paid_split, guests';
+const fromExpenseRow = (r: ExpenseRow): Expense => ({
+  id: r.id,
+  tripId: r.trip_id,
+  title: r.title,
+  kind: expenseKind(r.kind).key,
+  day: r.day,
+  who: r.who?.length ? r.who : null,
+  amount: Number(r.amount),
+  currency: r.currency,
+  perPerson: r.per_person,
+  paidBy: r.paid_by ?? null,
+  payers: r.payers ?? null,
+  oweSplit: r.owe_split ?? null,
+  paidSplit: r.paid_split ?? null,
+  guests: r.guests ?? null,
+});
 type PaymentRow = { id: string; trip_id: string; from_user: string; to_user: string; amount: number | string; currency: string; created_at: string };
 type BudgetRow = {
   trip_id: string;
@@ -141,7 +218,7 @@ type BudgetRow = {
 async function load(tripId: string) {
   if (!supabase) return;
   const client = supabase;
-  const [withGuests, withNames, payments] = await Promise.all([
+  const [withGuests, withNames, payments, expenses] = await Promise.all([
     client.from('item_costs').select('item_id, trip_id, amount, currency, per_person, paid_by, payers, owe_split, paid_split, guests').eq('trip_id', tripId),
     client
       .from('trip_budgets')
@@ -149,6 +226,7 @@ async function load(tripId: string) {
       .eq('trip_id', tripId)
       .maybeSingle(),
     client.from('trip_payments').select('id, trip_id, from_user, to_user, amount, currency, created_at').eq('trip_id', tripId).order('created_at'),
+    client.from('trip_expenses').select(EXPENSE_COLUMNS).eq('trip_id', tripId).order('created_at'),
   ]);
   // Each SQL update adds columns; before it's run, load what's there.
   const withPayers = withGuests.error
@@ -166,12 +244,14 @@ async function load(tripId: string) {
     ? await client.from('trip_budgets').select('trip_id, currency, travellers, target').eq('trip_id', tripId).maybeSingle()
     : withHosts;
   // Before budget.sql has been run the tables don't exist: show no prices rather than an error.
-  if (costs.error) return setTrip(tripId, { costs: [], budget: null, payments: [], missingTables: true });
+  if (costs.error) return setTrip(tripId, { costs: [], budget: null, payments: [], expenses: [], missingTables: true });
   setTrip(tripId, {
     missingTables: false,
     missingSettleUp: !!withPayer.error || !!payments.error,
     missingPayers: !!withPayers.error,
     missingGuests: !!withGuests.error || !!withNames.error,
+    missingExpenses: !!expenses.error,
+    expenses: expenses.error ? [] : (expenses.data as ExpenseRow[]).map(fromExpenseRow),
     costs: (costs.data as CostRow[]).map((r) => ({
       itemId: r.item_id,
       tripId: r.trip_id,
@@ -227,6 +307,8 @@ export function useTripBudget(tripId: string, enabled: boolean): Entry {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_budgets', filter: `trip_id=eq.${tripId}` }, reload)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_payments', filter: `trip_id=eq.${tripId}` }, reload)
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_payments' }, reload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_expenses', filter: `trip_id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_expenses' }, reload)
         .subscribe(),
     );
   }, [tripId, enabled]);
@@ -246,6 +328,7 @@ const paidGroup = (message: string) => (message.startsWith(PAID_GROUP_PREFIX) ? 
 const NEEDS_GUEST_SQL = 'Guests need a database update first: run guest-hosts.sql in the Supabase SQL Editor.';
 const NEEDS_PAYERS_SQL = 'Several payers and custom splits need a database update first: run budget-splits.sql in the Supabase SQL Editor.';
 const NEEDS_GUESTS_SQL = 'Guest names and picking guests per plan need a database update first: run budget-guests.sql in the Supabase SQL Editor.';
+const NEEDS_EXPENSES_SQL = 'Expenses need a database update first: run trip-expenses.sql in the Supabase SQL Editor.';
 const NEEDS_SETTLE_SQL = 'Settling up needs a database update first: run settle-up.sql in the Supabase SQL Editor.';
 
 /**
@@ -254,6 +337,12 @@ const NEEDS_SETTLE_SQL = 'Settling up needs a database update first: run settle-
  */
 export async function setItemCost(tripId: string, itemId: string, cost: Omit<ItemCost, 'itemId' | 'tripId'> | null) {
   const current = byTrip.get(tripId) ?? EMPTY;
+  // An expense keeps its price on its own row: clearing it leaves 0 (Remove deletes the expense).
+  if (current.expenses.some((e) => e.id === itemId)) {
+    const patch: Partial<Expense> = cost ? { ...cost } : { amount: 0 };
+    if (cost?.payers !== undefined) patch.paidBy = cost.payers?.[0] ?? null;
+    return updateExpense(tripId, itemId, patch);
+  }
   const before = current.costs.find((c) => c.itemId === itemId);
   const others = current.costs.filter((c) => c.itemId !== itemId);
   const merged: ItemCost | null = cost
@@ -326,6 +415,75 @@ export async function removePayment(tripId: string, id: string) {
     if (error) throw new Error(error.message);
   }
   setTrip(tripId, { payments: current.payments.filter((x) => x.id !== id) });
+}
+
+const expenseRow = (e: Partial<Expense>) => {
+  const row: Record<string, unknown> = {};
+  if (e.title !== undefined) row.title = e.title.trim().slice(0, 120);
+  if (e.kind !== undefined) row.kind = e.kind;
+  if (e.day !== undefined) row.day = e.day;
+  if (e.who !== undefined) row.who = e.who?.length ? e.who : null;
+  if (e.amount !== undefined) row.amount = Math.round(e.amount * 100) / 100;
+  if (e.currency !== undefined) row.currency = e.currency;
+  if (e.perPerson !== undefined) row.per_person = e.perPerson;
+  if (e.paidBy !== undefined) row.paid_by = e.paidBy;
+  if (e.payers !== undefined) row.payers = e.payers?.length ? e.payers : null;
+  if (e.oweSplit !== undefined) row.owe_split = customSplit(e.oweSplit);
+  if (e.paidSplit !== undefined) row.paid_split = customSplit(e.paidSplit);
+  if (e.guests !== undefined) row.guests = e.guests;
+  return row;
+};
+const expenseError = (message: string, code?: string) =>
+  new Error(paidGroup(message) ?? (code === '42P01' || /trip_expenses/.test(message) ? NEEDS_EXPENSES_SQL : message));
+
+/** Adds a cost that isn't a plan (gas, groceries, an Uber). */
+export async function addExpense(input: Omit<Expense, 'id'>): Promise<Expense> {
+  const tripId = input.tripId;
+  const local: Expense = { ...input, id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` };
+  if (!supabase) {
+    setTrip(tripId, { expenses: [...(byTrip.get(tripId) ?? EMPTY).expenses, local] });
+    return local;
+  }
+  const { data, error } = await supabase
+    .from('trip_expenses')
+    .insert({ trip_id: tripId, ...expenseRow(input) })
+    .select(EXPENSE_COLUMNS)
+    .single();
+  if (error) throw expenseError(error.message, error.code);
+  const saved = fromExpenseRow(data as ExpenseRow);
+  setTrip(tripId, { expenses: [...(byTrip.get(tripId) ?? EMPTY).expenses.filter((e) => e.id !== saved.id), saved] });
+  return saved;
+}
+
+/** Changes an expense's name, kind, day, who it's for or any of its price fields. */
+export async function updateExpense(tripId: string, id: string, patch: Partial<Expense>) {
+  const current = byTrip.get(tripId) ?? EMPTY;
+  const before = current.expenses.find((e) => e.id === id);
+  if (!before) return;
+  const next = current.expenses.map((e) => (e.id === id ? { ...e, ...patch, id, tripId } : e));
+  if (supabase) {
+    const { error } = await supabase
+      .from('trip_expenses')
+      .update({ ...expenseRow(patch), updated_at: new Date().toISOString() })
+      .eq('id', id);
+    if (error) throw expenseError(error.message, error.code);
+  }
+  setTrip(tripId, { expenses: next });
+}
+
+export async function removeExpense(tripId: string, id: string) {
+  const current = byTrip.get(tripId) ?? EMPTY;
+  if (supabase && !id.startsWith('local-')) {
+    const { error } = await supabase.from('trip_expenses').delete().eq('id', id);
+    if (error) throw expenseError(error.message, error.code);
+  }
+  setTrip(tripId, { expenses: current.expenses.filter((e) => e.id !== id) });
+}
+
+/** Puts a removed expense back (Undo), with a new id. */
+export async function restoreExpense(e: Expense) {
+  const { id: _, ...rest } = e;
+  return addExpense(rest);
 }
 
 export async function saveTripBudget(budget: TripBudget) {
@@ -569,11 +727,11 @@ export function summarize(
   };
   const ordered = [...items].sort((a, b) => `${a.day ?? '9999'}${itemTime(a)}`.localeCompare(`${b.day ?? '9999'}${itemTime(b)}`));
   const plans = ordered
-    .filter((i) => i.day)
+    .filter((i) => i.day || isExpense(i))
     .map(price)
     .filter((p): p is PricedPlan => !!p);
   const ideas = ordered
-    .filter((i) => !i.day)
+    .filter((i) => !i.day && !isExpense(i))
     .map(price)
     .filter((p): p is PricedPlan => !!p);
 
@@ -618,7 +776,7 @@ export function summarize(
     total,
     byCurrency: [...byCurrency].map(([cur, amount]) => ({ currency: cur, amount })).sort((a, b) => b.amount - a.amount),
     byCategory: categories.map((category) => {
-      const list = plans.filter((p) => p.item.category === category);
+      const list = plans.filter((p) => p.item.category === category && !isExpense(p.item));
       return { category, total: list.reduce<number | null>((t, p) => add(t, p.total), 0), count: list.length };
     }),
     plans,
