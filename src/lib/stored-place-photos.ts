@@ -506,6 +506,11 @@ export { googleFirst };
  * Null while looking, or when there's none.
  */
 export function usePlacePhotoFor(p: PhotoSubject | null | undefined): FoundPhoto | null {
+  return usePlacePhotoLookup(p).photo;
+}
+
+/** Same as usePlacePhotoFor, plus whether the lookup has finished (so callers can fall back to a stock photo only once nothing was found). */
+export function usePlacePhotoLookup(p: PhotoSubject | null | undefined): { photo: FoundPhoto | null; settled: boolean } {
   const key = p ? placeKeyOf(p.title, p.location) : '';
   const stored = useStore(selectPlacePhoto(key), key);
   const ready = useStore((s) => s.placePhotosLoaded ?? false);
@@ -527,7 +532,8 @@ export function usePlacePhotoFor(p: PhotoSubject | null | undefined): FoundPhoto
       if (g) return live && setResult({ key, photo: g });
       if (stored) return live && setResult({ key, photo: stored });
       if (!cityKeyOf(p.location)) return live && setResult({ key, photo: null });
-      const photo = await findPlacePhoto(p.title, town, p.category);
+      // A failed lookup counts as "no photo", so callers can fall back to a stock one.
+      const photo = await findPlacePhoto(p.title, town, p.category).catch(() => null);
       if (!live) return;
       if (photo && (p.category === 'stay' || p.category === 'activity')) {
         void savePlacePhoto({ placeKey: key, name: p.title.trim(), category: p.category, subtype: p.subtype, location: town }, photo).catch(() => undefined);
@@ -541,12 +547,12 @@ export function usePlacePhotoFor(p: PhotoSubject | null | undefined): FoundPhoto
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, own, stored?.url, ready]);
 
-  if (!p) return null;
-  if (own) return { url: own };
-  if (picked) return picked;
-  if (result?.key === key) return result.photo;
+  if (!p) return { photo: null, settled: true };
+  if (own) return { photo: { url: own }, settled: true };
+  if (picked) return { photo: picked, settled: true };
+  if (result?.key === key) return { photo: result.photo, settled: true };
   // While Google is asked, a hotel shows nothing rather than a stored photo that may then change.
-  return google ? null : (stored ?? null);
+  return { photo: google ? null : (stored ?? null), settled: false };
 }
 
 /** A place's stored photo, if the photos have been loaded (for helpers outside React). */

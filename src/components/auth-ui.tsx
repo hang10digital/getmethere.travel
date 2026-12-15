@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';

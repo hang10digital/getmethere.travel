@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image } from '@/components/image';
 import { Link, router, useLocalSearchParams, usePathname, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -16,7 +16,9 @@ import { dayStop, type DayStop } from '@/lib/day-stops';
 import { formatShortDistance, formatTime, usePrefsVersion } from '@/lib/prefs';
 import { subtypeOf } from '@/lib/item-types';
 import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
-import { usePlacePhotoFor } from '@/lib/stored-place-photos';
+import { usePlacePhotoLookup } from '@/lib/stored-place-photos';
+import { pickFor } from '@/lib/plan-photo';
+import { standInFor, useStandInPool } from '@/lib/stock-photos';
 
 import { BookLinks } from './book-links';
 import { cityHref, PlacePhoto, THING_PHOTO, placeHeart, placeHref, placeLink, usePlaceNumbers } from './place-card';
@@ -550,11 +552,47 @@ export function ThingCard({
  * A stop's photo, found by the place's own name (Petco Park, not "Padres game in Downtown"). An idea
  * with no place picked gets a quiet tile instead of somebody else's photo.
  */
-export function StopThumb({ stop, width, height, radius = 10 }: { stop: DayStop; width?: number | `${number}%`; height: number; radius?: number }) {
+export function StopThumb({
+  stop,
+  width,
+  height,
+  radius = 10,
+  stockIdea,
+}: {
+  stop: DayStop;
+  width?: number | `${number}%`;
+  height: number;
+  radius?: number;
+  /** Give a loose plan (no place picked) a stock photo too, instead of the dashed "Your pick" box (card strips). */
+  stockIdea?: boolean;
+}) {
   const theme = useTheme();
-  const photo = usePlacePhotoFor(stop.place);
+  const { photo, settled } = usePlacePhotoLookup(stop.place);
+  // A photo that won't load, or a lookup still going after a few seconds, counts as no photo.
+  const [broken, setBroken] = useState<string | null>(null);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (settled) return;
+    const t = setTimeout(() => setWaited(true), 5000);
+    return () => clearTimeout(t);
+  }, [settled]);
+  const own = photo && photo.url !== broken ? photo : null;
+  // No photo of the place itself: a stock photo of its kind, like plans on trips (consistency over accuracy).
+  const wantStock = !own && (settled || waited || !!photo) && (!stop.idea || stockIdea);
+  const kind = wantStock ? standInFor(stop.item.category, stop.item.subtype, stop.place?.title ?? stop.item.title) : undefined;
+  const pool = useStandInPool(kind, !wantStock);
+  const url = own?.url ?? (wantStock && pool.length ? pickFor(stop.item.id, pool).url : null);
   const box = { width, height, borderRadius: radius, flex: width === undefined ? 1 : undefined } as const;
-  if (photo) return <Image source={{ uri: photo.url }} style={[box, { backgroundColor: theme.backgroundElement }]} contentFit="cover" transition={200} />;
+  if (url)
+    return (
+      <Image
+        source={{ uri: url }}
+        style={[box, { backgroundColor: theme.backgroundElement }]}
+        contentFit="cover"
+        transition={200}
+        onError={() => own && url === own.url && setBroken(url)}
+      />
+    );
   return (
     <View
       style={[
@@ -576,13 +614,15 @@ export function DayPreview({ day, showCity }: { day: SampleDay; /** Name its cit
   const city = cityNameOf(day);
   const stops = day.items.map((i) => dayStop(i, city));
   // Up to three different places with photos to look up (not ideas, not the same place twice).
-  const photos = stops.filter((s, n) => s.place && stops.findIndex((x) => x.placeKey === s.placeKey) === n).slice(0, 3);
+  const placed = stops.filter((s, n) => s.place && stops.findIndex((x) => x.placeKey === s.placeKey) === n).slice(0, 3);
+  // A day of loose plans only still gets photos (stock ones), never a blank grey strip.
+  const photos = placed.length ? placed : stops.slice(0, 3);
   return (
     <Link href={dayHref(day)} asChild>
       <Pressable style={StyleSheet.flatten([styles.dayCard, { borderColor: theme.backgroundSelected }])}>
         <View style={styles.strip}>
           {photos.length ? (
-            photos.map((s) => <StopThumb key={s.item.id} stop={s} height={120} radius={0} />)
+            photos.map((s) => <StopThumb key={s.item.id} stop={s} height={120} radius={0} stockIdea />)
           ) : (
             <View style={[styles.stripPhoto, { backgroundColor: theme.backgroundElement }]} />
           )}

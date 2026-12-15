@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image } from 'expo-image';
+import { Image } from '@/components/image';
 import { StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';

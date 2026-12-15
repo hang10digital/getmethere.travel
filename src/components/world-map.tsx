@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image } from '@/components/image';
 import { Link, router } from 'expo-router';
 import { createElement, type KeyboardEvent as KeyEvent, type MouseEvent, type PointerEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
