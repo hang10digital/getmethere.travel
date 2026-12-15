@@ -16,6 +16,7 @@ import { CompactRow, DayHeader, Expander, ItemSheet, PhotoDay, SpanMarkerRow, Ty
 import { PlannerAvatars, ShareSheet, VisibilityPicker } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
+import { JumpToToday, TodayCard, useTripNow } from '@/components/today-card';
 import { ThemedText } from '@/components/themed-text';
 import { HeroTop } from '@/components/hero-top';
 import { TripCover } from '@/components/trip-cover';
@@ -110,6 +111,8 @@ export default function TripScreen() {
   const items = useStore(selectItems(id), id);
   // Options to choose from count once (the pick, or the first until one is picked) everywhere but the day list.
   const plan = useMemo(() => settled(items), [items]);
+  // On the trip: "now" in the trip's own time zone, for the Today card and the route's You are here.
+  const tripNow = useTripNow(plan);
   // The days the dated plans cover: trip settings keeps exact dates around them.
   const planSpan = useMemo(() => {
     const { start, end } = tripDates(plan);
@@ -300,7 +303,7 @@ export default function TripScreen() {
   const foldedDays =
     folded ??
     (() => {
-      const past = days.filter((d) => d < localToday());
+      const past = days.filter((d) => d < (isTripOngoing(trip) ? tripNow.day : localToday()));
       return new Set(past.length < days.length ? past : []);
     })();
   // Group trips: "Just my plans" hides what only other people in the group are doing.
@@ -938,11 +941,25 @@ export default function TripScreen() {
       voteCount={pollsToVote}
     />
   );
+  // On the trip: today's card leads the itinerary (phones put it above the route card).
+  const ongoing = isTripOngoing(trip) && !trip.archived;
+  const todayCard =
+    ongoing && tab === 'itinerary' && days.length ? (
+      <TodayCard
+        items={plan.filter(mine)}
+        days={days}
+        now={tripNow}
+        showBookings={isPlanner}
+        filesFor={(itemId) => filesFor(itemId)?.length ?? 0}
+        onOpen={(i) => setSheetId(i.id)}
+      />
+    ) : null;
   // Route and who's going lead the side column; the small utilities sit in their own card under it.
   const overview = (compact: boolean) => (
     <View style={{ gap: Spacing.three }}>
       <TripOverview
         items={plan}
+        today={isTripOngoing(trip) ? tripNow.day : undefined}
         compact={compact}
         peopleHeading={onTrip ? "Who's going" : 'Planned by'}
         emptyText={editable ? 'Tap + Add for flights, stays and things to do.' : 'Nothing planned yet.'}
@@ -1089,7 +1106,23 @@ export default function TripScreen() {
     <PlanExtrasContext.Provider value={planExtras}>
     <Screen
       // An opened plan's pop-up shows the toast itself (it sits above the page).
-      overlay={openItem ? undefined : toastView}>
+      overlay={
+        <>
+          {openItem ? null : toastView}
+          {todayCard && !openItem ? (
+            <JumpToToday
+              onJump={() => {
+                const today = tripNow.day;
+                if (foldedDays.has(today)) {
+                  const next = new Set(foldedDays);
+                  next.delete(today);
+                  setFolded(next);
+                }
+              }}
+            />
+          ) : null}
+        </>
+      }>
       <TripPhotosProvider value={photos}>
       <TripCover trip={trip} height={320}>
         <HeroTop
@@ -1112,6 +1145,7 @@ export default function TripScreen() {
       <TripFacts
         trip={trip}
         items={plan}
+        today={isTripOngoing(trip) ? tripNow.day : undefined}
         budget={budgetLabel}
         lead={
           onTrip ? (
@@ -1127,6 +1161,7 @@ export default function TripScreen() {
       />
 
       <View style={wide ? styles.columns : { gap: Spacing.four }}>
+        {wide ? null : todayCard}
         {wide ? null : overview(true)}
         <View style={wide ? styles.mainCol : { gap: Spacing.four }}>
       {onTrip && <ShareSheet trip={trip} people={people} online={online} visible={sharing} onClose={() => setSharing(false)} />}
@@ -1193,6 +1228,8 @@ export default function TripScreen() {
       {/* Signed out: what an account adds to a trip you're reading (the plans below stay open to everyone). */}
       {!user ? <MakeItYours onCopy={onCopy} onMap={() => askToJoin({ reason: 'map', resume: () => setView('map') })} /> : null}
 
+      {wide ? todayCard : null}
+
       <View style={{ gap: Spacing.two, zIndex: 10 }}>
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
         {(tab === 'itinerary' || tab === 'ideas') && (
@@ -1247,7 +1284,7 @@ export default function TripScreen() {
         ? checkCard(false)
         : null}
       {tab === 'itinerary' && !wide && todoList.some((l) => !l.done) ? todoCard : null}
-      {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={plan.filter(mine)} renderItem={dayPlan} onOpen={(i) => setSheetId(i.id)} />}
+      {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} today={isTripOngoing(trip) ? tripNow.day : undefined} items={plan.filter(mine)} renderItem={dayPlan} onOpen={(i) => setSheetId(i.id)} />}
       {tab === 'itinerary' && view === 'map' && <TripMap items={markUndecided(plan.filter(mine), items)} openId={openId} onOpen={(i) => toggleOpen(i.id)} renderOpen={(i) => openCard(i)} />}
       {comparing ? (
         <CompareSheet
@@ -1400,7 +1437,11 @@ export default function TripScreen() {
             // Photos and Cards keep air between open days; folded days stack tight, like the List view.
             const tight = view === 'list' || fold || foldedDays.has(days[index - 1]);
             return (
-              <View key={day} style={[styles.daySection, index > 0 && { marginTop: tight ? 0 : Spacing.four }]}>
+              <View
+                key={day}
+                // Jump to today scrolls here.
+                nativeID={ongoing && day === tripNow.day ? 'trip-today-day' : undefined}
+                style={[styles.daySection, index > 0 && { marginTop: tight ? 0 : Spacing.four }]}>
                 <DayHeader
                   index={index}
                   day={day}

@@ -32,7 +32,10 @@ export function TodayView({
   items,
   renderItem,
   onOpen,
+  today: tripToday,
 }: {
+  /** On the trip: today in the trip's own time zone. */
+  today?: string;
   trip: Trip;
   items: ItineraryItem[];
   renderItem: (item: ItineraryItem, opts: { open: boolean; badge?: string }) => React.ReactNode;
@@ -41,7 +44,7 @@ export function TodayView({
 }) {
   const theme = useTheme();
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
-  const today = localToday();
+  const today = tripToday ?? localToday();
   const startIndex = Math.max(0, days.indexOf(today) >= 0 ? days.indexOf(today) : today > (trip.endDate ?? '') ? days.length - 1 : 0);
   const [index, setIndex] = useState(startIndex);
 
@@ -74,6 +77,13 @@ export function TodayView({
         </ThemedText>
       ) : null}
 
+      {!isToday && days.includes(today) ? (
+        <Pressable onPress={() => setIndex(days.indexOf(today))} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'center' }}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+            Back to today
+          </ThemedText>
+        </Pressable>
+      ) : null}
       <View style={[styles.stepper, { backgroundColor: theme.backgroundElement }]}>
         <Pressable
           onPress={() => setIndex(Math.max(0, index - 1))}
@@ -112,7 +122,8 @@ export function TodayView({
         dayItems.map((i) => renderItem(i, { open: false, badge: next?.id === i.id ? 'Next up' : undefined }))
       )}
 
-      {tonight && !dayItems.some((i) => i.id === tonight.id) ? (
+      {/* On the trip, today's card at the top already says where you sleep tonight. */}
+      {tonight && !dayItems.some((i) => i.id === tonight.id) && !(isToday && isTripOngoing(trip)) ? (
         <View style={{ gap: Spacing.two }}>
           <ThemedText type="smallBold" style={{ color: Accent }}>
             🌙 Sleeping tonight{tonightNight?.kind === 'night' ? ` · night ${tonightNight.night} of ${tonightNight.total}` : ''}

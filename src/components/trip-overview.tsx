@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { daysBetween, formatDay } from '@/lib/dates';
+import { routeHere } from '@/lib/on-trip';
 import { tripRoute } from '@/lib/trip-stats';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
@@ -17,17 +18,30 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * when it starts (or which day of it you're on), how long it is, and for planners what's priced so far.
  * Counts nobody plans by (miles, flights, things to do) are left out on purpose.
  */
-export function TripFacts({ trip, items, budget, lead }: { trip: Trip; items: ItineraryItem[]; budget?: string | null; lead?: ReactNode }) {
+export function TripFacts({
+  trip,
+  items,
+  budget,
+  lead,
+  today: tripToday,
+}: {
+  trip: Trip;
+  items: ItineraryItem[];
+  budget?: string | null;
+  lead?: ReactNode;
+  /** On the trip: today in the trip's own time zone (else the device's). */
+  today?: string;
+}) {
   const theme = useTheme();
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
   const nights = tripRoute(items)
     .filter((s) => !s.home)
     .reduce((n, s) => n + s.nights, 0);
-  const today = localToday();
+  const today = tripToday ?? localToday();
   const left = trip.startDate ? Math.round((Date.parse(`${trip.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;
 
   let when: string | null = null;
-  if (isTripOngoing(trip) && days.length) when = `Day ${days.indexOf(today) + 1} of ${days.length}`;
+  if (isTripOngoing(trip) && days.includes(today)) when = `Day ${days.indexOf(today) + 1} of ${days.length}`;
   else if (left !== null && left > 1) when = `Starts in ${left} days`;
   else if (left === 1) when = 'Starts tomorrow';
   else if (left === 0) when = 'Starts today';
@@ -112,44 +126,114 @@ export function SideCard({ id, title, right, children }: { id: string; title: st
   );
 }
 
-/** The route as a timeline with nights. Long routes show the first stops and the last, with the middle folded. */
-function RouteTimeline({ items }: { items: ItineraryItem[] }) {
+/** Which stops to show when a long route is folded: the first, the last, and a few around where you are. */
+function foldRoute(count: number, here: number): (number | { gap: number; from: number })[] {
+  const keep = new Set<number>([0, count - 1]);
+  if (here < 0) for (let k = 0; k < ROUTE_FOLD - 1; k++) keep.add(k);
+  else {
+    const from = Math.max(1, Math.min(here - 1, count - ROUTE_FOLD + 1));
+    for (let k = from; k < from + ROUTE_FOLD - 2 && k < count; k++) keep.add(k);
+  }
+  const out: (number | { gap: number; from: number })[] = [];
+  let k = 0;
+  while (k < count) {
+    if (keep.has(k)) {
+      out.push(k);
+      k++;
+    } else {
+      const from = k;
+      while (k < count && !keep.has(k)) k++;
+      out.push({ gap: k - from, from });
+    }
+  }
+  return out;
+}
+
+/**
+ * The route as a timeline with nights. Long routes show the first stops and the last, with the middle folded.
+ * On the trip (`today` given) it tracks where you are: stops behind you go quiet, the line fills in green up
+ * to "You are here", and a folded long route keeps the stops around you in view.
+ */
+function RouteTimeline({ items, today }: { items: ItineraryItem[]; today?: string }) {
   const theme = useTheme();
   const route = tripRoute(items);
   const [all, setAll] = useState(false);
+  const here = today ? routeHere(route, items, today) : -1;
   const long = route.length > ROUTE_FOLD + 1;
-  const hidden = long && !all ? route.length - ROUTE_FOLD : 0;
-  // Folded: the first stops, then "N more stops", then the last stop (usually home).
-  const shown = hidden ? [...route.slice(0, ROUTE_FOLD - 1), null, route[route.length - 1]] : route;
+  const folded = long && !all;
+  const shown = folded ? foldRoute(route.length, here) : route.map((_, k) => k);
   return (
     <View style={styles.route}>
-      {shown.map((s, i) => {
+      {shown.map((entry, i) => {
         const last = i === shown.length - 1;
-        if (!s)
+        if (typeof entry !== 'number') {
+          const behind = here >= 0 && entry.from < here;
           return (
-            <View key="more" style={styles.stop}>
+            <View key={`gap-${entry.from}`} style={styles.stop}>
               <View style={styles.rail}>
-                <View style={[styles.line, styles.dashed, { borderColor: theme.textSecondary }]} />
+                <View style={[styles.line, styles.dashed, { borderColor: behind ? Accent : theme.textSecondary }]} />
               </View>
               <Pressable onPress={() => setAll(true)} hitSlop={6} accessibilityRole="button" style={{ flex: 1, paddingBottom: Spacing.two + 2 }}>
-                <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
-                  {hidden} more {hidden === 1 ? 'stop' : 'stops'} · Show all {route.length}
+                <ThemedText type="small" style={{ color: behind ? theme.textSecondary : Accent, fontWeight: '700' }}>
+                  {entry.gap} {behind ? 'earlier' : 'more'} {entry.gap === 1 ? 'stop' : 'stops'} · Show all {route.length}
                 </ThemedText>
               </Pressable>
             </View>
           );
+        }
+        const s = route[entry];
+        // Behind you: the stop goes quiet and the line under it turns green, up to You are here.
+        const done = here >= 0 && entry < here;
+        const isHere = entry === here;
         return (
-          <View key={`${s.name}-${i}`} style={styles.stop}>
+          <View key={`${s.name}-${entry}`} style={styles.stop}>
             <View style={styles.rail}>
-              <View style={[styles.node, s.home ? { borderColor: theme.textSecondary } : { borderColor: theme.text, backgroundColor: theme.text }]} />
-              {!last ? <View style={[styles.line, { backgroundColor: theme.backgroundSelected }]} /> : null}
+              {isHere ? (
+                <View style={[styles.hereNode, { borderColor: Accent, backgroundColor: theme.background }]}>
+                  <View style={[styles.hereDot, { backgroundColor: Accent }]} />
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.node,
+                    done
+                      ? { borderColor: Accent, backgroundColor: Accent }
+                      : s.home
+                        ? { borderColor: theme.textSecondary }
+                        : {
+                            borderColor: theme.text,
+                            backgroundColor: theme.text,
+                          },
+                  ]}
+                />
+              )}
+              {!last ? (
+                <View
+                  style={[
+                    styles.line,
+                    {
+                      backgroundColor: done ? Accent : theme.backgroundSelected,
+                    },
+                  ]}
+                />
+              ) : null}
             </View>
             <View style={{ flex: 1, paddingBottom: !last ? Spacing.two + 2 : 0 }}>
-              <ThemedText type="smallBold">{s.name}</ThemedText>
+              <ThemedText type="smallBold" themeColor={done ? 'textSecondary' : undefined} style={done ? { fontWeight: '600' } : null}>
+                {s.name}
+              </ThemedText>
               <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
-                {[s.day ? formatDay(s.day) : '', s.home ? (i === 0 ? 'Start' : 'Home') : s.nights ? plural(s.nights, 'night', 'nights') : 'Day trip']
+                {[s.day ? formatDay(s.day) : '', s.home ? (entry === 0 ? 'Start' : 'Home') : s.nights ? plural(s.nights, 'night', 'nights') : 'Day trip']
                   .filter(Boolean)
                   .join(' · ')}
+                {isHere ? (
+                  <ThemedText
+                    type="small"
+                    style={{ fontSize: 12, lineHeight: 16, color: Accent, fontWeight: '700' }}>
+                    {' '}
+                    · You are here
+                  </ThemedText>
+                ) : null}
               </ThemedText>
             </View>
           </View>
@@ -178,8 +262,11 @@ export function TripOverview({
   peopleHeading = "Who's going",
   children,
   after,
+  today,
 }: {
   items: ItineraryItem[];
+  /** On the trip: today in the trip's own time zone, so the route shows where you are. */
+  today?: string;
   /** "Who's going" for people on the trip; "Planned by" for everyone else. */
   peopleHeading?: string;
   emptyText: string;
@@ -193,6 +280,7 @@ export function TripOverview({
   const theme = useTheme();
   const route = tripRoute(items);
   const hasRoute = route.length > 1;
+  const here = today ? routeHere(route, items, today) : -1;
 
   if (compact)
     return (
@@ -204,7 +292,19 @@ export function TripOverview({
         ) : null}
         {hasRoute ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ lineHeight: 20 }}>
-            {route.map((s) => `${s.name}${s.nights ? ` (${plural(s.nights, 'night', 'nights')})` : ''}`).join('  →  ')}
+            {route.map((s, k) => (
+              <Fragment key={`${s.name}-${k}`}>
+                {k ? '  →  ' : ''}
+                <ThemedText
+                  type="small"
+                  themeColor="textSecondary"
+                  style={[{ lineHeight: 20 }, k < here && { opacity: 0.55 }, k === here && { color: Accent, fontWeight: '700' }]}>
+                  {k === here ? '● ' : ''}
+                  {s.name}
+                  {s.nights ? ` (${plural(s.nights, 'night', 'nights')})` : ''}
+                </ThemedText>
+              </Fragment>
+            ))}
           </ThemedText>
         ) : null}
         {children ? (
@@ -220,7 +320,7 @@ export function TripOverview({
     <View style={{ gap: Spacing.three }}>
       {hasRoute ? (
         <SideCard id="route" title={route.length > 2 ? `Route · ${route.length} stops` : 'Route'}>
-          <RouteTimeline items={items} />
+          <RouteTimeline items={items} today={today} />
         </SideCard>
       ) : !items.length ? (
         <View style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
@@ -258,6 +358,8 @@ const styles = StyleSheet.create({
   stop: { flexDirection: 'row', gap: Spacing.two + 2 },
   rail: { width: 12, alignItems: 'center', paddingTop: 5 },
   node: { width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+  hereNode: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: -2 },
+  hereDot: { width: 6, height: 6, borderRadius: 3 },
   line: { width: 2, flex: 1, marginTop: 2 },
   dashed: { width: 0, backgroundColor: 'transparent', borderLeftWidth: 2, borderStyle: 'dashed', marginTop: 0 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
