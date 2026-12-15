@@ -6,10 +6,15 @@ import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
 import { Button, CharCount, Chip, ErrorText, Row } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
+import { flashPlan, unflashPlan } from '@/components/just-changed';
 import { useGrowingInput } from '@/hooks/use-growing-input';
 import { useTheme } from '@/hooks/use-theme';
 import { nearLimit } from '@/lib/limits';
-import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, deleteAssistantMessage, loadAssistant, type AssistantMessage, type PlanChange } from '@/lib/ai-assistant';
+import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, deleteAssistantMessage, loadAssistant, type AssistantMessage, type PlanChange, type SaveableCard } from '@/lib/ai-assistant';
+import { addTripResource, useTripResources, type ResourceKind, type TripSaveable } from '@/lib/trip-resources';
+import { areaHeartKey, dayHeartKey } from '@/lib/hearts';
+import { ResourceCover } from '@/components/trip-resources-ui';
+import { LinearGradient } from 'expo-linear-gradient';
 import { AiPlanError, afterSpend, draftInput, draftItems, formatCredits, getAiCredits, type AiCredits, type DraftItem } from '@/lib/ai-trip';
 import { addItem, deleteItem, updateItem } from '@/lib/api';
 import { itemInput } from '@/lib/reorder';
@@ -124,7 +129,10 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
   const [error, setError] = useState<string | null>(null);
   const [upgrade, setUpgrade] = useState(false);
   // Suggestions added in this visit, by message id and index, so the card says "Added" right away.
-  const [added, setAdded] = useState<Set<string>>(new Set());
+  const [added, setAdded] = useState<Map<string, 'itinerary' | 'ideas'>>(new Map());
+  // Guides, lists, sample days and neighbourhoods already saved to this trip.
+  const savedResources = useTripResources(trip.id, true);
+  const [saving, setSaving] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   // Changes applied in this visit, with what's needed to undo them.
   const [applied, setApplied] = useState<Record<string, { undo: () => Promise<unknown> }>>({});
@@ -193,7 +201,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
     setError(null);
     setText('');
     box.reset();
-    const pending: AssistantMessage = { id: 'pending', role: 'user', content: m, suggestions: [], changes: [], userId: user.id, createdAt: new Date().toISOString() };
+    const pending: AssistantMessage = { id: 'pending', role: 'user', content: m, suggestions: [], changes: [], resources: [], userId: user.id, createdAt: new Date().toISOString() };
     setMessages((all) => [...(all ?? []), pending]);
     try {
       const res = await askAssistant(trip.id, m, user.id, false, checkLines());
@@ -225,16 +233,34 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask, messages === null]);
 
-  const add = async (key: string, d: DraftItem) => {
+  // To the itinerary (on its day), or to Ideas (no day; a suggested day is kept as the idea's date).
+  const add = async (key: string, d: DraftItem, to: 'itinerary' | 'ideas') => {
     setAdding(key);
     setError(null);
     try {
-      await addItem(trip.id, draftInput(d));
-      setAdded((s) => new Set(s).add(key));
+      const input = draftInput(d);
+      const newId = await addItem(
+        trip.id,
+        to === 'ideas' ? { ...input, day: null, time: null, details: { ...input.details, ...(input.day ? { ideaDay: input.day } : {}) } } : input,
+      );
+      setAdded((s) => new Map(s).set(key, to));
+      flashPlan(trip.id, newId);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setAdding(null);
+    }
+  };
+
+  const saveResource = async (key: string, c: SaveableCard) => {
+    setSaving(key);
+    setError(null);
+    try {
+      await addTripResource(trip.id, saveableOf(c));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(null);
     }
   };
 
@@ -256,7 +282,16 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
       // A change that sets its own end day (extend a stay) wins; otherwise the end day moves with the plan.
       const endDay = c.endDay !== undefined && c.endDay !== null ? c.endDay : shiftDay(item.details.endDay, item.day ?? null, c.day);
       await updateItem(trip.id, item.id, { ...before, day: c.day, time: c.time, details: { ...before.details, ...(endDay ? { endDay } : {}) } });
-      setApplied((a) => ({ ...a, [key]: { undo: () => updateItem(trip.id, item.id, before) } }));
+      flashPlan(trip.id, item.id);
+      setApplied((a) => ({
+        ...a,
+        [key]: {
+          undo: async () => {
+            await updateItem(trip.id, item.id, before);
+            unflashPlan(item.id);
+          },
+        },
+      }));
     }
   };
 
@@ -351,7 +386,14 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
               <View style={{ alignSelf: 'stretch', gap: Spacing.two }}>
                 {cards.map((item, n) => {
                   const key = `${m.id}:${n}`;
-                  const already = added.has(key) || items.some((i) => sameTitle(i.title, item.title) && (i.day ?? null) === (item.day ?? null));
+                  const where = added.get(key) ?? (items.some((i) => sameTitle(i.title, item.title)) ? (items.find((i) => sameTitle(i.title, item.title))?.day ? 'itinerary' : 'ideas') : null);
+                  const link = (label: string, to: 'itinerary' | 'ideas') => (
+                    <Pressable onPress={() => add(key, m.suggestions[n], to)} disabled={!!adding} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${label}: ${item.title}`}>
+                      <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                        {label}
+                      </ThemedText>
+                    </Pressable>
+                  );
                   return (
                     <View key={key} style={{ gap: Spacing.one }}>
                       <ItemRow item={item} />
@@ -359,19 +401,40 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
                         <ThemedText type="small" themeColor="textSecondary">
                           {item.day ? formatDay(item.day) : 'Idea, no day yet'}
                         </ThemedText>
-                        {already ? (
+                        {where ? (
                           <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
-                            ✓ Added
+                            {where === 'ideas' ? '✓ In Ideas' : '✓ Added'}
+                          </ThemedText>
+                        ) : adding === key ? (
+                          <ThemedText type="small" themeColor="textSecondary">
+                            Adding…
                           </ThemedText>
                         ) : (
-                          <Pressable onPress={() => add(key, m.suggestions[n])} disabled={!!adding} hitSlop={6} accessibilityRole="button">
-                            <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
-                              {adding === key ? 'Adding…' : '+ Add to trip'}
-                            </ThemedText>
-                          </Pressable>
+                          <View style={styles.addLinks}>
+                            {item.day ? link('+ Itinerary', 'itinerary') : null}
+                            {link(item.day ? '+ Ideas' : '+ Add to Ideas', 'ideas')}
+                          </View>
                         )}
                       </View>
                     </View>
+                  );
+                })}
+              </View>
+            ) : null}
+            {m.resources?.length ? (
+              <View style={{ alignSelf: 'stretch', gap: Spacing.two }}>
+                {m.resources.map((c, n) => {
+                  const key = `${m.id}#${n}`;
+                  const thing = saveableOf(c);
+                  const saved = savedResources.some((r) => r.kind === thing.kind && r.key === thing.key);
+                  return (
+                    <ResourceSuggestion
+                      key={key}
+                      card={c}
+                      saved={saved}
+                      saving={saving === key}
+                      onSave={saving ? undefined : () => saveResource(key, c)}
+                    />
                   );
                 })}
               </View>
@@ -525,6 +588,59 @@ const styles = StyleSheet.create({
   change: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.two, borderTopWidth: StyleSheet.hairlineWidth },
   applyBtn: { borderWidth: 1.5, borderRadius: Radius.button, paddingVertical: 4, paddingHorizontal: Spacing.three },
   addRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.one },
+  addLinks: { flexDirection: 'row', gap: Spacing.three },
+  resource: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, padding: Spacing.two },
+  resourceThumb: { width: 56, height: 56, borderRadius: 10, overflow: 'hidden' },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two, borderWidth: 1, borderRadius: 14, padding: Spacing.two },
   input: { flex: 1, minHeight: 44, maxHeight: 200, fontSize: 16, lineHeight: 22, padding: Spacing.one },
 });
+
+/** What saving a card to the trip stores (same keys as the Save buttons elsewhere). */
+function saveableOf(c: SaveableCard): TripSaveable & { kind: ResourceKind } {
+  if (c.kind === 'list') return { kind: 'list', key: c.id, name: c.title, location: c.cityKey, photoUrl: c.photo };
+  if (c.kind === 'day') return { kind: 'day', key: dayHeartKey(c.cityKey, c.dayId), name: c.title, location: c.cityKey, photoUrl: c.photo };
+  if (c.kind === 'area') return { kind: 'area', key: areaHeartKey(c.cityKey, c.areaKey), name: c.name, location: c.cityKey };
+  return { kind: 'guide', key: c.areaKey ? `${c.cityKey}|${c.areaKey}` : c.cityKey, name: c.title, location: c.cityKey };
+}
+
+const RESOURCE_KICKER: Record<SaveableCard['kind'], string> = { guide: 'GUIDE', list: 'LIST', day: 'SAMPLE DAY', area: 'NEIGHBOURHOOD' };
+
+/** A guide, list, sample day or neighbourhood the assistant suggests saving to the trip. */
+function ResourceSuggestion({ card, saved, saving, onSave }: { card: SaveableCard; saved: boolean; saving: boolean; onSave?: () => void }) {
+  const theme = useTheme();
+  const thing = saveableOf(card);
+  const sub = card.kind === 'list' ? `${card.places} places` : card.kind === 'day' ? card.stops.slice(0, 3).join(' → ') : card.kind === 'area' ? card.blurb : card.dek;
+  return (
+    <View style={[styles.resource, { borderColor: theme.backgroundSelected }]}>
+      <View style={styles.resourceThumb}>
+        {card.kind === 'guide' ? (
+          <LinearGradient colors={['#1d3b4a', '#0E9F8B']} style={StyleSheet.absoluteFill} />
+        ) : (
+          <ResourceCover kind={card.kind} id={thing.key} name={thing.name} cityKey={card.cityKey} height={56} />
+        )}
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.5 }}>
+          {RESOURCE_KICKER[card.kind]}
+        </ThemedText>
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {thing.name}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {sub}
+        </ThemedText>
+      </View>
+      {saved ? (
+        <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+          ✓ Saved
+        </ThemedText>
+      ) : (
+        <Pressable onPress={onSave} disabled={!onSave} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Save ${thing.name} to this trip`}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+            {saving ? 'Saving…' : '+ Save to trip'}
+          </ThemedText>
+        </Pressable>
+      )}
+    </View>
+  );
+}

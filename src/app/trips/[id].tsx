@@ -12,6 +12,7 @@ import { withChanges, type InlineEdit, type PlanGuest, type PriceDraft } from '@
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
+import { JustChanged, useFlashedPlan, useScrollToFlashed } from '@/components/just-changed';
 import { CompactRow, DayHeader, dayPlaces, Expander, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type ItineraryView, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet, VisibilityPicker } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
@@ -103,6 +104,9 @@ type Filter = TypeFilterValue;
 export default function TripScreen() {
   const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
   const trip = useStore(selectTrip(id), id);
+  // The plan the trip assistant (Ask AI panel) last added or changed: ringed and scrolled into view.
+  const { itemId: flashedId, n: flashN } = useFlashedPlan(id);
+  useScrollToFlashed(flashedId, flashN);
   usePageTitle(trip?.title);
   usePageMeta(
     trip && trip.visibility !== 'private'
@@ -672,6 +676,7 @@ export default function TripScreen() {
     item: ItineraryItem,
     opts: { open?: boolean; badge?: string; footer?: React.ReactNode; onToggle?: () => void; accent?: boolean; hidePhoto?: boolean } = {},
   ) => (
+    <JustChanged key={item.id} itemId={item.id} flashedId={flashedId}>
     <ItemRow
       key={item.id}
       item={item}
@@ -693,6 +698,7 @@ export default function TripScreen() {
       {...actionsFor(item)}
       onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
     />
+    </JustChanged>
   );
 
   // Options to choose from: pick one for the client (or take the pick back to offer them all again).
@@ -848,7 +854,7 @@ export default function TripScreen() {
   };
   const renderGroup = (group: ItineraryItem[]) => {
     if (view === 'photos')
-      return <PhotoDay items={group} onOpen={(i) => toggleOpen(i.id)} onSchedule={schedule} openId={openId} renderOpen={openCard} />;
+      return <PhotoDay items={group} onOpen={(i) => toggleOpen(i.id)} onSchedule={schedule} openId={openId} renderOpen={openCard} highlight={flashedId ? new Set([flashedId]) : undefined} />;
     if (view === 'list') {
       return (
         <View>
@@ -858,7 +864,9 @@ export default function TripScreen() {
                 {openCard(i)}
               </View>
             ) : (
-              <CompactRow key={i.id} item={i} onPress={() => toggleOpen(i.id)} onSchedule={schedule ? () => schedule(i) : undefined} />
+              <JustChanged key={i.id} itemId={i.id} flashedId={flashedId}>
+                <CompactRow item={i} onPress={() => toggleOpen(i.id)} onSchedule={schedule ? () => schedule(i) : undefined} />
+              </JustChanged>
             ),
           )}
         </View>
