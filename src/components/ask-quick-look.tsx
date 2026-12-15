@@ -251,6 +251,13 @@ function Actions({ card, onOpenFull, onClose }: { card: LookCard; onOpenFull?: (
   } else if (card.kind === 'place') {
     const place = { title: card.name, category: card.category as 'stay' | 'activity', subtype: card.subtype ?? 'other', location: card.location ?? card.cityKey, photoUrl: card.photo };
     add = () => openTripPicker({ name: card.name, where: place.location, items: [asItem(place)] });
+    save = (
+      <HeartButton
+        thing={{ kind: 'place', key: `${card.cityKey}/${card.slug}`, name: card.name, category: place.category, subtype: place.subtype, location: place.location, photoUrl: card.photo }}
+        look="text"
+        withLabel
+      />
+    );
   } else if (card.kind === 'experience') {
     main = <Button label="Get tickets ↗" onPress={() => openPartner(card.url)} />;
     add = () => openTripPicker({ name: card.title, where: card.city, items: [asItem({ title: card.title, category: 'activity', subtype: 'tour', location: card.city })] });
