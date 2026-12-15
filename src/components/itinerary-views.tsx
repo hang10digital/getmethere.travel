@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ReactNode } from 'react';
+import { Children, Fragment, useState, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, coverGradient, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -17,7 +17,6 @@ import { customTitle, flightLabel, planFacts, usePlanExtras } from './plan-line'
 import { MoveToItinerary } from './move-to-itinerary';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
-import { Grid } from './ui';
 import { LineIcon } from './line-icon';
 import { formatTime } from '@/lib/prefs';
 
@@ -453,7 +452,25 @@ export function Expander({ pointAt, children }: { pointAt: number; children: Rea
   );
 }
 
-/** Lays out one day's items in the photo view: one photo per row, in time order, travel as slim strips. */
+/**
+ * A run of photos, one full-width banner each, so the day reads top to bottom in time order. An opened
+ * photo gets a ring and its card opens right under it, the notch pointing up at the photo's middle.
+ */
+function PhotoRun({ children, opened, renderOpen }: { children: ReactNode; opened?: number; renderOpen?: (x: number) => ReactNode }) {
+  const [width, setWidth] = useState(0);
+  return (
+    <View style={styles.photoRun} onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}>
+      {Children.toArray(children).map((cell, n) => (
+        <Fragment key={n}>
+          <View style={n === opened && styles.photoOpened}>{cell}</View>
+          {n === opened && renderOpen ? renderOpen(width ? width / 2 : 40) : null}
+        </Fragment>
+      ))}
+    </View>
+  );
+}
+
+/** Lays out one day's items in the photo view: one full-width photo per row, in time order, travel as slim strips. */
 export function PhotoDay({
   items,
   onOpen,
@@ -506,17 +523,12 @@ export function PhotoDay({
           );
         const at = renderOpen && openId ? run.findIndex((i) => i.id === openId) : -1;
         return (
-          <Grid
+          <PhotoRun
             key={first.id}
-            minWidth={320}
-            max={3}
-            rowGap={Spacing.three}
-            insertAfter={at >= 0 ? at : undefined}
-            insert={at >= 0 ? (x) => <Expander pointAt={x}>{renderOpen!(run[at], 'tile')}</Expander> : undefined}>
-            {run.map((i) => (
-              ring(i, <PhotoTile key={i.id} item={i} onPress={() => onOpen(i)} onSchedule={onSchedule ? () => onSchedule(i) : undefined} />)
-            ))}
-          </Grid>
+            opened={at >= 0 ? at : undefined}
+            renderOpen={at >= 0 ? (x) => <Expander pointAt={x}>{renderOpen!(run[at], 'tile')}</Expander> : undefined}>
+            {run.map((i) => ring(i, <PhotoTile key={i.id} item={i} onPress={() => onOpen(i)} onSchedule={onSchedule ? () => onSchedule(i) : undefined} />))}
+          </PhotoRun>
         );
       })}
     </View>
@@ -685,6 +697,9 @@ export function ItemSheet({
 }
 
 const styles = StyleSheet.create({
+  photoRun: { gap: Spacing.three },
+  // An outline, so the ring adds no size and the row doesn't shift (web; ignored on the phone apps).
+  photoOpened: { outlineWidth: 3, outlineStyle: 'solid', outlineColor: Accent, outlineOffset: 2, borderRadius: 18 } as object,
   rowTitle: { fontSize: 16, lineHeight: 21 },
   expander: { position: 'relative', paddingTop: 2 },
   // A square turned 45° sitting on the card's top edge: its two outlined sides make the point.
@@ -731,7 +746,9 @@ const styles = StyleSheet.create({
   typeLabel: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
   compactIcon: { width: 24, alignItems: 'center' },
   grid: { gap: Spacing.three },
-  tile: { width: '100%', height: 240, borderRadius: 18, overflow: 'hidden', backgroundColor: '#1d2a30' },
+  // Full width keeps the day in time order; 80% of the old height so each photo doesn't eat the screen.
+  // Photos crop to fill, centred, so tall ones still look right.
+  tile: { width: '100%', height: 192, borderRadius: 18, overflow: 'hidden', backgroundColor: '#1d2a30' },
   tileIconWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 50 },
   tileIcon: { fontSize: 64, lineHeight: 76, opacity: 0.9 },
   tileTop: { flexDirection: 'row', gap: Spacing.one, padding: Spacing.three },
