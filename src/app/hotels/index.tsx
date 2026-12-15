@@ -1,5 +1,5 @@
 import { Link, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { QuietLinks } from '@/components/brand-ui';
@@ -11,16 +11,19 @@ import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { HotelTabs } from '@/components/hotel-tabs';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
-import { Grid, Screen, useButtonStyle } from '@/components/ui';
+import { Chip, Grid, Screen, useButtonStyle } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { townOf, useHomeCity } from '@/lib/hotel-search';
+import { townOf, useNextTripCity } from '@/lib/hotel-search';
 import { openPartner } from '@/lib/affiliate';
 import { stayBooking } from '@/lib/place-booking';
 import { hotelDealItems, hotelStatus, isDream, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
 import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
 import { GUIDE_SEEDS } from '@/lib/guides-data';
 import { useKnownCities } from '@/hooks/use-cities';
+import { loadPlaceRowLite } from '@/lib/api';
+import type { StoredPlaceInfo } from '@/lib/place-info';
+import { PRICE_LEVELS, priceLabel, priceLevel, STAY_STYLES, stayStyle } from '@/lib/stays';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { hotelProgramOf, programById, type Wallet } from '@/lib/wallet';
 import { usePageMeta } from '@/lib/page-meta';
@@ -51,6 +54,9 @@ export default function HotelsScreen() {
   const [mine, setMine] = useState(false);
   const [brand, setBrand] = useState<string[]>([]);
   const [country, setCountry] = useState<string[]>([]);
+  const [stars, setStars] = useState<string[]>([]);
+  const [price, setPrice] = useState<string[]>([]);
+  const [style, setStyle] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>('picked');
 
   const dreams = user?.dreamDestinations ?? [];
@@ -58,20 +64,43 @@ export default function HotelsScreen() {
   const q = query.trim().toLowerCase();
   const hasPrograms = !!wallet?.programs.some((p) => programById(p.id)?.kind === 'hotel');
 
-  const keep = (f: { q: string; mine: boolean; brand: string[]; country: string[] }) => (d: HotelDeal) =>
+  // Star class comes from what OpenStreetMap says about each hotel, saved on its place row (the same "Class" its page shows).
+  const rows = useStore((st) => st.placeRows);
+  useEffect(() => {
+    for (const d of SAMPLE_HOTEL_DEALS) void loadPlaceRowLite(placeKeyOf(d.name, d.city));
+  }, []);
+  const starsOf = (d: HotelDeal) => {
+    const n = ((rows?.[placeKeyOf(d.name, d.city)]?.info as StoredPlaceInfo | undefined)?.osm?.stars) ?? 0;
+    return n ? String(n) : '';
+  };
+  const priceOf = (d: HotelDeal) => String(priceLevel({ title: d.name, subtype: 'hotel' }) ?? '');
+
+  type F = { q: string; mine: boolean; brand: string[]; country: string[]; stars: string[]; price: string[]; style: string[] };
+  const keep = (f: F) => (d: HotelDeal) =>
     (!f.q || `${d.name} ${d.city} ${d.country}`.toLowerCase().includes(f.q)) &&
     (!f.mine || !!hotelStatus(wallet, d.name)?.status) &&
     (!f.brand.length || f.brand.includes(brandOf(d.name))) &&
-    (!f.country.length || f.country.includes(d.country));
-  const results = SAMPLE_HOTEL_DEALS.filter(keep({ q, mine, brand, country })).sort((a, b) => Number(isDream(dreams, b.city, b.country)) - Number(isDream(dreams, a.city, a.country)));
-  const activeCount = [mine, brand.length, country.length].filter(Boolean).length;
+    (!f.country.length || f.country.includes(d.country)) &&
+    (!f.stars.length || f.stars.includes(starsOf(d))) &&
+    (!f.price.length || f.price.includes(priceOf(d))) &&
+    (!f.style.length || f.style.includes(stayStyle({ title: d.name, subtype: 'hotel' })));
+  const results = SAMPLE_HOTEL_DEALS.filter(keep({ q, mine, brand, country, stars, price, style })).sort((a, b) => Number(isDream(dreams, b.city, b.country)) - Number(isDream(dreams, a.city, a.country)));
+  const activeCount = [mine, brand.length, country.length, stars.length, price.length, style.length].filter(Boolean).length;
   const filtered = !!(q || activeCount);
+  const starOptions = [5, 4, 3, 2, 1]
+    .filter((n) => SAMPLE_HOTEL_DEALS.some((d) => starsOf(d) === String(n)))
+    .map((n) => ({ value: String(n), label: `${'★'.repeat(n)} ${n}-star` }));
+  const priceOptions = PRICE_LEVELS.filter((l) => SAMPLE_HOTEL_DEALS.some((d) => priceOf(d) === String(l.value))).map((l) => ({ value: String(l.value), label: `${priceLabel(l.value)} · ${l.hint}` }));
+  const styleOptions = STAY_STYLES.filter((st) => SAMPLE_HOTEL_DEALS.some((d) => stayStyle({ title: d.name, subtype: 'hotel' }) === st)).map((st) => ({ value: st, label: st }));
   const countries = [...new Set(SAMPLE_HOTEL_DEALS.map((d) => d.country))].sort();
   const clear = () => {
     setQuery('');
     setMine(false);
     setBrand([]);
     setCountry([]);
+    setStars([]);
+    setPrice([]);
+    setStyle([]);
   };
 
   // ✨ AI search: the question becomes these same filters, plus a few top hotels from the list.
@@ -79,6 +108,9 @@ export default function HotelsScreen() {
     { key: 'query', label: 'Search', kind: 'text', hint: 'One city, country or hotel name, matched against the list. Empty when other filters say it', get: () => query, set: setQuery },
     { key: 'brand', label: 'Brand', kind: 'multi', options: BRANDS, get: () => brand, set: setBrand },
     { key: 'country', label: 'Country', kind: 'multi', options: countries.map((c) => ({ value: c, label: c })), get: () => country, set: setCountry },
+    { key: 'stars', label: 'Class', kind: 'multi', options: starOptions, get: () => stars, set: setStars },
+    { key: 'price', label: 'Price guide', kind: 'multi', options: priceOptions, get: () => price, set: setPrice },
+    { key: 'style', label: 'Style', kind: 'multi', options: styleOptions, get: () => style, set: setStyle },
     ...(hasPrograms
       ? [{ key: 'mine', label: 'Status', kind: 'multi' as const, options: [{ value: 'mine', label: 'Where I have status' }], get: () => (mine ? ['mine'] : []), set: (v: string[]) => setMine(v.length > 0) }]
       : []),
@@ -94,7 +126,7 @@ export default function HotelsScreen() {
       load: async (v) => {
         const arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
         const text = typeof v.query === 'string' ? v.query.trim().toLowerCase() : '';
-        return SAMPLE_HOTEL_DEALS.filter(keep({ q: text, mine: arr('mine').length > 0, brand: arr('brand'), country: arr('country') }));
+        return SAMPLE_HOTEL_DEALS.filter(keep({ q: text, mine: arr('mine').length > 0, brand: arr('brand'), country: arr('country'), stars: arr('stars'), price: arr('price'), style: arr('style') }));
       },
       id: (d) => d.id,
       label: (d) => `${d.name}, ${d.city}, ${d.country}${d.note ? `. ${d.note}` : ''}`,
@@ -126,9 +158,10 @@ export default function HotelsScreen() {
       <FilterBar count={matched.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
         <MultiSelect label="Brand" values={brand} options={BRANDS} onChange={setBrand} />
         <MultiSelect label="Country" values={country} options={countries.map((c) => ({ value: c, label: c }))} onChange={setCountry} />
-        {hasPrograms && (
-          <MultiSelect label="Status" values={mine ? ['mine'] : []} options={[{ value: 'mine', label: 'Where I have status' }]} onChange={(v) => setMine(v.length > 0)} />
-        )}
+        {starOptions.length > 0 && <MultiSelect label="Class" values={stars} options={starOptions} onChange={setStars} />}
+        <MultiSelect label="Price guide" values={price} options={priceOptions} onChange={setPrice} />
+        <MultiSelect label="Style" values={style} options={styleOptions} onChange={setStyle} />
+        {hasPrograms && <Chip label="Where I have status" selected={mine} onPress={() => setMine(!mine)} />}
       </FilterBar>
       <QuietLinks
         links={[
@@ -166,9 +199,9 @@ export default function HotelsScreen() {
   );
 }
 
-/** "Where to stay in <home city>": the city's hotels, neighbourhoods, guide and a price search, from the profile home city. */
+/** "Where to stay in <next trip's city>": the city's hotels, neighbourhoods, guide and a price search. Never the home city. */
 function WhereToStay() {
-  const home = useHomeCity();
+  const home = useNextTripCity();
   const key = cityKeyOf(home) ?? '';
   const known = useKnownCities(key ? [key] : []);
   const town = townOf(home);
@@ -199,12 +232,12 @@ function WhereToStay() {
   );
 }
 
-/** Hotels at home first: the home city's full list and a price search for it, from the profile. */
+/** The next trip's city: its full hotel list and a price search for it. Hidden when no trip is coming up. */
 function HomeStrip() {
   const theme = useTheme();
   const primary = useButtonStyle('primary', 'sm');
   const secondary = useButtonStyle('secondary', 'sm');
-  const home = useHomeCity();
+  const home = useNextTripCity();
   const cityKeys = useKnownCities(home ? [cityKeyOf(home) ?? ''] : []);
   const town = townOf(home);
   const key = cityKeyOf(home) ?? '';
