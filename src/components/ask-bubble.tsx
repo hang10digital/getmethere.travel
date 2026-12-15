@@ -8,7 +8,9 @@ import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { askPageFor, closeAskBubble, NO_BUBBLE, openAskBubble, pageStarters, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
+import { ASK_CREDITS, useAiSettings } from '@/lib/ai-settings';
+import { formatCredits } from '@/lib/ai-trip';
+import { askPageFor, closeAskBubble, NO_BUBBLE, openAskBubble, panelChatId, pageStarters, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
 import { currentJoinAsk, subscribeJoin } from '@/lib/join-prompt';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
@@ -31,6 +33,7 @@ export function AskBubbleHost() {
   const joinOpen = useSyncExternalStore(subscribeJoin, () => !!currentJoinAsk(), () => false);
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
+  const settings = useAiSettings();
   const { width } = useWindowDimensions();
   const phone = width < 760;
   const insets = useSafeAreaInsets();
@@ -77,7 +80,10 @@ export function AskBubbleHost() {
     <>
       {showButton ? <Bubble phone={phone} bottom={bottom} /> : null}
       {mounted ? (
-        <Panel phone={phone} open={open && !hidden}>
+        <Panel
+          phone={phone}
+          open={open && !hidden}
+          footer={user ? `About ${ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} credits a question. AI can be wrong, so check details before you book.` : undefined}>
           {user ? (
             <AskAi key={user.id} user={user} panel={{ page: () => askPageFor(pathname), pageTitle: title, starters }} />
           ) : (
@@ -106,7 +112,7 @@ function Bubble({ phone, bottom }: { phone: boolean; bottom: number }) {
   );
 }
 
-function Panel({ phone, open, children }: { phone: boolean; open: boolean; children: React.ReactNode }) {
+function Panel({ phone, open, footer, children }: { phone: boolean; open: boolean; footer?: string; children: React.ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const head = (
@@ -121,8 +127,10 @@ function Panel({ phone, open, children }: { phone: boolean; open: boolean; child
       </View>
       <Pressable
         onPress={() => {
+          // The conversation in progress carries on there; otherwise a fresh Ask AI page.
+          const chat = panelChatId();
           closeAskBubble();
-          router.push('/ask');
+          router.push(chat ? `/ask?chat=${chat}` : '/ask');
         }}
         accessibilityRole="link"
         hitSlop={8}>
@@ -136,9 +144,19 @@ function Panel({ phone, open, children }: { phone: boolean; open: boolean; child
     </View>
   );
   const body = (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: Spacing.three, paddingBottom: Spacing.two + insets.bottom }} keyboardShouldPersistTaps="handled">
-      {children}
-    </ScrollView>
+    <>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: Spacing.three, paddingBottom: Spacing.two + (footer ? 0 : insets.bottom) }} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
+      {/* Always in view under the chat, small and grey: what a question costs, and to check before booking. */}
+      {footer ? (
+        <View style={[styles.foot, { borderTopColor: theme.backgroundSelected, paddingBottom: 6 + insets.bottom }]}>
+          <ThemedText themeColor="textSecondary" style={styles.footText}>
+            {footer}
+          </ThemedText>
+        </View>
+      ) : null}
+    </>
   );
   if (phone) {
     return (
@@ -196,5 +214,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, borderBottomWidth: StyleSheet.hairlineWidth },
   headTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   headIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center' },
+  foot: { paddingHorizontal: Spacing.three, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth },
+  footText: { fontSize: 11, lineHeight: 15, textAlign: 'center' },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

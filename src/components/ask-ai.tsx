@@ -32,7 +32,7 @@ import { useHotelSearch } from '@/lib/hotel-search';
 import { askToJoin } from '@/lib/join-prompt';
 import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
-import type { AskPage } from '@/lib/ask-bubble';
+import { setPanelChat, type AskPage } from '@/lib/ask-bubble';
 import type { User } from '@/lib/types';
 
 /*
@@ -54,6 +54,10 @@ function starters(home?: string) {
     'What should I pack for Iceland in winter?',
   ];
 }
+
+/** The small question box: one line (22px text + 11px padding top and bottom) up to about six. */
+const INPUT_MIN = 44;
+const INPUT_MAX = 160;
 
 const MORE = ['Any hidden gems nearby?', 'What do people book ahead?', 'Where should I stay?', 'Plan me a rainy day', 'Best food to try there?'];
 
@@ -210,15 +214,23 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     if (c.chatId === chatId) newChat();
   };
 
+  // The bubble's "Full page" opens this conversation on /ask once it has one.
+  const hasMessages = messages.length > 0;
+  useEffect(() => {
+    if (panel) setPanelChat(hasMessages ? chatId : null);
+  }, [panel, hasMessages, chatId]);
+
   const outOfCredits = upgrade || (credits ? credits.total < minAskCredits(settings) : false);
   const perAsk = ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–');
+  // The small box starts one line tall and grows with the question (up to about six lines).
+  const [inputH, setInputH] = useState(INPUT_MIN);
   const started = messages.length > 0 || loading;
 
   const composer = (big: boolean) =>
     outOfCredits ? (
       <TopUpCredits monthly={settings.monthly[user.plan]} what="keep asking" />
     ) : (
-      <View style={[big ? styles.promptCard : styles.composer, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+      <View style={[big ? styles.promptCard : styles.composer, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, !big && inputH <= INPUT_MIN && { alignItems: 'center' }]}>
         <TextInput
           value={text}
           onChangeText={setText}
@@ -226,7 +238,9 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
           maxLength={ASK_MESSAGE_MAX}
           placeholder={big ? 'Ask anything: where to go, how to get there, what people love…' : messages.length ? 'Ask a follow-up…' : 'Ask anything about travel…'}
           placeholderTextColor={theme.textSecondary}
-          style={[big ? styles.promptInput : styles.input, { color: theme.text }, big && phone && { fontSize: 17, minHeight: 90 }]}
+          style={[big ? styles.promptInput : [styles.input, { height: inputH }], { color: theme.text }, big && phone && { fontSize: 17, minHeight: 90 }]}
+          numberOfLines={big ? undefined : 1}
+          onContentSizeChange={big ? undefined : (e) => setInputH(Math.min(INPUT_MAX, Math.max(INPUT_MIN, Math.ceil(e.nativeEvent.contentSize.height))))}
           accessibilityLabel="Ask AI a travel question"
           onKeyPress={(e) => {
             const ev = e.nativeEvent as { key: string; shiftKey?: boolean };
@@ -252,7 +266,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     const picks = panel.starters.length ? panel.starters : starters(user.homeCity).slice(0, 4);
     return (
       <View style={{ gap: Spacing.three }}>
-        <PanelIntro pageTitle={panel.pageTitle} badge={credits ? <CreditsBadge credits={credits} perDraft={ASK_CREDITS[settings.assistantModel][1]} unit="a question" /> : null} />
+        <PanelIntro pageTitle={panel.pageTitle} />
         <View style={{ gap: Spacing.two }}>
           {picks.map((s) => (
             <PanelStarter key={s} text={s} disabled={busy || outOfCredits} onPress={() => send(s)} />
@@ -260,11 +274,6 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
         </View>
         <ErrorText message={error} />
         {composer(false)}
-        {credits && !outOfCredits ? (
-          <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
-            About {perAsk} credits a question · Check times and prices before you book.
-          </ThemedText>
-        ) : null}
         {recent.length ? <RecentChats chats={recent.slice(0, 5)} onOpen={openChat} onRemove={removeChat} compact /> : null}
       </View>
     );
@@ -312,7 +321,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
               </ThemedText>
             </Pressable>
           )}
-          {credits ? <CreditsBadge credits={credits} perDraft={ASK_CREDITS[settings.assistantModel][1]} unit="a question" /> : null}
+          {credits && !panel ? <CreditsBadge credits={credits} perDraft={ASK_CREDITS[settings.assistantModel][1]} unit="a question" /> : null}
         </View>
       </View>
 
@@ -365,7 +374,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
 
       <View style={[styles.composerWrap, { backgroundColor: theme.background }, panel && { paddingBottom: Spacing.two }]}>
         {composer(false)}
-        {credits && !outOfCredits ? (
+        {credits && !outOfCredits && !panel ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
             {phone ? `About ${perAsk} credits a question · Check times and prices before you book.` : `A question uses about ${perAsk} credits · Answers can be wrong, so check times and prices before you book.`}
           </ThemedText>
@@ -429,7 +438,7 @@ function LockedPill() {
 
 // ---------- The bubble's panel ----------
 
-function PanelIntro({ pageTitle, badge }: { pageTitle?: string; badge: ReactNode }) {
+function PanelIntro({ pageTitle }: { pageTitle?: string }) {
   return (
     <View style={{ gap: Spacing.two }}>
       <View style={{ gap: 4 }}>
@@ -438,7 +447,6 @@ function PanelIntro({ pageTitle, badge }: { pageTitle?: string; badge: ReactNode
           Answers use trips travellers saved, places they love, live prices and your own trips.
         </ThemedText>
       </View>
-      {badge}
       {pageTitle ? (
         <View style={[styles.aboutPage, { backgroundColor: `${Accent}14` }]}>
           <LineIcon name="pin" color={Accent} size={13} />
@@ -480,7 +488,7 @@ export function AskPanelLocked({ pageTitle, starters: picks }: { pageTitle?: str
   const join = (q?: string) => askToJoin({ reason: 'ask', persist: q ? { kind: 'ask', q } : undefined });
   return (
     <View style={{ gap: Spacing.three }}>
-      <PanelIntro pageTitle={pageTitle} badge={null} />
+      <PanelIntro pageTitle={pageTitle} />
       <View style={{ gap: Spacing.two }}>
         {(picks.length ? picks : starters().slice(0, 4)).map((s) => (
           <PanelStarter key={s} text={s} onPress={() => join(s)} locked />
@@ -615,9 +623,37 @@ function Linked({ text }: { text: string }) {
   );
 }
 
+/**
+ * A long paragraph with no breaks (older answers, or the AI forgot) split into paragraphs of about two
+ * sentences, so an answer never reads as one wall of text. Lists and short paragraphs stay as they are.
+ */
+function shortParagraphs(block: string): string[] {
+  if (block.length < 280 || block.includes('\n')) return [block];
+  const sentences = block.split(/(?<=[.!?])\s+(?=[A-Z"“(\[])/);
+  const out: string[] = [];
+  let cur = '';
+  for (const s of sentences) {
+    cur = cur ? `${cur} ${s}` : s;
+    if (cur.length >= 160) {
+      out.push(cur);
+      cur = '';
+    }
+  }
+  if (cur) {
+    // A short leftover joins the paragraph before it rather than standing alone.
+    if (out.length && cur.length < 70) out[out.length - 1] += ` ${cur}`;
+    else out.push(cur);
+  }
+  return out;
+}
+
 /** The reply text: paragraphs and "- " lists, nothing fancier, plus links to our pages. */
 function AnswerText({ text }: { text: string }) {
-  const blocks = text.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  const blocks = text
+    .split(/\n{2,}/)
+    .map((b) => b.trim())
+    .filter(Boolean)
+    .flatMap(shortParagraphs);
   return (
     <View style={{ gap: Spacing.two }}>
       {blocks.map((b, i) => {
@@ -1034,7 +1070,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 6,
   },
-  input: { flex: 1, minHeight: 44, maxHeight: 160, fontSize: 16, paddingVertical: 11, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  input: { flex: 1, minHeight: INPUT_MIN, maxHeight: INPUT_MAX, fontSize: 16, lineHeight: 22, paddingVertical: 11, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   photoCard: { borderRadius: 18, overflow: 'hidden', height: 250 },
   cardPhoto: { height: 150, overflow: 'hidden', backgroundColor: '#1d2a30' },
   kicker: { position: 'absolute', left: Spacing.two, bottom: Spacing.two, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, maxWidth: CARD_W - 60 },

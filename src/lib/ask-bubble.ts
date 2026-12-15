@@ -35,6 +35,13 @@ export const useAskBubbleOpen = () => useSyncExternalStore(subscribe, () => open
 /** Opened at least once this visit (the panel then stays mounted, keeping the conversation). */
 export const useAskBubbleUsed = () => useSyncExternalStore(subscribe, () => used, () => false);
 
+/** The conversation on screen in the panel (null before the first question), for "Full page". */
+let panelChat: string | null = null;
+export const setPanelChat = (id: string | null) => {
+  panelChat = id;
+};
+export const panelChatId = () => panelChat;
+
 /** Hides the bubble while `hide` is true and the calling component is on screen. */
 export function useHideAskBubble(hide = true) {
   useEffect(() => {

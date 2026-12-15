@@ -148,8 +148,8 @@ ${SCOPE_RULES}
 
 What you return (JSON):
 - off_topic: true only when the question isn't about travel (see the scope rules); then reply in one friendly sentence, with no cards.
-- reply: a friendly, useful answer in plain text (no markdown headings, tables or bold; short lists with "- " are fine). Under 150 words unless they ask for detail.
-- cards: refs from your tool results to show under the reply, best first, at most ${MAX_CARDS}. Only refs you actually got back, and only ones that fit the answer. Empty when no card helps.
+- reply: a friendly, useful answer in plain text (no markdown headings, tables or bold; short lists with "- " are fine). Under 150 words unless they ask for detail. Write short paragraphs of one to three sentences, with a blank line between them, so it reads easily on a phone: never one long block.
+- cards: refs from your tool results to show under the reply, best first, at most ${MAX_CARDS}. Only refs you actually got back, and only ones that fit the answer. Whenever the reply points to things you found ("here are…", "these trips…"), their refs MUST be in cards. Empty only when no card helps, and then don't write as if you are showing something.
 - followups: always 3 short next questions they could tap (under 50 characters each), written as they would type them, building on this answer.
 
 Links in the reply:
@@ -535,6 +535,8 @@ export async function POST(request: Request): Promise<Response> {
   const ctx: Ctx = { me: user, today, cards: new Map(), counts: {}, links: new Map() };
   const page = pageOf(body.page);
   const onPage = page ? await pageNote(user, ctx, page) : '';
+  // Cards the page note made (the place they're on) are not lookups they asked for.
+  const pageRefs = new Set(ctx.cards.keys());
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     ...earlier.map((m) => ({ role: m.role, content: m.content })),
     { role: 'user', content: `<about_them>${about}</about_them>\n\n${onPage}${message}` },
@@ -598,10 +600,17 @@ export async function POST(request: Request): Promise<Response> {
   }
   const seen = new Set<string>();
   const offTopic = parsed.off_topic === true;
-  const cards = (offTopic ? [] : (parsed.cards ?? []))
+  let cards = (offTopic ? [] : (parsed.cards ?? []))
     .filter((r): r is string => typeof r === 'string' && ctx.cards.has(r.trim()) && !seen.has(r.trim()) && !!seen.add(r.trim()))
     .slice(0, MAX_CARDS)
     .map((r) => ctx.cards.get(r.trim())!);
+  // It looked trips or places up but listed no cards (it happens on low effort): the reply then reads
+  // "Here are…" with nothing under it. Show the top results it found instead, in the order they came back.
+  if (!offTopic && !cards.length) {
+    const found = [...ctx.cards].filter(([ref, c]) => !pageRefs.has(ref) && ['trip', 'place', 'experience', 'guide', 'airport'].includes(c.kind));
+    const kind = found[0]?.[1].kind;
+    cards = found.filter(([, c]) => c.kind === kind).slice(0, 4).map(([, c]) => c);
+  }
   const result = {
     reply: linkify((parsed.reply ?? '').trim(), ctx.links) || 'Sorry, I lost my train of thought. Try again?',
     cards,
