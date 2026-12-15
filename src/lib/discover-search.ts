@@ -5,7 +5,7 @@
  */
 import { loadPeople, loadPublicTrips, loadTripsById, localCities } from './api';
 import { cityKeyOf, dayStyles, type SampleDay } from './discover';
-import { compile, EMPTY_FILTERS } from './explore';
+import { compile, EMPTY_FILTERS, MONTH_ORDER } from './explore';
 import { searchParams } from './explore-search-params';
 import { fromIndexDay, type IndexDay } from './explore-index';
 import { loadListsById, loadPublicListsPage, type TravelList } from './lists';
@@ -32,9 +32,43 @@ function toCity(to: string): string | undefined {
 
 export type ListResults = { lists: TravelList[]; saves: Map<string, number>; total: number };
 
-export async function searchLists(to: string, sort: LibrarySort, offset: number, limit: number): Promise<ListResults> {
+/** What most of a list is: places to eat and drink, to see and do, or to stay. */
+export type ListKind = 'eat' | 'see' | 'stay';
+export type ListSize = 'short' | 'mid' | 'long';
+/** Who made it: someone who lives in the list's city, or a visitor. */
+export type ListMaker = 'local' | 'visitor';
+export type ListType = 'ranked' | 'picks';
+export type ListSearch = { to: string; kinds: ListKind[]; sizes: ListSize[]; makers: ListMaker[]; types: ListType[]; sort: LibrarySort };
+
+const EAT = new Set(['food', 'restaurant', 'cafe', 'bar', 'nightlife', 'drinks']);
+/** The same rule as search_lists(), for the fallback: the kind most of its places are. */
+export function listKind(l: TravelList): ListKind {
+  let stay = 0;
+  let eat = 0;
+  for (const i of l.items) {
+    if (i.category === 'stay') stay++;
+    else if (i.subtype && EAT.has(i.subtype)) eat++;
+  }
+  const see = l.items.length - stay - eat;
+  return stay >= Math.max(eat, see) ? 'stay' : eat >= see ? 'eat' : 'see';
+}
+export const listSize = (places: number): ListSize => (places <= 5 ? 'short' : places >= 11 ? 'long' : 'mid');
+
+const orNull = <T,>(v: T[]) => (v.length ? v : null);
+
+export async function searchLists(search: ListSearch, offset: number, limit: number): Promise<ListResults> {
+  const { to, sort } = search;
   if (supabase) {
-    const { data, error } = await supabase.rpc('search_lists', { ...toParams(to), p_sort: sort, p_limit: limit, p_offset: offset });
+    const { data, error } = await supabase.rpc('search_lists', {
+      ...toParams(to),
+      p_kinds: orNull(search.kinds),
+      p_sizes: orNull(search.sizes),
+      p_makers: orNull(search.makers),
+      p_types: orNull(search.types),
+      p_sort: sort,
+      p_limit: limit,
+      p_offset: offset,
+    });
     if (!missing(error)) {
       if (error) throw new Error(error.message);
       const rows = (data ?? []) as { list_id: string; saves: number; total: number }[];
@@ -42,12 +76,44 @@ export async function searchLists(to: string, sort: LibrarySort, offset: number,
       return { lists, saves: new Map(rows.map((r) => [r.list_id, r.saves])), total: Number(rows[0]?.total ?? offset) };
     }
   }
+  // Before the SQL: newest first, filtered here (one page at a time, so Made by can't be told apart).
   const page = await loadPublicListsPage(offset, limit, toCity(to));
-  return { lists: page.lists, saves: new Map(), total: page.total };
+  const lists = page.lists.filter(
+    (l) =>
+      (!search.kinds.length || search.kinds.includes(listKind(l))) &&
+      (!search.sizes.length || search.sizes.includes(listSize(l.items.length))) &&
+      (!search.types.length || search.types.includes(l.ranked ? 'ranked' : 'picks')),
+  );
+  const filtered = lists.length !== page.lists.length;
+  return { lists, saves: new Map(), total: filtered ? offset + lists.length : page.total };
 }
 
 export type DayResults = { days: SampleDay[]; total: number };
-export type DaySearch = { to: string; styles: string[]; paces: DayPace[]; sort: LibrarySort };
+/** Time of day: starts before 9am, starts at noon or later, or has a stop at 8pm or later. */
+export type DayTime = 'early' | 'late' | 'evening';
+/** Who the day's trip was for, as its trip styles say. Romantic = couples. */
+export const DAY_WHO = ['Family', 'Romantic', 'Friends', 'Solo'] as const;
+export type DaySearch = {
+  to: string;
+  styles: string[];
+  paces: DayPace[];
+  months: string[];
+  who: string[];
+  budgets: string[];
+  times: DayTime[];
+  sort: LibrarySort;
+};
+
+/** The same rule as search_days(): which times of day a day's stops cover. */
+export function dayTimes(times: string[]): DayTime[] {
+  const t = times.filter((x) => /^\d{2}:\d{2}/.test(x)).sort();
+  if (!t.length) return [];
+  const out: DayTime[] = [];
+  if (t[0] < '09:00') out.push('early');
+  if (t[0] >= '12:00') out.push('late');
+  if (t[t.length - 1] >= '20:00') out.push('evening');
+  return out;
+}
 
 type DayRow = { trip_id: string; city_key: string; day_id: string; day: string; title: string; styles: string[]; items: IndexDay['items']; total: number };
 
@@ -57,6 +123,10 @@ export async function searchDays(search: DaySearch, offset: number, limit: numbe
       ...toParams(search.to),
       p_styles: search.styles.length ? search.styles : null,
       p_paces: search.paces.length ? search.paces : null,
+      p_months: orNull(search.months),
+      p_who: orNull(search.who),
+      p_budgets: search.budgets.length ? search.budgets.map(Number) : null,
+      p_times: orNull(search.times),
       p_sort: search.sort,
       p_limit: limit,
       p_offset: offset,
@@ -81,6 +151,10 @@ export async function searchDays(search: DaySearch, offset: number, limit: numbe
     .flatMap((c) => c.days);
   if (search.styles.length) all = all.filter((d) => dayStyles(d.items).some((s) => search.styles.includes(s)));
   if (search.paces.length) all = all.filter((d) => search.paces.includes(paceOf(d.items.length)));
+  if (search.months.length) all = all.filter((d) => search.months.includes(MONTH_ORDER[Number(d.day.slice(5, 7)) - 1]));
+  if (search.times.length) all = all.filter((d) => dayTimes(d.items.map((i) => i.time ?? '')).some((t) => search.times.includes(t)));
+  // Who and Budget need each trip's facts, which only the search index has: none fit before the SQL.
+  if (search.who.length || search.budgets.length) all = [];
   all.sort((a, b) =>
     search.sort === 'newest'
       ? b.trip.createdAt.localeCompare(a.trip.createdAt) || a.day.localeCompare(b.day)
