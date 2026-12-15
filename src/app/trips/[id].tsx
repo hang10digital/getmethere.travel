@@ -7,6 +7,7 @@ import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow, type PlanVotes } from '@/components/item-row';
+import { PlanExtrasContext } from '@/components/plan-line';
 import type { InlineEdit, PriceDraft } from '@/components/plan-inline-edit';
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
@@ -972,7 +973,13 @@ export default function TripScreen() {
           </View>
   ) : undefined;
 
+  // Every view describes a plan the same way (plan-line.tsx): its price, files, comments and votes come from here.
+  const planExtras = (item: ItineraryItem) => {
+    const v = votesFor(item);
+    return { cost: costFor(item.id), files: filesFor(item.id)?.length, comments: commentsOn(item.id), up: v?.up.length, down: v?.down.length };
+  };
   return (
+    <PlanExtrasContext.Provider value={planExtras}>
     <Screen
       // An opened plan's pop-up shows the toast itself (it sits above the page).
       overlay={openItem ? undefined : toastView}>
@@ -1619,6 +1626,7 @@ export default function TripScreen() {
       </Modal>
       </TripPhotosProvider>
     </Screen>
+    </PlanExtrasContext.Provider>
   );
 }
 
