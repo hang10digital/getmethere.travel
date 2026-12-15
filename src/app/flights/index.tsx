@@ -1,11 +1,11 @@
 import { Link, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { QuietLinks } from '@/components/brand-ui';
 import { SampleNote } from '@/components/deal-card';
 import { airlineHref, airlineInfo, hasAirlinePage } from '@/lib/airline-guide';
-import { FlightDealCard, tripNights } from '@/components/flight-deal-card';
+import { FlightDealCard, FlightDealRow, tripNights } from '@/components/flight-deal-card';
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
 import { FilterBar, MultiSelect } from '@/components/explore-ui';
 import { CreateAlertButton } from '@/components/fare-alerts';
@@ -13,7 +13,7 @@ import { FlightTabs } from '@/components/flight-tabs';
 import { CardGrid } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
-import { Screen } from '@/components/ui';
+import { Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import {
   dealGoesTo,
@@ -35,6 +35,20 @@ import { useFromField, useHomeFrom } from '@/lib/flight-home';
 import { resolvePlace } from '@/lib/geo';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import { usePageMeta } from '@/lib/page-meta';
+
+const VIEW_KEY = 'flight-deals-view';
+/** Cards or List for the deals, remembered on this device. */
+function useDealsView() {
+  const [view, setView] = useState<'cards' | 'list'>('cards');
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof localStorage !== 'undefined' && localStorage.getItem(VIEW_KEY) === 'list') setView('list');
+  }, []);
+  const choose = (v: 'cards' | 'list') => {
+    setView(v);
+    if (Platform.OS === 'web' && typeof localStorage !== 'undefined') localStorage.setItem(VIEW_KEY, v);
+  };
+  return [view, choose] as const;
+}
 
 type Sort = 'cheapest' | 'drop' | 'soonest';
 const SAMPLE_SORTS: { value: Sort; label: string }[] = [
@@ -91,6 +105,7 @@ export default function FlightsScreen() {
   const [length, setLength] = useState<string[]>([]);
   const [where, setWhere] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>('drop');
+  const [view, setView] = useDealsView();
 
   const dreams = user?.dreamDestinations ?? [];
   const home = user?.homeCity?.trim() || user?.homeAirport?.trim();
@@ -283,7 +298,18 @@ export default function FlightsScreen() {
         onClear={filtered ? clear : undefined}
         sorts={sorts}
         sort={by}
-        onSort={setSort}>
+        onSort={setSort}
+        end={
+          <Segmented
+            accessibilityLabel="View"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'cards', label: 'Cards' },
+              { value: 'list', label: 'List' },
+            ]}
+          />
+        }>
         <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
         {lengths.length > 1 ? (
           <MultiSelect label="Trip length" values={length} options={lengths.map((l) => ({ value: l.value, label: l.label, hint: l.hint }))} onChange={setLength} />
@@ -323,21 +349,40 @@ export default function FlightsScreen() {
       {picked.length ? (
         <>
           <AiPicksHead ai={ai} noun="destinations" />
-          <CardGrid>
-            {picked.map(({ deal: d, why }) => (
-              <View key={d.id} style={{ flex: 1, gap: Spacing.one }}>
-                <PickWhy why={why} />
-                <FlightDealCard deal={d} dream={isDream(dreams, d.toCity, d.country)} points />
-              </View>
-            ))}
-          </CardGrid>
+          {view === 'cards' ? (
+            <CardGrid>
+              {picked.map(({ deal: d, why }) => (
+                <View key={d.id} style={{ flex: 1, gap: Spacing.one }}>
+                  <PickWhy why={why} />
+                  <FlightDealCard deal={d} dream={isDream(dreams, d.toCity, d.country)} points />
+                </View>
+              ))}
+            </CardGrid>
+          ) : (
+            <View style={{ gap: Spacing.two }}>
+              {picked.map(({ deal: d, why }) => (
+                <View key={d.id} style={{ gap: 2 }}>
+                  <PickWhy why={why} />
+                  <FlightDealRow deal={d} dream={isDream(dreams, d.toCity, d.country)} points />
+                </View>
+              ))}
+            </View>
+          )}
         </>
       ) : null}
-      <CardGrid>
-        {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
-          <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} points />
-        ))}
-      </CardGrid>
+      {view === 'cards' ? (
+        <CardGrid>
+          {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
+            <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} points />
+          ))}
+        </CardGrid>
+      ) : (
+        <View style={{ gap: Spacing.two }}>
+          {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
+            <FlightDealRow key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} points />
+          ))}
+        </View>
+      )}
     </Screen>
   );
 }

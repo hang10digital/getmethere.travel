@@ -103,7 +103,6 @@ export function DealCard({
   /** A quiet link after the actions, e.g. "More hotels in Lisbon". */
   more?: { href: Href; label: string };
 }) {
-  const user = useStore(selectCurrentUser);
   const first = usePlacePhoto(place ? '' : photoOf);
   const second = usePlacePhoto(place ? '' : (photoFallback ?? ''));
   const own = usePlacePhotoFor(place);
@@ -119,27 +118,7 @@ export function DealCard({
   // Last, a stock photo of the city (only looked up when nothing else turned up).
   const stock = useStockPhoto(!place && !found && cityName ? `${cityName} city` : null);
   const photoUrl = typeof found === 'string' ? found : (found?.url ?? stock?.url);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const plan = async () => {
-    if (!user) return askToJoin({ reason: 'plan', resume: () => void makeTrip() });
-    await makeTrip();
-  };
-  const makeTrip = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const trip = await createTrip({ title: tripTitle, visibility: 'private', coverEmoji: '✈️' });
-      for (const item of items) await addItem(trip.id, item);
-      router.push(`/trips/${trip.id}`);
-    } catch (e) {
-      if (e instanceof PlanLimitError) router.push('/pricing');
-      else setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, plan } = usePlanTrip(tripTitle, items);
 
   return (
     <View style={styles.card}>
@@ -210,6 +189,32 @@ export function DealCard({
       ) : null}
     </View>
   );
+}
+
+/** "Plan this trip": makes a new trip with these items and opens it (asks signed-out visitors to join first). */
+export function usePlanTrip(tripTitle: string, items: NewItem[]) {
+  const user = useStore(selectCurrentUser);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const makeTrip = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const trip = await createTrip({ title: tripTitle, visibility: 'private', coverEmoji: '✈️' });
+      for (const item of items) await addItem(trip.id, item);
+      router.push(`/trips/${trip.id}`);
+    } catch (e) {
+      if (e instanceof PlanLimitError) router.push('/pricing');
+      else setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const plan = async () => {
+    if (!user) return askToJoin({ reason: 'plan', resume: () => void makeTrip() });
+    await makeTrip();
+  };
+  return { busy, error, plan };
 }
 
 /** A small pill button: filled in our colour for the main action, outlined for the rest. */

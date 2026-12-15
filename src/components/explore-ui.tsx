@@ -244,6 +244,7 @@ export function FilterBar<S extends string>({
   sort,
   onSort,
   action,
+  end,
   children,
 }: {
   count: number;
@@ -254,6 +255,8 @@ export function FilterBar<S extends string>({
   onSort: (s: S) => void;
   /** A button after the sort, e.g. "Create alert" for this search. Drops to its own line on phones. */
   action?: React.ReactNode;
+  /** Right after the sort on the same line, e.g. the Cards/List switch. */
+  end?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const fields = Children.toArray(children).filter(Boolean);
@@ -279,6 +282,7 @@ export function FilterBar<S extends string>({
           </Pressable>
         ) : null}
         {sorts.length > 1 ? <SingleSelect label="Sort" value={sort} options={sorts} onChange={onSort} align="right" /> : null}
+        {end}
       </View>
       {action}
     </View>
@@ -319,7 +323,7 @@ export function ShowMore({ shown, total, noun, onPress }: { shown: number; total
 const styles = StyleSheet.create({
   filterBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, zIndex: 5 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, flexShrink: 1, zIndex: 3 },
-  barEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginLeft: 'auto', zIndex: 2 },
+  barEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%', marginLeft: 'auto', zIndex: 2 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 3, maxWidth: 240 },
   backdrop: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40, cursor: 'default' } as object,
   menu: { position: 'absolute', top: '100%', marginTop: 6, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 60, minWidth: 240, maxWidth: 380, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' } as object,

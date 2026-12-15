@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -12,7 +12,9 @@ import { cityOf, flightDealItems, money, percentOff, type FlightDeal } from '@/l
 import { regionNameOf, resolvePlace } from '@/lib/geo';
 import { fareKey, type TripSaveable } from '@/lib/trip-resources';
 
-import { DealCard } from './deal-card';
+import { DealCard, usePlanTrip } from './deal-card';
+import { pickTripFor } from './trip-save';
+import { useButtonStyle } from './ui';
 import { HoverHint } from './hover-hint';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
@@ -44,7 +46,11 @@ export function FlightDealCard({ deal: d, dream, points }: { deal: FlightDeal; d
           <IconRow
             left={
               <View style={styles.chip}>
-                {d.airlineCode ? <Image source={{ uri: airlineLogoUrl(d.airlineCode) }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors /> : <LineIcon name="plane" color={theme.textSecondary} size={14} />}
+                {d.airlineCode ? (
+                  <Image source={{ uri: airlineLogoUrl(d.airlineCode) }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors />
+                ) : (
+                  <LineIcon name="plane" color={theme.textSecondary} size={14} />
+                )}
                 <ThemedText type="small" themeColor="textSecondary" style={styles.text} numberOfLines={1}>
                   {d.airline}
                 </ThemedText>
@@ -54,7 +60,13 @@ export function FlightDealCard({ deal: d, dream, points }: { deal: FlightDeal; d
           />
           <IconRow
             left={<Chip icon="calendar" label={`${d.live ? '' : 'For example '}${when}`} text={`${d.live ? '' : 'e.g. '}${shortDates(d.depart, d.return)}`} />}
-            right={<Chip icon="clock" label={nights === null ? 'One way' : `${nights} ${nights === 1 ? 'night' : 'nights'} away`} text={nights === null ? 'One way' : `${nights} ${nights === 1 ? 'night' : 'nights'}`} />}
+            right={
+              <Chip
+                icon="clock"
+                label={nights === null ? 'One way' : `${nights} ${nights === 1 ? 'night' : 'nights'} away`}
+                text={nights === null ? 'One way' : `${nights} ${nights === 1 ? 'night' : 'nights'}`}
+              />
+            }
           />
         </View>
       }
@@ -69,13 +81,137 @@ export function FlightDealCard({ deal: d, dream, points }: { deal: FlightDeal; d
       }
       book={
         d.live
-          ? { label: 'See flights', onPress: () => openPartner(d.link ?? flightSearchUrl(d.from, d.to, d.depart, d.return || undefined), 'flights') }
+          ? {
+              label: 'See flights',
+              onPress: () => openPartner(d.link ?? flightSearchUrl(d.from, d.to, d.depart, d.return || undefined), 'flights'),
+            }
           : undefined
       }
       tripTitle={`${cityOf(d)} trip`}
       items={flightDealItems(d)}
       save={flightSave(d)}
     />
+  );
+}
+
+/**
+ * The same fare as one standard flight row, like a Search result: airline logo, route and city, dates,
+ * stops and nights, the price on the right, then See flights, Plan this trip and +. Wraps onto
+ * more lines on phones.
+ */
+export function FlightDealRow({ deal: d, dream, points }: { deal: FlightDeal; dream: boolean; points?: boolean }) {
+  const theme = useTheme();
+  const narrow = useWindowDimensions().width < 640;
+  const primary = useButtonStyle('primary', 'sm');
+  const secondary = useButtonStyle('secondary', 'sm');
+  const items = flightDealItems(d);
+  const { busy, plan, error } = usePlanTrip(`${cityOf(d)} trip`, items);
+  const idea = points ? awardIdeaFor(resolvePlace(d.from)?.keys, resolvePlace(d.to)?.keys) : undefined;
+  const stops = d.stops === 0 ? 'Nonstop' : d.stops === 1 ? '1 stop' : `${d.stops} stops`;
+  const nights = tripNights(d);
+  const when = `${d.live ? '' : 'e.g. '}${shortDates(d.depart, d.return)}`;
+  const off = percentOff(d.price, d.usual);
+  const see = () => openPartner(d.link ?? flightSearchUrl(d.from, d.to, d.depart, d.return || undefined), 'flights');
+  return (
+    <View style={[styles.listRow, { borderColor: theme.backgroundSelected }]}>
+      <View style={styles.who}>
+        {d.airlineCode ? (
+          <Image source={{ uri: airlineLogoUrl(d.airlineCode) }} style={styles.bigLogo} contentFit="contain" accessibilityIgnoresInvertColors />
+        ) : (
+          <View style={styles.bigLogo} />
+        )}
+        <View style={{ flex: 1, gap: 1 }}>
+          <View style={styles.line}>
+            <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={1}>
+              {`${d.from} → ${d.to}`}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {[d.toCity, d.country].filter(Boolean).join(', ')}
+              {dream ? ' · ★ Dream list' : ''}
+            </ThemedText>
+          </View>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={narrow ? 2 : 1}>
+            {[d.airline, when, nights === null ? 'One way' : `${nights} ${nights === 1 ? 'night' : 'nights'}`, ...(narrow ? [stops] : [])].join(' · ')}
+          </ThemedText>
+          {idea ? (
+            <Link href="/flights/points">
+              <ThemedText type="small" numberOfLines={1} style={{ color: Accent }}>
+                {`${idea.cabin} class on points too →`}
+              </ThemedText>
+            </Link>
+          ) : null}
+        </View>
+      </View>
+      {narrow ? null : (
+        <View style={styles.middle}>
+          <ThemedText type="smallBold" style={{ color: d.stops === 0 ? Accent : theme.text }}>
+            {stops}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {d.cabin}
+          </ThemedText>
+        </View>
+      )}
+      <View
+        style={[
+          styles.end,
+          narrow && {
+            flexGrow: 1,
+            justifyContent: 'space-between',
+            marginLeft: 0,
+            flexWrap: 'nowrap',
+          },
+        ]}
+      >
+        <View style={{ alignItems: 'flex-end' }}>
+          <ThemedText type="smallBold" style={{ fontSize: 18 }}>
+            {money(d.price)}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {`${d.return ? 'round trip' : 'one way'}${off >= 10 ? ` · ${off}% off` : ''}`}
+          </ThemedText>
+        </View>
+        <View style={styles.actionsRow}>
+          {d.live ? (
+            <Pressable accessibilityRole="link" onPress={see} style={({ pressed }) => [primary.container, pressed && { opacity: 0.8 }]}>
+              <ThemedText type="smallBold" style={{ color: primary.text }} numberOfLines={1}>
+                See flights ↗
+              </ThemedText>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={plan}
+            style={({ pressed }) => [d.live ? secondary.container : primary.container, (pressed || busy) && { opacity: 0.6 }]}
+          >
+            <ThemedText type="smallBold" style={{ color: d.live ? secondary.text : primary.text }} numberOfLines={1}>
+              {busy ? 'Making…' : 'Plan this trip'}
+            </ThemedText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add to a trip"
+            onPress={() => pickTripFor(flightSave(d))}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+              styles.plus,
+              {
+                borderColor: hovered ? theme.textSecondary : theme.backgroundSelected,
+                backgroundColor: theme.background,
+              },
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <LineIcon name="plus" color={theme.text} size={16} />
+          </Pressable>
+        </View>
+        {error ? (
+          <ThemedText type="small" style={{ color: '#D93F3F' }}>
+            {error}
+          </ThemedText>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -135,9 +271,59 @@ function wherePhoto(d: FlightDeal): string {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minWidth: 0 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minWidth: 0,
+  },
   left: { flexShrink: 1, minWidth: 0 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   text: { fontSize: 13, fontWeight: '500', flexShrink: 1 },
   logo: { width: 16, height: 16, borderRadius: 3 },
+  listRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 24,
+    rowGap: 8,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  who: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flexGrow: 1,
+    flexBasis: 280,
+    minWidth: 240,
+  },
+  bigLogo: { width: 32, height: 32, borderRadius: 6 },
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  middle: { gap: 1, minWidth: 80 },
+  end: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 16,
+    marginLeft: 'auto',
+  },
+  actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  plus: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
