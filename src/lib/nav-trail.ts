@@ -29,6 +29,8 @@ const STATIC: Record<string, string> = {
   '/': 'Home',
   '/home': 'Home',
   '/discover': 'Discover',
+  '/discover/lists': 'Lists',
+  '/discover/days': 'Sample days',
   '/cities': 'All cities',
   '/saved': 'Saved',
   '/trips': 'My travel',
@@ -50,16 +52,17 @@ const STATIC: Record<string, string> = {
   '/flights/points': 'Flights on points',
   '/flights/airports': 'Airports',
   '/flights/airlines': 'Airlines',
-  '/flights/tips': 'Flights tips',
+  '/flights/rewards': 'Flights rewards',
   '/hotels/search': 'Hotel search',
   '/hotels/points': 'Hotels on points',
   '/hotels/brands': 'Hotel brands',
-  '/hotels/tips': 'Hotels tips',
+  '/hotels/rewards': 'Hotels rewards',
   '/rewards/tools': 'Points tools',
   '/rewards/awards': 'Flights on points',
   '/alerts': 'Fare alerts',
   '/documents': 'Travel documents',
   '/pricing': 'Pricing',
+  '/account/billing': 'Plan & billing',
   '/pro': 'For travel planners',
   '/trips/new': 'New trip',
   '/trips/ai': 'AI trip planner',
@@ -100,6 +103,11 @@ const SEGMENT: Record<string, string> = {
   planners: 'Travel planner',
 };
 const titleCase = (slug: string) => decodeURIComponent(slug).replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** A short name for a page (what it calls itself, else one worked out from the path). */
+export function pageLabel(path: string): string {
+  return labelFor(path);
+}
 
 function labelFor(path: string): string {
   const named = titles.get(path);

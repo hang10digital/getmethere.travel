@@ -1,4 +1,3 @@
-import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
 
 import { FlightTabs } from '@/components/flight-tabs';
@@ -6,7 +5,6 @@ import { AirlineTile } from '@/components/guide-tiles';
 import { FilterRow, Pill, SearchBox } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
-import { Accent } from '@/constants/theme';
 import { airlineGuideCodes, airlineInfo } from '@/lib/airline-guide';
 import { norm } from '@/lib/geo';
 import { ALLIANCE_NAMES, type Alliance } from '@/lib/wallet';
@@ -38,11 +36,6 @@ export default function AirlinesScreen() {
   return (
     <Screen>
       <FlightTabs active="airlines" intro="The airlines travellers fly most: their hubs, loyalty programs, lounges and cheap fares." />
-      <Link href="/rewards">
-        <ThemedText type="small" style={{ color: Accent }}>
-          How airline rewards programs work →
-        </ThemedText>
-      </Link>
       <SearchBox value={query} onChange={setQuery} placeholder="Airline, code, country or hub, e.g. Qantas, UA, LHR" />
       <FilterRow>
         <Pill label="All" selected={!group} onPress={() => setGroup(null)} />

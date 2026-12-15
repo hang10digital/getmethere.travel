@@ -2,20 +2,23 @@ import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ExploreTabs, FilterBar, MultiSelect, ShowMore } from '@/components/explore-ui';
+import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
+import { FilterBar, MultiSelect, ShowMore } from '@/components/explore-ui';
 import { cityHref } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { FindPlannerLink } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
+import { TripTabs } from '@/components/trip-tabs';
 import { CardAction, TripCard, TripGrid } from '@/components/trip-card';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useKnownCities, useTripSearch } from '@/hooks/use-cities';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useLoad } from '@/hooks/use-load';
-import { copyTrip, exploreFilterOptions, findCities, PlanLimitError, toggleLike, type ExploreOptions } from '@/lib/api';
+import { copyTrip, exploreFilterOptions, findCities, PlanLimitError, searchPublicTrips, toggleLike, type ExploreOptions } from '@/lib/api';
 import { cityKeyOf } from '@/lib/discover';
-import { BUDGETS, LENGTHS, STOPS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLE_ICONS, STYLES, type Filters, type TripFacts } from '@/lib/explore';
+import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
+import { BUDGETS, LENGTHS, STOPS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLE_ICONS, STYLES, type Budget, type Filters, type LengthBucket, type Stops, type Style, type TripFacts } from '@/lib/explore';
 import { resolvePlace } from '@/lib/geo';
 import { selectCurrentUser, selectLiked, selectUser, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
@@ -81,37 +84,111 @@ export default function TripsExploreScreen() {
   const city = cityKey && known.has(cityKey) ? { key: cityKey, name: query.to?.kind === 'city' ? query.to.name : searched.to.trim().split(',')[0] } : undefined;
   const nothingYet = !loading && !anyFilter && total === 0;
 
+  // ✨ AI search: the question becomes From, To and these same filters and sort.
+  const or = <T,>(have: T[], all: readonly T[]) => (have.length ? have : [...all]);
+  const aiFields: AiField[] = [
+    { key: 'from', label: 'From', kind: 'text', hint: 'Where the trip starts: a city, airport code, state, country or continent', get: () => filters.from, set: (v) => set('from', v) },
+    {
+      key: 'to',
+      label: 'To',
+      kind: 'text',
+      hint: 'Where the trip goes: a city, country or continent, or one word that is in the trip ("safari", "wine"). One place or word only',
+      get: () => filters.to,
+      set: (v) => set('to', v),
+    },
+    { key: 'length', label: 'Trip length', kind: 'multi', options: or(more.length, LENGTHS), get: () => filters.length, set: (v) => set('length', v as LengthBucket[]) },
+    { key: 'month', label: 'Month', kind: 'multi', options: or(more.month, MONTH_ORDER).map((m) => ({ value: m, label: m })), get: () => filters.month, set: (v) => set('month', v) },
+    { key: 'style', label: 'Style', kind: 'multi', options: or(more.style, STYLES).map((st) => ({ value: st, label: st })), get: () => filters.style, set: (v) => set('style', v as Style[]) },
+    {
+      key: 'budget',
+      label: 'Budget',
+      kind: 'multi',
+      options: or(more.budget, BUDGETS).map((b) => ({ value: String(b.value), label: `${b.label} ${b.hint}` })),
+      get: () => filters.budget.map(String),
+      set: (v) => set('budget', v.map(Number).filter((n): n is Budget => n >= 1 && n <= 4)),
+    },
+    { key: 'stops', label: 'Places', kind: 'multi', options: or(more.stops, STOPS), hint: 'How many places the trip visits', get: () => filters.stops, set: (v) => set('stops', v as Stops[]) },
+  ];
+  const ai = useAiSearch<Sort, { trip: Trip; facts?: TripFacts }>({
+    page: 'trips',
+    fields: aiFields,
+    sorts: SORTS,
+    sort,
+    setSort,
+    judge: {
+      noun: 'trips',
+      load: async (v, s) => {
+        const arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
+        const text = (k: string) => (typeof v[k] === 'string' ? (v[k] as string) : '');
+        const f: Filters = {
+          ...EMPTY,
+          from: text('from'),
+          to: text('to'),
+          length: arr('length') as LengthBucket[],
+          month: arr('month'),
+          style: arr('style') as Style[],
+          budget: arr('budget').map(Number) as Budget[],
+          stops: arr('stops') as Stops[],
+        };
+        const res = await searchPublicTrips({ filters: f, sort: s as Sort }, 0, AI_JUDGE_MAX);
+        return res.trips.map((trip) => ({ trip, facts: res.facts.get(trip.id) }));
+      },
+      id: (t) => t.trip.id,
+      label: ({ trip, facts }) =>
+        [
+          trip.title,
+          facts?.places.length ? `goes to ${facts.places.slice(0, 6).join(', ')}` : '',
+          facts?.days ? `${facts.days} days` : '',
+          facts?.month ?? '',
+          facts?.styles.length ? facts.styles.join(', ') : '',
+          facts?.from ? `from ${facts.from}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+    },
+  });
+  // While the AI's answer is showing, only the trips that really fit, best picks first.
+  const fit = ai.matchedItems;
+
   // Links from before Cities had its own page.
   if (params.view === 'places') return <Redirect href="/cities" />;
 
   return (
     <Screen>
-      <ExploreTabs active="trips" intro="See where other travellers are going and how they plan it. Copy any trip and make it yours." />
+      <TripTabs active="trips" intro="See where other travellers are going and how they plan it. Copy any trip and make it yours." />
 
       <View style={{ gap: Spacing.two, zIndex: 10 }}>
-        <View style={styles.fields}>
-          <PlaceField
-            label="From"
-            value={filters.from}
-            onChange={(from) => setFilters((f) => ({ ...f, from }))}
-            placeholder="Anywhere"
-            known={fromKnown}
-            idle={homeHint}
-          />
-          <PlaceField
-            label="To"
-            value={filters.to}
-            onChange={(to) => setFilters((f) => ({ ...f, to }))}
-            placeholder="City, country, continent or anything"
-            continents
-            known={toKnown}
-            extra={toExtra}
-          />
-        </View>
+        <AiSearchBar
+          ai={ai}
+          placeholder="Ask: romantic long weekends from San Diego"
+          ideas={['Romantic long weekends from San Diego', 'Family trips to Europe in summer', 'Cheap week-long trips in Asia']}
+          renderOff={(toggle) => (
+            <View style={styles.fields}>
+              <PlaceField
+                label="From"
+                value={filters.from}
+                onChange={(from) => setFilters((f) => ({ ...f, from }))}
+                placeholder="Anywhere"
+                known={fromKnown}
+                idle={homeHint}
+              />
+              <PlaceField
+                label="To"
+                value={filters.to}
+                onChange={(to) => setFilters((f) => ({ ...f, to }))}
+                placeholder="City, country, continent or anything"
+                continents
+                known={toKnown}
+                extra={toExtra}
+              />
+              <View style={styles.toggleCell}>{toggle}</View>
+            </View>
+          )}
+        />
       </View>
 
       <FilterBar
-        count={total}
+        count={fit ? fit.length : total}
         noun={['trip', 'trips']}
         onClear={anyFilter ? () => setFilters(EMPTY) : undefined}
         sorts={SORTS}
@@ -124,6 +201,7 @@ export default function TripsExploreScreen() {
         <MultiSelect label="Places" values={filters.stops} options={more.stops} onChange={(v) => set('stops', v)} />
       </FilterBar>
 
+      <AiAnswer ai={ai} />
       <ErrorText message={error} />
       {nothingYet && (
         <ThemedText themeColor="textSecondary">No public trips yet. Make one of yours public to be the first.</ThemedText>
@@ -144,15 +222,32 @@ export default function TripsExploreScreen() {
           )}
         </View>
       )}
-      {!loading && anyFilter && total === 0 && (
+      {!fit && !loading && anyFilter && total === 0 && (
         <ThemedText themeColor="textSecondary">No trips match yet. Try a wider place, like a country or continent.</ThemedText>
       )}
-      <TripGrid>
-        {shown.map((trip) => (
-          <PublicTrip key={trip.id} trip={trip} facts={facts.get(trip.id)} />
-        ))}
-      </TripGrid>
-      <ShowMore shown={shown.length} total={total} noun="trips" onPress={found.more} />
+      {fit ? (
+        <>
+          <AiPicksHead ai={ai} noun="trips" />
+          <TripGrid>
+            {fit.map(({ trip, facts: f }) => (
+              <View key={trip.id} style={{ flex: 1, gap: Spacing.one }}>
+                {ai.whyOf(trip.id) ? <PickWhy why={ai.whyOf(trip.id)!} /> : null}
+                <PublicTrip trip={trip} facts={f} />
+              </View>
+            ))}
+          </TripGrid>
+          {!fit.length ? <ThemedText themeColor="textSecondary">Nothing here fits that question. Try asking it another way.</ThemedText> : null}
+        </>
+      ) : (
+        <>
+          <TripGrid>
+            {shown.map((trip) => (
+              <PublicTrip key={trip.id} trip={trip} facts={facts.get(trip.id)} />
+            ))}
+          </TripGrid>
+          <ShowMore shown={shown.length} total={total} noun="trips" onPress={found.more} />
+        </>
+      )}
       <FindPlannerLink />
     </Screen>
   );
@@ -160,6 +255,7 @@ export default function TripsExploreScreen() {
 
 const styles = StyleSheet.create({
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  toggleCell: { justifyContent: 'center' },
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
   sorts: { flexDirection: 'row', gap: Spacing.three },
 });

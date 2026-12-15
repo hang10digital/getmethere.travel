@@ -292,7 +292,7 @@ function AccountSection({ user }: { user: User }) {
         </ThemedText>
       </View>
       <Row>
-        <Button label="Change plan" variant="secondary" onPress={() => router.push('/pricing')} />
+        <Button label="Plan & billing" variant="secondary" onPress={() => router.push('/account/billing')} />
         <Button
           label="Sign out"
           variant="secondary"

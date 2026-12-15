@@ -349,7 +349,7 @@ export default function FlightSearchScreen() {
               {answer?.error === 'allowance-used' || answer?.use?.freeLeft === 0 ? (
                 <>
                   {' '}
-                  <ThemedText type="small" style={{ color: Accent }} onPress={() => router.push('/pricing?show=credits' as Href)}>
+                  <ThemedText type="small" style={{ color: Accent }} onPress={() => router.push('/account/billing?show=credits' as Href)}>
                     Get Travel credits
                   </ThemedText>
                   {' · '}

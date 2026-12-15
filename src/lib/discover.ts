@@ -121,6 +121,10 @@ export const CITY_STYLES = ['Outdoors', 'Beach', 'Food', 'Culture', 'Nightlife']
 export type CityStyle = (typeof CITY_STYLES)[number];
 const STYLE_OF: Record<string, CityStyle> = { hike: 'Outdoors', beach: 'Beach', food: 'Food', museum: 'Culture', tour: 'Culture', nightlife: 'Nightlife' };
 
+/** What kind of day it is, from what people did (a hike makes it Outdoors), in CITY_STYLES order. */
+export const dayStyles = (items: ItineraryItem[]): CityStyle[] =>
+  CITY_STYLES.filter((st) => items.some((i) => i.category === 'activity' && STYLE_OF[i.subtype] === st));
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 export type StayLength = 'short' | 'mid' | 'long';

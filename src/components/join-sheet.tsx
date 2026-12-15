@@ -12,6 +12,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { copyTrip, PlanLimitError, toggleHeart } from '@/lib/api';
+import { useAskBubbleLift } from '@/lib/ask-bubble';
 import {
   closeJoinSheet,
   currentJoinAsk,
@@ -203,6 +204,9 @@ function JoinBanner() {
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     return () => document.removeEventListener('scroll', onScroll, { capture: true } as EventListenerOptions);
   }, [pathname, quiet, show]);
+
+  // The Ask AI bubble moves up while the banner is showing.
+  useAskBubbleLift(show && !quiet);
 
   if (!show || quiet) return null;
   const close = () => {

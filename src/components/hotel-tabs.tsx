@@ -7,19 +7,19 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type HotelTab = 'deals' | 'search' | 'points' | 'brands' | 'tips';
-const TABS: { value: HotelTab; label: string; href: '/hotels' | '/hotels/search' | '/hotels/points' | '/hotels/brands' | '/hotels/tips' }[] = [
+export type HotelTab = 'deals' | 'search' | 'points' | 'brands' | 'rewards';
+const TABS: { value: HotelTab; label: string; href: '/hotels' | '/hotels/search' | '/hotels/points' | '/hotels/brands' | '/hotels/rewards' }[] = [
   { value: 'deals', label: 'Browse', href: '/hotels' },
   { value: 'search', label: 'Search', href: '/hotels/search' },
   { value: 'points', label: 'Points', href: '/hotels/points' },
   { value: 'brands', label: 'Brands', href: '/hotels/brands' },
-  { value: 'tips', label: 'Tips', href: '/hotels/tips' },
+  { value: 'rewards', label: 'Rewards', href: '/hotels/rewards' },
 ];
 
 /**
  * Explore → Hotels, with the same quiet second row as Flights: Browse (hotels we like, the default),
  * Search (every hotel in a place, with prices for your dates), Points (award stays, then hotel programs),
- * Brands (hotel groups and their brands) and Tips (staying-better how-tos). The row scrolls sideways on a narrow phone. Each is its own page, so every tab has a link.
+ * Brands (hotel groups and their brands) and Rewards (programs, tools, how-tos). The row scrolls sideways on a narrow phone. Each is its own page, so every tab has a link.
  */
 export function HotelTabs({ active, intro }: { active: HotelTab; intro?: string }) {
   const theme = useTheme();

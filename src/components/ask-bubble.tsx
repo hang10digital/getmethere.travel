@@ -1,0 +1,200 @@
+import { router, usePathname } from 'expo-router';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AskAi, AskPanelLocked } from '@/components/ask-ai';
+import { LineIcon } from '@/components/line-icon';
+import { ThemedText } from '@/components/themed-text';
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { askPageFor, closeAskBubble, NO_BUBBLE, openAskBubble, pageStarters, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
+import { currentJoinAsk, subscribeJoin } from '@/lib/join-prompt';
+import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
+
+/*
+ * The floating Ask AI bubble, bottom right on every page (root layout). It opens Ask AI in a side panel on
+ * wide screens and a bottom sheet on phones, knowing which page you're on, so "is this worth it?" on a place
+ * page is about that place and answers link to our own pages. Same chat, credits and guards as /ask.
+ * Hidden on /ask and other AI or sign-in pages, and wherever a page says so (useHideAskBubble): the place
+ * page's booking bar on phones, trip Chat and the trip assistant.
+ */
+
+const fixed = (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute';
+const PANEL_W = 420;
+
+export function AskBubbleHost() {
+  const pathname = usePathname();
+  const open = useAskBubbleOpen();
+  const hidden = useAskBubbleHidden();
+  const lifted = useAskBubbleLifted();
+  const joinOpen = useSyncExternalStore(subscribeJoin, () => !!currentJoinAsk(), () => false);
+  const user = useStore(selectCurrentUser);
+  const authReady = useStore(selectAuthReady);
+  const { width } = useWindowDimensions();
+  const phone = width < 760;
+  const insets = useSafeAreaInsets();
+  // The panel stays mounted once opened, so closing and reopening carries on the same conversation.
+  const mounted = useAskBubbleUsed();
+
+  // Pages name themselves a moment after they load (usePageTitle, the tab title), so read the name again a
+  // little later. In state, not worked out while drawing: the React Compiler would keep the first answer.
+  const [page, setPage] = useState(() => askPageFor(pathname));
+  useEffect(() => {
+    const read = () => setPage(askPageFor(pathname));
+    const soon = setTimeout(read, 0);
+    const later = setTimeout(read, 900);
+    return () => {
+      clearTimeout(soon);
+      clearTimeout(later);
+    };
+  }, [pathname, open]);
+
+  const blocked = NO_BUBBLE.test(pathname);
+  // On a phone the sheet covers the page, so a link in an answer closes it to show where it went.
+  useEffect(() => {
+    if (phone) closeAskBubble();
+  }, [pathname, phone]);
+  useEffect(() => {
+    if (blocked) closeAskBubble();
+  }, [blocked]);
+  // Esc closes it (web).
+  useEffect(() => {
+    if (!open || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeAskBubble();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const starters = useMemo(() => pageStarters({ path: page.path, title: page.title }), [page.path, page.title]);
+  const title = page.title && !['Back', 'Home'].includes(page.title) ? page.title : undefined;
+
+  if (!authReady || blocked) return null;
+  const showButton = !open && !hidden && !joinOpen;
+  const bottom = (lifted ? (phone ? 150 : 104) : phone ? 16 : 24) + insets.bottom;
+
+  return (
+    <>
+      {showButton ? <Bubble phone={phone} bottom={bottom} /> : null}
+      {mounted ? (
+        <Panel phone={phone} open={open && !hidden}>
+          {user ? (
+            <AskAi key={user.id} user={user} panel={{ page: () => askPageFor(pathname), pageTitle: title, starters }} />
+          ) : (
+            <AskPanelLocked pageTitle={title} starters={starters} />
+          )}
+        </Panel>
+      ) : null}
+    </>
+  );
+}
+
+function Bubble({ phone, bottom }: { phone: boolean; bottom: number }) {
+  return (
+    <Pressable
+      onPress={openAskBubble}
+      accessibilityRole="button"
+      accessibilityLabel="Ask AI a travel question"
+      style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [
+        styles.bubble,
+        phone ? styles.bubblePhone : styles.bubbleWide,
+        { bottom, transform: [{ scale: pressed ? 0.96 : hovered ? 1.04 : 1 }] },
+      ]}>
+      <ThemedText style={{ fontSize: phone ? 22 : 17, lineHeight: phone ? 26 : 22 }}>✨</ThemedText>
+      {phone ? null : <ThemedText style={styles.bubbleText}>Ask AI</ThemedText>}
+    </Pressable>
+  );
+}
+
+function Panel({ phone, open, children }: { phone: boolean; open: boolean; children: React.ReactNode }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const head = (
+    <View style={[styles.head, { borderBottomColor: theme.backgroundSelected }]}>
+      <View style={styles.headTitle}>
+        <View style={styles.headIcon}>
+          <ThemedText style={{ fontSize: 14 }}>✨</ThemedText>
+        </View>
+        <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+          Ask AI
+        </ThemedText>
+      </View>
+      <Pressable
+        onPress={() => {
+          closeAskBubble();
+          router.push('/ask');
+        }}
+        accessibilityRole="link"
+        hitSlop={8}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Full page ↗
+        </ThemedText>
+      </Pressable>
+      <Pressable onPress={closeAskBubble} accessibilityRole="button" accessibilityLabel="Close Ask AI" hitSlop={10} style={styles.close}>
+        <LineIcon name="x" color={theme.text} size={18} />
+      </Pressable>
+    </View>
+  );
+  const body = (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: Spacing.three, paddingBottom: Spacing.two + insets.bottom }} keyboardShouldPersistTaps="handled">
+      {children}
+    </ScrollView>
+  );
+  if (phone) {
+    return (
+      <View style={[styles.cover, !open && styles.gone]} pointerEvents={open ? 'auto' : 'none'}>
+        <Pressable style={styles.backdrop} onPress={closeAskBubble} accessibilityLabel="Close Ask AI" />
+        <View style={[styles.sheet, { backgroundColor: theme.background }]} accessibilityViewIsModal>
+          <View style={[styles.grabber, { backgroundColor: theme.backgroundSelected }]} />
+          {head}
+          {body}
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.side, { backgroundColor: theme.background, borderLeftColor: theme.backgroundSelected }, !open && styles.gone]} accessibilityRole={'complementary' as never}>
+      {head}
+      {body}
+    </View>
+  );
+}
+
+const shadow = {
+  shadowColor: '#000',
+  shadowOpacity: 0.22,
+  shadowRadius: 18,
+  shadowOffset: { width: 0, height: 8 },
+  elevation: 10,
+};
+
+const styles = StyleSheet.create({
+  bubble: { position: fixed, right: 20, zIndex: 40, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, ...shadow },
+  bubbleWide: { height: 50, borderRadius: 25, paddingHorizontal: 20, right: 24 },
+  bubblePhone: { width: 56, height: 56, borderRadius: 28, right: 16 },
+  bubbleText: { color: '#ffffff', fontWeight: '800', fontSize: 16 },
+  gone: { display: 'none' },
+  side: {
+    position: fixed,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: PANEL_W,
+    maxWidth: '100%',
+    zIndex: 60,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 30,
+    shadowOffset: { width: -6, height: 0 },
+    elevation: 12,
+  },
+  cover: { position: fixed, top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, justifyContent: 'flex-end' },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: { height: '88%', borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden', ...shadow },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 8 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, borderBottomWidth: StyleSheet.hairlineWidth },
+  headTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  headIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center' },
+  close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+});

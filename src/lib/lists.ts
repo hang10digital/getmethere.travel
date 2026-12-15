@@ -175,6 +175,30 @@ export async function loadList(id: string): Promise<TravelList | null> {
   return lists[0] ?? null;
 }
 
+/** Lists by id, in that order (the ones you can see). */
+export async function loadListsById(ids: string[]): Promise<TravelList[]> {
+  if (!ids.length) return [];
+  if (!supabase) return ids.map((id) => cache.get(id)).filter((l): l is TravelList => !!l);
+  const got = new Map((await fetchLists((q) => q.in('id', ids))).map((l) => [l.id, l]));
+  return ids.map((id) => got.get(id)).filter((l): l is TravelList => !!l);
+}
+
+/** Every public list, newest first, a page at a time: Discover → Lists before discover-lists-days.sql is run. */
+export async function loadPublicListsPage(offset: number, limit: number, cityKey?: string): Promise<{ lists: TravelList[]; total: number }> {
+  if (!supabase) {
+    const all = [...cache.values()].filter((l) => l.visibility === 'public' && l.items.length && (!cityKey || l.cityKey === cityKey));
+    all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return { lists: all.slice(offset, offset + limit), total: all.length };
+  }
+  let q = supabase.from('lists').select(SELECT, { count: 'exact' }).eq('visibility', 'public');
+  if (cityKey) q = q.eq('city_key', cityKey);
+  const { data, error, count } = await q.order('created_at', { ascending: false }).range(offset, offset + limit - 1);
+  if (error) throw new Error(friendly(error.message));
+  const lists = ((data ?? []) as unknown as ListRow[]).map(fromRow);
+  void loadPeople([...new Set(lists.map((l) => l.ownerId))]).catch(() => undefined);
+  return { lists: remember(lists), total: count ?? lists.length };
+}
+
 /** Lists that include a place (public ones, and yours). */
 export async function loadListsWithPlace(placeKey: string, me?: string): Promise<TravelList[]> {
   if (!supabase) return [...cache.values()].filter((l) => demoVisible(l, me) && l.items.some((i) => i.placeKey === placeKey));

@@ -1,4 +1,5 @@
 import type { AskCard } from './ask-cards';
+import type { AskPage } from './ask-bubble';
 import { AiPlanError, localToday } from './ai-trip';
 import { supabase } from './supabase';
 
@@ -69,15 +70,18 @@ export async function deleteAskMessage(id: string) {
 
 export type AskAnswer = { question: AskMessage; answer: AskMessage; credits?: { used: number; left: number } };
 
-/** Asks Ask AI. Takes 5-40 seconds (longer when it looks things up). regenerate: a new answer to the last question. */
-export async function askAi(chatId: string, message: string, regenerate = false): Promise<AskAnswer> {
+/**
+ * Asks Ask AI. Takes 5-40 seconds (longer when it looks things up). regenerate: a new answer to the last question.
+ * page: the page they asked from (the floating bubble), so the answer can fit it.
+ */
+export async function askAi(chatId: string, message: string, regenerate = false, page?: AskPage): Promise<AskAnswer> {
   const session = supabase ? (await supabase.auth.getSession()).data.session : null;
   let res: Response;
   try {
     res = await fetch('/api/ask', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
-      body: JSON.stringify({ chatId, message, today: localToday(), regenerate }),
+      body: JSON.stringify({ chatId, message, today: localToday(), regenerate, ...(page ? { page } : {}) }),
     });
   } catch {
     throw new AiPlanError('Couldn’t reach Ask AI. Check your connection and try again.');
