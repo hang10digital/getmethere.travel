@@ -33,7 +33,7 @@ import { autoStage, STAGE_LABEL, tripStage, type TripStageOverride } from '@/lib
 import { TripDatesEditor } from '@/components/trip-when';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useHideAskBubble } from '@/lib/ask-bubble';
+import { closeAskBubble, takeTripAssistantAsk, useHideAskBubble, useTripAssistantAsk } from '@/lib/ask-bubble';
 import { LIMITS } from '@/lib/limits';
 import { daysBetween, formatDay, formatRange } from '@/lib/dates';
 import { scheduleOn, suggestDays } from '@/lib/suggest-day';
@@ -279,6 +279,19 @@ export default function TripScreen() {
   const canView = trip && (trip.visibility !== 'private' || isOnTrip(trip, user?.id));
   // Trip Chat and the trip assistant have their own box at the bottom: no Ask AI bubble on top of it.
   useHideAskBubble(chosenTab === 'chat' || chosenTab === 'assistant');
+  // Ask AI's "Make this change": open the ✨ Assistant tab and ask it there (it shows the edits to apply).
+  const tripAsk = useTripAssistantAsk(id);
+  useEffect(() => {
+    if (!tripAsk) return;
+    const t = setTimeout(() => {
+      const text = takeTripAssistantAsk(id);
+      if (!text) return;
+      closeAskBubble();
+      setAssistantAsk(text);
+      setTab('assistant');
+    }, 0);
+    return () => clearTimeout(t);
+  }, [tripAsk, id]);
   // Only say "not found" once sign-in and the trip fetch have both finished.
   if ((!trip || !canView) && (loading || !authReady)) return <Screen><TravelLoading /></Screen>;
   if (!trip || !canView) {

@@ -157,3 +157,21 @@ export function pageStarters(page: AskPage): string[] {
   if (parts[0] === 'hotels') return ['Which area should I stay in?', 'Is a hotel or a rental better?', 'How do I get a room upgrade?'];
   return [];
 }
+
+/**
+ * Ask AI's "Make this change": the trip page opens its ✨ Assistant tab and asks it this. Kept until that
+ * trip's page takes it, so it also works when the page opens afterwards.
+ */
+let tripAsk: { tripId: string; text: string; n: number } | null = null;
+let tripAsks = 0;
+export const askTripAssistant = (tripId: string, text: string) => {
+  tripAsk = { tripId, text, n: ++tripAsks };
+  emit();
+};
+export const useTripAssistantAsk = (tripId: string) => useSyncExternalStore(subscribe, () => (tripAsk?.tripId === tripId ? tripAsk.n : 0), () => 0);
+export const takeTripAssistantAsk = (tripId: string) => {
+  if (tripAsk?.tripId !== tripId) return null;
+  const t = tripAsk.text;
+  tripAsk = null;
+  return t;
+};

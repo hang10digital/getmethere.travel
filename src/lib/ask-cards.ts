@@ -3,6 +3,12 @@ export const PHOTO_CARD_KINDS = ['trip', 'place', 'experience', 'guide', 'airpor
 
 /** A card under an Ask AI answer (api/ask.ts builds them, components/ask-ai.tsx draws them). */
 export type AskCard =
+  /** Not shown as a card: where the answer came from, shown as a line under it. Empty = general knowledge. */
+  | { kind: 'sources'; from: string[] }
+  /** Hands a change to the trip assistant on that trip (it shows the edits to apply, with Undo). */
+  | { kind: 'tripchange'; tripId: string; tripTitle: string; change: string }
+  /** A side-by-side table: options (with a photo and page when we know them) and rows of short cells. */
+  | { kind: 'compare'; title: string; options: { name: string; photo?: string; path?: string }[]; rows: { label: string; values: string[] }[]; verdict?: string }
   | { kind: 'trip'; id: string; title: string; destination?: string; cover?: string; saves: number; days?: number; places: string[]; styles: string[]; from?: string }
   | { kind: 'place'; name: string; cityKey: string; slug: string; category: string; subtype?: string; location?: string; photo?: string; saves?: number }
   | { kind: 'experience'; title: string; url: string; provider: string; label: string; city: string }

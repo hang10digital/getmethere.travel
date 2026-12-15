@@ -13,10 +13,13 @@ export function AiFeedbackBar({
   onRate,
   onRetry,
   retrying,
+  extra,
 }: {
   onRate: (rating: 1 | -1, reason?: string) => void;
   onRetry?: () => void;
   retrying?: boolean;
+  /** More actions on the same row (Ask AI's Share). */
+  extra?: React.ReactNode;
 }) {
   const theme = useTheme();
   const [rated, setRated] = useState<1 | -1 | null>(null);
@@ -56,6 +59,7 @@ export function AiFeedbackBar({
             </ThemedText>
           </Pressable>
         ) : null}
+        {extra}
         {rated === 1 || thanked ? (
           <ThemedText type="small" themeColor="textSecondary">
             Thanks for the feedback
