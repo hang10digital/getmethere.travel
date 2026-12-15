@@ -22,12 +22,9 @@ import { ALLIANCE_NAMES, CARDS, type Alliance } from '@/lib/wallet';
 
 export type RewardsScope = 'flights' | 'hotels';
 
-const KINDS: { kind: RewardsKind; label: string }[] = [
-  { kind: 'airline', label: 'Airline' },
-  { kind: 'hotel', label: 'Hotel' },
-  { kind: 'card', label: 'Card' },
-];
-const START: Record<RewardsScope, RewardsKind[]> = { flights: ['airline', 'card'], hotels: ['hotel', 'card'] };
+const LABELS: Record<RewardsKind, string> = { airline: 'Airline', hotel: 'Hotel', card: 'Card' };
+/** One kind at a time, with the tab's own kind first and picked to start. */
+const ORDER: Record<RewardsScope, RewardsKind[]> = { flights: ['airline', 'card', 'hotel'], hotels: ['hotel', 'card', 'airline'] };
 const HOW_TOS: Record<RewardsScope, string[]> = {
   flights: ['basics', 'award-seats', 'status', 'worth', 'transfers', 'hotel-points'],
   hotels: ['hotel-points', 'status', 'worth', 'transfers', 'basics', 'award-seats'],
@@ -45,22 +42,25 @@ function allianceOf(r: RewardsProgram): Alliance | undefined {
  * card guides. Flights starts on airline and card programs, Hotels on hotel and card programs.
  */
 export function RewardsHub({ scope }: { scope: RewardsScope }) {
-  const [kinds, setKinds] = useState<RewardsKind[]>(START[scope]);
+  const [kind, setKind] = useState<RewardsKind | null>(ORDER[scope][0]);
   const [alliance, setAlliance] = useState<Alliance | null>(null);
   const [query, setQuery] = useState('');
   const q = norm(query);
-  const toggle = (k: RewardsKind) => {
-    setKinds((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
-    if (k === 'airline') setAlliance(null);
+  const pick = (k: RewardsKind | null) => {
+    setKind(k);
+    if (k !== 'airline') setAlliance(null);
   };
-  const showAirlines = !kinds.length || kinds.includes('airline');
-  const programs = rewardsPrograms().filter(
-    (r) =>
-      (!kinds.length || kinds.includes(r.kind)) &&
-      (!alliance || (r.kind === 'airline' && allianceOf(r) === alliance)) &&
-      (!q || [r.name, r.by, r.unit].some((s) => norm(s).includes(q))),
-  );
-  const showCards = !alliance && (!kinds.length || kinds.includes('card'));
+  const showAlliances = kind === 'airline';
+  const programs = rewardsPrograms()
+    .filter(
+      (r) =>
+        (!kind || r.kind === kind) &&
+        (!alliance || (r.kind === 'airline' && allianceOf(r) === alliance)) &&
+        (!q || [r.name, r.by, r.unit].some((s) => norm(s).includes(q))),
+    )
+    // With no kind picked, this tab's programs come first.
+    .sort((x, y) => ORDER[scope].indexOf(x.kind) - ORDER[scope].indexOf(y.kind));
+  const showCards = !alliance;
   const cardGuides = CARD_GUIDES.filter((g) => {
     if (!showCards) return false;
     const c = CARDS.find((x) => x.id === g.id);
@@ -73,17 +73,18 @@ export function RewardsHub({ scope }: { scope: RewardsScope }) {
       <View style={styles.find}>
         <SearchBox value={query} onChange={setQuery} placeholder="Find a program, e.g. AAdvantage, Bonvoy, Chase" />
         <FilterRow>
-          {KINDS.map((k) => (
-            <Pill key={k.kind} label={k.label} selected={kinds.includes(k.kind)} onPress={() => toggle(k.kind)} />
+          <Pill label="All" selected={!kind} onPress={() => pick(null)} />
+          {ORDER[scope].map((k) => (
+            <Pill key={k} label={LABELS[k]} selected={kind === k} onPress={() => pick(kind === k ? null : k)} />
           ))}
-          {showAirlines ? <View style={styles.sep} /> : null}
-          {showAirlines
+          {showAlliances ? <View style={styles.sep} /> : null}
+          {showAlliances
             ? ALLIANCES.map((a) => <Pill key={a} label={ALLIANCE_NAMES[a]} selected={alliance === a} onPress={() => setAlliance(alliance === a ? null : a)} />)
             : null}
         </FilterRow>
       </View>
 
-      <CitySection title="Programs" note="Tap one for how it earns, what status brings and the good ways to spend it." more={{ href: '/rewards', label: 'All rewards guides' }}>
+      <CitySection title={kind ? `${LABELS[kind]} programs` : 'All programs'} note="Tap one for how it earns, what status brings and the good ways to spend it." more={{ href: '/rewards', label: 'All rewards guides' }}>
         {programs.length ? (
           <Grid minWidth={240} max={3}>
             {programs.map((r) => (

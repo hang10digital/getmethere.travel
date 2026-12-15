@@ -102,7 +102,7 @@ export function MarkLogo({ mark, size = 40 }: { mark: Mark; size?: number }) {
   const plate = { width: Math.round(size * (wide ? 1.9 : 1.4)), height: size, borderRadius: size * 0.22 };
   if (mark.logo && !failed) {
     return (
-      <View style={[styles.logo, plate, { backgroundColor: '#FFFFFF' }]}>
+      <View style={[styles.logo, plate, { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#0000001a' }]}>
         <Image
           source={{ uri: mark.logo }}
           style={wide ? { width: plate.width - size * 0.24, height: size * 0.62 } : { width: plate.width - size * 0.3, height: size * 0.72 }}
