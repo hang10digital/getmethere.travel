@@ -1,18 +1,30 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { curatedCover } from '@/lib/city-photos';
 
 import { LineIcon, type LineIconName } from './line-icon';
-import { PhotoCredit } from './photo-credit';
 import { ThemedText } from './themed-text';
 
-/** Hand-picked city covers that make you want to go somewhere. One is picked per visit. */
-const PHOTO_CITIES = ['queenstown', 'cartagena', 'kyoto', 'san diego', 'lisbon', 'amsterdam'];
+/**
+ * Places to make people want to go somewhere, from the hand-picked city covers (freely licensed, credited).
+ * The panel crossfades through them; each shows where it is.
+ */
+const SLIDES: { city: string; place: string }[] = [
+  { city: 'santorini', place: 'Oia, Santorini, Greece' },
+  { city: 'banff', place: 'Moraine Lake, Banff, Canada' },
+  { city: 'kyoto', place: 'Kinkaku-ji, Kyoto, Japan' },
+  { city: 'queenstown', place: 'Lake Wakatipu, Queenstown, New Zealand' },
+  { city: 'bali', place: 'Pura Ulun Danu Bratan, Bali, Indonesia' },
+  { city: 'cape town', place: 'Table Mountain, Cape Town, South Africa' },
+  { city: 'venice', place: 'Rialto Bridge, Venice, Italy' },
+  { city: 'rio de janeiro', place: 'Sugarloaf Mountain, Rio de Janeiro, Brazil' },
+];
+const SLIDE_MS = 6000;
 
 const BENEFITS: { icon: LineIconName; text: string }[] = [
   { icon: 'calendar', text: 'Flights, stays and plans together, day by day' },
@@ -47,18 +59,53 @@ export function AuthLayout({ children, note }: { children: ReactNode; note?: str
 }
 
 function AuthPhoto({ tall, note }: { tall?: boolean; note?: string }) {
-  const [cover] = useState(() => curatedCover(PHOTO_CITIES[Math.floor(Math.random() * PHOTO_CITIES.length)]));
+  const slides = useMemo(() => SLIDES.map((sl) => ({ ...sl, cover: curatedCover(sl.city) })).filter((sl) => sl.cover), []);
+  const n = slides.length;
+  const [at, setAt] = useState(() => Math.floor(Math.random() * SLIDES.length));
+  const [paused, setPaused] = useState(false);
+  const index = n ? at % n : 0;
+  useEffect(() => {
+    if (paused || n < 2) return;
+    const t = setTimeout(() => setAt((i) => (i + 1) % n), SLIDE_MS);
+    return () => clearTimeout(t);
+  }, [at, paused, n]);
+  const current = slides[index];
+  const web = Platform.OS === 'web';
   return (
-    <View style={[styles.photo, tall ? styles.photoTall : styles.photoBanner]}>
+    <View
+      style={[styles.photo, tall ? styles.photoTall : styles.photoBanner]}
+      {...(web ? ({ onMouseEnter: () => setPaused(true), onMouseLeave: () => setPaused(false) } as object) : {})}>
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      {cover ? <Image source={{ uri: cover.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
+      {slides.map((sl, i) => (
+        <View
+          key={sl.city}
+          style={[StyleSheet.absoluteFill, { opacity: i === index ? 1 : 0 }, web ? ({ transition: 'opacity 900ms ease' } as object) : null]}
+          pointerEvents="none"
+          accessibilityElementsHidden={i !== index}>
+          {/* Only the current photo and the next one load, so the slider doesn't fetch all eight up front. */}
+          {i === index || i === (index + 1) % n ? <Image source={{ uri: sl.cover!.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
+        </View>
+      ))}
+      {/* A light shade at the top for the place name, a deeper one at the bottom under the text card. */}
       <LinearGradient
-        colors={['rgba(0,0,0,0.10)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.78)']}
-        locations={[0, 0.35, 1]}
+        colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}
+        locations={[0, 0.22, 0.5, 1]}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
-      <View style={[styles.pitch, !tall && styles.pitchBanner]}>
+
+      {current ? (
+        <View style={[styles.placeRow, !tall && styles.placeRowBanner]}>
+          <View style={styles.placePill}>
+            <LineIcon name="pin" size={13} color="#ffffff" />
+            <ThemedText style={styles.placeText} numberOfLines={1}>
+              {current.place}
+            </ThemedText>
+          </View>
+        </View>
+      ) : null}
+
+      <View style={[styles.glass, !tall && styles.glassBanner, web ? ({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as object) : null]}>
         <ThemedText style={styles.kicker}>{note ? note.toUpperCase() : 'FREE TO START · NO CARD NEEDED'}</ThemedText>
         <ThemedText style={[styles.pitchTitle, !tall && styles.pitchTitleBanner]}>Every trip, planned in one place.</ThemedText>
         {tall ? (
@@ -73,8 +120,37 @@ function AuthPhoto({ tall, note }: { tall?: boolean; note?: string }) {
             ))}
           </View>
         ) : null}
+        <View style={styles.glassFoot}>
+          {n > 1 ? (
+            <View style={styles.dots}>
+              {slides.map((sl, i) => (
+                <Pressable
+                  key={sl.city}
+                  onPress={() => setAt(i)}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Photo ${i + 1} of ${n}: ${sl.place}`}
+                  accessibilityState={{ selected: i === index }}
+                  style={[styles.dot, i === index && styles.dotOn]}
+                />
+              ))}
+            </View>
+          ) : (
+            <View />
+          )}
+          {current?.cover?.credit ? (
+            <Pressable
+              onPress={() => current.cover?.link && Linking.openURL(current.cover.link)}
+              accessibilityRole="link"
+              accessibilityLabel={`Photo: ${current.cover.credit}`}
+              style={{ flexShrink: 1 }}>
+              <ThemedText style={styles.credit} numberOfLines={1}>
+                Photo: {current.cover.credit}
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
-      <PhotoCredit credit={cover?.credit} link={cover?.link} />
     </View>
   );
 }
@@ -171,25 +247,55 @@ const styles = StyleSheet.create({
   formCol: { width: '100%', maxWidth: 420, alignSelf: 'center', gap: Spacing.three },
   photo: { overflow: 'hidden', borderRadius: 20, position: 'relative' },
   photoTall: { flex: 1.1, minHeight: 640 },
-  photoBanner: { height: 190 },
-  pitch: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.five, gap: Spacing.two },
-  pitchBanner: { padding: Spacing.four, paddingBottom: Spacing.four + 6 },
-  kicker: { color: '#ffffff', opacity: 0.85, fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 1 },
-  pitchTitle: { color: '#ffffff', fontSize: 38, lineHeight: 44, fontWeight: '800', maxWidth: 460 },
-  pitchTitleBanner: { fontSize: 26, lineHeight: 31 },
-  benefits: { gap: Spacing.two + 2, marginTop: Spacing.three, marginBottom: Spacing.three },
+  photoBanner: { height: 260 },
+  placeRow: { position: 'absolute', top: Spacing.four, left: Spacing.four, right: Spacing.four, flexDirection: 'row' },
+  placeRowBanner: { top: Spacing.three, left: Spacing.three, right: Spacing.three },
+  placePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: '100%',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  placeText: { color: '#ffffff', fontSize: 13, lineHeight: 17, fontWeight: '600', flexShrink: 1 },
+  // The text sits on a dark frosted card, so it reads the same over a bright sky or a dark lake.
+  glass: {
+    position: 'absolute',
+    left: Spacing.four,
+    right: Spacing.four,
+    bottom: Spacing.four,
+    padding: Spacing.four,
+    gap: Spacing.two,
+    borderRadius: 16,
+    backgroundColor: 'rgba(8,20,24,0.62)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+  },
+  glassBanner: { left: Spacing.three, right: Spacing.three, bottom: Spacing.three, padding: Spacing.three, gap: Spacing.one },
+  glassFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, marginTop: Spacing.one },
+  dots: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.45)' },
+  dotOn: { width: 20, backgroundColor: '#ffffff' },
+  credit: { color: '#ffffff', opacity: 0.7, fontSize: 11, lineHeight: 14, textAlign: 'right' },
+  kicker: { color: '#7FE3D3', fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 1 },
+  pitchTitle: { color: '#ffffff', fontSize: 30, lineHeight: 36, fontWeight: '800', maxWidth: 460 },
+  pitchTitleBanner: { fontSize: 22, lineHeight: 27 },
+  benefits: { gap: Spacing.two, marginTop: Spacing.two, marginBottom: Spacing.two },
   benefit: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   benefitIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.18)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.3)',
   },
-  benefitText: { color: '#ffffff', fontSize: 15, lineHeight: 20, flexShrink: 1 },
+  benefitText: { color: '#ffffff', fontSize: 14, lineHeight: 19, flexShrink: 1 },
   heading: { fontSize: 30, lineHeight: 36, fontWeight: '800' },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 20 },
   inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.control },
