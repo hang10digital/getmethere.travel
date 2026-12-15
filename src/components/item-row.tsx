@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { Link, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -16,7 +15,7 @@ import type { Attachment } from '@/lib/attachments';
 import { shortName } from '@/lib/profile';
 import type { ItineraryItem, User } from '@/lib/types';
 
-import { useInfoHref } from './explore-links';
+import { PlaceInfoSheet } from './place-info-sheet';
 import { BookLinks, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
 import { SeatMealReminder } from './travel-docs-ui';
@@ -26,7 +25,7 @@ import { ItemIcon, planLabel } from './item-icon';
 import { customTitle, flightLabel, planFacts } from './plan-line';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
-import { hasPlacePage, itemPlaceHref } from './place-card';
+import { hasPlacePage } from './place-card';
 import { useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
 
 import { Avatar } from './avatar';
@@ -153,7 +152,9 @@ export function ItemRow({
           : ['Who gets in', loungeRules(lounge).join(' · ')],
       ]
     : [];
-  const infoHref = useInfoHref(item);
+  // ⓘ: a short look at the place in a pop-up, only for plans that are a real place (not drives, flights or towns).
+  const placeInfo = hasPlacePage(item);
+  const [infoOpen, setInfoOpen] = useState(false);
   const attach = useAttach(item);
   const d = item.details;
   const found = useItemPhoto(item);
@@ -314,12 +315,11 @@ export function ItemRow({
       {open && (
         <View style={[styles.details, { borderColor: theme.backgroundSelected }]}>
           {actions}
-          {hidePhoto ? null : photo && hasPlacePage(item) ? (
-            <Link href={itemPlaceHref(item)} asChild>
-              <Pressable accessibilityLabel={`About ${item.title}`}>
-                <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} />
-              </Pressable>
-            </Link>
+          {hidePhoto ? null : photo && placeInfo ? (
+            // The place's photo opens the same place pop-up as ⓘ, so it never leaves the trip.
+            <Pressable accessibilityLabel={`Photo of ${item.title.trim()}, more about it`} onPress={() => setInfoOpen(true)}>
+              <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} />
+            </Pressable>
           ) : photo ? (
             <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} />
           ) : null}
@@ -438,7 +438,8 @@ export function ItemRow({
                 <IconButton icon="clip" label="Add a ticket or booking (PDF or photo)" onPress={attach.add} />
               )
             ) : null}
-            {infoHref ? <IconButton icon="info" label={`About ${item.title.trim()}`} onPress={() => router.push(infoHref)} /> : null}
+            {placeInfo ? <IconButton icon="info" label={`About ${item.title.trim()}`} onPress={() => setInfoOpen(true)} /> : null}
+            {infoOpen ? <PlaceInfoSheet item={item} photoUrl={photo} onClose={() => setInfoOpen(false)} /> : null}
             {edit ? (
               <IconButton
                 icon="pencil"
