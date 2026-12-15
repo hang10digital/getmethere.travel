@@ -59,7 +59,7 @@ export function SiteHeader() {
               l.href === '/'
                 ? pathname === '/'
                 : l.href === '/discover'
-                ? pathname.startsWith('/discover') || pathname.startsWith('/places') || EXPLORE_PATHS.some((p) => pathname.startsWith(p))
+                ? pathname.startsWith('/discover') || pathname.startsWith('/places') || pathname.startsWith('/lounges') || EXPLORE_PATHS.some((p) => pathname.startsWith(p))
                 : l.href === '/trips'
                   ? pathname.startsWith('/trips') && !pathname.startsWith('/trips/ai')
                   : pathname.startsWith(l.href);

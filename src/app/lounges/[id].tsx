@@ -60,7 +60,7 @@ export default function LoungeScreen() {
     return (
       <Screen>
         <ThemedText themeColor="textSecondary">We couldn&apos;t find that lounge.</ThemedText>
-        <Link href="/lounges">
+        <Link href="/flights/lounges">
           <ThemedText style={{ color: Accent }}>See all lounges →</ThemedText>
         </Link>
       </Screen>
@@ -83,7 +83,7 @@ export default function LoungeScreen() {
 
       <View style={heroUp}>
         <LoungePhoto lounge={lounge} url={photo?.url} height={320} />
-        <HeroTop links={[{ label: `← Lounges at ${airport.code}`, href: { pathname: '/lounges', params: { airport: airport.code } } }]}>
+        <HeroTop links={[{ label: `← Lounges at ${airport.code}`, href: { pathname: '/flights/lounges', params: { airport: airport.code } } }]}>
           <AdminEditButton onPress={() => setEditing(true)} />
         </HeroTop>
       </View>

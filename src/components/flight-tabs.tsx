@@ -7,17 +7,18 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type FlightTab = 'deals' | 'search' | 'points' | 'guides';
-const TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/search' | '/flights/points' | '/flights/guides' }[] = [
+export type FlightTab = 'deals' | 'search' | 'points' | 'lounges' | 'guides';
+const TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/search' | '/flights/points' | '/flights/lounges' | '/flights/guides' }[] = [
   { value: 'deals', label: 'Deals', href: '/flights' },
   { value: 'search', label: 'Search', href: '/flights/search' },
   { value: 'points', label: 'Points', href: '/flights/points' },
+  { value: 'lounges', label: 'Lounges', href: '/flights/lounges' },
   { value: 'guides', label: 'Guides', href: '/flights/guides' },
 ];
 
 /**
  * Explore → Flights, with its own quiet second row: Deals (cash fares, the default), Search (every
- * flight on a route and date), Points (award trips, calculators, programs) and Guides (airports,
+ * flight on a route and date), Points (award trips, calculators, programs), Lounges (who gets in where) and Guides (airports,
  * airlines, how-tos). Each is its own page, so every tab has a link.
  */
 export function FlightTabs({ active, intro }: { active: FlightTab; intro?: string }) {
