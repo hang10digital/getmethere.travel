@@ -1440,6 +1440,7 @@ export default function TripScreen() {
           missingTables={money.missingTables}
           missingSettleUp={money.missingSettleUp}
           missingPayers={money.missingPayers}
+          missingGuests={money.missingGuests}
           groupTools={groupTools}
           onOpen={(i) => setSheetId(i.id)}
           onError={setError}
