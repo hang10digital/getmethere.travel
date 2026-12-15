@@ -1,7 +1,7 @@
 import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router, type Href } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
 import { AiFeedbackBar } from '@/components/ai-feedback-bar';
@@ -14,7 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import { TopUpCredits } from '@/components/top-up-credits';
 import { ResourceCover } from '@/components/trip-resources-ui';
 import { openTripPicker } from '@/components/trip-picker';
-import { ErrorText } from '@/components/ui';
+import { CharCount, ErrorText } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
@@ -35,7 +35,9 @@ import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
 import { PHOTO_CARD_KINDS } from '@/lib/ask-cards';
 import { dictationSupported, useDictation } from '@/lib/dictation';
-import { askTripAssistant, generalIdeas, useIdeas, setPanelChat, takeBubbleAsk, useBubbleAsk, useNewPanelChat, type AskPage } from '@/lib/ask-bubble';
+import { useGrowingInput } from '@/hooks/use-growing-input';
+import { nearLimit } from '@/lib/limits';
+import { askTripAssistant, generalIdeas, useAskBubbleBig, useIdeas, setPanelChat, takeBubbleAsk, useBubbleAsk, useNewPanelChat, type AskPage } from '@/lib/ask-bubble';
 import type { User } from '@/lib/types';
 
 /*
@@ -47,20 +49,12 @@ import type { User } from '@/lib/types';
 
 /** Example questions, with the asker's home town where it makes them personal. */
 
-/** The small question box: one line (22px text + 11px padding top and bottom) up to about six. */
+/** The small question box: one line (22px text + 11px padding top and bottom) up to about eight, then it scrolls. */
 const INPUT_MIN = 44;
-const INPUT_MAX = 160;
-const fitInput = (h: number) => Math.min(INPUT_MAX, Math.max(INPUT_MIN, Math.ceil(h)));
-function webInputHeight(e: unknown): number {
-  const el = ((e as { target?: unknown }).target ?? (e as { nativeEvent?: { target?: unknown } }).nativeEvent?.target) as HTMLTextAreaElement | undefined;
-  if (!el || typeof el.scrollHeight !== 'number' || !el.style) return INPUT_MIN;
-  if (!el.value) return INPUT_MIN;
-  const was = el.style.height;
-  el.style.height = `${INPUT_MIN}px`;
-  const h = el.scrollHeight;
-  el.style.height = was;
-  return fitInput(h);
-}
+const INPUT_MAX = 200;
+/** The big box on /ask: about two lines up to about seven. */
+const BIG_MIN = 64;
+const BIG_MAX = 230;
 
 const MORE = ['Any hidden gems nearby?', 'What do people book ahead?', 'Where should I stay?', 'Plan me a rainy day', 'Best food to try there?'];
 
@@ -90,8 +84,22 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [upgrade, setUpgrade] = useState(false);
-  // The small box starts one line tall and grows with the question (up to about six lines).
-  const [inputH, setInputH] = useState(INPUT_MIN);
+  // The box starts small and grows with the question (typed, spoken or an idea), then scrolls.
+  const smallRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const bigRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const small = useGrowingInput(smallRef, INPUT_MIN, INPUT_MAX);
+  const bigBox = useGrowingInput(bigRef, BIG_MIN, BIG_MAX);
+  // The panel switching between side and large popup changes the width: fit the box again.
+  const bigPanel = useAskBubbleBig();
+  const regrow = small.grow;
+  useEffect(() => {
+    regrow();
+  }, [bigPanel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const write = (t: string) => {
+    setText(t.slice(0, ASK_MESSAGE_MAX));
+    small.grow();
+    bigBox.grow();
+  };
   const lastQuestion = useRef<unknown>(null);
 
   useEffect(() => {
@@ -130,7 +138,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
   // replacing: the answer Try again replaces.
   // Voice: the mic shows only where the browser can turn speech into text.
   const [canTalk] = useState(dictationSupported);
-  const dictation = useDictation(setText);
+  const dictation = useDictation(write);
   const send = async (message = text, regenerate = false, replacing?: string) => {
     const m = message.trim();
     if (!m || busy) return;
@@ -140,7 +148,8 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     setUpgrade(false);
     if (!regenerate) {
       setText('');
-      setInputH(INPUT_MIN);
+      small.reset();
+      bigBox.reset();
       setMessages((all) => [...all, { id: 'pending', role: 'user', content: m, cards: [], createdAt: new Date().toISOString() }]);
       scrollToLatest();
     }
@@ -153,7 +162,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     } catch (e) {
       if (!regenerate) {
         setMessages((all) => all.filter((x) => x.id !== 'pending'));
-        setText(m);
+        write(m);
       }
       setError((e as Error).message);
       setUpgrade(e instanceof AiPlanError && e.upgrade);
@@ -202,7 +211,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     shown.current = id;
     setChatId(id);
     setMessages([]);
-    setText('');
+    write('');
     setError(null);
     if (!panel) router.setParams({ chat: undefined, q: undefined });
   };
@@ -280,24 +289,33 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     </Pressable>
   ) : null;
 
+  // Near the limit, a count shows under the box (questions stay short: long ones don't get better answers).
   const composer = (big: boolean) =>
+    !outOfCredits && nearLimit(text.length, ASK_MESSAGE_MAX) ? (
+      <View style={{ gap: 4 }}>
+        {composerBox(big)}
+        <View style={{ alignSelf: 'flex-end', paddingHorizontal: Spacing.two }}>
+          <CharCount value={text} max={ASK_MESSAGE_MAX} />
+        </View>
+      </View>
+    ) : (
+      composerBox(big)
+    );
+  const composerBox = (big: boolean) =>
     outOfCredits ? (
       <TopUpCredits monthly={settings.monthly[user.plan]} what="keep asking" />
     ) : (
-      <View style={[big ? styles.promptCard : styles.composer, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, !big && inputH <= INPUT_MIN && { alignItems: 'center' }]}>
+      <View style={[big ? styles.promptCard : styles.composer, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, !big && small.height <= INPUT_MIN && { alignItems: 'center' }]}>
         <TextInput
+          ref={big ? bigRef : smallRef}
           value={text}
-          onChangeText={setText}
+          onChangeText={write}
           multiline
           maxLength={ASK_MESSAGE_MAX}
           placeholder={dictation.listening ? 'Listening… say your question' : big ? 'Ask anything: where to go, how to get there, what people love…' : messages.length ? 'Ask a follow-up…' : 'Ask anything about travel…'}
           placeholderTextColor={theme.textSecondary}
-          style={[big ? styles.promptInput : [styles.input, { height: inputH }], { color: theme.text }, big && phone && { fontSize: 17, minHeight: 90 }]}
-          numberOfLines={big ? undefined : 1}
-          onContentSizeChange={big || Platform.OS === 'web' ? undefined : (e) => setInputH(fitInput(e.nativeEvent.contentSize.height))}
-          // Web: a textarea's scrollHeight never drops below its current height, so measure it at its
-          // smallest each time (otherwise the box stays tall after a long question is sent or deleted).
-          onChange={big || Platform.OS !== 'web' ? undefined : (e) => setInputH(webInputHeight(e))}
+          style={[big ? [styles.promptInput, { height: bigBox.height }] : [styles.input, { height: small.height }], { color: theme.text }, big && phone && { fontSize: 17 }]}
+          onContentSizeChange={big ? bigBox.onContentSizeChange : small.onContentSizeChange}
           accessibilityLabel="Ask AI a travel question"
           onKeyPress={(e) => {
             const ev = e.nativeEvent as { key: string; shiftKey?: boolean };
@@ -966,6 +984,8 @@ function Thinking() {
 function AnswerCards({ cards, narrow, inPanel }: { cards: AskCard[]; narrow?: boolean; inPanel?: boolean }) {
   const phone = useWindowDimensions().width < 640 || !!narrow;
   const [open, setOpen] = useState<number | null>(null);
+  // Beside the side panel; over the large popup.
+  const bigPanel = useAskBubbleBig();
   const photo = cards.filter((c): c is LookCard => (PHOTO_CARD_KINDS as readonly string[]).includes(c.kind));
   const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions' || c.kind === 'compare' || c.kind === 'tripchange');
   return (
@@ -977,7 +997,7 @@ function AnswerCards({ cards, narrow, inPanel }: { cards: AskCard[]; narrow?: bo
           ))}
         </CardRow>
       ) : null}
-      {open !== null ? <AskQuickLook cards={photo} index={open} onIndex={setOpen} onClose={() => setOpen(null)} beside={inPanel} /> : null}
+      {open !== null ? <AskQuickLook cards={photo} index={open} onIndex={setOpen} onClose={() => setOpen(null)} beside={inPanel && !bigPanel} /> : null}
       {wide.map((c, i) =>
         c.kind === 'flights' ? <FlightsCard key={`w${i}`} card={c} /> : c.kind === 'hotels' ? <HotelsCard key={`w${i}`} card={c} /> : c.kind === 'directions' ? <DirectionsCard key={`w${i}`} card={c} /> : c.kind === 'compare' ? (
           <CompareCard key={`w${i}`} card={c} narrow={phone} />
@@ -1431,8 +1451,8 @@ const styles = StyleSheet.create({
   },
   promptInput: {
     flex: 1,
-    minHeight: 64,
-    maxHeight: 200,
+    minHeight: BIG_MIN,
+    maxHeight: BIG_MAX,
     padding: Spacing.three,
     fontSize: 20,
     lineHeight: 28,

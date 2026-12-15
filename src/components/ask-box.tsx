@@ -4,9 +4,13 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
+import { CharCount } from '@/components/ui';
+import { useGrowingInput } from '@/hooks/use-growing-input';
 import { useTheme } from '@/hooks/use-theme';
+import { ASK_MESSAGE_MAX } from '@/lib/ai-ask';
 import { askInBubble, cityIdeas, generalIdeas, useIdeas } from '@/lib/ask-bubble';
 import { askToJoin } from '@/lib/join-prompt';
+import { nearLimit } from '@/lib/limits';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
 /**
@@ -23,17 +27,24 @@ export function AskBox({ place }: { place?: string }) {
   const ideas = useIdeas(place ? cityIdeas(place) : generalIdeas(me?.homeCity), 3);
   const signedIn = me != null;
   const locked = useStore(selectAuthReady) && !signedIn;
+  // One line that grows with a long question (about seven lines), then scrolls.
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const box = useGrowingInput(input, 38, 170);
+  const write = (t: string) => {
+    setText(t);
+    box.grow();
+  };
   const go = (q: string) => {
     const m = q.trim();
     if (locked) return askToJoin({ reason: 'ask', resume: () => askInBubble(m), persist: { kind: 'ask', q: m } });
     if (!m) return;
     askInBubble(m);
     setText('');
+    box.reset();
   };
   // An idea goes into the box to change or send.
   const fill = (idea: string) => {
-    setText(idea);
+    write(idea);
     setTimeout(() => input.current?.focus(), 0);
   };
   if (locked) return <LockedAskBox place={place} ideas={ideas} onTap={go} />;
@@ -45,23 +56,35 @@ export function AskBox({ place }: { place?: string }) {
           {place ? `Ask AI about ${place}` : 'Ask AI anything about travel'}
         </ThemedText>
       </View>
-      <View style={[styles.field, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+      <View style={[styles.field, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, box.height > 38 && styles.fieldTall]}>
         <TextInput
           ref={input}
           value={text}
-          onChangeText={setText}
-          onSubmitEditing={() => go(text)}
-          returnKeyType="send"
-          maxLength={1000}
+          onChangeText={write}
+          multiline
+          onContentSizeChange={box.onContentSizeChange}
+          onKeyPress={(e) => {
+            const ev = e.nativeEvent as { key: string; shiftKey?: boolean };
+            if (ev.key === 'Enter' && !ev.shiftKey) {
+              (e as unknown as { preventDefault?: () => void }).preventDefault?.();
+              go(text);
+            }
+          }}
+          maxLength={ASK_MESSAGE_MAX}
           placeholder={place ? `Where to eat, stay, how to get around ${place}…` : 'Where to go, how to get there, what people love…'}
           placeholderTextColor={theme.textSecondary}
-          style={[styles.input, { color: theme.text }]}
+          style={[styles.input, { color: theme.text, height: box.height }]}
           accessibilityLabel={place ? `Ask AI about ${place}` : 'Ask AI a travel question'}
         />
         <Pressable onPress={() => go(text)} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Ask" style={[styles.send, { opacity: text.trim() ? 1 : 0.45 }]}>
           <LineIcon name="arrowUp" color="#ffffff" size={18} />
         </Pressable>
       </View>
+      {nearLimit(text.length, ASK_MESSAGE_MAX) ? (
+        <View style={{ alignSelf: 'flex-end', marginTop: -4 }}>
+          <CharCount value={text} max={ASK_MESSAGE_MAX} />
+        </View>
+      ) : null}
       <View style={styles.ideas}>
         {ideas.map((i) => (
           <Pressable key={i} onPress={() => fill(i)} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.idea, { borderColor: hovered ? Accent : theme.backgroundSelected, backgroundColor: theme.background }]}>
@@ -124,7 +147,8 @@ const styles = StyleSheet.create({
   box: { borderRadius: 18, padding: Spacing.three, gap: Spacing.two },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   field: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, padding: 5, paddingLeft: Spacing.three },
-  input: { flex: 1, fontSize: 16, paddingVertical: 8, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  fieldTall: { borderRadius: 22, alignItems: 'flex-end' },
+  input: { flex: 1, fontSize: 16, lineHeight: 22, paddingVertical: 8, minHeight: 38, maxHeight: 170, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   send: { width: 38, height: 38, borderRadius: 19, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
   ideas: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   idea: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },

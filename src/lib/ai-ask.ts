@@ -23,7 +23,8 @@ export type AskMessage = {
 
 export type AskChat = { chatId: string; title: string; messages: number; lastAt: string };
 
-export const ASK_MESSAGE_MAX = 1000;
+/** Longest question (api/ask.ts MAX_MESSAGE matches): a question, not a pasted essay. */
+export const ASK_MESSAGE_MAX = 500;
 
 /** /ask, asking `q` straight away when there is one. */
 export const askHref = (q?: string) => {

@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
+import { ASK_MESSAGE_MAX } from './ai-ask';
 import { pageLabel } from './nav-trail';
 
 /*
@@ -31,6 +32,25 @@ export const closeAskBubble = () => {
   open = false;
   emit();
 };
+/** Wide screens: the panel as a large popup in the middle instead of at the side. Remembered in this browser. */
+const BIG_KEY = 'ask-bubble-big';
+let big = (() => {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(BIG_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+export const setAskBubbleBig = (on: boolean) => {
+  big = on;
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(BIG_KEY, on ? '1' : '0');
+  } catch {
+    // Private mode: it just isn't remembered.
+  }
+  emit();
+};
+export const useAskBubbleBig = () => useSyncExternalStore(subscribe, () => big, () => false);
 export const useAskBubbleOpen = () => useSyncExternalStore(subscribe, () => open, () => false);
 /** Opened at least once this visit (the panel then stays mounted, keeping the conversation). */
 export const useAskBubbleUsed = () => useSyncExternalStore(subscribe, () => used, () => false);
@@ -42,7 +62,7 @@ export const useAskBubbleUsed = () => useSyncExternalStore(subscribe, () => used
 let waiting: { q: string; n: number } | null = null;
 let asks = 0;
 export const askInBubble = (q: string) => {
-  const m = q.trim();
+  const m = q.trim().slice(0, ASK_MESSAGE_MAX);
   if (!m) return;
   waiting = { q: m, n: ++asks };
   openAskBubble();
@@ -283,14 +303,27 @@ export function pickIdeas(pool: string[], n: number, seed: number): string[] {
 }
 
 /**
- * Ask AI's "Make this change": the trip page opens its ✨ Assistant tab and asks it this. Kept until that
- * trip's page takes it, so it also works when the page opens afterwards.
+ * On a trip page the panel is the trip's assistant for people who can edit it ("This trip"), with a switch to
+ * the general chat ("Ask anything"). Remembered while the visit lasts.
+ */
+let tripMode = true;
+export const setBubbleTripMode = (on: boolean) => {
+  tripMode = on;
+  emit();
+};
+export const useBubbleTripMode = () => useSyncExternalStore(subscribe, () => tripMode, () => true);
+
+/**
+ * A question for a trip's assistant (Trip check's "Fix with assistant", Ask AI's "Make this change"): opens the
+ * panel on "This trip" and asks it there. Kept until that trip's assistant takes it, so it also works when the
+ * trip page opens afterwards.
  */
 let tripAsk: { tripId: string; text: string; n: number } | null = null;
 let tripAsks = 0;
 export const askTripAssistant = (tripId: string, text: string) => {
   tripAsk = { tripId, text, n: ++tripAsks };
-  emit();
+  tripMode = true;
+  openAskBubble();
 };
 export const useTripAssistantAsk = (tripId: string) => useSyncExternalStore(subscribe, () => (tripAsk?.tripId === tripId ? tripAsk.n : 0), () => 0);
 export const takeTripAssistantAsk = (tripId: string) => {

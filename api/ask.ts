@@ -34,7 +34,7 @@ import { fetchFares, IATA } from './_fares';
 import { cardById, cleanWallet, membershipById, programById } from '../src/lib/wallet';
 import { aiBegin, aiClient, aiFinish, aiModel, fallbackOptions, minAskCredits, reply, rest, rpc, runClaude, SCOPE_RULES, signedInUser, type Me } from './_ai';
 
-const MAX_MESSAGE = 1000;
+const MAX_MESSAGE = 500; // ASK_MESSAGE_MAX in src/lib/ai-ask.ts
 const HISTORY = 10;
 /** Rounds of lookups before Claude must answer: enough for "find trips, then their places", never a runaway loop. */
 const MAX_ROUNDS = 4;
@@ -617,7 +617,7 @@ function showHotels(ctx: Ctx, input: Record<string, unknown>): string {
 /** A button that hands a change to the trip assistant on the trip they're on (it shows the edits, with Undo). */
 function changeTrip(ctx: Ctx, input: Record<string, unknown>): string {
   const change = str(input.change, 600);
-  if (!ctx.editTrip) return 'They are not on a trip they can edit. Tell them to open the trip and ask there, or use the trip’s ✨ Assistant tab.';
+  if (!ctx.editTrip) return 'They are not on a trip they can edit. Tell them to open the trip and ask there (the Ask AI panel shows "This trip" on trips they plan).';
   if (!change) return 'Say what to change.';
   const ref = refFor(ctx, 'e', { kind: 'tripchange', tripId: ctx.editTrip.id, tripTitle: ctx.editTrip.title, change });
   return `${ref}: a "Make this change" button for ${ctx.editTrip.title}. Include it in cards; in the reply, say in a sentence what will change and that they can review the edits before they're applied.`;
@@ -929,10 +929,12 @@ export async function POST(request: Request): Promise<Response> {
     return reply({ error: 'Bad request.' }, 400);
   }
   const chatId = typeof body.chatId === 'string' && /^[0-9a-f-]{36}$/i.test(body.chatId) ? body.chatId : '';
-  const message = typeof body.message === 'string' ? body.message.trim().slice(0, MAX_MESSAGE) : '';
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
   if (!chatId || !message) return reply({ error: 'Ask me something about travel.' }, 400);
   const today = typeof body.today === 'string' && isDay(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const regenerate = body.regenerate === true;
+  // Older questions (before the limit) can still be asked again.
+  if (message.length > MAX_MESSAGE && !regenerate) return reply({ error: `Keep questions under ${MAX_MESSAGE} characters.` }, 400);
 
   // Every plan can ask: it runs on Travel credits. The guard checks limits and sets credits aside first.
   const model = await aiModel(user, 'assistant');

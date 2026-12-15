@@ -1,16 +1,17 @@
-import { router, usePathname } from 'expo-router';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { usePathname } from 'expo-router';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AskAi, AskPanelLocked } from '@/components/ask-ai';
+import { TripAssistantPanel, useCanAssistTrip } from '@/components/trip-assistant';
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ASK_CREDITS, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
-import { askPageFor, closeAskBubble, newPanelChat, NO_BUBBLE, openAskBubble, panelChatId, usePanelHasChat, pageStarters, pickIdeas, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
+import { askPageFor, closeAskBubble, newPanelChat, setBubbleTripMode, useBubbleTripMode, NO_BUBBLE, openAskBubble, setAskBubbleBig, useAskBubbleBig, usePanelHasChat, pageStarters, pickIdeas, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
 import { currentJoinAsk, subscribeJoin } from '@/lib/join-prompt';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
@@ -54,10 +55,16 @@ export function AskBubbleHost() {
   }, [pathname, open]);
 
   const blocked = NO_BUBBLE.test(pathname);
-  // On a phone the sheet covers the page, so a link in an answer closes it to show where it went.
+  // On a phone the sheet covers the page (so does the large popup), so a link in an answer closes it to show
+  // where it went. The side panel stays open beside the new page.
+  const covers = useRef(false);
+  const big = useAskBubbleBig() && !phone;
   useEffect(() => {
-    if (phone) closeAskBubble();
-  }, [pathname, phone]);
+    covers.current = phone || big;
+  });
+  useEffect(() => {
+    if (covers.current) closeAskBubble();
+  }, [pathname]);
   useEffect(() => {
     if (blocked) closeAskBubble();
   }, [blocked]);
@@ -73,6 +80,11 @@ export function AskBubbleHost() {
   const [seed] = useState(() => Math.random());
   const starters = useMemo(() => pickIdeas(pageStarters({ path: page.path, title: page.title }), 4, seed), [page.path, page.title, seed]);
   const title = page.title && !['Back', 'Home'].includes(page.title) ? page.title : undefined;
+  // On a trip they can edit, the panel is the trip's assistant ("This trip"), with "Ask anything" beside it.
+  const tripId = /^\/trips\/([0-9a-f-]{36})(\/|$)/i.exec(pathname)?.[1] ?? null;
+  const canAssist = useCanAssistTrip(tripId, user?.id ?? null);
+  const tripMode = useBubbleTripMode();
+  const onTrip = canAssist && tripMode;
 
   if (!authReady || blocked) return null;
   const showButton = !open && !hidden && !joinOpen;
@@ -84,10 +96,20 @@ export function AskBubbleHost() {
       {mounted ? (
         <Panel
           phone={phone}
+          big={big}
           open={open && !hidden}
+          tripSwitch={canAssist ? onTrip : undefined}
           footer={user ? `About ${ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} credits a question. AI can be wrong, so check details before you book.` : undefined}>
+          {user && canAssist && tripId ? (
+            <View style={onTrip ? undefined : styles.gone}>
+              <TripAssistantPanel tripId={tripId} user={user} />
+            </View>
+          ) : null}
           {user ? (
-            <AskAi key={user.id} user={user} panel={{ page: () => askPageFor(pathname), pageTitle: title, starters }} />
+            // Kept mounted under the trip assistant, so its conversation is still there when they switch back.
+            <View style={onTrip ? styles.gone : undefined}>
+              <AskAi key={user.id} user={user} panel={{ page: () => askPageFor(pathname), pageTitle: title, starters }} />
+            </View>
           ) : (
             <AskPanelLocked pageTitle={title} starters={starters} />
           )}
@@ -114,10 +136,26 @@ function Bubble({ phone, bottom }: { phone: boolean; bottom: number }) {
   );
 }
 
-function Panel({ phone, open, footer, children }: { phone: boolean; open: boolean; footer?: string; children: React.ReactNode }) {
+function Panel({
+  phone,
+  big,
+  open,
+  footer,
+  tripSwitch,
+  children,
+}: {
+  phone: boolean;
+  /** Wide screens: a large popup in the middle instead of the side panel. */
+  big: boolean;
+  open: boolean;
+  footer?: string;
+  /** On a trip they can edit: whether "This trip" (the trip assistant) is showing. Undefined elsewhere. */
+  tripSwitch?: boolean;
+  children: React.ReactNode;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const hasChat = usePanelHasChat();
+  const hasChat = usePanelHasChat() && tripSwitch !== true;
   const head = (
     <View style={[styles.head, { borderBottomColor: theme.backgroundSelected }]}>
       <View style={styles.headTitle}>
@@ -125,7 +163,7 @@ function Panel({ phone, open, footer, children }: { phone: boolean; open: boolea
           <ThemedText style={{ fontSize: 14 }}>✨</ThemedText>
         </View>
         <ThemedText type="smallBold" style={{ fontSize: 17 }}>
-          Ask AI
+          {tripSwitch ? 'Trip assistant' : 'Ask AI'}
         </ThemedText>
       </View>
       {hasChat ? (
@@ -135,19 +173,16 @@ function Panel({ phone, open, footer, children }: { phone: boolean; open: boolea
           </ThemedText>
         </Pressable>
       ) : null}
-      <Pressable
-        onPress={() => {
-          // The conversation in progress carries on there; otherwise a fresh Ask AI page.
-          const chat = panelChatId();
-          closeAskBubble();
-          router.push(chat ? `/ask?chat=${chat}` : '/ask');
-        }}
-        accessibilityRole="link"
-        hitSlop={8}>
-        <ThemedText type="small" themeColor="textSecondary">
-          Full page ↗
-        </ThemedText>
-      </Pressable>
+      {phone ? null : (
+        <Pressable
+          onPress={() => setAskBubbleBig(!big)}
+          accessibilityRole="button"
+          accessibilityLabel={big ? 'Make Ask AI smaller' : 'Make Ask AI bigger'}
+          hitSlop={8}
+          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.close, hovered && { backgroundColor: theme.backgroundSelected }]}>
+          <LineIcon name={big ? 'shrink' : 'expand'} color={theme.textSecondary} size={16} />
+        </Pressable>
+      )}
       <Pressable onPress={closeAskBubble} accessibilityRole="button" accessibilityLabel="Close Ask AI" hitSlop={10} style={styles.close}>
         <LineIcon name="x" color={theme.text} size={18} />
       </Pressable>
@@ -155,8 +190,27 @@ function Panel({ phone, open, footer, children }: { phone: boolean; open: boolea
   );
   const body = (
     <>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: Spacing.three, paddingBottom: Spacing.two + (footer ? 0 : insets.bottom) }} keyboardShouldPersistTaps="handled">
-        {children}
+      {tripSwitch !== undefined ? (
+        <View style={[styles.switchRow, { borderBottomColor: theme.backgroundSelected }]}>
+          {[
+            { on: true, label: '✏️ This trip' },
+            { on: false, label: '💬 Ask anything' },
+          ].map((o) => (
+            <Pressable
+              key={o.label}
+              onPress={() => setBubbleTripMode(o.on)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tripSwitch === o.on }}
+              style={[styles.switchBtn, tripSwitch === o.on && { backgroundColor: theme.text }]}>
+              <ThemedText type="small" style={{ fontWeight: '700', color: tripSwitch === o.on ? theme.background : theme.textSecondary }}>
+                {o.label}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: big ? Spacing.four : Spacing.three, paddingBottom: Spacing.two + (footer ? 0 : insets.bottom) }} keyboardShouldPersistTaps="handled">
+        <View style={big ? styles.bigInner : undefined}>{children}</View>
       </ScrollView>
       {/* Always in view under the chat, small and grey: what a question costs, and to check before booking. */}
       {footer ? (
@@ -180,10 +234,19 @@ function Panel({ phone, open, footer, children }: { phone: boolean; open: boolea
       </View>
     );
   }
+  // Side panel or (big) a large popup in the middle over a dimmed page. One tree for both, so switching
+  // keeps the conversation on screen. A click outside the popup closes it. No role on the box: on web a role
+  // picks the HTML element, and changing it would remount (and empty) the chat.
   return (
-    <View style={[styles.side, { backgroundColor: theme.background, borderLeftColor: theme.backgroundSelected }, !open && styles.gone]} accessibilityRole={'complementary' as never}>
-      {head}
-      {body}
+    <View style={[big ? [styles.cover, styles.coverBig] : styles.sideHost, !open && styles.gone]} pointerEvents={open ? 'box-none' : 'none'}>
+      {big ? <Pressable style={styles.backdrop} onPress={closeAskBubble} accessibilityLabel="Close Ask AI" /> : null}
+      <View
+        style={big ? [styles.popup, { backgroundColor: theme.background }] : [styles.side, { backgroundColor: theme.background, borderLeftColor: theme.backgroundSelected }]}
+        accessibilityLabel="Ask AI"
+        accessibilityViewIsModal={big}>
+        {head}
+        {body}
+      </View>
     </View>
   );
 }
@@ -202,6 +265,8 @@ const styles = StyleSheet.create({
   bubblePhone: { width: 56, height: 56, borderRadius: 28, right: 16 },
   bubbleText: { color: '#ffffff', fontWeight: '800', fontSize: 16 },
   gone: { display: 'none' },
+  switchRow: { flexDirection: 'row', gap: Spacing.one, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
+  switchBtn: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 999 },
   side: {
     position: fixed,
     top: 0,
@@ -219,6 +284,10 @@ const styles = StyleSheet.create({
   },
   cover: { position: fixed, top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)' },
+  sideHost: { position: fixed, top: 0, right: 0, width: 0, height: 0, zIndex: 60 },
+  coverBig: { justifyContent: 'center', alignItems: 'center', padding: Spacing.four },
+  popup: { width: 880, maxWidth: '100%', height: '90%', maxHeight: 980, borderRadius: 20, overflow: 'hidden', ...shadow },
+  bigInner: { width: '100%', maxWidth: 760, alignSelf: 'center' },
   sheet: { height: '88%', borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden', ...shadow },
   grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, borderBottomWidth: StyleSheet.hairlineWidth },

@@ -1,12 +1,14 @@
 import { Link } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Chip, ErrorText, Row } from '@/components/ui';
+import { Button, CharCount, Chip, ErrorText, Row } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
+import { useGrowingInput } from '@/hooks/use-growing-input';
 import { useTheme } from '@/hooks/use-theme';
+import { nearLimit } from '@/lib/limits';
 import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, deleteAssistantMessage, loadAssistant, type AssistantMessage, type PlanChange } from '@/lib/ai-assistant';
 import { AiPlanError, afterSpend, draftInput, draftItems, formatCredits, getAiCredits, type AiCredits, type DraftItem } from '@/lib/ai-trip';
 import { addItem, deleteItem, updateItem } from '@/lib/api';
@@ -20,6 +22,8 @@ import { shortName } from '@/lib/profile';
 import { useTripCheck } from '@/components/trip-check';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 import { TopUpCredits } from './top-up-credits';
+import { takeTripAssistantAsk, useTripAssistantAsk } from '@/lib/ask-bubble';
+import { canEditTrip, selectItems, selectTrip, useStore } from '@/lib/store';
 
 
 
@@ -67,6 +71,8 @@ type AssistantProps = {
   /** A question to send as soon as the chat opens (Trip check's "Fix with assistant"). */
   ask?: string | null;
   onAsked?: () => void;
+  /** In the Ask AI panel: no heading of its own (the panel has one). */
+  inPanel?: boolean;
 };
 
 /** Every plan gets the assistant: it runs on Travel credits, and running out shows a top-up prompt. */
@@ -74,12 +80,46 @@ export function TripAssistant(props: AssistantProps) {
   return <AssistantChat {...props} />;
 }
 
-function AssistantChat({ trip, items, user, people, ask, onAsked }: AssistantProps) {
+/**
+ * The trip's assistant in the Ask AI panel, on the trip's own page, for people who can edit the trip (it
+ * replaced the trip's ✨ Assistant tab). Same shared chat, suggestions and Apply / Undo changes. Null for
+ * anyone else, who get the general Ask AI instead.
+ */
+export function TripAssistantPanel({ tripId, user }: { tripId: string; user: User }) {
+  const trip = useStore(selectTrip(tripId), tripId);
+  const items = useStore(selectItems(tripId), tripId);
+  const ids = trip ? [trip.ownerId, ...trip.memberIds] : [];
+  const people = useStore((st) => ids.map((uid) => st.users.find((u) => u.id === uid)).filter((u): u is User => !!u), ids.join(','));
+  // "Fix with assistant" and Ask AI's "Make this change" leave a question for this trip.
+  const waiting = useTripAssistantAsk(tripId);
+  const [ask, setAsk] = useState<string | null>(null);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => {
+      const text = takeTripAssistantAsk(tripId);
+      if (text) setAsk(text);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [waiting, tripId]);
+  if (!trip || !canEditTrip(trip, user.id)) return null;
+  return <AssistantChat key={tripId} trip={trip} items={items} user={user} people={people} ask={ask} onAsked={() => setAsk(null)} inPanel />;
+}
+
+/** Whether the signed-in person can use the trip assistant on this trip (the panel shows "This trip"). */
+export function useCanAssistTrip(tripId: string | null, userId: string | null): boolean {
+  const trip = useStore(selectTrip(tripId ?? ''), tripId ?? '');
+  return !!tripId && !!trip && canEditTrip(trip, userId);
+}
+
+function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: AssistantProps) {
   const theme = useTheme();
   const settings = useAiSettings();
   const [messages, setMessages] = useState<AssistantMessage[] | null>(null);
   const [credits, setCredits] = useState<AiCredits | null | undefined>(undefined);
   const [text, setText] = useState('');
+  // Grows with the message (about eight lines), then scrolls.
+  const boxRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const box = useGrowingInput(boxRef, 44, 200);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [upgrade, setUpgrade] = useState(false);
@@ -152,6 +192,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked }: AssistantPro
     setBusy(true);
     setError(null);
     setText('');
+    box.reset();
     const pending: AssistantMessage = { id: 'pending', role: 'user', content: m, suggestions: [], changes: [], userId: user.id, createdAt: new Date().toISOString() };
     setMessages((all) => [...(all ?? []), pending]);
     try {
@@ -164,6 +205,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked }: AssistantPro
     } catch (e) {
       setMessages((all) => (all ?? []).filter((x) => x.id !== 'pending'));
       setText(m);
+      box.grow();
       setError((e as Error).message);
       setUpgrade(e instanceof AiPlanError && e.upgrade);
     } finally {
@@ -274,9 +316,11 @@ function AssistantChat({ trip, items, user, people, ask, onAsked }: AssistantPro
     <View style={{ gap: Spacing.three }}>
       <View style={styles.head}>
         <View style={{ flexShrink: 1, gap: 2 }}>
-          <ThemedText type="smallBold">✨ Trip assistant</ThemedText>
+          {inPanel ? null : <ThemedText type="smallBold">✨ Trip assistant</ThemedText>}
           <ThemedText type="small" themeColor="textSecondary">
-            Ask anything about this trip, or for ideas to add. Everyone planning it sees this chat.
+            {inPanel
+              ? `Ask about ${trip.title}, or ask it to change plans: you review each change, with Undo. Everyone planning it sees this chat.`
+              : 'Ask anything about this trip, or for ideas to add. Everyone planning it sees this chat.'}
           </ThemedText>
         </View>
         {messages?.length ? (
@@ -432,13 +476,18 @@ function AssistantChat({ trip, items, user, people, ask, onAsked }: AssistantPro
           ) : null}
           <View style={[styles.composer, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <TextInput
+              ref={boxRef}
               value={text}
-              onChangeText={setText}
+              onChangeText={(t) => {
+                setText(t);
+                box.grow();
+              }}
+              onContentSizeChange={box.onContentSizeChange}
               multiline
               maxLength={ASSISTANT_MESSAGE_MAX}
               placeholder="Ask about this trip, or for ideas…"
               placeholderTextColor={theme.textSecondary}
-              style={[styles.input, { color: theme.text }]}
+              style={[styles.input, { color: theme.text, height: box.height }]}
               accessibilityLabel="Message the trip assistant"
               onKeyPress={(e) => {
                 const ev = e.nativeEvent as { key: string; shiftKey?: boolean };
@@ -450,6 +499,11 @@ function AssistantChat({ trip, items, user, people, ask, onAsked }: AssistantPro
             />
             <Button label="Ask" onPress={() => send()} disabled={busy || !text.trim()} />
           </View>
+          {nearLimit(text.length, ASSISTANT_MESSAGE_MAX) ? (
+            <View style={{ alignSelf: 'flex-end' }}>
+              <CharCount value={text} max={ASSISTANT_MESSAGE_MAX} />
+            </View>
+          ) : null}
           {credits ? (
             <ThemedText type="small" themeColor="textSecondary">
               ✨ {formatCredits(credits.total)} Travel credits · a question uses about {ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} ·{' '}
@@ -472,5 +526,5 @@ const styles = StyleSheet.create({
   applyBtn: { borderWidth: 1.5, borderRadius: Radius.button, paddingVertical: 4, paddingHorizontal: Spacing.three },
   addRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.one },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two, borderWidth: 1, borderRadius: 14, padding: Spacing.two },
-  input: { flex: 1, minHeight: 44, maxHeight: 160, fontSize: 16, padding: Spacing.one },
+  input: { flex: 1, minHeight: 44, maxHeight: 200, fontSize: 16, lineHeight: 22, padding: Spacing.one },
 });
