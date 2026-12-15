@@ -40,6 +40,22 @@ export const AIRPORTS: Airport[] = [
   { code: 'NRT', name: 'Tokyo Narita', city: 'Tokyo', country: 'Japan', aliases: ['tokyo', 'narita'] },
   { code: 'SYD', name: 'Sydney Kingsford Smith', city: 'Sydney', country: 'Australia', aliases: ['sydney'] },
   { code: 'LIS', name: 'Lisbon Humberto Delgado', city: 'Lisbon', country: 'Portugal', aliases: ['lisbon', 'lisboa'] },
+  { code: 'DFW', name: 'Dallas Fort Worth International', city: 'Dallas', country: 'United States', aliases: ['dallas', 'fort worth', 'dallas fort worth'] },
+  { code: 'DEN', name: 'Denver International', city: 'Denver', country: 'United States', aliases: ['denver'] },
+  { code: 'SEA', name: 'Seattle-Tacoma International', city: 'Seattle', country: 'United States', aliases: ['seattle', 'sea-tac', 'tacoma'] },
+  { code: 'LAS', name: 'Harry Reid International', city: 'Las Vegas', country: 'United States', aliases: ['las vegas', 'vegas'] },
+  { code: 'MIA', name: 'Miami International', city: 'Miami', country: 'United States', aliases: ['miami'] },
+  { code: 'IAH', name: 'Houston George Bush Intercontinental', city: 'Houston', country: 'United States', aliases: ['houston'] },
+  { code: 'ORD', name: "Chicago O'Hare International", city: 'Chicago', country: 'United States', aliases: ['chicago', 'o hare', 'ohare'] },
+  { code: 'BOS', name: 'Boston Logan International', city: 'Boston', country: 'United States', aliases: ['boston', 'logan'] },
+  { code: 'ATL', name: 'Hartsfield-Jackson Atlanta International', city: 'Atlanta', country: 'United States', aliases: ['atlanta'] },
+  { code: 'DOH', name: 'Hamad International', city: 'Doha', country: 'Qatar', aliases: ['doha', 'hamad'] },
+  { code: 'DXB', name: 'Dubai International', city: 'Dubai', country: 'United Arab Emirates', aliases: ['dubai'] },
+  { code: 'SIN', name: 'Singapore Changi', city: 'Singapore', country: 'Singapore', aliases: ['singapore', 'changi'] },
+  { code: 'HKG', name: 'Hong Kong International', city: 'Hong Kong', country: 'Hong Kong', aliases: ['hong kong'] },
+  { code: 'FRA', name: 'Frankfurt Airport', city: 'Frankfurt', country: 'Germany', aliases: ['frankfurt'] },
+  { code: 'CDG', name: 'Paris Charles de Gaulle', city: 'Paris', country: 'France', aliases: ['paris', 'charles de gaulle'] },
+  { code: 'IST', name: 'Istanbul Airport', city: 'Istanbul', country: 'Türkiye', aliases: ['istanbul'] },
 ];
 
 /** A status rule: this alliance level or higher gets in, usually only on international trips. */
@@ -66,6 +82,8 @@ export type Lounge = {
   hours?: string;
   about?: string;
   amenities?: string[];
+  /** One of the world's standout lounges (editors' pick), shown in Worth arriving early for. */
+  standout?: boolean;
 };
 
 /** What an admin can change about a lounge, as stored in site_content (kind 'lounge', key = lounge id). */
@@ -137,6 +155,7 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
     highlight: 'Runway views and made-to-order noodles; it gets busy before the late-evening Asia departures.',
   }),
   L('LAX', 'Star Alliance Lounge', 'Tom Bradley International', {
+    standout: true,
     status: STAR_GOLD,
     ticket: 'Business or first class on a Star Alliance flight',
     where: 'Tom Bradley International, past security, on the top level',
@@ -204,6 +223,7 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
     where: 'Terminal 3, past security, in Concourse F',
   }),
   L('SFO', 'United Polaris Lounge', 'International G', {
+    standout: true,
     ticket: 'Polaris business class on a long-haul flight',
     where: 'International Terminal, G gates, past security, near Gate G93',
     highlight: 'Sit-down dining, quiet suites and showers before long flights across the Pacific.',
@@ -237,6 +257,7 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
     highlight: 'Delta runs more than one club here; the one with the outdoor Sky Deck is worth finding.',
   }),
   L('JFK', 'Delta One Lounge', 'Terminal 4', {
+    standout: true,
     ticket: 'Delta One (business class) ticket',
     where: 'Terminal 4, past security, near the Delta gates',
     highlight: "Delta's flagship lounge: a brasserie, a spa area, showers and a terrace.",
@@ -292,6 +313,7 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
     where: 'Terminal 2, past security',
   }),
   L('LHR', 'Virgin Atlantic Clubhouse', 'Terminal 3', {
+    standout: true,
     ticket: 'Virgin Atlantic Upper Class ticket',
     where: 'Terminal 3, past security (Upper Class has its own private security lane)',
     highlight: 'A cocktail bar, a brasserie with table service, a roof terrace and a spa.',
@@ -340,6 +362,7 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
     highlight: 'Big and busy before the evening departures, with a deli, hot food and showers.',
   }),
   L('SYD', 'Qantas International First Lounge', 'Terminal 1 (International)', {
+    standout: true,
     status: OW_EMERALD,
     ticket: 'First class on a oneworld flight',
     where: 'International terminal, past passport control, upstairs',
@@ -362,6 +385,249 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
     ticket: 'Business class on a Star Alliance flight',
     where: 'Terminal 1, past security (separate lounges for Schengen and non-Schengen flights)',
     highlight: 'Portuguese snacks, pastéis de nata and port, with separate rooms for European and long-haul flights.',
+  }),  // London Heathrow (more)
+  L('LHR', 'British Airways Concorde Room', 'Terminal 5', {
+    ticket: 'First class on British Airways',
+    where: 'Terminal 5A, past security, next to the Galleries First lounge',
+    highlight: 'Waiter-served dining in private cabanas and a terrace over the airfield, for first class passengers.',
+    standout: true,
+  }),
+  // Dallas Fort Worth
+  L('DFW', 'The Centurion Lounge', 'Terminal D', {
+    networks: ['centurion'],
+    where: 'Terminal D, past security',
+    highlight: 'A big Centurion Lounge with Texas-inspired dishes and a cocktail bar, right in the international terminal.',
+  }),
+  L('DFW', 'Capital One Lounge', 'Terminal D', {
+    networks: ['capital-one'],
+    where: 'Terminal D, past security',
+    highlight: 'Grab-and-go local food, a full bar and a peloton-style wellness room for a quick reset.',
+  }),
+  L('DFW', 'Admirals Club', 'Terminal D', {
+    networks: ['admirals-club'],
+    status: OW_SAPPHIRE_INTL,
+    where: 'Terminal D, past security, near the American gates',
+  }),
+  L('DFW', 'Flagship Lounge', 'Terminal D', {
+    status: { alliance: 'oneworld', min: 'oneworld Emerald', international: true },
+    ticket: 'Flagship business or first ticket',
+    where: 'Terminal D, past security, near the American gates',
+    highlight: "American's premium lounge at its biggest hub: hot buffet, a Champagne bar and showers.",
+  }),
+  // Denver
+  L('DEN', 'The Centurion Lounge', 'Concourse C', {
+    networks: ['centurion'],
+    where: 'Concourse C, past security, on the mezzanine level',
+    highlight: 'Mountain views from the windows and Colorado craft beer on tap.',
+  }),
+  L('DEN', 'Capital One Lounge', 'Concourse A', {
+    networks: ['capital-one'],
+    where: 'Concourse A, past security',
+    highlight: 'Built for short stops: grab-and-go food, local drinks and quiet rooms.',
+  }),
+  L('DEN', 'United Club', 'Concourse B', {
+    networks: ['united-club'],
+    status: STAR_GOLD_INTL,
+    where: 'Concourse B, past security, near the United gates',
+  }),
+  // Seattle
+  L('SEA', 'The Centurion Lounge', 'Concourse B', {
+    networks: ['centurion'],
+    where: 'Concourse B, past security',
+    highlight: 'Pacific Northwest food and wine, with a view of the airfield from the bar.',
+  }),
+  L('SEA', 'Alaska Lounge', 'Concourse C', {
+    networks: ['alaska-lounge'],
+    status: OW_SAPPHIRE_INTL,
+    where: 'Concourse C, past security, upstairs',
+    highlight: "Alaska's home lounge: the pancake machine, local beer and wine, and a fireplace.",
+  }),
+  L('SEA', 'Alaska Lounge', 'North Satellite', {
+    networks: ['alaska-lounge'],
+    status: OW_SAPPHIRE_INTL,
+    where: 'North Satellite (N gates), past security, on the upper level',
+    highlight: 'The newest Alaska Lounge, with big windows over the airfield and an outdoor terrace.',
+  }),
+  L('SEA', 'Delta Sky Club', 'Concourse A', {
+    networks: ['sky-club'],
+    status: ST_ELITE_PLUS_INTL,
+    where: 'Concourse A, past security, near the Delta gates',
+  }),
+  // Las Vegas
+  L('LAS', 'The Centurion Lounge', 'Terminal 1, Concourse D', {
+    networks: ['centurion'],
+    where: 'Terminal 1, Concourse D, past security',
+    highlight: 'A calm escape from the slot machines in the gate area, with a full cocktail bar.',
+  }),
+  // Miami
+  L('MIA', 'The Centurion Lounge', 'Concourse D', {
+    networks: ['centurion'],
+    where: 'Concourse D, past security',
+    highlight: 'Latin American-inspired dishes and a rum-forward cocktail list.',
+  }),
+  L('MIA', 'Admirals Club', 'Concourse D', {
+    networks: ['admirals-club'],
+    status: OW_SAPPHIRE_INTL,
+    where: 'Concourse D, past security, near the American gates',
+  }),
+  L('MIA', 'Flagship Lounge', 'Concourse D', {
+    status: { alliance: 'oneworld', min: 'oneworld Emerald', international: true },
+    ticket: 'Flagship business or first ticket',
+    where: 'Concourse D, past security, near the American gates',
+    highlight: 'Hot dishes, a Champagne bar and showers before flights to Latin America and Europe.',
+  }),
+  // Houston
+  L('IAH', 'The Centurion Lounge', 'Terminal D', {
+    networks: ['centurion'],
+    where: 'Terminal D, past security',
+    highlight: 'Houston-style comfort food and a cocktail bar.',
+  }),
+  L('IAH', 'United Polaris Lounge', 'Terminal E', {
+    ticket: 'Polaris business class on a long-haul flight',
+    where: 'Terminal E, past security',
+    highlight: 'Sit-down dining, quiet suites and showers before long flights.',
+  }),
+  L('IAH', 'United Club', 'Terminal E', {
+    networks: ['united-club'],
+    status: STAR_GOLD_INTL,
+    where: 'Terminal E, past security, near the United gates',
+  }),
+  // Chicago O'Hare
+  L('ORD', 'United Polaris Lounge', 'Terminal 1', {
+    ticket: 'Polaris business class on a long-haul flight',
+    where: 'Terminal 1, Concourse C, past security',
+    highlight: "United's first Polaris lounge: sit-down dining, daybeds and showers.",
+  }),
+  L('ORD', 'United Club', 'Terminal 1', {
+    networks: ['united-club'],
+    status: STAR_GOLD_INTL,
+    where: 'Terminal 1, past security, near the United gates',
+  }),
+  L('ORD', 'Flagship Lounge', 'Terminal 3', {
+    status: { alliance: 'oneworld', min: 'oneworld Emerald', international: true },
+    ticket: 'Flagship business or first ticket',
+    where: 'Terminal 3, past security, near the American gates',
+  }),
+  L('ORD', 'Admirals Club', 'Terminal 3', {
+    networks: ['admirals-club'],
+    status: OW_SAPPHIRE_INTL,
+    where: 'Terminal 3, past security, near the American gates',
+  }),
+  // Boston
+  L('BOS', 'Chase Sapphire Lounge by The Club', 'Terminal B', {
+    networks: ['chase-sapphire', 'priority-pass'],
+    where: 'Terminal B, past security',
+    highlight: 'Chase’s first Sapphire Lounge: New England dishes, a bar and a wellness room.',
+  }),
+  L('BOS', 'Delta Sky Club', 'Terminal A', {
+    networks: ['sky-club'],
+    status: ST_ELITE_PLUS_INTL,
+    where: 'Terminal A, past security, near the Delta gates',
+  }),
+  // Atlanta
+  L('ATL', 'Delta Sky Club', 'Concourse F', {
+    networks: ['sky-club'],
+    status: ST_ELITE_PLUS_INTL,
+    where: 'Concourse F (international), past security',
+    highlight: 'Has an open-air Sky Deck with runway views, one of the best spots in the world’s busiest airport.',
+  }),
+  L('ATL', 'The Club ATL', 'Concourse F', {
+    networks: ['priority-pass'],
+    where: 'Concourse F (international), past security',
+    highlight: 'A Priority Pass lounge with snacks, a bar and calmer seats than the busy F gates.',
+  }),
+  // Doha
+  L('DOH', 'Al Mourjan Business Lounge', 'Hamad International', {
+    ticket: 'Business class on Qatar Airways',
+    where: 'Hamad International, past the central duty-free hall, upstairs',
+    highlight: 'Huge and calm: a water feature running its length, à la carte dining and quiet rooms with daybeds.',
+    standout: true,
+  }),
+  L('DOH', 'Al Safwa First Lounge', 'Hamad International', {
+    ticket: 'First class on Qatar Airways',
+    where: 'Hamad International, past security, near the central hall',
+    highlight: 'One of the grandest lounges anywhere: fine dining, a spa, a quiet room and a prayer room.',
+    standout: true,
+  }),
+  // Dubai
+  L('DXB', 'Emirates Business Class Lounge', 'Terminal 3', {
+    ticket: 'Business class on Emirates',
+    where: 'Terminal 3, Concourse B, upstairs, with gates straight from the lounge',
+    highlight: 'Board straight from the lounge, plus buffets, a Moët bar and a cigar room.',
+    standout: true,
+  }),
+  L('DXB', 'Emirates First Class Lounge', 'Terminal 3', {
+    ticket: 'First class on Emirates',
+    where: 'Terminal 3, Concourse A, upstairs, with gates straight from the lounge',
+    highlight: 'A whole floor of the concourse: sit-down dining, a spa, Champagne and boarding from the lounge.',
+    standout: true,
+  }),
+  // Singapore
+  L('SIN', 'SilverKris Lounge', 'Terminal 3', {
+    status: STAR_GOLD,
+    ticket: 'Business class on Singapore Airlines',
+    where: 'Terminal 3, past immigration, on the upper level',
+    highlight: "Singapore Airlines' home lounge: laksa, chicken rice and a long bar.",
+    standout: true,
+  }),
+  L('SIN', 'The Private Room', 'Terminal 3', {
+    ticket: 'Suites or first class on Singapore Airlines',
+    where: 'Terminal 3, inside the SilverKris Lounge',
+    highlight: 'Waiter-served dining with Champagne, hidden inside the SilverKris Lounge for first class.',
+    standout: true,
+  }),
+  // Hong Kong
+  L('HKG', 'Cathay Pacific The Pier Business', 'Terminal 1', {
+    status: OW_SAPPHIRE,
+    ticket: 'Business class on a oneworld flight',
+    where: 'Terminal 1, near Gate 65',
+    highlight: 'A noodle bar, a tea house and day suites. Often called one of the best business lounges in the world.',
+    standout: true,
+  }),
+  L('HKG', 'Cathay Pacific The Wing First', 'Terminal 1', {
+    status: OW_EMERALD,
+    ticket: 'First class on a oneworld flight',
+    where: 'Terminal 1, near Gate 2, upstairs',
+    highlight: 'Private cabanas with bathtubs, a Champagne bar and dining at The Haven.',
+    standout: true,
+  }),
+  L('HKG', 'Plaza Premium Lounge', 'Terminal 1', {
+    networks: ['priority-pass'],
+    where: 'Terminal 1, past immigration',
+    highlight: 'Made-to-order noodles and showers, open to Priority Pass members.',
+  }),
+  // Frankfurt
+  L('FRA', 'Lufthansa First Class Terminal', 'Terminal 1', {
+    ticket: 'First class on Lufthansa',
+    where: 'Its own building next to Terminal 1, with its own security and a car to the plane',
+    highlight: 'A whole terminal for first class: a personal assistant, a cigar lounge, a whisky bar and a Porsche or Mercedes to the plane.',
+    standout: true,
+  }),
+  L('FRA', 'Lufthansa Senator Lounge', 'Terminal 1', {
+    status: STAR_GOLD,
+    ticket: 'First class on a Star Alliance flight',
+    where: 'Terminal 1, past security (Schengen and non-Schengen lounges)',
+  }),
+  // Paris Charles de Gaulle
+  L('CDG', 'Air France La Première Lounge', 'Terminal 2E', {
+    ticket: 'La Première (first class) on Air France',
+    where: 'Terminal 2E, Hall K or Hall M',
+    highlight: 'A Michelin-starred chef’s menu, a Champagne bar and a spa, with a car to the plane.',
+    standout: true,
+  }),
+  L('CDG', 'Air France Business Lounge', 'Terminal 2E', {
+    status: ST_ELITE_PLUS_INTL,
+    ticket: 'Business class on a SkyTeam flight',
+    where: 'Terminal 2E, Hall L, past security',
+    highlight: 'French pastries, a hot buffet, a Clarins spa and windows onto the apron.',
+  }),
+  // Istanbul
+  L('IST', 'Turkish Airlines Lounge Business', 'Istanbul Airport', {
+    status: STAR_GOLD_INTL,
+    ticket: 'Business class on Turkish Airlines or a Star Alliance flight',
+    where: 'Istanbul Airport, international departures, past passport control',
+    highlight: 'Enormous, with live cooking stations serving Turkish dishes, a cinema room and day rooms.',
+    standout: true,
   }),
 ];
 
@@ -438,7 +704,7 @@ export function loungeKind(l: Lounge): LoungeKind {
   if (n.includes('capital-one')) return 'capital-one';
   if (n.length && n.every((x) => x === 'priority-pass')) return 'independent';
   if (n.length) return 'airline-club';
-  if (/^(first|polaris|delta one|flagship|virgin atlantic upper)/i.test(l.ticket ?? '') || /first/i.test(l.name)) return 'premium';
+  if (/^(first|polaris|delta one|flagship|virgin atlantic upper|suites|la premi)/i.test(l.ticket ?? '') || /first|private room|concorde|la premi/i.test(l.name)) return 'premium';
   return 'business';
 }
 

@@ -78,6 +78,9 @@ export const STAND_IN: Record<string, string[]> = {
   rental: ['bright apartment interior', 'vacation rental living room'],
   camping: ['campsite tent', 'camping under stars'],
   lounge: ['airport lounge', 'airport lounge seating'],
+  // Lounge cards with no photo of their own (lounge-card.tsx): a bar for card lounges, a dining room for first class.
+  'lounge-bar': ['airport lounge bar', 'cocktail bar lounge interior'],
+  'lounge-premium': ['luxury lounge interior', 'fine dining room interior'],
   // Getting there
   flight: ['airplane wing window view', 'airplane in sky', 'airport terminal departures'],
   train: ['train travel scenic', 'railway station platform'],
