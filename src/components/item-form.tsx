@@ -862,7 +862,7 @@ export function ItemForm({
                   {lookOut ? (
                     <>
                       {' '}
-                      <ThemedText type="smallBold" style={{ color: Accent }} onPress={() => router.push('/pricing?show=credits')}>
+                      <ThemedText type="smallBold" style={{ color: Accent }} onPress={() => router.push('/account/billing?show=credits')}>
                         Get Travel credits
                       </ThemedText>
                       {' · '}

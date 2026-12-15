@@ -22,7 +22,7 @@ export function TopUpCredits({ monthly, what = 'keep going' }: { monthly: number
           : `Top up with a credit pack to ${what}. Packs work on every plan, Free included, and never expire.`}
       </ThemedText>
       <View style={{ flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' }}>
-        <Button label="Top up credits" onPress={() => router.push('/pricing?show=credits')} />
+        <Button label="Top up credits" onPress={() => router.push('/account/billing?show=credits')} />
         {monthly ? null : <Button label="See plans" variant="secondary" onPress={() => router.push('/pricing')} />}
       </View>
     </View>

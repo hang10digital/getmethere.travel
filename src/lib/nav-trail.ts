@@ -62,6 +62,7 @@ const STATIC: Record<string, string> = {
   '/alerts': 'Fare alerts',
   '/documents': 'Travel documents',
   '/pricing': 'Pricing',
+  '/account/billing': 'Plan & billing',
   '/pro': 'For travel planners',
   '/trips/new': 'New trip',
   '/trips/ai': 'AI trip planner',
