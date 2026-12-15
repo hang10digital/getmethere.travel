@@ -33,7 +33,7 @@ const MAX_PICKS = 6;
 const JUDGE_MODEL = DEFAULT_MODEL;
 /** Credits a traveller needs to start a judge (about one typical judge). */
 const JUDGE_HOLD = 100;
-const PAGES = ['cities', 'trips', 'lists', 'days', 'flights', 'hotels'] as const;
+const PAGES = ['cities', 'trips', 'lists', 'days', 'flights', 'hotels', 'flightpoints', 'hotelpoints'] as const;
 type Page = (typeof PAGES)[number];
 
 const ABOUT: Record<Page, string> = {
@@ -43,6 +43,8 @@ const ABOUT: Record<Page, string> = {
   days: 'Discover → Trips → Sample days: single real days from travellers\' trips, stop by stop, in cities around the world.',
   flights: 'Discover → Flights → Deals: cheap round-trip and one-way fares from one airport or city to many destinations.',
   hotels: 'Discover → Hotels: a hand-picked list of hotels worth a trip, by brand and country.',
+  flightpoints: 'Discover → Flights → Points: award seats bookable with airline points and miles, with points price, cabin, seats left and the value of a point (cents per point vs the cash fare).',
+  hotelpoints: 'Discover → Hotels → Points: hotel award nights bookable with hotel points, with points per night, award category, perks and the value of a point.',
 };
 
 type Option = { value: string; label: string };
