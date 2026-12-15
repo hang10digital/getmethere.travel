@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ItemCost } from '@/lib/budget';
 import { LIMITS } from '@/lib/limits';
@@ -36,6 +36,10 @@ export type InlineEdit = {
   people?: User[];
   /** Dates and times can change (planners, on plans that are on a day). */
   when?: boolean;
+  /** The trip's days, so a date is one tap ("Day 3 · Sun, Apr 4"); other dates still go through a date field. */
+  days?: string[];
+  /** Ideas: the trip days it'd fit best (same town, lighter days), marked on the date tiles. */
+  suggested?: string[];
   /** Opens the full form, for the type, name, place or route. */
   full?: () => void;
 };
@@ -245,6 +249,150 @@ const keys = (finish: (keep: boolean) => void, enter = true) =>
       }
     : {};
 
+const part = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { ...o, timeZone: 'UTC' });
+const TILE = 58;
+const GAP = 6;
+
+/**
+ * A date picked from the trip's days in one tap: a sideways row of same-size day tiles (weekday, date,
+ * month; "Day 3" under it), the picked one scrolled into view, a suggested day marked with a dot. "Other"
+ * opens a date field for anything outside the trip; `none` adds a "No date" tile first. `after` keeps only
+ * later days (a check-out). Without trip days it's just the date field.
+ */
+export function DayChoice({
+  label,
+  value,
+  onChange,
+  days,
+  after,
+  none,
+  suggested,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  days?: string[];
+  after?: string;
+  none?: string;
+  /** Days to mark as a good fit (a dot and a note), e.g. the same town's days for an idea. */
+  suggested?: string[];
+}) {
+  const theme = useTheme();
+  const all = days ?? [];
+  const choices = all.filter((d) => !after || d > after);
+  const [other, setOther] = useState(!!value && !choices.includes(value));
+  const scroller = useRef<ScrollViewInstance>(null);
+  const [rowWidth, setRowWidth] = useState(0);
+  const [contentWidth, setContentWidth] = useState(0);
+  const [x, setX] = useState(0);
+  const overflows = rowWidth > 0 && contentWidth > rowWidth + 4;
+  const picked = choices.indexOf(value);
+  // Open with the picked day (or the first suggested one) in view.
+  const focus = picked >= 0 ? picked : choices.findIndex((d) => suggested?.includes(d));
+  useEffect(() => {
+    if (focus > 1) scroller.current?.scrollTo({ x: (focus + (none ? 1 : 0) - 1) * (TILE + GAP), animated: false });
+    // Only on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!choices.length) return <DateField label={label || 'Date'} value={value} onChange={onChange} min={after || undefined} />;
+
+  const tile = (key: string, on: boolean, onPress: () => void, a11y: string, lines: [string, string, string], dot = false) => (
+    <Pressable
+      key={key}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={a11y}
+      style={({ pressed }) => [
+        styles.tile,
+        { borderColor: on ? theme.text : theme.backgroundSelected, backgroundColor: on ? theme.text : pressed ? theme.backgroundSelected : theme.background },
+      ]}>
+      <ThemedText style={[styles.tileSmall, { color: on ? theme.background : theme.textSecondary }]}>{lines[0]}</ThemedText>
+      <ThemedText style={[styles.tileBig, { color: on ? theme.background : theme.text }]}>{lines[1]}</ThemedText>
+      <ThemedText style={[styles.tileSmall, { color: on ? theme.background : theme.textSecondary }]}>{lines[2]}</ThemedText>
+      {dot ? <View style={[styles.dot, { backgroundColor: on ? theme.background : Accent }]} /> : null}
+    </Pressable>
+  );
+  // Pages by whole tiles, so a date never ends up cut in half at the edge.
+  const arrow = (dir: 1 | -1) => {
+    const end = dir < 0 ? x <= 4 : x + rowWidth >= contentWidth - 4;
+    const step = Math.max(1, Math.floor(rowWidth / (TILE + GAP)) - 1) * (TILE + GAP);
+    return (
+      <Pressable
+        onPress={() => scroller.current?.scrollTo({ x: Math.max(0, Math.round((x + dir * step) / (TILE + GAP)) * (TILE + GAP)), animated: true })}
+        disabled={end}
+        accessibilityRole="button"
+        accessibilityLabel={dir < 0 ? 'Earlier days' : 'Later days'}
+        hitSlop={6}
+        style={[styles.arrow, { borderColor: theme.backgroundSelected, backgroundColor: theme.background, opacity: end ? 0.35 : 1 }]}>
+        <ThemedText style={{ fontSize: 18, lineHeight: 20, color: theme.text }}>{dir < 0 ? '‹' : '›'}</ThemedText>
+      </Pressable>
+    );
+  };
+  const dayNo = (d: string) => all.indexOf(d) + 1;
+  const firstSuggested = choices.find((d) => suggested?.includes(d));
+  const summary = other
+    ? 'Another date'
+    : value && picked >= 0
+      ? `Day ${dayNo(value)} · ${part(value, { weekday: 'long', month: 'short', day: 'numeric' })}`
+      : none && !value
+        ? none
+        : '';
+  return (
+    <View style={{ gap: Spacing.one + 2, minWidth: 0, flexBasis: '100%' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, flexWrap: 'wrap' }}>
+        {label ? <ThemedText type="smallBold">{label}</ThemedText> : null}
+        {summary ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {summary}
+          </ThemedText>
+        ) : null}
+      </View>
+      {/* ‹ tiles › : the arrows sit beside the row, never over a date, and only when there's more to see. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
+        {overflows ? arrow(-1) : null}
+        <ScrollView
+          ref={scroller}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={32}
+          style={{ flex: 1 }}
+          onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}
+          onContentSizeChange={(w) => setContentWidth(w)}
+          onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}
+          contentContainerStyle={{ gap: GAP, paddingBottom: 2 }}>
+        {none ? tile('none', !value && !other, () => (setOther(false), onChange('')), none, ['', '–', none.replace(/^No /, 'No ')]) : null}
+        {choices.map((d) =>
+          tile(
+            d,
+            !other && d === value,
+            () => (setOther(false), onChange(d)),
+            `Day ${dayNo(d)}, ${part(d, { weekday: 'long', month: 'long', day: 'numeric' })}${suggested?.includes(d) ? ', suggested' : ''}`,
+            [part(d, { weekday: 'short' }), part(d, { day: 'numeric' }), part(d, { month: 'short' })],
+            !!suggested?.includes(d),
+          ),
+        )}
+        {tile('other', other, () => setOther(true), 'Another date', ['', '…', 'Other'])}
+        </ScrollView>
+        {overflows ? arrow(1) : null}
+      </View>
+      {firstSuggested && !other && value !== firstSuggested ? (
+        <Pressable onPress={() => onChange(firstSuggested)} hitSlop={6} accessibilityRole="button" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
+          <View style={[styles.dot, { position: 'relative', bottom: 0, backgroundColor: Accent }]} />
+          <ThemedText type="small" themeColor="textSecondary">
+            Suggested: Day {dayNo(firstSuggested)}, {part(firstSuggested, { weekday: 'short', month: 'short', day: 'numeric' })}
+          </ThemedText>
+        </Pressable>
+      ) : null}
+      {other ? (
+        <View style={{ flexDirection: 'row' }}>
+          <DateField label="Date" value={value} onChange={onChange} min={after || undefined} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** Date and time of a start or an end. */
 export function WhenEditor({
   day,
@@ -252,6 +400,8 @@ export function WhenEditor({
   dayLabel,
   timeLabel,
   showDay,
+  days,
+  after,
   commit,
   close,
 }: {
@@ -261,6 +411,10 @@ export function WhenEditor({
   timeLabel: string;
   /** False for a same-day end (only the time). */
   showDay: boolean;
+  /** The trip's days, offered as one-tap choices. */
+  days?: string[];
+  /** Only days after this one (an end). */
+  after?: string;
   commit: (day: string, time: string) => string | void;
   close: () => void;
 }) {
@@ -276,7 +430,7 @@ export function WhenEditor({
       onKeyDown={Platform.OS === 'web' ? (e: KeyboardEvent) => (e.key === 'Enter' ? finish(true) : e.key === 'Escape' ? finish(false) : undefined) : undefined}
       style={{ gap: Spacing.two }}>
       <View style={styles.pair}>
-        {showDay ? <DateField label={dayLabel} value={draft.day} onChange={(v) => setDraft({ ...draft, day: v })} /> : null}
+        {showDay ? <DayChoice label={dayLabel} value={draft.day} days={days} after={after} onChange={(v) => setDraft({ ...draft, day: v })} /> : null}
         <DateField label={timeLabel} mode="time" value={draft.time} onChange={(v) => setDraft({ ...draft, time: v })} />
       </View>
       <EditorFoot finish={finish} error={error} />
@@ -292,11 +446,16 @@ export function IdeaDateEditor({
   day,
   endDay,
   endLabel,
+  days,
+  suggested,
   commit,
   close,
 }: {
   day: string;
   endDay: string;
+  /** The trip's days, offered as one-tap choices. */
+  days?: string[];
+  suggested?: string[];
   /** "Check-out" for a stay; null hides the end date. */
   endLabel: string | null;
   commit: (day: string, endDay: string) => string | void;
@@ -315,8 +474,19 @@ export function IdeaDateEditor({
       onKeyDown={Platform.OS === 'web' ? (e: KeyboardEvent) => (e.key === 'Enter' ? finish(true) : e.key === 'Escape' ? finish(false) : undefined) : undefined}
       style={{ gap: Spacing.two }}>
       <View style={styles.pair}>
-        <DateField label={endLabel ? 'Check-in' : 'Date'} value={draft.day} onChange={(v) => setDraft({ ...draft, day: v })} />
-        {endLabel ? <DateField label={endLabel} value={draft.endDay} onChange={(v) => setDraft({ ...draft, endDay: v })} /> : null}
+        <DayChoice
+          // A single date sits under the row's own "Date" label; a stay names both ends.
+          label={endLabel ? 'Check-in' : ''}
+          value={draft.day}
+          days={days}
+          suggested={suggested}
+          none="No date"
+          // A new check-in keeps the stay's length where it can; a check-out before it is cleared.
+          onChange={(v) => setDraft({ day: v, endDay: v && draft.endDay > v ? draft.endDay : '' })}
+        />
+        {endLabel && draft.day ? (
+          <DayChoice label={endLabel} value={draft.endDay} days={days} after={draft.day} onChange={(v) => setDraft({ ...draft, endDay: v })} />
+        ) : null}
       </View>
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
         It stays in Ideas. Move it to the itinerary when it&apos;s decided.
@@ -632,6 +802,11 @@ const styles = StyleSheet.create({
   value: { flex: 1 },
   editing: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.two, marginHorizontal: -6 },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'flex-end' },
+  tile: { width: TILE, borderWidth: 1, borderRadius: 12, alignItems: 'center', paddingTop: 6, paddingBottom: 8 },
+  tileSmall: { fontSize: 11, lineHeight: 14, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.3 },
+  tileBig: { fontSize: 18, lineHeight: 23, fontWeight: '700' },
+  dot: { position: 'absolute', bottom: 3, width: 5, height: 5, borderRadius: 3 },
+  arrow: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   foot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
   input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: 10, fontSize: 16 },
   multi: { minHeight: 84, textAlignVertical: 'top' },
