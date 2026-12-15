@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router, type Href } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
 import { AiFeedbackBar } from '@/components/ai-feedback-bar';
 import { AiModeTabs, CreditsBadge, useHeroPhoto } from '@/components/ai-planner-home';
@@ -736,7 +736,7 @@ const CARD_GAP = Spacing.three;
  */
 function CardRow({ children }: { children: ReactNode[] }) {
   const theme = useTheme();
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const [width, setWidth] = useState(0);
   const [x, setX] = useState(0);
   const unit = CARD_W + CARD_GAP;
