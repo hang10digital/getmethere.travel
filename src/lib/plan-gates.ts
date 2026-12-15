@@ -1,6 +1,6 @@
 import { useIsAdmin } from './admin';
 import { selectCurrentUser, useStore } from './store';
-import { ALERT_PLANS, POINTS_PLANS } from './plans';
+import { ALERT_PLANS, alertPlans, DEAL_ALERT_LIMIT, POINTS_PLANS } from './plans';
 
 /**
  * What each plan unlocks beyond Free, in one place (the pricing page's COMPARE table says the same).
@@ -30,11 +30,22 @@ export function usePointsAccess(): boolean | null {
   return admin;
 }
 
-/** Can the signed-in person save fare alerts (Jetsetter and Professional)? null while we check for admin. */
-export function useAlertsAccess(): boolean | null {
+/**
+ * Can the signed-in person save alerts? Deal (cash fare) alerts: Explorer and up. Points seat alerts: Jetsetter
+ * and Professional. With no kind: any alerts at all. null while we check for admin.
+ */
+/** How many fare deal alerts the signed-in person may keep (admins: 25). */
+export function useDealAlertLimit(): number {
   const user = useStore(selectCurrentUser);
   const admin = useIsAdmin(user?.id);
-  if (user && ALERT_PLANS.includes(user.plan)) return true;
+  if (!user) return 0;
+  return admin ? 25 : (DEAL_ALERT_LIMIT[user.plan] ?? 1);
+}
+
+export function useAlertsAccess(kind?: 'points' | 'cash'): boolean | null {
+  const user = useStore(selectCurrentUser);
+  const admin = useIsAdmin(user?.id);
+  if (user && (kind ? alertPlans(kind) : ALERT_PLANS).includes(user.plan)) return true;
   if (!user) return false;
   return admin;
 }

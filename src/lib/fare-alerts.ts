@@ -3,8 +3,8 @@
  * - points: award seats (route or region, cabin, programs, max points, nonstop, months, seats needed);
  * - cash: cheap fares (route or region, cabin, max price, nonstop, months).
  *
- * Alerts are a Jetsetter (and Professional) feature: ALERT_PLANS in plans.ts, enforced by the trigger in
- * supabase/fare-alerts.sql. Cash fare alerts are checked daily (and right after saving) by api/alerts-check.ts
+ * Fare deal (cash) alerts: every plan, DEAL_ALERT_LIMIT each (Free 1, Traveller 3, Explorer+ 25). Points alerts:
+ * Jetsetter and Professional. Enforced by the trigger in supabase/fare-alert-plans.sql. Cash fare alerts are checked daily (and right after saving) by api/alerts-check.ts
  * against the live Aviasales fare feed; matches land in the 🔔 (notifications.ts) and by email when `email` is on.
  * Points alerts wait for a live award seat feed; their check note says so.
  *
@@ -147,7 +147,10 @@ function readable(message: string): string {
 }
 
 export async function loadAlerts(force = false): Promise<FareAlert[]> {
-  if (!supabase) return (alerts ??= []);
+  if (!supabase) {
+    if (!alerts) set([]);
+    return alerts ?? [];
+  }
   if (alerts && !force) return alerts;
   if (loading) return alerts ?? [];
   loading = true;

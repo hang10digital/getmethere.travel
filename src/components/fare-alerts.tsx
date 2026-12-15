@@ -14,11 +14,12 @@ import {
   deleteAlert,
   EMPTY_ALERT,
   updateAlert,
+  useAlerts,
   type AlertKind,
   type FareAlert,
   type NewAlert,
 } from '@/lib/fare-alerts';
-import { useAlertsAccess } from '@/lib/plan-gates';
+import { useAlertsAccess, useDealAlertLimit } from '@/lib/plan-gates';
 import { programLabel } from '@/lib/points-deals';
 import { rewardsPrograms } from '@/lib/rewards';
 import { selectCurrentUser, useStore } from '@/lib/store';
@@ -41,8 +42,8 @@ function comingMonths(): string[] {
 }
 
 /**
- * "🔔 Create alert": opens the alert sheet filled in from the search on screen. Jetsetter and Professional
- * get the form; everyone else sees what Jetsetter adds. Signed-out people go to sign in.
+ * "🔔 Create alert": opens the alert sheet filled in from the search on screen. Fare deal alerts work on every
+ * plan (Free 1, Traveller 3, Explorer+ 25); points alerts need Jetsetter. Others see the upsell; signed-out people sign in.
  */
 export function CreateAlertButton({ start, label = 'Create alert' }: { start: NewAlert; label?: string }) {
   const user = useStore(selectCurrentUser);
@@ -65,11 +66,16 @@ export function CreateAlertButton({ start, label = 'Create alert' }: { start: Ne
 /** Create a new alert (from `start`) or change one (`editing`). */
 export function AlertSheet({ start, editing, onClose }: { start: NewAlert; editing?: FareAlert; onClose: () => void }) {
   const theme = useTheme();
-  const access = useAlertsAccess();
   const [a, setA] = useState<NewAlert>(start);
+  const kindAccess = useAlertsAccess(a.kind);
+  // Fare deal alerts: Free gets 1 and Traveller 3 as a taster; past that, the Explorer upsell.
+  const dealLimit = useDealAlertLimit();
+  const { alerts: mine } = useAlerts();
+  const dealsUsed = (mine ?? []).filter((x) => x.kind === 'cash' && x.id !== editing?.id).length;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const access = kindAccess && a.kind === 'cash' && !editing && !saved && dealsUsed >= dealLimit ? false : kindAccess;
   const patch = (p: Partial<NewAlert>) => setA((x) => ({ ...x, ...p }));
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const points = a.kind === 'points';
@@ -110,7 +116,20 @@ export function AlertSheet({ start, editing, onClose }: { start: NewAlert; editi
           </View>
 
           {access === false ? (
-            <AlertsUpsell />
+            <>
+              {editing ? null : (
+                <Segmented
+                  accessibilityLabel="Alert type"
+                  value={a.kind}
+                  onChange={(kind: AlertKind) => patch({ kind })}
+                  options={[
+                    { value: 'points', label: 'Points seats' },
+                    { value: 'cash', label: 'Cash fares' },
+                  ]}
+                />
+              )}
+              <AlertsUpsell kind={a.kind} used={a.kind === 'cash' ? dealsUsed : undefined} />
+            </>
           ) : saved ? (
             <View style={[styles.box, { backgroundColor: AccentTint }]}>
               <ThemedText type="smallBold" style={{ color: '#0B5D52' }}>
