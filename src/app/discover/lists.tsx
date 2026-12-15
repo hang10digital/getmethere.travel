@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
-import { FilterBar, ShowMore } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, ShowMore } from '@/components/explore-ui';
 import { usePagedSearch, WhereField } from '@/components/library-ui';
 import { ListCard } from '@/components/list-ui';
 import { CardGrid } from '@/components/place-card';
@@ -10,7 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { TripTabs } from '@/components/trip-tabs';
 import { ErrorText, Screen } from '@/components/ui';
 import { useDebounced } from '@/hooks/use-debounced';
-import { searchLists, type LibrarySort } from '@/lib/discover-search';
+import { searchLists, type LibrarySort, type ListKind, type ListMaker, type ListSearch, type ListSize, type ListType } from '@/lib/discover-search';
 import type { TravelList } from '@/lib/lists';
 import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
 import { Spacing } from '@/constants/theme';
@@ -20,19 +20,49 @@ const SORTS: { value: LibrarySort; label: string }[] = [
   { value: 'popular', label: 'Popular' },
   { value: 'newest', label: 'Newest' },
 ];
+const KINDS: { value: ListKind; label: string }[] = [
+  { value: 'eat', label: 'Eat & drink' },
+  { value: 'see', label: 'See & do' },
+  { value: 'stay', label: 'Where to stay' },
+];
+const SIZES: { value: ListSize; label: string }[] = [
+  { value: 'short', label: 'Short (up to 5 places)' },
+  { value: 'mid', label: '6 to 10 places' },
+  { value: 'long', label: 'Long (11 or more)' },
+];
+const MAKERS: { value: ListMaker; label: string }[] = [
+  { value: 'local', label: 'Locals' },
+  { value: 'visitor', label: 'Visitors' },
+];
+const TYPES: { value: ListType; label: string }[] = [
+  { value: 'ranked', label: 'Ranked (top lists)' },
+  { value: 'picks', label: 'Picks (in no order)' },
+];
 
 /** Discover → Lists: every public list from every city, most saved first. */
 export default function DiscoverListsScreen() {
   usePageMeta({ title: 'Travel lists from real travellers', description: 'The best lists of places to eat, drink, see and stay, from travellers in every city.' });
   const [to, setTo] = useState('');
+  const [kinds, setKinds] = useState<ListKind[]>([]);
+  const [sizes, setSizes] = useState<ListSize[]>([]);
+  const [makers, setMakers] = useState<ListMaker[]>([]);
+  const [types, setTypes] = useState<ListType[]>([]);
   const [sort, setSort] = useState<LibrarySort>('popular');
   const where = useDebounced(to);
-  const found = usePagedSearch<TravelList>(`${where.trim()}|${sort}`, async (offset, limit) => {
-    const r = await searchLists(where, sort, offset, limit);
+  const search: ListSearch = { to: where.trim(), kinds, sizes, makers, types, sort };
+  const found = usePagedSearch<TravelList>(JSON.stringify(search), async (offset, limit) => {
+    const r = await searchLists(search, offset, limit);
     return { rows: r.lists, total: r.total };
   });
-  const searching = !!where.trim();
-  // ✨ AI search: lists only filter by place, so the AI mostly works out where ("tacos near the beach" → San Diego).
+  const filtered = !!(to || kinds.length || sizes.length || makers.length || types.length);
+  const clear = () => {
+    setTo('');
+    setKinds([]);
+    setSizes([]);
+    setMakers([]);
+    setTypes([]);
+  };
+  // ✨ AI search: works out where ("tacos near the beach" → San Diego) and the kind of list.
   const aiFields: AiField[] = [
     {
       key: 'to',
@@ -42,6 +72,10 @@ export default function DiscoverListsScreen() {
       get: () => to,
       set: setTo,
     },
+    { key: 'kind', label: 'Kind', kind: 'multi', options: KINDS, get: () => kinds, set: (v) => setKinds(v as ListKind[]) },
+    { key: 'size', label: 'Size', kind: 'multi', options: SIZES, hint: 'Only when the question asks for a short or long list', get: () => sizes, set: (v) => setSizes(v as ListSize[]) },
+    { key: 'maker', label: 'Made by', kind: 'multi', options: MAKERS, hint: 'Only when the question asks for locals or visitors', get: () => makers, set: (v) => setMakers(v as ListMaker[]) },
+    { key: 'type', label: 'Type', kind: 'multi', options: TYPES, hint: 'Ranked only when the question asks for a ranking or "best"', get: () => types, set: (v) => setTypes(v as ListType[]) },
   ];
   const ai = useAiSearch<LibrarySort, TravelList>({
     page: 'lists',
@@ -51,7 +85,18 @@ export default function DiscoverListsScreen() {
     setSort,
     judge: {
       noun: 'lists',
-      load: async (v, s) => (await searchLists(typeof v.to === 'string' ? v.to.trim() : '', s as LibrarySort, 0, AI_JUDGE_MAX)).lists,
+      load: async (v, s) => {
+        const arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
+        const q: ListSearch = {
+          to: typeof v.to === 'string' ? v.to.trim() : '',
+          kinds: arr('kind') as ListKind[],
+          sizes: arr('size') as ListSize[],
+          makers: arr('maker') as ListMaker[],
+          types: arr('type') as ListType[],
+          sort: s as LibrarySort,
+        };
+        return (await searchLists(q, 0, AI_JUDGE_MAX)).lists;
+      },
       id: (l) => l.id,
       label: (l) =>
         [l.title, `in ${l.cityKey}`, l.intro?.slice(0, 100) ?? '', l.items.length ? `places: ${l.items.slice(0, 8).map((i) => i.name).join(', ')}` : ''].filter(Boolean).join(' · '),
@@ -69,11 +114,16 @@ export default function DiscoverListsScreen() {
         ideas={['Best taco lists in Mexico', 'Rooftop bars in Europe', 'Coffee shops in Tokyo']}
         renderOff={(toggle) => <WhereField value={to} onChange={setTo} accessory={toggle} />}
       />
-      <FilterBar count={fit ? fit.length : found.total} noun={['list', 'lists']} onClear={to ? () => setTo('') : undefined} sorts={SORTS} sort={sort} onSort={setSort} />
+      <FilterBar count={fit ? fit.length : found.total} noun={['list', 'lists']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+        <MultiSelect label="Kind" values={kinds} options={KINDS} onChange={(v) => setKinds(v as ListKind[])} />
+        <MultiSelect label="Made by" values={makers} options={MAKERS} onChange={(v) => setMakers(v as ListMaker[])} />
+        <MultiSelect label="Type" values={types} options={TYPES} onChange={(v) => setTypes(v as ListType[])} />
+        <MultiSelect label="Size" values={sizes} options={SIZES} onChange={(v) => setSizes(v as ListSize[])} />
+      </FilterBar>
       <AiAnswer ai={ai} />
       <ErrorText message={found.error} />
       {!fit && !found.loading && found.total === 0 && (
-        <ThemedText themeColor="textSecondary">{searching ? 'No lists for there yet. Try a wider place, like a country or continent.' : 'No public lists yet. Make one from any city page.'}</ThemedText>
+        <ThemedText themeColor="textSecondary">{filtered ? 'No lists like that yet. Try a wider place, or fewer filters.' : 'No public lists yet. Make one from any city page.'}</ThemedText>
       )}
       {fit ? (
         <>
