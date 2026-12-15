@@ -392,6 +392,8 @@ export default function PlaceScreen() {
               {inArea.blurb ? ` · ${(inArea.blurb.match(/^[^.]*\.?/)?.[0] ?? '')}` : ''}
             </ThemedText>
           ) : null}
+          {owner ? <OwnerSection business={owner} name={name} onTap={(kind) => logPlaceEvent(placeKey, kind)} /> : null}
+
           <Section title="About">
             {wiki?.summary ? (
               <>
@@ -407,8 +409,6 @@ export default function PlaceScreen() {
             )}
             <InLists placeKey={placeKey} />
           </Section>
-
-          {owner ? <OwnerSection business={owner} name={name} onTap={(kind) => logPlaceEvent(placeKey, kind)} /> : null}
 
           <PlaceFacts g={g} osm={info.osm} category={category} name={name} subtype={subtype} owner={owner} onTap={(kind) => logPlaceEvent(placeKey, kind)} />
 
@@ -676,6 +676,7 @@ function PlaceFacts({
     const clean = cleanWebsite(site);
     rows.push(['Website', clean.label, clean.url]);
   }
+  if (owner?.contact_email) rows.push(['Email', owner.contact_email, `mailto:${owner.contact_email}`]);
   if (!g?.hours?.length && osm?.hours && category !== 'stay') rows.push(['Hours', osm.hours.replace(/\b(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})\b/g, (_m, a, b) => `${formatTime(a)} – ${formatTime(b)}`).replace(/;\s*/g, ' · ')]);
   if (!rows.length && !g?.hours?.length) return null;
   return (
@@ -688,7 +689,7 @@ function PlaceFacts({
           {link ? (
             <Pressable
               onPress={() => {
-                if (label === 'Website') onTap?.('website_click');
+                if (label === 'Website' || label === 'Email') onTap?.('website_click');
                 if (label === 'Phone') onTap?.('phone_click');
                 if (link.startsWith('/')) router.push(link as Href);
                 else void Linking.openURL(link);

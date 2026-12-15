@@ -17,6 +17,10 @@ import { supabase } from './supabase';
 export const BUSINESS_PRICE = 20;
 export const BUSINESS_PRICE_LABEL = `$${BUSINESS_PRICE}/year`;
 
+/** Icons an owner can put by their offer. The first is the default. Saved as the emoji itself. */
+export const OFFER_ICONS = ['🎁', '🏷️', '🎉', '🍽️', '🍹', '☕', '🛏️', '🎟️', '⭐', '🌅', '💆', '🚗'] as const;
+export const DEFAULT_OFFER_ICON = OFFER_ICONS[0];
+
 export const BUSINESS_LIMITS = { highlight: 40, highlights: 6, hours: 40, offer: 120, about: 1000, contactName: 80, role: 60, phone: 40, note: 1000, url: 600, email: 254, photos: 8 } as const;
 
 export type PlaceBusiness =
@@ -38,6 +42,7 @@ export type PlaceBusiness =
       /** Only while paid and not expired. */
       offer?: string | null;
       offer_until?: string | null;
+      offer_icon?: string | null;
       paid: boolean;
       booking_url: string | null;
       mine: boolean;
@@ -71,6 +76,7 @@ export type Business = {
   hours: string[];
   offer: string | null;
   offer_until: string | null;
+  offer_icon: string | null;
   paid: boolean;
   created_at: string;
 };
@@ -319,7 +325,7 @@ export const myBusinesses = () => call<{ businesses: Business[]; claims: Claim[]
 export const useMyBusinesses = (userId: string | null | undefined) => useBusinessLoad(myBusinesses, userId ? `mine:${userId}` : null);
 
 export type BusinessPatch = Pick<Business, 'about' | 'website' | 'phone' | 'contact_email' | 'booking_url' | 'photos'> &
-  Partial<Pick<Business, 'cover_photo' | 'logo_url' | 'highlights' | 'hours' | 'offer' | 'offer_until'>>;
+  Partial<Pick<Business, 'cover_photo' | 'logo_url' | 'highlights' | 'hours' | 'offer' | 'offer_until' | 'offer_icon'>>;
 
 export async function updateBusiness(id: string, p: BusinessPatch) {
   await call('update_business', {
@@ -335,7 +341,7 @@ export async function updateBusiness(id: string, p: BusinessPatch) {
     ...(p.logo_url !== undefined ? { p_logo_url: p.logo_url ?? '' } : {}),
     ...(p.highlights !== undefined ? { p_highlights: p.highlights } : {}),
     ...(p.hours !== undefined ? { p_hours: p.hours.length ? p.hours : Array(7).fill('') } : {}),
-    ...(p.offer !== undefined ? { p_offer: p.offer ?? '', p_offer_until: p.offer_until || null } : {}),
+    ...(p.offer !== undefined ? { p_offer: p.offer ?? '', p_offer_until: p.offer_until || null, p_offer_icon: p.offer_icon || null } : {}),
   });
   changed();
 }
