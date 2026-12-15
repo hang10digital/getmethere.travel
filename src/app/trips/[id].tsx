@@ -87,6 +87,8 @@ import { dayUnits, foldedIds, markUndecided, leaderOf, newChoiceId, openSets, pi
 import { type NewItem, updateItem as showItemNow, canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import { shortName } from '@/lib/profile';
 import { setTripVote, useTripVotes } from '@/lib/trip-votes';
+import { addTodo, isBooked, markItemBooked, needsBooking, removeTodo, setTodoDone, todoIssues, todoLines, updateTodo, useTripTodos, type TodoLine } from '@/lib/trip-todos';
+import { personLabel, TodoCard, TodoComposer, type BookingControls, type TodoPowers } from '@/components/trip-todos';
 import { carPlanFrom, type CarPrompt } from '@/lib/rental-cars';
 import type { ItineraryItem, User } from '@/lib/types';
 import { askToJoin } from '@/lib/join-prompt';
@@ -127,12 +129,14 @@ export default function TripScreen() {
   // Trip check: issues they said are fine, and a question to hand the assistant ("Fix with assistant").
   const [ignoredIssues, ignoreIssue] = useIgnoredIssues(id);
   const [assistantAsk, setAssistantAsk] = useState<string | null>(null);
-  const tripIssues = useTripCheck(plan);
+  const planIssues = useTripCheck(plan);
   // "Check my trip" from Trip tools: the check on demand, in a sheet.
   const [checking, setChecking] = useState(false);
   // "Hide for now" on the itinerary's card: the issue ids showing then; the card returns when a new one turns up.
   const [hiddenCheck, hideCheck] = useHiddenCheck(id);
-  const openIssues = tripIssues.filter((i) => !ignoredIssues.has(i.id));
+  // To-dos: plans marked To book plus loose ones (insurance...), for the people on the trip.
+  const todos = useTripTodos(id, !!trip && isOnTrip(trip, user?.id));
+  const todoList = useMemo(() => todoLines(plan, todos.todos), [plan, todos.todos]);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -165,6 +169,9 @@ export default function TripScreen() {
   // 👍 / 👎 on plans: everyone on the trip sees them; planners and contributors vote.
   const tripVotes = useTripVotes(id, onTrip);
   const usersById = useStore((s) => s.users);
+  // Trip check also lists to-dos that are overdue, or that nobody has taken on a group trip.
+  const tripIssues = [...planIssues, ...todoIssues(todoList, { group: people.length > 1, today: localToday() })];
+  const openIssues = tripIssues.filter((i) => !ignoredIssues.has(i.id));
   // Tickets and files are private to planners: nothing is fetched for anyone else.
   const attachments = useTripAttachments(id, isPlanner);
   const filesFor = (itemId: string) => (isPlanner ? attachments.filter((a) => a.itemId === itemId) : undefined);
@@ -461,6 +468,68 @@ export default function TripScreen() {
       return { save: (input, what) => saveInline(item, { ...input, day: null }, what), currency: newPriceCurrency, full, days, suggested: ideaDays(item) };
     return undefined;
   };
+  // To book on a plan: planners set it (and who's booking), mark it booked or take it off, with Undo like
+  // any change in place. The person booking it can mark it booked too, even as a viewer.
+  const markBookedNow = (item: ItineraryItem, confirmation?: string) => {
+    if (editable)
+      return saveInline(
+        item,
+        withChanges(item, {}, { toBook: undefined, bookBy: undefined, booked: true, ...(confirmation?.trim() ? { confirmation: confirmation.trim() } : {}) }),
+        'Marked booked',
+      );
+    run(() => markItemBooked(item, confirmation));
+  };
+  const bookingFor = (item: ItineraryItem): BookingControls | undefined => {
+    if (!onTrip || !user) return undefined;
+    const mine = needsBooking(item) && item.details.bookBy === user.id;
+    return {
+      people,
+      me: user.id,
+      set: editable
+        ? (who) =>
+            saveInline(
+              item,
+              withChanges(item, {}, who === false ? { toBook: undefined, bookBy: undefined } : { toBook: true, bookBy: who ?? undefined, booked: undefined }),
+              who === false ? 'Taken off the to-do list' : who ? `${personLabel(people, who, user.id) ?? 'Someone'} is booking it` : 'Marked to book',
+            )
+        : undefined,
+      markBooked: editable || mine ? (c) => markBookedNow(item, c) : undefined,
+      unbook: editable && isBooked(item) && !item.details.confirmation ? () => saveInline(item, withChanges(item, {}, { booked: undefined }), 'Marked not booked') : undefined,
+      askConfirmation: !editable,
+    };
+  };
+  const todoPowers: TodoPowers = {
+    canAdd: canSuggest && !todos.missingTable,
+    canEdit: (t) => editable || (canSuggest && t.createdBy === user?.id),
+    canTick: (l: TodoLine) =>
+      !!user &&
+      (l.kind === 'book'
+        ? editable || l.assignee === user.id
+        : editable || l.assignee === user.id || (canSuggest && l.todo.createdBy === user.id)),
+  };
+  const tickTodo = (l: TodoLine, done: boolean) => {
+    if (!user) return;
+    if (l.kind === 'book') return markBookedNow(l.item);
+    run(() => setTodoDone(l.todo, user.id, done));
+  };
+  // Phones: the card sits at the top of the itinerary, and only once there's something on it.
+  const showTodos = onTrip && !!user && (todoList.length > 0 || todoPowers.canAdd);
+  const todoCard = showTodos ? (
+    <TodoCard
+      lines={todoList}
+      people={people}
+      me={user?.id}
+      today={localToday()}
+      days={days}
+      powers={todoPowers}
+      missingTable={todos.missingTable}
+      onAdd={(d) => addTodo(trip.id, user!.id, d)}
+      onTick={tickTodo}
+      onUpdate={(t, d) => updateTodo(t, { title: d.title, assignee: d.assignee ?? undefined, due: d.due ?? undefined })}
+      onRemove={(t) => run(() => removeTodo(t))}
+      onOpenPlan={(i) => setSheetId(i.id)}
+    />
+  ) : null;
   // A saved sample day: load the public trip it came from, then pick which day its stops go on.
   const startCopyDay = (r: TripResource) => {
     const src = sampleDaySource(r.key);
@@ -612,6 +681,7 @@ export default function TripScreen() {
       onVote={opts.footer ? undefined : voteOn(item)}
       footer={opts.footer}
       edit={editFor(item)}
+      booking={bookingFor(item)}
       {...actionsFor(item)}
       onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
     />
@@ -876,6 +946,7 @@ export default function TripScreen() {
         after={compact ? tools(true) : null}>
         {peopleRow}
       </TripOverview>
+      {compact ? null : todoCard}
       {compact ? null : tools(false)}
     </View>
   );
@@ -928,14 +999,19 @@ export default function TripScreen() {
         onDismiss={(i) => ignoreIssue(i.id)}
         actions={(i) => (
           <>
+            {i.kind === 'todo' ? (i.itemIds.length ? act('Open plan', () => setSheetId(i.itemIds[0])) : null) : null}
             {i.kind === 'stay' ? act('Find a stay', () => void Linking.openURL(hotelSearchUrl(undefined, i.place, i.day, i.endDay))) : null}
-            {i.kind === 'stay' || i.kind === 'gap'
-              ? act(i.kind === 'stay' ? '+ Add a stay' : '+ Add a journey', () => openAdd(i.day))
-              : act('Open plan', () => setSheetId(i.itemIds[i.itemIds.length - 1]))}
-            {act('✨ Fix with assistant', () => {
-              setAssistantAsk(i.ask);
-              setTab('assistant');
-            })}
+            {i.kind === 'todo'
+              ? null
+              : i.kind === 'stay' || i.kind === 'gap'
+                ? act(i.kind === 'stay' ? '+ Add a stay' : '+ Add a journey', () => openAdd(i.day))
+                : act('Open plan', () => setSheetId(i.itemIds[i.itemIds.length - 1]))}
+            {i.kind === 'todo'
+              ? null
+              : act('✨ Fix with assistant', () => {
+                  setAssistantAsk(i.ask);
+                  setTab('assistant');
+                })}
           </>
         )}
       />
@@ -1003,7 +1079,8 @@ export default function TripScreen() {
   // Every view describes a plan the same way (plan-line.tsx): its price, files, comments and votes come from here.
   const planExtras = (item: ItineraryItem) => {
     const v = votesFor(item);
-    return { cost: costFor(item.id), files: filesFor(item.id)?.length, comments: commentsOn(item.id), up: v?.up.length, down: v?.down.length };
+    const toBook = onTrip && needsBooking(item) ? ['To book', personLabel(people, item.details.bookBy, user?.id)].filter(Boolean).join(' · ') : undefined;
+    return { cost: costFor(item.id), files: filesFor(item.id)?.length, comments: commentsOn(item.id), up: v?.up.length, down: v?.down.length, toBook };
   };
   return (
     <PlanExtrasContext.Provider value={planExtras}>
@@ -1166,6 +1243,7 @@ export default function TripScreen() {
       {tab === 'itinerary' && upcomingPlanner && tripStage(trip, items, today) === 'booked' && openIssues.some((i) => !hiddenCheck.has(i.id))
         ? checkCard(false)
         : null}
+      {tab === 'itinerary' && !wide && todoList.some((l) => !l.done) ? todoCard : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={plan.filter(mine)} renderItem={dayPlan} onOpen={(i) => setSheetId(i.id)} />}
       {tab === 'itinerary' && view === 'map' && <TripMap items={markUndecided(plan.filter(mine), items)} openId={openId} onOpen={(i) => toggleOpen(i.id)} renderOpen={(i) => openCard(i)} />}
       {comparing ? (
@@ -1241,6 +1319,7 @@ export default function TripScreen() {
             votes={votesFor(openItem)}
             onVote={voteOn(openItem)}
             edit={editFor(openItem, closeSheet)}
+            booking={bookingFor(openItem)}
             {...actionsFor(openItem, closeSheet)}
             onSchedule={
               schedule && !openItem.day
@@ -1614,6 +1693,19 @@ export default function TripScreen() {
               tripId={isPlanner ? trip.id : undefined}
               placement={{ days, idea: addDefaults.idea || contributor }}
               contributor={contributor}
+              todoForm={
+                !contributor && !addDefaults.optionOf && !addDefaults.preset && onTrip && user && !todos.missingTable ? (
+                  <TodoComposer
+                    people={people}
+                    me={user.id}
+                    onSave={async (d) => {
+                      await addTodo(trip.id, user.id, d);
+                      setAdding(false);
+                    }}
+                    onCancel={() => setAdding(false)}
+                  />
+                ) : undefined
+              }
               onCancel={() => setAdding(false)}
               onSave={async (input, cost) => {
                 // Another option: the plan it's an alternative to joins (or starts) the set.

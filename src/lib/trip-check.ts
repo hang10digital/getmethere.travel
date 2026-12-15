@@ -21,7 +21,7 @@ import type { ItineraryItem } from './types';
 export type TripIssue = {
   /** Stable for the same problem, so a dismissed one stays dismissed. */
   id: string;
-  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'car';
+  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'car' | 'todo';
   /** problem: something will go wrong on the trip. tip: worth a look. */
   level: 'problem' | 'tip';
   title: string;

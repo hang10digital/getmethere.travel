@@ -22,7 +22,8 @@ import { SeatMealReminder } from './travel-docs-ui';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon, planLabel } from './item-icon';
-import { customTitle, flightLabel, planFacts } from './plan-line';
+import { customTitle, flightLabel, planFacts, usePlanExtras } from './plan-line';
+import { BookingRow, type BookingControls } from './trip-todos';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage } from './place-card';
@@ -125,8 +126,11 @@ export function ItemRow({
   onToggle,
   accent = false,
   hidePhoto = false,
+  booking,
 }: {
   item: ItineraryItem;
+  /** The plan's To book line (people on the trip): who's booking it, ✓ Booked, and for planners the controls. */
+  booking?: BookingControls;
   /**
    * Opened from outside (a photo tile, a list row, a map pin): with onToggle the card's open state is the
    * caller's, and tapping its top calls onToggle (to fold it away) instead of opening or closing itself.
@@ -274,9 +278,10 @@ export function ItemRow({
   // Flights give their width to the route; the destination photo shows once the card is open.
   const showThumb = !!photo && !open && (!j || width >= 640);
   // One grey line of essentials, the same as every other view: when, where, price, booked, files, comments, votes.
+  const toBook = usePlanExtras(item).toBook;
   const meta = planFacts(
     item,
-    { cost, files: attachments?.length, comments, up: votes?.up.length, down: votes?.down.length },
+    { cost, files: attachments?.length, comments, up: votes?.up.length, down: votes?.down.length, toBook },
     { flightDrawn: !!j, open },
   ).join(' · ');
 
@@ -456,6 +461,7 @@ export function ItemRow({
           {edit?.people && edit.people.length > 1 ? (
             <WhoRow item={item} people={edit.people} guests={edit.guests} save={edit.save} />
           ) : null}
+          {booking ? <BookingRow item={item} controls={booking} showAll={showAll} /> : null}
           {edit && (showAll || d.notes) ? (
             <EditableRow label="Notes" value={d.notes} placeholder="Add notes" open={field === 'notes'} onOpen={() => setField('notes')}>
               <TextEditor

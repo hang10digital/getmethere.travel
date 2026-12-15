@@ -167,6 +167,14 @@ export type ItemDetails = {
   picked?: boolean;
   /** A poll's name ("Lunch in Mammoth"), set by a planner; kept the same on every option in the set. */
   pollName?: string;
+  /**
+   * A to-do on the plan: it still needs booking (src/lib/trip-todos.ts). `bookBy` is the person doing it
+   * (a user id), missing for "anyone". Both clear when the plan is marked booked.
+   */
+  toBook?: boolean;
+  bookBy?: string;
+  /** Marked ✓ Booked without a confirmation number (a confirmation number also counts as booked). */
+  booked?: boolean;
 };
 
 export type ItineraryItem = {
