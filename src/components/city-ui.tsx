@@ -570,7 +570,7 @@ export function StopThumb({ stop, width, height, radius = 10 }: { stop: DayStop;
 }
 
 /** A sample day as a card: a strip of its photos, its title, and whose day it was. */
-export function DayPreview({ day }: { day: SampleDay }) {
+export function DayPreview({ day, showCity }: { day: SampleDay; /** Name its city, for pages with days from everywhere. */ showCity?: boolean }) {
   const theme = useTheme();
   const owner = useStore(selectUser(day.trip.ownerId), day.trip.ownerId);
   const city = cityNameOf(day);
@@ -593,7 +593,7 @@ export function DayPreview({ day }: { day: SampleDay }) {
             {day.title}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {[`${day.items.length} stops`, formatDay(day.day), owner?.name.split(' ')[0]].filter(Boolean).join(' · ')}
+            {[showCity ? city.split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : '', `${day.items.length} stops`, formatDay(day.day), owner?.name.split(' ')[0]].filter(Boolean).join(' · ')}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
             {stops.map((s) => s.name).join(' → ')}

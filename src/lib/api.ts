@@ -2220,7 +2220,7 @@ export async function searchPublicTrips(search: TripSearch, offset = 0, limit = 
 }
 
 /** Trips by id, in that order, from the cache or the database. */
-async function loadTripsById(ids: string[]): Promise<Trip[]> {
+export async function loadTripsById(ids: string[]): Promise<Trip[]> {
   const have = new Map(store.getState().trips.map((t) => [t.id, t]));
   const missing = ids.filter((id) => !have.has(id));
   if (missing.length) {

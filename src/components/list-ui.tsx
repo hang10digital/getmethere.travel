@@ -63,7 +63,7 @@ export const listHeart = (list: TravelList, cityName?: string): Heartable => ({
 const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** A list as a card: a strip of its first photos, its title, whose it is and how many places. */
-export function ListCard({ list, showOwner = true }: { list: TravelList; showOwner?: boolean }) {
+export function ListCard({ list, showOwner = true, showCity }: { list: TravelList; showOwner?: boolean; /** Name its city, for pages with lists from everywhere. */ showCity?: boolean }) {
   const theme = useTheme();
   const owner = useStore(selectUser(list.ownerId), list.ownerId);
   const first = list.items.slice(0, 3);
@@ -89,7 +89,7 @@ export function ListCard({ list, showOwner = true }: { list: TravelList; showOwn
             {list.title}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {[showOwner && owner ? `By ${owner.name.split(' ')[0]}` : '', list.visibility === 'private' ? 'Only you' : '']
+            {[showOwner && owner ? `By ${owner.name.split(' ')[0]}` : '', showCity ? titleCase(list.cityKey) : '', list.visibility === 'private' ? 'Only you' : '']
               .filter(Boolean)
               .join(' · ')}
           </ThemedText>
