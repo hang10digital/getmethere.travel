@@ -36,6 +36,10 @@ export function useTripNow(items: ItineraryItem[]): {
   return { ...now, zone };
 }
 
+/** Folded away by someone who'd rather just see the itinerary; remembered in this browser for every trip. */
+const FOLD_KEY = 'getmethere-today-folded';
+const readFolded = () => Platform.OS === 'web' && typeof localStorage !== 'undefined' && localStorage.getItem(FOLD_KEY) === '1';
+
 const PLACE_TYPES = new Set(['stay', 'activity']);
 
 /** Where a plan is: its street address (or where a trip leaves from), with a Directions link. */
@@ -129,8 +133,14 @@ export function TodayCard({
   onOpen: (item: ItineraryItem) => void;
 }) {
   const theme = useTheme();
+  const [folded, setFolded] = useState(readFolded);
   const t: TodayPlan = todayPlan(items, days, now);
   if (t.dayIndex < 0) return null;
+  const toggle = () => {
+    const next = !folded;
+    setFolded(next);
+    if (Platform.OS === 'web' && typeof localStorage !== 'undefined') localStorage.setItem(FOLD_KEY, next ? '1' : '');
+  };
   const focus = t.current ?? t.next;
   const flight = focus ? airportBy(focus) : null;
   const lastDay = t.dayIndex === days.length - 1;
@@ -149,8 +159,13 @@ export function TodayCard({
         },
       ]}
       accessibilityLabel="Today on this trip">
-      <View style={styles.head}>
-        <View style={styles.headLeft}>
+      <Pressable
+        onPress={toggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: !folded }}
+        accessibilityLabel={folded ? 'Show today' : 'Fold today away'}
+        style={styles.head}>
+        <View style={[styles.headLeft, { flex: 1 }]}>
           <View style={[styles.dot, { backgroundColor: Accent }]} />
           <ThemedText type="smallBold" style={{ color: Accent }}>
             Today
@@ -158,108 +173,121 @@ export function TodayCard({
           <ThemedText type="small" themeColor="textSecondary">
             Day {t.dayIndex + 1} of {days.length} · {formatDay(t.day)}
           </ThemedText>
+          {folded && focus ? (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
+              · {t.current ? 'Now' : 'Next'} {formatTime(focus.time)} {focus.title}
+            </ThemedText>
+          ) : null}
         </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          {formatTime(now.time)} local
-        </ThemedText>
-      </View>
-
-      {checkoutDue && t.checkout ? (
-        <Section icon="luggage" label={t.checkout.details.endTime ? `Check out by ${formatTime(t.checkout.details.endTime)}` : 'Check out this morning'}>
-          <PlanTitle item={t.checkout} onOpen={onOpen} />
-        </Section>
-      ) : null}
-
-      {focus ? (
-        <Section icon={flight ? 'plane' : 'clock'} label={t.current ? 'Happening now' : `Next up · ${inLabel(now.time, focus.time!)}`}>
-          <PlanTitle item={focus} onOpen={onOpen} prefix={formatTime(focus.time)} />
-          {timeRange(focus).includes(' to ') ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {timeRange(focus)}
-            </ThemedText>
-          ) : null}
-          {flight && !t.current ? (
-            <ThemedText type="small">
-              Be at the airport by <ThemedText type="smallBold">{formatTime(flight.time)}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {' '}
-                ({flight.hours}h before
-                {flight.hours === 3 ? ', international' : ''})
-              </ThemedText>
-            </ThemedText>
-          ) : null}
-          <WhereLine item={focus} />
-          {t.current && t.next ? (
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              Then {formatTime(t.next.time)} {t.next.title}
-            </ThemedText>
-          ) : later.length ? (
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-              Later: {later.map((i) => `${formatTime(i.time)} ${i.title}`).join(' · ')}
-              {t.later.length > later.length ? ` · ${t.later.length - later.length} more` : ''}
-            </ThemedText>
-          ) : null}
-        </Section>
-      ) : (
-        <Section icon="clock" label={t.anytime.length ? 'Today' : 'Nothing else planned today'}>
-          {t.anytime.length ? (
-            t.anytime.slice(0, 3).map((i) => <PlanTitle key={i.id} item={i} onOpen={onOpen} />)
-          ) : t.tomorrow ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              Tomorrow{t.tomorrow.time ? ` ${formatTime(t.tomorrow.time)}` : ''}:{' '}
-              <ThemedText type="small" style={{ fontWeight: '600' }} onPress={() => onOpen(t.tomorrow!)}>
-                {t.tomorrow.title}
-              </ThemedText>
-            </ThemedText>
-          ) : (
-            <ThemedText type="small" themeColor="textSecondary">
-              Free time. Enjoy it.
-            </ThemedText>
-          )}
-        </Section>
-      )}
-
-      {t.tonight ? (
-        <Section
-          icon="bed"
-          label={
-            t.tonight.checkInToday
-              ? `Tonight · check in${t.tonight.item.time ? ` from ${formatTime(t.tonight.item.time)}` : ''}`
-              : `Tonight · night ${t.tonight.night} of ${t.tonight.total}`
-          }>
-          <PlanTitle item={t.tonight.item} onOpen={onOpen} />
-          <WhereLine item={t.tonight.item} />
-        </Section>
-      ) : !lastDay ? (
-        <Section icon="bed" label="Tonight">
+        {folded ? null : (
           <ThemedText type="small" themeColor="textSecondary">
-            Nowhere to sleep booked yet.
+            {formatTime(now.time)} local
           </ThemedText>
-        </Section>
-      ) : null}
+        )}
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+          {folded ? '▸' : '▾'}
+        </ThemedText>
+      </Pressable>
+      {folded ? null : (
+        <>
+          {checkoutDue && t.checkout ? (
+            <Section icon="luggage" label={t.checkout.details.endTime ? `Check out by ${formatTime(t.checkout.details.endTime)}` : 'Check out this morning'}>
+              <PlanTitle item={t.checkout} onOpen={onOpen} />
+            </Section>
+          ) : null}
 
-      {bookings.length ? (
-        <Section icon="clip" label="Today's bookings">
-          {bookings.map((i) => {
-            const files = filesFor(i.id);
-            return (
-              <Pressable key={i.id} onPress={() => onOpen(i)} accessibilityRole="button" style={styles.booking}>
-                <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }}>
-                  {i.title}
+          {focus ? (
+            <Section icon={flight ? 'plane' : 'clock'} label={t.current ? 'Happening now' : `Next up · ${inLabel(now.time, focus.time!)}`}>
+              <PlanTitle item={focus} onOpen={onOpen} prefix={formatTime(focus.time)} />
+              {timeRange(focus).includes(' to ') ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {timeRange(focus)}
                 </ThemedText>
-                <ThemedText type="small" style={styles.code} selectable>
-                  {i.details.confirmation}
-                </ThemedText>
-                {files ? (
-                  <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-                    {files === 1 ? '1 file' : `${files} files`}
+              ) : null}
+              {flight && !t.current ? (
+                <ThemedText type="small">
+                  Be at the airport by <ThemedText type="smallBold">{formatTime(flight.time)}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {' '}
+                    ({flight.hours}h before
+                    {flight.hours === 3 ? ', international' : ''})
                   </ThemedText>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </Section>
-      ) : null}
+                </ThemedText>
+              ) : null}
+              <WhereLine item={focus} />
+              {t.current && t.next ? (
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                  Then {formatTime(t.next.time)} {t.next.title}
+                </ThemedText>
+              ) : later.length ? (
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                  Later: {later.map((i) => `${formatTime(i.time)} ${i.title}`).join(' · ')}
+                  {t.later.length > later.length ? ` · ${t.later.length - later.length} more` : ''}
+                </ThemedText>
+              ) : null}
+            </Section>
+          ) : (
+            <Section icon="clock" label={t.anytime.length ? 'Today' : 'Nothing else planned today'}>
+              {t.anytime.length ? (
+                t.anytime.slice(0, 3).map((i) => <PlanTitle key={i.id} item={i} onOpen={onOpen} />)
+              ) : t.tomorrow ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Tomorrow{t.tomorrow.time ? ` ${formatTime(t.tomorrow.time)}` : ''}:{' '}
+                  <ThemedText type="small" style={{ fontWeight: '600' }} onPress={() => onOpen(t.tomorrow!)}>
+                    {t.tomorrow.title}
+                  </ThemedText>
+                </ThemedText>
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Free time. Enjoy it.
+                </ThemedText>
+              )}
+            </Section>
+          )}
+
+          {t.tonight ? (
+            <Section
+              icon="bed"
+              label={
+                t.tonight.checkInToday
+                  ? `Tonight · check in${t.tonight.item.time ? ` from ${formatTime(t.tonight.item.time)}` : ''}`
+                  : `Tonight · night ${t.tonight.night} of ${t.tonight.total}`
+              }>
+              <PlanTitle item={t.tonight.item} onOpen={onOpen} />
+              <WhereLine item={t.tonight.item} />
+            </Section>
+          ) : !lastDay ? (
+            <Section icon="bed" label="Tonight">
+              <ThemedText type="small" themeColor="textSecondary">
+                Nowhere to sleep booked yet.
+              </ThemedText>
+            </Section>
+          ) : null}
+
+          {bookings.length ? (
+            <Section icon="clip" label="Today's bookings">
+              {bookings.map((i) => {
+                const files = filesFor(i.id);
+                return (
+                  <Pressable key={i.id} onPress={() => onOpen(i)} accessibilityRole="button" style={styles.booking}>
+                    <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }}>
+                      {i.title}
+                    </ThemedText>
+                    <ThemedText type="small" style={styles.code} selectable>
+                      {i.details.confirmation}
+                    </ThemedText>
+                    {files ? (
+                      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                        {files === 1 ? '1 file' : `${files} files`}
+                      </ThemedText>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </Section>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }
