@@ -9,7 +9,7 @@
  * plan is added the file moves onto it (like an email's attachments).
  *
  * Same rules as email import: only people planning the trip, Explorer and up (EMAIL_IMPORT_PLANS), paid
- * with AI credits at real cost on the assistant model, and reads may dip a little below zero (EMAIL_OVERDRAFT).
+ * with Travel credits at real cost on the assistant model, and reads may dip a little below zero (EMAIL_OVERDRAFT).
  *
  * A file with a camera or scanner name ("IMG_4821.jpg") gets a clear one ("Memmo Alfama Hotel Lisbon - May 14, 2027.jpg").
  *
@@ -131,7 +131,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const model = await aiModel(me, 'assistant');
-  if (!(await canRead(db, me.id, model))) return reply({ error: 'You’re out of AI credits. Top up to read this file.', noCredits: true }, 402);
+  if (!(await canRead(db, me.id, model))) return reply({ error: 'You’re out of Travel credits. Top up to read this file.', noCredits: true }, 402);
 
   // Rate limits and the usage log (ai-guard.sql). Nothing is set aside: reads are paid by email_import_spend below.
   const started = await aiBegin(me, 'file', 0, file.trip_id);

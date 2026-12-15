@@ -677,7 +677,11 @@ function FlightsCard({ card }: { card: Extract<AskCard, { kind: 'flights' }> }) 
         flights.map((f) => <FlightRow key={f.id} f={f} party={party} border={theme.backgroundSelected} />)
       ) : (
         <ThemedText type="small" themeColor="textSecondary">
-          {answer?.error === 'slow-down' ? 'You’ve searched a lot of flights this hour. Open All flights in a bit.' : 'No fares found for those dates. Try All flights to change them.'}
+          {answer?.error === 'slow-down'
+            ? 'You’ve searched a lot of flights this hour. Open All flights in a bit.'
+            : answer?.error === 'allowance-used'
+              ? 'You’ve used this month’s live flight searches. Get Travel credits on the Plans page, or open All flights for recent prices.'
+              : 'No fares found for those dates. Try All flights to change them.'}
         </ThemedText>
       )}
     </WideCard>

@@ -54,7 +54,7 @@ export default function AdminAi() {
     <Screen>
       <AdminNav
         title="AI"
-        intro="The models behind the AI planner and trip assistant, and what AI credits cost. 1 credit = 1/100 of a cent of what Claude costs us, so these numbers set your margin."
+        intro="The models behind the AI planner and trip assistant, and what Travel credits cost. 1 credit = 1/100 of a cent of what Claude costs us, so these numbers set your margin."
       />
 
       <AiUsage />

@@ -11,13 +11,16 @@
  * 5,000 units, about 2,500 lookups), so:
  *   - answers are kept in our flight_search_cache table (key "lookup:NH105:2027-01-15"): 3 hours for flights
  *     in the next 3 days (times move), 24 hours further out, "nothing found" for 6 hours;
- *   - each paid call counts against the account's limit (FLIGHT_LOOKUP_LIMITS, via flight_search_allow, which
- *     shares its counter with flight searches). Cache hits are free.
+ *   - each paid call counts against the account's hourly/daily limit (FLIGHT_LOOKUP_LIMITS, via flight_search_allow,
+ *     shared with flight searches), then the plan's monthly allowance, then costs Travel credits (allowUse in
+ *     api/_usage.ts, usage-allowance.sql). With neither left it answers 402 'allowance-used' and the form offers
+ *     manual entry. Cache hits are free.
  * Vercel env: AERODATABOX_KEY (API.Market key, header x-api-market-key), or AERODATABOX_RAPIDAPI_KEY for the
  * RapidAPI listing. With neither, this answers 503 'not-configured' and the form offers manual entry.
  */
 import { FLIGHT_LOOKUP_LIMITS } from '../src/lib/limits';
 import { rpc, serviceMe, signedInUser } from './_ai';
+import { allowUse, type UseCheck } from './_usage';
 import { json } from './_travelpayouts';
 
 const MARKET_KEY = process.env.AERODATABOX_KEY ?? '';
@@ -41,7 +44,13 @@ export type LookedUpFlight = {
   aircraft?: string;
 };
 
-export type LookupAnswer = { flights: LookedUpFlight[]; error?: string; limit?: { perHour: number; perDay: number } };
+export type LookupAnswer = {
+  flights: LookedUpFlight[];
+  error?: string;
+  limit?: { perHour: number; perDay: number };
+  /** How this lookup was paid for (a fresh one, not a stored answer), and what's left this month. */
+  use?: Pick<UseCheck, 'via' | 'freeLeft' | 'creditsLeft' | 'allowance' | 'credits'>;
+};
 
 const NUMBER = /^([A-Z0-9]{2}|[A-Z]{3})(\d{1,4}[A-Z]?)$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -187,10 +196,14 @@ export async function GET(request: Request): Promise<Response> {
     const ok = await rpc<boolean>(sv, 'flight_search_allow', { uid: user.id, per_hour: FLIGHT_LOOKUP_LIMITS.perHour, per_day: FLIGHT_LOOKUP_LIMITS.perDay });
     if (ok === false) return json({ flights: [], error: 'slow-down', limit: FLIGHT_LOOKUP_LIMITS }, 0, 429);
   }
+  // The plan's free lookups this month, then Travel credits.
+  const allowed = await allowUse(user, 'flight_lookup', `Flight lookup: ${number} ${date}`);
+  const use = { via: allowed.via, freeLeft: allowed.freeLeft, creditsLeft: allowed.creditsLeft, allowance: allowed.allowance, credits: allowed.credits };
+  if (!allowed.ok) return json({ flights: [], error: 'allowance-used', use } satisfies LookupAnswer, 0, 402);
   try {
     const answer: LookupAnswer = { flights: await aeroDataBox(number, date) };
     await writeStored(key, answer);
-    return json(answer, 0);
+    return json({ ...answer, use }, 0);
   } catch (e) {
     return json({ flights: [], error: (e as Error).message }, 0, 502);
   }

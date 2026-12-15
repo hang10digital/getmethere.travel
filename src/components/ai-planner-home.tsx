@@ -90,7 +90,7 @@ export function draftPhoto(r: SavedDraft): string | undefined {
   return key ? photo(key) : undefined;
 }
 
-/** "✨ 10,493 AI credits · ~1,000 a draft · Get more", as a quiet glassy pill (on the hero) or a plain one. */
+/** "✨ 10,493 Travel credits · ~1,000 a draft · Get more", as a quiet glassy pill (on the hero) or a plain one. */
 export function CreditsBadge({ credits, used, perDraft, onDark, unit = 'a draft' }: { credits: AiCredits; used?: number; perDraft: number; onDark?: boolean; unit?: string }) {
   const theme = useTheme();
   const phone = useWindowDimensions().width < 640;
@@ -105,7 +105,7 @@ export function CreditsBadge({ credits, used, perDraft, onDark, unit = 'a draft'
     <Pressable
       onPress={() => router.push('/pricing')}
       accessibilityRole="link"
-      accessibilityLabel={`${formatCredits(credits.total)} AI credits. ${extra.join('. ')}. Get more`}
+      accessibilityLabel={`${formatCredits(credits.total)} Travel credits. ${extra.join('. ')}. Get more`}
       style={({ pressed }) => [
         styles.badge,
         onDark ? styles.badgeDark : { backgroundColor: theme.backgroundElement },

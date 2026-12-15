@@ -555,7 +555,7 @@ export const LEARN: LearnGuide[] = [
             items: [
               { icon: 'check', title: 'What we read', text: 'The program, your balance, your status tier and when your points expire. That’s all.' },
               { icon: 'lock', title: 'What we keep', text: 'Only those numbers, in your private Wallet. The email is read once and not stored, and we never save member numbers from it.' },
-              { icon: 'sliders', title: 'What it costs', text: 'A statement uses a few AI credits. Mail with no balance in it is skipped for free. If you run out, we still read a few more and take them from your next credits.' },
+              { icon: 'sliders', title: 'What it costs', text: 'A statement uses a few Travel credits. Mail with no balance in it is skipped for free. If you run out, we still read a few more and take them from your next credits.' },
             ],
           },
           { kind: 'note', title: 'Explorer and up', text: 'Typing balances into your Wallet is free on every plan. Balances that update from email come with [Explorer, Jetsetter and Professional](/pricing).' },

@@ -23,6 +23,7 @@ import { FLIGHT_SEARCH_LIMITS } from '../src/lib/limits';
 import { sameCityAirports } from '../src/lib/geo';
 import { LIVE_FLIGHT_PLANS } from '../src/lib/plans';
 import { rpc, serviceMe, signedInUser } from './_ai';
+import { allowUse, type UseCheck } from './_usage';
 import { API, json, MARKER, nameOf, referenceList, TOKEN } from './_travelpayouts';
 
 const IGNAV_KEY = process.env.IGNAV_API_KEY ?? '';
@@ -398,6 +399,18 @@ export async function GET(request: Request): Promise<Response> {
       const ok = await rpc<boolean>(sv, 'flight_search_allow', { uid: user.id, per_hour: lim.perHour, per_day: lim.perDay });
       if (ok === false) return json({ ...base, source: 'recent', error: 'slow-down', limit: lim }, 0, 429);
     }
+    // Monthly allowance, then Travel credits. With neither left, show the last stored prices or recent fares.
+    const use: UseCheck = await allowUse(user, 'flight_search', `Flight search: ${from}-${to} ${depart}`);
+    if (!use.ok) {
+      const stored = await readStored(key);
+      if (stored) return json({ ...stored.body, checkedAt: stored.body.checkedAt ?? stored.fetched_at, error: 'allowance-used', use }, 0);
+      if (!TOKEN) return json({ ...base, source: 'recent', error: 'allowance-used', use }, 0, 402);
+      try {
+        return json({ ...(await aviasalesSearch(from, to, depart, ret, party)), error: 'allowance-used', use }, 0);
+      } catch {
+        return json({ ...base, source: 'recent', error: 'allowance-used', use }, 0, 402);
+      }
+    }
     try {
       let answer = await ignavSearch(from, to, depart, ret, party);
       if (!answer.flights.length) {
@@ -408,7 +421,7 @@ export async function GET(request: Request): Promise<Response> {
         }
       }
       if (answer.flights.length) await writeStored(key, answer);
-      return json(answer, 0);
+      return json({ ...answer, use }, 0);
     } catch (e) {
       ignavError = (e as Error).message;
     }

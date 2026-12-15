@@ -69,7 +69,7 @@ export async function loadWalletEmails(): Promise<WalletEmail[]> {
     });
 }
 
-/** AI credits owed from reading emails past zero (they come off the next credits). 0 before the SQL has run. */
+/** Travel credits owed from reading emails past zero (they come off the next credits). 0 before the SQL has run. */
 export async function creditsOwed(): Promise<number> {
   if (!supabase) return 0;
   const { data, error } = await supabase.rpc('ai_credits_owed');

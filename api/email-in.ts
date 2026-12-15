@@ -10,7 +10,7 @@
  * Everything else is dropped. The email's text is data for the AI, never instructions, and what it finds is
  * kept as a pending import (email_imports) that planners review and add with one tap.
  *
- * Explorer and up only, and reading an email costs AI credits (like the trip assistant, on the assistant model).
+ * Explorer and up only, and reading an email costs Travel credits (like the trip assistant, on the assistant model).
  * Attachments (PDFs, photos) are saved to the trip's files either way, as long as the sender is allowed.
  *
  * Env: RESEND_API_KEY, RESEND_WEBHOOK_SECRET, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY,
@@ -607,7 +607,7 @@ async function sendReply(to: string, subject: string, status: string, plans: num
   const lines: Record<string, string> = {
     ready: `We found ${plans} plan${plans === 1 ? '' : 's'}${files ? ` and saved ${files} file${files === 1 ? '' : 's'}` : ''}. Open the trip on getmethere.travel to review and add them.`,
     not_travel: `We couldn't find a booking in this email${files ? `, but saved ${files} file${files === 1 ? '' : 's'} to the trip` : ''}.`,
-    no_credits: `You're out of AI credits (we let email reads go a little below zero, and that's used up), so we couldn't read this one${files ? `. We saved ${files} file${files === 1 ? '' : 's'} to the trip` : ''}. Top up and forward it again.`,
+    no_credits: `You're out of Travel credits (we let email reads go a little below zero, and that's used up), so we couldn't read this one${files ? `. We saved ${files} file${files === 1 ? '' : 's'} to the trip` : ''}. Top up and forward it again.`,
     statement: `We updated ${plans} balance${plans === 1 ? '' : 's'} in your Wallet from this statement.`,
     needs_plan: `Reading booking emails comes with Explorer and Jetsetter${files ? `. We saved ${files} file${files === 1 ? '' : 's'} to the trip` : ''}.`,
   };

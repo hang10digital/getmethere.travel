@@ -12,7 +12,7 @@ export type Plan = {
 /**
  * Every plan. /pricing shows the traveller plans (TRAVELLER_PLANS); the Professional plan ('planner') has its
  * own sales page at /pro. Keep the cards to what each plan really changes in the code today: the trip cap
- * (enforce_trip_limit), AI credits (Admin → AI, added on the page; the AI planner and assistant work on every
+ * (enforce_trip_limit), Travel credits (Admin → AI, added on the page; the AI planner and assistant work on every
  * plan while there are credits), email import, reading uploaded files (api/file-read.ts) and Wallet balances from statement emails (Explorer and up: EMAIL_IMPORT_PLANS, STATEMENT_PLANS / api/email-in.ts), invites (paid-invites.sql), people per trip (PEOPLE_CAP, trip-people-cap.sql), group budgeting (paid-group-budget.sql), points tools
  * (POINTS_PLANS), travel documents (DOCS_PLANS, travel-documents.sql), file space (STORAGE_MB), priority support (PRIORITY_SUPPORT_PLANS, Admin → Support) and the
  * pro planner tools (src/lib/pro.ts, pro-planners.sql). Anything not built yet says "Soon".
@@ -85,7 +85,7 @@ const pts = (v: CompareValue = true): Record<PlanId, CompareValue> => ({ free: f
 const top = (v: CompareValue = true): Record<PlanId, CompareValue> => ({ free: false, traveller: false, explorer: false, jetsetter: v, planner: v });
 
 /**
- * The full comparison under the plan cards. The AI credits row is filled in on the page from the
+ * The full comparison under the plan cards. The Travel credits row is filled in on the page from the
  * admin's AI settings. Only show a gate here that the code enforces.
  */
 export const COMPARE: CompareSection[] = [
@@ -124,14 +124,14 @@ export const COMPARE: CompareSection[] = [
     ],
   },
   {
-    title: '✨ AI: uses AI credits, on every plan',
+    title: '✨ AI: uses Travel credits, on every plan',
     rows: [
-      { label: 'AI credits included', hint: 'Anyone can top up with a credit pack, Free included.', values: all('') },
+      { label: 'Travel credits included', hint: 'Anyone can top up with a credit pack, Free included.', values: all('') },
       { label: 'AI trip planner', hint: 'Draft a whole trip, then change it by chat.', values: all() },
       { label: 'Trip assistant', hint: 'Ask about your trip; it suggests and fixes plans.', values: all() },
-      { label: 'Forward booking emails into your trips', hint: 'We read flights, stays and tickets and file them for you to add. Uses a few AI credits per email.', values: pts() },
-      { label: 'Turn uploaded tickets into plans', hint: 'AI reads e-tickets and confirmations (PDFs or photos) in a trip’s Files and finds the plans. A few AI credits per file.', values: pts() },
-      { label: 'Wallet balances from forwarded statements', hint: 'Set up a mail filter once and your points, miles and status update themselves. A few AI credits per statement.', values: pts() },
+      { label: 'Forward booking emails into your trips', hint: 'We read flights, stays and tickets and file them for you to add. Uses a few Travel credits per email.', values: pts() },
+      { label: 'Turn uploaded tickets into plans', hint: 'AI reads e-tickets and confirmations (PDFs or photos) in a trip’s Files and finds the plans. A few Travel credits per file.', values: pts() },
+      { label: 'Wallet balances from forwarded statements', hint: 'Set up a mail filter once and your points, miles and status update themselves. A few Travel credits per statement.', values: pts() },
     ],
   },
   {
@@ -140,6 +140,16 @@ export const COMPARE: CompareSection[] = [
       { label: 'City guides, neighbourhoods, lists and sample days', values: all() },
       { label: 'Flight search and deals', hint: 'Searching flights needs a free account.', values: all() },
       { label: 'Flight search prices', hint: 'Free searches reuse results up to 6 hours old (24 hours for dates more than 2 weeks away). Paid plans search live every time.', values: { free: 'Up to 24 h old', traveller: 'Live', explorer: 'Live', jetsetter: 'Live', planner: 'Live' } },
+      {
+        label: 'Live flight searches a month',
+        hint: 'Results someone searched in the last few hours are free and don’t count. Past your plan’s searches, each live one uses 40 Travel credits; with none left you see recent prices.',
+        values: { free: '30', traveller: '100', explorer: '300', jetsetter: '1,000', planner: '1,000' },
+      },
+      {
+        label: 'Flight number lookups a month',
+        hint: 'Type a flight number and date and the airports, terminals and times fill in. Past your plan’s lookups, each one uses 50 Travel credits, or you type the flight in yourself.',
+        values: { free: '20', traveller: '50', explorer: '100', jetsetter: '300', planner: '300' },
+      },
       { label: 'Hotel search with live prices', values: all() },
       { label: 'Airport, airline and hotel brand guides', values: all() },
     ],
@@ -187,7 +197,7 @@ export const COMPARE: CompareSection[] = [
       { label: 'Fare drops from your home airport', values: top('Soon') },
       { label: 'Live flight status', values: top('Soon') },
       { label: 'Team seats', values: { ...top(false), planner: 'Soon' } },
-      { label: 'AI credits shared across clients', values: { ...top(false), planner: 'Soon' } },
+      { label: 'Travel credits shared across clients', values: { ...top(false), planner: 'Soon' } },
     ],
   },
 ];
@@ -205,6 +215,22 @@ export const STATEMENT_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 export const ALERT_PLANS: PlanId[] = ['jetsetter', 'planner'];
 /** Alerts one person can keep (fare-alerts.sql says the same). */
 export const MAX_ALERTS = 25;
+
+/**
+ * Things that cost us per use (a paid API call). Each plan gets some free every month (UTC); past that each one
+ * uses Travel credits, and with none left the app falls back (type the flight in, recent prices). Counted by
+ * usage_allow() in usage-allowance.sql, which api/flight-lookup.ts and api/flight-search.ts call with these numbers.
+ * Keep the pricing page rows (COMPARE) in step.
+ */
+export type MeteredUse = 'flight_lookup' | 'flight_search';
+export const MONTHLY_ALLOWANCE: Record<MeteredUse, Record<PlanId, number>> = {
+  flight_lookup: { free: 20, traveller: 50, explorer: 100, jetsetter: 300, planner: 300 },
+  flight_search: { free: 30, traveller: 100, explorer: 300, jetsetter: 1000, planner: 1000 },
+};
+/** Travel credits one use costs past the allowance (1 credit = 1/100 of a cent; about twice what the call costs us). */
+export const USE_CREDITS: Record<MeteredUse, number> = { flight_lookup: 50, flight_search: 40 };
+export const allowanceFor = (use: MeteredUse, plan: string | null | undefined) =>
+  MONTHLY_ALLOWANCE[use][(plan && plan in MONTHLY_ALLOWANCE[use] ? plan : 'free') as PlanId];
 
 /** Plans whose flight searches skip our result cache and always ask for live prices (api/flight-search.ts). */
 export const LIVE_FLIGHT_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];

@@ -9,7 +9,7 @@
  *
  * Needs the Vercel env var ANTHROPIC_API_KEY (from platform.claude.com). The key never reaches the browser.
  *
- * Paid for with AI credits (supabase/migrations/20261214040000_ai_credits.sql): 1 credit = 1/100 of a US cent of what
+ * Paid for with Travel credits (supabase/migrations/20261214040000_ai_credits.sql): 1 credit = 1/100 of a US cent of what
  * Claude actually cost for the draft, worked out from the response's token usage. aiBegin (ai-guard.sql) sets
  * credits aside first and enforces the rate limits; aiFinish settles the real cost. Off-topic asks are turned
  * down by the model (SCOPE_RULES) and cost nothing for the first few a day.

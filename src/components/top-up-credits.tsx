@@ -8,14 +8,14 @@ import { ThemedText } from './themed-text';
 import { Button } from './ui';
 
 /**
- * Out of AI credits: a friendly nudge to top up, never an upgrade wall. Every plan can use the AI features
+ * Out of Travel credits: a friendly nudge to top up, never an upgrade wall. Every plan can use the AI features
  * (planner, assistant) as long as there are credits, and anyone can add a credit pack.
  * `monthly` is the plan's monthly allowance (0 on Free), so we can mention the refill on the 1st.
  */
 export function TopUpCredits({ monthly, what = 'keep going' }: { monthly: number; what?: string }) {
   return (
     <View style={[styles.card, { backgroundColor: `${Accent}0F`, borderColor: `${Accent}40` }]}>
-      <ThemedText type="smallBold">✨ You&apos;re out of AI credits</ThemedText>
+      <ThemedText type="smallBold">✨ You&apos;re out of Travel credits</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         {monthly
           ? `Top up with a credit pack to ${what} now, or wait for your ${formatCredits(monthly)} new credits on the 1st. Credits from packs never expire.`

@@ -12,7 +12,7 @@
  *
  * Answers come back as a short text reply, cards from our catalog (each with + Add to trip in the app) and
  * three follow-up questions. The conversation is private to the asker (ai_ask_messages, ai-ask.sql).
- * Paid with AI credits on every plan, like the trip assistant, on the assistant model set in Admin → AI.
+ * Paid with Travel credits on every plan, like the trip assistant, on the assistant model set in Admin → AI.
  */
 import Anthropic from '@anthropic-ai/sdk';
 
@@ -406,7 +406,7 @@ export async function POST(request: Request): Promise<Response> {
   const today = typeof body.today === 'string' && isDay(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const regenerate = body.regenerate === true;
 
-  // Every plan can ask: it runs on AI credits. The guard checks limits and sets credits aside first.
+  // Every plan can ask: it runs on Travel credits. The guard checks limits and sets credits aside first.
   const model = await aiModel(user, 'assistant');
   const started = await aiBegin(user, 'ask', minAskCredits(model));
   if ('response' in started) return started.response;

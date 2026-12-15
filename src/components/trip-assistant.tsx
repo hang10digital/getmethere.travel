@@ -69,7 +69,7 @@ type AssistantProps = {
   onAsked?: () => void;
 };
 
-/** Every plan gets the assistant: it runs on AI credits, and running out shows a top-up prompt. */
+/** Every plan gets the assistant: it runs on Travel credits, and running out shows a top-up prompt. */
 export function TripAssistant(props: AssistantProps) {
   return <AssistantChat {...props} />;
 }
@@ -452,7 +452,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked }: AssistantPro
           </View>
           {credits ? (
             <ThemedText type="small" themeColor="textSecondary">
-              ✨ {formatCredits(credits.total)} AI credits · a question uses about {ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} ·{' '}
+              ✨ {formatCredits(credits.total)} Travel credits · a question uses about {ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} ·{' '}
               <Link href="/pricing" style={{ color: Accent }}>
                 Get more
               </Link>

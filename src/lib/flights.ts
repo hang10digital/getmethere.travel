@@ -4,15 +4,16 @@
  * fill in. Answers are kept for the session, and failed ones are forgotten so the next try asks again.
  */
 import type { LookedUpFlight, LookupAnswer } from '../../api/flight-lookup';
+import { formatCredits } from './ai-trip';
 import { apiBase } from './affiliate';
 import { supabase } from './supabase';
 
 export type { LookedUpFlight, LookupEnd } from '../../api/flight-lookup';
 
 /** Why a lookup found nothing: shown to the person in plain words by lookupMessage(). */
-export type LookupProblem = 'none' | 'bad-number' | 'bad-date' | 'sign-in' | 'slow-down' | 'not-configured' | 'failed';
+export type LookupProblem = 'none' | 'bad-number' | 'bad-date' | 'sign-in' | 'slow-down' | 'allowance-used' | 'not-configured' | 'failed';
 
-export type LookupResult = { flights: LookedUpFlight[]; problem?: LookupProblem };
+export type LookupResult = { flights: LookedUpFlight[]; problem?: LookupProblem; use?: LookupAnswer['use'] };
 
 /** "nh 105" → "NH105". */
 export const cleanFlightNumber = (v: string) => v.replace(/[\s-]+/g, '').toUpperCase();
@@ -34,10 +35,10 @@ export function lookupFlight(flightNumber: string, date: string): Promise<Lookup
         const r = await fetch(`${apiBase()}/api/flight-lookup?${q}`, { headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
         const body = (await r.json().catch(() => ({ flights: [], error: 'failed' }))) as LookupAnswer;
         const flights = body.flights ?? [];
-        if (flights.length) return { flights };
-        const known: LookupProblem[] = ['bad-number', 'bad-date', 'sign-in', 'slow-down', 'not-configured'];
+        if (flights.length) return { flights, use: body.use };
+        const known: LookupProblem[] = ['bad-number', 'bad-date', 'sign-in', 'slow-down', 'allowance-used', 'not-configured'];
         const problem = body.error ? (known.includes(body.error as LookupProblem) ? (body.error as LookupProblem) : 'failed') : 'none';
-        return { flights: [], problem };
+        return { flights: [], problem, use: body.use };
       } catch {
         return { flights: [], problem: 'failed' };
       }
@@ -48,9 +49,25 @@ export function lookupFlight(flightNumber: string, date: string): Promise<Lookup
   return p;
 }
 
+/**
+ * A quiet line about what this lookup used, when it's worth saying: the last few free ones, or credits.
+ * Null while there are plenty left.
+ */
+export function lookupUseNote(use: LookupAnswer['use']): string | null {
+  if (!use) return null;
+  if (use.via === 'credits') return `Used ${formatCredits(use.credits)} Travel credits (this month’s ${use.allowance} free lookups are used).`;
+  if (use.via === 'free' && use.freeLeft !== undefined && use.freeLeft <= 3)
+    return use.freeLeft === 0
+      ? `That was your last free lookup this month. More use ${formatCredits(use.credits)} Travel credits each.`
+      : `${use.freeLeft} free ${use.freeLeft === 1 ? 'lookup' : 'lookups'} left this month.`;
+  return null;
+}
+
 /** What to tell the person when a lookup found nothing. */
-export function lookupMessage(problem: LookupProblem, number: string): string {
+export function lookupMessage(problem: LookupProblem, number: string, use?: LookupAnswer['use']): string {
   switch (problem) {
+    case 'allowance-used':
+      return `You’ve used this month’s ${use?.allowance ?? ''} free flight lookups and don’t have enough Travel credits for another. Type this one in below. Lookups start again on the 1st.`.replace('  ', ' ');
     case 'none':
       return `We couldn’t find ${number} on that date. Check the number and the day it leaves, or enter it yourself.`;
     case 'bad-number':

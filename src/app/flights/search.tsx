@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -18,7 +18,7 @@ import { airlineLogoFallbackUrl, airlineLogoUrl } from '@/lib/airlines';
 import { formatDay } from '@/lib/dates';
 import { money } from '@/lib/deals';
 import { originCode } from '@/lib/fares';
-import { CABIN_LABELS, cityOf, legItem, tripDates, tripTitle, openAirlineSite, adjustedNote, checkedLabel, useFlightSearch, type Cabin, type RouteSearch, type SearchFlight, type SearchLeg } from '@/lib/flight-search';
+import { CABIN_LABELS, cityOf, legItem, tripDates, tripTitle, openAirlineSite, adjustedNote, checkedLabel, searchUseNote, useFlightSearch, type Cabin, type RouteSearch, type SearchFlight, type SearchLeg } from '@/lib/flight-search';
 import { useFromField } from '@/lib/flight-home';
 import { formatDuration } from '@/lib/flight-times';
 import { formatTime, usePrefs } from '@/lib/prefs';
@@ -341,6 +341,23 @@ export default function FlightSearchScreen() {
           {adjusted ? (
             <ThemedText type="small" style={{ color: Accent }}>
               {adjusted}
+            </ThemedText>
+          ) : null}
+          {!loading && searchUseNote(answer) ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {searchUseNote(answer)}
+              {answer?.error === 'allowance-used' || answer?.use?.freeLeft === 0 ? (
+                <>
+                  {' '}
+                  <ThemedText type="small" style={{ color: Accent }} onPress={() => router.push('/pricing?show=credits' as Href)}>
+                    Get Travel credits
+                  </ThemedText>
+                  {' · '}
+                  <ThemedText type="small" style={{ color: Accent }} onPress={() => router.push('/pricing')}>
+                    See plans
+                  </ThemedText>
+                </>
+              ) : null}
             </ThemedText>
           ) : null}
           {loading ? <Skeleton /> : null}

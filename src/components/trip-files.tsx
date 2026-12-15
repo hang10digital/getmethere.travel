@@ -22,7 +22,7 @@ import { ThemedText } from './themed-text';
  * that belong to no plan, then the tickets and bookings attached to each plan, in trip order.
  * Planners only, like all attachments: never shown on public trips and never copied with the trip.
  *
- * Trip documents can be read with AI (Explorer and up, AI credits): the bookings in them become plans to
+ * Trip documents can be read with AI (Explorer and up, Travel credits): the bookings in them become plans to
  * check and add, on the same card as forwarded emails (api/file-read.ts). "Read new uploads with AI" does it
  * for every new upload on this trip. No passports or IDs: those are pointed to Travel documents instead.
  */
@@ -286,7 +286,7 @@ function AiReadRow({ canRead, auto, onAuto }: { canRead: boolean; auto: boolean;
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {canRead
-            ? 'AI reads e-tickets, boarding passes and confirmations (PDFs or photos) and finds the plans in them for you to check and add. Each read uses a few AI credits.'
+            ? 'AI reads e-tickets, boarding passes and confirmations (PDFs or photos) and finds the plans in them for you to check and add. Each read uses a few Travel credits.'
             : 'With Explorer and up, AI reads e-tickets and confirmations you upload and turns them into plans.'}{' '}
           {canRead ? null : (
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }} onPress={() => router.push('/pricing')}>

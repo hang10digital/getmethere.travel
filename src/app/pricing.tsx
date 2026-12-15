@@ -10,7 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
 import { canSwitchPlanInApp, setPlan } from '@/lib/api';
-import { COMPARE, planById, TRAVELLER_PLANS as PLANS, type CompareValue, type Plan } from '@/lib/plans';
+import { COMPARE, MONTHLY_ALLOWANCE, planById, TRAVELLER_PLANS as PLANS, USE_CREDITS, type CompareValue, type Plan } from '@/lib/plans';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import type { PlanId } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
@@ -35,8 +35,8 @@ export default function PricingScreen() {
 
   // The AI line on each plan comes from the admin's AI settings.
   const aiLine = (id: PlanId) => {
-    if (id === 'free') return `${formatCredits(ai.trial)} AI credits to try`;
-    return `${formatCredits(ai.monthly[id])} AI credits a month`;
+    if (id === 'free') return `${formatCredits(ai.trial)} Travel credits to try`;
+    return `${formatCredits(ai.monthly[id])} Travel credits a month`;
   };
 
   return (
@@ -50,13 +50,13 @@ export default function PricingScreen() {
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.heroLead}>
           Itineraries, budgets, tickets, search and the AI planner are free for everyone. Upgrade to plan with friends,
-          forward booking emails, unlock points tools and get AI credits every month.
+          forward booking emails, unlock points tools and get Travel credits every month.
         </ThemedText>
       </View>
 
       <View style={styles.highlights}>
         <Highlight icon="✉️" title="Forward your bookings" text="Send flight, hotel and ticket emails to your trip, or upload the PDF or a photo. We read them and line them up for you to add." tag="Explorer and up" />
-        <Highlight icon="✨" title="AI planner and assistant" text="Describe a trip and get a full day-by-day draft, then ask your trip anything. Runs on AI credits." tag="Every plan" />
+        <Highlight icon="✨" title="AI planner and assistant" text="Describe a trip and get a full day-by-day draft, then ask your trip anything. Runs on Travel credits." tag="Every plan" />
         <Highlight icon="👥" title="Plan together" text="Invite friends as planners, contributors or viewers. One paid planner covers the whole group." tag="Paid plans" />
       </View>
 
@@ -83,8 +83,8 @@ export default function PricingScreen() {
 
       <View style={styles.section} nativeID="credits">
         <SectionHead
-          title="✨ AI credit packs"
-          lead={`The AI planner, trip assistant, booking emails and uploaded tickets run on credits. A full trip draft uses about ${formatCredits(perDraft)}, and a question to the assistant far fewer. Anyone can add a pack, on any plan, Free included.`}
+          title="✨ Travel credit packs"
+          lead={`The AI planner, trip assistant, booking emails, uploaded tickets and extra flight searches run on credits. A full trip draft uses about ${formatCredits(perDraft)}, and a question to the assistant far fewer. Anyone can add a pack, on any plan, Free included.`}
         />
         <View style={styles.packs}>
           {ai.packs.map((t, i) => {
@@ -117,7 +117,7 @@ export default function PricingScreen() {
           <Faq q="Are the points guides free?" a="Yes. Program guides, how-tos and the Wallet (type in your cards, status and balances) are free for everyone. Points deals, calculators and balances that update from statement emails come with Explorer and up." />
           <Faq
             q="What does Jetsetter add over Explorer?"
-            a="More room (500 trips, 2 GB of files per trip, the most AI credits), priority support, and first access to award seat alerts, fare drops from your home airport and live flight status as they launch."
+            a="More room (500 trips, 2 GB of files per trip, the most Travel credits), priority support, and first access to award seat alerts, fare drops from your home airport and live flight status as they launch."
           />
           <Faq
             q="Can I upgrade part way through a year?"
@@ -125,7 +125,11 @@ export default function PricingScreen() {
           />
           <Faq q="I plan trips for clients. Which plan is mine?" a={`The Professional plan, $${planById('planner').pricePerYear} a year, has client links, your branding and a planner profile. See For travel planners.`} />
           <Faq
-            q="What happens to AI credits I don't use?"
+            q="What are Travel credits for?"
+            a={`Anything that costs us money each time you use it: the AI planner and assistant, reading booking emails and tickets, and live flight searches and flight number lookups past your plan's free ones each month (${MONTHLY_ALLOWANCE.flight_search.free} searches and ${MONTHLY_ALLOWANCE.flight_lookup.free} lookups on Free, up to ${formatCredits(MONTHLY_ALLOWANCE.flight_search.jetsetter)} and ${MONTHLY_ALLOWANCE.flight_lookup.jetsetter} on Jetsetter). Past that a live search uses ${USE_CREDITS.flight_search} credits and a lookup ${USE_CREDITS.flight_lookup}. With none left you still see recent prices and can type flights in yourself.`}
+          />
+          <Faq
+            q="What happens to Travel credits I don't use?"
             a="Plan credits roll over for one month. Your plan's credits are always used first, and credits from packs never expire."
           />
           <Faq
@@ -282,7 +286,7 @@ function CompareTable({ aiCell }: { aiCell: (id: PlanId) => string }) {
   const [paidPick, setPaidPick] = useState<PlanId>(RECOMMENDED);
   const shown = narrow ? PLANS.filter((p) => p.id === 'free' || p.id === paidPick) : PLANS;
   const cell = (v: CompareValue, label: string, id: PlanId) => {
-    if (label === 'AI credits included') return <ThemedText type="smallBold" style={{ textAlign: 'center' }}>{aiCell(id)}</ThemedText>;
+    if (label === 'Travel credits included') return <ThemedText type="smallBold" style={{ textAlign: 'center' }}>{aiCell(id)}</ThemedText>;
     if (v === true)
       return (
         <View style={[styles.checkDot, styles.cellDot, { backgroundColor: tint('24') }]} accessibilityLabel="Included">
