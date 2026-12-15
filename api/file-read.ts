@@ -20,7 +20,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 
-import { aiModel, creditsFor, fallbackOptions, ITEM_RULES, linkPlaces, reply, rest, rpc, runClaude, signedInUser, type Me } from './_ai';
+import { aiBegin, aiClient, aiFinish, aiModel, creditsFor, fallbackOptions, ITEM_RULES, linkPlaces, reply, rest, rpc, runClaude, signedInUser, type AiRun, type Me } from './_ai';
 import { canRead, EMAIL_ITEM, service, type EmailItem } from './email-in';
 
 /** Plans that read uploads: Explorer and up (keep in step with EMAIL_IMPORT_PLANS in src/lib/email-import.ts). */
@@ -133,6 +133,11 @@ export async function POST(request: Request): Promise<Response> {
   const model = await aiModel(me, 'assistant');
   if (!(await canRead(db, me.id, model))) return reply({ error: 'You’re out of AI credits. Top up to read this file.', noCredits: true }, 402);
 
+  // Rate limits and the usage log (ai-guard.sql). Nothing is set aside: reads are paid by email_import_spend below.
+  const started = await aiBegin(me, 'file', 0, file.trip_id);
+  if ('response' in started) return started.response;
+  const run: AiRun = started.run;
+
   const fileNote = { attachmentId: file.id, name: file.name, mimeType: mime, number: 1 };
   const claimed = await rest<{ id: string }[]>(db, 'email_imports?select=id', {
     email_id: emailId,
@@ -144,7 +149,10 @@ export async function POST(request: Request): Promise<Response> {
     files: [fileNote],
   });
   const importId = claimed?.[0]?.id;
-  if (!importId) return reply({ error: 'File import isn’t set up yet: run email-import.sql in Supabase.' }, 500);
+  if (!importId) {
+    await aiFinish(me, run, 'error');
+    return reply({ error: 'File import isn’t set up yet: run email-import.sql in Supabase.' }, 500);
+  }
 
   try {
     const dl = await fetch(`${db.url}/storage/v1/object/${BUCKET}/${file.path.split('/').map(encodeURIComponent).join('/')}`, { headers: db.headers });
@@ -168,7 +176,7 @@ export async function POST(request: Request): Promise<Response> {
           .join('\n'),
       },
     ];
-    const answer = await runClaude(new Anthropic(), {
+    const answer = await runClaude(aiClient('file'), {
       model,
       max_tokens: 8000,
       ...fallbackOptions(model),
@@ -177,6 +185,7 @@ export async function POST(request: Request): Promise<Response> {
       messages: [{ role: 'user', content }],
     });
     const credits = creditsFor(answer.usage, answer.model);
+    await aiFinish(me, run, answer.stop_reason === 'refusal' ? 'refused' : 'ok', answer, { charge: 0, note: `File read: ${file.name}` });
     await rpc(db, 'email_import_spend', { p_user: me.id, p_amount: credits, p_note: `File read: ${file.name}`.slice(0, 200) });
     const out = answer.content.find((b) => b.type === 'text');
     const parsed: Parsed | null = answer.stop_reason !== 'refusal' && out?.type === 'text' ? JSON.parse(out.text) : null;
@@ -205,6 +214,7 @@ export async function POST(request: Request): Promise<Response> {
     return reply({ importId, status, plans: items.length, idDocument, credits, renamed: newName });
   } catch (e) {
     console.error('file-read', e);
+    await aiFinish(me, run, 'error');
     await patch(db, `email_imports?id=eq.${importId}`, { status: 'failed', updated_at: new Date().toISOString() });
     return reply({ error: 'Something went wrong reading that file. Try again in a minute.' }, 500);
   }

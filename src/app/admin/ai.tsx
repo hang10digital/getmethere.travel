@@ -138,6 +138,36 @@ export default function AdminAi() {
         </View>
       </Section>
 
+      <Section
+        title="Limits"
+        hint="Checked before every AI request, for every feature (planner, draft changes, assistant, file reads). They stop scripts and runaway use from running up the Claude bill; normal travellers never get near them. Heavy users show in Admin → Safety.">
+        <View style={styles.table}>
+          {(
+            [
+              ['perMinute', 'Requests a minute, per person', 'a minute'],
+              ['perDay', 'Requests a day, per person', 'a day'],
+              ['draftsPerDay', 'New trip drafts a day, per person', 'drafts a day'],
+              ['freeOffTopic', 'Free off-topic asks a day (the AI says no politely; after these they cost credits)', 'free a day'],
+              ['dailyBudgetUsd', 'Daily Claude budget for the whole site. AI pauses for everyone until midnight UTC once it’s spent (0 = no cap)', 'a day'],
+            ] as const
+          ).map(([key, label, suffix]) => (
+            <View key={key} style={[styles.tr, { borderColor: theme.backgroundSelected }]}>
+              <NumberBox
+                value={s.limits[key]}
+                onChange={(v) => setS({ ...s, limits: { ...s.limits, [key]: Math.round(v) } })}
+                label={label}
+                prefix={key === 'dailyBudgetUsd' ? '$' : undefined}
+                suffix={suffix}
+                width={90}
+              />
+              <ThemedText type="small" themeColor="textSecondary" style={styles.math}>
+                {label}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+      </Section>
+
       <AiPlaces value={s.places} onChange={(places) => setS({ ...s, places })} box={(p) => <NumberBox {...p} />} />
 
       <ErrorText message={error} />
@@ -151,7 +181,7 @@ export default function AdminAi() {
         <Button label="Back to defaults" variant="secondary" onPress={() => setS(DEFAULT_AI_SETTINGS)} disabled={busy} />
       </View>
       <ThemedText type="small" themeColor="textSecondary">
-        Credits in plans and the trial need ai-settings.sql in Supabase to take effect on accounts; the model, packs and prices work straight away.
+        Credits in plans and the trial need ai-settings.sql in Supabase to take effect on accounts, and the limits need ai-guard.sql; the model, packs and prices work straight away.
       </ThemedText>
     </Screen>
   );
