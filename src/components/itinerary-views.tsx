@@ -487,6 +487,33 @@ function PhotoRun({ children, opened, renderOpen }: { children: ReactNode; opene
   );
 }
 
+/**
+ * A stay on its check-in day: a full-width photo like a thing to do when the hotel has its own picture
+ * (a nice hotel is worth seeing), else its compact row. Never a stock bedroom photo; later nights stay
+ * as Tonight bands. `open` gives the opened card: under the photo, or in place of the row.
+ */
+function StayEntry({
+  item,
+  onPress,
+  onSchedule,
+  open,
+}: {
+  item: ItineraryItem;
+  onPress: () => void;
+  onSchedule?: () => void;
+  open?: (from: 'tile' | 'row') => ReactNode;
+}) {
+  const choice = useTripPhotoChoice(item);
+  const found = useItemPhoto(item);
+  const url = choice === undefined ? found?.url : typeof choice === 'string' && choice !== 'loading' ? choice : null;
+  if (!url) return <>{open ? open('row') : <PlanRow item={item} onPress={onPress} onSchedule={onSchedule} />}</>;
+  return (
+    <PhotoRun opened={open ? 0 : undefined} renderOpen={open ? (x) => <Expander pointAt={x}>{open('tile')}</Expander> : undefined}>
+      <PhotoTileView item={item} photo={{ url }} loading={false} onPress={onPress} onSchedule={onSchedule} />
+    </PhotoRun>
+  );
+}
+
 /** Lays out one day's items in the photo view: one full-width photo per row, in time order, travel as slim strips. */
 export function PhotoDay({
   items,
@@ -533,6 +560,17 @@ export function PhotoDay({
         const first = run[0];
         if (first.category === 'travel')
           return opened(first) ?? ring(first, <TransitStrip key={first.id} item={first} onPress={() => onOpen(first)} />);
+        if (first.category === 'stay')
+          return ring(
+            first,
+            <StayEntry
+              key={first.id}
+              item={first}
+              onPress={() => onOpen(first)}
+              onSchedule={onSchedule ? () => onSchedule(first) : undefined}
+              open={renderOpen && openId === first.id ? (from) => renderOpen(first, from) : undefined}
+            />,
+          );
         if (!photo(first))
           return (
             opened(first) ??
