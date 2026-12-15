@@ -87,7 +87,7 @@ import { dayUnits, foldedIds, markUndecided, leaderOf, newChoiceId, openSets, pi
 import { type NewItem, updateItem as showItemNow, canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import { shortName } from '@/lib/profile';
 import { setTripVote, useTripVotes } from '@/lib/trip-votes';
-import { addTodo, isBooked, markItemBooked, needsBooking, removeTodo, setTodoDone, todoIssues, todoLines, updateTodo, useTripTodos, type TodoLine } from '@/lib/trip-todos';
+import { addTodo, bookingWords, isBooked, markItemBooked, needsBooking, removeTodo, setTodoDone, todoIssues, todoLines, updateTodo, useTripTodos, type TodoLine } from '@/lib/trip-todos';
 import { personLabel, TodoCard, TodoComposer, type BookingControls, type TodoPowers } from '@/components/trip-todos';
 import { carPlanFrom, type CarPrompt } from '@/lib/rental-cars';
 import type { ItineraryItem, User } from '@/lib/types';
@@ -1079,7 +1079,7 @@ export default function TripScreen() {
   // Every view describes a plan the same way (plan-line.tsx): its price, files, comments and votes come from here.
   const planExtras = (item: ItineraryItem) => {
     const v = votesFor(item);
-    const toBook = onTrip && needsBooking(item) ? ['To book', personLabel(people, item.details.bookBy, user?.id)].filter(Boolean).join(' · ') : undefined;
+    const toBook = onTrip && needsBooking(item) ? [bookingWords(item).todo, personLabel(people, item.details.bookBy, user?.id)].filter(Boolean).join(' · ') : undefined;
     return { cost: costFor(item.id), files: filesFor(item.id)?.length, comments: commentsOn(item.id), up: v?.up.length, down: v?.down.length, toBook };
   };
   return (

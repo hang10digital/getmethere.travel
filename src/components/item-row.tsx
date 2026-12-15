@@ -23,7 +23,7 @@ import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon, planLabel } from './item-icon';
 import { customTitle, FlightLabel, planFacts, usePlanExtras } from './plan-line';
-import { BookingRow, type BookingControls } from './trip-todos';
+import { BookingRow, BookingTag, type BookingControls } from './trip-todos';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage } from './place-card';
@@ -320,8 +320,10 @@ export function ItemRow({
   const meta = planFacts(
     item,
     { cost, files: attachments?.length, comments, up: votes?.up.length, down: votes?.down.length, toBook },
-    { flightDrawn: !!j, open },
+    // Booked / To book sit as a status tag on the type line instead (BookingTag).
+    { flightDrawn: !!j, open, booked: false },
   ).join(' · ');
+  const statusTag = <BookingTag item={item} toBook={toBook} />;
 
   return (
     <View
@@ -349,6 +351,7 @@ export function ItemRow({
               <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
                 <FlightLabel j={j} />
               </ThemedText>
+              {statusTag}
             </View>
           ) : (
             // Type-led: a quiet label with the kind's icon (🏨 a stay, 🚗 a drive, 🍽️ dinner), as flights have,
@@ -358,6 +361,7 @@ export function ItemRow({
               <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
                 {lounge ? 'Lounge' : planLabel(item)}
               </ThemedText>
+              {statusTag}
             </View>
           )}
           {!j || customTitle(item.title, j) ? (
