@@ -617,7 +617,7 @@ function showHotels(ctx: Ctx, input: Record<string, unknown>): string {
 /** A button that hands a change to the trip assistant on the trip they're on (it shows the edits, with Undo). */
 function changeTrip(ctx: Ctx, input: Record<string, unknown>): string {
   const change = str(input.change, 600);
-  if (!ctx.editTrip) return 'They are not on a trip they can edit. Tell them to open the trip and ask there, or use the trip’s ✨ Assistant tab.';
+  if (!ctx.editTrip) return 'They are not on a trip they can edit. Tell them to open the trip and ask there (the Ask AI panel shows "This trip" on trips they plan).';
   if (!change) return 'Say what to change.';
   const ref = refFor(ctx, 'e', { kind: 'tripchange', tripId: ctx.editTrip.id, tripTitle: ctx.editTrip.title, change });
   return `${ref}: a "Make this change" button for ${ctx.editTrip.title}. Include it in cards; in the reply, say in a sentence what will change and that they can review the edits before they're applied.`;

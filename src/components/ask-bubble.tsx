@@ -4,13 +4,14 @@ import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AskAi, AskPanelLocked } from '@/components/ask-ai';
+import { TripAssistantPanel, useCanAssistTrip } from '@/components/trip-assistant';
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ASK_CREDITS, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
-import { askPageFor, closeAskBubble, newPanelChat, NO_BUBBLE, openAskBubble, panelChatId, usePanelHasChat, pageStarters, pickIdeas, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
+import { askPageFor, closeAskBubble, newPanelChat, setBubbleTripMode, useBubbleTripMode, NO_BUBBLE, openAskBubble, panelChatId, usePanelHasChat, pageStarters, pickIdeas, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
 import { currentJoinAsk, subscribeJoin } from '@/lib/join-prompt';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
@@ -73,6 +74,11 @@ export function AskBubbleHost() {
   const [seed] = useState(() => Math.random());
   const starters = useMemo(() => pickIdeas(pageStarters({ path: page.path, title: page.title }), 4, seed), [page.path, page.title, seed]);
   const title = page.title && !['Back', 'Home'].includes(page.title) ? page.title : undefined;
+  // On a trip they can edit, the panel is the trip's assistant ("This trip"), with "Ask anything" beside it.
+  const tripId = /^\/trips\/([0-9a-f-]{36})(\/|$)/i.exec(pathname)?.[1] ?? null;
+  const canAssist = useCanAssistTrip(tripId, user?.id ?? null);
+  const tripMode = useBubbleTripMode();
+  const onTrip = canAssist && tripMode;
 
   if (!authReady || blocked) return null;
   const showButton = !open && !hidden && !joinOpen;
@@ -85,9 +91,18 @@ export function AskBubbleHost() {
         <Panel
           phone={phone}
           open={open && !hidden}
+          tripSwitch={canAssist ? onTrip : undefined}
           footer={user ? `About ${ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} credits a question. AI can be wrong, so check details before you book.` : undefined}>
+          {user && canAssist && tripId ? (
+            <View style={onTrip ? undefined : styles.gone}>
+              <TripAssistantPanel tripId={tripId} user={user} />
+            </View>
+          ) : null}
           {user ? (
-            <AskAi key={user.id} user={user} panel={{ page: () => askPageFor(pathname), pageTitle: title, starters }} />
+            // Kept mounted under the trip assistant, so its conversation is still there when they switch back.
+            <View style={onTrip ? styles.gone : undefined}>
+              <AskAi key={user.id} user={user} panel={{ page: () => askPageFor(pathname), pageTitle: title, starters }} />
+            </View>
           ) : (
             <AskPanelLocked pageTitle={title} starters={starters} />
           )}
@@ -114,10 +129,23 @@ function Bubble({ phone, bottom }: { phone: boolean; bottom: number }) {
   );
 }
 
-function Panel({ phone, open, footer, children }: { phone: boolean; open: boolean; footer?: string; children: React.ReactNode }) {
+function Panel({
+  phone,
+  open,
+  footer,
+  tripSwitch,
+  children,
+}: {
+  phone: boolean;
+  open: boolean;
+  footer?: string;
+  /** On a trip they can edit: whether "This trip" (the trip assistant) is showing. Undefined elsewhere. */
+  tripSwitch?: boolean;
+  children: React.ReactNode;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const hasChat = usePanelHasChat();
+  const hasChat = usePanelHasChat() && tripSwitch !== true;
   const head = (
     <View style={[styles.head, { borderBottomColor: theme.backgroundSelected }]}>
       <View style={styles.headTitle}>
@@ -125,7 +153,7 @@ function Panel({ phone, open, footer, children }: { phone: boolean; open: boolea
           <ThemedText style={{ fontSize: 14 }}>✨</ThemedText>
         </View>
         <ThemedText type="smallBold" style={{ fontSize: 17 }}>
-          Ask AI
+          {tripSwitch ? 'Trip assistant' : 'Ask AI'}
         </ThemedText>
       </View>
       {hasChat ? (
@@ -135,6 +163,7 @@ function Panel({ phone, open, footer, children }: { phone: boolean; open: boolea
           </ThemedText>
         </Pressable>
       ) : null}
+      {tripSwitch ? null : (
       <Pressable
         onPress={() => {
           // The conversation in progress carries on there; otherwise a fresh Ask AI page.
@@ -148,6 +177,7 @@ function Panel({ phone, open, footer, children }: { phone: boolean; open: boolea
           Full page ↗
         </ThemedText>
       </Pressable>
+      )}
       <Pressable onPress={closeAskBubble} accessibilityRole="button" accessibilityLabel="Close Ask AI" hitSlop={10} style={styles.close}>
         <LineIcon name="x" color={theme.text} size={18} />
       </Pressable>
@@ -155,6 +185,25 @@ function Panel({ phone, open, footer, children }: { phone: boolean; open: boolea
   );
   const body = (
     <>
+      {tripSwitch !== undefined ? (
+        <View style={[styles.switchRow, { borderBottomColor: theme.backgroundSelected }]}>
+          {[
+            { on: true, label: '✏️ This trip' },
+            { on: false, label: '💬 Ask anything' },
+          ].map((o) => (
+            <Pressable
+              key={o.label}
+              onPress={() => setBubbleTripMode(o.on)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tripSwitch === o.on }}
+              style={[styles.switchBtn, tripSwitch === o.on && { backgroundColor: theme.text }]}>
+              <ThemedText type="small" style={{ fontWeight: '700', color: tripSwitch === o.on ? theme.background : theme.textSecondary }}>
+                {o.label}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: Spacing.three, paddingBottom: Spacing.two + (footer ? 0 : insets.bottom) }} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
@@ -202,6 +251,8 @@ const styles = StyleSheet.create({
   bubblePhone: { width: 56, height: 56, borderRadius: 28, right: 16 },
   bubbleText: { color: '#ffffff', fontWeight: '800', fontSize: 16 },
   gone: { display: 'none' },
+  switchRow: { flexDirection: 'row', gap: Spacing.one, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
+  switchBtn: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 999 },
   side: {
     position: fixed,
     top: 0,

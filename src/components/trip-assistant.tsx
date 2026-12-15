@@ -20,6 +20,8 @@ import { shortName } from '@/lib/profile';
 import { useTripCheck } from '@/components/trip-check';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 import { TopUpCredits } from './top-up-credits';
+import { takeTripAssistantAsk, useTripAssistantAsk } from '@/lib/ask-bubble';
+import { canEditTrip, selectItems, selectTrip, useStore } from '@/lib/store';
 
 
 
@@ -67,6 +69,8 @@ type AssistantProps = {
   /** A question to send as soon as the chat opens (Trip check's "Fix with assistant"). */
   ask?: string | null;
   onAsked?: () => void;
+  /** In the Ask AI panel: no heading of its own (the panel has one). */
+  inPanel?: boolean;
 };
 
 /** Every plan gets the assistant: it runs on Travel credits, and running out shows a top-up prompt. */
@@ -74,7 +78,38 @@ export function TripAssistant(props: AssistantProps) {
   return <AssistantChat {...props} />;
 }
 
-function AssistantChat({ trip, items, user, people, ask, onAsked }: AssistantProps) {
+/**
+ * The trip's assistant in the Ask AI panel, on the trip's own page, for people who can edit the trip (it
+ * replaced the trip's ✨ Assistant tab). Same shared chat, suggestions and Apply / Undo changes. Null for
+ * anyone else, who get the general Ask AI instead.
+ */
+export function TripAssistantPanel({ tripId, user }: { tripId: string; user: User }) {
+  const trip = useStore(selectTrip(tripId), tripId);
+  const items = useStore(selectItems(tripId), tripId);
+  const ids = trip ? [trip.ownerId, ...trip.memberIds] : [];
+  const people = useStore((st) => ids.map((uid) => st.users.find((u) => u.id === uid)).filter((u): u is User => !!u), ids.join(','));
+  // "Fix with assistant" and Ask AI's "Make this change" leave a question for this trip.
+  const waiting = useTripAssistantAsk(tripId);
+  const [ask, setAsk] = useState<string | null>(null);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => {
+      const text = takeTripAssistantAsk(tripId);
+      if (text) setAsk(text);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [waiting, tripId]);
+  if (!trip || !canEditTrip(trip, user.id)) return null;
+  return <AssistantChat key={tripId} trip={trip} items={items} user={user} people={people} ask={ask} onAsked={() => setAsk(null)} inPanel />;
+}
+
+/** Whether the signed-in person can use the trip assistant on this trip (the panel shows "This trip"). */
+export function useCanAssistTrip(tripId: string | null, userId: string | null): boolean {
+  const trip = useStore(selectTrip(tripId ?? ''), tripId ?? '');
+  return !!tripId && !!trip && canEditTrip(trip, userId);
+}
+
+function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: AssistantProps) {
   const theme = useTheme();
   const settings = useAiSettings();
   const [messages, setMessages] = useState<AssistantMessage[] | null>(null);
@@ -274,9 +309,11 @@ function AssistantChat({ trip, items, user, people, ask, onAsked }: AssistantPro
     <View style={{ gap: Spacing.three }}>
       <View style={styles.head}>
         <View style={{ flexShrink: 1, gap: 2 }}>
-          <ThemedText type="smallBold">✨ Trip assistant</ThemedText>
+          {inPanel ? null : <ThemedText type="smallBold">✨ Trip assistant</ThemedText>}
           <ThemedText type="small" themeColor="textSecondary">
-            Ask anything about this trip, or for ideas to add. Everyone planning it sees this chat.
+            {inPanel
+              ? `Ask about ${trip.title}, or ask it to change plans: you review each change, with Undo. Everyone planning it sees this chat.`
+              : 'Ask anything about this trip, or for ideas to add. Everyone planning it sees this chat.'}
           </ThemedText>
         </View>
         {messages?.length ? (

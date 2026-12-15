@@ -33,7 +33,7 @@ import { autoStage, STAGE_LABEL, tripStage, type TripStageOverride } from '@/lib
 import { TripDatesEditor } from '@/components/trip-when';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { closeAskBubble, takeTripAssistantAsk, useHideAskBubble, useTripAssistantAsk } from '@/lib/ask-bubble';
+import { askTripAssistant, useHideAskBubble } from '@/lib/ask-bubble';
 import { LIMITS } from '@/lib/limits';
 import { daysBetween, formatDay, formatRange } from '@/lib/dates';
 import { scheduleOn, suggestDays } from '@/lib/suggest-day';
@@ -74,7 +74,6 @@ import { getPrefs, usePrefs } from '@/lib/prefs';
 import { groupSummary, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib/group';
 import { clearPendingEmailInvite, openInviteEmail, takePendingEmailInvite } from '@/lib/invite-email';
 import { TripChat } from '@/components/trip-chat';
-import { TripAssistant } from '@/components/trip-assistant';
 import { TripEvents } from '@/components/trip-events';
 import { CarPrompts } from '@/components/car-prompt';
 import { PassportNotice } from '@/components/travel-docs-ui';
@@ -98,7 +97,7 @@ import type { ItineraryItem, User } from '@/lib/types';
 import { askToJoin } from '@/lib/join-prompt';
 import { usePageMeta } from '@/lib/page-meta';
 
-type Tab = 'itinerary' | 'ideas' | 'resources' | 'chat' | 'assistant' | 'files' | 'budget' | 'clients' | 'settings';
+type Tab = 'itinerary' | 'ideas' | 'resources' | 'chat' | 'files' | 'budget' | 'clients' | 'settings';
 type Filter = TypeFilterValue;
 
 export default function TripScreen() {
@@ -132,9 +131,8 @@ export default function TripScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   // An item opened from a stay's night or check-out line, in any view.
   const [sheetId, setSheetId] = useState<string | null>(null);
-  // Trip check: issues they said are fine, and a question to hand the assistant ("Fix with assistant").
+  // Trip check: issues they said are fine. "Fix with assistant" asks the trip assistant in the Ask AI panel.
   const [ignoredIssues, ignoreIssue] = useIgnoredIssues(id);
-  const [assistantAsk, setAssistantAsk] = useState<string | null>(null);
   const planIssues = useTripCheck(plan);
   // "Check my trip" from Trip tools: the check on demand, in a sheet.
   const [checking, setChecking] = useState(false);
@@ -277,21 +275,9 @@ export default function TripScreen() {
   const { loading } = useLoad(() => loadTrip(id), `${id}:${authReady}:${user?.id ?? ''}`);
 
   const canView = trip && (trip.visibility !== 'private' || isOnTrip(trip, user?.id));
-  // Trip Chat and the trip assistant have their own box at the bottom: no Ask AI bubble on top of it.
-  useHideAskBubble(chosenTab === 'chat' || chosenTab === 'assistant');
-  // Ask AI's "Make this change": open the ✨ Assistant tab and ask it there (it shows the edits to apply).
-  const tripAsk = useTripAssistantAsk(id);
-  useEffect(() => {
-    if (!tripAsk) return;
-    const t = setTimeout(() => {
-      const text = takeTripAssistantAsk(id);
-      if (!text) return;
-      closeAskBubble();
-      setAssistantAsk(text);
-      setTab('assistant');
-    }, 0);
-    return () => clearTimeout(t);
-  }, [tripAsk, id]);
+  // Trip Chat has its own box at the bottom: no Ask AI bubble on top of it. (The trip assistant lives in the
+  // bubble's panel now: "This trip".)
+  useHideAskBubble(chosenTab === 'chat');
   // Only say "not found" once sign-in and the trip fetch have both finished.
   if ((!trip || !canView) && (loading || !authReady)) return <Screen><TravelLoading /></Screen>;
   if (!trip || !canView) {
@@ -1045,10 +1031,7 @@ export default function TripScreen() {
                 : act('Open plan', () => setSheetId(i.itemIds[i.itemIds.length - 1]))}
             {i.kind === 'todo'
               ? null
-              : act('✨ Fix with assistant', () => {
-                  setAssistantAsk(i.ask);
-                  setTab('assistant');
-                })}
+              : act('✨ Fix with assistant', () => askTripAssistant(trip.id, i.ask))}
           </>
         )}
       />
@@ -1062,7 +1045,6 @@ export default function TripScreen() {
     { value: 'ideas', label: ideaCount ? `Ideas (${ideaCount})` : 'Ideas' },
     ...(onTrip ? [{ value: 'resources' as Tab, label: resources.length ? `Resources (${resources.length})` : 'Resources' }] : []),
     ...(onTrip ? [{ value: 'chat' as Tab, label: unreadMentions ? `Chat · @${unreadMentions}` : unread ? `Chat · ${unread}` : 'Chat' }] : []),
-    ...(editable && user ? [{ value: 'assistant' as Tab, label: '✨ Assistant' }] : []),
     ...(editable
       ? [
           { value: 'files' as Tab, label: attachments.length ? `Files (${attachments.length})` : 'Files' },
@@ -1575,7 +1557,6 @@ export default function TripScreen() {
         <TripChat trip={trip} items={items} people={people} aboutId={chatAbout} onClearAbout={() => setChatAbout(null)} onOpenItem={(i) => setSheetId(i.id)} />
       )}
 
-      {tab === 'assistant' && editable && user && <TripAssistant trip={trip} items={items} user={user} people={people} ask={assistantAsk} onAsked={() => setAssistantAsk(null)} />}
 
       {tab === 'files' && editable && (
         <TripFiles

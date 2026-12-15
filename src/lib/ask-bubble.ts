@@ -283,14 +283,27 @@ export function pickIdeas(pool: string[], n: number, seed: number): string[] {
 }
 
 /**
- * Ask AI's "Make this change": the trip page opens its ✨ Assistant tab and asks it this. Kept until that
- * trip's page takes it, so it also works when the page opens afterwards.
+ * On a trip page the panel is the trip's assistant for people who can edit it ("This trip"), with a switch to
+ * the general chat ("Ask anything"). Remembered while the visit lasts.
+ */
+let tripMode = true;
+export const setBubbleTripMode = (on: boolean) => {
+  tripMode = on;
+  emit();
+};
+export const useBubbleTripMode = () => useSyncExternalStore(subscribe, () => tripMode, () => true);
+
+/**
+ * A question for a trip's assistant (Trip check's "Fix with assistant", Ask AI's "Make this change"): opens the
+ * panel on "This trip" and asks it there. Kept until that trip's assistant takes it, so it also works when the
+ * trip page opens afterwards.
  */
 let tripAsk: { tripId: string; text: string; n: number } | null = null;
 let tripAsks = 0;
 export const askTripAssistant = (tripId: string, text: string) => {
   tripAsk = { tripId, text, n: ++tripAsks };
-  emit();
+  tripMode = true;
+  openAskBubble();
 };
 export const useTripAssistantAsk = (tripId: string) => useSyncExternalStore(subscribe, () => (tripAsk?.tripId === tripId ? tripAsk.n : 0), () => 0);
 export const takeTripAssistantAsk = (tripId: string) => {
