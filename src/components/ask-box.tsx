@@ -5,7 +5,7 @@ import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { askInBubble } from '@/lib/ask-bubble';
+import { askInBubble, cityIdeas, generalIdeas, useIdeas } from '@/lib/ask-bubble';
 import { askToJoin } from '@/lib/join-prompt';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
@@ -18,10 +18,10 @@ import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 export function AskBox({ place }: { place?: string }) {
   const theme = useTheme();
   const [text, setText] = useState('');
-  const ideas = place
-    ? [`Best area to stay in ${place}?`, `Most-saved trips to ${place}`, `Hidden gems in ${place}`]
-    : ['Honeymoon ideas', 'Where’s warm in February?', 'How do I get from my hotel to the airport?'];
-  const signedIn = useStore(selectCurrentUser) != null;
+  const me = useStore(selectCurrentUser);
+  // Three ideas from a bigger pool, a new pick each visit (about the city on a city page).
+  const ideas = useIdeas(place ? cityIdeas(place) : generalIdeas(me?.homeCity), 3);
+  const signedIn = me != null;
   const locked = useStore(selectAuthReady) && !signedIn;
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const go = (q: string) => {
