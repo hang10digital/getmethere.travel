@@ -3,15 +3,17 @@
  * - points: award seats (route or region, cabin, programs, max points, nonstop, months, seats needed);
  * - cash: cheap fares (route or region, cabin, max price, nonstop, months).
  *
- * Alerts are a Jetsetter (and Professional) feature: ALERT_PLANS in plans.ts, enforced by the trigger in
- * supabase/fare-alerts.sql. Nothing sends yet: alerts are stored now so they're ready when a live award
- * feed and a fare matcher run (they'll stamp last_checked_at / last_sent_at). Until then the app says
- * "Sending soon" on every alert.
+ * Fare deal (cash) alerts: every plan, DEAL_ALERT_LIMIT each (Free 1, Traveller 3, Explorer+ 25). Points alerts:
+ * Jetsetter and Professional. Enforced by the trigger in supabase/fare-alert-plans.sql. Cash fare alerts are checked daily (and right after saving) by api/alerts-check.ts
+ * against the live Aviasales fare feed; matches land in the 🔔 (notifications.ts) and by email when `email` is on.
+ * Points alerts wait for a live award seat feed; their check note says so.
  *
  * Without Supabase (demo mode) alerts live in memory for the session.
  */
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { apiBase } from './affiliate';
+import { loadNotifications } from './notifications';
 import { MAX_ALERTS } from './plans';
 import { supabase } from './supabase';
 
@@ -39,12 +41,18 @@ export type FareAlert = {
   months: string[];
   /** Seats needed together. */
   seats: number;
+  /** Email matches as well as the 🔔. */
+  email: boolean;
   paused: boolean;
   createdAt: string;
   lastSentAt: string | null;
+  lastCheckedAt: string | null;
+  /** What the last check found ("3 fares match, from $412.") or why it couldn't check. */
+  checkNote: string | null;
+  lastMatchCount: number | null;
 };
 
-export type NewAlert = Omit<FareAlert, 'id' | 'paused' | 'createdAt' | 'lastSentAt'>;
+export type NewAlert = Omit<FareAlert, 'id' | 'paused' | 'createdAt' | 'lastSentAt' | 'lastCheckedAt' | 'checkNote' | 'lastMatchCount' | 'email'> & { email?: boolean };
 
 export const EMPTY_ALERT = (kind: AlertKind): NewAlert => ({
   kind,
@@ -76,6 +84,10 @@ type Row = {
   paused: boolean | null;
   created_at: string;
   last_sent_at: string | null;
+  last_checked_at?: string | null;
+  email?: boolean | null;
+  check_note?: string | null;
+  last_match_count?: number | null;
 };
 
 const toAlert = (r: Row): FareAlert => ({
@@ -91,9 +103,13 @@ const toAlert = (r: Row): FareAlert => ({
   nonstop: !!r.nonstop,
   months: r.months ?? [],
   seats: r.seats ?? 1,
+  email: r.email !== false,
   paused: !!r.paused,
   createdAt: r.created_at,
   lastSentAt: r.last_sent_at,
+  lastCheckedAt: r.last_checked_at ?? null,
+  checkNote: r.check_note ?? null,
+  lastMatchCount: r.last_match_count ?? null,
 });
 
 const toRow = (a: NewAlert) => ({
@@ -108,6 +124,8 @@ const toRow = (a: NewAlert) => ({
   nonstop: a.nonstop,
   months: a.months,
   seats: Math.min(9, Math.max(1, a.seats)),
+  // Only sent once notifications.sql has added the column.
+  ...(a.email === undefined ? {} : { email: a.email }),
 });
 
 // ── A tiny cache, so the Points tab, Deals tab and Alerts page agree ────────────────────────────────
@@ -129,7 +147,10 @@ function readable(message: string): string {
 }
 
 export async function loadAlerts(force = false): Promise<FareAlert[]> {
-  if (!supabase) return (alerts ??= []);
+  if (!supabase) {
+    if (!alerts) set([]);
+    return alerts ?? [];
+  }
   if (alerts && !force) return alerts;
   if (loading) return alerts ?? [];
   loading = true;
@@ -169,7 +190,7 @@ export async function createAlert(a: NewAlert): Promise<FareAlert> {
   const current = await loadAlerts();
   if (current.length >= MAX_ALERTS) throw new Error(`You can keep up to ${MAX_ALERTS} alerts. Delete one to add another.`);
   if (!supabase) {
-    const made: FareAlert = { ...a, id: `demo-${Date.now()}`, paused: false, createdAt: new Date().toISOString(), lastSentAt: null };
+    const made: FareAlert = { ...a, email: a.email !== false, id: `demo-${Date.now()}`, paused: false, createdAt: new Date().toISOString(), lastSentAt: null, lastCheckedAt: null, checkNote: null, lastMatchCount: null };
     set([made, ...current]);
     return made;
   }
@@ -177,6 +198,8 @@ export async function createAlert(a: NewAlert): Promise<FareAlert> {
   if (error) throw new Error(readable(error.message));
   const made = toAlert(data);
   set([made, ...current]);
+  // Look for matches straight away, so the first ones arrive now rather than tomorrow morning.
+  void checkAlertNow(made.id).catch(() => undefined);
   return made;
 }
 
@@ -237,3 +260,27 @@ export function alertDetails(a: NewAlert, programName: (id: string) => string = 
 }
 
 export const alertsMissingTable = () => missingTable;
+
+// ── Checking ──────────────────────────────────────────────────────────────────────────────────────
+
+export type CheckAnswer = { matches: number; sent: number; note: string | null; emailed: boolean; recent?: boolean };
+
+/**
+ * Checks one alert now (api/alerts-check.ts), or with `test`, sends a sample notification and email.
+ * Refreshes the alert list and the 🔔 afterwards.
+ */
+export async function checkAlertNow(id: string, test = false): Promise<CheckAnswer & { ok?: boolean }> {
+  if (!supabase) throw new Error('Alerts need an account.');
+  const session = (await supabase.auth.getSession()).data.session;
+  const res = await fetch(`${apiBase()}/api/alerts-check`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
+    body: JSON.stringify({ alertId: id, test }),
+  }).catch(() => null);
+  if (!res) throw new Error('Couldn’t reach the server. Check your connection.');
+  const body = (await res.json().catch(() => ({}))) as CheckAnswer & { ok?: boolean; error?: string };
+  if (!res.ok) throw new Error(body.error ?? 'Couldn’t check that alert.');
+  await loadAlerts(true);
+  void loadNotifications(true);
+  return body;
+}

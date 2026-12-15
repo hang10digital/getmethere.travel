@@ -14,6 +14,7 @@ import { friendLists, selectAllUnreadMentions, selectCurrentUser, selectFriendsh
 
 import { AccountMenu } from './account-menu';
 import { EXPLORE_PATHS } from './explore-ui';
+import { NotificationBell } from './notifications-ui';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
@@ -111,6 +112,7 @@ export function SiteHeader() {
               </Link>
             );
           })}
+          {user ? <NotificationBell userId={user.id} /> : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}

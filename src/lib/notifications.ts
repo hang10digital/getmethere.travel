@@ -1,0 +1,220 @@
+/**
+ * The 🔔 in the top bar: things waiting for the signed-in traveller, newest first (notifications.sql).
+ *
+ * Rows come from the fare alert matcher (api/alerts-check.ts) and from database triggers: trip invites, replies
+ * to your chat messages, to-dos given to you, travel friend requests and their yes. People can only read them,
+ * mark them read (mark_notifications_read) and delete them.
+ *
+ * One small shared cache, refreshed when the page regains focus and every few minutes while it's open, so the
+ * bell, the dropdown and /notifications agree. Without Supabase (demo mode) the feed is empty.
+ */
+import { useEffect, useSyncExternalStore } from 'react';
+import { AppState, Platform } from 'react-native';
+
+import { supabase } from './supabase';
+
+export type NotificationKind =
+  | 'fare_alert'
+  | 'points_alert'
+  | 'trip_invite'
+  | 'comment_reply'
+  | 'todo'
+  | 'friend_request'
+  | 'friend_accepted'
+  | 'test';
+
+export type NoteFare = {
+  to: string;
+  toCity: string;
+  airline: string;
+  stops: number;
+  price: number;
+  usual?: number;
+  depart: string;
+  return: string;
+  dates: string;
+  link: string;
+};
+
+export type AppNotification = {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string | null;
+  href: string | null;
+  data: { alertId?: string; route?: string; fares?: NoteFare[]; tripId?: string; test?: boolean };
+  actorId: string | null;
+  readAt: string | null;
+  emailedAt: string | null;
+  createdAt: string;
+};
+
+type Row = {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string | null;
+  href: string | null;
+  data: AppNotification['data'] | null;
+  actor_id: string | null;
+  read_at: string | null;
+  emailed_at: string | null;
+  created_at: string;
+};
+
+const toNote = (r: Row): AppNotification => ({
+  id: r.id,
+  kind: r.kind,
+  title: r.title,
+  body: r.body,
+  href: r.href,
+  data: r.data ?? {},
+  actorId: r.actor_id,
+  readAt: r.read_at,
+  emailedAt: r.emailed_at,
+  createdAt: r.created_at,
+});
+
+/** How many the feed keeps in memory (the page shows them all, the dropdown the first few). */
+const LIMIT = 100;
+const REFRESH_MS = 3 * 60_000;
+
+type State = { list: AppNotification[] | null; missingTable: boolean; userId: string | null };
+let state: State = { list: null, missingTable: false, userId: null };
+let inflight: Promise<void> | null = null;
+let loadedAt = 0;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+const put = (patch: Partial<State>) => {
+  state = { ...state, ...patch };
+  emit();
+};
+
+/** Demo mode (no Supabase): a few made-up examples so the bell and page have something to show. */
+function demoNotes(): AppNotification[] {
+  const at = (mins: number) => new Date(Date.now() - mins * 60_000).toISOString();
+  const day = (d: number) => new Date(Date.now() + d * 86400_000).toISOString().slice(0, 10);
+  const fare = (to: string, toCity: string, price: number, usual: number | undefined, d: number, n: number, dates: string, stops = 1, airline = 'TAP Air Portugal'): NoteFare => ({
+    to, toCity, airline, stops, price, usual, depart: day(d), return: day(d + n), dates, link: 'https://www.aviasales.com/',
+  });
+  const base = { href: '/alerts', actorId: null, emailedAt: null };
+  return [
+    {
+      ...base, id: 'demo-n1', kind: 'fare_alert', title: '3 fares to Europe from $412', body: null, readAt: null, createdAt: at(14),
+      data: { route: 'San Diego → Europe', fares: [fare('LIS', 'Lisbon', 412, 690, 75, 9, 'Mar 4–13'), fare('BCN', 'Barcelona', 455, 720, 82, 7, 'Mar 11–18', 1, 'Iberia'), fare('CDG', 'Paris', 498, 760, 96, 8, 'Mar 25–Apr 2', 1, 'Air France')] },
+    },
+    { ...base, id: 'demo-n2', kind: 'trip_invite', title: 'Ana R. invited you to Lisbon long weekend', body: 'Say if you’re going, maybe or can’t make it.', href: '/trips', readAt: null, createdAt: at(95), data: {} },
+    { ...base, id: 'demo-n3', kind: 'comment_reply', title: 'Kenji M. replied on Kyoto in autumn', body: 'Yes! Let’s do Fushimi Inari at sunrise, before the crowds.', href: '/trips', readAt: null, createdAt: at(260), data: {} },
+    {
+      ...base, id: 'demo-n4', kind: 'fare_alert', title: 'Cancún for $289', body: null, readAt: at(600), createdAt: at(1500),
+      data: { route: 'San Diego → Mexico', fares: [fare('CUN', 'Cancún', 289, 410, 40, 5, 'Jan 24–29', 0, 'Alaska')] },
+    },
+    { ...base, id: 'demo-n5', kind: 'todo', title: 'Sam C. gave you a to-do on Iceland ring road', body: 'Book the camper van · by Feb 1', href: '/trips', readAt: at(2000), createdAt: at(3000), data: {} },
+    { ...base, id: 'demo-n6', kind: 'friend_request', title: 'Jess M. wants to be travel friends', body: 'Travel friends can see each other’s trips and add each other to plans.', href: '/people', readAt: at(4000), createdAt: at(5000), data: {} },
+  ];
+}
+
+export async function loadNotifications(force = false): Promise<void> {
+  if (!supabase) {
+    if (!state.list) put({ list: demoNotes() });
+    return;
+  }
+  if (!force && state.list && Date.now() - loadedAt < 30_000) return;
+  if (inflight) return inflight;
+  inflight = (async () => {
+    const { data, error } = await supabase!.from('notifications').select('*').order('created_at', { ascending: false }).limit(LIMIT);
+    loadedAt = Date.now();
+    const missing = !!error && /relation|schema cache|does not exist/i.test(error.message);
+    put({ list: error ? (state.list ?? []) : (data as Row[]).map(toNote), missingTable: missing });
+  })().finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
+
+/** Forget everything (sign out / another account). */
+export function resetNotifications() {
+  loadedAt = 0;
+  put({ list: null, missingTable: false, userId: null });
+}
+
+/** The feed for the signed-in traveller. Pass their id; null/undefined when signed out. */
+export function useNotifications(userId?: string | null): { list: AppNotification[] | null; unread: number; missingTable: boolean } {
+  const s = useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => state,
+    () => state,
+  );
+  useEffect(() => {
+    if (!userId) return;
+    if (state.userId !== userId) {
+      state = { list: null, missingTable: false, userId };
+      loadedAt = 0;
+    }
+    void loadNotifications();
+    const timer = setInterval(() => void loadNotifications(true), REFRESH_MS);
+    // Fresh when they come back to the tab or the app.
+    const onFocus = () => void loadNotifications();
+    let off = () => {};
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.addEventListener('focus', onFocus);
+      off = () => window.removeEventListener('focus', onFocus);
+    } else {
+      const sub = AppState.addEventListener('change', (st) => st === 'active' && onFocus());
+      off = () => sub.remove();
+    }
+    return () => {
+      clearInterval(timer);
+      off();
+    };
+  }, [userId]);
+  const list = userId ? s.list : null;
+  return { list, unread: (list ?? []).filter((n) => !n.readAt).length, missingTable: s.missingTable };
+}
+
+/** Marks some (or, with no ids, all) as read. Shows it straight away; puts it back if the server says no. */
+export async function markRead(ids?: string[]): Promise<void> {
+  const before = state.list;
+  if (!before) return;
+  const now = new Date().toISOString();
+  const which = ids ? new Set(ids) : null;
+  if (!before.some((n) => !n.readAt && (!which || which.has(n.id)))) return;
+  put({ list: before.map((n) => (!n.readAt && (!which || which.has(n.id)) ? { ...n, readAt: now } : n)) });
+  if (!supabase) return;
+  const { error } = await supabase.rpc('mark_notifications_read', { ids: ids ?? null });
+  if (error) put({ list: before });
+}
+
+export async function deleteNotification(id: string): Promise<void> {
+  const before = state.list;
+  if (!before) return;
+  put({ list: before.filter((n) => n.id !== id) });
+  if (!supabase) return;
+  const { error } = await supabase.from('notifications').delete().eq('id', id);
+  if (error) put({ list: before });
+}
+
+// ── Words and groups ────────────────────────────────────────────────────────────────────────────────
+
+export type NoteGroup = 'alerts' | 'trips' | 'people';
+
+export const groupOf = (k: NotificationKind): NoteGroup =>
+  k === 'fare_alert' || k === 'points_alert' || k === 'test' ? 'alerts' : k === 'friend_request' || k === 'friend_accepted' ? 'people' : 'trips';
+
+export const iconOf = (k: NotificationKind): string =>
+  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝' })[k] ?? '🔔';
+
+/** "Just now", "12m", "3h", "Yesterday", "Mar 4". */
+export function ago(iso: string, now = Date.now()): string {
+  const mins = Math.round((now - Date.parse(iso)) / 60_000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h`;
+  if (hours < 48) return 'Yesterday';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}

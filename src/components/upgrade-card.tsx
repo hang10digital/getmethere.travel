@@ -88,15 +88,20 @@ export function PointsUpsell() {
   );
 }
 
-/** The fare alerts upsell: Jetsetter (and Professional). */
-export function AlertsUpsell() {
+/** The alerts upsell: deal (cash fare) alerts from Explorer, points seat alerts on Jetsetter (and Professional). */
+export function AlertsUpsell({ kind = 'cash', used }: { kind?: 'points' | 'cash'; used?: number }) {
+  const points = kind === 'points';
   return (
     <UpgradeCard
       icon="🔔"
-      plans="Jetsetter plan"
-      title="Alerts come with Jetsetter"
-      text="Watch the routes you care about and hear when award seats open up or cash fares drop."
-      perks={['Points seat alerts by route, region, cabin and program', 'Cash fare alerts with your own price cap', 'Up to 25 alerts, pause any time']}
+      plans={points ? 'Jetsetter plan' : 'Explorer plan'}
+      title={points ? 'Points seat alerts come with Jetsetter' : used ? `You’re using your ${used === 1 ? 'free fare alert' : `${used} fare alerts`}` : 'Fare deal alerts come with Explorer'}
+      text={points ? 'Watch the routes you care about and hear when award seats open up.' : used ? `Explorer watches up to 25 routes for cheap fares. Or change or delete ${used === 1 ? 'the one' : 'the ones'} you have.` : 'Watch the routes you care about and hear when cash fares drop.'}
+      perks={
+        points
+          ? ['Points seat alerts by route, region, cabin and program', 'Fare deal alerts too', 'Up to 25 alerts, pause any time']
+          : ['Cash fare alerts with your own price cap', 'Matches in your 🔔 and by email', 'Up to 25 alerts, pause any time']
+      }
       secondary={{ label: 'Compare plans', href: '/pricing' }}
       compact
     />

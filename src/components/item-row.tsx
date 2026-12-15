@@ -211,7 +211,9 @@ export function ItemRow({
   const attach = useAttach(item);
   const d = item.details;
   const found = useItemPhoto(item);
-  const photo = found?.url;
+  // The same photo every view shows (own, trip-chosen, else stock of its kind), so an opened plan keeps it.
+  const planPhoto = usePlanPhoto(item);
+  const photo = planPhoto.url ?? undefined;
   // The plan's street address, or (for plans saved before addresses were) its place's, looked up once opened.
   const placeAddress = usePlanAddress(item, open);
   const mapPlace = item.category === 'travel' ? d.toAddress || d.to : placeAddress?.address || d.location;
@@ -315,7 +317,7 @@ export function ItemRow({
     price: 'Add a price',
   };
   // Flights give their width to the route; the destination photo shows once the card is open.
-  const thumbUrl = usePlanPhoto(item).url;
+  const thumbUrl = photo;
   const showThumb = !!thumbUrl && !open && (!j || width >= 640);
   // One grey line of essentials, the same as every other view: when, where, price, booked, files, comments, votes.
   const toBook = usePlanExtras(item).toBook;
@@ -404,13 +406,16 @@ export function ItemRow({
           ) : photo ? (
             <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} />
           ) : null}
-          {found?.auto && !hidePhoto ? (
-            <Pressable onPress={() => Linking.openURL(found.auto!.link)} hitSlop={6} style={{ marginTop: -Spacing.one }}>
-              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
-                Photo from {found.auto.credit}
-              </ThemedText>
-            </Pressable>
-          ) : null}
+          {(() => {
+            const credit = planPhoto.stock ? { text: `Stock photo · ${planPhoto.stock.credit}`, link: planPhoto.stock.link } : found?.auto && photo === found.url ? { text: `Photo from ${found.auto.credit}`, link: found.auto.link } : null;
+            return credit && !hidePhoto ? (
+              <Pressable onPress={() => (credit.link ? Linking.openURL(credit.link) : undefined)} hitSlop={6} style={{ marginTop: -Spacing.one }}>
+                <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
+                  {credit.text}
+                </ThemedText>
+              </Pressable>
+            ) : null;
+          })()}
           {/* The header already shows a nonstop flight's route and times; the timeline is for connections. */}
           {j && j.segments.length > 1 ? (
             <View style={[styles.timeline, { backgroundColor: theme.backgroundElement }]}>
@@ -716,7 +721,7 @@ const styles = StyleSheet.create({
   vote: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   chevron: { fontSize: 16, lineHeight: 22, paddingLeft: Spacing.one },
   details: { borderTopWidth: 1, paddingTop: 12, gap: 6 },
-  bigPhoto: { width: '100%', height: 260, borderRadius: 12, marginBottom: Spacing.one },
+  bigPhoto: { width: '100%', aspectRatio: 16 / 9, maxHeight: 260, borderRadius: 12, marginBottom: Spacing.one },
   detailRow: { flexDirection: 'row', gap: Spacing.three },
   detailLabel: { width: 112 },
   detailValue: { flex: 1 },
