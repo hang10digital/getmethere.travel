@@ -31,7 +31,7 @@ import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { LIMITS } from '@/lib/limits';
 import { daysBetween, formatDay, formatRange } from '@/lib/dates';
-import { scheduleOn } from '@/lib/suggest-day';
+import { scheduleOn, suggestDays } from '@/lib/suggest-day';
 import { moveClash, type MoveClash } from '@/lib/idea-date';
 import { flightDealItems } from '@/lib/deals';
 import { DayPicker } from '@/components/day-picker';
@@ -415,6 +415,8 @@ export default function TripScreen() {
   };
   // What someone can change right on an opened plan: planners everything; contributors the notes and
   // confirmation # of their own ideas; viewers nothing.
+  // Days to suggest for an idea's date: the usual best fits, minus any it would clash on (a second hotel that night).
+  const ideaDays = (item: ItineraryItem) => suggestDays(item, items, days).filter((d) => !moveClash(item, { ...scheduleOn(item, d), day: d }, items));
   const editFor = (item: ItineraryItem, done?: () => void): InlineEdit | undefined => {
     const full = () => {
       done?.();
@@ -429,9 +431,10 @@ export default function TripScreen() {
         people: people.length > 1 ? people : undefined,
         when: !!item.day,
         days,
+        suggested: item.day ? undefined : ideaDays(item),
       };
     if (contributor && !item.day && item.createdBy === user?.id)
-      return { save: (input, what) => saveInline(item, { ...input, day: null }, what), currency: newPriceCurrency, full, days };
+      return { save: (input, what) => saveInline(item, { ...input, day: null }, what), currency: newPriceCurrency, full, days, suggested: ideaDays(item) };
     return undefined;
   };
   // A saved sample day: load the public trip it came from, then pick which day its stops go on.

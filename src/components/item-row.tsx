@@ -371,6 +371,7 @@ export function ItemRow({
                 endDay={d.ideaEndDay ?? ''}
                 endLabel={item.category === 'stay' ? 'Check-out' : null}
                 days={edit.days}
+                suggested={edit.suggested}
                 commit={(day, end) =>
                   edit.save(
                     withChanges(item, { day: null }, { ideaDay: day || undefined, ideaEndDay: (day && end) || undefined }),
