@@ -193,6 +193,7 @@ export function ItemRow({
   // A street address is the exact spot; otherwise search by name and town.
   const mapQuery = (item.category === 'travel' ? d.toAddress : placeAddress?.address) || [item.category === 'travel' ? '' : item.title, mapPlace].filter(Boolean).join(', ');
   const j = item.category === 'travel' && item.subtype === 'flight' ? journey(item) : null;
+  const addresses = addressRows(item, placeAddress);
   const { width } = useWindowDimensions();
   // The one detail line being changed in place, if any.
   const [field, setField] = useState<RowKey | AddressKey | 'notes' | 'name' | 'ideaDay' | null>(null);
@@ -396,7 +397,7 @@ export function ItemRow({
               </View>
             ),
           )}
-          {addressRows(item, placeAddress).map((a) =>
+          {addresses.map((a) =>
             a.value ? (
               <AddressRow
                 key={a.key}
@@ -487,7 +488,8 @@ export function ItemRow({
           <FlightLounges item={item} />
           <BookLinks links={itemBookLinks(item)} source="trip" />
           <View style={styles.actions}>
-            {mapPlace ? (
+            {/* With an address row showing, its own pin gives directions; this one is for plans without one. */}
+            {mapPlace && !addresses.some((x) => x.value) ? (
               <IconButton
                 icon="pin"
                 label={`Open ${item.title} in Maps`}
