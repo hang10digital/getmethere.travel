@@ -1772,11 +1772,12 @@ export async function acceptFriendInvite(code: string): Promise<string | null> {
 
 // ---------- Trip chat (trip-chat.sql) ----------
 
-type CommentRow = { id: string; trip_id: string; item_id: string | null; user_id: string; body: string; created_at: string };
+type CommentRow = { id: string; trip_id: string; item_id: string | null; parent_id?: string | null; user_id: string; body: string; created_at: string };
 const toComment = (r: CommentRow): TripComment => ({
   id: r.id,
   tripId: r.trip_id,
   itemId: r.item_id ?? undefined,
+  parentId: r.parent_id ?? undefined,
   userId: r.user_id,
   body: r.body,
   createdAt: r.created_at,
@@ -1799,17 +1800,21 @@ export async function loadComments(tripId: string): Promise<boolean> {
   return true;
 }
 
-export async function postComment(tripId: string, body: string, itemId?: string) {
-  const text = body.trim();
+/** Posts a message, or a reply in the thread under `parentId` (replies are one level deep). */
+export async function postComment(tripId: string, body: string, itemId?: string, parentId?: string) {
+  const text = clip(body.trim(), LIMITS.chat);
   if (!text) return;
-  if (!supabase) return void store.addComment(tripId, text, itemId);
+  if (!supabase) return void store.addComment(tripId, text, itemId, parentId);
   const me = store.selectCurrentUser(storeSnapshot());
   if (!me) throw new Error('Sign in first.');
   const { data, error } = await db()
     .from('trip_comments')
-    .insert({ trip_id: tripId, item_id: itemId ?? null, user_id: me.id, body: text })
+    .insert({ trip_id: tripId, item_id: itemId ?? null, user_id: me.id, body: text, ...(parentId ? { parent_id: parentId } : {}) })
     .select('*')
     .single<CommentRow>();
+  if (error && parentId && /parent_id/i.test(error.message)) {
+    throw new Error('Replies need a database update first: run comment-replies.sql in the Supabase SQL Editor.');
+  }
   if (error && /trip_comments|schema cache|relation/i.test(error.message)) {
     throw new Error('Chat needs a database update first: run trip-chat.sql in the Supabase SQL Editor.');
   }

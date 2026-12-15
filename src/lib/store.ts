@@ -809,15 +809,28 @@ export function putComment(c: TripComment) {
   cacheComments(c.tripId, [...list, c].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
 }
 
-export function addComment(tripId: string, body: string, itemId?: string): TripComment {
+export function addComment(tripId: string, body: string, itemId?: string, parentId?: string): TripComment {
   const me = requireUser();
-  const c: TripComment = { id: newId('c'), tripId, itemId, userId: me.id, body: body.trim(), createdAt: new Date().toISOString() };
+  // Same rule as the database: a reply to a reply joins the top message's thread, about the same plan.
+  const list = state.comments?.[tripId] ?? [];
+  let parent = parentId ? list.find((c) => c.id === parentId) : undefined;
+  if (parent?.parentId) parent = list.find((c) => c.id === parent!.parentId);
+  const c: TripComment = {
+    id: newId('c'),
+    tripId,
+    itemId: parent ? parent.itemId : itemId,
+    parentId: parent?.id,
+    userId: me.id,
+    body: body.trim(),
+    createdAt: new Date().toISOString(),
+  };
   putComment(c);
   return c;
 }
 
 export function removeComment(tripId: string, id: string) {
-  cacheComments(tripId, (state.comments?.[tripId] ?? []).filter((c) => c.id !== id));
+  // Deleting a message takes its replies with it (as the database does).
+  cacheComments(tripId, (state.comments?.[tripId] ?? []).filter((c) => c.id !== id && c.parentId !== id));
 }
 
 /** Supabase mode: when you last read this chat, unless we already know a later time. */
@@ -851,14 +864,15 @@ export const selectUnread = (tripId: string) => (s: State): number => {
   return list.filter((c) => c.userId !== me && c.createdAt > read).length;
 };
 
-/** Unread messages that @mention you. */
+/** Unread messages for you: ones that @mention you, and replies in a thread you started. */
 export const selectUnreadMentions = (tripId: string) => (s: State): number => {
   const me = s.currentUserId;
   if (!me) return 0;
   const list = s.comments?.[tripId];
   if (!list) return s.unreadMentions?.[tripId] ?? 0;
   const read = s.commentReads?.[`${me}|${tripId}`] ?? '';
-  return list.filter((c) => c.userId !== me && c.createdAt > read && c.body.includes(`<@${me}>`)).length;
+  const mine = new Set(list.filter((c) => c.userId === me && !c.parentId).map((c) => c.id));
+  return list.filter((c) => c.userId !== me && c.createdAt > read && (c.body.includes(`<@${me}>`) || (!!c.parentId && mine.has(c.parentId)))).length;
 };
 
 /** All unread @mentions across your trips, for the header badge. */
