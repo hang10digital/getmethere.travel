@@ -701,7 +701,9 @@ const placeRowJobs = new Set<string>();
  * wants its place's address. Once per place per visit; a missing row is cached as null.
  */
 export async function loadPlaceRowLite(placeKey: string) {
-  if (!supabase || placeRowJobs.has(placeKey) || store.getState().placeRows?.[placeKey] !== undefined) return;
+  if (placeRowJobs.has(placeKey) || store.getState().placeRows?.[placeKey] !== undefined) return;
+  // Demo mode has no catalog: no row, so the place is looked up by name instead.
+  if (!supabase) return store.cachePlaceRow(placeKey, null);
   placeRowJobs.add(placeKey);
   const k = splitKey(placeKey);
   const { data, error } = await db()

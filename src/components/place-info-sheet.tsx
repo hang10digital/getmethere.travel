@@ -10,7 +10,8 @@ import { cityKeyOf, placeId } from '@/lib/discover';
 import { logPlaceEvent } from '@/lib/business';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
 import { bookingFor, quickFacts } from '@/lib/place-facts';
-import { usePlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
+import { usableAddress, usePlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
+import { usePlanAddress } from '@/lib/plan-address';
 import { itemPlaceName } from '@/lib/plan-kind';
 import { goodLeadPhoto, stayFits, wikimediaUrl } from '@/lib/stored-place-photos';
 import { standInFor } from '@/lib/stock-photos';
@@ -82,7 +83,9 @@ export function PlaceInfoSheet({ item, photoUrl, onClose }: { item: ItineraryIte
   const trips = stats?.trips ?? 0;
   const saves = stats?.hearts ?? 0;
   // A real street address, not just the town again.
-  const address = [d.address, osm?.address].find((a) => !!a && a.split(',')[0].trim().toLowerCase() !== townName?.toLowerCase());
+  // The same address the plan's Address row shows, so the two never disagree.
+  const planAddress = usePlanAddress(item, true);
+  const address = planAddress?.address ?? usableAddress(osm?.address, townName);
   const summary = wiki?.summary;
 
   const openFull = () => {

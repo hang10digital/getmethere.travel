@@ -43,7 +43,7 @@ import { sightLabel } from '@/lib/thing-kinds';
 import { useCityAreas, type CityArea } from '@/lib/areas';
 import { metresBetween } from '@/lib/geocode';
 import { cleanWebsite } from '@/lib/google-places';
-import { usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
+import { usableAddress, usePlaceInfo, type PlaceInfo, type StoredPlaceInfo } from '@/lib/place-info';
 import { bookingFor, joinWords, quickFacts, type Book, type QuickFact } from '@/lib/place-facts';
 import { canUpgrade, goodLeadPhoto, ownArticleFits, stayFits, usePlacePhotoFor, wikimediaUrl } from '@/lib/stored-place-photos';
 import { uniquePhotos } from '@/lib/place-photos';
@@ -648,7 +648,7 @@ function PlaceFacts({
   const theme = useTheme();
   const wallet = useStore(selectMyWallet);
   const rows: [string, string, string?][] = [];
-  const address = g?.address ?? osm?.address;
+  const address = g?.address ?? usableAddress(osm?.address);
   if (address) rows.push(['Address', address, g?.mapsLink ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address}`)}`]);
   if (osm?.area && !address?.includes(osm.area)) rows.push(['Area', osm.area]);
   if (category === 'stay') {
