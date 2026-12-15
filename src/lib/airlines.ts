@@ -99,5 +99,7 @@ export function airlineCodeOf(airline: string | undefined, flightNumber: string 
 
 /** A small airline logo (Aviasales' logo CDN, which has every IATA code). Falls back to the plane icon if it can't be loaded. */
 export const airlineLogoUrl = (code: string) => `https://pics.avs.io/70/70/${code}.png`;
+/** A wide logo for cards (the CDN fits the airline's wordmark into any width × height we ask for; 2× for sharp screens). */
+export const airlineWideLogoUrl = (code: string, width = 120, height = 40) => `https://pics.avs.io/${width * 2}/${height * 2}/${code}.png`;
 /** The second source to try when the first has no logo for an airline. */
 export const airlineLogoFallbackUrl = (code: string) => `https://www.gstatic.com/flights/airline_logos/70px/${code}.png`;
