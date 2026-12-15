@@ -15,7 +15,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { cityStaysUrl, openPartner } from '@/lib/affiliate';
 import { formatDay } from '@/lib/dates';
 import { money } from '@/lib/deals';
-import { placeText, townOf, useHomeCity, useHotelSearch, useWhereField, type HotelResult, type StaySearch } from '@/lib/hotel-search';
+import { placeText, townOf, useNextTripCity, useHotelSearch, useWhereField, type HotelResult, type StaySearch } from '@/lib/hotel-search';
 import { hotelProgramOf } from '@/lib/wallet';
 import { usePageMeta } from '@/lib/page-meta';
 
@@ -47,13 +47,13 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Explore → Hotels → Search: every hotel in a place with prices for your dates. We don't sell rooms:
  * each hotel opens the booking site that pays best through Stay22, with our ID, so the booking site is
  * the merchant and we earn a commission. With a Stay22 API key on the server the hotels are listed here;
- * until then, Stay22's live price map does the same job. Starts on the traveller's home city, and the
+ * until then, Stay22's live price map does the same job. Starts on the next trip's city, and the
  * search lives in the URL (/hotels/search?where=Lisbon&checkin=2027-03-05&checkout=2027-03-09&adults=2).
  */
 export default function HotelSearchScreen() {
   usePageMeta({ title: 'Search hotels', description: 'Search hotels in any city and compare prices across booking sites.' });
   const params = useLocalSearchParams<{ where?: string; checkin?: string; checkout?: string; adults?: string }>();
-  const home = useHomeCity();
+  const home = useNextTripCity();
   const [where, setWhere] = useWhereField(params.where);
   const [checkin, setCheckin] = useState(params.checkin ?? addDays(today(), 21));
   const [checkout, setCheckout] = useState(params.checkout ?? addDays(today(), 24));
@@ -64,7 +64,7 @@ export default function HotelSearchScreen() {
   const [flexible, setFlexible] = useState(false);
   const [sort, setSort] = useState<Sort>('picked');
 
-  // The search that ran is the one in the URL; with none, the home city on the default dates.
+  // The search that ran is the one in the URL; with none, the next trip's city on the default dates.
   const asked: StaySearch | null = params.where
     ? { where: params.where, checkin: params.checkin ?? checkin, checkout: params.checkout ?? checkout, adults: Number(params.adults) || 2 }
     : home

@@ -20,7 +20,7 @@ import { loadWallet } from '@/lib/api';
 import { AWARD_IDEAS } from '@/lib/award-ideas';
 import { centsPerPoint, pricingOf, SAMPLE_AWARD_STAYS, STAY_VERDICT, stayVerdict, staySearchText, type AwardStay, type StayVerdict } from '@/lib/award-stays';
 import { cityKeyOf } from '@/lib/discover';
-import { townOf, useHomeCity } from '@/lib/hotel-search';
+import { townOf, useNextTripCity } from '@/lib/hotel-search';
 import { usePointsAccess } from '@/lib/plan-gates';
 import { bookableWith, bookPaths } from '@/lib/points-deals';
 import { rewardsById, rewardsPrograms, transfersInto, type RewardsProgram } from '@/lib/rewards';
@@ -79,7 +79,7 @@ function HotelPointsScreenBody() {
   const user = useStore(selectCurrentUser);
   const wallet = useStore(selectMyWallet);
   useLoad(() => loadWallet(), user?.id ?? '');
-  const home = useHomeCity();
+  const home = useNextTripCity();
   const homeKey = cityKeyOf(home) ?? '';
   const [query, setQuery] = useState('');
   const [programs, setPrograms] = useState<string[]>([]);
