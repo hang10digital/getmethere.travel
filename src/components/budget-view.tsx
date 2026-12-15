@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,6 +13,8 @@ import {
   type ItemCost,
   type PersonShare,
   type PricedPlan,
+  payersOf,
+  customSplit,
   type SettleUp,
   removePayment,
   saveTripBudget,
@@ -35,7 +37,7 @@ import { Avatar } from './avatar';
 import { HoverHint } from './hover-hint';
 import { ItemIcon } from './item-icon';
 import { ThemedText } from './themed-text';
-import { Chip, Segmented } from './ui';
+import { Button, Chip, Segmented } from './ui';
 
 const LABELS: Record<Category, string> = {
   travel: 'Travel',
@@ -62,6 +64,7 @@ export function BudgetView({
   userId,
   missingTables,
   missingSettleUp,
+  missingPayers,
   groupTools,
   onOpen,
   onError,
@@ -78,6 +81,7 @@ export function BudgetView({
   userId: string | null;
   missingTables?: boolean;
   missingSettleUp?: boolean;
+  missingPayers?: boolean;
   /**
    * The group tools (Per person, who paid, settle up, guests with someone): paid, unlocked when anyone
    * planning the trip is on a paid plan. Null while that's being checked.
@@ -132,7 +136,7 @@ export function BudgetView({
   const even = sum.total !== null && sum.plans.length ? sum.total / people.travellers : null;
 
   const unpriced = planned.filter((i) => !costs.some((c) => c.itemId === i.id));
-  const [onlyUnpriced, setOnlyUnpriced] = useState(false);
+  const [show, setShow] = useState<'all' | 'todo' | 'priced'>('all');
   const [hideFree, setHideFree] = useState(false);
   const [sort, setSort] = useState<'date' | 'price'>('date');
   const memberSet = new Set(memberIds);
@@ -153,6 +157,7 @@ export function BudgetView({
       people={people}
       showPayer={canSettle && !missingSettleUp && !!item.day}
       payerColumn={payerColumn}
+      missingPayers={missingPayers}
       going={isGroup ? attendeesOf(item, people, memberSet) : null}
       narrow={narrow}
       nameOf={nameOf}
@@ -165,7 +170,7 @@ export function BudgetView({
   const costOf = (i: ItineraryItem) => costs.find((c) => c.itemId === i.id);
   const free = planned.filter((i) => costOf(i)?.amount === 0);
   // The list as asked for: only unpriced plans or everything, free ones hidden, by date or biggest price first.
-  const filtered = (onlyUnpriced && unpriced.length ? unpriced : planned).filter((i) => !(hideFree && costOf(i)?.amount === 0));
+  const filtered = planned.filter((i) => (show === 'todo' ? !costOf(i) : show === 'priced' ? !!costOf(i) : true) && !(hideFree && costOf(i)?.amount === 0));
   const groupPrice = (i: ItineraryItem) => {
     const p = pricedById.get(i.id);
     return p ? (p.total ?? p.groupAmount) : -1;
@@ -313,13 +318,11 @@ export function BudgetView({
           title="Prices"
           hint={
             planned.length
-              ? [
-                  'Type a price next to each plan, or 0 if it’s free.',
-                  isGroup ? 'Total is the whole plan, Each is per person.' : '',
-                  canSettle && !missingSettleUp ? 'Tap the circle to pick who paid.' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')
+              ? narrow
+                ? 'Type each plan’s price, 0 if it’s free.'
+                : ['Type a price next to each plan, or 0 if it’s free.', isGroup || payerColumn ? 'Rest on a column name to see what it means.' : '']
+                    .filter(Boolean)
+                    .join(' ')
               : undefined
           }
           right={null}>
@@ -335,33 +338,66 @@ export function BudgetView({
                   { value: 'price', label: 'By price', accessibilityLabel: 'Biggest price first' },
                 ]}
               />
-              {unpriced.length ? <Chip label={`No price (${unpriced.length})`} selected={onlyUnpriced} onPress={() => setOnlyUnpriced(!onlyUnpriced)} /> : null}
-              {free.length ? <Chip label={`Hide free (${free.length})`} selected={hideFree} onPress={() => setHideFree(!hideFree)} /> : null}
+              {unpriced.length ? (
+                <Segmented
+                  small
+                  value={show}
+                  onChange={setShow}
+                  accessibilityLabel="Which plans to show"
+                  options={[
+                    { value: 'all', label: `All (${planned.length})` },
+                    { value: 'todo', label: `No price (${unpriced.length})` },
+                    { value: 'priced', label: `Priced (${planned.length - unpriced.length})` },
+                  ]}
+                />
+              ) : null}
+              {free.length ? (
+                <Segmented
+                  small
+                  value={hideFree ? 'hide' : 'show'}
+                  onChange={(v) => setHideFree(v === 'hide')}
+                  accessibilityLabel="Free plans"
+                  options={[
+                    { value: 'show', label: 'Show free' },
+                    { value: 'hide', label: `Hide free (${free.length})` },
+                  ]}
+                />
+              ) : null}
             </View>
           ) : null}
           {planned.length && !narrow ? (
             <View style={[styles.colHeads, { borderColor: theme.backgroundSelected }]}>
-              <ThemedText type="small" themeColor="textSecondary" style={[styles.colHead, { flex: 1, paddingLeft: 38 }]}>
-                Plan
-              </ThemedText>
+              <ColHead label="Plan" hint="Everything on the itinerary. Tap a plan to open it and change who's on it." style={{ flex: 1, paddingLeft: 38 }} />
               {isGroup ? (
                 <>
-                  <ThemedText type="small" themeColor="textSecondary" style={[styles.colHead, { width: GOING_W }]}>
-                    Going
-                  </ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary" style={[styles.colHead, { width: TOGGLE_W, textAlign: 'center' }]}>
-                    Price is
-                  </ThemedText>
+                  <ColHead
+                    label="Who owes"
+                    hint="Everyone on this plan, who each owe a share of its price (a guest's share is covered by the person they're with). Tap the faces to see each person's share, or set custom amounts."
+                    style={{ width: GOING_W }}
+                  />
+                  <ColHead
+                    label="Price is"
+                    hint="Total: the price is for everyone on the plan, split between them. Each: the price is per person."
+                    style={{ width: TOGGLE_W }}
+                    center
+                  />
                 </>
               ) : null}
+              <ColHead
+                label={sort === 'price' ? 'Price ↓' : 'Price'}
+                hint="What the plan costs. Type 0 if it's free; clear it to take the price off."
+                style={{ width: PRICE_W }}
+                right
+              />
               {payerColumn ? (
-                <ThemedText type="small" themeColor="textSecondary" style={[styles.colHead, { width: PAYER_W, textAlign: 'center' }]}>
-                  Paid
-                </ThemedText>
+                <ColHead
+                  label="Paid by"
+                  hint="Who paid for this plan. Everyone who owes on it pays them back in Settle up. Several people can pay, evenly or with custom amounts."
+                  style={{ width: PAYER_W }}
+                  center
+                  alignHint="right"
+                />
               ) : null}
-              <ThemedText type="small" themeColor="textSecondary" style={[styles.colHead, { width: PRICE_W, textAlign: 'right', paddingRight: Spacing.two }]}>
-                {sort === 'price' ? 'Price ↓' : 'Price'}
-              </ThemedText>
             </View>
           ) : null}
           {shown.map(row)}
@@ -852,6 +888,7 @@ function PriceRow({
   people,
   showPayer,
   payerColumn,
+  missingPayers,
   going,
   narrow,
   nameOf,
@@ -867,7 +904,9 @@ function PriceRow({
   showPayer: boolean;
   /** The list has a Paid column, so rows without a payer keep its space. */
   payerColumn: boolean;
-  /** Who's on the plan (group trips), shown as faces in the Going column. */
+  /** payers.sql hasn't been run: one payer per price. */
+  missingPayers?: boolean;
+  /** Who's on the plan and owes a part of it (group trips), shown as faces in the Who owes column. */
   going: { userIds: string[]; guests: number } | null;
   narrow: boolean;
   nameOf: (id: string) => string;
@@ -938,14 +977,39 @@ function PriceRow({
   const payer =
     cost && showPayer ? (
       <PayerButton
-        paidBy={cost.paidBy ?? null}
+        cost={cost}
+        groupAmount={priced?.groupAmount ?? cost.amount}
         payers={payers}
+        several={!missingPayers}
         title={item.title}
         nameOf={nameOf}
         userOf={userOf}
-        onPick={(id) => void run(setItemCost(item.tripId, item.id, { ...cost, paidBy: id }))}
+        // A new set of payers starts as an even split.
+        onPick={(ids) => void run(setItemCost(item.tripId, item.id, { ...cost, payers: ids.length ? ids : null, paidSplit: null }))}
+        onSplit={(split) => void run(setItemCost(item.tripId, item.id, { ...cost, paidSplit: split }))}
       />
     ) : null;
+  const owes = going ? (
+    <OwesButton
+      item={item}
+      cost={cost}
+      priced={priced}
+      going={going}
+      label={who}
+      canCustom={showPayer && !missingPayers}
+      nameOf={nameOf}
+      userOf={userOf}
+      onOpen={onOpen}
+      onSave={(split) => cost && void run(setItemCost(item.tripId, item.id, { ...cost, oweSplit: split }))}
+    />
+  ) : null;
+  // A custom split that no longer adds up to the price (the price changed after it was set).
+  const offBy = (split: Record<string, number> | null | undefined) => {
+    const c = customSplit(split);
+    if (!c || !priced) return false;
+    return Math.abs(Object.values(c).reduce((t, v) => t + v, 0) - priced.groupAmount) >= 0.01;
+  };
+  const splitWarning = cost && (offBy(cost.oweSplit) || (payersOf(cost).length > 1 && offBy(cost.paidSplit)));
   const priceBox = (
     <View
       style={[
@@ -972,141 +1036,469 @@ function PriceRow({
     </View>
   );
 
+  const plan = (
+    <Pressable onPress={onOpen} style={styles.priceItem} accessibilityRole="button" accessibilityLabel={`Open ${item.title}`}>
+      <View style={[styles.icon, { backgroundColor: AccentTint }]}>
+        <ItemIcon item={item} size={14} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <ThemedText type="small" numberOfLines={1} style={{ fontWeight: '600' }}>
+          {item.title}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }} numberOfLines={narrow ? 2 : 1}>
+          {[item.day ? formatDay(item.day) : 'Idea', going ? '' : who, priced?.custom ? 'custom split' : maths].filter(Boolean).join(' · ')}
+        </ThemedText>
+        {splitWarning ? (
+          <ThemedText type="small" style={{ fontSize: 12, color: RED }}>
+            Custom amounts don&apos;t add up to the price any more
+          </ThemedText>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+  if (narrow) {
+    // Phones: the plan and its price on top, then the split controls on their own line, each with a small
+    // label (there are no column headers here).
+    const controls = cost && (owes || toggle || payer);
+    return (
+      <View style={[styles.priceRow, styles.priceRowPhone, { borderColor: theme.backgroundSelected }]}>
+        <View style={styles.controls}>
+          <View style={{ flex: 1 }}>{plan}</View>
+          {priceBox}
+        </View>
+        {controls ? (
+          <View style={styles.phoneControls}>
+            {owes ? (
+              <View style={styles.phoneControl}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.phoneLabel}>
+                  Owes
+                </ThemedText>
+                {owes}
+              </View>
+            ) : null}
+            {toggle}
+            {payer ? (
+              <View style={styles.phoneControl}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.phoneLabel}>
+                  Paid by
+                </ThemedText>
+                {payer}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View style={[styles.priceRow, { borderColor: theme.backgroundSelected }]}>
-      <Pressable onPress={onOpen} style={styles.priceItem} accessibilityRole="button" accessibilityLabel={`Open ${item.title}`}>
-        <View style={[styles.icon, { backgroundColor: AccentTint }]}>
-          <ItemIcon item={item} size={14} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <ThemedText type="small" numberOfLines={1} style={{ fontWeight: '600' }}>
-            {item.title}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }} numberOfLines={narrow ? 2 : 1}>
-            {[item.day ? formatDay(item.day) : 'Idea', going && !narrow ? '' : who, maths].filter(Boolean).join(' · ')}
-          </ThemedText>
-        </View>
-      </Pressable>
-      {narrow ? (
-        <View style={styles.stack}>
-          {priceBox}
-          {toggle || payer ? (
-            <View style={styles.controls}>
-              {toggle}
-              {payer}
-            </View>
-          ) : null}
-        </View>
-      ) : (
-        // Fixed-width columns, so every row lines up under the headers.
-        <View style={styles.controls}>
-          {going ? (
-            <>
-              <View style={{ width: GOING_W }}>
-                <Faces userIds={going.userIds} guests={going.guests} label={who} userOf={userOf} />
-              </View>
-              <View style={{ width: TOGGLE_W, alignItems: 'center' }}>{toggle}</View>
-            </>
-          ) : null}
-          {payerColumn ? <View style={{ width: PAYER_W, alignItems: 'center' }}>{payer}</View> : null}
-          {priceBox}
-        </View>
-      )}
+      <View style={{ flex: 1 }}>{plan}</View>
+      {/* Fixed-width columns, so every row lines up under the headers. */}
+      <View style={styles.controls}>
+        {going ? (
+          <>
+            <View style={{ width: GOING_W, alignItems: 'flex-start' }}>{owes}</View>
+            <View style={{ width: TOGGLE_W, alignItems: 'center' }}>{toggle}</View>
+          </>
+        ) : null}
+        {priceBox}
+        {payerColumn ? <View style={{ width: PAYER_W, alignItems: 'center' }}>{payer}</View> : null}
+      </View>
     </View>
   );
 }
 
 const PAYER_SIZE = 28;
+
+/** A column header with a dotted underline; resting on it explains the column. */
+function ColHead({
+  label,
+  hint,
+  style,
+  center,
+  right,
+  alignHint = 'left',
+}: {
+  label: string;
+  hint: string;
+  style: { flex?: number; width?: number; paddingLeft?: number };
+  center?: boolean;
+  right?: boolean;
+  alignHint?: 'left' | 'right';
+}) {
+  return (
+    <View style={[style, { alignItems: center ? 'center' : right ? 'flex-end' : 'flex-start' }, right && { paddingRight: Spacing.two }]}>
+      <HoverHint label={hint} below align={alignHint}>
+        <ThemedText type="small" themeColor="textSecondary" style={[styles.colHead, styles.colHeadHint]}>
+          {label}
+        </ThemedText>
+      </HoverHint>
+    </View>
+  );
+}
 // Column widths on wide screens, shared by the headers and the rows.
 const GOING_W = 104;
 const TOGGLE_W = 100;
-const PAYER_W = 36;
+const PAYER_W = 64;
 const PRICE_W = 116;
 
-/** Who's on a plan as a row of small overlapping faces, "+N" past four (guests count too). */
-function Faces({ userIds, guests, label, userOf }: { userIds: string[]; guests: number; label: string; userOf: (id: string) => User | undefined }) {
-  const theme = useTheme();
-  const users = userIds.map(userOf).filter((u): u is User => !!u);
-  const shownUsers = users.slice(0, 4);
-  const extra = users.length - shownUsers.length + guests;
-  const names =
-    label === 'Everyone' ? `Everyone: ${users.map((u) => shortName(u)).join(', ')}${guests ? ` + ${guests} ${guests === 1 ? 'guest' : 'guests'}` : ''}` : label;
-  return (
-    <HoverHint label={names} style={styles.faces}>
-      {shownUsers.map((u, i) => (
-        <View key={u.id} style={[styles.face, { borderColor: theme.background, marginLeft: i ? -6 : 0 }]}>
-          <Avatar user={u} size={22} />
-        </View>
-      ))}
-      {extra > 0 ? (
-        <View
-          style={[
-            styles.face,
-            styles.more,
-            { borderColor: theme.background, backgroundColor: theme.backgroundSelected, marginLeft: shownUsers.length ? -6 : 0 },
-          ]}>
-          <ThemedText type="small" style={{ fontSize: 10, fontWeight: '700' }}>
-            +{extra}
-          </ThemedText>
-        </View>
-      ) : null}
-    </HoverHint>
-  );
-}
-
 /**
- * Who paid, as a small round photo next to the price (a dashed "?" circle when nobody has yet). Tapping it
- * opens a short menu of the people on the trip: under the circle on wide screens, as a sheet on phones.
+ * A small panel that opens from a tap on `trigger`: under it on wide screens, as a sheet on phones.
+ * A tap outside closes it.
  */
-function PayerButton({
-  paidBy,
-  payers,
-  title,
-  nameOf,
-  userOf,
-  onPick,
+function Popover({
+  trigger,
+  label,
+  hint,
+  children,
+  width: panelWidth = 280,
 }: {
-  paidBy: string | null;
-  payers: string[];
-  title: string;
-  nameOf: (id: string) => string;
-  userOf: (id: string) => User | undefined;
-  onPick: (id: string | null) => void;
+  trigger: React.ReactNode;
+  /** Screen-reader label for the trigger. */
+  label: string;
+  /** Hover label for the trigger. */
+  hint: string;
+  children: (close: () => void) => React.ReactNode;
+  width?: number;
 }) {
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const phone = width < 600;
   const anchor = useRef<React.ComponentRef<typeof View>>(null);
-  const [at, setAt] = useState<{
-    top: number;
-    right: number;
-    up: boolean;
-  } | null>(null);
-  const user = paidBy ? userOf(paidBy) : undefined;
-  const label = paidBy ? `Paid by ${nameOf(paidBy)}` : 'Who paid?';
-  const MENU = 52 + (payers.length + 1) * 44;
-  const show = () =>
+  const [at, setAt] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  const close = () => setAt(null);
+  const open = () =>
     anchor.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
-      const up = y + h + MENU > height - 16 && y > MENU;
-      setAt({
-        top: up ? y - MENU - 6 : y + h + 6,
-        right: Math.max(Spacing.three, width - (x + w)),
-        up,
-      });
+      // Open upward when the trigger sits in the bottom half of the window.
+      const up = y > height / 2;
+      setAt({ ...(up ? { bottom: height - y + 6 } : { top: y + h + 6 }), right: Math.max(Spacing.three, width - (x + w)) });
     });
-  const pick = (id: string | null) => {
-    setAt(null);
-    if (id !== paidBy) onPick(id);
-  };
-  const option = (id: string | null) => {
+  return (
+    <View ref={anchor} collapsable={false}>
+      <HoverHint label={hint} align="right">
+        <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: !!at }} hitSlop={6}>
+          {trigger}
+        </Pressable>
+      </HoverHint>
+      <Modal visible={!!at} transparent animationType={phone ? 'slide' : 'fade'} onRequestClose={close}>
+        <Pressable style={[styles.backdrop, phone && styles.backdropPhone]} onPress={close} accessibilityLabel="Close">
+          <Pressable
+            onPress={() => {}}
+            accessibilityRole="menu"
+            style={[
+              styles.menu,
+              { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
+              phone
+                ? styles.sheet
+                : { position: 'absolute', top: at?.top, bottom: at?.bottom, right: at?.right ?? 0, width: panelWidth, maxHeight: height - 32 },
+            ]}>
+            <ScrollView>{children(close)}</ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+/** Small overlapping faces with "+N" past `max`. */
+function FaceStack({ users, extra = 0, size = 22, max = 4 }: { users: User[]; extra?: number; size?: number; max?: number }) {
+  const theme = useTheme();
+  const shown = users.slice(0, max);
+  const more = users.length - shown.length + extra;
+  return (
+    <View style={styles.faces}>
+      {shown.map((u, i) => (
+        <View key={u.id} style={[styles.face, { borderColor: theme.background, marginLeft: i ? -6 : 0 }]}>
+          <Avatar user={u} size={size} />
+        </View>
+      ))}
+      {more > 0 ? (
+        <View
+          style={[
+            styles.face,
+            styles.more,
+            { width: size + 4, height: size + 4, borderColor: theme.background, backgroundColor: theme.backgroundSelected, marginLeft: shown.length ? -6 : 0 },
+          ]}>
+          <ThemedText type="small" style={{ fontSize: 10, fontWeight: '700' }}>
+            +{more}
+          </ThemedText>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const money2 = (n: number) => String(Math.round(n * 100) / 100);
+
+/**
+ * Even or Custom amounts for a list of people: who owes what on a plan, or who paid what. Even shows each
+ * person's equal part; Custom gives each an amount box, and Save only turns on once they add up to the price.
+ */
+function SplitEditor({
+  ids,
+  total,
+  currency,
+  value,
+  evenOf,
+  extraLine,
+  nameOf,
+  userOf,
+  onSave,
+}: {
+  ids: string[];
+  /** The amount the split must add up to, in `currency`. */
+  total: number;
+  currency: string;
+  value: Record<string, number> | null | undefined;
+  /** Each person's part when it's even. */
+  evenOf: (id: string) => number;
+  /** A line under the people, e.g. guests. */
+  extraLine?: string;
+  nameOf: (id: string) => string;
+  userOf: (id: string) => User | undefined;
+  onSave: (split: Record<string, number> | null) => void;
+}) {
+  const theme = useTheme();
+  const saved = customSplit(value);
+  const [mode, setMode] = useState<'even' | 'custom'>(saved ? 'custom' : 'even');
+  const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(ids.map((id) => [id, money2(saved ? (saved[id] ?? 0) : evenOf(id))])));
+  const sum = ids.reduce((t, id) => t + (Number(draft[id]?.replace(/[^0-9.]/g, '')) || 0), 0);
+  const left = Math.round((total - sum) * 100) / 100;
+  const parsed = Object.fromEntries(ids.map((id) => [id, Number(draft[id]?.replace(/[^0-9.]/g, '')) || 0]));
+  const changed = !saved || ids.some((id) => Math.abs((saved[id] ?? 0) - parsed[id]) >= 0.005);
+  const savedOff = saved ? Math.abs(ids.reduce((t, id) => t + (saved[id] ?? 0), 0) - total) >= 0.01 : false;
+  return (
+    <View style={{ gap: Spacing.one }}>
+      <View style={[styles.menuHead, { paddingTop: 0 }]}>
+        <Segmented
+          small
+          value={mode}
+          onChange={(m) => {
+            setMode(m);
+            if (m === 'even' && saved) onSave(null);
+          }}
+          accessibilityLabel="Split evenly or set amounts"
+          options={[
+            { value: 'even', label: 'Even' },
+            { value: 'custom', label: 'Custom amounts' },
+          ]}
+        />
+      </View>
+      {ids.map((id) => {
+        const u = userOf(id);
+        return (
+          <View key={id} style={[styles.menuItem, { paddingVertical: Spacing.one + 2 }]}>
+            {u ? <Avatar user={u} size={24} /> : null}
+            <ThemedText type="small" style={{ flex: 1 }} numberOfLines={1}>
+              {nameOf(id)}
+            </ThemedText>
+            {mode === 'even' ? (
+              <ThemedText type="small" style={styles.money}>
+                {formatMoney(evenOf(id), currency)}
+              </ThemedText>
+            ) : (
+              <TextInput
+                value={draft[id] ?? ''}
+                onChangeText={(t) => setDraft({ ...draft, [id]: t })}
+                keyboardType="decimal-pad"
+                accessibilityLabel={`Amount for ${nameOf(id)}`}
+                style={[styles.input, styles.splitInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
+              />
+            )}
+          </View>
+        );
+      })}
+      {extraLine ? (
+        <ThemedText type="small" themeColor="textSecondary" style={[styles.menuHead, { fontSize: 12, paddingVertical: 0 }]}>
+          {extraLine}
+        </ThemedText>
+      ) : null}
+      {mode === 'custom' ? (
+        <View style={[styles.menuHead, { flexDirection: 'row', alignItems: 'center', gap: Spacing.two }]}>
+          <ThemedText type="small" style={{ flex: 1, fontSize: 12, color: Math.abs(left) < 0.01 ? GREEN : RED, fontWeight: '600' }}>
+            {Math.abs(left) < 0.01
+              ? `Adds up to ${formatMoney(total, currency)}`
+              : left > 0
+                ? `${formatMoney(left, currency)} left of ${formatMoney(total, currency)}`
+                : `${formatMoney(-left, currency)} over ${formatMoney(total, currency)}`}
+          </ThemedText>
+          <Button label="Save" size="sm" variant="secondary" disabled={Math.abs(left) >= 0.01 || !changed} onPress={() => onSave(parsed)} />
+        </View>
+      ) : null}
+      {mode === 'custom' && savedOff ? (
+        <ThemedText type="small" style={[styles.menuHead, { fontSize: 12, color: RED, paddingVertical: 0 }]}>
+          The price changed since these amounts were set. Fix them so they add up, or switch back to Even.
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Who owes on a plan, as faces in the Who owes column. Tapping them shows what each person owes, split
+ * evenly or set by hand.
+ */
+function OwesButton({
+  item,
+  cost,
+  priced,
+  going,
+  label,
+  canCustom,
+  nameOf,
+  userOf,
+  onOpen,
+  onSave,
+}: {
+  item: ItineraryItem;
+  cost?: ItemCost;
+  priced?: PricedPlan;
+  going: { userIds: string[]; guests: number };
+  label: string;
+  /** Custom amounts allowed (paid group tools and budget-splits.sql). */
+  canCustom: boolean;
+  nameOf: (id: string) => string;
+  userOf: (id: string) => User | undefined;
+  onOpen: () => void;
+  onSave: (split: Record<string, number> | null) => void;
+}) {
+  const users = going.userIds.map(userOf).filter((u): u is User => !!u);
+  const names =
+    label === 'Everyone'
+      ? `Everyone: ${users.map((u) => shortName(u)).join(', ')}${going.guests ? ` + ${going.guests} ${going.guests === 1 ? 'guest' : 'guests'}` : ''}`
+      : label;
+  const custom = !!customSplit(cost?.oweSplit);
+  const faces = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <FaceStack users={users} extra={going.guests} />
+    </View>
+  );
+  if (!cost || !priced) {
+    return (
+      <HoverHint label={names} style={styles.faces}>
+        {faces}
+      </HoverHint>
+    );
+  }
+  const heads = priced.heads;
+  return (
+    <Popover trigger={faces} label={`${names}. See what each person owes on ${item.title}`} hint={`${names}. Tap to see what each owes.`}>
+      {(close) => (
+        <View>
+          <View style={styles.menuHead}>
+            <ThemedText type="small" style={{ fontWeight: '700' }} numberOfLines={1}>
+              Who owes on {item.title}
+            </ThemedText>
+            <Pressable
+              onPress={() => {
+                close();
+                onOpen();
+              }}
+              accessibilityRole="link">
+              <ThemedText type="small" style={{ fontSize: 12, color: Accent, fontWeight: '600' }}>
+                Change who&apos;s on this plan
+              </ThemedText>
+            </Pressable>
+          </View>
+          {canCustom ? (
+            <SplitEditor
+              ids={going.userIds}
+              total={priced.groupAmount}
+              currency={cost.currency}
+              value={cost.oweSplit}
+              evenOf={() => priced.groupAmount / heads}
+              extraLine={
+                going.guests
+                  ? custom
+                    ? 'Guests’ parts are in their person’s amount.'
+                    : `+ ${going.guests} ${going.guests === 1 ? 'guest' : 'guests'}, ${formatMoney(priced.groupAmount / heads, cost.currency)} each, covered by their person.`
+                  : undefined
+              }
+              nameOf={nameOf}
+              userOf={userOf}
+              onSave={(split) => {
+                onSave(split);
+                close();
+              }}
+            />
+          ) : (
+            <>
+              {going.userIds.map((id) => (
+                <View key={id} style={[styles.menuItem, { paddingVertical: Spacing.one + 2 }]}>
+                  {userOf(id) ? <Avatar user={userOf(id)!} size={24} /> : null}
+                  <ThemedText type="small" style={{ flex: 1 }}>
+                    {nameOf(id)}
+                  </ThemedText>
+                  <ThemedText type="small" style={styles.money}>
+                    {formatMoney(priced.groupAmount / heads, cost.currency)}
+                  </ThemedText>
+                </View>
+              ))}
+              {going.guests ? (
+                <ThemedText type="small" themeColor="textSecondary" style={[styles.menuHead, { fontSize: 12 }]}>
+                  + {going.guests} {going.guests === 1 ? 'guest' : 'guests'}, {formatMoney(priced.groupAmount / heads, cost.currency)} each
+                </ThemedText>
+              ) : null}
+            </>
+          )}
+          <Pressable onPress={close} accessibilityRole="button" style={styles.menuDone}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              Done
+            </ThemedText>
+          </Pressable>
+        </View>
+      )}
+    </Popover>
+  );
+}
+
+/**
+ * Who paid, as small round photos under "Paid by" (a dashed "?" circle when nobody has yet). Tapping opens
+ * the people on the trip: each tap adds or takes off a person, so two people can share paying for something
+ * everyone owes on. With more than one payer they split it evenly, or set what each paid.
+ */
+function PayerButton({
+  cost,
+  groupAmount,
+  payers,
+  several,
+  title,
+  nameOf,
+  userOf,
+  onPick,
+  onSplit,
+}: {
+  cost: ItemCost;
+  /** The whole plan's price in its own currency (an Each price times the people on it). */
+  groupAmount: number;
+  payers: string[];
+  /** More than one payer and custom amounts allowed (budget-splits.sql has been run). */
+  several: boolean;
+  title: string;
+  nameOf: (id: string) => string;
+  userOf: (id: string) => User | undefined;
+  onPick: (ids: string[]) => void;
+  onSplit: (split: Record<string, number> | null) => void;
+}) {
+  const theme = useTheme();
+  const paid = payersOf(cost);
+  const users = paid.map(userOf).filter((u): u is User => !!u);
+  const names = paid.map(nameOf);
+  const custom = !!customSplit(cost.paidSplit);
+  const label = !paid.length
+    ? 'Who paid?'
+    : paid.length === 1
+      ? `Paid by ${names[0]}`
+      : `Paid by ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}${custom ? ', different amounts' : ', split evenly'}`;
+  const groupTotal = groupAmount;
+  const row = (id: string | null, on: boolean, onPress: () => void, text: string) => {
     const u = id ? userOf(id) : undefined;
-    const on = id === paidBy;
     return (
       <Pressable
-        key={id ?? 'nobody'}
-        accessibilityRole="menuitem"
-        accessibilityState={{ selected: on }}
-        onPress={() => pick(id)}
+        key={id ?? text}
+        accessibilityRole={several && id ? 'checkbox' : 'menuitem'}
+        accessibilityState={several && id ? { checked: on } : { selected: on }}
+        onPress={onPress}
         style={({ pressed }) => [styles.menuItem, (pressed || on) && { backgroundColor: theme.backgroundElement }]}>
         {u ? (
           <Avatar user={u} size={26} />
@@ -1118,61 +1510,87 @@ function PayerButton({
           </View>
         )}
         <ThemedText type="small" style={{ flex: 1, fontWeight: on ? '700' : '400' }}>
-          {id ? nameOf(id) : 'Nobody yet'}
+          {text}
         </ThemedText>
         {on ? <ThemedText style={{ color: Accent, fontWeight: '800' }}>✓</ThemedText> : null}
       </Pressable>
     );
   };
+  const trigger = users.length ? (
+    <FaceStack users={users} size={PAYER_SIZE - 6} max={2} />
+  ) : (
+    <View style={[styles.noPayer, { borderColor: theme.textSecondary }]}>
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13, fontWeight: '700' }}>
+        ?
+      </ThemedText>
+    </View>
+  );
   return (
-    <View ref={anchor} collapsable={false}>
-      <HoverHint label={label} align="right">
-        <Pressable
-          onPress={show}
-          accessibilityRole="button"
-          accessibilityLabel={`${label} Change who paid for ${title}`}
-          accessibilityState={{ expanded: !!at }}
-          hitSlop={6}>
-          {user ? (
-            <Avatar user={user} size={PAYER_SIZE} />
-          ) : (
-            <View style={[styles.noPayer, { borderColor: theme.textSecondary }]}>
-              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13, fontWeight: '700' }}>
-                ?
-              </ThemedText>
-            </View>
-          )}
-        </Pressable>
-      </HoverHint>
-      <Modal visible={!!at} transparent animationType={phone ? 'slide' : 'fade'} onRequestClose={() => setAt(null)}>
-        <Pressable style={[styles.backdrop, phone && styles.backdropPhone]} onPress={() => setAt(null)} accessibilityLabel="Close">
-          <Pressable
-            onPress={() => {}}
-            accessibilityRole="menu"
-            style={[
-              styles.menu,
-              {
-                backgroundColor: theme.background,
-                borderColor: theme.backgroundSelected,
-              },
-              phone
-                ? styles.sheet
-                : {
-                    position: 'absolute',
-                    top: at?.top ?? 0,
-                    right: at?.right ?? 0,
-                    width: 240,
-                  },
-            ]}>
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.menuHead}>
+    <Popover trigger={trigger} label={`${label}. Change who paid for ${title}`} hint={label}>
+      {(close) => (
+        <View>
+          <View style={styles.menuHead}>
+            <ThemedText type="small" style={{ fontWeight: '700' }} numberOfLines={1}>
               Who paid for {title}?
             </ThemedText>
-            {payers.map(option)}
-            {option(null)}
-          </Pressable>
-        </Pressable>
-      </Modal>
-    </View>
+            {several ? (
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                Pick everyone who paid.
+              </ThemedText>
+            ) : null}
+          </View>
+          {payers.map((id) =>
+            row(
+              id,
+              paid.includes(id),
+              () => {
+                if (!several) {
+                  close();
+                  if (paid[0] !== id || paid.length > 1) onPick([id]);
+                  return;
+                }
+                onPick(paid.includes(id) ? paid.filter((p) => p !== id) : [...paid, id]);
+              },
+              nameOf(id),
+            ),
+          )}
+          {row(
+            null,
+            !paid.length,
+            () => {
+              close();
+              if (paid.length) onPick([]);
+            },
+            'Nobody yet',
+          )}
+          {several && paid.length > 1 ? (
+            <View style={[styles.menuSplit, { borderColor: theme.backgroundSelected }]}>
+              <ThemedText type="small" themeColor="textSecondary" style={[styles.menuHead, { fontSize: 12, paddingBottom: Spacing.one }]}>
+                How much each paid
+              </ThemedText>
+              <SplitEditor
+                key={paid.join(',')}
+                ids={paid}
+                total={groupTotal}
+                currency={cost.currency}
+                value={cost.paidSplit}
+                evenOf={() => groupTotal / paid.length}
+                nameOf={nameOf}
+                userOf={userOf}
+                onSave={onSplit}
+              />
+            </View>
+          ) : null}
+          {several ? (
+            <Pressable onPress={close} accessibilityRole="button" style={styles.menuDone}>
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                Done
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
+    </Popover>
   );
 }
 
@@ -1302,11 +1720,15 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 0,
     paddingBottom: Spacing.four,
   },
-  menuHead: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 12,
-  },
+  menuHead: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, gap: 2 },
+  menuDone: { alignItems: 'flex-end', paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.one },
+  menuSplit: { borderTopWidth: 1, marginTop: Spacing.one, paddingTop: Spacing.one },
+  splitInput: { width: 96, textAlign: 'right', paddingVertical: 4 },
+  priceRowPhone: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two },
+  phoneControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
+  phoneControl: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  phoneLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+  colHeadHint: { textDecorationLine: 'underline', textDecorationStyle: 'dotted' },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
