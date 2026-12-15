@@ -68,8 +68,8 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   packs: [
     { price: 5, credits: 12000 },
     { price: 10, credits: 25000 },
-    { price: 20, credits: 52000 },
-    { price: 50, credits: 135000 },
+    { price: 20, credits: 55000 },
+    { price: 50, credits: 150000 },
   ],
   custom: { creditsPerDollar: 2400, minDollars: 5 },
   places: { googleCapUsd: 10, minPeople: 3, minTrips: 2 },
