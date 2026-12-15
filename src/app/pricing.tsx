@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Chip, Screen } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { BUSINESS_PRICE_LABEL } from '@/lib/business';
 import { draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
 import { canSwitchPlanInApp, setPlan } from '@/lib/api';
@@ -156,7 +157,7 @@ export default function PricingScreen() {
           Run a hotel, restaurant or place to visit?
         </ThemedText>
         <ThemedText themeColor="textSecondary">
-          Claim its page for free.{' '}
+          Claim its page for free. The Business plan adds your logo, a Book direct button, your full stats and Featured spots, {BUSINESS_PRICE_LABEL} per listing.{' '}
           <Link href="/business">
             <ThemedText style={{ color: Accent, fontWeight: '600' }}>Get started →</ThemedText>
           </Link>
