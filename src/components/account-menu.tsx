@@ -72,7 +72,7 @@ export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }
     { label: 'Travel documents', href: '/documents' },
     ...(owner ? [{ label: 'Your businesses', href: '/business/dashboard' } as Entry] : []),
     { label: 'Settings', href: '/settings', divider: true },
-    { label: 'Plan & billing', href: '/pricing' },
+    { label: 'Plan & billing', href: '/account/billing' },
     { label: 'Help & support', href: '/support', badge: supportUnread },
     ...(isAdmin ? [{ label: 'Admin', href: '/admin', divider: true } as Entry] : []),
     {

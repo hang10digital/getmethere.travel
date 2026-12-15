@@ -90,7 +90,7 @@ export function SiteHeader() {
                       onPress={(e) => {
                         e.preventDefault?.();
                         e.stopPropagation?.();
-                        router.push('/pricing?show=credits');
+                        router.push('/account/billing?show=credits');
                       }}
                       hitSlop={6}
                       accessibilityRole="link"
