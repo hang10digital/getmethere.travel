@@ -99,6 +99,7 @@ export function FlightRoute({ j, size = 'regular' }: { j: Journey; size?: 'regul
 export function FlightNote({ j }: { j: Journey }) {
   const last = j.segments[j.segments.length - 1];
   const parts = [
+    j.tbd ? 'AI-planned times until you pick a flight' : '',
     j.dayShift && last.endDay ? `Lands ${formatDay(last.endDay)}` : '',
     clockChangeLabel(j),
   ].filter(Boolean);

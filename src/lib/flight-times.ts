@@ -157,6 +157,13 @@ export type Journey = {
   dayShift: number;
   /** Minutes the destination's clock is ahead of the origin's, at arrival. Null if unknown. */
   clockChange: number | null;
+  /**
+   * Whether the stops are known: a flight number or connecting legs were given. A flight typed with only
+   * its cities (or an AI guess) may have stops, so it is never called "Nonstop".
+   */
+  stopsKnown: boolean;
+  /** An AI draft's flight that still needs picking: the times are a rough guess (details.flightTbd). */
+  tbd: boolean;
 };
 
 const diffDays = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
@@ -169,6 +176,8 @@ export function itemLegs(item: ItineraryItem): FlightLeg[] {
     {
       from: d.from,
       to: d.to,
+      fromCode: d.fromCode,
+      toCode: d.toCode,
       day: item.day ?? undefined,
       time: item.time ?? undefined,
       endDay: d.endDay,
@@ -241,6 +250,8 @@ export function journey(item: ItineraryItem): Journey | null {
     minutes,
     dayShift: first.day && last.endDay ? diffDays(first.day, last.endDay) : 0,
     clockChange,
+    stopsKnown: segments.length > 1 || segments.some((s) => !!s.flightNumber && !s.flightNumber.includes(',')),
+    tbd: !!item.details.flightTbd,
   };
 }
 
@@ -259,7 +270,8 @@ export const dayShiftLabel = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : 
 /** "Nonstop", "1 stop · FRA", "2 stops · FRA, DOH" */
 export function stopsLabel(j: Journey): string {
   const n = j.layovers.length;
-  if (!n) return 'Nonstop';
+  if (j.tbd) return 'Not picked yet';
+  if (!n) return j.stopsKnown ? 'Nonstop' : '';
   const where = j.layovers.map((l) => l.at?.code ?? l.place).filter(Boolean).join(', ');
   return `${n} ${n === 1 ? 'stop' : 'stops'}${where ? ` · ${where}` : ''}`;
 }

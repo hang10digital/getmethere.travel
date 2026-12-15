@@ -1,8 +1,9 @@
 import { addItem, createTrip } from './api';
 import { clip, LIMITS } from './limits';
 import { aiSettings, draftCredits, type AiSettings } from './ai-settings';
+import { setItemCost, type ItemCost } from './budget';
 import { supabase } from './supabase';
-import type { Category, ItemDetails, ItineraryItem, PlanId } from './types';
+import type { Category, FlightLeg, ItemDetails, ItineraryItem, PlanId } from './types';
 
 /** Plans that include AI trip drafts (keep in step with AI_PLANS in api/plan-trip.ts). */
 export const AI_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
@@ -234,6 +235,23 @@ export type DraftItem = {
   /** Matched to a place in our catalog by the server: links the plan to that place's page. */
   placeName?: string;
   googlePlaceId?: string;
+  /** Flights: the real flight the server picked from live fares (api/_draft-flights.ts). */
+  flight?: DraftFlight;
+  /** Flights with no live fares to pick from: the times are the planner's guess. */
+  flightTbd?: boolean;
+};
+
+/** A real flight on a draft's flight plan, with its fare for the whole party. */
+export type DraftFlight = {
+  details: { airline?: string; flightNumber?: string; fromCode?: string; toCode?: string; legs?: FlightLeg[]; endDay?: string; endTime?: string };
+  price: number;
+  currency: string;
+  adults: number;
+  cabin: string;
+  stops: number;
+  bookId?: string;
+  link: string;
+  checkedAt?: string;
 };
 
 export type TripDraft = {
@@ -302,6 +320,7 @@ export async function draftTrip(prompt: string, details?: TripDetails, revise?: 
 const ok = (s: string) => (s && s.trim() ? s.trim() : undefined);
 
 function itemDetails(d: DraftItem): ItemDetails {
+  const flight = d.category === 'travel' && d.subtype === 'flight';
   const details: ItemDetails = {
     from: ok(d.from) && clip(d.from.trim(), LIMITS.itemPlace),
     to: ok(d.to) && clip(d.to.trim(), LIMITS.itemPlace),
@@ -313,6 +332,12 @@ function itemDetails(d: DraftItem): ItemDetails {
     googlePlaceId: d.googlePlaceId || undefined,
     // Loose plans ("Dinner in Old Town") stay ideas rather than places of their own.
     idea: d.category === 'activity' && !d.day ? true : undefined,
+    // Flights: the real flight picked from live fares, or "not picked yet". Either way it still needs booking.
+    ...(flight && d.flight ? d.flight.details : {}),
+    flightTbd: flight && d.flightTbd ? true : undefined,
+    // Trains, buses and ferries: the planner knows the route but not this date's timetable.
+    timesTypical: d.category === 'travel' && !flight && d.subtype !== 'car' && !!d.day ? true : undefined,
+    toBook: d.category === 'travel' && d.subtype !== 'car' && !!d.day ? true : undefined,
   };
   return Object.fromEntries(Object.entries(details).filter(([, v]) => v !== undefined)) as ItemDetails;
 }
@@ -334,6 +359,17 @@ export function draftItems(draft: TripDraft, userId: string): ItineraryItem[] {
     }));
 }
 
+/** The fares of a draft's real flights, by draftItems id, so the preview shows them like the trip page. */
+export function draftCosts(draft: TripDraft): Map<string, ItemCost> {
+  const out = new Map<string, ItemCost>();
+  draft.items
+    .filter((d) => d.title.trim())
+    .forEach((d, n) => {
+      if (d.flight) out.set(`draft-${n}`, { itemId: `draft-${n}`, tripId: 'draft', amount: d.flight.price, currency: d.flight.currency, perPerson: false });
+    });
+  return out;
+}
+
 /** The main place of a draft: where the traveller sleeps most nights. */
 export function mainPlace(draft: TripDraft): string | undefined {
   const nights = new Map<string, number>();
@@ -350,7 +386,9 @@ export async function saveDraft(draft: TripDraft, coverUrl?: string): Promise<st
   const trip = await createTrip({ title: clip(draft.title, LIMITS.tripTitle), visibility: 'private', coverEmoji: '✨', coverUrl, destination: mainPlace(draft) });
   for (const d of draft.items) {
     if (!d.title.trim()) continue;
-    await addItem(trip.id, draftInput(d));
+    const id = await addItem(trip.id, draftInput(d));
+    // A real flight's fare goes in the trip budget, like + Add to trip from Flights → Search.
+    if (d.flight && id) await setItemCost(trip.id, id, { amount: d.flight.price, currency: d.flight.currency, perPerson: false }).catch(() => undefined);
   }
   return trip.id;
 }

@@ -44,6 +44,11 @@ export function itemBookLinks(item: ItineraryItem, today = new Date().toISOStrin
     const to = d.toCode || originCode(d.to);
     return from && to && from !== to ? [{ label: 'Find flights', url: flightSearchUrl(from, to, item.day) }] : [];
   }
+  // Trains, buses and ferries: no live timetables months out, so a route planner shows the real operators.
+  if (item.category === 'travel' && ['train', 'bus', 'ferry'].includes(item.subtype) && d.from && d.to) {
+    const slug = (s: string) => encodeURIComponent(s.replace(/\s*\([A-Z]{3}\)\s*/g, ' ').trim().replace(/\s+/g, '-'));
+    return [{ label: 'Check times and tickets', url: `https://www.rome2rio.com/map/${slug(d.from)}/${slug(d.to)}` }];
+  }
   if (item.category === 'stay') {
     const b = stayBooking({ name: item.title, where: d.location, placeKey: placeKeyOf(item.title, d.location), subtype: item.subtype, checkIn: item.day, checkOut: d.endDay });
     return b ? [{ label: b.label, url: b.url }] : [];

@@ -116,6 +116,16 @@ export type ItemDetails = {
    * first take-off and to/endDay/endTime the last landing, so every view still reads it as one journey.
    */
   legs?: FlightLeg[];
+  /**
+   * An AI draft's flight with no real flight picked yet (no live fares for that route and day): the times
+   * are the planner's rough guess. Cards say "Flight not picked yet" and offer Find flights.
+   */
+  flightTbd?: boolean;
+  /**
+   * Trains, buses and ferries an AI draft planned: a real route, but times are typical ones, since most
+   * timetables come out only weeks ahead. Shows "AI-planned times, check with the operator" until someone edits the time.
+   */
+  timesTypical?: boolean;
   endDay?: string; // YYYY-MM-DD: arrival day for travel, check-out for stays
   /**
    * Ideas only: the date it's meant for (YYYY-MM-DD), if someone set one. It stays in Ideas until it's moved

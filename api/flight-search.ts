@@ -26,10 +26,10 @@ import { rpc, serviceMe, signedInUser } from './_ai';
 import { allowUse, type UseCheck } from './_usage';
 import { API, json, MARKER, nameOf, referenceList, TOKEN } from './_travelpayouts';
 
-const IGNAV_KEY = process.env.IGNAV_API_KEY ?? '';
+export const IGNAV_KEY = process.env.IGNAV_API_KEY ?? '';
 const IGNAV = 'https://ignav.com/api';
 /** How long a stored answer is reused for free accounts: near dates move faster than far ones. */
-const cacheHours = (depart: string) => ((Date.parse(depart) - Date.now()) / 864e5 <= 14 ? 6 : 24);
+export const cacheHours = (depart: string) => ((Date.parse(depart) - Date.now()) / 864e5 <= 14 ? 6 : 24);
 
 export type SearchLeg = {
   from: string;
@@ -45,6 +45,8 @@ export type SearchLeg = {
   /** "DL 1234", one per flight. */
   flights: string[];
   aircraft?: string;
+  /** Each flight with its own times, when the source knew them (live fares), so connections show real layovers. */
+  hops?: { from: string; to: string; depart: string; arrive: string; flight: string }[];
 };
 
 export type SearchFlight = {
@@ -143,10 +145,17 @@ function ignavLeg(leg: IgnavLeg): SearchLeg | null {
     via: segs.slice(1).map((s) => s.departure_airport),
     flights: segs.map((s) => [s.marketing_carrier_code, s.flight_number].filter(Boolean).join(' ')).filter(Boolean),
     aircraft: aircraft || undefined,
+    hops: segs.map((s) => ({
+      from: s.departure_airport,
+      to: s.arrival_airport,
+      depart: minute(s.departure_time_local),
+      arrive: minute(s.arrival_time_local),
+      flight: [s.marketing_carrier_code, s.flight_number].filter(Boolean).join(' '),
+    })),
   };
 }
 
-async function ignavSearch(from: string, to: string, depart: string, ret: string | undefined, party: Party): Promise<SearchAnswer> {
+export async function ignavSearch(from: string, to: string, depart: string, ret: string | undefined, party: Party): Promise<SearchAnswer> {
   const res = await fetch(`${IGNAV}/fares/${ret ? 'round-trip' : 'one-way'}`, {
     method: 'POST',
     headers: { 'X-Api-Key': IGNAV_KEY, 'Content-Type': 'application/json' },
@@ -323,9 +332,9 @@ async function nearbySearch(from: string, to: string, depart: string, ret: strin
 
 // ---------- Stored answers ----------
 
-type Stored = { body: SearchAnswer; fetched_at: string };
+export type Stored = { body: SearchAnswer; fetched_at: string };
 
-async function readStored(key: string): Promise<Stored | null> {
+export async function readStored(key: string): Promise<Stored | null> {
   const sv = serviceMe();
   if (!sv) return null;
   try {
@@ -337,7 +346,7 @@ async function readStored(key: string): Promise<Stored | null> {
   }
 }
 
-async function writeStored(key: string, body: SearchAnswer) {
+export async function writeStored(key: string, body: SearchAnswer) {
   const sv = serviceMe();
   if (!sv) return;
   try {
