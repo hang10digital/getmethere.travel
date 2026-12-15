@@ -29,6 +29,8 @@ const STATIC: Record<string, string> = {
   '/': 'Home',
   '/home': 'Home',
   '/discover': 'Discover',
+  '/discover/lists': 'Lists',
+  '/discover/days': 'Sample days',
   '/cities': 'All cities',
   '/saved': 'Saved',
   '/trips': 'My travel',
