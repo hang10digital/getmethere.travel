@@ -63,6 +63,8 @@ const STATIC: Record<string, string> = {
   '/documents': 'Travel documents',
   '/pricing': 'Pricing',
   '/account/billing': 'Plan & billing',
+  '/credits': 'Travel credits',
+  '/credits/about': 'How Travel credits work',
   '/pro': 'For travel planners',
   '/trips/new': 'New trip',
   '/trips/ai': 'AI trip planner',

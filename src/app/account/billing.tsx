@@ -1,17 +1,18 @@
-import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Link, Redirect, router } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Check, Tag, tint } from '@/components/pricing-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
-import { Accent, Danger, Radius, Spacing } from '@/constants/theme';
+import { Accent, Danger, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { draftCredits, useAiSettings } from '@/lib/ai-settings';
-import { formatCredits, getAiCredits, onCreditsChange, type AiCredits } from '@/lib/ai-trip';
+import { formatCredits } from '@/lib/ai-trip';
 import { canSwitchPlanInApp, loadMyTrips, setPlan } from '@/lib/api';
-import { myMonthUsage, tripFill, type TripFill } from '@/lib/billing';
+import { myMonthUsage, tripFill, useTravelCredits, type TripFill } from '@/lib/billing';
+import { draftsLabel } from '@/lib/credit-uses';
 import { BUSINESS_PRICE_LABEL, useMyBusinesses } from '@/lib/business';
 import { usePageMeta } from '@/lib/page-meta';
 import { formatMb, MONTHLY_ALLOWANCE, PEOPLE_CAP, planById, PLANS, STORAGE_MB, USE_CREDITS, type MeteredUse } from '@/lib/plans';
@@ -20,7 +21,7 @@ import type { PlanId, Trip, User } from '@/lib/types';
 
 /**
  * Plan & billing: the place to look after the plan you're on, without the sales page.
- * Your plan and what it includes, Travel credits and packs, this month's free uses, how full your trips are,
+ * Your plan and what it includes, your Travel credits (packs live on /credits), this month's free uses, how full your trips are,
  * and (later) payments. /pricing stays the full page that explains and sells every plan.
  * Only limits the code enforces show here (same rule as /pricing).
  */
@@ -41,13 +42,6 @@ function Billing({ user }: { user: User }) {
   // Phones: one column, the side cards under the main ones.
   const narrow = useWindowDimensions().width < 820;
 
-  // "Top up credits" elsewhere links here with ?show=credits: jump to the packs.
-  const { show } = useLocalSearchParams<{ show?: string }>();
-  useEffect(() => {
-    if (show !== 'credits' || Platform.OS !== 'web') return;
-    const t = setTimeout(() => document.getElementById('credits')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
-    return () => clearTimeout(t);
-  }, [show]);
 
   return (
     <Screen>
@@ -189,91 +183,48 @@ function PlanSection({ user }: { user: User }) {
   );
 }
 
-/** Travel credits: the balance, where it comes from, and the packs. */
+/** Travel credits in short: the balance and where it comes from. Packs and the full story live on /credits. */
 function CreditsSection({ user }: { user: User }) {
-  const theme = useTheme();
   const ai = useAiSettings();
-  const [c, setC] = useState<AiCredits | null | undefined>(undefined);
-  useEffect(() => {
-    let live = true;
-    const off = onCreditsChange((n) => live && setC(n));
-    getAiCredits(user.plan)
-      .then((n) => live && setC(n))
-      .catch(() => live && setC(null));
-    return () => {
-      live = false;
-      off();
-    };
-  }, [user.plan]);
+  const c = useTravelCredits(user.plan);
   const perDraft = draftCredits(ai);
   const monthly = ai.monthly[user.plan] ?? 0;
 
   return (
-    <View nativeID="credits">
-      <Section title="✨ Travel credits">
-        {c === undefined ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            Loading your balance…
-          </ThemedText>
-        ) : c === null ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            We couldn&apos;t read your balance just now. Try again in a minute.
-          </ThemedText>
-        ) : (
-          <View style={styles.balanceRow}>
-            <View style={{ gap: 2, minWidth: 160 }}>
-              <ThemedText style={styles.big}>{formatCredits(Math.max(0, c.total))}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                credits left · about {Math.floor(Math.max(0, c.total) / perDraft)} trip drafts
-              </ThemedText>
-            </View>
-            <View style={{ flex: 1, gap: Spacing.one, minWidth: 220 }}>
-              <Line label="Your plan, this month" value={formatCredits(Math.max(0, c.monthlyLeft - c.rollover))} />
-              {c.rollover > 0 ? <Line label="Rolled over, ends this month" value={formatCredits(c.rollover)} /> : null}
-              <Line label="Packs and welcome credits" value={formatCredits(Math.max(0, c.extra))} />
-            </View>
+    <Section title="✨ Travel credits">
+      {c === undefined ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Loading your balance…
+        </ThemedText>
+      ) : c === null ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          We couldn&apos;t read your balance just now. Try again in a minute.
+        </ThemedText>
+      ) : (
+        <View style={styles.balanceRow}>
+          <View style={{ gap: 2, minWidth: 160 }}>
+            <ThemedText style={styles.big}>{formatCredits(Math.max(0, c.total))}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              credits left · about {draftsLabel(Math.floor(Math.max(0, c.total) / perDraft))}
+            </ThemedText>
           </View>
-        )}
-        <ThemedText type="small" themeColor="textSecondary">
-          {monthly
-            ? `Your plan adds ${formatCredits(monthly)} credits on the 1st of every month. Plan credits are used first and roll over for one month; credits from packs never expire.`
-            : 'Free comes with welcome credits to try the AI. Paid plans add credits every month, and anyone can top up with a pack.'}{' '}
-          They pay for the AI planner and assistant, reading booking emails and tickets, and flight searches and lookups past your free ones.
-        </ThemedText>
-
-        <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>
-          Top up
-        </ThemedText>
-        <View style={styles.packs}>
-          {ai.packs.map((t, i) => {
-            const best = i === ai.packs.length - 1 && ai.packs.length > 1;
-            return (
-              <View key={t.price} style={[styles.pack, { borderColor: theme.backgroundSelected }]}>
-                <View style={styles.packTop}>
-                  <ThemedText type="smallBold" style={{ fontSize: 20, lineHeight: 26 }}>
-                    ${t.price}
-                  </ThemedText>
-                  {best ? <Tag label="Best value" /> : null}
-                </View>
-                <ThemedText type="small">{formatCredits(t.credits)} credits</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  About {Math.floor(t.credits / perDraft)} drafts
-                </ThemedText>
-                <View style={[styles.soonBtn, { backgroundColor: theme.backgroundElement }]}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    Coming soon
-                  </ThemedText>
-                </View>
-              </View>
-            );
-          })}
+          <View style={{ flex: 1, gap: Spacing.one, minWidth: 220 }}>
+            <Line label="Your plan, this month" value={formatCredits(Math.max(0, c.monthlyLeft - c.rollover))} />
+            {c.rollover > 0 ? <Line label="Rolled over, ends this month" value={formatCredits(c.rollover)} /> : null}
+            <Line label="Packs and welcome credits" value={formatCredits(Math.max(0, c.extra))} />
+          </View>
         </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          Or choose your own amount on the website: {formatCredits(ai.custom.creditsPerDollar)} credits for every $1, from ${ai.custom.minDollars}. Packs go on sale
-          when payments are connected.
-        </ThemedText>
-      </Section>
-    </View>
+      )}
+      <ThemedText type="small" themeColor="textSecondary">
+        {monthly
+          ? `Your plan adds ${formatCredits(monthly)} credits on the 1st of every month. Credits from packs never expire.`
+          : 'Free comes with welcome credits to try the AI. Anyone can top up with a pack, and packs never expire.'}
+      </ThemedText>
+      <View style={styles.rowWrap}>
+        <Button label="Top up credits" onPress={() => router.push('/credits')} />
+        <TextLink label="How credits work" href="/credits/about" />
+      </View>
+    </Section>
   );
 }
 
@@ -519,10 +470,6 @@ const styles = StyleSheet.create({
   balanceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four, alignItems: 'center' },
   big: { fontSize: 40, lineHeight: 46, fontWeight: '700', letterSpacing: -1 },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
-  packs: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  pack: { flexGrow: 1, flexBasis: 120, borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: 2 },
-  packTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.one, minHeight: 26 },
-  soonBtn: { marginTop: Spacing.two, borderRadius: Radius.button, paddingVertical: 8, alignItems: 'center' },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 3 },
   tripRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingTop: Spacing.two, borderTopWidth: 1 },

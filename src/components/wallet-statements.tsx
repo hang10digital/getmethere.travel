@@ -138,7 +138,7 @@ export function WalletStatements({ user, ids }: { user: User; ids: string[] }) {
           {owed > 0 ? (
             <ThemedText type="small">
               You&apos;re {owed.toLocaleString('en-US')} Travel credits below zero from reading emails (we allow up to {EMAIL_OVERDRAFT}). They come off your next credits.{' '}
-              <Link href="/account/billing?show=credits" style={{ color: Accent, fontWeight: '700' }}>
+              <Link href="/credits" style={{ color: Accent, fontWeight: '700' }}>
                 Top up
               </Link>
             </ThemedText>
