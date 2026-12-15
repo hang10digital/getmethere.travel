@@ -16,7 +16,7 @@ import type { Heartable } from './hearts';
 import type { TripSaveable } from './trip-resources';
 
 /** What they tapped: picks the sheet's heading and line. */
-export type JoinReason = 'save' | 'add' | 'plan' | 'copy' | 'vote' | 'follow' | 'alert' | 'map' | 'calendar' | 'more';
+export type JoinReason = 'save' | 'add' | 'plan' | 'copy' | 'vote' | 'follow' | 'alert' | 'map' | 'calendar' | 'search' | 'more';
 
 /** An action that can finish in another tab (only plain data, no functions). */
 export type PersistedAction = { kind: 'save'; thing: Heartable } | { kind: 'pick'; thing: TripSaveable } | { kind: 'copy-trip'; tripId: string };
@@ -134,6 +134,8 @@ export function joinCopy(a: JoinAsk): { title: string; line: string; icon: 'book
       return { title: 'See the trip on a map', line: 'Create a free account to open the full route map, day by day.', icon: 'pin' };
     case 'calendar':
       return { title: 'See the trip as a calendar', line: 'Create a free account to open the calendar view and plan your own days.', icon: 'calendar' };
+    case 'search':
+      return { title: 'Search every flight', line: 'Create a free account to search flights, compare times and prices, and start a trip with the ones you pick.', icon: 'plane' };
     case 'alert':
       return { title: 'Get price alerts', line: 'Create a free account to hear when fares drop.', icon: 'clock' };
     default:

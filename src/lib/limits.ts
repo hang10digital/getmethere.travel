@@ -56,3 +56,12 @@ export const SLOW_DOWN = {
   free: { savesPerDay: 300, savesTotal: 5000, plansPerTrip: 300, votesPerDay: 200, invitesPerDay: 50 },
   paid: { savesPerDay: 1000, savesTotal: 25000, plansPerTrip: 1000, votesPerDay: 600, invitesPerDay: 150 },
 } as const;
+
+/**
+ * Live flight searches (the ones that cost us a paid lookup; results served from our cache don't count).
+ * supabase/migrations/20261221100000_flight_search_cache.sql counts them; api/flight-search.ts passes these in.
+ */
+export const FLIGHT_SEARCH_LIMITS = {
+  free: { perHour: 20, perDay: 60 },
+  paid: { perHour: 60, perDay: 300 },
+} as const;

@@ -18,11 +18,12 @@ import { formatDay } from '@/lib/dates';
 import { airportWhere } from '@/lib/geo';
 import { money } from '@/lib/deals';
 import { originCode } from '@/lib/fares';
-import { CABIN_LABELS, openAirlineSite, useFlightSearchWithFallback, type Cabin, type RouteSearch, type SearchFlight, type SearchLeg } from '@/lib/flight-search';
+import { CABIN_LABELS, openAirlineSite, adjustedNote, checkedLabel, useFlightSearch, type Cabin, type RouteSearch, type SearchFlight, type SearchLeg } from '@/lib/flight-search';
 import { useFromField } from '@/lib/flight-home';
 import { formatDuration } from '@/lib/flight-times';
 import { formatTime, usePrefs } from '@/lib/prefs';
-import { getState, selectCurrentUser, type NewItem } from '@/lib/store';
+import { getState, selectCurrentUser, useStore, type NewItem } from '@/lib/store';
+import { LIVE_FLIGHT_PLANS } from '@/lib/plans';
 import { addItem, createTrip, PlanLimitError } from '@/lib/api';
 import { setItemCost } from '@/lib/budget';
 import type { FlightLeg } from '@/lib/types';
@@ -153,13 +154,16 @@ export default function FlightSearchScreen() {
     params.from && params.to && params.depart
       ? { from: params.from, to: params.to, depart: params.depart, ret: params.return || undefined, adults: askedAdults, cabin: askedCabin }
       : null;
-  // With no flights it tries nearby dates and the city's other airports; `asked` is what is on screen then.
-  const { loading, answer, adjusted } = useFlightSearchWithFallback(requested);
-  const asked = adjusted?.search ?? requested;
+  const me = useStore(selectCurrentUser);
+  const { loading, answer } = useFlightSearch(requested, me?.id ?? '');
+  // When nothing was found the server shows the nearest date or airport with flights; `asked` is what is on screen.
+  const adjusted = requested ? adjustedNote(requested, answer) : null;
+  const asked: RouteSearch | null = requested && answer?.flights?.length ? { ...requested, from: answer.from, to: answer.to, depart: answer.depart, ret: answer.return } : requested;
 
   /** Runs the search in the form, with any just-changed trip options (which can't wait for state). */
   const search = (over: Partial<SearchFormValue> = {}) => {
     const v = { from, to, roundTrip, depart, ret, adults, cabin, ...over };
+    if (!me) return askToJoin({ reason: 'search', resume: () => search(over) });
     const a = originCode(v.from) ?? (/^[A-Za-z]{3}$/.test(v.from.trim()) ? v.from.trim().toUpperCase() : undefined);
     const b = originCode(v.to) ?? (/^[A-Za-z]{3}$/.test(v.to.trim()) ? v.to.trim().toUpperCase() : undefined);
     if (!a) return setProblem('Pick the city or airport you’re flying from.');
@@ -322,24 +326,40 @@ export default function FlightSearchScreen() {
               ? `Searching ${asked.from} → ${asked.to}…`
               : `${asked.from} → ${asked.to}, ${asked.ret ? `${formatDay(asked.depart)} to ${formatDay(asked.ret)}, round trip` : `${formatDay(asked.depart)}, one way`}, ${CABIN_LABELS[pricedCabin].toLowerCase()}, ${party === 1 ? 'one adult' : `${party} adults, total price`}. ${
                   answer?.source === 'live'
-                    ? 'Live prices, which can still change when you book.'
+                    ? `${checkedLabel(answer) ?? 'Live prices'}. Prices change often; we recheck every few hours.`
                     : `Fares travellers found in the last few days, so some flights may be missing. Book shows every flight${
                         asked.cabin !== pricedCabin || (asked.adults ?? 1) !== party ? `, in ${CABIN_LABELS[asked.cabin ?? 'economy'].toLowerCase()} for ${asked.adults ?? 1}` : ''
                       }.`
                 }`}
           </ThemedText>
+          {!loading && answer?.source === 'live' && me && !LIVE_FLIGHT_PLANS.includes(me.plan) ? (
+            <Pressable onPress={() => router.push('/pricing')} accessibilityRole="link">
+              <ThemedText type="small" themeColor="textSecondary">
+                Free searches can show prices up to a day old. <ThemedText type="small" style={{ color: Accent }}>Live prices on paid plans →</ThemedText>
+              </ThemedText>
+            </Pressable>
+          ) : null}
           {adjusted ? (
             <ThemedText type="small" style={{ color: Accent }}>
-              {adjusted.note}
+              {adjusted}
             </ThemedText>
           ) : null}
           {loading ? <Skeleton /> : null}
           {!loading && !results.length ? (
             <View style={{ gap: Spacing.two, alignItems: 'flex-start' }}>
               <ThemedText themeColor="textSecondary">
-                {all.length ? 'No flights match these filters.' : answer?.error && answer.error.startsWith('bad') ? 'Check the airports and dates.' : 'We couldn’t find fares for these dates yet.'}
+                {all.length
+                  ? 'No flights match these filters.'
+                  : answer?.error === 'sign-in'
+                    ? 'Create a free account to search flights.'
+                    : answer?.error === 'slow-down'
+                      ? `You’ve searched a lot just now. Live searches are limited to ${answer.limit?.perHour ?? 20} an hour and ${answer.limit?.perDay ?? 60} a day on your plan, so please try again a little later. Searches you’ve already made still open instantly.`
+                      : answer?.error && answer.error.startsWith('bad')
+                        ? 'Check the airports and dates.'
+                        : 'We couldn’t find fares for these dates yet.'}
               </ThemedText>
-              {!all.length && answer && !answer.error?.startsWith('bad') ? (
+              {answer?.error === 'sign-in' ? <Button label="Create a free account" onPress={() => askToJoin({ reason: 'search', resume: () => search() })} /> : null}
+              {!all.length && answer && !answer.error?.startsWith('bad') && answer.error !== 'sign-in' && answer.error !== 'slow-down' ? (
                 <Button label="See every flight on Aviasales" variant="secondary" onPress={() => openPartner(aviasalesLink(asked), 'flights')} />
               ) : null}
             </View>
