@@ -7,21 +7,21 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type FlightTab = 'deals' | 'search' | 'points' | 'lounges' | 'airports' | 'airlines' | 'tips';
-const TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/search' | '/flights/points' | '/flights/lounges' | '/flights/airports' | '/flights/airlines' | '/flights/tips' }[] = [
+export type FlightTab = 'deals' | 'search' | 'points' | 'lounges' | 'airports' | 'airlines' | 'rewards';
+const TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/search' | '/flights/points' | '/flights/lounges' | '/flights/airports' | '/flights/airlines' | '/flights/rewards' }[] = [
   { value: 'deals', label: 'Deals', href: '/flights' },
   { value: 'search', label: 'Search', href: '/flights/search' },
   { value: 'points', label: 'Points', href: '/flights/points' },
   { value: 'lounges', label: 'Lounges', href: '/flights/lounges' },
   { value: 'airports', label: 'Airports', href: '/flights/airports' },
   { value: 'airlines', label: 'Airlines', href: '/flights/airlines' },
-  { value: 'tips', label: 'Tips', href: '/flights/tips' },
+  { value: 'rewards', label: 'Rewards', href: '/flights/rewards' },
 ];
 
 /**
  * Explore → Flights, with its own quiet second row: Deals (cash fares, the default), Search (every
  * flight on a route and date), Points (award trips, then points and miles guides), Lounges (who gets in where), Airports, Airlines
- * and Tips (short flying how-tos). Each is its own page, so every tab has a link. The row scrolls sideways when it is too long for a phone.
+ * and Rewards (programs, tools, how-tos). Each is its own page, so every tab has a link. The row scrolls sideways when it is too long for a phone.
  */
 export function FlightTabs({ active, intro }: { active: FlightTab; intro?: string }) {
   const theme = useTheme();

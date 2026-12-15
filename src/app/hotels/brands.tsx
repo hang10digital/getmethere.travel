@@ -1,4 +1,3 @@
-import { Link } from 'expo-router';
 import { useState } from 'react';
 
 import { HotelTabs } from '@/components/hotel-tabs';
@@ -6,7 +5,6 @@ import { SearchBox } from '@/components/explore-ui';
 import { BrandTile } from '@/components/hotel-brand-tile';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
-import { Accent } from '@/constants/theme';
 import { norm } from '@/lib/geo';
 import { hotelBrands } from '@/lib/hotel-brands';
 import { usePageMeta } from '@/lib/page-meta';
@@ -23,11 +21,6 @@ export default function HotelBrandsScreen() {
   return (
     <Screen>
       <HotelTabs active="brands" intro="The big hotel groups: their brands, loyalty programs and the hotels travellers stayed at." />
-      <Link href="/rewards">
-        <ThemedText type="small" style={{ color: Accent }}>
-          How hotel rewards programs work →
-        </ThemedText>
-      </Link>
       <SearchBox value={query} onChange={setQuery} placeholder="Group, brand or program, e.g. Ritz-Carlton, Bonvoy" />
       {shown.length ? (
         <Grid minWidth={240} max={4}>
