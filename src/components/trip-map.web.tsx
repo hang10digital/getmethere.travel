@@ -11,6 +11,7 @@ import { geocode, type LatLng } from '@/lib/geocode';
 import { tripStops } from '@/lib/trip-route';
 import type { ItineraryItem } from '@/lib/types';
 
+import { MapPlans, type TripMapProps } from './map-plans';
 import { ThemedText } from './themed-text';
 
 type Placed = { name: string; day: string; via?: string; at: LatLng; items: ItineraryItem[] };
@@ -40,15 +41,22 @@ function arc(a: LatLng, b: LatLng, steps = 32): [number, number][] {
  * A bird's-eye map of the trip: each place in order, joined by route lines, zoomed to fit.
  * Web only for now (Leaflet with OpenStreetMap tiles; place names via the free Open-Meteo geocoder).
  */
-export function TripMap({ items, onOpen }: { items: ItineraryItem[]; onOpen: (item: ItineraryItem) => void }) {
+export function TripMap({ items, openId, onOpen, renderOpen }: TripMapProps) {
   const scheme = useScheme();
   const stops = useMemo(() => tripStops(items), [items]);
   const key = stops.map((s) => s.name).join('|');
   const [placed, setPlaced] = useState<{ key: string; list: Placed[]; missing: string[] } | null>(null);
   const holder = useRef<HTMLDivElement | null>(null);
+  // The drawn map and its pins, so the open plan's pin can stand out without redrawing everything.
+  const drawn = useRef<{ map: Leaflet.Map; L: typeof Leaflet; pins: { marker: Leaflet.Marker; n: number; ids: Set<string> }[] } | null>(null);
   const openRef = useRef(onOpen);
   useEffect(() => {
     openRef.current = onOpen;
+  });
+  const [drawnAt, setDrawnAt] = useState(0);
+  const openIdRef = useRef(openId);
+  useEffect(() => {
+    openIdRef.current = openId;
   });
 
   // Find each stop on the map.
@@ -105,31 +113,55 @@ export function TripMap({ items, onOpen }: { items: ItineraryItem[]; onOpen: (it
         L.polyline(line, { color: Accent, weight: flying ? 2.5 : 3.5, opacity: 0.85, dashArray: flying ? '6 8' : undefined }).addTo(map);
         bounds.push(...line);
       }
-      // Number each place once, at its first visit.
+      // Number each place once, at its first visit. A plan belongs to the last place it reaches (a drive's
+      // destination), so its pin is the one that lights up when it's open.
       const seen = new Map<string, number>();
+      const pins: { marker: Leaflet.Marker; n: number; ids: Set<string> }[] = [];
       list.forEach((p) => {
         const k = `${p.at.lat.toFixed(3)},${p.at.lng.toFixed(3)}`;
         bounds.push([p.at.lat, p.at.lng]);
-        if (seen.has(k)) return;
+        for (const pin of pins) for (const i of p.items) pin.ids.delete(i.id);
+        if (seen.has(k)) {
+          const pin = pins[seen.get(k)! - 1];
+          for (const i of p.items) pin.ids.add(i.id);
+          return;
+        }
         seen.set(k, seen.size + 1);
-        const icon = L.divIcon({
-          className: '',
-          html: `<div style="background:${Accent};color:#fff;border:2px solid #fff;border-radius:999px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font:700 12px system-ui;box-shadow:0 2px 6px rgba(0,0,0,.3)">${seen.size}</div>`,
-          iconSize: [26, 26],
-          iconAnchor: [13, 13],
-        });
-        const marker = L.marker([p.at.lat, p.at.lng], { icon, title: p.name }).addTo(map!);
+        const n = seen.size;
+        const marker = L.marker([p.at.lat, p.at.lng], { icon: pinIcon(L, n, false), title: p.name }).addTo(map!);
         marker.bindTooltip(`<b>${escapeHtml(p.name)}</b><br>${formatDay(p.day)}`, { direction: 'top', offset: [0, -12] });
-        marker.on('click', () => openRef.current(p.items[0]));
+        const pin = { marker, n, ids: new Set(p.items.map((i) => i.id)) };
+        pins.push(pin);
+        // A pin opens the first plan there (its things to do before the drive that got you there).
+        marker.on('click', () => {
+          const here = list.filter((q) => `${q.at.lat.toFixed(3)},${q.at.lng.toFixed(3)}` === k).flatMap((q) => q.items);
+          const pick = here.find((i) => i.category !== 'travel') ?? here[0];
+          if (pick && pick.id !== openIdRef.current) openRef.current(pick);
+        });
       });
+      drawn.current = { map, L, pins };
+      setDrawnAt(Date.now());
       if (bounds.length === 1) map.setView(bounds[0], 10);
       else map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
     });
     return () => {
       cancelled = true;
+      drawn.current = null;
       map?.remove();
     };
   }, [placed, scheme]);
+
+  // The open plan's pin goes dark and larger, and the map brings it into view.
+  useEffect(() => {
+    const d = drawn.current;
+    if (!d) return;
+    for (const pin of d.pins) {
+      const on = !!openId && pin.ids.has(openId);
+      pin.marker.setIcon(pinIcon(d.L, pin.n, on));
+      pin.marker.setZIndexOffset(on ? 1000 : 0);
+      if (on && !d.map.getBounds().pad(-0.1).contains(pin.marker.getLatLng())) d.map.panTo(pin.marker.getLatLng());
+    }
+  }, [openId, drawnAt]);
 
   if (stops.length === 0) {
     return <ThemedText themeColor="textSecondary">Add places to your itinerary (where you fly, stay and visit) and your route shows up here.</ThemedText>;
@@ -137,7 +169,7 @@ export function TripMap({ items, onOpen }: { items: ItineraryItem[]; onOpen: (it
 
   return (
     <View style={{ gap: Spacing.two }}>
-      <View style={styles.frame}>
+      <View style={styles.frame} nativeID="trip-map">
         {createElement('style', null, '.gmt-tiles-dark{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}')}
         {createElement('div', { ref: holder, style: { width: '100%', height: '100%' } })}
         {!placed ? (
@@ -161,8 +193,20 @@ export function TripMap({ items, onOpen }: { items: ItineraryItem[]; onOpen: (it
           Couldn&apos;t find {placed.missing.join(', ')} on the map.
         </ThemedText>
       ) : null}
+      <MapPlans items={items} openId={openId} onOpen={onOpen} renderOpen={renderOpen} />
     </View>
   );
+}
+
+/** A numbered pin; the open plan's pin is dark, larger and ringed. */
+function pinIcon(L: typeof Leaflet, n: number, on: boolean) {
+  const size = on ? 34 : 26;
+  return L.divIcon({
+    className: '',
+    html: `<div style="background:${on ? '#10302b' : Accent};color:#fff;border:${on ? 3 : 2}px solid #fff;border-radius:999px;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;font:700 ${on ? 14 : 12}px system-ui;box-shadow:0 0 0 ${on ? 3 : 0}px ${Accent},0 2px 6px rgba(0,0,0,.3)">${n}</div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
 }
 
 function escapeHtml(s: string) {

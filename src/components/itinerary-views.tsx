@@ -5,15 +5,15 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions
 
 import { Accent, coverGradient, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { itemFacts, itemWhen, type SpanMarker } from '@/lib/essentials';
+import type { SpanMarker } from '@/lib/essentials';
 import { journey, routeLabel } from '@/lib/flight-times';
-import { subtypeOf } from '@/lib/item-types';
 import { useItemPhoto, useTripPhotoChoice } from '@/lib/place-photos';
 import { standInFor, useStandInPool, type StockPhoto } from '@/lib/stock-photos';
 import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon, itemEmoji, planLabel } from './item-icon';
+import { customTitle, flightLabel, planFacts, usePlanExtras } from './plan-line';
 import { MoveToItinerary } from './move-to-itinerary';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
@@ -166,14 +166,25 @@ export function TypeFilter({ items, value, onChange }: { items: ItineraryItem[];
 }
 
 /** One tight row per item: time, title, and the essentials underneath. */
-export function CompactRow({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
+export function CompactRow({
+  item,
+  onPress,
+  onSchedule,
+  selected,
+}: {
+  item: ItineraryItem;
+  onPress: () => void;
+  onSchedule?: () => void;
+  /** Its plan is open elsewhere (under the map): the row is tinted, with a bar at its left. */
+  selected?: boolean;
+}) {
   const theme = useTheme();
-  const sub = subtypeOf(item.category, item.subtype);
-  const facts = item.category === 'travel' ? [sub.label, ...itemFacts(item)] : itemFacts(item);
+  // The time has its own column; the type leads the facts, since a row has no type line.
+  const facts = planFacts(item, usePlanExtras(item), { label: true, when: false });
   const when = item.category === 'stay' ? (item.time ? formatTime(item.time) : 'Stay') : formatTime(item.time);
   return (
-    <View style={[styles.compact, { borderColor: theme.backgroundSelected }]}>
-    <Pressable onPress={onPress} style={styles.compactMain} accessibilityRole="button">
+    <View style={[styles.compact, { borderColor: theme.backgroundSelected }, selected && [styles.compactOn, { backgroundColor: theme.backgroundElement }]]}>
+    <Pressable onPress={onPress} style={styles.compactMain} accessibilityRole="button" accessibilityState={selected === undefined ? undefined : { selected }}>
       <View style={styles.compactTimes}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.compactTime}>
           {when ?? '—'}
@@ -234,18 +245,12 @@ export function PhotoTile({ item, onPress, onSchedule }: { item: ItineraryItem; 
 /** A stay or activity without a photo: icon, time, name and essentials on one quiet card. */
 export function PlainTile({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
   const theme = useTheme();
-  const time = itemWhen(item);
-  const facts = itemFacts(item, { booked: false });
+  const facts = planFacts(item, usePlanExtras(item), { idea: false });
   return (
     <View style={[styles.plain, { backgroundColor: theme.backgroundElement }]}>
     <Pressable onPress={onPress} style={styles.plainMain} accessibilityRole="button" accessibilityLabel={item.title}>
       <View style={{ flex: 1, gap: 1 }}>
-        <View style={styles.flightHead}>
-          <ItemIcon item={item} size={14} />
-          <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
-            {[time, planLabel(item)].filter(Boolean).join(' · ')}
-          </ThemedText>
-        </View>
+        <TypeLine item={item} />
         <ThemedText type="smallBold" style={{ fontSize: 16, lineHeight: 21 }} numberOfLines={2}>
           {item.title}
         </ThemedText>
@@ -259,10 +264,6 @@ export function PlainTile({ item, onPress, onSchedule }: { item: ItineraryItem; 
       {onSchedule && !item.day ? null : !item.day ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
           Idea
-        </ThemedText>
-      ) : item.details.confirmation ? (
-        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-          ✓ Booked
         </ThemedText>
       ) : null}
     </Pressable>
@@ -287,8 +288,8 @@ function PhotoTileView({
   onPress: () => void;
   onSchedule?: () => void;
 }) {
-  const time = itemWhen(item);
-  const facts = itemFacts(item, { booked: false });
+  // Booked and Idea are tags on the photo; the type follows the time, since a photo has no type line.
+  const facts = planFacts(item, usePlanExtras(item), { label: true, booked: false, idea: false });
   const moveButton = !!onSchedule && !item.day;
   const stockTag = stock ? (
     <View style={[styles.stockTag, moveButton && { maxWidth: '45%' }]} pointerEvents="none">
@@ -343,7 +344,7 @@ function PhotoTileView({
         <View style={styles.tileMeta}>
           <ThemedText style={styles.tileEmoji}>{itemEmoji(item)}</ThemedText>
           <ThemedText style={[styles.tileTime, { flex: 1 }]} numberOfLines={1}>
-            {[time, planLabel(item), ...facts].filter(Boolean).join('  ·  ')}
+            {facts.join('  ·  ')}
           </ThemedText>
         </View>
         <WhoFaces item={item} light />
@@ -358,52 +359,50 @@ function PhotoTileView({
   );
 }
 
-/** Travel between places as a slim connector, so the photos stay the focus. */
+/** Travel between places as a slim connector, so the photos stay the focus. Same words as its card in Cards. */
 export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
   const theme = useTheme();
-  const d = item.details;
   const j = item.subtype === 'flight' ? journey(item) : null;
-  if (j) {
-    const numbers = j.segments.map((s) => [j.segments.length > 1 ? '' : s.airline, s.flightNumber].filter(Boolean).join(' ')).filter(Boolean);
-    return (
-      <Pressable
-        onPress={onPress}
-        style={[styles.strip, styles.flightStrip, { borderColor: theme.backgroundSelected }]}
-        accessibilityRole="button">
-        <View style={styles.flightHead}>
-          <ItemIcon item={item} size={14} />
-          <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel} numberOfLines={1}>
-            {['Flight', numbers.join(' + ')].filter(Boolean).join(' · ')}
-          </ThemedText>
-          <View style={{ flex: 1 }} />
-          {d.confirmation ? (
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-              ✓ Booked
-            </ThemedText>
-          ) : null}
-        </View>
-        <FlightRoute j={j} />
-        <FlightNote j={j} />
-      </Pressable>
-    );
-  }
+  const facts = planFacts(item, usePlanExtras(item), { flightDrawn: !!j });
   return (
-    <Pressable onPress={onPress} style={[styles.strip, { borderColor: theme.backgroundSelected }]} accessibilityRole="button">
-      <View style={{ flex: 1 }}>
-        <View style={styles.flightHead}>
-          <ItemIcon item={item} size={14} />
-          <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel}>
-            {planLabel(item)}
+    <Pressable
+      onPress={onPress}
+      style={[styles.strip, j && styles.flightStrip, { borderColor: theme.backgroundSelected }]}
+      accessibilityRole="button"
+      accessibilityLabel={item.title}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <TypeLine item={item} label={j ? flightLabel(j) : undefined} />
+        {!j || customTitle(item.title, j) ? (
+          <ThemedText type="smallBold" style={styles.rowTitle} numberOfLines={2}>
+            {item.title}
           </ThemedText>
-        </View>
-        <ThemedText type="smallBold">
-          {[d.from, d.to].filter(Boolean).join('  →  ') || item.title}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {[itemWhen(item), ...itemFacts(item, { place: false })].filter(Boolean).join(' · ')}
-        </ThemedText>
+        ) : null}
+        {j ? (
+          <>
+            <FlightRoute j={j} />
+            <FlightNote j={j} />
+          </>
+        ) : null}
+        {facts.length ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {facts.join(' · ')}
+          </ThemedText>
+        ) : null}
+        <WhoFaces item={item} />
       </View>
     </Pressable>
+  );
+}
+
+/** The quiet type line atop a plan: its icon and "DRIVE", "HOTEL", "FLIGHT · ALASKA AS12". */
+export function TypeLine({ item, label }: { item: ItineraryItem; label?: string }) {
+  return (
+    <View style={styles.flightHead}>
+      <ItemIcon item={item} size={14} />
+      <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
+        {label ?? planLabel(item)}
+      </ThemedText>
+    </View>
   );
 }
 
@@ -417,29 +416,18 @@ export function PlanRow({ item, onPress, onSchedule }: { item: ItineraryItem; on
   const choice = useTripPhotoChoice(item);
   const photo = useItemPhoto(item);
   const thumb = choice === undefined ? photo?.url : typeof choice === 'string' && choice !== 'loading' ? choice : null;
-  const when = itemWhen(item);
-  const facts = itemFacts(item, { booked: false });
+  const facts = planFacts(item, usePlanExtras(item));
   return (
     <View style={[styles.strip, styles.planRow, { borderColor: theme.backgroundSelected }]}>
       <Pressable onPress={onPress} style={styles.planMain} accessibilityRole="button" accessibilityLabel={`${planLabel(item)}: ${item.title}`}>
         <View style={{ flex: 1, gap: 2 }}>
-          <View style={styles.flightHead}>
-            <ItemIcon item={item} size={14} />
-            <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
-              {!item.day ? `${planLabel(item)} · Idea` : planLabel(item)}
-            </ThemedText>
-            {item.details.confirmation ? (
-              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-                ✓ Booked
-              </ThemedText>
-            ) : null}
-          </View>
-          <ThemedText type="smallBold" style={{ fontSize: 16, lineHeight: 21 }} numberOfLines={2}>
+          <TypeLine item={item} />
+          <ThemedText type="smallBold" style={styles.rowTitle} numberOfLines={2}>
             {item.title}
           </ThemedText>
-          {when || facts.length ? (
+          {facts.length ? (
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-              {[when, ...facts].filter(Boolean).join(' · ')}
+              {facts.join(' · ')}
             </ThemedText>
           ) : null}
           <WhoFaces item={item} />
@@ -451,12 +439,28 @@ export function PlanRow({ item, onPress, onSchedule }: { item: ItineraryItem; on
   );
 }
 
+/**
+ * A plan opened in place, under what was tapped (a photo tile, a Tonight band): a small notch at `pointAt`
+ * (px from the left) points up at it, so with two photos side by side it's clear which one opened.
+ */
+export function Expander({ pointAt, children }: { pointAt: number; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.expander}>
+      {children}
+      <View pointerEvents="none" style={[styles.notch, { left: Math.max(14, pointAt - 8), backgroundColor: theme.background }]} />
+    </View>
+  );
+}
+
 /** Lays out one day's items in the photo view: one photo per row, in time order, travel as slim strips. */
 export function PhotoDay({
   items,
   onOpen,
   onSchedule,
   highlight,
+  openId,
+  renderOpen,
 }: {
   items: ItineraryItem[];
   onOpen: (item: ItineraryItem) => void;
@@ -464,6 +468,12 @@ export function PhotoDay({
   onSchedule?: (item: ItineraryItem) => void;
   /** Item ids to outline (e.g. what the AI just changed). */
   highlight?: Set<string>;
+  /**
+   * The plan opened in place, and its full card. A row (travel, a stay) turns into the card, like Cards;
+   * a photo keeps its place and the card opens under its row of photos, pointing up at it.
+   */
+  openId?: string | null;
+  renderOpen?: (item: ItineraryItem, from: 'tile' | 'row') => ReactNode;
 }) {
   const ring = (i: ItineraryItem, node: ReactNode) =>
     highlight?.has(i.id) ? (
@@ -473,6 +483,7 @@ export function PhotoDay({
     ) : (
       node
     );
+  const opened = (i: ItineraryItem) => (renderOpen && openId === i.id ? renderOpen(i, 'row') : null);
   // Things to do sit side by side as photos on wide screens; travel, stays and the rest run full width
   // between them as rows, keeping the day's order.
   const photo = (i: ItineraryItem) => i.category === 'activity';
@@ -484,19 +495,30 @@ export function PhotoDay({
   }
   return (
     <View style={styles.grid}>
-      {runs.map((run) =>
-        run[0].category === 'travel' ? (
-          ring(run[0], <TransitStrip key={run[0].id} item={run[0]} onPress={() => onOpen(run[0])} />)
-        ) : !photo(run[0]) ? (
-          ring(run[0], <PlanRow key={run[0].id} item={run[0]} onPress={() => onOpen(run[0])} onSchedule={onSchedule ? () => onSchedule(run[0]) : undefined} />)
-        ) : (
-          <Grid key={run[0].id} minWidth={320} max={3} rowGap={Spacing.three}>
+      {runs.map((run) => {
+        const first = run[0];
+        if (first.category === 'travel')
+          return opened(first) ?? ring(first, <TransitStrip key={first.id} item={first} onPress={() => onOpen(first)} />);
+        if (!photo(first))
+          return (
+            opened(first) ??
+            ring(first, <PlanRow key={first.id} item={first} onPress={() => onOpen(first)} onSchedule={onSchedule ? () => onSchedule(first) : undefined} />)
+          );
+        const at = renderOpen && openId ? run.findIndex((i) => i.id === openId) : -1;
+        return (
+          <Grid
+            key={first.id}
+            minWidth={320}
+            max={3}
+            rowGap={Spacing.three}
+            insertAfter={at >= 0 ? at : undefined}
+            insert={at >= 0 ? (x) => <Expander pointAt={x}>{renderOpen!(run[at], 'tile')}</Expander> : undefined}>
             {run.map((i) => (
               ring(i, <PhotoTile key={i.id} item={i} onPress={() => onOpen(i)} onSchedule={onSchedule ? () => onSchedule(i) : undefined} />)
             ))}
           </Grid>
-        ),
-      )}
+        );
+      })}
     </View>
   );
 }
@@ -529,7 +551,7 @@ function markerText(marker: SpanMarker): { label: string; title: string; note: s
  * An item on a later day of its span, as a slim full-width band: where you sleep tonight (at the end of
  * the day), a check-out or an overnight arrival (at the start), a multi-day event. The icon says what kind.
  */
-export function SpanMarkerRow({ marker, onPress }: { marker: SpanMarker; onPress: () => void }) {
+export function SpanMarkerRow({ marker, onPress, open }: { marker: SpanMarker; onPress: () => void; /** Its plan is open under it. */ open?: boolean }) {
   const theme = useTheme();
   const { label, title, note } = markerText(marker);
   return (
@@ -537,7 +559,12 @@ export function SpanMarkerRow({ marker, onPress }: { marker: SpanMarker; onPress
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={[label, title, note].filter(Boolean).join(', ')}
-      style={({ pressed }) => [styles.band, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+      accessibilityState={open === undefined ? undefined : { expanded: open }}
+      style={({ pressed }) => [
+        styles.band,
+        { borderColor: open ? Accent : theme.backgroundSelected },
+        pressed && { backgroundColor: theme.backgroundElement },
+      ]}>
       {marker.kind === 'night' ? <ThemedText style={styles.bandEmoji}>🌙</ThemedText> : <ItemIcon item={marker.item} size={15} />}
       <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel} numberOfLines={1}>
         {label}
@@ -658,6 +685,20 @@ export function ItemSheet({
 }
 
 const styles = StyleSheet.create({
+  rowTitle: { fontSize: 16, lineHeight: 21 },
+  expander: { position: 'relative', paddingTop: 2 },
+  // A square turned 45° sitting on the card's top edge: its two outlined sides make the point.
+  notch: {
+    position: 'absolute',
+    top: -5,
+    width: 16,
+    height: 16,
+    transform: [{ rotate: '45deg' }],
+    borderTopWidth: 2,
+    borderLeftWidth: 2,
+    borderColor: Accent,
+    borderTopLeftRadius: 3,
+  },
   changed: { borderWidth: 2, borderColor: Accent, borderRadius: 16, padding: 2 },
   switch: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
   switchItem: { paddingVertical: Spacing.one },
@@ -670,6 +711,7 @@ const styles = StyleSheet.create({
   plain: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 18, padding: Spacing.three },
   compactMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   compact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
+  compactOn: { borderLeftWidth: 3, borderLeftColor: Accent, paddingLeft: Spacing.two, paddingRight: Spacing.two, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 },
   compactTimes: { width: 76 },
   compactTime: { fontVariant: ['tabular-nums'] },
   band: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 12, borderWidth: 1, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },

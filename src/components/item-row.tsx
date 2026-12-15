@@ -7,11 +7,10 @@ import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import { costLabel, type ItemCost } from '@/lib/budget';
-import { itemFacts, itemWhen } from '@/lib/essentials';
 import { ideaDateLabel } from '@/lib/idea-date';
-import { journey, type Journey } from '@/lib/flight-times';
+import { journey } from '@/lib/flight-times';
 import { useItemPhoto } from '@/lib/place-photos';
-import { accessTo, airportByCode, loungeDetails, loungeOfItem, loungeRules, type Lounge } from '@/lib/lounges';
+import { accessTo, airportByCode, loungeDetails, loungeOfItem, loungeRules } from '@/lib/lounges';
 import { selectMyWallet, selectUser, useStore } from '@/lib/store';
 import type { Attachment } from '@/lib/attachments';
 import { shortName } from '@/lib/profile';
@@ -24,6 +23,7 @@ import { SeatMealReminder } from './travel-docs-ui';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon, planLabel } from './item-icon';
+import { customTitle, flightLabel, planFacts } from './plan-line';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage, itemPlaceHref } from './place-card';
@@ -74,9 +74,6 @@ function detailRows(item: ItineraryItem, flight: boolean, cost?: ItemCost, extra
     .map((r) => ({ label: r.label, value: r.value ?? '', key: r.key }));
 }
 
-/** "SAN · Terminal 2": where a lounge is, for the card's header. */
-const loungePlace = (l: Lounge) => [l.airport, l.terminal].filter(Boolean).join(' · ');
-
 /** One itinerary item as a card: icon circle, title, place, time, optional photo. Tap it to see everything. */
 export function ItemRow({
   item,
@@ -96,8 +93,22 @@ export function ItemRow({
   onVote,
   edit,
   footer,
+  expanded,
+  onToggle,
+  accent = false,
+  hidePhoto = false,
 }: {
   item: ItineraryItem;
+  /**
+   * Opened from outside (a photo tile, a list row, a map pin): with onToggle the card's open state is the
+   * caller's, and tapping its top calls onToggle (to fold it away) instead of opening or closing itself.
+   */
+  expanded?: boolean;
+  onToggle?: () => void;
+  /** Outline the card in the accent colour, to tie it to the photo tile it opened from. */
+  accent?: boolean;
+  /** Leave out the big photo (the tile above already shows it). */
+  hidePhoto?: boolean;
   /** Change dates, times, people, price, notes and confirmation # right on the opened plan (people who can edit it). */
   edit?: InlineEdit;
   /** A row at the bottom of the card, open or closed (a poll option's vote and pick). */
@@ -129,11 +140,10 @@ export function ItemRow({
 }) {
   const theme = useTheme();
   const [openState, setOpen] = useState(defaultOpen);
-  const open = locked || openState;
+  const open = locked || (onToggle ? !!expanded : openState);
   const addedBy = useStore(selectUser(item.createdBy), item.createdBy);
   const wallet = useStore(selectMyWallet);
   const lounge = loungeOfItem(item);
-  const place = lounge ? loungePlace(lounge) : itemFacts(item, { booked: false }).join(' · ');
   const loungeRows: [string, string | undefined][] = lounge
     ? [
         ['Airport', airportByCode(lounge.airport) ? `${airportByCode(lounge.airport)!.name} (${lounge.airport})` : lounge.airport],
@@ -145,7 +155,6 @@ export function ItemRow({
     : [];
   const infoHref = useInfoHref(item);
   const attach = useAttach(item);
-  const time = itemWhen(item);
   const d = item.details;
   const found = useItemPhoto(item);
   const photo = found?.url;
@@ -228,24 +237,22 @@ export function ItemRow({
   };
   // Flights give their width to the route; the destination photo shows once the card is open.
   const showThumb = !!photo && !open && (!j || width >= 640);
-  // One grey line of essentials instead of icons and coloured pills: when, where, price, booked, comments.
-  const meta = [
-    j ? '' : time,
-    j ? '' : place,
-    !item.day ? 'Idea' : '',
-    cost ? costLabel(cost) : '',
-    !open && d.confirmation ? 'Booked' : '',
-    !open && attachments?.length ? (attachments.length === 1 ? 'Ticket attached' : `${attachments.length} files`) : '',
-    !open && comments ? `${comments} ${comments === 1 ? 'comment' : 'comments'}` : '',
-    !open && votes && (votes.up.length || votes.down.length) ? voteSummary(votes) : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  // One grey line of essentials, the same as every other view: when, where, price, booked, files, comments, votes.
+  const meta = planFacts(
+    item,
+    { cost, files: attachments?.length, comments, up: votes?.up.length, down: votes?.down.length },
+    { flightDrawn: !!j, open },
+  ).join(' · ');
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.background, borderColor: open ? theme.textSecondary : theme.backgroundSelected }]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: theme.background, borderColor: accent ? Accent : open ? theme.textSecondary : theme.backgroundSelected },
+        accent && { borderWidth: 2 },
+      ]}>
       <Pressable
-        onPress={locked ? undefined : () => setOpen(!open)}
+        onPress={locked ? undefined : onToggle ?? (() => setOpen(!open))}
         accessibilityRole={locked ? undefined : 'button'}
         accessibilityState={locked ? undefined : { expanded: open }}
         accessibilityLabel={locked ? undefined : `${item.title}, ${open ? 'hide' : 'show'} details`}
@@ -304,7 +311,7 @@ export function ItemRow({
       {open && (
         <View style={[styles.details, { borderColor: theme.backgroundSelected }]}>
           {actions}
-          {photo && hasPlacePage(item) ? (
+          {hidePhoto ? null : photo && hasPlacePage(item) ? (
             <Link href={itemPlaceHref(item)} asChild>
               <Pressable accessibilityLabel={`About ${item.title}`}>
                 <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} />
@@ -313,7 +320,7 @@ export function ItemRow({
           ) : photo ? (
             <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} />
           ) : null}
-          {found?.auto ? (
+          {found?.auto && !hidePhoto ? (
             <Pressable onPress={() => Linking.openURL(found.auto!.link)} hitSlop={6} style={{ marginTop: -Spacing.one }}>
               <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
                 Photo from {found.auto.credit}
@@ -497,8 +504,6 @@ export function ItemRow({
 /** Who on a trip voted which way on one plan. */
 export type PlanVotes = { up: User[]; down: User[]; mine: 1 | -1 | 0 };
 
-/** "👍 3 · 👎 1" for the closed card. */
-const voteSummary = (v: PlanVotes) => [v.up.length ? `👍 ${v.up.length}` : '', v.down.length ? `👎 ${v.down.length}` : ''].filter(Boolean).join(' · ');
 
 /** 👍 n and 👎 n. Tapping one votes; tapping your own again takes it back. Read-only without onVote. */
 export function VoteButtons({ votes, onVote, title, label }: { votes: PlanVotes; onVote?: (vote: 1 | -1 | null) => void; title: string; label?: string | null }) {
@@ -544,25 +549,6 @@ export function VoteButtons({ votes, onVote, title, label }: { votes: PlanVotes;
       {[button(1), button(-1)]}
     </View>
   );
-}
-
-/** "Lufthansa LH467", or "LH467 + LH2034" for a connection. Upper-cased by the label style. */
-function flightLabel(j: Journey): string {
-  const s = j.segments;
-  if (s.length > 1) {
-    const numbers = s.map((x) => x.flightNumber).filter(Boolean);
-    return ['Flight', numbers.length ? numbers.join(' + ') : ''].filter(Boolean).join(' · ');
-  }
-  const f = [s[0].airline, s[0].flightNumber].filter(Boolean).join(' ');
-  return f ? `Flight · ${f}` : 'Flight';
-}
-
-/** True if a flight's name says more than its route ("Honeymoon flight"), so it's worth showing. */
-function customTitle(title: string, j: Journey): boolean {
-  const t = title.toLowerCase();
-  const last = j.segments[j.segments.length - 1];
-  const places = [last.to, last.toAirport?.city, last.toAirport?.code].filter(Boolean).map((p) => p!.toLowerCase());
-  return !places.some((p) => t.includes(p));
 }
 
 /** A quiet round icon button: map pin, paperclip, info. Its label is read out and shown as a tooltip on web. */
