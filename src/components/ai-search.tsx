@@ -39,6 +39,8 @@ export function useAiSearch<S extends string>({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; upgrade: boolean } | null>(null);
   const [result, setResult] = useState<(AiResult & { question: string; before: Snapshot }) | null>(null);
+  // "Beach destinations": the items the AI says fit what filters can't express. Removable like a filter chip.
+  const [match, setMatch] = useState<{ ids: Set<string>; label: string } | null>(null);
 
   const snapshot = (): Snapshot => ({ values: Object.fromEntries(fields.map((f) => [f.key, f.get()])), sort });
   const restore = (s: Snapshot) => {
@@ -69,6 +71,7 @@ export function useAiSearch<S extends string>({
         }
         if (res.sort && sorts.some((s) => s.value === res.sort)) setSort(res.sort as S);
       }
+      setMatch(res.fits && res.matches.length ? { ids: new Set(res.matches), label: res.matchLabel } : null);
       setResult({ ...res, question: m, before });
       const c = latestAiCredits();
       if (c && res.credits) afterSpend(c, res.credits.left);
@@ -94,11 +97,19 @@ export function useAiSearch<S extends string>({
     ask,
     /** Top picks to pin above the results, while the answer is showing. */
     picks: (result?.fits ? result.picks : []) as AiPick[],
-    /** Clears the answer and picks; the filters it set stay. */
-    dismiss: () => setResult(null),
+    /** Only these ids, when the AI matched a quality filters can't express ("beach"); null shows everything. */
+    matches: match?.ids ?? null,
+    matchLabel: match?.label ?? '',
+    clearMatches: () => setMatch(null),
+    /** Clears the answer, picks and matches; the filters it set stay. */
+    dismiss: () => {
+      setResult(null);
+      setMatch(null);
+    },
     undo: () => {
       if (result) restore(result.before);
       setResult(null);
+      setMatch(null);
     },
   };
 }
@@ -121,11 +132,14 @@ export function AiSearchBar({
   renderOff,
   placeholder,
   ideas,
+  extra,
 }: {
   ai: AiSearch;
   renderOff: (toggle: React.ReactNode) => React.ReactNode;
   placeholder: string;
   ideas: string[];
+  /** A button kept beside the question box (Create alert on Flights). */
+  extra?: React.ReactNode;
 }) {
   const theme = useTheme();
   const signedIn = useStore(selectCurrentUser) != null;
@@ -142,31 +156,34 @@ export function AiSearchBar({
   const send = () => ai.ask(ai.question);
   return (
     <View style={{ gap: Spacing.two }}>
-      <View style={[styles.field, { borderColor: Accent, backgroundColor: theme.backgroundElement }]}>
-        <ThemedText style={{ fontSize: 16 }}>✨</ThemedText>
-        <TextInput
-          autoFocus
-          value={ai.question}
-          onChangeText={ai.setQuestion}
-          onSubmitEditing={send}
-          returnKeyType="search"
-          maxLength={AI_QUESTION_MAX}
-          editable={!ai.busy}
-          placeholder={placeholder}
-          placeholderTextColor={theme.textSecondary}
-          style={[styles.input, { color: theme.text }]}
-          accessibilityLabel="Ask AI to search this page"
-        />
-        {ai.busy ? (
-          <View style={styles.send}>
-            <ActivityIndicator color="#ffffff" size="small" />
-          </View>
-        ) : (
-          <Pressable onPress={send} disabled={!ai.question.trim()} accessibilityRole="button" accessibilityLabel="Search with AI" style={[styles.send, { opacity: ai.question.trim() ? 1 : 0.45 }]}>
-            <LineIcon name="arrowUp" color="#ffffff" size={18} />
-          </Pressable>
-        )}
-        {toggle}
+      <View style={styles.fieldRow}>
+        <View style={[styles.field, { flex: 1, borderColor: Accent, backgroundColor: theme.backgroundElement }]}>
+          <ThemedText style={{ fontSize: 16 }}>✨</ThemedText>
+          <TextInput
+            autoFocus
+            value={ai.question}
+            onChangeText={ai.setQuestion}
+            onSubmitEditing={send}
+            returnKeyType="search"
+            maxLength={AI_QUESTION_MAX}
+            editable={!ai.busy}
+            placeholder={placeholder}
+            placeholderTextColor={theme.textSecondary}
+            style={[styles.input, { color: theme.text }]}
+            accessibilityLabel="Ask AI to search this page"
+          />
+          {ai.busy ? (
+            <View style={styles.send}>
+              <ActivityIndicator color="#ffffff" size="small" />
+            </View>
+          ) : (
+            <Pressable onPress={send} disabled={!ai.question.trim()} accessibilityRole="button" accessibilityLabel="Search with AI" style={[styles.send, { opacity: ai.question.trim() ? 1 : 0.45 }]}>
+              <LineIcon name="arrowUp" color="#ffffff" size={18} />
+            </Pressable>
+          )}
+          {toggle}
+        </View>
+        {extra}
       </View>
       {!ai.result && !ai.busy ? (
         <View style={styles.ideas}>
@@ -245,6 +262,7 @@ export function AiAnswer({ ai }: { ai: AiSearch }) {
   const r = ai.result;
   if (!r) return null;
   const chips: { key: string; label: string; remove?: () => void }[] = [];
+  if (ai.matches) chips.push({ key: 'matches', label: `✨ ${ai.matchLabel} · ${ai.matches.size}`, remove: ai.clearMatches });
   for (const f of ai.fields) {
     if (!(f.key in r.filters)) continue;
     if (f.kind === 'text') {
@@ -336,7 +354,8 @@ function TextLink({ label, onPress, strong }: { label: string; onPress: () => vo
 }
 
 const styles = StyleSheet.create({
-  field: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1.5, borderRadius: 999, padding: 5, paddingLeft: Spacing.three },
+  fieldRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
+  field: { minWidth: 260, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1.5, borderRadius: 999, padding: 5, paddingLeft: Spacing.three },
   input: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 8, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   send: { width: 36, height: 36, borderRadius: 18, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, height: 32 },

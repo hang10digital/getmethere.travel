@@ -31,6 +31,9 @@ export type AiResult = {
   filters: Record<string, string[] | string>;
   sort: string;
   picks: AiPick[];
+  /** Pages with a list: every item that fits a quality the filters can't express ("beach"). Empty = no such filter. */
+  matches: string[];
+  matchLabel: string;
   credits?: { used: number; left: number };
 };
 
@@ -71,6 +74,8 @@ export async function askDiscoverAi(req: {
     filters: body.filters ?? {},
     sort: body.sort ?? '',
     picks: body.picks ?? [],
+    matches: body.matches ?? [],
+    matchLabel: body.matchLabel ?? '',
     credits: body.credits,
   };
 }

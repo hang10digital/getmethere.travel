@@ -92,8 +92,10 @@ export default function HotelsScreen() {
     setSort,
     picks: { noun: 'hotels', from: SAMPLE_HOTEL_DEALS.map((d) => ({ id: d.id, label: `${d.name}, ${d.city}, ${d.country}${d.note ? `. ${d.note}` : ''}` })) },
   });
+  // Only the hotels the AI matched ("Beach resorts"), when it matched a quality filters can't express.
+  const matched = ai.matches ? results.filter((d) => ai.matches!.has(d.id)) : results;
   const picked = ai.picks
-    .map((p) => ({ deal: results.find((d) => d.id === p.id), why: p.why }))
+    .map((p) => ({ deal: matched.find((d) => d.id === p.id), why: p.why }))
     .filter((x): x is { deal: HotelDeal; why: string } => !!x.deal);
   const pickedIds = new Set(picked.map((x) => x.deal.id));
 
@@ -113,7 +115,7 @@ export default function HotelsScreen() {
           </WithToggle>
         )}
       />
-      <FilterBar count={results.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+      <FilterBar count={matched.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
         <MultiSelect label="Brand" values={brand} options={BRANDS} onChange={setBrand} />
         <MultiSelect label="Country" values={country} options={countries.map((c) => ({ value: c, label: c }))} onChange={setCountry} />
         {hasPrograms && (
@@ -146,9 +148,9 @@ export default function HotelsScreen() {
         </>
       ) : null}
       <SampleNote>Tap See prices for live rates and availability.</SampleNote>
-      {results.length === 0 && <ThemedText themeColor="textSecondary">No hotels match. Try fewer filters.</ThemedText>}
+      {matched.length === 0 && <ThemedText themeColor="textSecondary">No hotels match. Try fewer filters.</ThemedText>}
       <CardGrid>
-        {results.filter((d) => !pickedIds.has(d.id)).map((d) => (
+        {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
           <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
         ))}
       </CardGrid>
