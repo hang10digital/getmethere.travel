@@ -135,6 +135,7 @@ export default function TripScreen() {
   const openIssues = tripIssues.filter((i) => !ignoredIssues.has(i.id));
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [online, setOnline] = useState<string[]>([]);
   const isPlanner = !!trip && canEditTrip(trip, user?.id ?? null);
   // Contributors add ideas (and change their own) and vote, but don't change the itinerary.
@@ -1458,21 +1459,21 @@ export default function TripScreen() {
                 setTitleSaved(false);
               }}
               onSubmitEditing={saveTitle}
+              onBlur={() => {
+                if (titleDraft !== null && titleDraft.trim() !== trip.title) saveTitle();
+                else if (titleDraft !== null) setTitleDraft(null);
+              }}
               maxLength={LIMITS.tripTitle}
               placeholder="Summer in Japan"
             />
-            <Row style={{ alignItems: 'center' }}>
-              <Button label="Save name" onPress={saveTitle} />
-              {titleSaved && titleDraft === null ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  Saved
-                </ThemedText>
-              ) : null}
-            </Row>
+            {titleSaved && titleDraft === null ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                ✓ Saved
+              </ThemedText>
+            ) : null}
           </Card>
           {isOwner && (
             <Card>
-              <ThemedText type="smallBold">Cover photo</ThemedText>
               <CoverPicker trip={trip} items={items} busy={coverBusy} onUpload={changeCover} onError={setError} />
             </Card>
           )}
@@ -1518,41 +1519,48 @@ export default function TripScreen() {
             </Card>
           )}
           <Card>
-            <ThemedText type="smallBold">People and sharing</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Add travel friends, see who&apos;s going, and choose who can plan or just follow along.
-            </ThemedText>
-            <View style={{ alignSelf: 'flex-start' }}>
-              <Button label="Who's going" variant="secondary" onPress={() => setSharing(true)} />
-            </View>
-            <View style={[styles.settingsDivider, { backgroundColor: theme.backgroundSelected }]} />
             <VisibilityPicker trip={trip} canChange={isOwner} onError={setError} />
           </Card>
           {user ? <EmailInboxCard trip={trip} user={user} /> : null}
           {isOwner && (
             <Card>
-              <ThemedText type="smallBold">{trip.archived ? 'Archived' : 'Archive trip'}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {trip.archived
-                  ? 'This trip is tucked away from My travel and Home. You can still open it, and it still counts towards your trip limit and profile.'
-                  : 'Tuck a finished or paused trip away from My travel and Home. It stays open by link for everyone on it, still counts towards your trip limit, and past trips still count on your profile. Unarchive any time.'}
-              </ThemedText>
-              <View style={{ alignSelf: 'flex-start' }}>
-                <Button label={trip.archived ? 'Unarchive trip' : 'Archive trip'} variant="secondary" onPress={() => run(() => updateTrip(trip.id, { archived: !trip.archived }))} />
-              </View>
+              <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <ThemedText type="smallBold">{trip.archived ? 'Archived' : 'Archive trip'}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Tucks it away from My travel and Home. Still open by link, and still counts toward your limit and profile.
+                  </ThemedText>
+                </View>
+                <Button label={trip.archived ? 'Unarchive' : 'Archive'} size="sm" variant="secondary" onPress={() => run(() => updateTrip(trip.id, { archived: !trip.archived }))} />
+              </Row>
+              <View style={[styles.settingsDivider, { backgroundColor: theme.backgroundSelected }]} />
+              <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <ThemedText type="smallBold">Delete trip</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {confirmingDelete ? `Delete "${trip.title}" and everything in it for good? This can't be undone.` : 'Removes the trip and everything in it for everyone.'}
+                  </ThemedText>
+                </View>
+                {confirmingDelete ? (
+                  <Row style={{ alignItems: 'center' }}>
+                    <Button label="Cancel" size="sm" variant="tertiary" onPress={() => setConfirmingDelete(false)} />
+                    <Button
+                      label="Delete for good"
+                      size="sm"
+                      variant="danger"
+                      onPress={() =>
+                        run(async () => {
+                          await deleteTrip(trip.id);
+                          router.replace('/trips');
+                        })
+                      }
+                    />
+                  </Row>
+                ) : (
+                  <Button label="Delete" size="sm" variant="dangerOutline" onPress={() => setConfirmingDelete(true)} />
+                )}
+              </Row>
             </Card>
-          )}
-          {isOwner && (
-            <Button
-              label="Delete trip"
-              variant="danger"
-              onPress={() =>
-                run(async () => {
-                  await deleteTrip(trip.id);
-                  router.replace('/trips');
-                })
-              }
-            />
           )}
         </>
       )}

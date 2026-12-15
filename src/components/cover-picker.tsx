@@ -10,7 +10,9 @@ import { tripRoute } from '@/lib/trip-stats';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
 import { ThemedText } from './themed-text';
-import { Button, Row } from './ui';
+import { LineIcon, type LineIconName } from './line-icon';
+import { Row } from './ui';
+import { useTheme } from '@/hooks/use-theme';
 import { HScroll } from '@/components/hscroll';
 
 /** Where a trip mostly goes: its main destination, else the stop with the most nights, else the first stop. */
@@ -38,6 +40,7 @@ export function CoverPicker({
   onUpload: () => void;
   onError: (message: string) => void;
 }) {
+  const theme = useTheme();
   const place = useMemo(() => mainPlaceOf(trip, items), [trip, items]);
   const { ideas, looking } = useCoverIdeas(place);
   const current = trip.coverUrl ? photoKey(trip.coverUrl) : '';
@@ -50,13 +53,21 @@ export function CoverPicker({
   };
 
   return (
-    <View style={{ gap: Spacing.three }}>
+    <View style={{ gap: Spacing.two }}>
+      <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <ThemedText type="smallBold">Cover photo</ThemedText>
+        <Row style={{ alignItems: 'center', gap: Spacing.one }}>
+          <IconAction icon="shuffle" label="Shuffle cover photo" onPress={shuffle} disabled={ideas.length < (current ? 2 : 1)} color={theme.text} />
+          <IconAction icon="upload" label={busy ? 'Uploading cover photo' : 'Upload your own cover photo'} onPress={onUpload} disabled={busy} color={theme.text} />
+          {trip.coverUrl ? <IconAction icon="trash" label="Remove cover photo" onPress={() => set('')} color={theme.text} /> : null}
+        </Row>
+      </Row>
       {place ? (
         <ThemedText type="small" themeColor="textSecondary">
           {looking && !ideas.length
             ? `Finding photos of ${place}...`
             : ideas.length
-              ? `Photos of ${place}. Shuffle for a new one, or pick one.`
+              ? `Photos of ${place}. Shuffle, or pick one.`
               : `No photos of ${place} found yet. Upload your own instead.`}
         </ThemedText>
       ) : (
@@ -78,21 +89,28 @@ export function CoverPicker({
           })}
         </HScroll>
       ) : null}
-      <Row style={{ alignItems: 'center' }}>
-        <Button label="🔀 Shuffle" onPress={shuffle} disabled={ideas.length < (current ? 2 : 1)} />
-        <Button label={busy ? 'Uploading...' : 'Upload your own'} variant="secondary" onPress={onUpload} />
-        {trip.coverUrl ? (
-          <Pressable onPress={() => set('')} hitSlop={8}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Remove cover
-            </ThemedText>
-          </Pressable>
-        ) : null}
-      </Row>
     </View>
   );
 }
 
+/** A small icon-only button (with an accessibility label and a hover tooltip on the web). */
+function IconAction({ icon, label, onPress, disabled, color }: { icon: LineIconName; label: string; onPress: () => void; disabled?: boolean; color: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      // @ts-expect-error title is a web-only prop that react-native-web passes to the DOM
+      title={label}
+      hitSlop={4}
+      style={({ pressed }) => [styles.iconBtn, { opacity: disabled ? 0.35 : pressed ? 0.6 : 1 }]}>
+      <LineIcon name={icon} color={color} size={18} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  iconBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   tile: { width: 120, height: 80, borderRadius: 10, overflow: 'hidden', borderWidth: 3 },
 });

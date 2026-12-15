@@ -4,6 +4,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } f
 
 import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
+import { LineIcon, type LineIconName } from '@/components/line-icon';
 import { Button, Card, ErrorText, Row } from '@/components/ui';
 import { Accent, Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -257,7 +258,13 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
         </ThemedText>
       ) : (
         <>
-          <CopyField label="This trip's address" value={address} copied={copied === address} onCopy={() => address && copy(address)} />
+          <CopyField
+            label="This trip's address"
+            value={address}
+            copied={copied === address}
+            onCopy={() => address && copy(address)}
+            extra={{ icon: 'refresh', label: 'Get a new address', onPress: () => setConfirmReset(true) }}
+          />
           <ThemedText type="small" themeColor="textSecondary">
             Forward from {user.email || 'the email you sign in with'}
             {senders.length ? ` or ${senders.join(', ')}` : ''}. We only read mail from the emails of people planning this trip, and co-planners can forward from theirs.{' '}
@@ -273,15 +280,11 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
             <View style={{ gap: Spacing.two }}>
               <ThemedText type="small">Make a new address for this trip? The old one stops working, so update anything that forwards to it.</ThemedText>
               <Row style={{ alignItems: 'center' }}>
-                <Button label="Yes, new address" variant="danger" onPress={reset} />
-                <Button label="Cancel" variant="secondary" onPress={() => setConfirmReset(false)} />
+                <Button label="Yes, new address" size="sm" variant="danger" onPress={reset} />
+                <Button label="Cancel" size="sm" variant="tertiary" onPress={() => setConfirmReset(false)} />
               </Row>
             </View>
-          ) : (
-            <View style={{ alignSelf: 'flex-start' }}>
-              <Button label="Get a new address" variant="secondary" onPress={() => setConfirmReset(true)} />
-            </View>
-          )}
+          ) : null}
         </>
       )}
       <ErrorText message={error} />
@@ -290,7 +293,20 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
 }
 
 /** An address in a box that reads as something to copy, with a Copy button. */
-export function CopyField({ label, value, copied, onCopy }: { label: string; value: string | null; copied: boolean; onCopy: () => void }) {
+export function CopyField({
+  label,
+  value,
+  copied,
+  onCopy,
+  extra,
+}: {
+  label: string;
+  value: string | null;
+  copied: boolean;
+  onCopy: () => void;
+  /** A small icon button beside Copy (e.g. refresh for a new address), with a tooltip. */
+  extra?: { icon: LineIconName; label: string; onPress: () => void };
+}) {
   const theme = useTheme();
   return (
     <View style={{ gap: Spacing.one }}>
@@ -301,6 +317,18 @@ export function CopyField({ label, value, copied, onCopy }: { label: string; val
         <ThemedText selectable style={styles.copyText}>
           {value ?? 'Loading…'}
         </ThemedText>
+        {extra ? (
+          <Pressable
+            onPress={extra.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={extra.label}
+            // @ts-expect-error title is a web-only prop that react-native-web passes to the DOM
+            title={extra.label}
+            hitSlop={6}
+            style={({ pressed }) => ({ padding: 6, opacity: pressed ? 0.6 : 1 })}>
+            <LineIcon name={extra.icon} color={theme.textSecondary} size={16} />
+          </Pressable>
+        ) : null}
         <Pressable
           onPress={onCopy}
           disabled={!value}

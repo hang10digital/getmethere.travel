@@ -13,6 +13,7 @@ import { friendLists, selectCurrentUser, selectFriendships, useStore } from '@/l
 import type { Rsvp, Trip, TripMember, TripRole, User, Visibility } from '@/lib/types';
 
 import { Avatar } from './avatar';
+import { LineIcon } from './line-icon';
 import { PeoplePicker } from './people-picker';
 import { RolePicker } from './role-picker';
 import { ThemedText } from './themed-text';
@@ -35,6 +36,7 @@ const VISIBILITY: { value: Visibility; label: string; hint: string }[] = [
  * when it isn't private. Used in the Who's going sheet and in Trip settings. Only the owner can change it.
  */
 export function VisibilityPicker({ trip, canChange, onError }: { trip: Trip; canChange: boolean; onError: (message: string | null) => void }) {
+  const theme = useTheme();
   const [copied, setCopied] = useState(false);
   const viewUrl = siteUrl(`/trips/${trip.id}`);
   const pick = (visibility: Visibility) => {
@@ -50,23 +52,30 @@ export function VisibilityPicker({ trip, canChange, onError }: { trip: Trip; can
   return (
     <View style={{ gap: Spacing.two }}>
       <ThemedText type="smallBold">Who else can see it</ThemedText>
-      {canChange ? (
-        <Row>
-          {VISIBILITY.map((v) => (
-            <Chip key={v.value} label={v.label} selected={trip.visibility === v.value} onPress={() => pick(v.value)} />
-          ))}
-        </Row>
-      ) : null}
+      <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        {canChange ? (
+          <Row>
+            {VISIBILITY.map((v) => (
+              <Chip key={v.value} label={v.label} selected={trip.visibility === v.value} onPress={() => pick(v.value)} />
+            ))}
+          </Row>
+        ) : (
+          <View />
+        )}
+        {trip.visibility !== 'private' ? (
+          <Pressable onPress={copy} accessibilityRole="button" accessibilityLabel="Copy view link" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <LineIcon name={copied ? 'check' : 'link'} color={theme.textSecondary} size={14} />
+            <ThemedText type="small" themeColor="textSecondary">
+              {copied ? 'Copied' : 'Copy view link'}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </Row>
       <ThemedText type="small" themeColor="textSecondary">
         {canChange ? '' : `${VISIBILITY.find((v) => v.value === trip.visibility)?.label}. `}
         {VISIBILITY.find((v) => v.value === trip.visibility)?.hint}
         {canChange ? '' : ' Only the trip owner can change this.'}
       </ThemedText>
-      {trip.visibility !== 'private' ? (
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button label={copied ? 'Copied!' : 'Copy view link'} variant="secondary" onPress={copy} />
-        </View>
-      ) : null}
     </View>
   );
 }
