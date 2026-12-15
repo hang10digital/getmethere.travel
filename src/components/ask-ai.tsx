@@ -5,10 +5,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
 import { AiFeedbackBar } from '@/components/ai-feedback-bar';
-import { AiModeTabs, CreditsBadge, useHeroPhoto } from '@/components/ai-planner-home';
-import { guideHref } from '@/components/guide-ui';
+import { AiModeTabs, useHeroPhoto } from '@/components/ai-planner-home';
 import { LineIcon } from '@/components/line-icon';
 import { Photo } from '@/components/place-card';
+import { AskQuickLook, type LookCard } from '@/components/ask-quick-look';
 import { AddToTripButton } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TopUpCredits } from '@/components/top-up-credits';
@@ -24,7 +24,6 @@ import { AiPlanError, afterSpend, formatCredits, getAiCredits, type AiCredits } 
 import { airlineLogoUrl } from '@/lib/airlines';
 import { formatDay } from '@/lib/dates';
 import { money } from '@/lib/deals';
-import { citySlug } from '@/lib/discover';
 import { directionsUrl } from '@/lib/directions';
 import { cityOf, legItem, tripDates, tripTitle, useFlightSearch, type Cabin, type SearchFlight } from '@/lib/flight-search';
 import { formatDuration } from '@/lib/flight-times';
@@ -282,7 +281,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
   if (!started) {
     return (
       <View style={{ gap: Spacing.five }}>
-        <AskHero phone={phone} badge={credits ? <CreditsBadge credits={credits} perDraft={ASK_CREDITS[settings.assistantModel][1]} unit="a question" onDark /> : null}>
+        <AskHero phone={phone} badge={null}>
           {composer(true)}
           <View style={styles.starters}>
             {starters(user.homeCity).map((s) => (
@@ -291,6 +290,9 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
               </Pressable>
             ))}
           </View>
+          {credits && !outOfCredits ? (
+            <ThemedText style={[styles.creditLine, { color: 'rgba(255,255,255,0.75)', textAlign: 'left' }]}>{`About ${perAsk} credits a question. AI can be wrong, so check details before you book.`}</ThemedText>
+          ) : null}
         </AskHero>
         <ErrorText message={error} />
         <WhatItKnows />
@@ -321,7 +323,6 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
               </ThemedText>
             </Pressable>
           )}
-          {credits && !panel ? <CreditsBadge credits={credits} perDraft={ASK_CREDITS[settings.assistantModel][1]} unit="a question" /> : null}
         </View>
       </View>
 
@@ -346,7 +347,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
                 <AnswerText text={m.content} />
               </View>
             </View>
-            {m.cards.length ? <AnswerCards cards={m.cards} narrow={phone} /> : null}
+            {m.cards.length ? <AnswerCards cards={m.cards} narrow={phone} inPanel={!!panel} /> : null}
             {!m.id.startsWith('a-') ? (
               <View style={{ paddingLeft: phone ? 0 : 44 }}>
                 <AiFeedbackBar key={`fb-${m.id}`} onRate={(rating, reason) => feedback(m, rating, reason)} onRetry={m.id === lastAnswerId ? retry : undefined} retrying={busy} />
@@ -375,8 +376,8 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
       <View style={[styles.composerWrap, { backgroundColor: theme.background }, panel && { paddingBottom: Spacing.two }]}>
         {composer(false)}
         {credits && !outOfCredits && !panel ? (
-          <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
-            {phone ? `About ${perAsk} credits a question · Check times and prices before you book.` : `A question uses about ${perAsk} credits · Answers can be wrong, so check times and prices before you book.`}
+          <ThemedText themeColor="textSecondary" style={styles.creditLine}>
+            {`About ${perAsk} credits a question. AI can be wrong, so check details before you book.`}
           </ThemedText>
         ) : null}
       </View>
@@ -707,19 +708,21 @@ function Thinking() {
 }
 
 /** Cards under an answer: photo cards scroll sideways; searches and directions take the full width. */
-function AnswerCards({ cards, narrow }: { cards: AskCard[]; narrow?: boolean }) {
+function AnswerCards({ cards, narrow, inPanel }: { cards: AskCard[]; narrow?: boolean; inPanel?: boolean }) {
   const phone = useWindowDimensions().width < 640 || !!narrow;
-  const photo = cards.filter((c) => c.kind === 'trip' || c.kind === 'place' || c.kind === 'experience' || c.kind === 'guide' || c.kind === 'airport');
+  const [open, setOpen] = useState<number | null>(null);
+  const photo = cards.filter((c): c is LookCard => c.kind === 'trip' || c.kind === 'place' || c.kind === 'experience' || c.kind === 'guide' || c.kind === 'airport');
   const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions');
   return (
     <View style={{ gap: Spacing.three, paddingLeft: phone ? 0 : 44 }}>
       {photo.length ? (
         <CardRow>
           {photo.map((c, i) => (
-            <PhotoCard key={i} card={c} />
+            <PhotoCard key={i} card={c} onOpen={() => setOpen(i)} />
           ))}
         </CardRow>
       ) : null}
+      {open !== null ? <AskQuickLook cards={photo} index={open} onIndex={setOpen} onClose={() => setOpen(null)} beside={inPanel} /> : null}
       {wide.map((c, i) =>
         c.kind === 'flights' ? <FlightsCard key={`w${i}`} card={c} /> : c.kind === 'hotels' ? <HotelsCard key={`w${i}`} card={c} /> : c.kind === 'directions' ? <DirectionsCard key={`w${i}`} card={c} /> : null,
       )}
@@ -775,24 +778,21 @@ function CardRow({ children }: { children: ReactNode[] }) {
   );
 }
 
-function PhotoCard({ card }: { card: AskCard }) {
+/** A card under an answer: a tap opens its quick look (AskQuickLook); + saves it to a trip. */
+function PhotoCard({ card, onOpen }: { card: LookCard; onOpen: () => void }) {
   const theme = useTheme();
-  let href: Href | null = null;
   let kicker = '';
   let title = '';
   let sub = '';
   let image: ReactNode = null;
   let plus: ReactNode = null;
-  let onPress: (() => void) | undefined;
   if (card.kind === 'trip') {
-    href = `/trips/${card.id}`;
     kicker = 'TRIP';
     title = card.title;
     sub = [card.days ? `${card.days} days` : '', card.saves ? `♥ ${card.saves} saves` : '', card.places.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
     image = card.cover ? <Image source={{ uri: card.cover }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#0B5D73', '#0E9F8B']} style={StyleSheet.absoluteFill} />;
     plus = <AddToTripButton label="Save to one of your trips" thing={{ kind: 'trip', key: card.id, name: card.title, location: card.destination, photoUrl: card.cover }} />;
   } else if (card.kind === 'place') {
-    href = `/places/${citySlug(card.cityKey)}/${card.slug}` as Href;
     kicker = card.category === 'stay' ? 'STAY' : (card.subtype ?? 'PLACE').toUpperCase();
     title = card.name;
     sub = [card.location, card.saves ? `♥ ${card.saves}` : ''].filter(Boolean).join(' · ');
@@ -802,25 +802,26 @@ function PhotoCard({ card }: { card: AskCard }) {
     kicker = card.label.toUpperCase();
     title = card.title;
     sub = `by ${card.provider} · Get tickets`;
-    onPress = () => openPartner(card.url);
     image = <Photo id={`exp:${card.url}`} icon="🎟️" height={150} standIn={standInFor('activity', 'tour', card.title)} now />;
     plus = <AddToTripButton place={{ title: card.title, category: 'activity', subtype: 'tour', location: card.city }} />;
   } else if (card.kind === 'guide') {
-    href = guideHref(card.cityKey, card.areaKey);
     kicker = 'GUIDE';
     title = card.title;
     sub = card.dek;
     image = <LinearGradient colors={['#1d3b4a', '#0E9F8B']} style={StyleSheet.absoluteFill} />;
     plus = <AddToTripButton thing={{ kind: 'guide', key: card.areaKey ? `${card.cityKey}|${card.areaKey}` : card.cityKey, name: card.title, location: card.cityKey }} />;
-  } else if (card.kind === 'airport') {
-    href = `/airports/${card.code}` as Href;
+  } else {
     kicker = 'AIRPORT';
     title = `${card.name} (${card.code})`;
     sub = card.toTown ?? card.place;
     image = <LinearGradient colors={['#20304a', '#3b6fa8']} style={StyleSheet.absoluteFill} />;
   }
   const body = (
-    <Pressable onPress={onPress} accessibilityRole="link" style={StyleSheet.flatten([styles.photoCard, { backgroundColor: theme.backgroundElement }])}>
+    <Pressable
+      onPress={onOpen}
+      accessibilityRole="button"
+      accessibilityHint="Opens a quick look"
+      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.photoCard, { backgroundColor: theme.backgroundElement }, hovered && styles.photoCardHover]}>
       <View style={styles.cardPhoto}>
         {image}
         <View style={styles.kicker}>
@@ -843,13 +844,7 @@ function PhotoCard({ card }: { card: AskCard }) {
   );
   return (
     <View style={{ width: CARD_W }}>
-      {href ? (
-        <Link href={href} asChild>
-          {body}
-        </Link>
-      ) : (
-        body
-      )}
+      {body}
       {plus}
     </View>
   );
@@ -1118,6 +1113,8 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   input: { flex: 1, minHeight: INPUT_MIN, maxHeight: INPUT_MAX, fontSize: 16, lineHeight: 22, paddingVertical: 11, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  creditLine: { fontSize: 11, lineHeight: 15, textAlign: 'center' },
+  photoCardHover: { opacity: 0.92 },
   photoCard: { borderRadius: 18, overflow: 'hidden', height: 250 },
   cardPhoto: { height: 150, overflow: 'hidden', backgroundColor: '#1d2a30' },
   kicker: { position: 'absolute', left: Spacing.two, bottom: Spacing.two, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, maxWidth: CARD_W - 60 },
