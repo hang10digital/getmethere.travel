@@ -1,7 +1,7 @@
 -- Business accounts for places (2026-12-14).
 --
 -- Owners and managers of a hotel, restaurant or sight claim its place page for free. Once verified, they
--- can add a description, their own photos and contact details. The paid business plan (about $19 a year)
+-- can add a description, their own photos and contact details. The paid business plan (about $20 a year)
 -- adds a direct booking link, a stats page, and turns in the Featured spots on city pages.
 --
 -- * business_claims: one request to run a place's page. Verified one of two ways: a 6-digit code sent to

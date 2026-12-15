@@ -108,7 +108,7 @@ function Dashboard({ business: b, welcome, tab: startTab }: { business: Business
             <OwnerPreview
               name={b.name}
               photo={cover}
-              logo={b.logo_url}
+              logo={b.paid ? b.logo_url : null}
               about={b.about}
               offer={b.paid ? b.offer : null}
               highlights={b.highlights}
@@ -450,7 +450,7 @@ function Editor({ business: b }: { business: Business }) {
   return (
     <View style={{ gap: Spacing.three }}>
       <Card style={styles.card}>
-        <SectionTitle title="Look" note="Your cover photo leads your page. Your logo shows by your name and on Featured cards." />
+        <SectionTitle title="Look" note="Your cover photo leads your page. Your logo (Business plan) shows by your name and on Featured cards." />
         <View style={styles.lookRow}>
           <View style={{ flex: 3, minWidth: 220, gap: Spacing.one }}>
             <ThemedText type="smallBold">Cover photo</ThemedText>
@@ -482,7 +482,7 @@ function Editor({ business: b }: { business: Business }) {
             )}
           </View>
           <View style={{ width: 130, gap: Spacing.one }}>
-            <ThemedText type="smallBold">Logo</ThemedText>
+            <ThemedText type="smallBold">{b.paid ? 'Logo' : 'Logo (Business plan)'}</ThemedText>
             {logo ? (
               <View style={[styles.logoBox, { borderColor: theme.backgroundSelected, backgroundColor: '#fff' }]}>
                 <Image source={{ uri: logo }} style={styles.thumb} contentFit="contain" />
@@ -506,6 +506,11 @@ function Editor({ business: b }: { business: Business }) {
                 </ThemedText>
               </Pressable>
             )}
+            {!b.paid ? (
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                Shows on your page once you’re on the Business plan ({BUSINESS_PRICE_LABEL}).
+              </ThemedText>
+            ) : null}
           </View>
         </View>
         <View style={{ gap: Spacing.two }}>

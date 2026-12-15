@@ -96,6 +96,7 @@ export default function BusinessHome() {
         <Highlight icon="✓" title="Verified owner" basis={220} text="A mark on your page so travellers know the words and photos come from you." />
         <Highlight icon="🔗" title="Book direct" basis={220} text="A button straight to your own booking page, next to the usual price links." tag="Business" />
         <Highlight icon="📈" title="Stats page" basis={220} text="Views, saves, trip adds and link taps, day by day, so you see what works." tag="Business" />
+        <Highlight icon="🏷️" title="Your logo" basis={220} text="Your logo next to your name on your page and on Featured cards." tag="Business" />
         <Highlight icon="⭐" title="Featured" basis={220} text="Your place takes turns in your city’s lists, with a small Featured badge." tag="Business" />
       </View>
 

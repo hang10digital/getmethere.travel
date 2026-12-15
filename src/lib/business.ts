@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 
 /** The paid business plan, per year. Mark's rule: never more than $20 a year. */
-export const BUSINESS_PRICE = 19;
+export const BUSINESS_PRICE = 20;
 export const BUSINESS_PRICE_LABEL = `$${BUSINESS_PRICE}/year`;
 
 export const BUSINESS_LIMITS = { highlight: 40, highlights: 6, hours: 40, offer: 120, about: 1000, contactName: 80, role: 60, phone: 40, note: 1000, url: 600, email: 254, photos: 8 } as const;
