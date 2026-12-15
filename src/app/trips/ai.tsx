@@ -32,9 +32,9 @@ import { changeCredits, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { CheckAction, TripCheckCard, useTripCheck } from '@/components/trip-check';
 import { fixAllAsk } from '@/lib/trip-check';
-import { AiHero, AiModeTabs, chipIcon, CreditsBadge, DraftButton, DraftHero, GlassButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
+import { AiHero, AiModeTabs, chipIcon, CreditsBadge, DraftButton, DraftHero, GlassButton, GlassIconButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
 import { ItemRow } from '@/components/item-row';
-import { CompactRow, ItemSheet, PhotoDay, SpanMarkerRow } from '@/components/itinerary-views';
+import { CompactRow, DayHeader, dayPlaces, ItemSheet, PhotoDay, SpanMarkerRow } from '@/components/itinerary-views';
 import { spanMarkers, type SpanMarker } from '@/lib/essentials';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { rateAi } from '@/lib/ai-feedback';
@@ -386,12 +386,7 @@ export default function PlanWithAiScreen() {
         summary={draft.summary}
         coverUrl={coverUrl}
         stats={draftStats(items, days, ideas.length)}
-        top={
-          <>
-            <GlassButton label="← All drafts" small onPress={newChat} disabled={!!busy} accessibilityLabel="Back to all drafts" />
-            {credits ? <CreditsBadge credits={credits} used={draft.credits?.used} perDraft={perDraft} onDark /> : null}
-          </>
-        }
+        top={<GlassButton label="← All drafts" small onPress={newChat} disabled={!!busy} accessibilityLabel="Back to all drafts" />}
         actions={
           confirmDelete ? (
             <>
@@ -401,13 +396,12 @@ export default function PlanWithAiScreen() {
             </>
           ) : (
             <>
-              <View style={phone ? { width: '100%' } : undefined}>
-                <DraftButton label={busy === 'saving' ? 'Saving...' : '✓ Save as trip'} onPress={save} disabled={!!busy} />
+              <GlassIconButton icon="sliders" label={detailsOpen ? 'Hide trip details' : 'Edit trip details'} on={detailsOpen} onPress={() => setDetailsOpen((o) => !o)} disabled={!!busy} />
+              <GlassIconButton icon="refresh" label="Start over with a new brief" onPress={startOver} disabled={!!busy} />
+              <GlassIconButton icon="trash" label="Delete this draft" danger onPress={() => setConfirmDelete(true)} disabled={!!busy} />
+              <View style={phone ? { flex: 1 } : undefined}>
+                <DraftButton label={busy === 'saving' ? 'Saving...' : '✓ Save as trip'} onPress={save} disabled={!!busy} compact={phone} />
               </View>
-              <GlassButton label={detailsOpen ? 'Hide details' : 'Edit details'} onPress={() => setDetailsOpen((o) => !o)} disabled={!!busy} />
-              <GlassButton label="↻ Start over" onPress={startOver} disabled={!!busy} />
-              <View style={{ flexGrow: 1 }} />
-              <GlassButton label="Delete" small danger onPress={() => setConfirmDelete(true)} disabled={!!busy} />
             </>
           )
         }
@@ -546,20 +540,15 @@ function DraftView({
   };
   // Every day from the first to the last, so a day with only a hotel night still shows where you sleep.
   const allDays = days.length ? daysBetween(days[0], days[days.length - 1]) : [];
-  const dayHead = (badge: string, title: string, sub: string) => (
-    <View style={styles.dayHead}>
-      <View style={[styles.dayBadge, { backgroundColor: Accent }]}>
-        <ThemedText style={styles.dayBadgeText}>{badge}</ThemedText>
-      </View>
-      <ThemedText style={styles.dayTitle}>
-        {title}{' '}
-        <ThemedText type="small" themeColor="textSecondary">
-          {sub}
-        </ThemedText>
-      </ThemedText>
-      <View style={[styles.dayRule, { backgroundColor: theme.backgroundSelected }]} />
-    </View>
-  );
+  // Folded days, as on the trip page (tap a day's header, or Collapse all).
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const toggleDay = (day: string) =>
+    setFolded((f) => {
+      const next = new Set(f);
+      if (next.has(day)) next.delete(day);
+      else next.add(day);
+      return next;
+    });
   const plan = (
     <View style={{ gap: Spacing.four, flex: wide ? 1 : undefined, minWidth: 0 }}>
       {wide ? top : null}
@@ -570,7 +559,16 @@ function DraftView({
             Tap a plan for details. Nothing is booked or saved yet.
           </ThemedText>
         </View>
-        <Segmented options={LAYOUTS} value={view} onChange={setView} accessibilityLabel="Layout" small />
+        <View style={styles.planTools}>
+          {allDays.length > 1 ? (
+            <Pressable onPress={() => setFolded(folded.size ? new Set() : new Set(allDays))} hitSlop={8} accessibilityRole="button">
+              <ThemedText type="small" themeColor="textSecondary">
+                {folded.size ? 'Expand all' : 'Collapse all'}
+              </ThemedText>
+            </Pressable>
+          ) : null}
+          <Segmented options={LAYOUTS} value={view} onChange={setView} accessibilityLabel="Layout" small />
+        </View>
       </View>
       {changed.size || removed.length ? (
         <View style={[styles.changeNote, { backgroundColor: Accent + '14', borderColor: Accent + '55' }]}>
@@ -589,23 +587,44 @@ function DraftView({
           </Pressable>
         </View>
       ) : null}
-      {allDays.map((day, n) => {
-        const group = items.filter((i) => i.day === day).sort(byTime);
-        // As on the trip page: check-outs before the day's plans, "🌙 Tonight · Night 2 of 3" after them.
-        const { morning, evening } = spanMarkers(items, day);
-        const bands = (ms: SpanMarker[]) => ms.map((m) => <SpanMarkerRow key={`${m.kind}|${m.item.id}`} marker={m} onPress={() => onOpen(m.item)} />);
-        return (
-          <View key={day} style={{ gap: Spacing.two }}>
-            {dayHead(String(n + 1), `Day ${n + 1}`, `${formatDay(day)} · ${group.length} ${group.length === 1 ? 'plan' : 'plans'}`)}
-            {bands(morning)}
-            {group.length ? show(group) : null}
-            {bands(evening)}
-          </View>
-        );
-      })}
+      <View>
+        {allDays.map((day, n) => {
+          const group = items.filter((i) => i.day === day).sort(byTime);
+          // As on the trip page: check-outs before the day's plans, "🌙 Tonight · Night 2 of 3" after them.
+          const { morning, evening } = spanMarkers(items, day);
+          const bands = (ms: SpanMarker[]) => ms.map((m) => <SpanMarkerRow key={`${m.kind}|${m.item.id}`} marker={m} onPress={() => onOpen(m.item)} />);
+          const fold = folded.has(day);
+          const tight = view === 'list' || fold || folded.has(allDays[n - 1]);
+          return (
+            <View key={day} style={{ gap: Spacing.two, marginTop: n === 0 ? 0 : tight ? Spacing.two : Spacing.four }}>
+              <DayHeader index={n} day={day} places={dayPlaces(group, evening)} count={group.length} folded={fold} onToggle={() => toggleDay(day)} />
+              {fold ? null : (
+                <>
+                  {bands(morning)}
+                  {group.length ? show(group) : null}
+                  {bands(evening)}
+                  {!group.length && !morning.length && !evening.length ? (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Free day. Nothing planned yet.
+                    </ThemedText>
+                  ) : null}
+                </>
+              )}
+            </View>
+          );
+        })}
+      </View>
       {ideas.length ? (
         <View style={{ gap: Spacing.two }}>
-          {dayHead('💡', 'Ideas', 'for any day, if there’s time')}
+          <View style={[styles.ideasHead, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText style={{ fontSize: 24, lineHeight: 30 }}>💡</ThemedText>
+            <View style={{ flex: 1 }}>
+              <ThemedText style={styles.dayTitle}>Ideas</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                For any day, if there’s time. They stay in Ideas when you save.
+              </ThemedText>
+            </View>
+          </View>
           {show(ideas)}
         </View>
       ) : null}
@@ -840,9 +859,7 @@ const styles = StyleSheet.create({
   kicker: { fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 1.2 },
   planHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.three, marginTop: Spacing.two },
   sectionTitle: { fontSize: 24, lineHeight: 30, fontWeight: '800' },
-  dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
-  dayBadge: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  dayBadgeText: { color: '#ffffff', fontSize: 14, lineHeight: 18, fontWeight: '800' },
+  planTools: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  ideasHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 16, padding: Spacing.two, paddingHorizontal: Spacing.three },
   dayTitle: { fontSize: 18, lineHeight: 24, fontWeight: '800' },
-  dayRule: { flex: 1, height: 1 },
 });
