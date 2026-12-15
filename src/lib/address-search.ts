@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { loadPlaceRowLite, searchCatalog, type CatalogPlace } from './api';
-import { slug } from './discover';
+import { loadPlaceRowLite, rememberPlace, savePlaceInfo, searchCatalog, type CatalogPlace } from './api';
+import { cityKeyOf, placeId, slug } from './discover';
 import { geocode, type LatLng } from './geocode';
 import { hasGoogle, newSessionToken, pickedPlace, suggestPlaces, type Suggestion } from './google-places';
 import { LIMITS } from './limits';
 import { startsAWord } from './place-fit';
-import { osmDetails, usableAddress, type StoredPlaceInfo } from './place-info';
+import { osmDetails, usableAddress, type OsmInfo, type StoredPlaceInfo } from './place-info';
+import { isListedPlace } from './travel-place';
+import { everydayFromTypes } from './travel-rules';
 import { getState } from './store';
 
 /** Our own places already cover what's typed when this many names contain it: Google isn't asked. */
@@ -132,8 +134,47 @@ export async function addressOfOurs(p: CatalogPlace, withName: boolean): Promise
 export async function addressOfGoogle(s: Suggestion, token: string, withName: boolean): Promise<string> {
   const picked = `${s.name}${s.detail ? `, ${s.detail}` : ''}`;
   const street = !!s.types?.some((t) => STREET_TYPES.includes(t));
-  const [, osm] = await Promise.all([pickedPlace(s.placeId, token).catch(() => null), osmDetails(picked)]);
+  const [google, osm] = await Promise.all([pickedPlace(s.placeId, token).catch(() => null), osmDetails(picked)]);
   const address = usableAddress(osm?.address);
+  void shareGooglePick(s, google?.town, osm, address);
   if (!address) return clip(picked);
   return clip(withName && !street ? named(s.name, address) : address);
+}
+
+/** Our stay or activity kind for a Google place, by its types. */
+function kindOf(types: string[]): { category: 'stay' | 'activity'; subtype: string } {
+  const has = (...t: string[]) => t.some((x) => types.includes(x));
+  if (has('hostel')) return { category: 'stay', subtype: 'hostel' };
+  if (has('campground', 'rv_park')) return { category: 'stay', subtype: 'camping' };
+  if (has('lodging', 'hotel', 'motel', 'resort_hotel', 'inn', 'bed_and_breakfast', 'guest_house', 'extended_stay_hotel')) return { category: 'stay', subtype: 'hotel' };
+  if (has('night_club', 'bar', 'pub', 'wine_bar')) return { category: 'activity', subtype: 'nightlife' };
+  if (has('restaurant', 'cafe', 'coffee_shop', 'bakery', 'food', 'winery', 'brewery', 'market', 'farmers_market')) return { category: 'activity', subtype: 'food' };
+  if (has('museum', 'art_gallery')) return { category: 'activity', subtype: 'museum' };
+  if (has('beach')) return { category: 'activity', subtype: 'beach' };
+  if (has('hiking_area', 'national_park', 'state_park')) return { category: 'activity', subtype: 'hike' };
+  if (has('tour_agency')) return { category: 'activity', subtype: 'tour' };
+  return { category: 'activity', subtype: 'other' };
+}
+
+/**
+ * A Google place picked for an address joins our catalog (name, town, kind, Google id, and its
+ * OpenStreetMap details), the way places picked in Add to trip do, so the next person finds it. Only places
+ * Google types as somewhere travellers go (a hotel, restaurant, museum, beach…) and that pass the
+ * everyday-place rules: plain street addresses, homes, offices, stations, barbers and gyms stay on the plan only.
+ */
+async function shareGooglePick(s: Suggestion, town: string | undefined, osm: OsmInfo | null, address: string | undefined) {
+  if (!town || everydayFromTypes(s.types) !== false || s.types?.some((t) => STREET_TYPES.includes(t))) return;
+  const placeKey = `${cityKeyOf(town) ?? 'anywhere'}/${placeId(s.name)}`;
+  if (!isListedPlace(placeKey, s.name, false)) return;
+  const place = { placeKey, name: s.name, location: town, ...kindOf(s.types ?? []) };
+  try {
+    await rememberPlace({ ...place, googlePlaceId: s.placeId });
+    // Its street address too, unless the catalog already has a good one.
+    if (!osm || !address) return;
+    await loadPlaceRowLite(placeKey);
+    const stored = getState().placeRows?.[placeKey]?.info as StoredPlaceInfo | undefined;
+    if (!usableAddress(stored?.osm?.address)) await savePlaceInfo(place, { ...(stored ?? {}), osm });
+  } catch {
+    // Best effort: the plan's address is saved either way.
+  }
 }
