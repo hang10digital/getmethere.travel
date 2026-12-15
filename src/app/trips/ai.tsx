@@ -34,7 +34,7 @@ import { changeCredits, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { CheckAction, TripCheckCard, useTripCheck } from '@/components/trip-check';
 import { fixAllAsk } from '@/lib/trip-check';
-import { AiHero, AiModeTabs, chipIcon, CreditsBadge, DraftButton, DraftHero, GlassButton, GlassIconButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
+import { AiHero, AiModeTabs, AiTripCards, chipIcon, CreditsBadge, DraftButton, DraftHero, GlassButton, GlassIconButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
 import { ItemRow } from '@/components/item-row';
 import { CompactRow, DayHeader, dayPlaces, ItemSheet, PhotoDay, SpanMarkerRow } from '@/components/itinerary-views';
 import { spanMarkers, type SpanMarker } from '@/lib/essentials';
@@ -354,6 +354,7 @@ export default function PlanWithAiScreen() {
                 }}
               />
             ) : null}
+            <AiTripCards />
             <ExampleCards selected={prompt} onPick={setPrompt} />
             <HowItWorks />
             <DraftTips />

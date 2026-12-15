@@ -13,6 +13,9 @@ import { formatCredits, mainPlace, type AiCredits, type SavedDraft } from '@/lib
 import { curatedCover } from '@/lib/city-photos';
 import { CITY_COVERS } from '@/lib/city-covers-data';
 import { formatDay } from '@/lib/dates';
+import { myAiTrips } from '@/lib/api';
+import type { Trip } from '@/lib/types';
+import { TripCard, TripGrid } from '@/components/trip-card';
 
 /*
  * The look of the AI Planner's start page: a photo hero with the prompt box, example trips as photo cards,
@@ -636,7 +639,7 @@ export function RecentDraftCards({ drafts, onOpen, onRemove }: { drafts: SavedDr
     <View style={{ gap: Spacing.three }}>
       <SectionHead
         title="Pick up where you left off"
-        sub="Only you see these. We keep your last 20 drafts for 90 days."
+        sub="Drafts you haven’t saved yet. Only you see them, and we keep your last 20 for 90 days."
         right={
           drafts.length > 6 ? (
             <Pressable onPress={() => setAll((a) => !a)} accessibilityRole="button" hitSlop={6}>
@@ -686,6 +689,71 @@ export function RecentDraftCards({ drafts, onOpen, onRemove }: { drafts: SavedDr
           );
         })}
       </Grid>
+    </View>
+  );
+}
+
+const AI_TRIPS_PAGE = 6;
+
+/**
+ * Trips saved from the planner, as trip cards that open the real trip. One row to start; Show all opens
+ * them up a page at a time, so it works for 5 trips or 500. Hidden until there is one.
+ */
+export function AiTripCards() {
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [total, setTotal] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const wide = useWindowDimensions().width >= 900;
+  const row = wide ? 3 : 2;
+  useEffect(() => {
+    let live = true;
+    myAiTrips(0, AI_TRIPS_PAGE).then((r) => {
+      if (!live) return;
+      setTrips(r.trips);
+      setTotal(r.total);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!trips.length) return null;
+  const more = async () => {
+    setLoading(true);
+    const r = await myAiTrips(trips.length, AI_TRIPS_PAGE * 4);
+    setTrips((t) => [...t, ...r.trips.filter((x) => !t.some((y) => y.id === x.id))]);
+    setTotal(r.total);
+    setLoading(false);
+  };
+  const shown = open ? trips : trips.slice(0, row);
+  const link = { color: Accent, fontWeight: '700' as const };
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <SectionHead
+        title="Trips you made with AI"
+        sub="Drafts you saved as trips. They’re real trips now, so they’re also in My travel with all your others."
+        right={
+          total > row ? (
+            <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" hitSlop={6}>
+              <ThemedText type="small" style={link}>
+                {open ? 'Show fewer' : `Show all ${total}`}
+              </ThemedText>
+            </Pressable>
+          ) : null
+        }
+      />
+      <TripGrid>
+        {shown.map((t) => (
+          <TripCard key={t.id} trip={t} note={t.createdAt ? `Saved ${formatDay(t.createdAt.slice(0, 10))}` : undefined} />
+        ))}
+      </TripGrid>
+      {open && trips.length < total ? (
+        <Pressable onPress={more} disabled={loading} accessibilityRole="button" style={{ alignSelf: 'center' }} hitSlop={8}>
+          <ThemedText type="small" style={link}>
+            {loading ? 'Loading...' : `Show more (${total - trips.length} left)`}
+          </ThemedText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
