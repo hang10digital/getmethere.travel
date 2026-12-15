@@ -124,15 +124,17 @@ export default function FlightsScreen() {
       if (by === 'soonest') return a.depart.localeCompare(b.depart) || a.price - b.price;
       return by === 'cheapest' ? a.price - b.price : percentOff(b.price, b.usual) - percentOff(a.price, a.usual) || a.price - b.price;
     });
-  const rest = (d: FlightDeal) =>
-    dealGoesTo(d, query) &&
-    (!month.length || month.includes(monthOf(d.depart))) &&
-    (!stops.length || stops.includes(stopsOf(d))) &&
-    (!cabin.length || cabin.includes(d.cabin)) &&
-    (!price.length || price.some((i) => d.price >= PRICE_BANDS[i].min && d.price < PRICE_BANDS[i].max)) &&
-    (!airline.length || airline.includes(d.airline)) &&
-    (!length.length || LENGTHS.some((l) => length.includes(l.value) && l.test(tripNights(d)))) &&
-    (!where.length || where.includes(continentOf(d)));
+  type Picks = { q: ReturnType<typeof flightQuery>; month: string[]; stops: StopsPick[]; cabin: FlightDeal['cabin'][]; price: number[]; airline: string[]; length: string[]; where: string[] };
+  const restWith = (f: Picks) => (d: FlightDeal) =>
+    dealGoesTo(d, f.q) &&
+    (!f.month.length || f.month.includes(monthOf(d.depart))) &&
+    (!f.stops.length || f.stops.includes(stopsOf(d))) &&
+    (!f.cabin.length || f.cabin.includes(d.cabin)) &&
+    (!f.price.length || f.price.some((i) => d.price >= PRICE_BANDS[i].min && d.price < PRICE_BANDS[i].max)) &&
+    (!f.airline.length || f.airline.includes(d.airline)) &&
+    (!f.length.length || LENGTHS.some((l) => f.length.includes(l.value) && l.test(tripNights(d)))) &&
+    (!f.where.length || f.where.includes(continentOf(d)));
+  const rest = restWith({ q: query, month, stops, cabin, price, airline, length, where });
   // Real fares already leave from the right place, unless From is a state or country.
   const leaves = (d: FlightDeal) => (live && originCode(from) ? true : dealLeavesFrom(d, query));
   let results = sorted(all.filter((d) => leaves(d) && rest(d)));
@@ -189,13 +191,57 @@ export default function FlightsScreen() {
     multi('price', 'Price', price, setPrice, PRICE_BANDS.map((b, i) => ({ value: i, label: b.label })), 'Round-trip price in US dollars', true),
     multi('airline', 'Airline', airline, setAirline, airlines.map((a) => ({ value: a, label: a }))),
   ];
-  const destinations = [...new Map(all.map((d) => [d.toCity, d])).values()].map((d) => ({ id: d.toCity, label: `${d.toCity}, ${d.country}` }));
-  const ai = useAiSearch({ page: 'flights', fields: aiFields, sorts, sort: by, setSort, picks: { noun: 'destinations', from: destinations } });
+  const ai = useAiSearch<Sort, FlightDeal>({
+    page: 'flights',
+    fields: aiFields,
+    sorts,
+    sort: by,
+    setSort,
+    judge: {
+      noun: 'destinations',
+      // Each destination the new filters leave, once, at its cheapest fare.
+      load: async (v) => {
+        const arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
+        const text = (k: string) => (typeof v[k] === 'string' ? (v[k] as string) : '');
+        const keep = restWith({
+          q: flightQuery(text('from') || homeFrom, text('to')),
+          month: arr('month'),
+          stops: arr('stops') as StopsPick[],
+          cabin: [],
+          price: arr('price').map(Number),
+          airline: arr('airline'),
+          length: arr('length'),
+          where: arr('where'),
+        });
+        const cheapest = new Map<string, FlightDeal>();
+        for (const d of all.filter(keep)) if (!cheapest.has(d.toCity) || d.price < cheapest.get(d.toCity)!.price) cheapest.set(d.toCity, d);
+        return [...cheapest.values()];
+      },
+      id: (d) => d.toCity,
+      label: (d) => `${d.toCity}, ${d.country} · from $${d.price}`,
+    },
+  });
+  // Only the destinations that really fit the question, while the AI's answer is showing.
+  const matched = ai.matches ? results.filter((d) => ai.matches!.has(d.toCity)) : results;
   // The cheapest matching fare to each picked destination, pinned first.
   const picked = ai.picks
-    .map((p) => ({ deal: results.filter((d) => d.toCity === p.id).sort((a, b) => a.price - b.price)[0], why: p.why }))
+    .map((p) => ({ deal: matched.filter((d) => d.toCity === p.id).sort((a, b) => a.price - b.price)[0], why: p.why }))
     .filter((x): x is { deal: FlightDeal; why: string } => !!x.deal);
   const pickedIds = new Set(picked.map((x) => x.deal.id));
+  // On the search row (as on the Points tab), so the filter bar stays one line.
+  const alert = (
+    <CreateAlertButton
+      start={{
+        ...EMPTY_ALERT('cash'),
+        from: from.trim(),
+        to: to.trim(),
+        cabins: cabin,
+        maxPrice: price.length ? Math.max(...price.map((i) => (Number.isFinite(PRICE_BANDS[i].max) ? PRICE_BANDS[i].max : 0))) || null : null,
+        nonstop: stops.length === 1 && stops[0] === 'nonstop',
+        months: month,
+      }}
+    />
+  );
 
   return (
     <Screen>
@@ -210,11 +256,13 @@ export default function FlightsScreen() {
           ai={ai}
           placeholder="Ask: cheap beach getaways in March"
           ideas={['Cheap beach getaways in March', 'Nonstop weekends away under $300', 'Best fares to Europe this summer']}
+          extra={alert}
           renderOff={(toggle) => (
             <View style={styles.fields}>
               <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" known={fromKnown} idle={homeHint} />
               <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or continent" continents known={toKnown} />
               <View style={styles.toggleCell}>{toggle}</View>
+              <View style={styles.toggleCell}>{alert}</View>
             </View>
           )}
         />
@@ -230,25 +278,12 @@ export default function FlightsScreen() {
         ) : null}
       </View>
       <FilterBar
-        count={results.length}
+        count={matched.length}
         noun={['deal', 'deals']}
         onClear={filtered ? clear : undefined}
         sorts={sorts}
         sort={by}
-        onSort={setSort}
-        action={
-          <CreateAlertButton
-            start={{
-              ...EMPTY_ALERT('cash'),
-              from: from.trim(),
-              to: to.trim(),
-              cabins: cabin,
-              maxPrice: price.length ? Math.max(...price.map((i) => (Number.isFinite(PRICE_BANDS[i].max) ? PRICE_BANDS[i].max : 0))) || null : null,
-              nonstop: stops.length === 1 && stops[0] === 'nonstop',
-              months: month,
-            }}
-          />
-        }>
+        onSort={setSort}>
         <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
         {lengths.length > 1 ? (
           <MultiSelect label="Trip length" values={length} options={lengths.map((l) => ({ value: l.value, label: l.label, hint: l.hint }))} onChange={setLength} />
@@ -284,7 +319,7 @@ export default function FlightsScreen() {
           No deals leave from {query.from?.label ?? from.trim()} yet, so these leave from elsewhere in {widened}.
         </ThemedText>
       )}
-      {results.length === 0 && !(live && (fares.loading || !fares.origin)) && <ThemedText themeColor="textSecondary">No deals match. Try another airport or fewer filters.</ThemedText>}
+      {matched.length === 0 && !(live && (fares.loading || !fares.origin)) && <ThemedText themeColor="textSecondary">{ai.matches ? 'Nothing here fits that question. Try asking it another way.' : 'No deals match. Try another airport or fewer filters.'}</ThemedText>}
       {picked.length ? (
         <>
           <AiPicksHead ai={ai} noun="destinations" />
@@ -299,7 +334,7 @@ export default function FlightsScreen() {
         </>
       ) : null}
       <CardGrid>
-        {results.filter((d) => !pickedIds.has(d.id)).map((d) => (
+        {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
           <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} points />
         ))}
       </CardGrid>

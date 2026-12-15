@@ -9,8 +9,8 @@ import { useCityList } from '@/hooks/use-cities';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useLoad } from '@/hooks/use-load';
 import { cityOptions, findCities, type CityHit } from '@/lib/api';
-import { CITY_STYLES, cityKeyOf, STAY_LENGTHS, type CityFilters, type CityStyle, type StayLength } from '@/lib/discover';
-import type { AiField } from '@/lib/discover-ai';
+import { CITY_STYLES, STAY_LENGTHS, type CityFilters, type CityStyle, type StayLength } from '@/lib/discover';
+import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
 import { MONTH_ORDER, optionsFrom } from '@/lib/explore';
 import { usePageMeta } from '@/lib/page-meta';
 
@@ -61,9 +61,33 @@ export default function CitiesScreen() {
     { key: 'stay', label: 'Stay', kind: 'multi', options: STAY_LENGTHS, hint: 'How long travellers usually stay', get: () => filters.stay, set: (v) => set('stay', v as StayLength[]) },
     { key: 'month', label: 'Month', kind: 'multi', options: opts(MONTH_ORDER), hint: 'Months travellers go', get: () => filters.month, set: (v) => set('month', v) },
   ];
-  const ai = useAiSearch({ page: 'cities', fields: aiFields, sorts: SORTS, sort, setSort, picks: { noun: 'cities' } });
-  const picked = usePickedCities(ai.picks);
-  const pickedKeys = new Set(picked.map((c) => c.key));
+  const ai = useAiSearch<Sort, CityHit>({
+    page: 'cities',
+    fields: aiFields,
+    sorts: SORTS,
+    sort,
+    setSort,
+    judge: {
+      noun: 'cities',
+      load: async (v, s) => {
+        const arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
+        const q = typeof v.query === 'string' ? v.query.trim() : '';
+        const res = await findCities(
+          { query: q, continent: arr('continent'), country: arr('country'), style: arr('style'), stay: arr('stay'), month: arr('month'), sort: s as Sort, minThings: 0 },
+          0,
+          AI_JUDGE_MAX,
+        );
+        return res.cities;
+      },
+      id: (c) => c.key,
+      label: (c) =>
+        [`${c.name}${c.country ? `, ${c.country}` : ''}`, c.styles?.length ? `good for ${c.styles.join(', ')}` : '', c.hits.length ? `has ${c.hits.slice(0, 4).join(', ')}` : '']
+          .filter(Boolean)
+          .join(' · '),
+    },
+  });
+  // While the AI's answer is showing, only the cities that really fit, best picks first.
+  const fit = ai.matchedItems;
 
   return (
     <Screen>
@@ -85,7 +109,7 @@ export default function CitiesScreen() {
         )}
       />
       <FilterBar
-        count={list.total}
+        count={fit ? fit.length : list.total}
         noun={['city', 'cities']}
         onClear={filtered ? () => setFilters(EMPTY) : undefined}
         sorts={SORTS}
@@ -99,48 +123,33 @@ export default function CitiesScreen() {
       </FilterBar>
 
       <AiAnswer ai={ai} />
-      {picked.length ? (
+      {fit ? (
         <>
           <AiPicksHead ai={ai} noun="cities" />
           <CardGrid>
-            {picked.map((city) => (
-              <CityCard key={city.key} city={city} note={`✨ ${city.why}`} />
+            {fit.map((city) => (
+              <CityCard key={city.key} city={city} note={ai.whyOf(city.key) ? `✨ ${ai.whyOf(city.key)}` : city.hits.length ? `Has ${city.hits.slice(0, 2).join(', ')}` : undefined} />
             ))}
           </CardGrid>
+          {!fit.length ? <ThemedText themeColor="textSecondary">Nothing here fits that question. Try asking it another way.</ThemedText> : null}
         </>
-      ) : null}
-
-      <ErrorText message={list.error} />
-      {!list.loading && !filtered && list.total === 0 && (
-        <ThemedText themeColor="textSecondary">No cities yet. They appear as travellers share trips.</ThemedText>
+      ) : (
+        <>
+          <ErrorText message={list.error} />
+          {!list.loading && !filtered && list.total === 0 && (
+            <ThemedText themeColor="textSecondary">No cities yet. They appear as travellers share trips.</ThemedText>
+          )}
+          {!list.loading && filtered && list.total === 0 && (
+            <ThemedText themeColor="textSecondary">No cities match yet. Try fewer filters.</ThemedText>
+          )}
+          <CardGrid>
+            {list.cities.map((city) => (
+              <CityCard key={city.key} city={city} note={city.hits.length ? `Has ${city.hits.slice(0, 2).join(', ')}` : undefined} />
+            ))}
+          </CardGrid>
+          <ShowMore shown={list.cities.length} total={list.total} noun="cities" onPress={list.more} />
+        </>
       )}
-      {!list.loading && filtered && list.total === 0 && (
-        <ThemedText themeColor="textSecondary">No cities match yet. Try fewer filters.</ThemedText>
-      )}
-      <CardGrid>
-        {list.cities.filter((c) => !pickedKeys.has(c.key)).map((city) => (
-          <CityCard key={city.key} city={city} note={city.hits.length ? `Has ${city.hits.slice(0, 2).join(', ')}` : undefined} />
-        ))}
-      </CardGrid>
-      <ShowMore shown={list.cities.length} total={list.total} noun="cities" onPress={list.more} />
     </Screen>
   );
-}
-
-/** The AI's top cities, matched to cities we have pages for, in its order. Names we don't have are dropped. */
-function usePickedCities(picks: { id: string; why: string }[]) {
-  const keys = picks.map((p) => cityKeyOf(p.id)).filter((k): k is string => !!k);
-  const [found, setFound] = useState<{ key: string; cities: (CityHit & { why: string })[] }>({ key: '', cities: [] });
-  const key = keys.join('|');
-  useLoad(async () => {
-    if (!keys.length) return setFound({ key, cities: [] });
-    const res = await findCities({ keys, minThings: 0 }, 0, keys.length);
-    const byKey = new Map(res.cities.map((c) => [c.key, c]));
-    const cities = picks
-      .map((p) => ({ city: byKey.get(cityKeyOf(p.id) ?? ''), why: p.why }))
-      .filter((x): x is { city: CityHit; why: string } => !!x.city)
-      .map((x) => ({ ...x.city, why: x.why }));
-    setFound({ key, cities });
-  }, `ai-picks:${key}`);
-  return found.key === key ? found.cities : [];
 }
