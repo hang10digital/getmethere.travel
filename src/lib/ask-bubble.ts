@@ -1,0 +1,118 @@
+import { useEffect, useSyncExternalStore } from 'react';
+
+import { pageLabel } from './nav-trail';
+
+/*
+ * The floating Ask AI bubble (components/ask-bubble.tsx): whether it is open, which pages or parts of a page
+ * hide it (the place page's booking bar on phones, trip Chat...), and what page the visitor is looking at,
+ * so an answer can fit it ("is this place worth it?").
+ */
+
+/** The page sent with a question. api/ask.ts works out the kind from the path and reads the rest itself. */
+export type AskPage = { path: string; title: string };
+
+let open = false;
+let used = false;
+let bannerUp = false;
+const hiders = new Set<symbol>();
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((fn) => fn());
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+};
+
+export const openAskBubble = () => {
+  open = true;
+  used = true;
+  emit();
+};
+export const closeAskBubble = () => {
+  open = false;
+  emit();
+};
+export const useAskBubbleOpen = () => useSyncExternalStore(subscribe, () => open, () => false);
+/** Opened at least once this visit (the panel then stays mounted, keeping the conversation). */
+export const useAskBubbleUsed = () => useSyncExternalStore(subscribe, () => used, () => false);
+
+/** Hides the bubble while `hide` is true and the calling component is on screen. */
+export function useHideAskBubble(hide = true) {
+  useEffect(() => {
+    if (!hide) return;
+    const me = Symbol('hide');
+    hiders.add(me);
+    emit();
+    return () => {
+      hiders.delete(me);
+      emit();
+    };
+  }, [hide]);
+}
+export const useAskBubbleHidden = () => useSyncExternalStore(subscribe, () => hiders.size > 0, () => false);
+
+/** The signed-out "Create free account" banner is showing along the bottom: the bubble moves up out of its way. */
+export function useAskBubbleLift(up: boolean) {
+  useEffect(() => {
+    bannerUp = up;
+    emit();
+    return () => {
+      bannerUp = false;
+      emit();
+    };
+  }, [up]);
+}
+export const useAskBubbleLifted = () => useSyncExternalStore(subscribe, () => bannerUp, () => false);
+
+/** Pages with no bubble: they are AI already, or a form where it would only get in the way. */
+export const NO_BUBBLE = /^\/(ask|trips\/ai|sign-in|reset-password|admin|invite|join)(\/|$)/;
+
+/** What the visitor is looking at, as the question is asked. */
+export function askPageFor(path: string): AskPage {
+  return { path: path.slice(0, 160), title: (docTitle(path) ?? pageLabel(path)).slice(0, 100) };
+}
+
+/** On the web, the page's own title ("La Jolla Cove · getmethere.travel"), when it is for this path. */
+function docTitle(path: string): string | undefined {
+  if (typeof document === 'undefined' || typeof window === 'undefined' || window.location.pathname !== path) return undefined;
+  const t = document.title.split(' · ')[0].trim();
+  return t && !/getmethere/i.test(t) ? t : undefined;
+}
+
+const titleCase = (s: string) => decodeURIComponent(s).replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** Example questions that fit the page (the bubble's start screen). Empty: use the general ones. */
+export function pageStarters(page: AskPage): string[] {
+  const parts = page.path.split('/').filter(Boolean);
+  const name = page.title && page.title !== 'Back' ? page.title : '';
+  if (parts[0] === 'places' && parts[1]) {
+    const city = titleCase(parts[1]);
+    if (parts.length === 3 && !['guide', 'areas', 'days', 'events', 'lists', 'stays', 'trips', 'people', 'see-and-do', 'eat-and-drink', 'things-to-do', 'experiences', 'day-trips'].includes(parts[2])) {
+      const place = name.split(',')[0].trim() || titleCase(parts[2]);
+      return [`Is ${place} worth it?`, `What's near ${place}?`, `Best time to go to ${place}?`, `Where to eat near ${place}?`];
+    }
+    if (parts[2] === 'areas' && parts[3]) {
+      const area = titleCase(parts[3]);
+      return [`Is ${area} a good place to stay?`, `Best food in ${area}`, `A perfect day in ${area}`, `Getting around from ${area}`];
+    }
+    if (parts[2] === 'stays') return [`Where should I stay in ${city}?`, `Best area in ${city} for families`, `Hotels near the beach in ${city}`];
+    if (parts[2] === 'eat-and-drink') return [`What food is ${city} known for?`, `Best breakfast spots in ${city}`, `Date night ideas in ${city}`];
+    return [`Top things to do in ${city}`, `Where should I stay in ${city}?`, `Best time to visit ${city}?`, `Hidden gems in ${city}`];
+  }
+  if (parts[0] === 'airports' && parts[1]) {
+    const code = parts[1].toUpperCase();
+    return [`How do I get into town from ${code}?`, `Best lounges at ${code}?`, `How early should I get to ${code}?`, `Where to eat at ${code}?`];
+  }
+  if (parts[0] === 'airlines' && parts[1]) {
+    const airline = name && name !== 'Airline' ? name : parts[1].toUpperCase();
+    return [`What's ${airline} economy like?`, `${airline} bag rules`, `Best way to earn ${airline} miles`, `Is ${airline} business worth it?`];
+  }
+  if (parts[0] === 'lounges' && parts[1]) return ['Can I get into this lounge?', 'Is this lounge worth the wait?', 'Other lounges at this airport?'];
+  if (parts[0] === 'trips' && parts[1] && /^[0-9a-f-]{36}$/i.test(parts[1])) {
+    return ["What's missing from this trip?", 'Ideas for a free day on this trip', 'How do we get around on this trip?', 'Rainy day ideas for this trip'];
+  }
+  if (parts[0] === 'hotel-brands') return ['Which hotel brand is best for points?', 'How do I get status fast?', 'Best hotels for a points stay'];
+  if (parts[0] === 'rewards') return ['Which card should I get first?', 'How do I use my points well?', 'Best way to fly business on points'];
+  if (parts[0] === 'flights') return ['When is the cheapest time to fly?', 'Is a layover worth the savings?', 'Best seats for a long flight'];
+  if (parts[0] === 'hotels') return ['Which area should I stay in?', 'Is a hotel or a rental better?', 'How do I get a room upgrade?'];
+  return [];
+}

@@ -103,6 +103,11 @@ const SEGMENT: Record<string, string> = {
 };
 const titleCase = (slug: string) => decodeURIComponent(slug).replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
+/** A short name for a page (what it calls itself, else one worked out from the path). */
+export function pageLabel(path: string): string {
+  return labelFor(path);
+}
+
 function labelFor(path: string): string {
   const named = titles.get(path);
   if (named) return named;

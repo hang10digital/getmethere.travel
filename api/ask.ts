@@ -13,12 +13,17 @@
  * Answers come back as a short text reply, cards from our catalog (each with + Add to trip in the app) and
  * three follow-up questions. The conversation is private to the asker (ai_ask_messages, ai-ask.sql).
  * Paid with Travel credits on every plan, like the trip assistant, on the assistant model set in Admin → AI.
+ *
+ * page: { path, title } of the page they asked from (the floating Ask AI bubble on every page), so "is this
+ * worth it?" on a place page means that place. On a trip page the trip is read with their token, so only a
+ * trip they can open comes back. Replies can link our pages inline as [name](ref); refs become paths here,
+ * and any other link is dropped to plain text.
  */
 import Anthropic from '@anthropic-ai/sdk';
 
 import { airportInfo, airportPlace } from '../src/lib/airport-guide';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
-import type { AskCard } from '../src/lib/ask-cards';
+import { askCardPath, askCityPath, type AskCard } from '../src/lib/ask-cards';
 import { KIND_LABEL, ticketsInCity } from '../src/lib/ticket-catalog';
 import { aiBegin, aiClient, aiFinish, aiModel, fallbackOptions, minAskCredits, reply, rest, rpc, runClaude, SCOPE_RULES, signedInUser, type Me } from './_ai';
 
@@ -145,7 +150,13 @@ What you return (JSON):
 - off_topic: true only when the question isn't about travel (see the scope rules); then reply in one friendly sentence, with no cards.
 - reply: a friendly, useful answer in plain text (no markdown headings, tables or bold; short lists with "- " are fine). Under 150 words unless they ask for detail.
 - cards: refs from your tool results to show under the reply, best first, at most ${MAX_CARDS}. Only refs you actually got back, and only ones that fit the answer. Empty when no card helps.
-- followups: always 3 short next questions they could tap (under 50 characters each), written as they would type them, building on this answer.`;
+- followups: always 3 short next questions they could tap (under 50 characters each), written as they would type them, building on this answer.
+
+Links in the reply:
+- When you name a trip, place, guide, airport or city that a tool gave you a ref for, you can link it in the reply as [its name](ref), e.g. [La Jolla Cove](p2) or [San Diego](c1). The app turns these into links to its pages. Link each thing once, only with refs you got back. Never write web addresses.
+
+The page they're on:
+- <their_page> says which getmethere page they asked from, if any. "This place", "here", "this trip" and the like mean that page. Use it to pick the city or place for your lookups, but answer what they actually asked.`;
 
 const SCHEMA = {
   type: 'object',
@@ -161,11 +172,22 @@ const SCHEMA = {
 
 // ---------- Running the tools ----------
 
-type Ctx = { me: Me; today: string; cards: Map<string, AskCard>; counts: Record<string, number> };
+type Ctx = { me: Me; today: string; cards: Map<string, AskCard>; counts: Record<string, number>; links: Map<string, string> };
 const refFor = (ctx: Ctx, prefix: string, card: AskCard) => {
   ctx.counts[prefix] = (ctx.counts[prefix] ?? 0) + 1;
   const ref = `${prefix}${ctx.counts[prefix]}`;
   ctx.cards.set(ref, card);
+  const path = askCardPath(card);
+  if (path) ctx.links.set(ref, path);
+  return ref;
+};
+/** A ref that is only a link (a city page), never a card. */
+const linkRef = (ctx: Ctx, prefix: string, path: string) => {
+  const known = [...ctx.links].find(([r, p]) => p === path && r.startsWith(prefix));
+  if (known) return known[0];
+  ctx.counts[prefix] = (ctx.counts[prefix] ?? 0) + 1;
+  const ref = `${prefix}${ctx.counts[prefix]}`;
+  ctx.links.set(ref, path);
   return ref;
 };
 
@@ -260,7 +282,8 @@ async function findPlaces(ctx: Ctx, input: Record<string, unknown>): Promise<str
       .filter(Boolean)
       .join(' · ');
   });
-  return lines.join('\n');
+  const cityLink = rows.some((r) => r.city_key === wanted) ? `City page link: ${linkRef(ctx, 'c', askCityPath(city))} (${city})\n` : '';
+  return `${cityLink}${lines.join('\n')}`;
 }
 
 function findExperiences(ctx: Ctx, input: Record<string, unknown>): string {
@@ -311,21 +334,22 @@ async function myTrips(ctx: Ctx, input: Record<string, unknown>): Promise<string
   if (str(input.which) !== 'all') trips = upcoming.length ? upcoming : trips;
   trips = trips.slice(0, 4);
   const items = (await rest<ItemRow[]>(me, `itinerary_items?select=trip_id,category,subtype,title,day,sort_time,details&trip_id=in.(${trips.map((t) => t.id).join(',')})&order=day.asc.nullslast,sort_time.asc.nullslast&limit=300`)) ?? [];
+  return trips.map((t) => tripText(t, items.filter((i) => i.trip_id === t.id), 50)).join('\n\n');
+}
+
+/** A trip and its plans with days, one line each. */
+function tripText(t: TripRow, items: ItemRow[], max: number): string {
   const v = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
-  return trips
-    .map((t) => {
-      const plans = items
-        .filter((i) => i.trip_id === t.id && i.day)
-        .slice(0, 50)
-        .map((i) => {
-          const d = i.details ?? {};
-          const where = i.category === 'travel' ? [v(d.from), v(d.to)].filter(Boolean).join(' → ') : v(d.location);
-          const address = v(d.address) || v(d.fromAddress);
-          return `  - ${i.day}${i.sort_time ? ` ${i.sort_time.slice(0, 5)}` : ''} · ${i.category}/${i.subtype} · ${i.title}${where ? ` · ${where}` : ''}${address ? ` · address: ${address}` : ''}${v(d.endDay) ? ` · until ${v(d.endDay)}` : ''}`;
-        });
-      return `${t.title}${t.destination ? ` (${t.destination})` : ''}${t.start_date ? `, ${t.start_date} to ${t.end_date}` : ', no dates yet'}\n${plans.join('\n') || '  (no plans with days yet)'}`;
-    })
-    .join('\n\n');
+  const plans = items
+    .filter((i) => i.day)
+    .slice(0, max)
+    .map((i) => {
+      const d = i.details ?? {};
+      const where = i.category === 'travel' ? [v(d.from), v(d.to)].filter(Boolean).join(' → ') : v(d.location);
+      const address = v(d.address) || v(d.fromAddress);
+      return `  - ${i.day}${i.sort_time ? ` ${i.sort_time.slice(0, 5)}` : ''} · ${i.category}/${i.subtype} · ${i.title}${where ? ` · ${where}` : ''}${address ? ` · address: ${address}` : ''}${v(d.endDay) ? ` · until ${v(d.endDay)}` : ''}`;
+    });
+  return `${t.title}${t.destination ? ` (${t.destination})` : ''}${t.start_date ? `, ${t.start_date} to ${t.end_date}` : ', no dates yet'}\n${plans.join('\n') || '  (no plans with days yet)'}`;
 }
 
 function showFlights(ctx: Ctx, input: Record<string, unknown>): string {
@@ -383,6 +407,78 @@ async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): 
   }
 }
 
+// ---------- The page they asked from ----------
+
+type Page = { path: string; title: string };
+
+function pageOf(v: unknown): Page | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const path = str(o.path, 160);
+  // Our own paths only: letters, digits and a few separators (no query strings, no other sites).
+  if (!/^\/[A-Za-z0-9\-_/%.]*$/.test(path)) return null;
+  return { path, title: str(o.title, 100).replace(/[<>]/g, '') };
+}
+
+const titleCase = (s: string) => decodeURIComponent(s).replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const CITY_PARTS: Record<string, string> = {
+  guide: 'travel guide', areas: 'neighbourhoods', days: 'sample days', events: 'events', lists: 'lists', stays: 'places to stay', trips: 'trips',
+  people: "who's visited", 'see-and-do': 'things to see and do', 'eat-and-drink': 'places to eat and drink', 'things-to-do': 'things to do',
+  experiences: 'tours and experiences', 'day-trips': 'day trips',
+};
+
+/** One or two lines on the page, for the prompt. A trip page reads the trip (their token: only trips they can open). */
+async function pageNote(me: Me, ctx: Ctx, page: Page): Promise<string> {
+  const parts = page.path.split('/').filter(Boolean);
+  const named = page.title && page.title !== 'Back' ? `"${page.title}"` : '';
+  let what = '';
+  try {
+    if (parts[0] === 'places' && parts[1]) {
+      const city = titleCase(parts[1]);
+      const cityRef = linkRef(ctx, 'c', `/places/${parts[1]}`);
+      if (parts.length === 2) what = `the city page for ${city} (link ref ${cityRef})`;
+      else if (parts[2] === 'areas' && parts[3]) what = `the ${titleCase(parts[3])} neighbourhood page in ${city}${parts[4] ? ` (${CITY_PARTS[parts[4]] ?? parts[4]})` : ''}`;
+      else if (CITY_PARTS[parts[2]]) what = `${city}'s ${CITY_PARTS[parts[2]]} page${parts[3] ? ` (${named || titleCase(parts[3])})` : ''}`;
+      else {
+        const rows = (await rest<PlaceRow[]>(me, `places?select=city_key,slug,name,category,subtype,location,photo_url&slug=eq.${encodeURIComponent(parts[2])}&limit=10`)) ?? [];
+        const row = rows.find((r) => askCityPath(r.city_key) === `/places/${parts[1]}`);
+        const name = row?.name ?? (named.replace(/"/g, '') || titleCase(parts[2]));
+        const ref = row
+          ? refFor(ctx, 'p', { kind: 'place', name: row.name, cityKey: row.city_key, slug: row.slug, category: row.category, subtype: row.subtype ?? undefined, location: row.location ?? undefined, photo: row.photo_url ?? undefined })
+          : '';
+        what = `the page for ${name}${row ? ` (${row.category}/${row.subtype ?? 'other'}${row.location ? `, ${row.location}` : ''}, ref ${ref})` : ''} in ${city}`;
+      }
+    } else if (parts[0] === 'airports' && parts[1]) {
+      what = `the airport guide for ${parts[1].toUpperCase()}`;
+    } else if (parts[0] === 'airlines' && parts[1]) {
+      what = `the airline guide for ${named || parts[1].toUpperCase()}`;
+    } else if (parts[0] === 'lounges' && parts[1]) {
+      what = `the lounge page ${named || titleCase(parts[1])}`;
+    } else if (parts[0] === 'hotel-brands' && parts[1]) {
+      what = `the hotel brand page ${named || titleCase(parts.slice(1).join(' '))}`;
+    } else if (parts[0] === 'trips' && parts[1] && /^[0-9a-f-]{36}$/i.test(parts[1])) {
+      const [trip] = (await rest<TripRow[]>(me, `trips?select=id,title,destination,start_date,end_date&id=eq.${parts[1]}&limit=1`)) ?? [];
+      if (trip) {
+        const items = (await rest<ItemRow[]>(me, `itinerary_items?select=trip_id,category,subtype,title,day,sort_time,details&trip_id=eq.${trip.id}&order=day.asc.nullslast,sort_time.asc.nullslast&limit=60`)) ?? [];
+        what = `this trip:\n${tripText(trip, items, 40)}`;
+      } else what = 'a trip page';
+    } else if (named) {
+      what = `the ${named} page`;
+    }
+  } catch {
+    what = named ? `the ${named} page` : '';
+  }
+  return what ? `<their_page>They are on ${what}.</their_page>\n\n` : '';
+}
+
+/** [name](ref) → [name](/path) for refs we know; every other link keeps only its text. */
+function linkify(text: string, links: Map<string, string>): string {
+  return text.replace(/\[([^\]\n]{1,120})\]\(([^)\s]{1,200})\)/g, (_, name: string, target: string) => {
+    const path = links.get(target.trim());
+    return path ? `[${name}](${path})` : name;
+  });
+}
+
 // ---------- The endpoint ----------
 
 type Usage = { input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null };
@@ -394,7 +490,7 @@ export async function POST(request: Request): Promise<Response> {
   const user = await signedInUser(token);
   if (!user) return reply({ error: 'Sign in to ask AI.' }, 401);
 
-  let body: { chatId?: unknown; message?: unknown; today?: unknown; regenerate?: unknown; home?: unknown };
+  let body: { chatId?: unknown; message?: unknown; today?: unknown; regenerate?: unknown; home?: unknown; page?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -436,10 +532,12 @@ export async function POST(request: Request): Promise<Response> {
     .filter(Boolean)
     .join(' ');
 
-  const ctx: Ctx = { me: user, today, cards: new Map(), counts: {} };
+  const ctx: Ctx = { me: user, today, cards: new Map(), counts: {}, links: new Map() };
+  const page = pageOf(body.page);
+  const onPage = page ? await pageNote(user, ctx, page) : '';
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     ...earlier.map((m) => ({ role: m.role, content: m.content })),
-    { role: 'user', content: `<about_them>${about}</about_them>\n\n${message}` },
+    { role: 'user', content: `<about_them>${about}</about_them>\n\n${onPage}${message}` },
   ];
   const client = aiClient('ask');
   // Usage over every round of the tool loop, charged once at the end.
@@ -505,7 +603,7 @@ export async function POST(request: Request): Promise<Response> {
     .slice(0, MAX_CARDS)
     .map((r) => ctx.cards.get(r.trim())!);
   const result = {
-    reply: (parsed.reply ?? '').trim() || 'Sorry, I lost my train of thought. Try again?',
+    reply: linkify((parsed.reply ?? '').trim(), ctx.links) || 'Sorry, I lost my train of thought. Try again?',
     cards,
     followups: (parsed.followups ?? [])
       .filter((f): f is string => typeof f === 'string')
