@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
+import { ASK_MESSAGE_MAX } from './ai-ask';
 import { pageLabel } from './nav-trail';
 
 /*
@@ -31,6 +32,25 @@ export const closeAskBubble = () => {
   open = false;
   emit();
 };
+/** Wide screens: the panel as a large popup in the middle instead of at the side. Remembered in this browser. */
+const BIG_KEY = 'ask-bubble-big';
+let big = (() => {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(BIG_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+export const setAskBubbleBig = (on: boolean) => {
+  big = on;
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(BIG_KEY, on ? '1' : '0');
+  } catch {
+    // Private mode: it just isn't remembered.
+  }
+  emit();
+};
+export const useAskBubbleBig = () => useSyncExternalStore(subscribe, () => big, () => false);
 export const useAskBubbleOpen = () => useSyncExternalStore(subscribe, () => open, () => false);
 /** Opened at least once this visit (the panel then stays mounted, keeping the conversation). */
 export const useAskBubbleUsed = () => useSyncExternalStore(subscribe, () => used, () => false);
@@ -42,7 +62,7 @@ export const useAskBubbleUsed = () => useSyncExternalStore(subscribe, () => used
 let waiting: { q: string; n: number } | null = null;
 let asks = 0;
 export const askInBubble = (q: string) => {
-  const m = q.trim();
+  const m = q.trim().slice(0, ASK_MESSAGE_MAX);
   if (!m) return;
   waiting = { q: m, n: ++asks };
   openAskBubble();

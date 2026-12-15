@@ -1,12 +1,14 @@
 import { Link } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Chip, ErrorText, Row } from '@/components/ui';
+import { Button, CharCount, Chip, ErrorText, Row } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
+import { useGrowingInput } from '@/hooks/use-growing-input';
 import { useTheme } from '@/hooks/use-theme';
+import { nearLimit } from '@/lib/limits';
 import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, deleteAssistantMessage, loadAssistant, type AssistantMessage, type PlanChange } from '@/lib/ai-assistant';
 import { AiPlanError, afterSpend, draftInput, draftItems, formatCredits, getAiCredits, type AiCredits, type DraftItem } from '@/lib/ai-trip';
 import { addItem, deleteItem, updateItem } from '@/lib/api';
@@ -115,6 +117,9 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
   const [messages, setMessages] = useState<AssistantMessage[] | null>(null);
   const [credits, setCredits] = useState<AiCredits | null | undefined>(undefined);
   const [text, setText] = useState('');
+  // Grows with the message (about eight lines), then scrolls.
+  const boxRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const box = useGrowingInput(boxRef, 44, 200);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [upgrade, setUpgrade] = useState(false);
@@ -187,6 +192,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
     setBusy(true);
     setError(null);
     setText('');
+    box.reset();
     const pending: AssistantMessage = { id: 'pending', role: 'user', content: m, suggestions: [], changes: [], userId: user.id, createdAt: new Date().toISOString() };
     setMessages((all) => [...(all ?? []), pending]);
     try {
@@ -199,6 +205,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
     } catch (e) {
       setMessages((all) => (all ?? []).filter((x) => x.id !== 'pending'));
       setText(m);
+      box.grow();
       setError((e as Error).message);
       setUpgrade(e instanceof AiPlanError && e.upgrade);
     } finally {
@@ -469,13 +476,18 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
           ) : null}
           <View style={[styles.composer, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <TextInput
+              ref={boxRef}
               value={text}
-              onChangeText={setText}
+              onChangeText={(t) => {
+                setText(t);
+                box.grow();
+              }}
+              onContentSizeChange={box.onContentSizeChange}
               multiline
               maxLength={ASSISTANT_MESSAGE_MAX}
               placeholder="Ask about this trip, or for ideas…"
               placeholderTextColor={theme.textSecondary}
-              style={[styles.input, { color: theme.text }]}
+              style={[styles.input, { color: theme.text, height: box.height }]}
               accessibilityLabel="Message the trip assistant"
               onKeyPress={(e) => {
                 const ev = e.nativeEvent as { key: string; shiftKey?: boolean };
@@ -487,6 +499,11 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
             />
             <Button label="Ask" onPress={() => send()} disabled={busy || !text.trim()} />
           </View>
+          {nearLimit(text.length, ASSISTANT_MESSAGE_MAX) ? (
+            <View style={{ alignSelf: 'flex-end' }}>
+              <CharCount value={text} max={ASSISTANT_MESSAGE_MAX} />
+            </View>
+          ) : null}
           {credits ? (
             <ThemedText type="small" themeColor="textSecondary">
               ✨ {formatCredits(credits.total)} Travel credits · a question uses about {ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} ·{' '}
@@ -509,5 +526,5 @@ const styles = StyleSheet.create({
   applyBtn: { borderWidth: 1.5, borderRadius: Radius.button, paddingVertical: 4, paddingHorizontal: Spacing.three },
   addRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.one },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two, borderWidth: 1, borderRadius: 14, padding: Spacing.two },
-  input: { flex: 1, minHeight: 44, maxHeight: 160, fontSize: 16, padding: Spacing.one },
+  input: { flex: 1, minHeight: 44, maxHeight: 200, fontSize: 16, lineHeight: 22, padding: Spacing.one },
 });

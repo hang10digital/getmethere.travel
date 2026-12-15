@@ -34,7 +34,7 @@ import { fetchFares, IATA } from './_fares';
 import { cardById, cleanWallet, membershipById, programById } from '../src/lib/wallet';
 import { aiBegin, aiClient, aiFinish, aiModel, fallbackOptions, minAskCredits, reply, rest, rpc, runClaude, SCOPE_RULES, signedInUser, type Me } from './_ai';
 
-const MAX_MESSAGE = 1000;
+const MAX_MESSAGE = 500; // ASK_MESSAGE_MAX in src/lib/ai-ask.ts
 const HISTORY = 10;
 /** Rounds of lookups before Claude must answer: enough for "find trips, then their places", never a runaway loop. */
 const MAX_ROUNDS = 4;
@@ -929,10 +929,12 @@ export async function POST(request: Request): Promise<Response> {
     return reply({ error: 'Bad request.' }, 400);
   }
   const chatId = typeof body.chatId === 'string' && /^[0-9a-f-]{36}$/i.test(body.chatId) ? body.chatId : '';
-  const message = typeof body.message === 'string' ? body.message.trim().slice(0, MAX_MESSAGE) : '';
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
   if (!chatId || !message) return reply({ error: 'Ask me something about travel.' }, 400);
   const today = typeof body.today === 'string' && isDay(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const regenerate = body.regenerate === true;
+  // Older questions (before the limit) can still be asked again.
+  if (message.length > MAX_MESSAGE && !regenerate) return reply({ error: `Keep questions under ${MAX_MESSAGE} characters.` }, 400);
 
   // Every plan can ask: it runs on Travel credits. The guard checks limits and sets credits aside first.
   const model = await aiModel(user, 'assistant');
