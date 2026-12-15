@@ -206,7 +206,9 @@ export default function TripScreen() {
   const wide = useWindowDimensions().width >= 1000;
   const theme = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
-  // List view: days folded by tap on their header. Until someone folds or opens one, days already past are folded.
+  // Photos, Cards and List: days fold by a tap on their header (one shared set, so switching views keeps it).
+  // Until someone folds or opens one, days already past are folded while the trip is still going; a trip
+  // that is over opens in full, so it reads as a story.
   const [folded, setFolded] = useState<Set<string> | null>(null);
   const [adding, setAdding] = useState(false);
   // How the Ideas tab is filtered and sorted (a long list needs organising).
@@ -282,7 +284,12 @@ export default function TripScreen() {
   const dayLabel = hasDays && tab === 'itinerary' ? (isTripOngoing(trip) ? 'Today' : 'Day by day') : undefined;
   const isOwner = user?.id === trip.ownerId;
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
-  const foldedDays = folded ?? new Set(days.filter((d) => d < localToday()));
+  const foldedDays =
+    folded ??
+    (() => {
+      const past = days.filter((d) => d < localToday());
+      return new Set(past.length < days.length ? past : []);
+    })();
   // Group trips: "Just my plans" hides what only other people in the group are doing.
   const isGroup = trip.memberIds.length > 0;
   const hasSplitPlans = items.some((i) => i.details.who?.length);
@@ -1022,7 +1029,7 @@ export default function TripScreen() {
                   </ThemedText>
                 </Pressable>
               ) : null}
-              {tab === 'itinerary' && view === 'list' && days.length > 1 ? (
+              {tab === 'itinerary' && !ownLayout && view !== 'calendar' && days.length > 1 ? (
                 <Pressable
                   onPress={() => setFolded(foldedDays.size ? new Set() : new Set(days))}
                   hitSlop={8}
@@ -1201,25 +1208,23 @@ export default function TripScreen() {
             const nights = spans.evening;
             const empty = dayItems.length === 0 && checkouts.length === 0 && nights.length === 0;
             if (filter !== 'all' && empty) return null;
-            const fold = view === 'list' ? foldedDays.has(day) : undefined;
+            const fold = foldedDays.has(day);
+            // Photos and Cards keep air between open days; folded days stack tight, like the List view.
+            const tight = view === 'list' || fold || foldedDays.has(days[index - 1]);
             return (
-              <View key={day} style={[styles.daySection, index > 0 && { marginTop: view === 'list' ? 0 : Spacing.four }]}>
+              <View key={day} style={[styles.daySection, index > 0 && { marginTop: tight ? 0 : Spacing.four }]}>
                 <DayHeader
                   index={index}
                   day={day}
                   places={dayPlaces(dayItems, nights)}
                   count={dayItems.length}
                   folded={fold}
-                  onToggle={
-                    fold === undefined
-                      ? undefined
-                      : () => {
-                          const next = new Set(foldedDays);
-                          if (next.has(day)) next.delete(day);
-                          else next.add(day);
-                          setFolded(next);
-                        }
-                  }
+                  onToggle={() => {
+                    const next = new Set(foldedDays);
+                    if (next.has(day)) next.delete(day);
+                    else next.add(day);
+                    setFolded(next);
+                  }}
                   action={
                     editable ? (
                       <View style={styles.dayActions}>

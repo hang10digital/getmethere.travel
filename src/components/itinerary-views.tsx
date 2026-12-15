@@ -572,7 +572,7 @@ export function DayHeader({
   day: string;
   places: string[];
   count: number;
-  /** List view: the day's plans are folded away. With onToggle, tapping the header folds or opens it. */
+  /** Photos, Cards and List: the day's plans are folded away. With onToggle, tapping the header folds or opens it. */
   folded?: boolean;
   onToggle?: () => void;
   /** Shown at the right of the header instead of the plan count, e.g. "+ Add" in edit mode. */
