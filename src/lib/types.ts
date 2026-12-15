@@ -252,5 +252,8 @@ export type PlaceReview = {
   createdAt: string;
 };
 
-/** A message in a trip's chat, optionally about one plan. Only people on the trip see these. */
-export type TripComment = { id: string; tripId: string; itemId?: string; userId: string; body: string; createdAt: string };
+/**
+ * A message in a trip's chat, optionally about one plan. Only people on the trip see these.
+ * A reply sits in the thread under a top-level message (`parentId`); replies are one level deep.
+ */
+export type TripComment = { id: string; tripId: string; itemId?: string; parentId?: string; userId: string; body: string; createdAt: string };
