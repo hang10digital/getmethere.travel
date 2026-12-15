@@ -400,6 +400,8 @@ export function BookingRow({ item, controls, showAll }: { item: ItineraryItem; c
   const group = people.length > 1;
   const words = bookingWords(item);
   const heading = words.verb === 'Reserve' ? 'Reservation' : 'Booking';
+  // Actions read as actions ("Mark booked"), so they're never mistaken for the status itself.
+  const markLabel = words.verb === 'Reserve' ? 'Mark reserved' : 'Mark booked';
 
   const label = (text: string) => (
     <ThemedText type="small" themeColor="textSecondary" style={narrow ? styles.stackLabel : styles.label}>
@@ -472,7 +474,7 @@ export function BookingRow({ item, controls, showAll }: { item: ItineraryItem; c
               {words.not}
             </ThemedText>
             <View style={{ flex: 1 }} />
-            {set && markBooked ? link(words.done, () => markBooked()) : null}
+            {set && markBooked ? link(markLabel, () => markBooked()) : null}
             {set
               ? link(group ? `Who ${words.verb === 'Reserve' ? 'reserves' : 'books'} it?` : 'Add to To do', () => {
                   if (group) setPicking(!picking);
@@ -516,8 +518,8 @@ export function BookingRow({ item, controls, showAll }: { item: ItineraryItem; c
             </Pressable>
           ) : null}
           <View style={{ flex: 1 }} />
-          {markBooked ? link(words.done, () => (askConfirmation ? setConfirming(true) : markBooked())) : null}
-          {set ? link('Remove', () => set(false), theme.textSecondary) : null}
+          {markBooked ? link(markLabel, () => (askConfirmation ? setConfirming(true) : markBooked())) : null}
+          {set && showAll ? link('Remove', () => set(false), theme.textSecondary) : null}
         </View>
       </View>
       {picking && set ? (
