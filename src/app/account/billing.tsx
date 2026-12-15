@@ -13,6 +13,7 @@ import { formatCredits } from '@/lib/ai-trip';
 import { canSwitchPlanInApp, loadMyTrips, setPlan } from '@/lib/api';
 import { myMonthUsage, tripFill, useTravelCredits, type TripFill } from '@/lib/billing';
 import { draftsLabel } from '@/lib/credit-uses';
+import { formatMoney, myPayments, PAYMENT_STATUS, type Payment } from '@/lib/payments';
 import { BUSINESS_PRICE_LABEL, useMyBusinesses } from '@/lib/business';
 import { usePageMeta } from '@/lib/page-meta';
 import { formatMb, MONTHLY_ALLOWANCE, PEOPLE_CAP, planById, PLANS, STORAGE_MB, USE_CREDITS, type MeteredUse } from '@/lib/plans';
@@ -69,6 +70,7 @@ function Billing({ user }: { user: User }) {
         </View>
         <View style={narrow ? styles.full : styles.side}>
           <LimitsSection plan={user.plan} ownedCount={owned.length} owned={owned} />
+          <HistorySection />
           <PaymentsSection free={plan.pricePerYear === 0} />
           <BusinessSection userId={user.id} />
           {user.plan !== 'planner' ? (
@@ -334,13 +336,81 @@ function LimitsSection({ plan, ownedCount, owned }: { plan: PlanId; ownedCount: 
 /** Payment method, invoices and cancelling: not built until payments are connected. */
 function PaymentsSection({ free }: { free: boolean }) {
   return (
-    <Section title="Payments and invoices">
-      <Line label="Payment method" value="Coming soon" />
-      <Line label="Invoices and receipts" value="Coming soon" />
+    <Section title="Payment method">
+      <Line label="Card on file" value="Coming soon" />
       <Line label={free ? 'Renewal' : 'Renewal or cancel'} value="Coming soon" />
       <ThemedText type="small" themeColor="textSecondary">
-        Payments aren&apos;t connected yet, so nothing is charged. When they are, you&apos;ll manage your card, download receipts and cancel here.
+        Payments aren&apos;t connected yet, so nothing is charged. When they are, you&apos;ll update your card and cancel here.
       </ThemedText>
+    </Section>
+  );
+}
+
+/** "Dec 3", or "Dec 3, 2025" for another year. */
+const shortDate = (iso: string) => {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+};
+
+/** Every payment: plans, credit packs and business listings, each with a receipt. */
+function HistorySection() {
+  const theme = useTheme();
+  const [rows, setRows] = useState<Payment[] | null | undefined>(undefined);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    let live = true;
+    myPayments()
+      .then((r) => live && setRows(r))
+      .catch(() => live && setRows(null));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const shown = rows ? (all ? rows : rows.slice(0, 6)) : [];
+  return (
+    <Section title="Billing history" aside={rows?.length ? `${rows.length} payment${rows.length === 1 ? '' : 's'}` : undefined}>
+      {rows === undefined ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Loading…
+        </ThemedText>
+      ) : rows === null ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          We couldn&apos;t load your payments just now.
+        </ThemedText>
+      ) : !rows.length ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          No payments yet. Plans, credit packs and business listings you buy will show here, each with a receipt you can print or save as a PDF.
+        </ThemedText>
+      ) : (
+        <View>
+          {shown.map((p, i) => (
+            <Pressable
+              key={p.id}
+              onPress={() => router.push(`/account/receipt/${p.id}` as never)}
+              accessibilityRole="link"
+              accessibilityLabel={`Receipt for ${p.description}`}
+              style={({ pressed }) => [styles.payRow, i > 0 && { borderTopWidth: 1, borderColor: theme.backgroundElement }, pressed && { opacity: 0.7 }]}>
+              <ThemedText type="small" themeColor="textSecondary" style={{ minWidth: 52 }}>
+                {shortDate(p.created_at)}
+              </ThemedText>
+              <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+                <ThemedText type="small" numberOfLines={2}>
+                  {p.description}
+                </ThemedText>
+                <View style={{ flexDirection: 'row', gap: Spacing.one, flexWrap: 'wrap' }}>
+                  {p.status !== 'paid' ? <Tag label={PAYMENT_STATUS[p.status]} /> : null}
+                  {p.provider === 'test' ? <Tag label="Test" /> : null}
+                </View>
+              </View>
+              <ThemedText type="smallBold">{formatMoney(p.amount_cents, p.currency)}</ThemedText>
+              <ThemedText type="small" style={{ color: Accent }}>
+                Receipt
+              </ThemedText>
+            </Pressable>
+          ))}
+          {rows.length > 6 ? <Button label={all ? 'Show fewer' : `Show all ${rows.length}`} variant="tertiary" onPress={() => setAll(!all)} /> : null}
+        </View>
+      )}
     </Section>
   );
 }
@@ -454,7 +524,7 @@ const styles = StyleSheet.create({
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four, alignItems: 'flex-start', marginTop: Spacing.three },
   main: { flexGrow: 2, flexBasis: 480, gap: Spacing.four, minWidth: 280 },
   side: { flexGrow: 1, flexBasis: 300, gap: Spacing.four, minWidth: 260 },
-  stack: { flexDirection: 'column', alignItems: 'stretch' },
+  stack: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
   full: { gap: Spacing.four, alignSelf: 'stretch' },
   section: { borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.three },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
@@ -472,5 +542,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 3 },
+  payRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: 10 },
   tripRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingTop: Spacing.two, borderTopWidth: 1 },
 });

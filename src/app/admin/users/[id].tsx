@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, TextInput, View } from 'react-native';
 
 import { AiUserCredits } from '@/components/admin-ai-usage';
+import { AdminPayments } from '@/components/admin-payments';
 import { Action, AdminNav, DailyBars, ListRow, Stat, StatGrid, Tag } from '@/components/admin-ui';
 import { Avatar } from '@/components/avatar';
 import { Pill } from '@/components/explore-ui';
@@ -168,6 +169,8 @@ export default function AdminUserScreen() {
       </Card>
 
       <AiUserCredits userId={user.id} />
+
+      <AdminPayments userId={user.id} />
 
       <Card>
         <ThemedText type="smallBold">Account</ThemedText>
