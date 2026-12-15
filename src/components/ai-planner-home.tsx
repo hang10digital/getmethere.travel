@@ -241,13 +241,102 @@ export function AiHero({
   );
 }
 
-function chipIcon(c: string) {
+export function chipIcon(c: string) {
   if (c.startsWith('from ')) return '✈️';
   if (/adult|kid|friend/.test(c)) return '👥';
   if (/must-do/.test(c)) return '📌';
   if (/\$/.test(c)) return '💰';
   if (/day|week|month|spring|summer|autumn|fall|winter|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/i.test(c)) return '🗓️';
   return '';
+}
+
+/**
+ * The draft's hero: the same big photo, glass and white type as the start page, so the step after
+ * "Draft my trip" feels like the same place. Back link and credits on top, then the title, the
+ * AI's one-line pitch, the trip at a glance as glass tiles, and the actions (Save as trip leads).
+ */
+export function DraftHero({
+  title,
+  where,
+  when,
+  summary,
+  coverUrl,
+  top,
+  stats,
+  actions,
+}: {
+  title: string;
+  where?: string;
+  /** "Tue, Feb 16 to Sat, Feb 20 · 17 plans" */
+  when: string;
+  summary?: string;
+  coverUrl?: string;
+  /** Back link and credits badge. */
+  top: ReactNode;
+  /** The numbers: 5 days, 4 nights... */
+  stats: { n: number; label: string }[];
+  actions: ReactNode;
+}) {
+  const phone = useWindowDimensions().width < 640;
+  return (
+    <View style={[styles.hero, styles.draftHero, phone && { minHeight: 0 }]}>
+      <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      {coverUrl ? <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} accessibilityLabel={where} /> : null}
+      <LinearGradient
+        colors={['rgba(4,30,40,0.55)', 'rgba(4,30,40,0.15)', 'rgba(4,30,40,0.55)', 'rgba(4,30,40,0.88)']}
+        locations={[0, 0.3, 0.6, 1]}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      <View style={[styles.heroInner, styles.draftHeroInner, phone && { padding: Spacing.three, paddingTop: Spacing.three, gap: Spacing.three }]}>
+        <View style={styles.heroTop}>{top}</View>
+        <View style={{ flexGrow: 1, minHeight: phone ? Spacing.five : Spacing.five }} />
+        <View style={{ gap: Spacing.two, maxWidth: 1080 }}>
+          <View style={styles.draftEyebrow}>
+            <ThemedText style={styles.draftEyebrowText}>✨ YOUR AI DRAFT · NOT SAVED YET</ThemedText>
+          </View>
+          <ThemedText style={[styles.headline, styles.draftTitle, phone && { fontSize: 30, lineHeight: 36 }]}>{title}</ThemedText>
+          <ThemedText style={styles.draftMeta}>
+            {where ? `📍 ${where}  ·  ` : ''}
+            {when}
+          </ThemedText>
+          {summary ? <ThemedText style={[styles.sub, phone && { fontSize: 15, lineHeight: 22 }]}>{summary}</ThemedText> : null}
+        </View>
+        {stats.length ? (
+          <View style={styles.statRow} accessibilityRole="summary">
+            {stats.map((s) => (
+              <View key={s.label} style={[styles.statTile, phone && { paddingHorizontal: 10, minWidth: 0 }]}>
+                <ThemedText style={[styles.statNum, phone && { fontSize: 18, lineHeight: 22 }]}>{s.n}</ThemedText>
+                <ThemedText style={styles.statLabel}>{s.label}</ThemedText>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        <View style={[styles.draftActions, { borderTopColor: 'rgba(255,255,255,0.18)' }]}>{actions}</View>
+      </View>
+    </View>
+  );
+}
+
+/** A frosted button for use on a photo: Edit details, Start over, ← All drafts. */
+export function GlassButton({ label, onPress, disabled, danger, small, accessibilityLabel }: { label: string; onPress: () => void; disabled?: boolean; danger?: boolean; small?: boolean; accessibilityLabel?: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.glassBtn,
+        small && { paddingVertical: 7, paddingHorizontal: 14 },
+        hovered && { backgroundColor: 'rgba(255,255,255,0.26)' },
+        { opacity: disabled ? 0.55 : pressed ? 0.8 : 1 },
+      ]}>
+      <ThemedText style={{ color: danger ? '#FFB4B4' : '#ffffff', fontWeight: '800', fontSize: small ? 14 : 15 }} numberOfLines={1}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
 }
 
 /**
@@ -618,6 +707,18 @@ export function QuietLinks() {
 
 const styles = StyleSheet.create({
   hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#0B5D73' },
+  draftHero: { minHeight: 440 },
+  draftHeroInner: { flexGrow: 1, paddingTop: Spacing.four },
+  draftEyebrow: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  draftEyebrowText: { color: '#ffffff', fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 1.2 },
+  draftTitle: { fontSize: 42, lineHeight: 48 },
+  draftMeta: { color: '#ffffff', fontSize: 15, lineHeight: 21, fontWeight: '700' },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  statTile: { minWidth: 84, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  statNum: { color: '#ffffff', fontSize: 22, lineHeight: 26, fontWeight: '800' },
+  statLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  draftActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.three },
+  glassBtn: { borderRadius: Radius.button + 2, paddingVertical: 13, paddingHorizontal: 20, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   heroCredit: { alignSelf: 'flex-end', marginTop: -Spacing.two, maxWidth: '100%' },
   heroCreditText: { color: 'rgba(255,255,255,0.75)', fontSize: 11, lineHeight: 14 },
   heroInner: { padding: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four },

@@ -4,7 +4,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, useWindo
 
 import { FindPlannerLink } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Chip, ErrorText, Row, Screen, Segmented } from '@/components/ui';
+import { Button, ErrorText, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -32,13 +32,14 @@ import { changeCredits, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { CheckAction, TripCheckCard, useTripCheck } from '@/components/trip-check';
 import { fixAllAsk } from '@/lib/trip-check';
-import { AiHero, AiModeTabs, CreditsBadge, DraftButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
+import { AiHero, AiModeTabs, chipIcon, CreditsBadge, DraftButton, DraftHero, GlassButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
 import { ItemRow } from '@/components/item-row';
 import { CompactRow, ItemSheet, PhotoDay } from '@/components/itinerary-views';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { rateAi } from '@/lib/ai-feedback';
 import { AiFeedbackBar } from '@/components/ai-feedback-bar';
-import { TripCover } from '@/components/trip-cover';
+import { LinearGradient } from 'expo-linear-gradient';
+import { curatedCover } from '@/lib/city-photos';
 import { TopUpCredits } from '@/components/top-up-credits';
 import { useCoverIdeas } from '@/lib/cover-ideas';
 import type { ItineraryItem } from '@/lib/types';
@@ -59,7 +60,9 @@ export default function PlanWithAiScreen() {
   const [chatText, setChatText] = useState('');
   // Once there is a draft the brief folds into one line, so the chat is where you carry on.
   const [briefOpen, setBriefOpen] = useState(false);
-  const wide = useWindowDimensions().width >= 1000;
+  const width = useWindowDimensions().width;
+  const wide = width >= 1000;
+  const phone = width < 640;
   const [error, setError] = useState<string | null>(null);
   const [upgrade, setUpgrade] = useState(false);
   // undefined while loading; null when credits aren't set up (then the plan decides).
@@ -77,7 +80,8 @@ export default function PlanWithAiScreen() {
   const checked = useTripCheck(draftPlans);
   const where = draft ? (mainPlace(draft) ?? '') : '';
   const { ideas: covers } = useCoverIdeas(where);
-  const coverUrl = covers[0]?.url;
+  // The hand-picked city cover first (the same photo as its Recent drafts card), else the best idea found.
+  const coverUrl = (where && curatedCover(where.split(',')[0].trim().toLowerCase())?.url) || covers[0]?.url;
 
   useEffect(() => {
     if (!plan) return;
@@ -349,7 +353,8 @@ export default function PlanWithAiScreen() {
     );
   }
 
-  // A draft: back link, header, clear actions, the brief in one line, then the plan with its chat.
+  // A draft: a photo hero like the start page (title, pitch, numbers, Save as trip first),
+  // the brief as a quote card, then the plan with its chat beside it.
   const issues = checked.filter((i) => !ignored.has(i.id));
   const removeDraft = () => {
     if (draft.id) {
@@ -359,57 +364,81 @@ export default function PlanWithAiScreen() {
     setConfirmDelete(false);
     newChat();
   };
+  const startOver = () => {
+    setDetailsOpen(false);
+    setBriefOpen(true);
+  };
+  const when = `${days.length ? `${formatDay(days[0])} to ${formatDay(days[days.length - 1])} · ` : ''}${items.length} plans`;
   return (
     <Screen key="draft">
-      <View style={styles.topBar}>
-        <Pressable onPress={newChat} disabled={!!busy} accessibilityRole="link" hitSlop={8}>
-          <ThemedText style={{ color: Accent, fontWeight: '700' }}>← All drafts</ThemedText>
-        </Pressable>
-        {credits ? <CreditsBadge credits={credits} used={draft.credits?.used} perDraft={perDraft} /> : null}
-      </View>
+      <DraftHero
+        title={draft.title}
+        where={where}
+        when={when}
+        summary={draft.summary}
+        coverUrl={coverUrl}
+        stats={draftStats(items, days, ideas.length)}
+        top={
+          <>
+            <GlassButton label="← All drafts" small onPress={newChat} disabled={!!busy} accessibilityLabel="Back to all drafts" />
+            {credits ? <CreditsBadge credits={credits} used={draft.credits?.used} perDraft={perDraft} onDark /> : null}
+          </>
+        }
+        actions={
+          confirmDelete ? (
+            <>
+              <ThemedText style={{ color: '#ffffff', fontWeight: '700' }}>Delete this draft? This can’t be undone.</ThemedText>
+              <Button label="Delete" variant="danger" onPress={removeDraft} />
+              <GlassButton label="Keep it" onPress={() => setConfirmDelete(false)} />
+            </>
+          ) : (
+            <>
+              <View style={phone ? { width: '100%' } : undefined}>
+                <DraftButton label={busy === 'saving' ? 'Saving...' : '✓ Save as trip'} onPress={save} disabled={!!busy} />
+              </View>
+              <GlassButton label={detailsOpen ? 'Hide details' : 'Edit details'} onPress={() => setDetailsOpen((o) => !o)} disabled={!!busy} />
+              <GlassButton label="↻ Start over" onPress={startOver} disabled={!!busy} />
+              <View style={{ flexGrow: 1 }} />
+              <GlassButton label="Delete" small danger onPress={() => setConfirmDelete(true)} disabled={!!busy} />
+            </>
+          )
+        }
+      />
 
       <DraftView
-        draft={draft}
         items={items}
         days={days}
         ideas={ideas}
-        where={where}
         coverUrl={coverUrl}
         changed={changed}
         wide={wide}
         onOpen={setOpenItem}
         top={
           <View style={{ gap: Spacing.three }}>
-            <View style={styles.actions}>
-              <DraftButton label={busy === 'saving' ? 'Saving...' : 'Save as trip'} onPress={save} disabled={!!busy} />
-              <DraftButton label={detailsOpen ? 'Hide details' : 'Edit details'} quiet onPress={() => setDetailsOpen((o) => !o)} disabled={!!busy} />
-              <DraftButton label="Start over" quiet onPress={() => { setDetailsOpen(false); setBriefOpen(true); }} disabled={!!busy} />
-              {confirmDelete ? (
-                <View style={[styles.actions, { gap: Spacing.two }]}>
-                  <ThemedText type="small">Delete this draft?</ThemedText>
-                  <Button label="Delete" variant="danger" onPress={removeDraft} />
-                  <Button label="Keep" variant="secondary" onPress={() => setConfirmDelete(false)} />
+            {detailsOpen ? detailsPanel : null}
+            <ErrorText message={error} />
+            <View style={[styles.brief, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText style={[styles.quoteMark, { color: Accent }]}>“</ThemedText>
+              <View style={{ flex: 1, gap: Spacing.two, minWidth: 0 }}>
+                <View style={styles.briefHead}>
+                  <ThemedText style={[styles.kicker, { color: theme.textSecondary }]}>YOUR BRIEF</ThemedText>
+                  <Pressable onPress={startOver} disabled={!!busy} accessibilityRole="button" hitSlop={8}>
+                    <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>Edit brief</ThemedText>
+                  </Pressable>
                 </View>
-              ) : (
-                <Pressable onPress={() => setConfirmDelete(true)} disabled={!!busy} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: Spacing.two }}>
-                  <ThemedText type="small" style={{ color: '#D93F3F', fontWeight: '700' }}>Delete</ThemedText>
-                </Pressable>
-              )}
-            </View>
-            <View style={[styles.brief, { borderColor: theme.backgroundSelected }]}>
-              <ThemedText type="small" numberOfLines={2}>
-                <ThemedText type="smallBold">Your brief: </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">“{brief}”</ThemedText>
-              </ThemedText>
-              {chips.length ? (
-                <Pressable onPress={() => setDetailsOpen((o) => !o)} accessibilityRole="button" accessibilityLabel="Edit trip details" style={styles.briefChips}>
-                  {chips.map((c) => (
-                    <View key={c} style={[styles.miniChip, { backgroundColor: theme.backgroundElement }]}>
-                      <ThemedText type="small" style={{ fontSize: 12 }}>{c}</ThemedText>
-                    </View>
-                  ))}
-                </Pressable>
-              ) : null}
+                <ThemedText style={styles.briefText} numberOfLines={3}>
+                  {brief}
+                </ThemedText>
+                {chips.length ? (
+                  <Pressable onPress={() => setDetailsOpen((o) => !o)} accessibilityRole="button" accessibilityLabel="Edit trip details" style={styles.briefChips}>
+                    {chips.map((c) => (
+                      <View key={c} style={[styles.miniChip, { backgroundColor: theme.background }]}>
+                        <ThemedText type="small" style={{ fontSize: 13 }}>{[chipIcon(c), c].filter(Boolean).join(' ')}</ThemedText>
+                      </View>
+                    ))}
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
             {busy === 'refining' ? null : (
               <TripCheckCard
@@ -420,8 +449,6 @@ export default function PlanWithAiScreen() {
                 actions={(i) => <CheckAction label="✨ Fix with AI" disabled={!!busy} onPress={() => void refine(i.ask)} />}
               />
             )}
-            {detailsOpen ? detailsPanel : null}
-            <ErrorText message={error} />
           </View>
         }
         chat={
@@ -453,13 +480,11 @@ const LAYOUTS: { value: DraftLayout; label: string }[] = [
   { value: 'list', label: 'List' },
 ];
 
-/** The draft: cover, days of photo tiles, and the chat that changes it (beside it on wide screens). */
+/** The plan under the hero: the brief and checks, then day by day, with the chat beside it on wide screens. */
 function DraftView({
-  draft,
   items,
   days,
   ideas,
-  where,
   coverUrl,
   changed,
   wide,
@@ -467,19 +492,18 @@ function DraftView({
   top,
   chat,
 }: {
-  draft: TripDraft;
   items: ItineraryItem[];
   days: string[];
   ideas: ItineraryItem[];
-  where: string;
   coverUrl?: string;
   changed: Set<string>;
   wide: boolean;
   onOpen: (i: ItineraryItem) => void;
-  /** Actions, the brief and the details panel, under the cover. */
+  /** The brief, trip check and details panel, above the plan. */
   top: React.ReactNode;
   chat: React.ReactNode;
 }) {
+  const theme = useTheme();
   // One photo per plan, no repeats (the cover counts), as on the trip page.
   const photos = useTripPhotos(items, coverUrl);
   const byTime = (a: ItineraryItem, b: ItineraryItem) => (a.time || '99').localeCompare(b.time || '99');
@@ -495,25 +519,44 @@ function DraftView({
     if (view === 'list') return <View>{group.map((i) => ring(i, <CompactRow item={i} onPress={() => onOpen(i)} />))}</View>;
     return <View style={{ gap: Spacing.two }}>{group.map((i) => ring(i, <ItemRow item={i} />))}</View>;
   };
+  const dayHead = (badge: string, title: string, sub: string) => (
+    <View style={styles.dayHead}>
+      <View style={[styles.dayBadge, { backgroundColor: Accent }]}>
+        <ThemedText style={styles.dayBadgeText}>{badge}</ThemedText>
+      </View>
+      <ThemedText style={styles.dayTitle}>
+        {title}{' '}
+        <ThemedText type="small" themeColor="textSecondary">
+          {sub}
+        </ThemedText>
+      </ThemedText>
+      <View style={[styles.dayRule, { backgroundColor: theme.backgroundSelected }]} />
+    </View>
+  );
   const plan = (
     <View style={{ gap: Spacing.four, flex: wide ? 1 : undefined, minWidth: 0 }}>
-      <Segmented options={LAYOUTS} value={view} onChange={setView} accessibilityLabel="Layout" />
-      {days.map((day, n) => (
-        <View key={day} style={{ gap: Spacing.two }}>
-          <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-            Day {n + 1}{' '}
-            <ThemedText type="small" themeColor="textSecondary">
-              {formatDay(day)}
-            </ThemedText>
+      {wide ? top : null}
+      <View style={styles.planHead}>
+        <View style={{ gap: 2, flexShrink: 1 }}>
+          <ThemedText style={styles.sectionTitle}>Day by day</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Tap a plan for details. Nothing is booked or saved yet.
           </ThemedText>
-          {show(items.filter((i) => i.day === day).sort(byTime))}
         </View>
-      ))}
+        <Segmented options={LAYOUTS} value={view} onChange={setView} accessibilityLabel="Layout" small />
+      </View>
+      {days.map((day, n) => {
+        const group = items.filter((i) => i.day === day).sort(byTime);
+        return (
+          <View key={day} style={{ gap: Spacing.two }}>
+            {dayHead(String(n + 1), `Day ${n + 1}`, `${formatDay(day)} · ${group.length} ${group.length === 1 ? 'plan' : 'plans'}`)}
+            {show(group)}
+          </View>
+        );
+      })}
       {ideas.length ? (
         <View style={{ gap: Spacing.two }}>
-          <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-            Ideas
-          </ThemedText>
+          {dayHead('💡', 'Ideas', 'for any day, if there’s time')}
           {show(ideas)}
         </View>
       ) : null}
@@ -521,41 +564,24 @@ function DraftView({
   );
   return (
     <TripPhotosProvider value={photos}>
-      <View style={{ gap: Spacing.four }}>
-        <TripCover trip={{ id: 'draft', coverUrl, coverEmoji: '✨' }} height={260}>
-          <View style={styles.heroText}>
-            {where ? <ThemedText style={styles.heroWhere}>📍 {where}</ThemedText> : null}
-            <ThemedText style={styles.heroTitle}>{draft.title}</ThemedText>
-            <ThemedText style={styles.heroWhere}>
-              {days.length ? `${formatDay(days[0])} to ${formatDay(days[days.length - 1])} · ` : ''}
-              {items.length} plans
-            </ThemedText>
-          </View>
-        </TripCover>
-        {top}
-        <DraftStats items={items} days={days} ideas={ideas.length} />
-        {draft.summary ? <ThemedText themeColor="textSecondary">{draft.summary}</ThemedText> : null}
-        {wide ? (
-          <View style={{ flexDirection: 'row', gap: Spacing.four, alignItems: 'flex-start' }}>
-            {plan}
-            <View style={[styles.chatCol, Platform.OS === 'web' ? ({ position: 'sticky', top: Spacing.four } as object) : null]}>
-              {chat}
-            </View>
-          </View>
-        ) : (
-          <>
-            {chat}
-            {plan}
-          </>
-        )}
-      </View>
+      {wide ? (
+        <View style={{ flexDirection: 'row', gap: Spacing.five, alignItems: 'flex-start' }}>
+          {plan}
+          <View style={[styles.chatCol, Platform.OS === 'web' ? ({ position: 'sticky', top: Spacing.four } as object) : null]}>{chat}</View>
+        </View>
+      ) : (
+        <View style={{ gap: Spacing.four }}>
+          {top}
+          {chat}
+          {plan}
+        </View>
+      )}
     </TripPhotosProvider>
   );
 }
 
-/** The draft at a glance: 5 days · 4 nights · 2 flights · 1 stay · 9 things to do · 2 ideas. */
-function DraftStats({ items, days, ideas }: { items: ItineraryItem[]; days: string[]; ideas: number }) {
-  const theme = useTheme();
+/** The draft at a glance, for the hero: 5 days · 4 nights · 2 flights · 2 stays · 9 things to do · 2 ideas. */
+function draftStats(items: ItineraryItem[], days: string[], ideas: number) {
   const span = days.length ? daysBetween(days[0], days[days.length - 1]).length : 0;
   const stays = items.filter((i) => i.category === 'stay');
   const nights = stays.reduce((n, s) => n + (s.day && s.details.endDay && s.details.endDay > s.day ? daysBetween(s.day, s.details.endDay).length - 1 : 1), 0);
@@ -571,20 +597,7 @@ function DraftStats({ items, days, ideas }: { items: ItineraryItem[]; days: stri
     [todo, 'thing to do', 'things to do'],
     [ideas, 'idea', 'ideas'],
   ];
-  return (
-    <View style={[styles.stats, { borderColor: theme.backgroundSelected }]}>
-      {stats
-        .filter(([n]) => n > 0)
-        .map(([n, one, many]) => (
-          <View key={one} style={styles.stat}>
-            <ThemedText style={styles.statValue}>{n}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {n === 1 ? one : many}
-            </ThemedText>
-          </View>
-        ))}
-    </View>
-  );
+  return stats.filter(([n]) => n > 0).map(([n, one, many]) => ({ n, label: n === 1 ? one : many }));
 }
 
 /** Chat beside the draft: what the AI said, follow-up chips, and a box to ask for changes. */
@@ -609,70 +622,105 @@ function DraftChat({
   const theme = useTheme();
   const chat = draft.chat?.length ? draft.chat : [{ role: 'assistant' as const, content: 'Here’s a first plan. Tell me what to change: a day, a hotel, the pace, anything.' }];
   const followups = draft.followups?.length ? draft.followups : busy ? [] : ['Make it more relaxed', 'Cheaper places to stay', 'Add a special dinner'];
+  const canSend = !busy && !!text.trim();
   return (
-    <View style={[styles.chat, { borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}>
-      <View style={{ gap: 2 }}>
-        <ThemedText type="smallBold" style={{ fontSize: 17 }}>✨ Change this plan</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          Tell me what to change: a day, a hotel, the pace. I update the plan and keep the rest.
-        </ThemedText>
-      </View>
-      <View style={{ gap: Spacing.two }}>
-        {chat.slice(-8).map((t, n) => (
-          <View
-            key={n}
-            style={[
-              styles.bubble,
-              t.role === 'user'
-                ? { alignSelf: 'flex-end', backgroundColor: Accent }
-                : { alignSelf: 'flex-start', backgroundColor: theme.background },
-            ]}
-          >
-            <ThemedText type="small" style={t.role === 'user' ? { color: '#ffffff' } : undefined}>
-              {t.content}
-            </ThemedText>
-          </View>
-        ))}
-        {!busy && chat[chat.length - 1]?.role === 'assistant' ? feedback : null}
-        {busy ? (
-          <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
-            <ActivityIndicator color={Accent} />
-            <ThemedText type="small" themeColor="textSecondary">
-              Updating your plan...
-            </ThemedText>
+    <View style={[styles.chat, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+      <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.chatHead}>
+        <View style={styles.chatAvatarLg}>
+          <ThemedText style={{ fontSize: 20, lineHeight: 24 }}>✨</ThemedText>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <ThemedText style={styles.chatTitle}>Change this plan</ThemedText>
+          <ThemedText style={styles.chatSub}>Ask for any change. I update the plan and keep the rest.</ThemedText>
+        </View>
+      </LinearGradient>
+      <View style={styles.chatBody}>
+        <View style={{ gap: Spacing.two }}>
+          {chat.slice(-8).map((t, n) =>
+            t.role === 'user' ? (
+              <View key={n} style={[styles.bubble, styles.userBubble, { backgroundColor: Accent }]}>
+                <ThemedText type="small" style={{ color: '#ffffff' }}>
+                  {t.content}
+                </ThemedText>
+              </View>
+            ) : (
+              <View key={n} style={styles.aiRow}>
+                <View style={[styles.chatAvatar, { backgroundColor: theme.backgroundElement }]}>
+                  <ThemedText style={{ fontSize: 13, lineHeight: 16 }}>✨</ThemedText>
+                </View>
+                <View style={[styles.bubble, styles.aiBubble, { backgroundColor: theme.backgroundElement }]}>
+                  <ThemedText type="small">{t.content}</ThemedText>
+                </View>
+              </View>
+            ),
+          )}
+          {!busy && chat[chat.length - 1]?.role === 'assistant' ? <View style={{ paddingLeft: 36 }}>{feedback}</View> : null}
+          {busy ? (
+            <View style={styles.aiRow}>
+              <View style={[styles.chatAvatar, { backgroundColor: theme.backgroundElement }]}>
+                <ThemedText style={{ fontSize: 13, lineHeight: 16 }}>✨</ThemedText>
+              </View>
+              <View style={[styles.bubble, styles.aiBubble, { backgroundColor: theme.backgroundElement, flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }]}>
+                <ActivityIndicator color={Accent} size="small" />
+                <ThemedText type="small" themeColor="textSecondary">
+                  Updating your plan...
+                </ThemedText>
+              </View>
+            </View>
+          ) : null}
+        </View>
+        {followups.length ? (
+          <View style={{ gap: Spacing.one }}>
+            <ThemedText style={[styles.kicker, { color: theme.textSecondary }]}>TRY ASKING</ThemedText>
+            <View style={styles.suggests}>
+              {followups.map((f) => (
+                <Pressable
+                  key={f}
+                  onPress={() => onSend(f)}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.suggest, { borderColor: Accent + '55', backgroundColor: hovered ? Accent + '14' : 'transparent' }]}>
+                  <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                    {f}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
           </View>
         ) : null}
-      </View>
-      {followups.length ? (
-        <Row>
-          {followups.map((f) => (
-            <Chip key={f} label={f} onPress={() => onSend(f)} />
-          ))}
-        </Row>
-      ) : null}
-      <TextInput
-        value={text}
-        onChangeText={onText}
-        multiline
-        maxLength={1000}
-        editable={!busy}
-        placeholder="Swap day 3 for a beach day, find a cheaper hotel..."
-        placeholderTextColor={theme.textSecondary}
-        accessibilityLabel="Ask for a change"
-        onKeyPress={(e) => {
-          const k = e.nativeEvent as { key: string; shiftKey?: boolean };
-          if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey) {
-            (e as unknown as { preventDefault: () => void }).preventDefault();
-            onSend();
-          }
-        }}
-        style={[styles.chatInput, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
-      />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-        <Button label={busy ? 'Updating...' : 'Update plan'} onPress={() => onSend()} disabled={busy || !text.trim()} variant="secondary" />
-        <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
-          About {formatCredits(perChange)} credits a change
-        </ThemedText>
+        <View style={[styles.composer, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+          <TextInput
+            value={text}
+            onChangeText={onText}
+            multiline
+            maxLength={1000}
+            editable={!busy}
+            placeholder="Swap day 3 for a beach day, find a cheaper hotel..."
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="Ask for a change"
+            onKeyPress={(e) => {
+              const k = e.nativeEvent as { key: string; shiftKey?: boolean };
+              if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey) {
+                (e as unknown as { preventDefault: () => void }).preventDefault();
+                onSend();
+              }
+            }}
+            style={[styles.chatInput, { color: theme.text }]}
+          />
+          <View style={styles.composerBar}>
+            <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1, fontSize: 12 }}>
+              ~{formatCredits(perChange)} credits a change
+            </ThemedText>
+            <Pressable
+              onPress={() => onSend()}
+              disabled={!canSend}
+              accessibilityRole="button"
+              accessibilityLabel="Update plan"
+              style={({ pressed }) => [styles.send, { backgroundColor: canSend ? Accent : theme.backgroundSelected, opacity: pressed ? 0.85 : 1 }]}>
+              <ThemedText style={{ color: canSend ? '#ffffff' : theme.textSecondary, fontWeight: '800', fontSize: 14 }}>{busy ? 'Updating...' : 'Update plan ↑'}</ThemedText>
+            </Pressable>
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -680,24 +728,56 @@ function DraftChat({
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  input: { minHeight: 110, borderWidth: 1, borderRadius: 12, padding: Spacing.three, fontSize: 16, textAlignVertical: 'top' },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, borderBottomWidth: 1 },
-  tab: { paddingVertical: Spacing.two, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
-  heroWhere: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.95 },
-  chatCol: { width: 360, gap: Spacing.three },
+  chatCol: { width: 380, gap: Spacing.three },
   changed: { borderWidth: 2, borderColor: Accent, borderRadius: 14, padding: 2 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, columnGap: Spacing.five, rowGap: Spacing.two },
-  stat: { minWidth: 70 },
-  statValue: { fontSize: 22, lineHeight: 28, fontWeight: '800' },
-  chat: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.three },
-  bubble: { borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, maxWidth: '90%' },
-  chatInput: { minHeight: 64, borderWidth: 1, borderRadius: 10, padding: Spacing.two, fontSize: 15, textAlignVertical: 'top' },
+  chat: {
+    borderWidth: 1,
+    borderRadius: 20,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
+  },
+  chatHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, paddingVertical: Spacing.three + 2 },
+  chatAvatarLg: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.2)' },
+  chatTitle: { color: '#ffffff', fontSize: 18, lineHeight: 22, fontWeight: '800' },
+  chatSub: { color: 'rgba(255,255,255,0.88)', fontSize: 13, lineHeight: 18 },
+  chatBody: { padding: Spacing.three, gap: Spacing.three },
+  aiRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
+  chatAvatar: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  bubble: { borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, maxWidth: '88%' },
+  aiBubble: { borderBottomLeftRadius: 4, flexShrink: 1 },
+  userBubble: { alignSelf: 'flex-end', borderBottomRightRadius: 4 },
+  suggests: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  suggest: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  composer: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  chatInput: {
+    minHeight: 72,
+    padding: Spacing.three,
+    paddingBottom: Spacing.one,
+    fontSize: 15,
+    lineHeight: 21,
+    textAlignVertical: 'top',
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
+  },
+  composerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, padding: Spacing.two, paddingLeft: Spacing.three },
+  send: { borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
   panel: { borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
-  brief: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
-  briefChips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
-  miniChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  heroTitle: { color: '#ffffff', fontSize: 28, lineHeight: 34, fontWeight: '800' },
+  brief: { flexDirection: 'row', borderRadius: 18, padding: Spacing.three, paddingLeft: Spacing.two, gap: Spacing.two },
+  quoteMark: { fontSize: 48, lineHeight: 52, fontWeight: '800', width: 32, textAlign: 'center', marginTop: -4 },
+  briefHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
+  briefText: { fontSize: 18, lineHeight: 26, fontWeight: '600' },
+  briefChips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one + 2 },
+  miniChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  kicker: { fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 1.2 },
+  planHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.three, marginTop: Spacing.two },
+  sectionTitle: { fontSize: 24, lineHeight: 30, fontWeight: '800' },
+  dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
+  dayBadge: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  dayBadgeText: { color: '#ffffff', fontSize: 14, lineHeight: 18, fontWeight: '800' },
+  dayTitle: { fontSize: 18, lineHeight: 24, fontWeight: '800' },
+  dayRule: { flex: 1, height: 1 },
 });
