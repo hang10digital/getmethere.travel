@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
 import { IdeaTile, RewardsTile, ToolTile } from '@/components/award-ui';
 import { CitySection } from '@/components/city-ui';
 import { FilterBar, MultiSelect, SingleSelect } from '@/components/explore-ui';
@@ -17,6 +18,7 @@ import { airportInfo } from '@/lib/airport-guide';
 import { AWARD_TOOLS, FLIGHT_IDEAS } from '@/lib/award-ideas';
 import { useLoad } from '@/hooks/use-load';
 import { loadWallet } from '@/lib/api';
+import type { AiField } from '@/lib/discover-ai';
 import { dealGoesTo, flightQuery, monthOf, type FlightDeal } from '@/lib/deals';
 import { MONTH_ORDER } from '@/lib/explore';
 import { EMPTY_ALERT, type NewAlert } from '@/lib/fare-alerts';
@@ -107,19 +109,17 @@ function FlightPointsScreenBody() {
   const months = MONTH_ORDER.filter((m) => all.some((d) => monthOf(d.depart) === m));
   const cabins = CABINS.filter((c) => all.some((d) => d.cabin === c));
 
-  const results = all
-    .filter(
-      (d) =>
-        dealGoesTo(d, query) &&
-        (!month.length || month.includes(monthOf(d.depart))) &&
-        (!cabin.length || cabin.includes(d.cabin)) &&
-        (!band.length || band.some((i) => d.points >= POINT_BANDS[i].min && d.points < POINT_BANDS[i].max)) &&
-        (!stops.length || stops.includes(d.stops === 0 ? 'nonstop' : 'stops')) &&
-        (!programs.length || programs.some((p) => (p === MINE ? mine.has(d.pointsProgram) : p === d.pointsProgram))) &&
-        (!have.length || have.includes(haveFor(d, wallet) as Have)) &&
-        d.seats >= Number(seats),
-    )
-    .sort(SORTS.find((s) => s.value === sort)!.compare);
+  type Picks = { q: ReturnType<typeof flightQuery>; month: string[]; cabin: string[]; band: number[]; stops: string[]; programs: string[]; have: string[]; seats: string };
+  const keep = (f: Picks) => (d: PointsDeal) =>
+    dealGoesTo(d, f.q) &&
+    (!f.month.length || f.month.includes(monthOf(d.depart))) &&
+    (!f.cabin.length || f.cabin.includes(d.cabin)) &&
+    (!f.band.length || f.band.some((i) => d.points >= POINT_BANDS[i].min && d.points < POINT_BANDS[i].max)) &&
+    (!f.stops.length || f.stops.includes(d.stops === 0 ? 'nonstop' : 'stops')) &&
+    (!f.programs.length || f.programs.some((p) => (p === MINE ? mine.has(d.pointsProgram) : p === d.pointsProgram))) &&
+    (!f.have.length || f.have.includes(haveFor(d, wallet) as Have)) &&
+    d.seats >= Number(f.seats || '1');
+  const results = all.filter(keep({ q: query, month, cabin, band, stops, programs, have, seats })).sort(SORTS.find((s) => s.value === sort)!.compare);
 
   const filtered = !!((from.trim() && from !== homeFrom) || to.trim() || month.length || cabin.length || band.length || stops.length || programs.length || have.length || seats !== '1');
   const clear = () => {
@@ -146,6 +146,94 @@ function FlightPointsScreenBody() {
     months: month,
     seats: Number(seats),
   };
+  // ✨ AI search: the question becomes From, To and these same filters; then Sonnet keeps the deals that really fit.
+  const programOptions = [
+    ...(mine.size ? [{ value: MINE, label: 'Ones I can book (with their Wallet)' }] : []),
+    ...programIds.map((id) => ({ value: id, label: programLabel(id) })),
+  ];
+  const aiFields: AiField[] = [
+    { key: 'from', label: 'From', kind: 'text', hint: 'The airport code or city they fly from. Leave empty to keep their home airport', get: () => from, set: (v) => setFrom(v || homeFrom) },
+    { key: 'to', label: 'To', kind: 'text', hint: 'One destination: an airport code, city, country or continent. Empty for anywhere', get: () => to, set: setTo },
+    { key: 'program', label: 'Program', kind: 'multi', options: programOptions, hint: 'The points program the seat is booked with', get: () => programs, set: setPrograms },
+    { key: 'cabin', label: 'Cabin', kind: 'multi', options: cabins.map((c) => ({ value: c, label: c })), get: () => cabin, set: (v) => setCabin(v as FlightDeal['cabin'][]) },
+    { key: 'points', label: 'Points', kind: 'multi', options: POINT_BANDS.map((b, i) => ({ value: String(i), label: b.label })), hint: 'Points each way', get: () => band.map(String), set: (v) => setBand(v.map(Number)) },
+    { key: 'month', label: 'Month', kind: 'multi', options: months.map((m) => ({ value: m, label: m })), get: () => month, set: setMonth },
+    { key: 'stops', label: 'Stops', kind: 'multi', options: STOP_OPTIONS, get: () => stops, set: setStops },
+    ...(hasBalances
+      ? [{ key: 'have', label: 'My points', kind: 'multi' as const, options: HAVE_OPTIONS.map((h) => ({ value: h.value, label: h.label })), hint: 'From their Wallet balances', get: () => have as string[], set: (v: string[]) => setHave(v as Have[]) }]
+      : []),
+    {
+      key: 'seats',
+      label: 'Seats',
+      kind: 'multi',
+      options: SEAT_OPTIONS.filter((o) => o.value !== '1'),
+      hint: 'At least this many award seats, for travelling together. Pick one at most',
+      get: () => (seats === '1' ? [] : [seats]),
+      set: (v) => setSeats(v.length ? String(Math.max(...v.map(Number))) : '1'),
+    },
+  ];
+  const ai = useAiSearch<Sort, PointsDeal>({
+    page: 'flightpoints',
+    fields: aiFields,
+    sorts: SORTS,
+    sort,
+    setSort,
+    judge: {
+      noun: 'award deals',
+      load: async (v) => {
+        const arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
+        const text = (k: string) => (typeof v[k] === 'string' ? (v[k] as string) : '');
+        const seatsPick = arr('seats');
+        const f = text('from');
+        const pool = samplePointsDeals(originCode(f) ?? home);
+        return pool.filter(
+          keep({
+            q: flightQuery(f || homeFrom, text('to')),
+            month: arr('month'),
+            cabin: arr('cabin'),
+            band: arr('points').map(Number),
+            stops: arr('stops'),
+            programs: arr('program'),
+            have: arr('have'),
+            seats: seatsPick.length ? String(Math.max(...seatsPick.map(Number))) : '1',
+          }),
+        );
+      },
+      id: (d) => d.id,
+      label: (d) => {
+        const v = dealValue(d);
+        return [
+          `${d.from} to ${d.toCity}, ${d.country}`,
+          `${programLabel(d.pointsProgram)} on ${d.airline}`,
+          d.cabin,
+          `${d.points.toLocaleString('en-US')} points`,
+          d.stops === 0 ? 'nonstop' : `${d.stops} stop${d.stops > 1 ? 's' : ''}`,
+          `${d.seats} seat${d.seats > 1 ? 's' : ''} left`,
+          monthOf(d.depart),
+          v ? `${v.cents.toFixed(1)}¢ a point` : '',
+          mine.has(d.pointsProgram) ? 'they can book it' : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+      },
+    },
+  });
+  // While the AI's answer is showing, only the deals that really fit, best picks first.
+  const shown = ai.matchedItems ?? results;
+  const alertBits = (
+    <View style={styles.alertBits}>
+      <Segmented
+        accessibilityLabel="View"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'cards', label: 'Cards' },
+          { value: 'list', label: 'List' },
+        ]}
+      />
+      <CreateAlertButton start={alertStart} />
+    </View>
+  );
   const homePrograms = [
     ...new Map(
       (airport?.airlines ?? [])
@@ -160,25 +248,25 @@ function FlightPointsScreenBody() {
       <FlightTabs active="points" />
 
       {/* Above the filter bar, so the From and To suggestions open over it. */}
-      <View style={styles.fields}>
-        <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" idle={home ? [{ label: home, detail: 'Home' }] : []} />
-        <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or region" continents known={toKnown} />
-        {/* View switch and alerts share the search row, so search + filters fit in two rows like Deals. */}
-        <View style={styles.alertBits}>
-          <Segmented
-            accessibilityLabel="View"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: 'cards', label: 'Cards' },
-              { value: 'list', label: 'List' },
-            ]}
-          />
-          <CreateAlertButton start={alertStart} />
-        </View>
+      <View style={{ zIndex: 20 }}>
+        <AiSearchBar
+          ai={ai}
+          placeholder="Ask: business class to Europe for two"
+          ideas={['Business class to Europe for two', 'Cheap points trips to Asia I can book', 'Nonstop to Hawaii in spring']}
+          extra={alertBits}
+          renderOff={(toggle) => (
+            <View style={styles.fields}>
+              <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" idle={home ? [{ label: home, detail: 'Home' }] : []} />
+              <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or region" continents known={toKnown} />
+              <View style={styles.alertBits}>{toggle}</View>
+              {/* View switch and alerts share the search row, so search + filters fit in two rows like Deals. */}
+              {alertBits}
+            </View>
+          )}
+        />
       </View>
       <FilterBar
-        count={results.length}
+        count={shown.length}
         noun={['deal', 'deals']}
         onClear={filtered ? clear : undefined}
         sorts={SORTS}
@@ -200,17 +288,27 @@ function FlightPointsScreenBody() {
         {hasBalances ? <MultiSelect label="My points" values={have} options={HAVE_OPTIONS} onChange={setHave} /> : null}
         <SingleSelect label="Seats" value={seats} options={SEAT_OPTIONS} onChange={setSeats} />
       </FilterBar>
-      {results.length === 0 ? <ThemedText themeColor="textSecondary">No points deals match. Try another place or fewer filters.</ThemedText> : null}
+      <AiAnswer ai={ai} />
+      {shown.length === 0 && !ai.busy ? (
+        <ThemedText themeColor="textSecondary">{ai.matchedItems ? 'Nothing here fits that question. Try asking it another way.' : 'No points deals match. Try another place or fewer filters.'}</ThemedText>
+      ) : null}
+      <AiPicksHead ai={ai} noun="deals" />
       {view === 'cards' ? (
         <CardGrid>
-          {results.map((d) => (
-            <PointsDealCard key={d.id} deal={d} wallet={wallet} sample />
+          {shown.map((d) => (
+            <View key={d.id} style={{ flex: 1, gap: Spacing.one }}>
+              {ai.whyOf(d.id) ? <PickWhy why={ai.whyOf(d.id)!} /> : null}
+              <PointsDealCard deal={d} wallet={wallet} sample />
+            </View>
           ))}
         </CardGrid>
       ) : (
         <View style={{ gap: Spacing.two }}>
-          {results.map((d) => (
-            <PointsDealRow key={d.id} deal={d} wallet={wallet} sample />
+          {shown.map((d) => (
+            <View key={d.id} style={{ gap: 2 }}>
+              {ai.whyOf(d.id) ? <PickWhy why={ai.whyOf(d.id)!} /> : null}
+              <PointsDealRow deal={d} wallet={wallet} sample />
+            </View>
           ))}
         </View>
       )}

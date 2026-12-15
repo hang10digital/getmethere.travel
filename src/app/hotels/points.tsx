@@ -2,6 +2,7 @@ import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
 import { IdeaTile, RewardsTile } from '@/components/award-ui';
 import { CitySection } from '@/components/city-ui';
 import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
@@ -20,6 +21,7 @@ import { loadWallet } from '@/lib/api';
 import { AWARD_IDEAS } from '@/lib/award-ideas';
 import { centsPerPoint, pricingOf, SAMPLE_AWARD_STAYS, STAY_VERDICT, stayVerdict, staySearchText, type AwardStay, type StayVerdict } from '@/lib/award-stays';
 import { cityKeyOf } from '@/lib/discover';
+import type { AiField } from '@/lib/discover-ai';
 import { townOf, useHomeCity } from '@/lib/hotel-search';
 import { usePointsAccess } from '@/lib/plan-gates';
 import { bookableWith, bookPaths } from '@/lib/points-deals';
@@ -102,22 +104,26 @@ function HotelPointsScreenBody() {
   const mine = useMemo(() => new Set(bookableWith(hotelPrograms.map((p) => p.id), wallet)), [hotelPrograms, wallet]);
   const hasBalances = !!wallet?.points.length;
 
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const results = SAMPLE_AWARD_STAYS.filter((s) => {
-    const text = staySearchText(s, rewardsById(s.program)?.name);
-    const perk = perkFor(s, wallet);
-    return (
-      words.every((w) => text.includes(w)) &&
-      (!programs.length || programs.some((p) => (p === MINE ? mine.has(s.program) : p === s.program))) &&
-      (!band.length || band.some((i) => s.points >= POINT_BANDS[i].min && s.points < POINT_BANDS[i].max)) &&
-      (!value.length || value.includes(stayVerdict(s))) &&
-      (!perks.length ||
-        perks.every((k) =>
-          k === 'freeNight' ? !!perk : k === 'freeNightMine' ? !!perk?.yours : k === 'chart' ? pricingOf(s) === 'chart' : !!s.allInclusive,
-        )) &&
-      (!have.length || have.includes(haveFor(s, wallet) as Have))
-    );
-  }).sort(activeSort.compare);
+  type Picks = { query: string; programs: string[]; band: number[]; value: string[]; perks: string[]; have: string[] };
+  const keep = (f: Picks) => {
+    const words = f.query.trim().toLowerCase().split(' ').filter(Boolean);
+    return (s: AwardStay) => {
+      const text = staySearchText(s, rewardsById(s.program)?.name);
+      const perk = perkFor(s, wallet);
+      return (
+        words.every((w) => text.includes(w)) &&
+        (!f.programs.length || f.programs.some((p) => (p === MINE ? mine.has(s.program) : p === s.program))) &&
+        (!f.band.length || f.band.some((i) => s.points >= POINT_BANDS[i].min && s.points < POINT_BANDS[i].max)) &&
+        (!f.value.length || f.value.includes(stayVerdict(s))) &&
+        (!f.perks.length ||
+          f.perks.every((k) =>
+            k === 'freeNight' ? !!perk : k === 'freeNightMine' ? !!perk?.yours : k === 'chart' ? pricingOf(s) === 'chart' : !!s.allInclusive,
+          )) &&
+        (!f.have.length || f.have.includes(haveFor(s, wallet) as Have))
+      );
+    };
+  };
+  const results = SAMPLE_AWARD_STAYS.filter(keep({ query, programs, band, value, perks, have })).sort(activeSort.compare);
 
   const filtered = !!(query.trim() || programs.length || band.length || value.length || perks.length || have.length);
   const clear = () => {
@@ -137,29 +143,85 @@ function HotelPointsScreenBody() {
       .map((r) => ({ value: r.id, label: r.name, hint: mine.has(r.id) ? 'Yours' : undefined })),
   ];
 
+  // AI search: the question becomes these same filters; then Sonnet keeps the stays that really fit.
+  const aiFields: AiField[] = [
+    { key: 'query', label: 'Search', kind: 'text', hint: 'One city, country or hotel name. Empty when other filters say it', get: () => query, set: setQuery },
+    { key: 'program', label: 'Program', kind: 'multi', options: programOptions.map((o) => ({ value: o.value, label: o.label })), get: () => programs, set: setPrograms },
+    { key: 'points', label: 'Points a night', kind: 'multi', options: POINT_BANDS.map((b, i) => ({ value: String(i), label: b.label })), get: () => band.map(String), set: (v) => setBand(v.map(Number)) },
+    { key: 'value', label: 'Value', kind: 'multi', options: VALUE_OPTIONS.map((o) => ({ value: o.value, label: o.label })), hint: 'What a point is worth here vs usual', get: () => value, set: (v) => setValue(v as StayVerdict[]) },
+    { key: 'perks', label: 'Perks', kind: 'multi', options: PERK_OPTIONS.map((o) => ({ value: o.value, label: o.label })), hint: 'Every perk picked must apply', get: () => perks, set: (v) => setPerks(v as Perk[]) },
+    ...(hasBalances
+      ? [{ key: 'have', label: 'My points', kind: 'multi' as const, options: HAVE_OPTIONS.map((h) => ({ value: h.value, label: h.label })), hint: 'From their Wallet balances', get: () => have as string[], set: (v: string[]) => setHave(v as Have[]) }]
+      : []),
+  ];
+  const ai = useAiSearch<Sort, AwardStay>({
+    page: 'hotelpoints',
+    fields: aiFields,
+    sorts,
+    sort: activeSort.value,
+    setSort,
+    judge: {
+      noun: 'hotels',
+      load: async (v) => {
+        const arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
+        return SAMPLE_AWARD_STAYS.filter(
+          keep({ query: typeof v.query === 'string' ? v.query : '', programs: arr('program'), band: arr('points').map(Number), value: arr('value'), perks: arr('perks'), have: arr('have') }),
+        );
+      },
+      id: (s) => s.id,
+      label: (s) =>
+        [
+          `${s.name}, ${s.city}, ${s.country}`,
+          `${rewardsById(s.program)?.name ?? s.program} (${s.brand})`,
+          `${s.points.toLocaleString('en-US')} points a night vs $${s.cash} cash`,
+          `${centsPerPoint(s).toFixed(1)} cents a point, ${STAY_VERDICT[stayVerdict(s)].label.toLowerCase()}`,
+          s.category ? `category ${s.category}` : '',
+          s.allInclusive ? 'all-inclusive' : '',
+          perkFor(s, wallet) ? 'free night on longer stays' : '',
+          mine.has(s.program) ? 'they can book it' : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+    },
+  });
+  // While the AI's answer is showing, only the stays that really fit, best picks first.
+  const shown = ai.matchedItems ?? results;
+  const viewSwitch = (
+    <Segmented
+      accessibilityLabel="View"
+      value={view}
+      onChange={setView}
+      options={[
+        { value: 'cards', label: 'Cards' },
+        { value: 'list', label: 'List' },
+      ]}
+    />
+  );
+
   return (
     <Screen>
       <HotelTabs active="points" />
 
       {/* Row one: search and the view switch. Row two: the filters, count and sort. */}
-      <View style={styles.searchRow}>
-        <View style={styles.search}>
-          <SearchBox compact value={query} onChange={setQuery} placeholder="Search a city or hotel" />
-          <View style={styles.searchIcon} pointerEvents="none">
-            <LineIcon name="search" color={theme.textSecondary} size={16} />
+      <AiSearchBar
+        ai={ai}
+        placeholder="Ask: all-inclusives worth the points"
+        ideas={['All-inclusives worth the points', 'Cheap Hyatt nights in Europe', 'Luxury stays I can book now']}
+        extra={viewSwitch}
+        renderOff={(toggle) => (
+          <View style={styles.searchRow}>
+            <View style={styles.search}>
+              <SearchBox compact value={query} onChange={setQuery} placeholder="Search a city or hotel" />
+              <View style={styles.searchIcon} pointerEvents="none">
+                <LineIcon name="search" color={theme.textSecondary} size={16} />
+              </View>
+            </View>
+            {toggle}
+            {viewSwitch}
           </View>
-        </View>
-        <Segmented
-          accessibilityLabel="View"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'cards', label: 'Cards' },
-            { value: 'list', label: 'List' },
-          ]}
-        />
-      </View>
-      <FilterBar count={results.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={sorts} sort={activeSort.value} onSort={setSort}>
+        )}
+      />
+      <FilterBar count={shown.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={sorts} sort={activeSort.value} onSort={setSort}>
         <MultiSelect label="Program" values={programs} options={programOptions} onChange={setPrograms} />
         <MultiSelect label="Points a night" values={band} options={POINT_BANDS.map((b, i) => ({ value: i, label: b.label }))} onChange={setBand} />
         <MultiSelect label="Value" values={value} options={VALUE_OPTIONS} onChange={setValue} />
@@ -167,17 +229,27 @@ function HotelPointsScreenBody() {
         {hasBalances ? <MultiSelect label="My points" values={have} options={HAVE_OPTIONS} onChange={setHave} /> : null}
       </FilterBar>
 
-      {results.length === 0 ? <ThemedText themeColor="textSecondary">No hotels match. Try another city or fewer filters.</ThemedText> : null}
+      <AiAnswer ai={ai} />
+      {shown.length === 0 && !ai.busy ? (
+        <ThemedText themeColor="textSecondary">{ai.matchedItems ? 'Nothing here fits that question. Try asking it another way.' : 'No hotels match. Try another city or fewer filters.'}</ThemedText>
+      ) : null}
+      <AiPicksHead ai={ai} noun="stays" />
       {view === 'cards' ? (
         <CardGrid>
-          {results.map((s) => (
-            <HotelAwardCard key={s.id} stay={s} wallet={wallet} sample />
+          {shown.map((s) => (
+            <View key={s.id} style={{ flex: 1, gap: Spacing.one }}>
+              {ai.whyOf(s.id) ? <PickWhy why={ai.whyOf(s.id)!} /> : null}
+              <HotelAwardCard stay={s} wallet={wallet} sample />
+            </View>
           ))}
         </CardGrid>
       ) : (
         <View style={{ gap: Spacing.two }}>
-          {results.map((s) => (
-            <HotelAwardRow key={s.id} stay={s} wallet={wallet} sample />
+          {shown.map((s) => (
+            <View key={s.id} style={{ gap: 2 }}>
+              {ai.whyOf(s.id) ? <PickWhy why={ai.whyOf(s.id)!} /> : null}
+              <HotelAwardRow stay={s} wallet={wallet} sample />
+            </View>
           ))}
         </View>
       )}
