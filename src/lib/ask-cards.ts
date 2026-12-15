@@ -1,3 +1,6 @@
+/** Cards with a page of their own, shown as photo cards in a sideways row (the rest take the full width). */
+export const PHOTO_CARD_KINDS = ['trip', 'place', 'experience', 'guide', 'airport', 'list', 'day', 'area', 'airline', 'brand', 'rewards'] as const;
+
 /** A card under an Ask AI answer (api/ask.ts builds them, components/ask-ai.tsx draws them). */
 export type AskCard =
   | { kind: 'trip'; id: string; title: string; destination?: string; cover?: string; saves: number; days?: number; places: string[]; styles: string[]; from?: string }
@@ -5,12 +8,18 @@ export type AskCard =
   | { kind: 'experience'; title: string; url: string; provider: string; label: string; city: string }
   | { kind: 'guide'; cityKey: string; areaKey?: string; title: string; dek: string }
   | { kind: 'airport'; code: string; name: string; place: string; toTown?: string }
+  | { kind: 'list'; id: string; title: string; cityKey: string; places: number; saves: number; intro?: string; photo?: string; ranked?: boolean }
+  | { kind: 'day'; cityKey: string; dayId: string; title: string; stops: string[]; photo?: string; month?: string }
+  | { kind: 'area'; cityKey: string; areaKey: string; name: string; blurb: string; tags: string[] }
+  | { kind: 'airline'; code: string; name: string; alliance?: string; country?: string; hubs: string[]; loyalty?: string; summary?: string }
+  | { kind: 'brand'; id: string; name: string; loyalty?: string; brands: string[]; summary: string }
+  | { kind: 'rewards'; id: string; name: string; by: string; unit: string; programKind: string; summary: string; uses: string[] }
   | { kind: 'flights'; from: string; to: string; depart: string; return?: string; adults?: number; cabin?: string }
   | { kind: 'hotels'; where: string; checkin: string; checkout: string; adults: number }
   | { kind: 'directions'; from: string; to: string; mode: 'transit' | 'driving' | 'walking' };
 
 /** Same as slug() in lib/discover.ts (kept here so api/ask.ts doesn't pull in the app's data layer). */
-const linkSlug = (s: string) =>
+export const linkSlug = (s: string) =>
   s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -31,6 +40,18 @@ export function askCardPath(card: AskCard): string | null {
       return card.areaKey ? `${cityPath(card.cityKey)}/areas/${card.areaKey}/guide` : `${cityPath(card.cityKey)}/guide`;
     case 'airport':
       return `/airports/${card.code}`;
+    case 'list':
+      return `/lists/${card.id}`;
+    case 'day':
+      return `${cityPath(card.cityKey)}/days/${encodeURIComponent(card.dayId)}`;
+    case 'area':
+      return `${cityPath(card.cityKey)}/areas/${card.areaKey}`;
+    case 'airline':
+      return `/airlines/${card.code}`;
+    case 'brand':
+      return `/hotel-brands/${card.id}`;
+    case 'rewards':
+      return `/rewards/${card.id}`;
     default:
       return null;
   }
