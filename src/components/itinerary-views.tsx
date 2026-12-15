@@ -166,14 +166,25 @@ export function TypeFilter({ items, value, onChange }: { items: ItineraryItem[];
 }
 
 /** One tight row per item: time, title, and the essentials underneath. */
-export function CompactRow({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
+export function CompactRow({
+  item,
+  onPress,
+  onSchedule,
+  selected,
+}: {
+  item: ItineraryItem;
+  onPress: () => void;
+  onSchedule?: () => void;
+  /** Its plan is open elsewhere (under the map): the row is tinted, with a bar at its left. */
+  selected?: boolean;
+}) {
   const theme = useTheme();
   const sub = subtypeOf(item.category, item.subtype);
   const facts = item.category === 'travel' ? [sub.label, ...itemFacts(item)] : itemFacts(item);
   const when = item.category === 'stay' ? (item.time ? formatTime(item.time) : 'Stay') : formatTime(item.time);
   return (
-    <View style={[styles.compact, { borderColor: theme.backgroundSelected }]}>
-    <Pressable onPress={onPress} style={styles.compactMain} accessibilityRole="button">
+    <View style={[styles.compact, { borderColor: theme.backgroundSelected }, selected && [styles.compactOn, { backgroundColor: theme.backgroundElement }]]}>
+    <Pressable onPress={onPress} style={styles.compactMain} accessibilityRole="button" accessibilityState={selected === undefined ? undefined : { selected }}>
       <View style={styles.compactTimes}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.compactTime}>
           {when ?? '—'}
@@ -451,12 +462,28 @@ export function PlanRow({ item, onPress, onSchedule }: { item: ItineraryItem; on
   );
 }
 
+/**
+ * A plan opened in place, under what was tapped (a photo tile, a Tonight band): a small notch at `pointAt`
+ * (px from the left) points up at it, so with two photos side by side it's clear which one opened.
+ */
+export function Expander({ pointAt, children }: { pointAt: number; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.expander}>
+      {children}
+      <View pointerEvents="none" style={[styles.notch, { left: Math.max(14, pointAt - 8), backgroundColor: theme.background }]} />
+    </View>
+  );
+}
+
 /** Lays out one day's items in the photo view: one photo per row, in time order, travel as slim strips. */
 export function PhotoDay({
   items,
   onOpen,
   onSchedule,
   highlight,
+  openId,
+  renderOpen,
 }: {
   items: ItineraryItem[];
   onOpen: (item: ItineraryItem) => void;
@@ -464,6 +491,12 @@ export function PhotoDay({
   onSchedule?: (item: ItineraryItem) => void;
   /** Item ids to outline (e.g. what the AI just changed). */
   highlight?: Set<string>;
+  /**
+   * The plan opened in place, and its full card. A row (travel, a stay) turns into the card, like Cards;
+   * a photo keeps its place and the card opens under its row of photos, pointing up at it.
+   */
+  openId?: string | null;
+  renderOpen?: (item: ItineraryItem, from: 'tile' | 'row') => ReactNode;
 }) {
   const ring = (i: ItineraryItem, node: ReactNode) =>
     highlight?.has(i.id) ? (
@@ -473,6 +506,7 @@ export function PhotoDay({
     ) : (
       node
     );
+  const opened = (i: ItineraryItem) => (renderOpen && openId === i.id ? renderOpen(i, 'row') : null);
   // Things to do sit side by side as photos on wide screens; travel, stays and the rest run full width
   // between them as rows, keeping the day's order.
   const photo = (i: ItineraryItem) => i.category === 'activity';
@@ -484,19 +518,30 @@ export function PhotoDay({
   }
   return (
     <View style={styles.grid}>
-      {runs.map((run) =>
-        run[0].category === 'travel' ? (
-          ring(run[0], <TransitStrip key={run[0].id} item={run[0]} onPress={() => onOpen(run[0])} />)
-        ) : !photo(run[0]) ? (
-          ring(run[0], <PlanRow key={run[0].id} item={run[0]} onPress={() => onOpen(run[0])} onSchedule={onSchedule ? () => onSchedule(run[0]) : undefined} />)
-        ) : (
-          <Grid key={run[0].id} minWidth={320} max={3} rowGap={Spacing.three}>
+      {runs.map((run) => {
+        const first = run[0];
+        if (first.category === 'travel')
+          return opened(first) ?? ring(first, <TransitStrip key={first.id} item={first} onPress={() => onOpen(first)} />);
+        if (!photo(first))
+          return (
+            opened(first) ??
+            ring(first, <PlanRow key={first.id} item={first} onPress={() => onOpen(first)} onSchedule={onSchedule ? () => onSchedule(first) : undefined} />)
+          );
+        const at = renderOpen && openId ? run.findIndex((i) => i.id === openId) : -1;
+        return (
+          <Grid
+            key={first.id}
+            minWidth={320}
+            max={3}
+            rowGap={Spacing.three}
+            insertAfter={at >= 0 ? at : undefined}
+            insert={at >= 0 ? (x) => <Expander pointAt={x}>{renderOpen!(run[at], 'tile')}</Expander> : undefined}>
             {run.map((i) => (
               ring(i, <PhotoTile key={i.id} item={i} onPress={() => onOpen(i)} onSchedule={onSchedule ? () => onSchedule(i) : undefined} />)
             ))}
           </Grid>
-        ),
-      )}
+        );
+      })}
     </View>
   );
 }
@@ -529,7 +574,7 @@ function markerText(marker: SpanMarker): { label: string; title: string; note: s
  * An item on a later day of its span, as a slim full-width band: where you sleep tonight (at the end of
  * the day), a check-out or an overnight arrival (at the start), a multi-day event. The icon says what kind.
  */
-export function SpanMarkerRow({ marker, onPress }: { marker: SpanMarker; onPress: () => void }) {
+export function SpanMarkerRow({ marker, onPress, open }: { marker: SpanMarker; onPress: () => void; /** Its plan is open under it. */ open?: boolean }) {
   const theme = useTheme();
   const { label, title, note } = markerText(marker);
   return (
@@ -537,7 +582,12 @@ export function SpanMarkerRow({ marker, onPress }: { marker: SpanMarker; onPress
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={[label, title, note].filter(Boolean).join(', ')}
-      style={({ pressed }) => [styles.band, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+      accessibilityState={open === undefined ? undefined : { expanded: open }}
+      style={({ pressed }) => [
+        styles.band,
+        { borderColor: open ? Accent : theme.backgroundSelected },
+        pressed && { backgroundColor: theme.backgroundElement },
+      ]}>
       {marker.kind === 'night' ? <ThemedText style={styles.bandEmoji}>🌙</ThemedText> : <ItemIcon item={marker.item} size={15} />}
       <ThemedText type="small" themeColor="textSecondary" style={styles.typeLabel} numberOfLines={1}>
         {label}
@@ -658,6 +708,19 @@ export function ItemSheet({
 }
 
 const styles = StyleSheet.create({
+  expander: { position: 'relative', paddingTop: 2 },
+  // A square turned 45° sitting on the card's top edge: its two outlined sides make the point.
+  notch: {
+    position: 'absolute',
+    top: -5,
+    width: 16,
+    height: 16,
+    transform: [{ rotate: '45deg' }],
+    borderTopWidth: 2,
+    borderLeftWidth: 2,
+    borderColor: Accent,
+    borderTopLeftRadius: 3,
+  },
   changed: { borderWidth: 2, borderColor: Accent, borderRadius: 16, padding: 2 },
   switch: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
   switchItem: { paddingVertical: Spacing.one },
@@ -670,6 +733,7 @@ const styles = StyleSheet.create({
   plain: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 18, padding: Spacing.three },
   compactMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   compact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
+  compactOn: { borderLeftWidth: 3, borderLeftColor: Accent, paddingLeft: Spacing.two, paddingRight: Spacing.two, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 },
   compactTimes: { width: 76 },
   compactTime: { fontVariant: ['tabular-nums'] },
   band: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 12, borderWidth: 1, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },

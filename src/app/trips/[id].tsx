@@ -11,7 +11,7 @@ import type { InlineEdit, PriceDraft } from '@/components/plan-inline-edit';
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
-import { CompactRow, DayHeader, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type ItineraryView, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
+import { CompactRow, DayHeader, Expander, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type ItineraryView, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet, VisibilityPicker } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
@@ -563,11 +563,18 @@ export default function TripScreen() {
   };
 
   // `poll`: an option in a poll shows its vote in its own footer instead of the 👍/👎 buttons.
-  const renderItem = (item: ItineraryItem, opts: { open?: boolean; badge?: string; footer?: React.ReactNode } = {}) => (
+  const renderItem = (
+    item: ItineraryItem,
+    opts: { open?: boolean; badge?: string; footer?: React.ReactNode; onToggle?: () => void; accent?: boolean; hidePhoto?: boolean } = {},
+  ) => (
     <ItemRow
       key={item.id}
       item={item}
       defaultOpen={opts.open}
+      expanded={opts.onToggle ? true : undefined}
+      onToggle={opts.onToggle}
+      accent={opts.accent}
+      hidePhoto={opts.hidePhoto}
       badge={opts.badge}
       attachments={filesFor(item.id)}
       cost={costFor(item.id)}
@@ -723,27 +730,51 @@ export default function TripScreen() {
     return here.length > 1 ? renderOptions(here, 'day', `o-${i.id}`) : renderItem(i, o);
   };
   // One group of items (a day, or the ideas) in the chosen layout.
+  // Photos, List, Calendar and Map open a plan in place, like Cards: the same card, under what was tapped.
+  // One at a time; tapping it again (or the card's top) folds it away. `openId` is a plan's id, or for a
+  // Tonight / check-out band "day|kind|id", so the same stay opens under the night that was tapped.
+  const toggleOpen = (key: string) => setOpenId(openId === key ? null : key);
+  // Under a photo or a band the card is outlined like the notch pointing at it (and a photo isn't shown twice).
+  const openCard = (item: ItineraryItem, from: 'tile' | 'band' | 'row' = 'row') => {
+    const set = setOf(item, items);
+    const badge = set?.some((x) => x.details.picked) ? `✓ Picked from ${set.length} options` : undefined;
+    return renderItem(item, { badge, onToggle: () => setOpenId(null), accent: from !== 'row', hidePhoto: from === 'tile' });
+  };
   const renderGroup = (group: ItineraryItem[]) => {
-    if (view === 'photos') return <PhotoDay items={group} onOpen={(i) => setOpenId(i.id)} onSchedule={schedule} />;
-    // List rows open the plan in the same pop-up as Photos, so the list keeps its shape.
+    if (view === 'photos')
+      return <PhotoDay items={group} onOpen={(i) => toggleOpen(i.id)} onSchedule={schedule} openId={openId} renderOpen={openCard} />;
     if (view === 'list') {
       return (
         <View>
-          {group.map((i) => (
-            <CompactRow key={i.id} item={i} onPress={() => setOpenId(i.id)} onSchedule={schedule ? () => schedule(i) : undefined} />
-          ))}
+          {group.map((i) =>
+            openId === i.id ? (
+              <View key={i.id} style={styles.listOpen}>
+                {openCard(i)}
+              </View>
+            ) : (
+              <CompactRow key={i.id} item={i} onPress={() => toggleOpen(i.id)} onSchedule={schedule ? () => schedule(i) : undefined} />
+            ),
+          )}
         </View>
       );
     }
     return group.map((i) => renderItem(i));
   };
-  const openItem = items.find((i) => i.id === (sheetId ?? (view === 'photos' || view === 'list' ? openId : null)));
-  const closeSheet = () => {
-    setOpenId(null);
-    setSheetId(null);
-  };
-  const markerRows = (markers: SpanMarker[]) =>
-    markers.map((m) => <SpanMarkerRow key={`${m.kind}-${m.item.id}`} marker={m} onPress={() => setSheetId(m.item.id)} />);
+  // Still a pop-up from outside the itinerary: Trip check, chat, Files, Budget.
+  const openItem = items.find((i) => i.id === sheetId);
+  const closeSheet = () => setSheetId(null);
+  const markerRows = (markers: SpanMarker[], day: string) =>
+    markers.map((m) => {
+      const key = `${day}|${m.kind}|${m.item.id}`;
+      const band = <SpanMarkerRow key={key} marker={m} onPress={() => toggleOpen(key)} open={openId === key} />;
+      if (openId !== key) return band;
+      return (
+        <Fragment key={key}>
+          {band}
+          <Expander pointAt={24}>{openCard(m.item, 'band')}</Expander>
+        </Fragment>
+      );
+    });
 
   const titleValue = titleDraft ?? trip.title;
   const saveTitle = () =>
@@ -1102,7 +1133,7 @@ export default function TripScreen() {
         ? checkCard(false)
         : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} items={plan.filter(mine)} renderItem={dayPlan} onOpen={(i) => setSheetId(i.id)} />}
-      {tab === 'itinerary' && view === 'map' && <TripMap items={markUndecided(plan.filter(mine), items)} onOpen={(i) => setSheetId(i.id)} />}
+      {tab === 'itinerary' && view === 'map' && <TripMap items={markUndecided(plan.filter(mine), items)} openId={openId} onOpen={(i) => toggleOpen(i.id)} renderOpen={(i) => openCard(i)} />}
       {comparing ? (
         <CompareSheet
           item={comparing}
@@ -1231,7 +1262,7 @@ export default function TripScreen() {
         />
       ) : null}
 
-      {tab === 'itinerary' && view === 'calendar' && <CalendarView trip={trip} items={markUndecided(settled(shown), items)} onOpen={(i) => setSheetId(i.id)} />}
+      {tab === 'itinerary' && view === 'calendar' && <CalendarView trip={trip} items={markUndecided(settled(shown), items)} openId={openId} onOpen={toggleOpen} renderOpen={(i) => openCard(i)} />}
 
       {tab === 'itinerary' && !ownLayout && view !== 'calendar' && (
         <View style={{ gap: Spacing.three }}>
@@ -1291,10 +1322,10 @@ export default function TripScreen() {
                     ) : undefined
                   }
                 />
-                {fold ? null : markerRows(checkouts)}
+                {fold ? null : markerRows(checkouts, day)}
                 {!fold && dayItems.length > 0 ? renderDay(dayItems) : null}
                 {/* Where you sleep, at the end of each night of a stay (the check-in day shows the stay itself). */}
-                {fold ? null : markerRows(nights)}
+                {fold ? null : markerRows(nights, day)}
                 {empty && !fold ? (
                   <ThemedText type="small" themeColor="textSecondary">
                     Free day. Nothing planned yet.
@@ -1639,6 +1670,7 @@ const styles = StyleSheet.create({
   sideCol: { width: 330, position: 'sticky' as 'relative', top: Spacing.three, maxHeight: 'calc(100vh - 32px)' as unknown as number, overflowY: 'auto', paddingBottom: Spacing.one } as object,
   settingsDivider: { height: 1, marginVertical: Spacing.one },
   daySection: { gap: Spacing.two },
+  listOpen: { marginVertical: Spacing.two },
   plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   invite: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
   plannersLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1, minWidth: 0 },

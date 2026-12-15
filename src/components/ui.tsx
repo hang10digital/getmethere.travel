@@ -1,5 +1,5 @@
 import { Link, type Href } from 'expo-router';
-import { Children, useState, type ReactNode } from 'react';
+import { Children, Fragment, useState, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -70,9 +70,17 @@ export function Grid({
   min = 1,
   gap = Spacing.three,
   rowGap = Spacing.four,
+  insertAfter,
+  insert,
 }: {
   children: ReactNode;
   minWidth: number;
+  /**
+   * A full-width block under the row holding child `insertAfter` (e.g. a plan opened from its photo),
+   * given the middle of that child's column so it can point up at it.
+   */
+  insertAfter?: number;
+  insert?: (centerX: number) => ReactNode;
   max?: number;
   min?: number;
   gap?: number;
@@ -92,11 +100,27 @@ export function Grid({
         const w = Math.round(e.nativeEvent.layout.width);
         if (w !== measured) setMeasured(w);
       }}>
-      {items.map((child, i) => (
-        <View key={i} style={{ width: itemWidth }}>
-          {child}
-        </View>
-      ))}
+      {items.map((child, i) => {
+        // Opened: the child gets a ring, and the others on its row step back, so it's clear which one the block below belongs to.
+        const opened = insertAfter === i;
+        const rowMate = insertAfter !== undefined && !opened && Math.floor(i / columns) === Math.floor(insertAfter / columns);
+        const cell = (
+          <View key={i} style={[{ width: itemWidth }, opened && styles.gridOpened, rowMate && styles.gridRowMate]}>
+            {child}
+          </View>
+        );
+        if (insertAfter === undefined || !insert) return cell;
+        // The last child on the opened one's row: the block goes after it, on a line of its own.
+        const rowEnd = Math.min(items.length - 1, (Math.floor(insertAfter / columns) + 1) * columns - 1);
+        if (i !== rowEnd) return cell;
+        const col = insertAfter % columns;
+        return (
+          <Fragment key={i}>
+            {cell}
+            <View style={{ width: '100%' }}>{insert(col * (itemWidth + gap) + itemWidth / 2)}</View>
+          </Fragment>
+        );
+      })}
     </View>
   );
 }
@@ -310,6 +334,9 @@ export function ErrorText({ message }: { message: string | null }) {
 }
 
 const styles = StyleSheet.create({
+  // An outline, so the ring adds no size and the row doesn't shift (web; ignored on the phone apps).
+  gridOpened: { outlineWidth: 3, outlineStyle: 'solid', outlineColor: Accent, outlineOffset: 2, borderRadius: 18 } as ViewStyle,
+  gridRowMate: { opacity: 0.55 },
   fill: { flex: 1 },
   scroll: { alignItems: 'center', paddingBottom: Spacing.six, flexGrow: 1 },
   // zIndex 1 keeps open dropdowns (place suggestions, menus) above the footer, which comes later in the page.

@@ -96,8 +96,22 @@ export function ItemRow({
   onVote,
   edit,
   footer,
+  expanded,
+  onToggle,
+  accent = false,
+  hidePhoto = false,
 }: {
   item: ItineraryItem;
+  /**
+   * Opened from outside (a photo tile, a list row, a map pin): with onToggle the card's open state is the
+   * caller's, and tapping its top calls onToggle (to fold it away) instead of opening or closing itself.
+   */
+  expanded?: boolean;
+  onToggle?: () => void;
+  /** Outline the card in the accent colour, to tie it to the photo tile it opened from. */
+  accent?: boolean;
+  /** Leave out the big photo (the tile above already shows it). */
+  hidePhoto?: boolean;
   /** Change dates, times, people, price, notes and confirmation # right on the opened plan (people who can edit it). */
   edit?: InlineEdit;
   /** A row at the bottom of the card, open or closed (a poll option's vote and pick). */
@@ -129,7 +143,7 @@ export function ItemRow({
 }) {
   const theme = useTheme();
   const [openState, setOpen] = useState(defaultOpen);
-  const open = locked || openState;
+  const open = locked || (onToggle ? !!expanded : openState);
   const addedBy = useStore(selectUser(item.createdBy), item.createdBy);
   const wallet = useStore(selectMyWallet);
   const lounge = loungeOfItem(item);
@@ -243,9 +257,14 @@ export function ItemRow({
     .join(' · ');
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.background, borderColor: open ? theme.textSecondary : theme.backgroundSelected }]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: theme.background, borderColor: accent ? Accent : open ? theme.textSecondary : theme.backgroundSelected },
+        accent && { borderWidth: 2 },
+      ]}>
       <Pressable
-        onPress={locked ? undefined : () => setOpen(!open)}
+        onPress={locked ? undefined : onToggle ?? (() => setOpen(!open))}
         accessibilityRole={locked ? undefined : 'button'}
         accessibilityState={locked ? undefined : { expanded: open }}
         accessibilityLabel={locked ? undefined : `${item.title}, ${open ? 'hide' : 'show'} details`}
@@ -304,7 +323,7 @@ export function ItemRow({
       {open && (
         <View style={[styles.details, { borderColor: theme.backgroundSelected }]}>
           {actions}
-          {photo && hasPlacePage(item) ? (
+          {hidePhoto ? null : photo && hasPlacePage(item) ? (
             <Link href={itemPlaceHref(item)} asChild>
               <Pressable accessibilityLabel={`About ${item.title}`}>
                 <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} />
@@ -313,7 +332,7 @@ export function ItemRow({
           ) : photo ? (
             <Image source={{ uri: photo }} style={styles.bigPhoto} contentFit="cover" transition={150} />
           ) : null}
-          {found?.auto ? (
+          {found?.auto && !hidePhoto ? (
             <Pressable onPress={() => Linking.openURL(found.auto!.link)} hitSlop={6} style={{ marginTop: -Spacing.one }}>
               <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
                 Photo from {found.auto.credit}
