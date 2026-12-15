@@ -28,7 +28,7 @@ export const STAGE_HINT: Record<TripStage, string> = {
 };
 
 /** A flight, ride or stay on the itinerary (not an idea) that is marked ✓ Booked. */
-export const isBookedItem = (i: ItineraryItem) => !!i.day && (i.category === 'travel' || i.category === 'stay') && !!i.details?.confirmation;
+export const isBookedItem = (i: ItineraryItem) => !!i.day && (i.category === 'travel' || i.category === 'stay') && (!!i.details?.confirmation || !!i.details?.booked);
 
 /** The stage worked out from dates and plans alone, ignoring any override. */
 export function autoStage(trip: Trip, items: ItineraryItem[], today: string): TripStage {
