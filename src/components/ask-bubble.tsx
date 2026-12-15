@@ -10,7 +10,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ASK_CREDITS, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
-import { askPageFor, closeAskBubble, NO_BUBBLE, openAskBubble, panelChatId, pageStarters, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
+import { askPageFor, closeAskBubble, newPanelChat, NO_BUBBLE, openAskBubble, panelChatId, usePanelHasChat, pageStarters, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
 import { currentJoinAsk, subscribeJoin } from '@/lib/join-prompt';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
@@ -115,6 +115,7 @@ function Bubble({ phone, bottom }: { phone: boolean; bottom: number }) {
 function Panel({ phone, open, footer, children }: { phone: boolean; open: boolean; footer?: string; children: React.ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const hasChat = usePanelHasChat();
   const head = (
     <View style={[styles.head, { borderBottomColor: theme.backgroundSelected }]}>
       <View style={styles.headTitle}>
@@ -125,6 +126,13 @@ function Panel({ phone, open, footer, children }: { phone: boolean; open: boolea
           Ask AI
         </ThemedText>
       </View>
+      {hasChat ? (
+        <Pressable onPress={newPanelChat} accessibilityRole="button" hitSlop={8}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+            ＋ New question
+          </ThemedText>
+        </Pressable>
+      ) : null}
       <Pressable
         onPress={() => {
           // The conversation in progress carries on there; otherwise a fresh Ask AI page.

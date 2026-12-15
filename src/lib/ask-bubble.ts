@@ -59,9 +59,21 @@ export const takeBubbleAsk = () => {
 /** The conversation on screen in the panel (null before the first question), for "Full page". */
 let panelChat: string | null = null;
 export const setPanelChat = (id: string | null) => {
+  if (panelChat === id) return;
   panelChat = id;
+  emit();
 };
 export const panelChatId = () => panelChat;
+/** Whether the panel has a conversation on screen (its header then offers "New question"). */
+export const usePanelHasChat = () => useSyncExternalStore(subscribe, () => panelChat !== null, () => false);
+
+/** The panel header's "New question": the conversation in the panel clears when this changes. */
+let newChats = 0;
+export const newPanelChat = () => {
+  newChats++;
+  emit();
+};
+export const useNewPanelChat = () => useSyncExternalStore(subscribe, () => newChats, () => 0);
 
 /** Hides the bubble while `hide` is true and the calling component is on screen. */
 export function useHideAskBubble(hide = true) {

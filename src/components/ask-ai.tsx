@@ -12,6 +12,7 @@ import { AskQuickLook, type LookCard } from '@/components/ask-quick-look';
 import { AddToTripButton } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TopUpCredits } from '@/components/top-up-credits';
+import { ResourceCover } from '@/components/trip-resources-ui';
 import { openTripPicker } from '@/components/trip-picker';
 import { ErrorText } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
@@ -33,7 +34,7 @@ import { askToJoin } from '@/lib/join-prompt';
 import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
 import { PHOTO_CARD_KINDS } from '@/lib/ask-cards';
-import { setPanelChat, takeBubbleAsk, useBubbleAsk, type AskPage } from '@/lib/ask-bubble';
+import { setPanelChat, takeBubbleAsk, useBubbleAsk, useNewPanelChat, type AskPage } from '@/lib/ask-bubble';
 import type { User } from '@/lib/types';
 
 /*
@@ -209,6 +210,17 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     setError(null);
     if (!panel) router.setParams({ chat: undefined, q: undefined });
   };
+  // The panel header's "New question".
+  const newAsked = useNewPanelChat();
+  const newSeen = useRef(newAsked);
+  useEffect(() => {
+    if (!panel || newAsked === newSeen.current) return;
+    newSeen.current = newAsked;
+    const t = setTimeout(newChat, 0);
+    return () => clearTimeout(t);
+    // newChat is recreated each render; this runs only when the header asks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newAsked]);
   // The panel: a question from an ask box elsewhere on the page starts a new conversation (once the one on
   // screen is cleared and credits are known).
   const bubbleAsk = useBubbleAsk();
@@ -346,20 +358,23 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
 
   return (
     <View style={{ gap: Spacing.four, paddingBottom: Spacing.four }}>
-      <View style={styles.topBar}>
-        <Pressable onPress={newChat} disabled={busy} accessibilityRole="button" hitSlop={8}>
-          <ThemedText style={{ color: Accent, fontWeight: '700' }}>＋ New question</ThemedText>
-        </Pressable>
-        <View style={styles.topRight}>
-          {phone ? null : (
-            <Pressable onPress={() => router.push('/trips/ai')} accessibilityRole="link" hitSlop={8}>
-              <ThemedText type="small" themeColor="textSecondary">
-                ✨ Plan a whole trip
-              </ThemedText>
-            </Pressable>
-          )}
+      {panel ? null : (
+        // Stays at the top while the conversation scrolls, so a new question is always one tap away.
+        <View style={[styles.topBar, styles.topBarSticky, { backgroundColor: theme.background }]}>
+          <Pressable onPress={newChat} disabled={busy} accessibilityRole="button" hitSlop={8}>
+            <ThemedText style={{ color: Accent, fontWeight: '700' }}>＋ New question</ThemedText>
+          </Pressable>
+          <View style={styles.topRight}>
+            {phone ? null : (
+              <Pressable onPress={() => router.push('/trips/ai')} accessibilityRole="link" hitSlop={8}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  ✨ Plan a whole trip
+                </ThemedText>
+              </Pressable>
+            )}
+          </View>
         </View>
-      </View>
+      )}
 
       {loading ? <ActivityIndicator color={Accent} /> : null}
 
@@ -849,19 +864,19 @@ function PhotoCard({ card, onOpen }: { card: LookCard; onOpen: () => void }) {
     kicker = card.ranked ? 'RANKED LIST' : 'LIST';
     title = card.title;
     sub = [`${card.places} places`, card.saves ? `♥ ${card.saves}` : ''].filter(Boolean).join(' · ');
-    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#5b3b8c', '#0E9F8B']} style={StyleSheet.absoluteFill} />;
+    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <ResourceCover kind="list" id={card.id} name={card.title} cityKey={card.cityKey} height={150} />;
     plus = <AddToTripButton thing={{ kind: 'list', key: card.id, name: card.title, location: card.cityKey }} />;
   } else if (card.kind === 'day') {
     kicker = 'SAMPLE DAY';
     title = card.title;
     sub = card.stops.slice(0, 3).join(' → ');
-    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#8a4b16', '#E0A030']} style={StyleSheet.absoluteFill} />;
+    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <ResourceCover kind="day" id={dayHeartKey(card.cityKey, card.dayId)} name={card.title} cityKey={card.cityKey} height={150} />;
     plus = <AddToTripButton thing={{ kind: 'day', key: dayHeartKey(card.cityKey, card.dayId), name: card.title, location: card.cityKey }} />;
   } else if (card.kind === 'area') {
     kicker = 'NEIGHBOURHOOD';
     title = card.name;
     sub = card.blurb;
-    image = <LinearGradient colors={['#0B5D73', '#3b8fa8']} style={StyleSheet.absoluteFill} />;
+    image = <ResourceCover kind="area" id={areaHeartKey(card.cityKey, card.areaKey)} name={card.name} cityKey={card.cityKey} height={150} />;
     plus = <AddToTripButton thing={{ kind: 'area', key: areaHeartKey(card.cityKey, card.areaKey), name: card.name, location: card.cityKey }} />;
   } else if (card.kind === 'airline') {
     kicker = 'AIRLINE';
@@ -1161,6 +1176,8 @@ const styles = StyleSheet.create({
   know: { borderRadius: 18, padding: Spacing.four, gap: Spacing.one },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
+  // Web only: React Native has no sticky; the page itself scrolls on /ask.
+  topBarSticky: Platform.OS === 'web' ? ({ position: 'sticky', top: 0, zIndex: 5, paddingVertical: Spacing.two } as object) : {},
   topRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexShrink: 1 },
   userRow: { alignItems: 'flex-end' },
   userBubble: { maxWidth: '80%', borderRadius: 20, borderBottomRightRadius: 6, paddingVertical: Spacing.two + 2, paddingHorizontal: Spacing.three + 2 },
