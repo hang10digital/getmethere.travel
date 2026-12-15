@@ -15,7 +15,8 @@ import { localToday } from './today-view';
 
 const mapsUrl = (item: ItineraryItem) => {
   const d = item.details;
-  const q = item.category === 'travel' ? d.to : [d.placeName ?? item.title, d.location].filter(Boolean).join(', ');
+  // A saved street address is the exact spot.
+  const q = item.category === 'travel' ? d.toAddress || d.to : d.address || [d.placeName ?? item.title, d.location].filter(Boolean).join(', ');
   return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : null;
 };
 

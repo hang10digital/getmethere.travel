@@ -33,9 +33,11 @@ async function lookUpStays(items: ItineraryItem[]): Promise<Record<string, Print
   const found = await Promise.all(
     stays.map(async (s) => {
       const where = s.details.location?.trim();
+      // An address saved on the plan wins; the lookup still fills in the phone and website.
+      const own = s.details.address?.trim();
       if (looksLikeAddress(where)) return [s.id, { address: where }] as const;
       const info = await withTimeout(osmDetails([s.title, where].filter(Boolean).join(', ')), 5000);
-      return [s.id, info ? { address: info.address, phone: info.phone, website: info.website } : {}] as const;
+      return [s.id, info ? { address: own || info.address, phone: info.phone, website: info.website } : own ? { address: own } : {}] as const;
     }),
   );
   return Object.fromEntries(found);
