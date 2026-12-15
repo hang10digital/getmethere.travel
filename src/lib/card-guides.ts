@@ -1,17 +1,40 @@
 import type { LineIconName } from '@/components/line-icon';
 
+import { COBRAND_GUIDES } from './card-guides-cobrand';
+
 /**
  * Guides to single travel credit cards: what each earns, its yearly fee and what offsets it, lounges
- * and status, and who it suits. Ids match wallet.ts CARDS, so the page shows the card art and the
+ * and status, who it suits, our take, how to use it well and how it compares. Airline and hotel
+ * co-brand cards live in card-guides-cobrand.ts; welcome offers in card-offers.ts (dated, they hide
+ * themselves when stale) and Apply links in card-links.ts. Ids match wallet.ts CARDS, so the page shows the card art and the
  * reader's own card is marked. Checked December 2026 against these dated sources: The Points Guy's Amex
  * Gold vs Platinum (Oct 2026) and Venture vs Venture X (Dec 2026), AwardWallet's Sapphire Preferred vs
  * Reserve (Oct 2026) and NerdWallet's Strata Elite vs Venture X (Dec 2026) and Bilt Palladium vs
  * Venture X (Sep 2026). Fees and credits change, so each page says when it was checked and links to the
- * issuer; welcome offers change every few weeks, so we never quote them.
+ * issuer; welcome offers are kept apart, in card-offers.ts, with the day each was checked.
  */
+
+/** Spending groups for the "a year with this card" sum. */
+export type SpendKind = 'dining' | 'groceries' | 'gas' | 'flights' | 'hotels' | 'other';
+export type CardKind = 'bank' | 'cash' | 'airline' | 'hotel';
 
 export type CardGuide = {
   id: string;
+  kind: CardKind;
+  /** Points a dollar in each spending group, on the card alone (no portal bookings). For co-brands,
+   * flights and hotels mean the card's own airline or hotel group. */
+  rates: Record<SpendKind, number>;
+  /** A short note on caps or catches behind the rates. */
+  ratesNote?: string;
+  /** Cents a point when it differs from the program's value (cash-back cards on their own). */
+  cents?: number;
+  /** Our take, two or three short paragraphs. */
+  review: string[];
+  /** How to get the most from it. */
+  useWell: string[];
+  /** How it stacks up against other cards we cover. */
+  vs: { id: string; text: string }[];
+  faq: { q: string; a: string }[];
   /** The rewards program its points belong to (rewards-data.ts id). */
   program: string;
   /** "$895 a year". */
@@ -32,10 +55,32 @@ export type CardGuide = {
 
 const CHECKED = 'December 2026';
 
-export const CARD_GUIDES: CardGuide[] = [
+const BANK_GUIDES: CardGuide[] = [
   {
     id: 'chase-sapphire-preferred',
     program: 'chase-ur',
+    kind: 'bank',
+    rates: { dining: 3, groceries: 1, gas: 3, flights: 2, hotels: 2, other: 1 },
+    ratesNote: 'Groceries earn 3x only when bought online (not Walmart, Target or wholesale clubs).',
+    review: [
+      'The Sapphire Preferred is the card most people in points start with, and for good reason. The fee is low, the points move to more than a dozen airlines and hotels, and the travel cover (primary rental car insurance, trip delay, lost bags) is better than many cards that cost far more.',
+      'It isn’t the card that earns the most on any one thing, and it has no lounges. What it does is turn everyday dining and travel into points you can move to United, Southwest, Flying Blue, Aeroplan, Hyatt and others when you’re ready to book.',
+    ],
+    useWell: [
+      'Book through Chase Travel once a year to use the hotel credit; that alone covers most of the fee.',
+      'Move points to partners instead of using them in the Chase portal. Hyatt (now 4:3) and airline sweet spots are where they shine.',
+      'Pair it with a no-fee Freedom Unlimited: earn 1.5x on everything there, then pool the points here so they can transfer.',
+      'Pay for rental cars with it and decline the counter cover: this card’s cover is primary.',
+    ],
+    vs: [
+      { id: 'chase-sapphire-reserve', text: 'The Reserve adds lounges, a $300 travel credit and Hyatt at 1:1 for a far higher fee. Most people should start here.' },
+      { id: 'capital-one-venture', text: 'The Venture earns 2x on everything for the same fee; the Preferred earns more on dining and has better partners for US travellers.' },
+      { id: 'citi-strata-premier', text: 'The Strata Premier earns 3x on more everyday spending (groceries, gas, travel), but Chase’s partners and travel cover are stronger.' },
+    ],
+    faq: [
+      { q: 'Can I get it if I’ve had a Sapphire before?', a: 'Chase usually won’t give a welcome offer if you’ve had the offer on any Sapphire card recently, and it limits how many new cards you can have opened lately. Check the terms on Chase’s page.' },
+      { q: 'Is the hotel credit easy to use?', a: 'Yes, for most people. Book one hotel stay through Chase Travel in your card year and up to $100 comes back.' },
+    ],
     fee: '$95 a year',
     bestFor: 'A first travel card: low fee, useful points and Chase’s transfer partners.',
     earn: [
@@ -62,6 +107,28 @@ export const CARD_GUIDES: CardGuide[] = [
   {
     id: 'chase-sapphire-reserve',
     program: 'chase-ur',
+    kind: 'bank',
+    rates: { dining: 3, groceries: 1, gas: 1, flights: 4, hotels: 4, other: 1 },
+    ratesNote: 'Flights and hotels earn 4x when booked direct with the airline or hotel.',
+    review: [
+      'The Reserve is Chase’s premium card: Sapphire Lounges and Priority Pass, Hyatt transfers at 1:1, and the best insurance in Chase’s line-up. After the 2025 refresh it also carries a long list of credits, and that list is what you have to weigh against the fee.',
+      'The $300 travel credit is as good as cash for anyone who travels. The Edit hotels, dining, ticket and subscription credits are worth something only if you’d spend there anyway.',
+    ],
+    useWell: [
+      'Let the $300 travel credit soak up your first travel purchases each card year; almost anything travel counts.',
+      'Move points to Hyatt at 1:1. It’s the best everyday use of Chase points and the main gap versus the Preferred.',
+      'Use Chase Sapphire Lounges where they exist; they’re a clear step up from most Priority Pass lounges.',
+      'Write down which credits you’ll actually use. If it’s only the travel credit, the Preferred is the better deal.',
+    ],
+    vs: [
+      { id: 'chase-sapphire-preferred', text: 'The Preferred keeps the same partners (Hyatt at 4:3) and most of the cover for $700 less a year.' },
+      { id: 'amex-platinum', text: 'The Platinum has more lounges and hotel status; the Reserve’s credits are easier to use and Hyatt at 1:1 is its edge.' },
+      { id: 'capital-one-venture-x', text: 'The Venture X gives lounges and a $300 credit for $400 less, with weaker partners for US airlines.' },
+    ],
+    faq: [
+      { q: 'Do extra cardholders get lounge access?', a: 'Yes, but each extra card costs $195 a year.' },
+      { q: 'Is it worth it over the Preferred?', a: 'Only if you’ll use the lounges, transfer to Hyatt often and use several of the credits on things you already buy.' },
+    ],
     fee: '$795 a year',
     bestFor: 'Frequent travellers who’ll use the credits, Chase Sapphire Lounges and Hyatt at 1:1.',
     earn: [
@@ -92,6 +159,27 @@ export const CARD_GUIDES: CardGuide[] = [
   {
     id: 'amex-gold',
     program: 'amex-mr',
+    kind: 'bank',
+    rates: { dining: 4, groceries: 4, gas: 1, flights: 3, hotels: 1, other: 1 },
+    ratesNote: '4x at restaurants up to $50,000 a year and at US supermarkets up to $25,000 a year.',
+    review: [
+      'If most of your spending is on food, the Gold is the strongest earner we cover: 4 points a dollar at restaurants worldwide and at US supermarkets. Those Membership Rewards points move to Delta, Flying Blue, British Airways, Virgin Atlantic, Aeroplan, ANA and more.',
+      'The fee is high for a card without lounges. The monthly credits (Uber Cash, dining, Resy, Dunkin’) cover it if you’d use them anyway, but they reset each month and are easy to forget.',
+    ],
+    useWell: [
+      'Put every restaurant and grocery shop on it; that’s where the card earns its keep.',
+      'Load the Uber Cash into your Uber account and set a reminder for the dining credits each month.',
+      'Watch for Amex transfer bonuses to airlines like Flying Blue and Virgin Atlantic; they come a few times a year.',
+      'Pair it with a Blue Business Plus (2x on everything else) if you can get one.',
+    ],
+    vs: [
+      { id: 'amex-platinum', text: 'The Platinum is the lounge and status card; the Gold is the earning card. Many people hold both.' },
+      { id: 'chase-sapphire-preferred', text: 'The Preferred costs less and has better travel cover; the Gold earns more on food.' },
+    ],
+    faq: [
+      { q: 'Does it work abroad?', a: 'Yes, with no foreign transaction fees, and restaurants abroad earn 4x too. Supermarkets only earn 4x in the US.' },
+      { q: 'Why “up to” on the welcome offer?', a: 'Amex shows each person their own offer before they apply, and it can be lower than the headline. You see it before a hard credit check.' },
+    ],
     fee: '$325 a year',
     bestFor: 'Food lovers: lots of points on restaurants and US supermarkets.',
     earn: [
@@ -117,6 +205,28 @@ export const CARD_GUIDES: CardGuide[] = [
   {
     id: 'amex-platinum',
     program: 'amex-mr',
+    kind: 'bank',
+    rates: { dining: 1, groceries: 1, gas: 1, flights: 5, hotels: 1, other: 1 },
+    ratesNote: 'Flights earn 5x booked direct with the airline or through Amex Travel, up to $500,000 a year.',
+    review: [
+      'No card opens more airport lounges than the Platinum: Centurion Lounges, Priority Pass, Delta Sky Clubs when you fly Delta, and more. It also gives Hilton and Marriott Gold status.',
+      'Everything else is credits, and there are a lot of them. They can add up to well over the fee, but only if they line up with how you already spend. It earns little away from flights, so most people pair it with an earning card.',
+    ],
+    useWell: [
+      'Enrol in each credit in the Amex app the day you’re approved; many need it.',
+      'Use the hotel credit on a Fine Hotels + Resorts stay, which also brings breakfast, a late checkout and a property credit.',
+      'Book flights on it for 5x, then put everyday spending on a Gold or Blue Business Plus.',
+      'Check the Sky Club visit limits before relying on them; Delta caps visits each year.',
+    ],
+    vs: [
+      { id: 'capital-one-venture-x', text: 'The Venture X gets you Priority Pass and its own lounges for $500 less, with simpler credits.' },
+      { id: 'chase-sapphire-reserve', text: 'Similar price. The Platinum has more lounges and hotel status; the Reserve has easier credits and Hyatt at 1:1.' },
+      { id: 'amex-gold', text: 'The Gold earns far more day to day. Holding both covers earning and lounges.' },
+    ],
+    faq: [
+      { q: 'Can I bring guests into lounges?', a: 'Centurion Lounges allow guests only after a high yearly spend, or for a fee. Priority Pass allows two guests. Check each lounge before you go.' },
+      { q: 'Is it worth $895?', a: 'If you use the lounges often and at least the hotel, airline and Uber credits, yes. If not, a cheaper card will get you more.' },
+    ],
     fee: '$895 a year',
     bestFor: 'Frequent flyers who want the most lounges and will use the long list of credits.',
     earn: [
@@ -146,6 +256,28 @@ export const CARD_GUIDES: CardGuide[] = [
   {
     id: 'capital-one-venture-x',
     program: 'capital-one-miles',
+    kind: 'bank',
+    rates: { dining: 2, groceries: 2, gas: 2, flights: 2, hotels: 2, other: 2 },
+    ratesNote: 'Hotels and rental cars earn 10x, and flights 5x, when booked through Capital One Travel.',
+    review: [
+      'The Venture X is the premium card for people who don’t want homework. It earns 2 miles a dollar on everything, gives Priority Pass and Capital One Lounges, and its $300 travel credit plus 10,000 anniversary miles roughly cancel out the fee.',
+      'Its partners are strong for Europe and Asia (Flying Blue, British Airways, Turkish, Singapore, Qatar) but thin for flying US airlines, where only JetBlue is a partner.',
+    ],
+    useWell: [
+      'Book one trip a year through Capital One Travel to use the $300 credit; prices there usually match the airline.',
+      'Use miles to erase travel purchases at 1 cent each when no transfer gets you more.',
+      'Move miles to Flying Blue or Turkish for Europe and to Avianca LifeMiles for Star Alliance business class.',
+      'Add extra cardholders cheaply; they earn on your account (lounge access for them now costs extra).',
+    ],
+    vs: [
+      { id: 'capital-one-venture', text: 'The Venture earns the same 2x everywhere for $95, without lounges or the credit.' },
+      { id: 'chase-sapphire-reserve', text: 'The Reserve has better US partners and insurance at twice the fee.' },
+      { id: 'amex-platinum', text: 'The Platinum has more lounges and status, at $500 more a year.' },
+    ],
+    faq: [
+      { q: 'Does it have foreign transaction fees?', a: 'No.' },
+      { q: 'Can I use the $300 credit on any travel?', a: 'No, only on bookings made through Capital One Travel.' },
+    ],
     fee: '$395 a year',
     bestFor: 'Travellers who want lounges and simple earning without a huge fee.',
     earn: [
@@ -172,6 +304,23 @@ export const CARD_GUIDES: CardGuide[] = [
   {
     id: 'capital-one-venture',
     program: 'capital-one-miles',
+    kind: 'bank',
+    rates: { dining: 2, groceries: 2, gas: 2, flights: 2, hotels: 2, other: 2 },
+    ratesNote: 'Hotels, rental cars and vacation rentals earn 5x through Capital One Travel.',
+    review: [
+      'The Venture is the simplest travel card worth having: 2 miles a dollar on everything, a modest fee, and the same transfer partners as the Venture X.',
+      'There are no lounges and no yearly credits, so its value is all in the earning. For someone who spends broadly rather than mostly on dining, it often beats cards with fancier categories.',
+    ],
+    useWell: [
+      'Put everything on it; there are no categories to track.',
+      'Use miles to erase travel purchases at a flat cent each, or transfer them for more.',
+      'If you travel enough to use a $300 credit, look at the Venture X instead: it pays for itself.',
+    ],
+    vs: [
+      { id: 'capital-one-venture-x', text: 'Same earning on everyday spend; the Venture X adds lounges and a $300 credit for $300 more.' },
+      { id: 'chase-sapphire-preferred', text: 'Same fee. The Preferred earns more on dining and has better US partners and insurance.' },
+    ],
+    faq: [{ q: 'Does it have foreign transaction fees?', a: 'No.' }],
     fee: '$95 a year',
     bestFor: 'Anyone who wants 2 miles a dollar on everything, with no categories to track.',
     earn: [
@@ -189,6 +338,23 @@ export const CARD_GUIDES: CardGuide[] = [
   {
     id: 'citi-strata-elite',
     program: 'citi-ty',
+    kind: 'bank',
+    rates: { dining: 3, groceries: 1.5, gas: 1.5, flights: 1.5, hotels: 1.5, other: 1.5 },
+    ratesNote: 'Restaurants earn 6x on Friday and Saturday evenings. Citi Travel bookings earn 6x to 12x.',
+    review: [
+      'Citi’s premium card earns 1.5 points a dollar on everything, with Priority Pass and a few Admirals Club passes. Its real draw is Citi ThankYou’s partner list, which includes American AAdvantage at 1:1, something no other big bank offers.',
+      'The credits (hotel, splurge, Blacklane) are worth more than the fee on paper, but each needs a specific merchant or Citi Travel.',
+    ],
+    useWell: [
+      'Move points to AAdvantage for American and oneworld awards, or to Turkish and Avianca for Star Alliance.',
+      'Book a two-night hotel stay through Citi Travel each year for the hotel credit.',
+      'Pair it with a Double Cash (2x on everything) and pool the points here.',
+    ],
+    vs: [
+      { id: 'citi-strata-premier', text: 'The Premier earns 3x on more categories and transfers to the same partners for $95.' },
+      { id: 'capital-one-venture-x', text: 'The Venture X has easier credits and its own lounges; the Strata Elite has American as a partner.' },
+    ],
+    faq: [{ q: 'Do I need this to transfer to American?', a: 'No. The $95 Strata Premier transfers to American AAdvantage too.' }],
     fee: '$595 a year',
     bestFor: 'American Airlines flyers who want full transfers to AAdvantage and some Admirals Club visits.',
     earn: [
@@ -216,6 +382,23 @@ export const CARD_GUIDES: CardGuide[] = [
   {
     id: 'bilt',
     program: 'bilt-points',
+    kind: 'bank',
+    rates: { dining: 2, groceries: 2, gas: 2, flights: 2, hotels: 2, other: 2 },
+    ratesNote: 'The Palladium rates. Obsidian earns 3x on dining or groceries and 2x on travel; Blue earns 1x. Housing points depend on how much else you spend.',
+    review: [
+      'Bilt is the only card family that earns points on rent and, since 2026, on mortgage payments, without the usual card fee on rent. Its points are among the most useful there are: Hyatt, United, Atmos (Alaska), Flying Blue and Aeroplan all at 1:1.',
+      'The new three-card line-up (Blue, Obsidian, Palladium) ties how many housing points you earn to how much you put on the card otherwise. Read the current rules before you rely on the housing points.',
+    ],
+    useWell: [
+      'Pay rent or a mortgage through Bilt; that’s points most cards can’t earn.',
+      'Watch Rent Day on the 1st of each month for transfer bonuses.',
+      'Move points to Hyatt for hotels or to Atmos and United for flights.',
+    ],
+    vs: [
+      { id: 'chase-sapphire-preferred', text: 'Chase earns more on dining and has better insurance; Bilt earns on housing and transfers to Atmos (Alaska).' },
+      { id: 'capital-one-venture-x', text: 'Both earn 2x on everything at the top tier; Bilt’s partners are better for US airlines and Hyatt.' },
+    ],
+    faq: [{ q: 'Which Bilt card should I get?', a: 'Blue if you mainly want points on rent, Obsidian if you spend a lot on dining or groceries, Palladium if you’ll use the hotel credit and lounges.' }],
     fee: '$0 (Blue), $95 (Obsidian) or $495 (Palladium) a year',
     bestFor: 'Renters and homeowners who want points on housing payments.',
     earn: [
@@ -238,8 +421,197 @@ export const CARD_GUIDES: CardGuide[] = [
     site: 'https://www.bilt.com/card',
     checked: CHECKED,
   },
+  {
+    id: 'citi-strata-premier',
+    program: 'citi-ty',
+    kind: 'bank',
+    rates: { dining: 3, groceries: 3, gas: 3, flights: 3, hotels: 3, other: 1 },
+    ratesNote: 'Hotels, cars and attractions booked through Citi Travel earn 10x.',
+    review: [
+      'The Strata Premier is the best-value card in Citi’s line-up: 3 points a dollar on dining, supermarkets, gas and EV charging, and all travel, for $95 a year.',
+      'Its points transfer to the full Citi list, including American AAdvantage, Flying Blue, Turkish, Avianca LifeMiles, Virgin Atlantic and Qatar. It also unlocks full transfers for points earned on Citi’s no-fee cards.',
+    ],
+    useWell: [
+      'Use it for groceries and gas, where most travel cards only earn 1x.',
+      'Book one $500+ hotel stay through Citi Travel a year for the $100 hotel credit, which nearly covers the fee.',
+      'Pair it with a Double Cash and move those points here to transfer.',
+      'Use it for its trip delay and cancellation cover on round trips.',
+    ],
+    vs: [
+      { id: 'chase-sapphire-preferred', text: 'The Preferred has stronger insurance and Hyatt; the Premier earns 3x on more everyday spending and transfers to American.' },
+      { id: 'citi-strata-elite', text: 'The Elite adds Priority Pass and credits for $500 more; most people do better with the Premier.' },
+    ],
+    faq: [{ q: 'Does it have foreign transaction fees?', a: 'No.' }],
+    fee: '$95 a year',
+    bestFor: 'Everyday spenders: 3x on groceries, gas, dining and travel, with American as a partner.',
+    earn: [
+      { rate: '10x', on: 'Hotels, rental cars and attractions through Citi Travel' },
+      { rate: '3x', on: 'Dining, supermarkets, gas and EV charging, flights and hotels' },
+      { rate: '1x', on: 'Everything else' },
+    ],
+    credits: [{ title: 'Hotel credit', text: '$100 off one stay of $500 or more a year, booked through Citi Travel.' }],
+    perks: [
+      { icon: 'globe', title: 'Transfer partners', text: 'American AAdvantage, Flying Blue, Turkish, Avianca LifeMiles, Virgin Atlantic, Qatar and more.' },
+      { icon: 'check', title: 'Travel protections', text: 'Trip delay, cancellation and lost bag cover on round trips.' },
+    ],
+    pros: ['3x on groceries and gas, rare on a travel card', 'American AAdvantage at 1:1', 'Low fee, nearly covered by the hotel credit'],
+    cons: ['No lounges', 'Citi’s insurance is lighter than Chase’s', 'Hotel credit needs a $500 Citi Travel booking'],
+    worth: 'Use the hotel credit once and it costs about $0 a year. For broad everyday spenders it’s one of the best $95 cards.',
+    site: 'https://www.citi.com/credit-cards/citi-strata-premier-credit-card',
+    checked: CHECKED,
+  },
+  {
+    id: 'chase-freedom-unlimited',
+    program: 'chase-ur',
+    kind: 'cash',
+    cents: 1,
+    rates: { dining: 3, groceries: 1.5, gas: 1.5, flights: 1.5, hotels: 1.5, other: 1.5 },
+    ratesNote: 'Earns 3% at drugstores too, and 5% on Chase Travel bookings.',
+    review: [
+      'On paper the Freedom Unlimited is a cash-back card: 1.5% on everything, 3% on dining and drugstores, no yearly fee. Its secret is that it earns Chase Ultimate Rewards points.',
+      'Hold a Sapphire Preferred or Reserve as well and you can move those points over and transfer them to airlines and hotels, so every dollar earns 1.5 transferable points instead of 1.',
+    ],
+    useWell: [
+      'Use it for everything that doesn’t earn more on another card.',
+      'Move the points to your Sapphire account before you redeem, so they can transfer.',
+      'Don’t use it abroad: it charges a foreign transaction fee.',
+    ],
+    vs: [
+      { id: 'citi-double-cash', text: 'The Double Cash earns 2x on everything; the Freedom Unlimited earns 3x on dining and pairs with Chase’s better partners.' },
+      { id: 'chase-sapphire-preferred', text: 'They’re a team: the Preferred for dining and travel and its partners, the Freedom Unlimited for everything else.' },
+    ],
+    faq: [{ q: 'Can its points transfer on their own?', a: 'No. Without a Sapphire or Ink Preferred card they’re cash back at a cent each.' }],
+    fee: 'No yearly fee',
+    bestFor: 'A no-fee partner for a Sapphire card: 1.5x on everything else.',
+    earn: [
+      { rate: '5x', on: 'Travel booked through Chase Travel' },
+      { rate: '3x', on: 'Dining and drugstores' },
+      { rate: '1.5x', on: 'Everything else' },
+    ],
+    credits: [{ title: 'DoorDash', text: 'Six months of DashPass.' }],
+    perks: [
+      { icon: 'check', title: 'Protections', text: 'Purchase protection, extended warranty, trip cancellation cover and secondary rental car cover.' },
+      { icon: 'wallet', title: 'Points pooling', text: 'Move points to a Sapphire card to transfer them to airlines and hotels.' },
+    ],
+    pros: ['No yearly fee', '1.5x on everything', 'Points transfer when paired with a Sapphire'],
+    cons: ['Foreign transaction fee', 'Cash back only, on its own'],
+    worth: 'It costs nothing, so it’s worth it as soon as you use it. Paired with a Sapphire, it’s one of the best everyday cards.',
+    site: 'https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited',
+    checked: CHECKED,
+  },
+  {
+    id: 'citi-double-cash',
+    program: 'citi-ty',
+    kind: 'cash',
+    cents: 1,
+    rates: { dining: 2, groceries: 2, gas: 2, flights: 2, hotels: 2, other: 2 },
+    review: [
+      'The Double Cash earns 2% on everything (1% when you buy, 1% when you pay) with no yearly fee. It pays out in Citi ThankYou points.',
+      'On its own, those points are cash at a cent each. With a Strata Premier or Strata Elite, they transfer 1:1 to American, Flying Blue, Turkish and Citi’s other partners, which makes it one of the best everyday cards for points.',
+    ],
+    useWell: [
+      'Use it for everything outside your other cards’ bonus groups.',
+      'Pool its points into a Strata Premier or Elite account before you redeem.',
+      'Keep it at home: it charges a 3% fee abroad.',
+    ],
+    vs: [
+      { id: 'chase-freedom-unlimited', text: 'The Freedom Unlimited earns 1.5x but 3x on dining; the Double Cash earns 2x on everything.' },
+      { id: 'amex-blue-business-plus', text: 'The Blue Business Plus earns 2x too, as Amex points, but only on the first $50,000 a year and you need a business.' },
+    ],
+    faq: [{ q: 'Is it really 2%?', a: 'Yes: 1 point when you buy and 1 more when you pay the bill.' }],
+    fee: 'No yearly fee',
+    bestFor: 'Simple 2x on everything, turning into transferable points with a Strata card.',
+    earn: [
+      { rate: '2x', on: 'Everything (1x when you buy, 1x when you pay)' },
+      { rate: '3x', on: 'Hotels, cars and attractions through Citi Travel' },
+    ],
+    credits: [],
+    perks: [{ icon: 'wallet', title: 'Points pooling', text: 'Move points to a Strata Premier or Elite to transfer them to airlines.' }],
+    pros: ['No yearly fee', '2x on everything', 'Transfers 1:1 with a Strata card'],
+    cons: ['3% foreign transaction fee', 'No travel cover'],
+    worth: 'Free to hold, so yes. It shines next to a Strata Premier.',
+    site: 'https://www.citi.com/credit-cards/citi-double-cash-credit-card',
+    checked: CHECKED,
+  },
+  {
+    id: 'amex-blue-business-plus',
+    program: 'amex-mr',
+    kind: 'bank',
+    rates: { dining: 2, groceries: 2, gas: 2, flights: 2, hotels: 2, other: 2 },
+    ratesNote: '2x on the first $50,000 a year, then 1x.',
+    review: [
+      'A business card with no yearly fee that earns 2 Membership Rewards points on everything, up to $50,000 a year. Unlike most no-fee cards, its points transfer to Amex’s airline and hotel partners on their own.',
+      'You need a business to apply, but that can be a side business or freelance work. It doesn’t add to your personal credit report each month.',
+    ],
+    useWell: [
+      'Use it for everything that doesn’t earn 4x on an Amex Gold.',
+      'Transfer points to Flying Blue, Virgin Atlantic, British Airways or Aeroplan when there’s a bonus.',
+      'Switch to another card once you pass $50,000 in a year.',
+    ],
+    vs: [
+      { id: 'citi-double-cash', text: 'Both earn 2x. The Blue Business Plus transfers alone; the Double Cash needs a Strata card but has no cap.' },
+      { id: 'amex-gold', text: 'They’re a pair: the Gold for food, this card for everything else.' },
+    ],
+    faq: [{ q: 'Do I need a big business?', a: 'No. Sole proprietors and side businesses can apply, using their own name and Social Security number.' }],
+    fee: 'No yearly fee',
+    bestFor: 'Small business owners and freelancers: 2x Amex points on everything.',
+    earn: [
+      { rate: '2x', on: 'Everything, up to $50,000 a year' },
+      { rate: '1x', on: 'After that' },
+    ],
+    credits: [],
+    perks: [{ icon: 'globe', title: 'Transfer partners', text: 'Every Amex partner, without a premium card.' }],
+    pros: ['No yearly fee', '2x on everything', 'Points transfer on their own'],
+    cons: ['Needs a business', '2x stops at $50,000 a year', 'Foreign transaction fee'],
+    worth: 'Free to hold, and the best no-fee card for transferable points if you have a business.',
+    site: 'https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-blue-business-plus-credit-card-amex/',
+    checked: CHECKED,
+  },
 ];
+
+export const CARD_GUIDES: CardGuide[] = [...BANK_GUIDES, ...COBRAND_GUIDES];
 
 export const cardGuide = (id: string | undefined | null) => CARD_GUIDES.find((c) => c.id === id) ?? null;
 export const cardGuideHref = (id: string) => `/rewards/cards/${id}` as const;
 export const cardGuidesFor = (program: string) => CARD_GUIDES.filter((c) => c.program === program);
+
+// ── A year with the card ─────────────────────────────────────────────────────────────────────────
+
+/** A sample year of spending, $30,000 in all, used to compare cards on the same footing. */
+export const SPEND_PROFILE: { kind: SpendKind; label: string; spend: number }[] = [
+  { kind: 'dining', label: 'Dining', spend: 5000 },
+  { kind: 'groceries', label: 'Groceries', spend: 6000 },
+  { kind: 'gas', label: 'Gas', spend: 2000 },
+  { kind: 'flights', label: 'Flights', spend: 3000 },
+  { kind: 'hotels', label: 'Hotels', spend: 2000 },
+  { kind: 'other', label: 'Everything else', spend: 12000 },
+];
+
+export const SPEND_TOTAL = SPEND_PROFILE.reduce((n, s) => n + s.spend, 0);
+
+/** Cents a point for this card: its own figure, else the program's value. */
+export const cardCents = (g: CardGuide, programValue: number | undefined) => g.cents ?? programValue;
+
+/** Points and their worth from the sample year, before credits. */
+export function yearSum(g: CardGuide, cents: number | undefined) {
+  const rows = SPEND_PROFILE.map((s) => ({ ...s, rate: g.rates[s.kind], points: s.spend * g.rates[s.kind] }));
+  const points = rows.reduce((n, r) => n + r.points, 0);
+  const value = cents !== undefined ? (points * cents) / 100 : undefined;
+  return { rows, points, value };
+}
+
+/** The yearly fee in dollars, for sorting and sums (the first-year waiver is left out). */
+export function feeDollars(g: CardGuide): number {
+  if (/^no yearly fee/i.test(g.fee)) return 0;
+  const all = [...g.fee.matchAll(/\$([\d,]+)/g)].map((m) => Number(m[1].replace(/,/g, '')));
+  // "$0 the first year, then $150": the ongoing fee is the last one. Bilt's range: its top card.
+  return all.length ? all[all.length - 1] : 0;
+}
+
+/** Whether the card opens airport lounges on every trip (a "Lounges" perk; a few passes don't count). */
+export const hasLounges = (g: CardGuide) => g.perks.some((p) => /^Lounges/.test(p.title));
+
+export const CARD_KIND_LABELS: Record<CardKind, string> = { bank: 'Travel points', cash: 'No-fee everyday', airline: 'Airline', hotel: 'Hotel' };
+
+/** "Chase Sapphire Preferred", "Delta SkyMiles Platinum", "Bilt Mastercard". */
+export const cardName = (card: { name: string; issuer: string }) => (card.name.startsWith(card.issuer) || card.issuer === 'Bilt' ? card.name : `${card.issuer} ${card.name}`);

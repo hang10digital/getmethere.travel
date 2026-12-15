@@ -3,6 +3,7 @@ import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react
 
 import { BackLink } from '@/components/hero-top';
 import { brandStyles, LinkPill, LoyaltyBox, PillRow, PlainPill, QuietLinks } from '@/components/brand-ui';
+import { sweetSpotsFor } from '@/lib/sweet-spots';
 import { ArticleColumns, articleStyles, Callout, Compare, Faq, IconCards, InfoTable, PointList, Rich, StatBox, Steps, TextCards, ToolsEnd, type ArticleSection, type GlanceFact, type ToolLink } from '@/components/article-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
@@ -178,6 +179,19 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
     });
   }
   sections.push({ id: 'uses', heading: 'Good uses', body: <TextCards items={r.uses} /> });
+  const spots = sweetSpotsFor(r.id);
+  if (spots.length) {
+    sections.push({
+      id: 'sweet-spots',
+      heading: 'Sweet spots',
+      body: (
+        <View style={{ gap: Spacing.three }}>
+          <TextCards items={spots.map((sp) => `**${sp.title}**: ${sp.price}. ${sp.why}`)} icon="tag" />
+          <Rich text="More awards that cost fewer points than you'd expect: [all sweet spots](/rewards/sweet-spots)." small />
+        </View>
+      ),
+    });
+  }
   // The beginner sections already cover expiry and family sharing, so those lines aren't repeated.
   const goodToKnow = b ? r.goodToKnow.filter((l) => !/expire|family sharing|household|pool/i.test(l)) : r.goodToKnow;
   if (goodToKnow.length) sections.push({ id: 'good-to-know', heading: 'Good to know', body: <PointList items={goodToKnow} icon="info" /> });

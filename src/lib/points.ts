@@ -22,12 +22,22 @@ export const POINT_VALUES: Record<string, number> = {
   'virgin-atlantic': 1.3,
   southwest: 1.3,
   jetblue: 1.3,
+  emirates: 1.0,
+  qatar: 1.4,
+  singapore: 1.3,
+  cathay: 1.3,
+  lifemiles: 1.5,
+  turkish: 1.3,
+  ana: 1.4,
+  iberia: 1.4,
   // Hotels
   marriott: 0.75,
   hilton: 0.5,
   hyatt: 1.8,
   ihg: 0.55,
   accor: 2,
+  wyndham: 0.9,
+  choice: 0.6,
   // Card points
   'amex-mr': 1.6,
   'chase-ur': 1.6,
@@ -51,7 +61,7 @@ export const pointValue = (id: string | undefined | null) => (id ? POINT_VALUES[
 export const valuedPrograms = (): RewardsProgram[] => REWARDS.filter((r) => POINT_VALUES[r.id] !== undefined);
 
 /** "$1,234" for a dollar amount. */
-export const dollars = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+export const dollars = (n: number) => `${n < -0.5 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 /** "1.6¢". */
 export const centsLabel = (c: number) => `${c >= 10 ? c.toFixed(0) : Math.abs(c * 10 - Math.round(c * 10)) > 0.01 && c < 1 ? c.toFixed(2) : c.toFixed(1)}¢`;
 export const pointsLabel = (n: number) => Math.round(n).toLocaleString('en-US');

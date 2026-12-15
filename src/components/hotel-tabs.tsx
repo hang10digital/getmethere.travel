@@ -7,13 +7,12 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type HotelTab = 'deals' | 'search' | 'points' | 'brands' | 'rewards';
-const TABS: { value: HotelTab; label: string; href: '/hotels' | '/hotels/search' | '/hotels/points' | '/hotels/brands' | '/hotels/rewards' }[] = [
+export type HotelTab = 'deals' | 'search' | 'points' | 'brands';
+const TABS: { value: HotelTab; label: string; href: '/hotels' | '/hotels/search' | '/hotels/points' | '/hotels/brands' }[] = [
   { value: 'deals', label: 'Browse', href: '/hotels' },
   { value: 'search', label: 'Search', href: '/hotels/search' },
   { value: 'points', label: 'Points', href: '/hotels/points' },
   { value: 'brands', label: 'Brands', href: '/hotels/brands' },
-  { value: 'rewards', label: 'Rewards', href: '/hotels/rewards' },
 ];
 
 /**

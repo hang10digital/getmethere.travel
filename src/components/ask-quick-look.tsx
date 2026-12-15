@@ -47,6 +47,8 @@ const KICKER: Record<LookCard['kind'], string> = {
   airline: 'Airline',
   brand: 'Hotel group',
   rewards: 'Rewards program',
+  card: 'Card guide',
+  howto: 'Points how-to',
 };
 
 const resourceOf = (kind: TripResource['kind'], key: string, name: string, location?: string): TripResource => ({
@@ -283,6 +285,46 @@ function Body({ card }: { card: LookCard }) {
             ))}
           </View>
         ) : null}
+      </>
+    );
+  }
+  if (card.kind === 'card') {
+    return (
+      <>
+        <Banner colors={['#1d2b3a', '#4a6a8a']} icon="💳" />
+        <Title title={card.name} sub={[card.fee, card.programName].filter(Boolean).join(' · ')} />
+        <ThemedText type="small" style={{ lineHeight: 20 }}>
+          Best for {card.bestFor.charAt(0).toLowerCase() + card.bestFor.slice(1)}
+        </ThemedText>
+        {card.offer ? (
+          <ThemedText type="smallBold" style={{ lineHeight: 20 }}>
+            Welcome offer: {card.offer}
+          </ThemedText>
+        ) : null}
+        {card.pros.map((p) => (
+          <ThemedText key={p} type="small" style={{ lineHeight: 20 }}>
+            + {p}
+          </ThemedText>
+        ))}
+        {card.cons.map((c) => (
+          <ThemedText key={c} type="small" themeColor="textSecondary" style={{ lineHeight: 20 }}>
+            − {c}
+          </ThemedText>
+        ))}
+        <ThemedText type="small" themeColor="textSecondary">
+          General information, not financial advice. Terms change, so check the issuer&apos;s page before you apply.
+        </ThemedText>
+      </>
+    );
+  }
+  if (card.kind === 'howto') {
+    return (
+      <>
+        <Banner colors={['#0f4a44', '#0E9F8B']} icon="💡" />
+        <Title title={card.title} sub="Rewards" />
+        <ThemedText type="small" style={{ lineHeight: 20 }}>
+          {card.blurb}
+        </ThemedText>
       </>
     );
   }

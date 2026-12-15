@@ -1,5 +1,5 @@
 /** Cards with a page of their own, shown as photo cards in a sideways row (the rest take the full width). */
-export const PHOTO_CARD_KINDS = ['trip', 'place', 'experience', 'guide', 'airport', 'list', 'day', 'area', 'airline', 'brand', 'rewards'] as const;
+export const PHOTO_CARD_KINDS = ['trip', 'place', 'experience', 'guide', 'airport', 'list', 'day', 'area', 'airline', 'brand', 'rewards', 'card', 'howto'] as const;
 
 /** A card under an Ask AI answer (api/ask.ts builds them, components/ask-ai.tsx draws them). */
 export type AskCard =
@@ -20,6 +20,10 @@ export type AskCard =
   | { kind: 'airline'; code: string; name: string; alliance?: string; country?: string; hubs: string[]; loyalty?: string; summary?: string }
   | { kind: 'brand'; id: string; name: string; loyalty?: string; brands: string[]; summary: string }
   | { kind: 'rewards'; id: string; name: string; by: string; unit: string; programKind: string; summary: string; uses: string[] }
+  /** A credit card guide, with its welcome offer when one is current (checked date included). */
+  | { kind: 'card'; id: string; name: string; fee: string; bestFor: string; offer?: string; programName?: string; pros: string[]; cons: string[] }
+  /** A rewards how-to or tool page (/rewards/learn/…, /rewards/transfers, /rewards/bonuses, /rewards/sweet-spots, /rewards/cards). */
+  | { kind: 'howto'; path: string; title: string; blurb: string }
   | { kind: 'flights'; from: string; to: string; depart: string; return?: string; adults?: number; cabin?: string }
   | { kind: 'hotels'; where: string; checkin: string; checkout: string; adults: number }
   | { kind: 'directions'; from: string; to: string; mode: 'transit' | 'driving' | 'walking' };
@@ -58,6 +62,10 @@ export function askCardPath(card: AskCard): string | null {
       return `/hotel-brands/${card.id}`;
     case 'rewards':
       return `/rewards/${card.id}`;
+    case 'card':
+      return `/rewards/cards/${card.id}`;
+    case 'howto':
+      return /^\/rewards\/[a-z0-9/-]*$/.test(card.path) ? card.path : null;
     default:
       return null;
   }

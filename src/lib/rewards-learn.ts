@@ -60,7 +60,10 @@ const T = {
   deals: { href: '/flights/points', icon: 'plane', title: 'Points deals', note: 'Award trips where points go furthest.' },
   hotelPoints: { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Hotels where your points go furthest.' },
   search: { href: '/flights/search', icon: 'search', title: 'Flight search', note: 'The cash price, to compare with the award.' },
-  programs: { href: '/rewards', icon: 'globe', title: 'Program guides', note: 'Earning, status and good uses for 15 programs.' },
+  programs: { href: '/rewards', icon: 'globe', title: 'Program guides', note: 'Earning, status and good uses for 30 programs.' },
+  chart: { href: '/rewards/transfers', icon: 'shuffle', title: 'Transfer chart', note: 'Which card points move where, and which book each airline.' },
+  spots: { href: '/rewards/sweet-spots', icon: 'lightbulb', title: 'Sweet spots', note: 'Awards that cost far fewer points than you’d expect.' },
+  bonuses: { href: '/rewards/bonuses', icon: 'gift', title: 'Transfer bonuses', note: 'Live bonuses on moving card points, checked weekly.' },
   lounges: { href: '/flights/lounges', icon: 'luggage', title: 'Lounges', note: 'Which lounges your cards and status open.' },
   alerts: { href: '/pricing', icon: 'clock', title: 'Award seat alerts', note: 'Coming to the Jetsetter plan.', soon: true },
 } satisfies Record<string, Tool>;
@@ -630,6 +633,447 @@ export const LEARN: LearnGuide[] = [
       },
     ],
     tools: [T.wallet, T.programs, T.worth],
+    updated: 'December 2026',
+  },
+  {
+    id: 'status-match',
+    title: 'Status matches and challenges',
+    blurb: 'Turn the status you already have into status somewhere else, often for free.',
+    cover: { file: 'Cathay_Pacific_check-in_counters_at_Hong_Kong_Station_(20190129132336).jpg', path: '9/93', credit: 'N509FZ, CC BY-SA' },
+    glance: [
+      { icon: 'copy', label: 'Match', value: 'Status for status' },
+      { icon: 'clock', label: 'Challenge', value: 'Fly or stay to keep it' },
+      { icon: 'check', label: 'Often', value: 'Once per person, ever' },
+      { icon: 'calendar', label: 'Best timing', value: 'Before a busy stretch' },
+    ],
+    sections: [
+      {
+        heading: 'Match or challenge?',
+        blocks: [
+          { kind: 'p', text: 'Airlines and hotels want frequent travellers from their rivals. So many of them will look at the status you hold somewhere else and give you a similar tier. It comes in two kinds.' },
+          {
+            kind: 'cards',
+            items: [
+              { icon: 'copy', title: 'Status match', tag: 'Straight swap', text: 'Send proof of your current status and get a similar tier right away, usually until the end of the program’s year.' },
+              { icon: 'clock', title: 'Status challenge', tag: 'Earn it fast', text: 'Get the tier for a trial period, often 90 days. Keep it by flying or staying a set amount in that time, well under the normal target.' },
+            ],
+          },
+          { kind: 'note', title: 'Some cost money', text: 'Most US programs match for free. Some airlines abroad charge a fee that depends on the tier. Work out what the perks are worth to you before you pay.' },
+        ],
+      },
+      {
+        heading: 'Who offers them',
+        blocks: [
+          { kind: 'p', text: 'Offers come and go, and many are never advertised: you ask, and the program decides. In December 2026, these were open:' },
+          {
+            kind: 'table',
+            head: ['Kind', 'Programs with an open offer'],
+            rows: [
+              ['**US airlines**', 'American AAdvantage, Alaska Atmos Rewards, Delta SkyMiles (match or challenge, to 31 December 2026), JetBlue TrueBlue, United MileagePlus'],
+              ['**Airlines abroad**', 'Virgin Atlantic Flying Club, TAP Air Portugal; Air France KLM and Etihad for a fee'],
+              ['**Hotels**', 'Hilton Honors (match or challenge), Choice Privileges, Best Western Rewards, Sonesta'],
+              ['**Car rental**', 'Hertz, Avis, National and Enterprise'],
+            ],
+            note: 'Checked December 2026 on the programs’ pages and status match trackers. Rules change often, so read the offer page before you apply.',
+          },
+        ],
+      },
+      {
+        heading: 'How to apply',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Find the offer page', text: 'Search the program’s name and “status match”. Most have a form; some want an email or a call.' },
+              { title: 'Get your proof', text: 'A screenshot of your account showing your name, member number, tier and expiry date. Hilton wants proof from the last 24 months; many want a recent statement too.' },
+              { title: 'Send it, then wait', text: 'Answers take from a day to a few weeks. Your new tier shows in the app when it’s done.' },
+              { title: 'If it’s a challenge, track it', text: 'Note the end date and how much you still need. Our [status calculator](/rewards/tools/status) helps.' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Get the timing right',
+        blocks: [
+          { kind: 'warn', title: 'Usually once in a lifetime', text: 'Most programs give one match per person, ever. Choice limits it to one match for life, and Virgin Atlantic turns away anyone matched in the last five years. Don’t spend it on a quiet month.' },
+          {
+            kind: 'checklist',
+            items: [
+              'Apply just before a stretch of trips with that airline or hotel, not just after',
+              'Matches made late in the year may only run to the end of the next one, so read the end date',
+              'A challenge started before a big trip can be done in one go',
+              'Hotel status from a card counts as proof for many hotel matches',
+              'Your status at home stays as it is: matching doesn’t take anything away',
+            ],
+          },
+          { kind: 'tip', title: 'Hotel status from a card', text: 'Some cards give hotel status outright, like Hilton Gold or Marriott Gold. That status can then be matched elsewhere. See [card guides](/rewards/cards).' },
+        ],
+      },
+    ],
+    tools: [T.status, T.wallet, T.programs],
+    updated: 'December 2026',
+  },
+  {
+    id: 'alliances',
+    title: 'Airline alliances, explained',
+    blurb: 'Why United miles can fly you on Lufthansa, and how to use that.',
+    cover: { file: 'Air_Canada_A330_Star_Alliance_Livery_Landing_At_YYZ.jpg', path: '8/8f', credit: 'Eileen dover019, CC0' },
+    glance: [
+      { icon: 'globe', label: 'Alliances', value: 'Star, oneworld, SkyTeam' },
+      { icon: 'plane', label: 'Biggest', value: 'Star Alliance' },
+      { icon: 'copy', label: 'Key idea', value: 'Earn on one, fly another' },
+      { icon: 'users', label: 'Not in one', value: 'Emirates, JetBlue, Southwest' },
+    ],
+    sections: [
+      {
+        heading: 'What an alliance does',
+        blocks: [
+          { kind: 'p', text: 'An alliance is a group of airlines that agree to work together. For you, that means three things: you can **earn** miles in one airline’s program when you fly another, you can **spend** those miles on any member, and your **status** comes with you across the group.' },
+          {
+            kind: 'cards',
+            items: [
+              { icon: 'plus', title: 'Earn anywhere', text: 'Fly Lufthansa and put your United number on the booking. The miles land in United.' },
+              { icon: 'wallet', title: 'Spend anywhere', text: 'Book an ANA or Swiss flight with United or Air Canada miles, often for fewer miles than ANA itself would charge.' },
+              { icon: 'up', title: 'Status travels', text: 'Gold with one member means lounges and priority with all of them on international trips.' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'The three alliances',
+        blocks: [
+          {
+            kind: 'table',
+            head: ['Alliance', 'US members', 'Some others', 'Good US programs to book with'],
+            rows: [
+              ['**Star Alliance**', 'United', 'Air Canada, Lufthansa, Swiss, Austrian, ANA, Singapore, Turkish, EVA, Avianca, Copa, TAP, Air New Zealand, ITA', 'United MileagePlus, Air Canada Aeroplan, Avianca LifeMiles'],
+              ['**oneworld**', 'American, Alaska, Hawaiian', 'British Airways, Iberia, Qatar, Cathay Pacific, JAL, Qantas, Finnair, Royal Jordanian, Malaysia', 'AAdvantage, Atmos Rewards, British Airways Club, Qatar Privilege Club'],
+              ['**SkyTeam**', 'Delta', 'Air France, KLM, Virgin Atlantic, Korean Air, Aeromexico, SAS, Saudia, Vietnam', 'Flying Blue, Virgin Atlantic Flying Club, Delta SkyMiles'],
+            ],
+            note: 'Checked December 2026. ITA Airways moved to Star Alliance and Hawaiian to oneworld in 2026.',
+          },
+          { kind: 'p', text: 'See every member and which bank points reach each one on the [Airlines tab](/rewards).' },
+        ],
+      },
+      {
+        heading: 'Partners outside the alliances',
+        blocks: [
+          { kind: 'p', text: 'Airlines also make deals one by one. Emirates and Etihad aren’t in any alliance but partner with several airlines; Alaska and American work with many airlines outside oneworld too. These partnerships can be the best deals of all, because few people know about them.' },
+          {
+            kind: 'cards',
+            items: [
+              { icon: 'plane', title: 'Not in any alliance', text: 'Emirates, Etihad, JetBlue, Southwest and most low-cost airlines. You can only earn and spend with them through their own deals.' },
+              { icon: 'shuffle', title: 'Look at the partner list', text: 'Each program page lists its partners. Our [transfer chart](/rewards/transfers) shows which programs book each airline.' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Using it well',
+        blocks: [
+          {
+            kind: 'compare',
+            good: { title: 'Do', items: ['Pick one program per alliance and credit every flight to it', 'Search partner flights on the program’s own site, then call if a seat doesn’t show', 'Compare two programs in the same alliance: prices for one seat can differ by tens of thousands of miles'] },
+            poor: { title: 'Avoid', items: ['Spreading miles over many programs you’ll never use', 'Assuming a cheap fare earns full miles on a partner: basic fares often earn little or none', 'Booking partner awards with programs that add big carrier charges'] },
+          },
+          { kind: 'tip', title: 'Why this matters for card points', text: 'Most bank points don’t move to United or American, but they do move to their partners. Chase points can book United flights through Air Canada Aeroplan, for example. That’s the whole trick behind [transfers](/rewards/learn/transfers).' },
+        ],
+      },
+    ],
+    tools: [T.chart, T.transfer, T.programs],
+    updated: 'December 2026',
+  },
+  {
+    id: 'stopovers',
+    title: 'Stopovers and open jaws',
+    blurb: 'See two places for the price of one trip, on cash fares and on points.',
+    cover: { file: 'Bosphorus_skyline_1.jpg', path: '3/3f', credit: 'Jwslubbock, CC BY-SA' },
+    glance: [
+      { icon: 'clock', label: 'Layover', value: 'Under 24 hours' },
+      { icon: 'bed', label: 'Stopover', value: 'A day or more' },
+      { icon: 'shuffle', label: 'Open jaw', value: 'Fly in one city, out another' },
+      { icon: 'gift', label: 'Free hotel', value: 'Turkish, Etihad' },
+    ],
+    sections: [
+      {
+        heading: 'The words',
+        blocks: [
+          {
+            kind: 'cards',
+            items: [
+              { icon: 'clock', title: 'Layover', text: 'A connection of under 24 hours (on international trips). You change planes and carry on.' },
+              { icon: 'bed', title: 'Stopover', text: 'A stop of a day or more in a city on the way, before your next flight. A free second trip if the airline allows it.' },
+              { icon: 'shuffle', title: 'Open jaw', text: 'Flying into one city and home from another, like into Rome and out of Paris. You make your own way between them.' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Free stopovers on cash fares',
+        blocks: [
+          { kind: 'p', text: 'Several airlines want you to see their home city, so they let you stop there for no extra fare. Pick the stopover when you book on their website (look for “stopover” or “multi-city”).' },
+          {
+            kind: 'table',
+            head: ['Airline', 'City', 'How long', 'What you get'],
+            rows: [
+              ['**Icelandair**', 'Reykjavík', 'Up to 7 days', 'The stop itself, at no extra fare'],
+              ['**TAP Air Portugal**', 'Lisbon or Porto', 'Up to 10 days', 'No extra fare, plus partner discounts'],
+              ['**Iberia**', 'Madrid', 'Up to 10 days', 'A free two-day transport card and discounts'],
+              ['**Turkish Airlines**', 'Istanbul', '1 night (economy), 2 (business)', 'A free hotel night on eligible tickets'],
+              ['**Etihad**', 'Abu Dhabi', 'Up to 2 nights', 'Two free hotel nights on eligible tickets'],
+              ['**Qatar Airways**', 'Doha', 'Up to 4 nights', 'Discounted hotels'],
+            ],
+            note: 'Checked December 2026. Free hotels have rules on fare, route and how far ahead you book, so read the airline’s stopover page.',
+          },
+        ],
+      },
+      {
+        heading: 'Stopovers on points',
+        blocks: [
+          { kind: 'p', text: 'Most programs price awards one way now, so you can build your own stop by booking two one-ways. A few still allow a stopover inside one award, which can make the second city nearly free.' },
+          {
+            kind: 'cards',
+            items: [
+              { icon: 'plane', title: 'Air Canada Aeroplan', tag: 'One-way', text: 'Add a stopover to a one-way award for a small extra charge in points.' },
+              { icon: 'plane', title: 'ANA Mileage Club', tag: 'Round trip', text: 'Round-trip awards allow a stopover and an open jaw.' },
+              { icon: 'x', title: 'United', tag: 'Ended', text: 'The Excursionist Perk, United’s free extra flight, ended in August 2025.' },
+            ],
+          },
+          { kind: 'tip', title: 'Use a hub on purpose', text: 'Going to India or Southeast Asia? Book through Istanbul, Doha or Abu Dhabi on a day that suits you, and spend two nights there on the way.' },
+        ],
+      },
+      {
+        heading: 'Making an open jaw work',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Search multi-city', text: 'On the airline site or in our [flight search](/flights/search), pick multi-city: home to city A, city B to home.' },
+              { title: 'Compare with two one-ways', text: 'On points, two one-ways often cost the same as an open jaw, and give you more choice.' },
+              { title: 'Price the gap', text: 'A train or cheap flight between the two cities usually costs less than going back the way you came.' },
+            ],
+          },
+          { kind: 'warn', title: 'Don’t skip flights', text: 'Missing a leg of a ticket on purpose can cancel the rest of it. Book what you’ll actually fly.' },
+        ],
+      },
+    ],
+    tools: [T.search, T.spots, T.programs],
+    updated: 'December 2026',
+  },
+  {
+    id: 'expiry-pooling',
+    title: 'Points expiry and family pooling',
+    blurb: 'Keep points from vanishing, and put a household’s points together.',
+    cover: { file: '1_minute_hourglass_by_the_shore_of_Haerlanda_Tjaern_Gothenburg_municipality_Sweden_on_November_21_2025.jpg', path: 'a/a9', credit: 'R. Henrik Nilsson, CC BY' },
+    glance: [
+      { icon: 'check', label: 'Never expire', value: 'Delta, United, Southwest' },
+      { icon: 'clock', label: 'Usual rule', value: '24 months of no activity' },
+      { icon: 'refresh', label: 'Easy fix', value: 'Earn or spend one point' },
+      { icon: 'users', label: 'Free pooling', value: 'United, JetBlue, BA, Hilton' },
+    ],
+    sections: [
+      {
+        heading: 'Which points expire',
+        blocks: [
+          {
+            kind: 'table',
+            head: ['Program', 'When points expire'],
+            rows: [
+              ['**Delta, United, Southwest, JetBlue, Alaska**', 'Never, while your account is open'],
+              ['**American AAdvantage**', 'After 24 months with no activity'],
+              ['**Air Canada Aeroplan**', 'After 18 months with no activity'],
+              ['**British Airways Club**', 'After 36 months with no activity'],
+              ['**Flying Blue**', 'Unless you fly with them at least once every 24 months'],
+              ['**Marriott, Hilton, Hyatt**', 'After 24 months with no activity'],
+              ['**IHG**', 'After 12 months with no activity, unless you have status'],
+              ['**Emirates, Singapore, Cathay, ANA**', 'A set time after you earn them (often 3 years), whatever you do'],
+              ['**Bank points**', 'Never, while the card is open'],
+            ],
+            note: 'Checked December 2026. Each [program guide](/rewards) has the details.',
+          },
+        ],
+      },
+      {
+        heading: 'Keep them alive',
+        blocks: [
+          { kind: 'p', text: 'For most programs, “activity” means earning or spending any points at all. One small action resets the clock.' },
+          {
+            kind: 'checklist',
+            items: [
+              'Buy one thing through the program’s shopping portal',
+              'Link a card to its dining program and eat out once',
+              'Hold the airline or hotel’s own card: spending on it counts',
+              'Move a few card points in (only to programs you’ll use)',
+              'Use a few points on a small reward',
+            ],
+          },
+          { kind: 'warn', title: 'Closing a card', text: 'Bank points usually go when the card closes. Move them to another card from the same bank, or to a partner, first.' },
+          { kind: 'tip', title: 'Let us watch the dates', text: 'Add balances to your [Wallet](/wallet) and we show when points are due to expire.' },
+        ],
+      },
+      {
+        heading: 'Pooling points as a family',
+        blocks: [
+          { kind: 'p', text: 'Pooling lets a household put points into one balance, so no one is left with too few to book. It’s free with several programs.' },
+          {
+            kind: 'table',
+            head: ['Program', 'How it works'],
+            rows: [
+              ['**United MileagePlus**', 'Free pool for up to 5 people'],
+              ['**JetBlue TrueBlue**', 'Free pool for up to 7, led by someone aged 21 or over'],
+              ['**British Airways Club**', 'Household account for up to 7 people at the same address'],
+              ['**Flying Blue**', 'Family account: a leader and up to 7 others'],
+              ['**Air Canada Aeroplan**', 'Family Sharing for up to 8 people'],
+              ['**Hilton Honors**', 'Pool with up to 10 other people, free'],
+              ['**Marriott Bonvoy**', 'Send up to 100,000 points a year to another member, free'],
+              ['**Hyatt**', 'Send points to another member, free'],
+            ],
+            note: 'Others, like Delta and American, charge to move miles between people.',
+          },
+        ],
+      },
+      {
+        heading: 'Booking for others',
+        blocks: [
+          { kind: 'p', text: 'Most US programs let you book flights for anyone with your miles, so pooling matters less there. A few programs abroad only let you book for people you’ve named first, such as BA’s Family and Friends list or LifeMiles’ redemption group.' },
+          { kind: 'note', title: 'Bank points', text: 'Many banks let you combine points with a partner or someone in your household. Each [card guide](/rewards/cards) says how.' },
+        ],
+      },
+    ],
+    tools: [T.wallet, T.programs, T.worth],
+    updated: 'December 2026',
+  },
+  {
+    id: 'earn-without-flying',
+    title: 'Earning points without flying',
+    blurb: 'Shopping, eating out, rent and hotel stays that quietly add miles.',
+    cover: { file: 'Galeria_shopping_mall_interior_01.jpg', path: 'a/ae', credit: 'MBH, CC BY' },
+    glance: [
+      { icon: 'wallet', label: 'Biggest', value: 'Card welcome offers' },
+      { icon: 'tag', label: 'Shopping', value: 'Portals, on top of cards' },
+      { icon: 'utensils', label: 'Dining', value: 'Link a card once' },
+      { icon: 'bed', label: 'Hotels', value: 'Points or miles, pick one' },
+    ],
+    sections: [
+      {
+        heading: 'Where most points come from',
+        blocks: [
+          { kind: 'p', text: 'For most people, flying earns the fewest points. Everyday spending, especially a new card’s welcome offer, earns far more.' },
+          {
+            kind: 'cards',
+            items: [
+              { icon: 'wallet', title: 'Card welcome offers', tag: 'Biggest', text: 'One offer can be worth more than years of flying. Compare them on [Cards](/rewards/cards).' },
+              { icon: 'check', title: 'Everyday card spend', tag: 'Steady', text: 'Put bills, groceries and dining on a card that earns extra in those groups.' },
+              { icon: 'tag', title: 'Shopping portals', tag: 'Stacks', text: 'Click through the program’s shopping site before you buy online.' },
+              { icon: 'utensils', title: 'Dining programs', tag: 'Set and forget', text: 'Link a card and earn miles at restaurants in the program.' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Shopping portals',
+        blocks: [
+          { kind: 'p', text: 'Airlines and hotels run shopping websites that link to big online stores. Start at the portal, click through to the store and buy as normal: you get miles from the portal and points from your card.' },
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Sign in to the portal', text: 'Search the program’s name and “shopping”, like AAdvantage eShopping or MileagePlus Shopping.' },
+              { title: 'Check the rate', text: 'Rates change often and jump around holidays. Sites that compare portals show which pays most that day.' },
+              { title: 'Click through, then buy', text: 'Turn off ad blockers for the visit, or the click may not count.' },
+            ],
+          },
+          { kind: 'note', title: 'Takes time', text: 'Portal miles often take weeks to post. Keep the receipt until they do.' },
+        ],
+      },
+      {
+        heading: 'Dining programs',
+        blocks: [
+          { kind: 'p', text: 'Most big US airlines, and some hotel groups, have a dining program: link your credit cards once and you earn miles whenever you eat at a restaurant in it. It’s on top of what your card earns.' },
+          { kind: 'warn', title: 'One program per card', text: 'A card can usually only be linked to one dining program, so pick the one whose miles you want most.' },
+        ],
+      },
+      {
+        heading: 'More ways',
+        blocks: [
+          {
+            kind: 'table',
+            head: ['Way', 'What to know'],
+            rows: [
+              ['**Rent**', 'Bilt’s cards earn points on rent, with no fee for paying by card.'],
+              ['**Hotel stays**', 'Most hotel groups let you earn airline miles instead of hotel points. Usually hotel points are worth more.'],
+              ['**Hotel to airline**', 'Marriott points move to many airlines, usually 3 points to 1 mile, with a bonus for 60,000 at once.'],
+              ['**Car rentals and rides**', 'Many airlines partner with car rental firms and ride apps. Add your number to earn.'],
+              ['**Bank bonuses**', 'Watch for [transfer bonuses](/rewards/bonuses): moving points during one can add 20% to 40%.'],
+            ],
+          },
+          { kind: 'tip', title: 'Keep it simple', text: 'Pick one airline, one hotel and one bank. Points spread thin never add up to a trip.' },
+        ],
+      },
+    ],
+    tools: [T.bonuses, T.wallet, T.chart],
+    updated: 'December 2026',
+  },
+  {
+    id: 'buying-points',
+    title: 'When buying points makes sense',
+    blurb: 'Buying miles is usually a bad deal. Here’s when it isn’t.',
+    cover: { file: '19th_century_money_box.jpg', path: 'd/d6', credit: 'Prolete, CC0' },
+    glance: [
+      { icon: 'x', label: 'Usually', value: 'Not worth it' },
+      { icon: 'check', label: 'Worth it', value: 'For one award you’ve found' },
+      { icon: 'tag', label: 'Wait for', value: 'A sale or bonus' },
+      { icon: 'sliders', label: 'Check', value: 'Price per point vs value' },
+    ],
+    sections: [
+      {
+        heading: 'Why it’s usually a bad deal',
+        blocks: [
+          { kind: 'p', text: 'Programs sell points for more than they’re normally worth. Buying points to keep “for later” means paying cash now for something that may cost more points next year.' },
+          { kind: 'warn', title: 'Points lose value', text: 'Programs raise award prices over time, often with little warning. Points sitting in an account only lose value.' },
+        ],
+      },
+      {
+        heading: 'When it works',
+        blocks: [
+          {
+            kind: 'compare',
+            good: { title: 'Buy when', items: ['You’ve found a seat or room and are only a few points short', 'The points cost less than the cash price they replace', 'A sale or bonus brings the price under our value for those points', 'It’s a premium seat that would cost thousands in cash'] },
+            poor: { title: 'Don’t buy when', items: ['You have no trip in mind yet', 'The cash fare is cheap anyway', 'You could transfer card points instead', 'The award adds big carrier charges'] },
+          },
+        ],
+      },
+      {
+        heading: 'Do the maths',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Find the award first', text: 'Hold it if you can. Note the points and the fees.' },
+              { title: 'Price the points', text: 'Divide the cash you’d pay by the points you’d get. A $500 purchase for 25,000 points is 2¢ a point.' },
+              { title: 'Compare with the cash fare', text: 'Use [Is it worth it?](/rewards/tools/award-value) to see what each point gets you. Buy only if that’s more than you’re paying per point.' },
+            ],
+          },
+          { kind: 'formula' },
+        ],
+      },
+      {
+        heading: 'Before you buy',
+        blocks: [
+          {
+            kind: 'checklist',
+            items: [
+              'Check our [transfer chart](/rewards/transfers): card points can often fill the gap for free',
+              'Look for a sale: most programs run bonuses several times a year',
+              'See how many points you can buy each year, and whether points arrive at once',
+              'Bought points are often charged by a separate company, so they may not earn card category bonuses',
+              'Bought points usually don’t count toward status',
+            ],
+          },
+          { kind: 'tip', title: 'Top up, don’t stock up', text: 'The best purchase is the smallest one that completes a booking you’re making today.' },
+        ],
+      },
+    ],
+    tools: [T.worth, T.chart, T.bonuses],
     updated: 'December 2026',
   },
 ];

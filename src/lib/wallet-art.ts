@@ -38,6 +38,15 @@ const CARD_ART: Record<string, CardArt> = {
   'marriott-brilliant': DARK('#4A3A35', '#191312'),
   'hilton-aspire': DARK('#2A5C8C', '#0E2A47'),
   'world-of-hyatt': LIGHT('#F1EDE5', '#C8BFAE'),
+  'citi-strata-premier': DARK('#3B5D7E', '#16283A'),
+  'chase-freedom-unlimited': DARK('#2C6FD0', '#123E85'),
+  'citi-double-cash': DARK('#2B6C8F', '#0F3550'),
+  'amex-blue-business-plus': DARK('#2D6FB8', '#0F3A70'),
+  'southwest-priority': DARK('#304CB2', '#111E5C'),
+  'hilton-honors': DARK('#4E7FAF', '#21486F'),
+  'hilton-surpass': DARK('#3E4752', '#15191E'),
+  'marriott-boundless': DARK('#5A4F49', '#25201D'),
+  'ihg-premier': DARK('#3F4A55', '#161B20'),
 };
 
 export const cardArt = (c: CardProduct): CardArt => CARD_ART[c.id] ?? DARK('#3A3F47', '#16181B');
@@ -105,7 +114,7 @@ const AIRLINE_WORDMARKS: Record<string, string> = {
   AS: C('6/67/Alaska_Airlines_Logo.svg'),
 };
 
-const airlineMark = (code: string): Mark =>
+export const airlineMark = (code: string): Mark =>
   AIRLINE_WORDMARKS[code]
     ? { logo: AIRLINE_WORDMARKS[code], text: code, color: AIRLINE_COLORS[code] ?? '#3A3F47', wide: true }
     : { logo: airlineLogoUrl(code), text: code, color: AIRLINE_COLORS[code] ?? '#3A3F47' };
