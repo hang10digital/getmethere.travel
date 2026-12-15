@@ -31,7 +31,7 @@ import { useHotelSearch } from '@/lib/hotel-search';
 import { askToJoin } from '@/lib/join-prompt';
 import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
-import { setPanelChat, type AskPage } from '@/lib/ask-bubble';
+import { setPanelChat, takeBubbleAsk, useBubbleAsk, type AskPage } from '@/lib/ask-bubble';
 import type { User } from '@/lib/types';
 
 /*
@@ -193,6 +193,24 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     setError(null);
     if (!panel) router.setParams({ chat: undefined, q: undefined });
   };
+  // The panel: a question from an ask box elsewhere on the page starts a new conversation (once the one on
+  // screen is cleared and credits are known).
+  const bubbleAsk = useBubbleAsk();
+  const bubbleAsked = useRef(0);
+  useEffect(() => {
+    if (!panel || !bubbleAsk || bubbleAsk === bubbleAsked.current || credits === undefined || busy) return;
+    // After this render: both start a new conversation's state.
+    const t = setTimeout(() => {
+      if (messages.length) return newChat();
+      bubbleAsked.current = bubbleAsk;
+      const next = takeBubbleAsk();
+      if (next) void send(next);
+    }, 0);
+    return () => clearTimeout(t);
+    // send/newChat are recreated each render; this runs when a question arrives or the screen clears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bubbleAsk, messages.length, credits === undefined, busy]);
+
   const openChat = (c: AskChat) => {
     if (!panel) return router.setParams({ chat: c.chatId, q: undefined });
     // The panel has no address bar of its own: load it here.

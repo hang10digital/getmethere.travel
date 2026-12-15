@@ -1,4 +1,4 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -6,7 +6,7 @@ import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { askHref } from '@/lib/ai-ask';
+import { askInBubble } from '@/lib/ask-bubble';
 import { AiPlanError, afterSpend, latestAiCredits, onCreditsChange, shortCredits, type AiCredits } from '@/lib/ai-trip';
 import { AI_JUDGE_MAX, AI_QUESTION_MAX, askDiscoverAi, judgeDiscoverAi, type AiField, type AiJudge, type AiPick, type DiscoverPage } from '@/lib/discover-ai';
 import { askToJoin } from '@/lib/join-prompt';
@@ -365,7 +365,7 @@ export function AiAnswer({ ai }: { ai: AiSearch }) {
       ) : null}
       <View style={styles.answerFoot}>
         {r.fits ? <TextLink label="Undo" onPress={ai.undo} /> : null}
-        <TextLink label={r.fits && !none ? 'Ask more in Ask AI →' : 'Open in Ask AI →'} strong={!r.fits || none} onPress={() => router.push(askHref(r.question) as Href)} />
+        <TextLink label={r.fits && !none ? 'Ask more in Ask AI' : 'Open in Ask AI'} strong={!r.fits || none} onPress={() => askInBubble(r.question)} />
         {r.judged || r.used ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>
             {r.used ? `${r.used} Travel credits` : 'No credits used'}

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,9 +18,12 @@ import { Button } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
+import { copyTrip, PlanLimitError } from '@/lib/api';
 import { askCardPath, type AskCard } from '@/lib/ask-cards';
 import { guideHeartKey } from '@/lib/hearts';
+import { askToJoin } from '@/lib/join-prompt';
 import { standInFor } from '@/lib/stock-photos';
+import { selectCurrentUser, useStore } from '@/lib/store';
 import type { TripResource } from '@/lib/trip-resources';
 import type { Category, ItineraryItem } from '@/lib/types';
 
@@ -111,7 +114,7 @@ export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards
 
   const foot = (
     <View style={[styles.foot, { borderTopColor: theme.backgroundSelected, paddingBottom: Spacing.three + (phone ? insets.bottom : 0) }]}>
-      <Actions card={card} onOpenFull={path ? openFull : undefined} />
+      <Actions card={card} onOpenFull={path ? openFull : undefined} onClose={onClose} />
     </View>
   );
 
@@ -213,12 +216,34 @@ function Body({ card }: { card: LookCard }) {
   );
 }
 
-function Actions({ card, onOpenFull }: { card: LookCard; onOpenFull?: () => void }) {
+function Actions({ card, onOpenFull, onClose }: { card: LookCard; onOpenFull?: () => void; onClose: () => void }) {
+  const user = useStore(selectCurrentUser);
+  const [copying, setCopying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  let copy: (() => void) | null = null;
   let add: (() => void) | null = null;
   let save: ReactNode = null;
   let main: ReactNode = null;
   if (card.kind === 'trip') {
     add = () => pickTripFor({ kind: 'trip', key: card.id, name: card.title, location: card.destination, photoUrl: card.cover });
+    // Same as Copy on Discover trip cards: a private copy of the whole trip (copy_trip checks plan caps).
+    copy = async () => {
+      if (!user) return askToJoin({ reason: 'copy', name: card.title, persist: { kind: 'copy-trip', tripId: card.id } });
+      setCopying(true);
+      setError(null);
+      try {
+        const id = await copyTrip(card.id);
+        onClose();
+        router.push(`/trips/${id}`);
+      } catch (e) {
+        if (e instanceof PlanLimitError) {
+          onClose();
+          router.push('/pricing');
+        } else setError((e as Error).message);
+      } finally {
+        setCopying(false);
+      }
+    };
   } else if (card.kind === 'guide') {
     const key = guideHeartKey(card.cityKey, card.areaKey);
     add = () => pickTripFor({ kind: 'guide', key, name: card.title, location: card.cityKey });
@@ -231,11 +256,19 @@ function Actions({ card, onOpenFull }: { card: LookCard; onOpenFull?: () => void
     add = () => openTripPicker({ name: card.title, where: card.city, items: [asItem({ title: card.title, category: 'activity', subtype: 'tour', location: card.city })] });
   }
   return (
-    <View style={styles.actions}>
-      {main}
-      {add ? <Button label="Add to trip" icon="+" variant={main || card.kind === 'place' ? 'secondary' : 'primary'} onPress={add} /> : null}
-      {onOpenFull ? <Button label="Open full page" variant={add ? 'tertiary' : 'primary'} onPress={onOpenFull} style={{ alignSelf: 'center', marginLeft: Spacing.two }} /> : null}
-      {save ? <View style={{ marginLeft: 'auto' }}>{save}</View> : null}
+    <View style={{ gap: Spacing.two }}>
+      <View style={styles.actions}>
+        {main}
+        {add ? <Button label="Add to trip" icon="+" variant={main || card.kind === 'place' ? 'secondary' : 'primary'} onPress={add} /> : null}
+        {copy ? <Button label={copying ? 'Copying…' : 'Copy trip'} icon="⧉" variant="secondary" disabled={copying} onPress={copy} accessibilityLabel="Copy this trip as your own" /> : null}
+        {onOpenFull ? <Button label="Open full page" variant={add ? 'tertiary' : 'primary'} onPress={onOpenFull} style={{ alignSelf: 'center', marginLeft: Spacing.two }} /> : null}
+        {save ? <View style={{ marginLeft: 'auto' }}>{save}</View> : null}
+      </View>
+      {error ? (
+        <ThemedText type="small" style={{ color: '#B42318' }}>
+          {error}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }

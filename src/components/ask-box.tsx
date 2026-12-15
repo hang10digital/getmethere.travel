@@ -1,18 +1,17 @@
-import { router, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { askHref } from '@/lib/ai-ask';
+import { askInBubble } from '@/lib/ask-bubble';
 import { askToJoin } from '@/lib/join-prompt';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
 /**
  * A one-line "Ask AI" box for other pages (Home, city pages): typing a question and pressing Ask opens
- * /ask and asks it there. `place` makes it about one city ("Ask about San Diego"), with ideas to tap.
+ * the Ask AI panel (side panel, or the bottom sheet on phones) and asks it there. Ideas only fill the box. `place` makes it about one city ("Ask about San Diego"), with ideas to tap.
  * Signed out it shows locked (greyed, "Sign up free to ask"): any tap opens the sign-up sheet, and the idea they
  * tapped is asked once they're in.
  */
@@ -24,10 +23,18 @@ export function AskBox({ place }: { place?: string }) {
     : ['Honeymoon ideas', 'Where’s warm in February?', 'How do I get from my hotel to the airport?'];
   const signedIn = useStore(selectCurrentUser) != null;
   const locked = useStore(selectAuthReady) && !signedIn;
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const go = (q: string) => {
     const m = q.trim();
-    if (locked) return askToJoin({ reason: 'ask', resume: () => router.push(askHref(m) as Href), persist: { kind: 'ask', q: m } });
-    if (m) router.push(askHref(m) as Href);
+    if (locked) return askToJoin({ reason: 'ask', resume: () => askInBubble(m), persist: { kind: 'ask', q: m } });
+    if (!m) return;
+    askInBubble(m);
+    setText('');
+  };
+  // An idea goes into the box to change or send.
+  const fill = (idea: string) => {
+    setText(idea);
+    setTimeout(() => input.current?.focus(), 0);
   };
   if (locked) return <LockedAskBox place={place} ideas={ideas} onTap={go} />;
   return (
@@ -40,6 +47,7 @@ export function AskBox({ place }: { place?: string }) {
       </View>
       <View style={[styles.field, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
         <TextInput
+          ref={input}
           value={text}
           onChangeText={setText}
           onSubmitEditing={() => go(text)}
@@ -56,7 +64,7 @@ export function AskBox({ place }: { place?: string }) {
       </View>
       <View style={styles.ideas}>
         {ideas.map((i) => (
-          <Pressable key={i} onPress={() => go(i)} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.idea, { borderColor: hovered ? Accent : theme.backgroundSelected, backgroundColor: theme.background }]}>
+          <Pressable key={i} onPress={() => fill(i)} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.idea, { borderColor: hovered ? Accent : theme.backgroundSelected, backgroundColor: theme.background }]}>
             <ThemedText type="small" numberOfLines={1}>
               {i}
             </ThemedText>
