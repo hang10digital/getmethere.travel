@@ -1846,7 +1846,7 @@ function OwesButton({
   onOpen,
   onSave,
   guestList,
-  onGuests,
+  onGuests: _onGuests,
 }: {
   item: ItineraryItem;
   cost?: ItemCost;
@@ -1865,6 +1865,18 @@ function OwesButton({
 }) {
   const theme = useTheme();
   const users = going.userIds.map(userOf).filter((u): u is User => !!u);
+  // A guest reads "John S. (Mark's guest)": short name plus whose guest they are. Who's on a plan is
+  // changed from the plan's Who's going, not here.
+  const labelOf = (id: string) => {
+    const g = guestList.find((x) => x.id === id);
+    if (!g) return nameOf(id);
+    const full = nameOf(id);
+    const host = nameOf(g.host);
+    if (!g.name) return full;
+    const parts = full.trim().split(/\s+/);
+    const short = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : full;
+    return `${short} (${host === 'You' ? 'your' : `${host}’s`} guest)`;
+  };
   const guestNames = going.guestIds.map(nameOf);
   const names = [label === 'Everyone' ? `Everyone: ${users.map((u) => shortName(u)).join(', ')}` : label, ...guestNames].filter(Boolean).join(', ');
   const faces = (
@@ -1900,26 +1912,6 @@ function OwesButton({
               </ThemedText>
             </Pressable>
           </View>
-          {guestList.length ? (
-            <View style={[styles.guestPicks, { borderColor: theme.backgroundSelected }]}>
-              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-                Guests on this plan (their person covers them)
-              </ThemedText>
-              <View style={styles.chips}>
-                {guestList.map((g) => {
-                  const on = going.guestIds.includes(g.id);
-                  return (
-                    <Chip
-                      key={g.id}
-                      label={nameOf(g.id)}
-                      selected={on}
-                      onPress={() => onGuests(on ? going.guestIds.filter((x) => x !== g.id) : [...going.guestIds, g.id])}
-                    />
-                  );
-                })}
-              </View>
-            </View>
-          ) : null}
           {canCustom ? (
             <SplitEditor
               key={everyone.join(',')}
@@ -1929,7 +1921,7 @@ function OwesButton({
               value={cost.oweSplit}
               evenOf={() => priced.groupAmount / heads}
               extraLine={going.guestIds.length ? 'A guest’s part is paid back by the person they’re with.' : undefined}
-              nameOf={nameOf}
+              nameOf={labelOf}
               userOf={userOf}
               onSave={(split) => {
                 onSave(split);
@@ -1941,7 +1933,7 @@ function OwesButton({
               <View key={id} style={[styles.menuItem, { paddingVertical: Spacing.one + 2 }]}>
                 {userOf(id) ? <Avatar user={userOf(id)!} size={24} /> : <GuestBadge name={nameOf(id)} size={24} />}
                 <ThemedText type="small" style={{ flex: 1 }}>
-                  {nameOf(id)}
+                  {labelOf(id)}
                 </ThemedText>
                 <ThemedText type="small" style={styles.money}>
                   {formatMoney(priced.groupAmount / heads, cost.currency)}
