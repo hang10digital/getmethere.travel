@@ -7,8 +7,9 @@ import { ThemedText } from '@/components/themed-text';
 import { CardAction } from '@/components/trip-card';
 import { Button, Chip, ErrorText, Row, Screen, Segmented } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
+import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { mode, savePreferences, signOut, updateProfile } from '@/lib/api';
+import { loadMyTrips, mode, savePreferences, signOut, updateProfile } from '@/lib/api';
 import { COMMON_CURRENCIES } from '@/lib/budget';
 import { planById } from '@/lib/plans';
 import { getPrefs, localeDefaults, type ItineraryViewPref, type Prefs } from '@/lib/prefs';
@@ -272,6 +273,8 @@ function PreferencesSection() {
 }
 
 function AccountSection({ user }: { user: User }) {
+  // Trips only reach the store once loaded, so a fresh visit here counted 0.
+  useLoad(loadMyTrips, user.id);
   const owned = useStore(selectOwnedTripCount);
   const plan = planById(user.plan);
   return (
