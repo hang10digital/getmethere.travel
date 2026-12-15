@@ -49,10 +49,15 @@ export function newSessionToken(): string {
 }
 
 /** `everyday`: our reading of Google's types (travel-rules.ts), true for a barber or gym. Types aren't kept. */
-export type Suggestion = { placeId: string; name: string; detail: string; everyday?: boolean };
+export type Suggestion = { placeId: string; name: string; detail: string; everyday?: boolean; types?: string[] };
 
-/** Places matching what's typed so far ("hotel del co" → Hotel del Coronado, Orange Avenue, Coronado…). */
-export async function suggestPlaces(input: string, sessionToken: string): Promise<Suggestion[]> {
+/**
+ * Places matching what's typed so far ("hotel del co" → Hotel del Coronado, Orange Avenue, Coronado…).
+ * `near`: the trip's town, so places there come first (a 50 km bias circle, Google's largest; places
+ * elsewhere still show when nothing nearby matches). Without it Google guesses from the visitor's IP,
+ * which put San Diego doctors in a Mammoth trip's hotel search.
+ */
+export async function suggestPlaces(input: string, sessionToken: string, near?: { lat: number; lng: number } | null): Promise<Suggestion[]> {
   if (input.trim().length < 3) return [];
   type Res = {
     suggestions?: { placePrediction?: { placeId: string; types?: string[]; structuredFormat?: { mainText?: { text: string }; secondaryText?: { text: string } } } }[];
@@ -61,7 +66,11 @@ export async function suggestPlaces(input: string, sessionToken: string): Promis
   const data = await call<Res>(
     'places:autocomplete',
     'suggestions.placePrediction.placeId,suggestions.placePrediction.types,suggestions.placePrediction.structuredFormat',
-    { input: input.trim(), sessionToken },
+    {
+      input: input.trim(),
+      sessionToken,
+      ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 50000 } } } : {}),
+    },
   );
   return (data?.suggestions ?? [])
     .map((s) => s.placePrediction)
@@ -71,6 +80,7 @@ export async function suggestPlaces(input: string, sessionToken: string): Promis
       name: p.structuredFormat?.mainText?.text ?? '',
       detail: p.structuredFormat?.secondaryText?.text ?? '',
       everyday: everydayFromTypes(p.types),
+      types: p.types,
     }))
     .filter((p) => p.name)
     .slice(0, 5);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -18,7 +18,9 @@ import { DateField } from './date-field';
 import { ItemAttachments } from './item-attachments';
 import { clip, LIMITS } from '@/lib/limits';
 import { getPrefs } from '@/lib/prefs';
-import { PlaceNameField } from './place-name-field';
+import { searchHint } from '@/lib/place-fit';
+import { osmDetails } from '@/lib/place-info';
+import { PlaceNameField, type PickedPlace } from './place-name-field';
 import { PlaceNudge, type Venue } from './place-nudge';
 import { ThemedText } from './themed-text';
 import { Button, Card, Chip, ErrorText, Field, Row } from './ui';
@@ -64,7 +66,10 @@ export function ItemForm({
   heading: headingText,
   defaultCategory,
   defaultSubtype,
+  nearFor,
 }: {
+  /** The trip's town on a day (or with no day), so place search looks there first. */
+  nearFor?: (day: string | null) => string | undefined;
   /** A new plan's title bar, instead of the usual one (e.g. "Another option instead of ..."). */
   heading?: string;
   /** A new plan's starting type, e.g. another option for a hotel starts as a hotel. */
@@ -123,6 +128,18 @@ export function ItemForm({
   // Whether Google's types said the picked place is an everyday stop (a barber, a gym): kept off Explore.
   const [everyday, setEveryday] = useState<boolean | undefined>(d.placeName ? undefined : d.everyday);
   const [day, setDayRaw] = useState(start?.day ?? defaultDay ?? '');
+  // A stay or activity tied to a real place (ours or Google's) shows as one card: its name and address.
+  // Anything else (a friend's house, "Sunset hike") is the person's own words, with an optional address.
+  const [place, setPlace] = useState<{ name: string; town?: string } | null>(() =>
+    (start?.category === 'stay' || start?.category === 'activity') && !d.placeName && (d.googlePlaceId || d.address) && start.title
+      ? { name: start.title, town: d.location }
+      : null,
+  );
+  const [ownWords, setOwnWords] = useState(() => !!initial && !place && !!(initial.title || d.location));
+  const [findingAddress, setFindingAddress] = useState(false);
+  const [editAddress, setEditAddress] = useState(false);
+  const [searchAgain, setSearchAgain] = useState(false);
+  const pickSeq = useRef(0);
   const carRental = category === 'other' && subtype === 'car-rental';
   const [asIdea, setAsIdea] = useState(!!placement?.idea || !!contributor);
   // An idea has no dates: its date fields are hidden and cleared.
@@ -162,8 +179,47 @@ export function ItemForm({
       ),
   );
 
+  // Where this plan's trip is that day: place search looks there first.
+  const near = nearFor?.(day || null);
+  const hint = category === 'stay' || category === 'activity' ? searchHint({ category, subtype }, near) : null;
+
+  const choosePlace = (p: PickedPlace) => {
+    const seq = ++pickSeq.current;
+    setTitle(clip(p.name, LIMITS.itemTitle));
+    setGooglePlaceId(p.googlePlaceId);
+    setEveryday(p.everyday);
+    setLocation(p.town ? clip(p.town, LIMITS.itemPlace) : '');
+    setAddress('');
+    setPlace({ name: p.name, town: p.town });
+    setOwnWords(false);
+    setEditAddress(false);
+    setSearchAgain(false);
+    setError(null);
+    // Google's own address can't be kept (its terms), so the street address saved with the plan comes from
+    // OpenStreetMap (free, ours to keep). Google's pick reports its town in a second call; look up then.
+    if (!p.town && !p.ours) return;
+    setFindingAddress(true);
+    void osmDetails([p.name, p.town ?? near].filter(Boolean).join(', ')).then((info) => {
+      if (pickSeq.current !== seq) return;
+      setFindingAddress(false);
+      if (info?.address) setAddress(clip(info.address, LIMITS.itemPlace));
+    });
+  };
+  const unpick = () => {
+    pickSeq.current++;
+    setPlace(null);
+    setGooglePlaceId('');
+    setEveryday(undefined);
+    setLocation('');
+    setAddress('');
+    setFindingAddress(false);
+    setEditAddress(false);
+    setSearchAgain(true);
+  };
+
   const pickCategory = (c: Category) => {
     setCategory(c);
+    setOwnWords(false);
     setSubtype(categoryOf(c).subtypes[0].value);
     setError(null);
   };
@@ -316,8 +372,9 @@ export function ItemForm({
           fromCode: isFlight ? legs[0].fromCode : undefined,
           toCode: isFlight ? last.toCode : undefined,
           legs: multi ? legs : undefined,
-          location: category !== 'travel' ? clean(location) : undefined,
-          address: category !== 'travel' && location.trim() ? clean(address) : undefined,
+          // A stay or activity with no address of its own is in the trip's town that day.
+          location: category !== 'travel' ? (clean(location) ?? (category === 'stay' || category === 'activity' ? clean(near ?? '') : undefined)) : undefined,
+          address: category !== 'travel' && (location.trim() || place) ? clean(address) : undefined,
           dropoff: carRental ? clean(dropoff) : undefined,
           airline: subtype === 'flight' ? clean(airline) : undefined,
           flightNumber: subtype === 'flight' ? clean(flightNumber.toUpperCase()) : undefined,
@@ -356,6 +413,10 @@ export function ItemForm({
         setFrom(to);
         setTo('');
         setLocation('');
+        setAddress('');
+        setPlace(null);
+        setOwnWords(false);
+        setEditAddress(false);
         setGooglePlaceId('');
         setEveryday(undefined);
         setVenue(null);
@@ -566,27 +627,68 @@ export function ItemForm({
             </>
           )}
 
-          {category !== 'travel' && (
+          {(category === 'stay' || category === 'activity') && hint ? (
+            place ? (
+              <PlaceCard
+                icon={category === 'stay' ? subtypeOf(category, subtype).icon : '📍'}
+                label={hint.label}
+                name={title || place.name}
+                town={place.town}
+                address={address}
+                finding={findingAddress}
+                editing={editAddress}
+                onEditAddress={() => setEditAddress(true)}
+                onAddress={setAddress}
+                onChange={unpick}
+              />
+            ) : (
+              <View style={{ gap: Spacing.two }}>
+                <Row>
+                  <PlaceNameField
+                    label={hint.label}
+                    value={title}
+                    onChange={(v) => {
+                      setTitle(v);
+                      setGooglePlaceId('');
+                      setEveryday(undefined);
+                    }}
+                    onPick={choosePlace}
+                    onOwn={() => setOwnWords(true)}
+                    placeholder={hint.placeholder}
+                    category={category}
+                    kind={{ category, subtype }}
+                    near={near}
+                    autoFocus={searchAgain}
+                  />
+                </Row>
+                {ownWords && title.trim() ? (
+                  <Row>
+                    <PlaceNameField
+                      mode="route"
+                      label="Address (optional)"
+                      value={location}
+                      onChange={(v) => {
+                        setLocation(v);
+                        setAddress('');
+                      }}
+                      onAddress={setAddress}
+                      near={near}
+                      placeholder={near ? `Street address, or leave blank for ${near.split(',')[0]}` : 'Street address or town'}
+                    />
+                  </Row>
+                ) : !ownWords && !title.trim() ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {category === 'stay'
+                      ? 'Pick it from the list and its address fills in. Somewhere unlisted, like a friend’s place? Type it and choose “Use as your own”.'
+                      : 'Pick a place from the list and its address fills in, or type your own plan.'}
+                  </ThemedText>
+                ) : null}
+              </View>
+            )
+          ) : null}
+          {category !== 'travel' && category !== 'stay' && category !== 'activity' && (
             <Row style={{ alignItems: 'flex-start' }}>
-              {category === 'stay' || category === 'activity' ? (
-                <PlaceNameField
-                  value={title}
-                  onChange={(v) => {
-                    setTitle(v);
-                    setGooglePlaceId('');
-                    setEveryday(undefined);
-                  }}
-                  onPick={(p) => {
-                    setTitle(clip(p.name, LIMITS.itemTitle));
-                    setGooglePlaceId(p.googlePlaceId);
-                    setEveryday(p.everyday);
-                    if (p.town) setLocation(clip(p.town, LIMITS.itemPlace));
-                  }}
-                  placeholder={category === 'stay' ? 'Casa do Alfama' : 'Sunset hike to the lighthouse'}
-                  category={category}
-                  near={location}
-                />
-              ) : carRental ? (
+              {carRental ? (
                 <View style={styles.col}>
                   <Field label="Company (optional)" value={title} onChangeText={setTitle} placeholder="Hertz, Avis, Sixt…" maxLength={LIMITS.itemTitle} />
                 </View>
@@ -613,7 +715,7 @@ export function ItemForm({
               ) : null}
             </Row>
           )}
-          {category === 'activity' && !googlePlaceId && (
+          {category === 'activity' && !place && (
             <PlaceNudge title={title} subtype={subtype} venue={venue} keepIdea={keepIdea} onVenue={setVenue} onKeepIdea={setKeepIdea} />
           )}
 
@@ -812,10 +914,76 @@ export function ItemForm({
   );
 }
 
+/**
+ * The place a stay or activity is at, once picked: its name and street address as one card, with Change
+ * to search again. The address comes from OpenStreetMap; when it has none, the person can type it.
+ */
+function PlaceCard({
+  icon,
+  label,
+  name,
+  town,
+  address,
+  finding,
+  editing,
+  onEditAddress,
+  onAddress,
+  onChange,
+}: {
+  icon: string;
+  label: string;
+  name: string;
+  town?: string;
+  address: string;
+  finding: boolean;
+  editing: boolean;
+  onEditAddress: () => void;
+  onAddress: (v: string) => void;
+  onChange: () => void;
+}) {
+  const theme = useTheme();
+  const shown = address || town;
+  return (
+    <View style={{ gap: Spacing.one }}>
+      <ThemedText type="smallBold">{label}</ThemedText>
+      <View style={[styles.placeCard, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+        <ThemedText style={styles.placeIcon}>{icon}</ThemedText>
+        <View style={{ flex: 1, gap: 2 }}>
+          <ThemedText type="smallBold" numberOfLines={2}>
+            {name}
+          </ThemedText>
+          {editing ? null : (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+              {finding && !address ? `${town ? `${town} · ` : ''}Finding the address…` : shown || 'No address yet'}
+            </ThemedText>
+          )}
+          {!editing && !finding ? (
+            <Pressable onPress={onEditAddress} hitSlop={6} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+              <ThemedText type="small" style={{ color: Accent }}>
+                {address ? 'Edit address' : 'Add the street address'}
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+        <Pressable onPress={onChange} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Change ${label.toLowerCase()}`}>
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            Change
+          </ThemedText>
+        </Pressable>
+      </View>
+      {editing ? (
+        <Field label="Address" value={address} onChangeText={onAddress} placeholder={town ? `Street address in ${town}` : 'Street address'} maxLength={LIMITS.itemPlace} autoFocus />
+      ) : null}
+    </View>
+  );
+}
+
 /** Which airports the From and To fields were read as, e.g. "SAN San Diego International → MUC Munich Airport". */
 const styles = StyleSheet.create({
   // Same share of the row as DateField, so Name / Where line up with the date columns.
   col: { flexGrow: 1, flexBasis: 0, minWidth: 160 },
+  placeCard: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two, borderWidth: 1, borderRadius: 12, padding: Spacing.three },
+  placeIcon: { fontSize: 22, lineHeight: 28 },
   moreToggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.three },
   placeSeg: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
   placeSegItem: { flex: 1, alignItems: 'center', borderRadius: 9, borderWidth: 1, borderColor: 'transparent', paddingVertical: Spacing.one + 2 },

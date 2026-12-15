@@ -5,9 +5,11 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { searchCatalog, type CatalogPlace } from '@/lib/api';
 import { slug } from '@/lib/discover';
+import { geocode, type LatLng } from '@/lib/geocode';
 import { searchPlaces } from '@/lib/geo';
 import { hasGoogle, newSessionToken, pickedPlace, suggestPlaces, type Suggestion } from '@/lib/google-places';
 import { LIMITS } from '@/lib/limits';
+import { googleFits, startsAWord, type PlanKind } from '@/lib/place-fit';
 
 import { CardStats } from './card-stats';
 import { ThemedText } from './themed-text';
@@ -20,6 +22,8 @@ export type PickedPlace = {
   /** The town (Google's, or the catalog place's Where). */
   town?: string;
   everyday?: boolean;
+  /** Picked from our own catalog (not Google). */
+  ours?: boolean;
 };
 
 /** Our own places already cover what's typed when this many names contain it: Google isn't asked. */
@@ -45,6 +49,9 @@ export function PlaceNameField({
   mode = 'place',
   category,
   near,
+  kind,
+  onOwn,
+  autoFocus,
 }: {
   label?: string;
   value: string;
@@ -57,11 +64,18 @@ export function PlaceNameField({
   mode?: 'place' | 'route';
   /** Only places of this kind from our catalog. */
   category?: 'stay' | 'activity';
-  /** The plan's town (its Where), so places there come first. */
+  /** The trip's town for this plan, so places there come first (ours and Google's). */
   near?: string;
+  /** The kind of plan: results that can't be one (a doctor for a hotel) are left out. */
+  kind?: PlanKind;
+  /** With it, the list ends in "Use “…” as your own" for things no search knows (a friend's house). */
+  onOwn?: (text: string) => void;
+  autoFocus?: boolean;
 }) {
   const theme = useTheme();
-  const [focused, setFocused] = useState(false);
+  const [focused, setFocused] = useState(!!autoFocus);
+  const [nearFound, setNearFound] = useState<{ near: string; at: LatLng | null } | null>(null);
+  const nearAt = near && nearFound?.near === near ? nearFound.at : null;
   const [ours, setOurs] = useState<CatalogPlace[]>([]);
   const [google, setGoogle] = useState<Suggestion[]>([]);
   const [askGoogle, setAskGoogle] = useState(false);
@@ -69,22 +83,39 @@ export function PlaceNameField({
   // Set right after a pick, so the filled-in text doesn't open the list again.
   const [picked, setPicked] = useState<string | null>(null);
   const session = useRef<string | null>(null);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const typed = value.trim();
+  // A fresh `kind` object every render mustn't re-run the search (each run can be a billed Google call).
+  const fitKey = kind ? `${kind.category}/${kind.subtype ?? ''}` : '';
   const searching = focused && typed.length >= 3 && picked !== value;
   const towns = useMemo(
     () => (mode === 'route' && searching ? searchPlaces(typed, { limit: 4 }).filter((p) => p.kind !== 'airport' && p.label.toLowerCase() !== typed.toLowerCase()) : []),
     [mode, searching, typed],
   );
 
+  // Where the trip is, for Google's bias (free geocoder, cached in the browser).
+  useEffect(() => {
+    let live = true;
+    if (near?.trim()) void geocode(near).then((at) => live && setNearFound({ near, at }));
+    return () => {
+      live = false;
+    };
+  }, [near]);
+
   useEffect(() => {
     if (!searching) return;
     let live = true;
     const t = setTimeout(async () => {
-      const mine = await searchCatalog(typed, { category, near, limit: mode === 'route' ? 4 : 6 });
+      const q = slug(typed);
+      const town = near?.split(',')[0].trim().toLowerCase();
+      // Ours in the trip's town match loosely; elsewhere a word must start with what's typed
+      // ("name" found "Kaname Inn" in Kanazawa and "The Nam Hai" in Hoi An).
+      const mine = (await searchCatalog(typed, { category, near, limit: mode === 'route' ? 4 : 6 })).filter(
+        (p) => (town && p.location?.split(',')[0].trim().toLowerCase() === town) || startsAWord(p.name, q, slug(p.name)),
+      );
       if (!live) return;
       setOurs(mine);
-      const q = slug(typed);
       const strong = mine.filter((p) => slug(p.name).includes(q)).length + towns.length;
       if (!hasGoogle) return setGoogle([]);
       if (strong >= ENOUGH_OF_OURS && !askGoogle) {
@@ -94,7 +125,7 @@ export function PlaceNameField({
       }
       setMoreFromGoogle(false);
       session.current ??= newSessionToken();
-      const found = await suggestPlaces(typed, session.current);
+      const found = (await suggestPlaces(typed, session.current, nearAt)).filter((g) => googleFits(fitOf(fitKey), g.types));
       if (!live) return;
       // A Google place we already have shows once, as ours.
       const known = new Set(mine.map((p) => p.googlePlaceId).filter(Boolean));
@@ -105,7 +136,7 @@ export function PlaceNameField({
       live = false;
       clearTimeout(t);
     };
-  }, [typed, searching, category, near, mode, towns.length, askGoogle]);
+  }, [typed, searching, category, near, nearAt, fitKey, mode, towns.length, askGoogle]);
 
   const close = (text: string) => {
     setPicked(text);
@@ -128,7 +159,7 @@ export function PlaceNameField({
       return;
     }
     close(p.name);
-    onPick?.({ name: p.name, googlePlaceId: p.googlePlaceId ?? '', town });
+    onPick?.({ name: p.name, googlePlaceId: p.googlePlaceId ?? '', town, ours: true });
   };
 
   const pickGoogle = async (s: Suggestion) => {
@@ -152,7 +183,8 @@ export function PlaceNameField({
     if (town) onPick?.({ name: s.name, googlePlaceId: s.placeId, town, everyday: s.everyday });
   };
 
-  const show = searching && (towns.length > 0 || ours.length > 0 || google.length > 0 || moreFromGoogle);
+  const own = !!onOwn && searching;
+  const show = searching && (towns.length > 0 || ours.length > 0 || google.length > 0 || moreFromGoogle || own);
   const line = { backgroundColor: theme.backgroundSelected };
 
   return (
@@ -167,9 +199,16 @@ export function PlaceNameField({
         }}
         placeholder={placeholder}
         maxLength={mode === 'route' ? LIMITS.itemPlace : LIMITS.itemTitle}
-        onFocus={() => setFocused(true)}
+        autoFocus={autoFocus}
+        onFocus={() => {
+          // Back in the box before the last blur's timer ran: stay open.
+          if (blurTimer.current) clearTimeout(blurTimer.current);
+          setFocused(true);
+        }}
         // Let a tap on a suggestion land before the list goes away.
-        onBlur={() => setTimeout(() => setFocused(false), 200)}
+        onBlur={() => {
+          blurTimer.current = setTimeout(() => setFocused(false), 200);
+        }}
       />
       {show && (
         <View style={[styles.list, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
@@ -226,6 +265,32 @@ export function PlaceNameField({
               </ThemedText>
             </Pressable>
           ) : null}
+          {own ? (
+            <>
+              {towns.length > 0 || ours.length > 0 || google.length > 0 || moreFromGoogle ? <View style={[styles.rule, line]} /> : null}
+              <Pressable
+                onPress={() => {
+                  close(value);
+                  onOwn?.(value.trim());
+                }}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.option, pressed ? { backgroundColor: theme.backgroundElement } : null]}>
+                <ThemedText type="small" numberOfLines={1}>
+                  <ThemedText type="smallBold" style={{ color: Accent }}>
+                    ＋ Use “{typed}”
+                  </ThemedText>{' '}
+                  <ThemedText type="small" themeColor="textSecondary">
+                    as your own
+                  </ThemedText>
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.detail}>
+                  {kind?.category === 'activity'
+                    ? 'Your own plan, like a sunset walk. You can add where next.'
+                    : 'Not a listed place, like a friend’s house. You can add the address next.'}
+                </ThemedText>
+              </Pressable>
+            </>
+          ) : null}
           {google.length > 0 ? (
             <ThemedText type="small" themeColor="textSecondary" style={styles.google}>
               Suggestions from Google
@@ -236,6 +301,13 @@ export function PlaceNameField({
     </View>
   );
 }
+
+/** The plan kind back from its key ("stay/hotel"). */
+const fitOf = (key: string): PlanKind | undefined => {
+  if (!key) return undefined;
+  const [category, subtype] = key.split('/');
+  return { category: category as PlanKind['category'], subtype: subtype || undefined };
+};
 
 const clipText = (s: string) => s.slice(0, LIMITS.itemPlace);
 
