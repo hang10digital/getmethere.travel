@@ -354,7 +354,7 @@ export function ItemRow({
               </View>
             ),
           )}
-          {edit?.people && edit.people.length > 1 && (showAll || d.who?.length) ? (
+          {edit?.people && edit.people.length > 1 ? (
             <WhoRow item={item} people={edit.people} save={edit.save} />
           ) : null}
           {edit && (showAll || d.notes) ? (
