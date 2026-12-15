@@ -22,6 +22,7 @@ import {
   type JoinAsk,
   type PersistedAction,
 } from '@/lib/join-prompt';
+import { askHref } from '@/lib/ai-ask';
 import { getState, selectCurrentUser, selectHearted, useStore } from '@/lib/store';
 
 import { ItemSheet } from './itinerary-views';
@@ -66,6 +67,8 @@ async function runPersisted(a: PersistedAction) {
     } else if (a.kind === 'copy-trip') {
       const id = await copyTrip(a.tripId);
       router.replace(`/trips/${id}`);
+    } else if (a.kind === 'ask') {
+      router.push(askHref(a.q) as never);
     }
   } catch (e) {
     if (e instanceof PlanLimitError) router.push('/pricing');

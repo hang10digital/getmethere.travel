@@ -1,12 +1,13 @@
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 
-import { AskAi } from '@/components/ask-ai';
+import { AskAi, AskLocked } from '@/components/ask-ai';
 import { Screen } from '@/components/ui';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
-/** Ask AI: a general travel chat (src/components/ask-ai.tsx, api/ask.ts). ?q= asks a question straight away, ?chat= opens one. */
+/** Ask AI: a general travel chat (src/components/ask-ai.tsx, api/ask.ts). ?q= asks a question straight away, ?chat= opens one.
+ * Signed out it shows a locked start page (AskLocked). */
 export default function AskScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
@@ -15,8 +16,12 @@ export default function AskScreen() {
   usePageMeta({ title: 'Ask AI about travel', description: 'Ask anything about travel. Answers use trips real travellers saved, places they love, and live flight and hotel prices.' });
   if (!authReady) return null;
   if (!user) {
-    const next = `/ask${q ? `?q=${encodeURIComponent(q)}` : ''}`;
-    return <Redirect href={`/sign-in?next=${encodeURIComponent(next)}`} />;
+    // Signed out: the page shows what it does, locked; any tap opens the sign-up sheet.
+    return (
+      <Screen>
+        <AskLocked />
+      </Screen>
+    );
   }
   return (
     <Screen>

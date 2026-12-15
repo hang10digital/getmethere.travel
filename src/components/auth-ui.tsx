@@ -86,24 +86,14 @@ function AuthPhoto({ tall, note }: { tall?: boolean; note?: string }) {
           {i === index || i === (index + 1) % n ? <Image source={{ uri: sl.cover!.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
         </View>
       ))}
-      {/* A light shade at the top for the place name, a deeper one at the bottom under the text card. */}
+      {/* The text card sits up in the sky, where most of these photos are plain, so the landmark below stays
+          clear: a shade at the top under the card, a light one at the bottom for the place name. */}
       <LinearGradient
-        colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}
-        locations={[0, 0.22, 0.5, 1]}
+        colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0.12)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']}
+        locations={[0, 0.4, 0.75, 1]}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
-
-      {current ? (
-        <View style={[styles.placeRow, !tall && styles.placeRowBanner]}>
-          <View style={styles.placePill}>
-            <LineIcon name="pin" size={13} color="#ffffff" />
-            <ThemedText style={styles.placeText} numberOfLines={1}>
-              {current.place}
-            </ThemedText>
-          </View>
-        </View>
-      ) : null}
 
       <View style={[styles.glass, !tall && styles.glassBanner, web ? ({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as object) : null]}>
         <ThemedText style={styles.kicker}>{note ? note.toUpperCase() : 'FREE TO START · NO CARD NEEDED'}</ThemedText>
@@ -120,6 +110,20 @@ function AuthPhoto({ tall, note }: { tall?: boolean; note?: string }) {
             ))}
           </View>
         ) : null}
+      </View>
+      {/* Bottom: where it is, the dots and the photo credit, small, so the landmark shows. */}
+      <View style={[styles.bottomRow, !tall && styles.bottomRowBanner]}>
+        {current ? (
+          <View style={styles.placeRow}>
+            <View style={styles.placePill}>
+              <LineIcon name="pin" size={13} color="#ffffff" />
+              <ThemedText style={styles.placeText} numberOfLines={1}>
+                {current.place}
+              </ThemedText>
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.glassFoot}>
           {n > 1 ? (
             <View style={styles.dots}>
@@ -248,8 +252,9 @@ const styles = StyleSheet.create({
   photo: { overflow: 'hidden', borderRadius: 20, position: 'relative' },
   photoTall: { flex: 1.1, minHeight: 640 },
   photoBanner: { height: 260 },
-  placeRow: { position: 'absolute', top: Spacing.four, left: Spacing.four, right: Spacing.four, flexDirection: 'row' },
-  placeRowBanner: { top: Spacing.three, left: Spacing.three, right: Spacing.three },
+  bottomRow: { position: 'absolute', bottom: Spacing.four, left: Spacing.four, right: Spacing.four, gap: Spacing.two },
+  bottomRowBanner: { bottom: Spacing.three, left: Spacing.three, right: Spacing.three, gap: Spacing.one },
+  placeRow: { flexDirection: 'row' },
   placePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -266,7 +271,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: Spacing.four,
     right: Spacing.four,
-    bottom: Spacing.four,
+    top: Spacing.four,
     padding: Spacing.four,
     gap: Spacing.two,
     borderRadius: 16,
@@ -274,17 +279,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.14)',
   },
-  glassBanner: { left: Spacing.three, right: Spacing.three, bottom: Spacing.three, padding: Spacing.three, gap: Spacing.one },
-  glassFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, marginTop: Spacing.one },
+  glassBanner: { left: Spacing.three, right: Spacing.three, top: Spacing.three, padding: Spacing.three, gap: Spacing.one },
+  glassFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   dots: { flexDirection: 'row', gap: 6, alignItems: 'center' },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.45)' },
   dotOn: { width: 20, backgroundColor: '#ffffff' },
-  credit: { color: '#ffffff', opacity: 0.7, fontSize: 11, lineHeight: 14, textAlign: 'right' },
+  credit: { color: '#ffffff', opacity: 0.8, fontSize: 11, lineHeight: 14, textAlign: 'right' },
   kicker: { color: '#7FE3D3', fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 1 },
-  pitchTitle: { color: '#ffffff', fontSize: 30, lineHeight: 36, fontWeight: '800', maxWidth: 460 },
+  pitchTitle: { color: '#ffffff', fontSize: 28, lineHeight: 34, fontWeight: '800', maxWidth: 460 },
   pitchTitleBanner: { fontSize: 22, lineHeight: 27 },
-  benefits: { gap: Spacing.two, marginTop: Spacing.two, marginBottom: Spacing.two },
-  benefit: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  benefits: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.two, columnGap: Spacing.three, marginTop: Spacing.one },
+  benefit: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, width: '47%' },
   benefitIcon: {
     width: 28,
     height: 28,
@@ -295,7 +300,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.3)',
   },
-  benefitText: { color: '#ffffff', fontSize: 14, lineHeight: 19, flexShrink: 1 },
+  benefitText: { color: '#ffffff', fontSize: 13, lineHeight: 17, flexShrink: 1 },
   heading: { fontSize: 30, lineHeight: 36, fontWeight: '800' },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 20 },
   inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.control },
