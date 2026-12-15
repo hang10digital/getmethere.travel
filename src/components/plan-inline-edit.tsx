@@ -284,6 +284,48 @@ export function WhenEditor({
   );
 }
 
+/**
+ * The date an idea is meant for (and a stay's check-out). Optional: the idea stays in Ideas either way, and
+ * an empty date takes it off.
+ */
+export function IdeaDateEditor({
+  day,
+  endDay,
+  endLabel,
+  commit,
+  close,
+}: {
+  day: string;
+  endDay: string;
+  /** "Check-out" for a stay; null hides the end date. */
+  endLabel: string | null;
+  commit: (day: string, endDay: string) => string | void;
+  close: () => void;
+}) {
+  const { draft, setDraft, finish, error } = useDraft({ day, endDay }, (v) => {
+    if (v.day && !validDay(v.day)) return 'Pick a date.';
+    if (v.endDay && !validDay(v.endDay)) return 'Pick a check-out date.';
+    if (v.endDay && !v.day) return 'Add the first date too.';
+    if (v.endDay && v.endDay <= v.day) return 'Check-out is before check-in.';
+    return commit(v.day, v.endDay);
+  }, close);
+  return (
+    <View
+      // @ts-expect-error onKeyDown is a web-only View prop.
+      onKeyDown={Platform.OS === 'web' ? (e: KeyboardEvent) => (e.key === 'Enter' ? finish(true) : e.key === 'Escape' ? finish(false) : undefined) : undefined}
+      style={{ gap: Spacing.two }}>
+      <View style={styles.pair}>
+        <DateField label={endLabel ? 'Check-in' : 'Date'} value={draft.day} onChange={(v) => setDraft({ ...draft, day: v })} />
+        {endLabel ? <DateField label={endLabel} value={draft.endDay} onChange={(v) => setDraft({ ...draft, endDay: v })} /> : null}
+      </View>
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+        It stays in Ideas. Move it to the itinerary when it&apos;s decided.
+      </ThemedText>
+      <EditorFoot finish={finish} error={error} />
+    </View>
+  );
+}
+
 /** One line of text (confirmation number) or a few (notes). Empty takes it off. */
 export function TextEditor({
   value,

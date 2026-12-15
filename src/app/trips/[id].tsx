@@ -32,6 +32,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { LIMITS } from '@/lib/limits';
 import { daysBetween, formatDay, formatRange } from '@/lib/dates';
 import { scheduleOn } from '@/lib/suggest-day';
+import { moveClash, type MoveClash } from '@/lib/idea-date';
 import { flightDealItems } from '@/lib/deals';
 import { DayPicker } from '@/components/day-picker';
 import { ResourceSheet } from '@/components/resource-sheet';
@@ -337,16 +338,47 @@ export default function TripScreen() {
       setMoved({ before: patches.map((p) => p.item), what, day });
     });
   };
+  // The patches that put an idea on a day. An idea in a poll takes the whole poll with it, all at the same time.
+  const ideaOnDay = (idea: ItineraryItem, day: string): ItemPatch[] => {
+    const set = setOf(idea, items);
+    if (!set) return [{ item: idea, input: scheduleOn(idea, day) }];
+    const time = set.map((i) => i.time).find(Boolean) ?? null;
+    return set.map((i) => ({ item: i, input: { ...scheduleOn(i, day), time } }));
+  };
   const moveIdea = (idea: ItineraryItem, day: string) => {
     setSchedulingId(null);
-    // An idea in a poll takes the whole poll with it, all at the same time.
-    const set = setOf(idea, items);
-    if (set) {
-      const time = set.map((i) => i.time).find(Boolean) ?? null;
-      applyMove(set.map((i) => ({ item: i, input: { ...scheduleOn(i, day), time } })), 'Moved the poll to', day);
+    applyMove(ideaOnDay(idea, day), setOf(idea, items) ? 'Moved the poll to' : 'Moved to', day);
+  };
+  // What's already planned there, if moving this idea onto `day` clashes with it.
+  const clashFor = (idea: ItineraryItem) => (day: string) => moveClash(idea, { ...scheduleOn(idea, day), day }, items);
+  // The answer to a clash on Move to itinerary. Everything it changes goes back with one Undo.
+  const resolveClash = (idea: ItineraryItem, day: string, how: 'poll' | 'replace' | 'both', c: MoveClash) => {
+    if (how === 'both') return moveIdea(idea, day);
+    if (how === 'poll' && !canMakeOptions) {
+      setSchedulingId(null);
+      setPollsUpsell(true);
       return;
     }
-    applyMove([{ item: idea, input: scheduleOn(idea, day) }], 'Moved to', day);
+    setSchedulingId(null);
+    if (how === 'replace') {
+      applyMove([...c.set.map((i) => ({ item: i, input: toIdea(i) })), ...ideaOnDay(idea, day)], `${idea.title} replaced ${c.set.length > 1 ? 'the poll' : c.other.title} on`, day);
+      return;
+    }
+    // A poll: the idea joins the plan that's there, on its day and time (a stay takes the same nights).
+    const other = c.other;
+    const group = other.details.choice || newChoiceId();
+    const placed = scheduleOn(idea, other.day!);
+    const patches: ItemPatch[] = [];
+    if (other.details.choice !== group) patches.push({ item: other, input: { ...itemInput(other), details: { ...other.details, choice: group, picked: undefined } } });
+    patches.push({
+      item: idea,
+      input: {
+        ...placed,
+        time: other.time,
+        details: { ...placed.details, choice: group, picked: undefined, ...(idea.category === 'stay' ? { endDay: other.details.endDay, endTime: other.details.endTime } : {}) },
+      },
+    });
+    applyMove(patches, other.details.choice ? `Added ${idea.title} to the poll on` : `${idea.title} and ${other.title} are now a poll on`, other.day!);
   };
   const undoMove = () => {
     if (!moved) return;
@@ -1187,7 +1219,16 @@ export default function TripScreen() {
         />
       ) : null}
       {scheduling ? (
-        <DayPicker idea={scheduling} items={items} days={days} onPick={(day) => moveIdea(scheduling, day)} onClose={() => setSchedulingId(null)} />
+        <DayPicker
+          idea={scheduling}
+          items={items}
+          days={days}
+          onPick={(day) => moveIdea(scheduling, day)}
+          onClose={() => setSchedulingId(null)}
+          clashFor={clashFor(scheduling)}
+          onResolve={(day, how, c) => resolveClash(scheduling, day, how, c)}
+          canPoll={!setOf(scheduling, items)}
+        />
       ) : null}
 
       {tab === 'itinerary' && view === 'calendar' && <CalendarView trip={trip} items={markUndecided(settled(shown), items)} onOpen={(i) => setSheetId(i.id)} />}

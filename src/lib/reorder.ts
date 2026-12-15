@@ -78,9 +78,12 @@ export function moveWithinDay(item: ItineraryItem, dir: -1 | 1, list: ItineraryI
   return [{ item: moving, input: asInput(moving, { details: { ...moving.details, sortAt: toKey(at) } }) }];
 }
 
-/** Takes a plan off the itinerary and back to Ideas, keeping its time and everything else. */
+/** Takes a plan off the itinerary and back to Ideas, keeping its time and everything else. Its dates stay on as the idea's date. */
 export function toIdea(item: ItineraryItem): NewItem {
-  return asInput(item, { day: null, details: { ...item.details, endDay: undefined, sortAt: undefined } });
+  const d = item.details;
+  const ideaDay = item.day ?? d.ideaDay;
+  const ideaEndDay = item.day ? (d.endDay && d.endDay > item.day ? d.endDay : undefined) : d.ideaEndDay;
+  return asInput(item, { day: null, details: { ...d, endDay: undefined, sortAt: undefined, ideaDay: ideaDay ?? undefined, ideaEndDay } });
 }
 
 /** An item's saved fields, for putting it back the way it was. */

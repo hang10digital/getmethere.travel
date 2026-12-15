@@ -1,3 +1,4 @@
+import { ideaDateLabel } from './idea-date';
 import { daysBetween, formatDay } from './dates';
 import { formatDuration, journey, routeLabel, stopsLabel } from './flight-times';
 import type { ItineraryItem } from './types';
@@ -31,6 +32,9 @@ export function itemFacts(item: ItineraryItem, opts: { place?: boolean; booked?:
   const { place = true, booked = true } = opts;
   const d = item.details;
   const facts: string[] = [];
+  // An idea with a date in mind says so first ("For Mon, Apr 5"); it's still only an idea.
+  const forDay = item.day ? undefined : ideaDateLabel(item);
+  if (forDay) facts.push(`For ${forDay}`);
   if (item.category === 'travel') {
     const j = journey(item);
     const flight = [d.airline, d.flightNumber].filter(Boolean).join(' ');

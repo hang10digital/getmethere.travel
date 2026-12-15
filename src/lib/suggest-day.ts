@@ -1,5 +1,6 @@
 import { spanMarkers } from './essentials';
 import { placeOf } from './geo';
+import { addDays, dayDiff } from './idea-date';
 import type { NewItem } from './store';
 import type { ItineraryItem } from './types';
 
@@ -102,12 +103,15 @@ function scoreDays(idea: ItineraryItem, items: ItineraryItem[], days: string[]):
 
 /** The idea as a plan on `day`: same time (if it had one) and details, now on the itinerary. */
 export function scheduleOn(idea: ItineraryItem, day: string): NewItem {
+  const d = idea.details;
+  // A dated idea keeps its length: a stay for Mar 13 to 15 moved to Mar 14 checks out on the 16th.
+  const endDay = d.ideaDay && d.ideaEndDay ? addDays(d.ideaEndDay, dayDiff(d.ideaDay, day)) : d.endDay;
   return {
     category: idea.category,
     subtype: idea.subtype,
     title: idea.title,
     day,
     time: idea.time,
-    details: { ...idea.details, sortAt: undefined },
+    details: { ...d, endDay, ideaDay: undefined, ideaEndDay: undefined, sortAt: undefined },
   };
 }
