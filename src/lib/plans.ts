@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 50,
     audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends, up to 10 a trip', 'Group polls: vote on options', 'Split costs and settle up', 'Travel documents and member numbers', '250 MB of files per trip'],
+    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends, up to 10 a trip', 'Group polls: vote on options', 'Split costs and settle up', 'Travel documents and member numbers', 'Live flight prices on every search', '250 MB of files per trip'],
   },
   {
     id: 'explorer',
@@ -138,7 +138,8 @@ export const COMPARE: CompareSection[] = [
     title: 'Find and book',
     rows: [
       { label: 'City guides, neighbourhoods, lists and sample days', values: all() },
-      { label: 'Flight search and deals', values: all() },
+      { label: 'Flight search and deals', hint: 'Searching flights needs a free account.', values: all() },
+      { label: 'Flight search prices', hint: 'Free searches reuse results up to 6 hours old (24 hours for dates more than 2 weeks away). Paid plans search live every time.', values: { free: 'Up to 24 h old', traveller: 'Live', explorer: 'Live', jetsetter: 'Live', planner: 'Live' } },
       { label: 'Hotel search with live prices', values: all() },
       { label: 'Airport, airline and hotel brand guides', values: all() },
     ],
@@ -204,6 +205,9 @@ export const STATEMENT_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 export const ALERT_PLANS: PlanId[] = ['jetsetter', 'planner'];
 /** Alerts one person can keep (fare-alerts.sql says the same). */
 export const MAX_ALERTS = 25;
+
+/** Plans whose flight searches skip our result cache and always ask for live prices (api/flight-search.ts). */
+export const LIVE_FLIGHT_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
 /** Plans whose support tickets go first in Admin → Support (marked Priority). */
 export const PRIORITY_SUPPORT_PLANS: PlanId[] = ['jetsetter', 'planner'];
 /** File space per trip, by the trip owner's plan, in MB (trip-storage-limits.sql). */

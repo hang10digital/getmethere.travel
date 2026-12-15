@@ -9,7 +9,7 @@ import * as WebBrowser from 'expo-web-browser';
 
 import { apiBase } from './affiliate';
 import { formatDay } from './dates';
-import { sameCityAirports } from './geo';
+import { supabase } from './supabase';
 
 export type SearchLeg = {
   from: string;
@@ -49,14 +49,19 @@ export type SearchAnswer = {
   return?: string;
   flights: SearchFlight[];
   observedAt?: string;
+  /** When we asked for these prices; a reused answer keeps its own time. */
+  checkedAt?: string;
   error?: string;
+  /** On error 'slow-down': the account's live-search limits. */
+  limit?: { perHour: number; perDay: number };
 };
 
 export type RouteSearch = { from: string; to: string; depart: string; ret?: string; adults?: number; cabin?: Cabin };
 
 const memo = new Map<string, Promise<SearchAnswer>>();
 
-function load(s: RouteSearch): Promise<SearchAnswer> {
+async function load(s: RouteSearch): Promise<SearchAnswer> {
+  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
   const q = new URLSearchParams({ from: s.from, to: s.to, depart: s.depart });
   if (s.ret) q.set('return', s.ret);
   if (s.adults && s.adults > 1) q.set('adults', String(s.adults));
@@ -64,7 +69,7 @@ function load(s: RouteSearch): Promise<SearchAnswer> {
   const key = q.toString();
   let p = memo.get(key);
   if (!p) {
-    p = fetch(`${apiBase()}/api/flight-search?${key}`)
+    p = fetch(`${apiBase()}/api/flight-search?${key}`, { headers: session ? { authorization: `Bearer ${session.access_token}` } : {} })
       .then(async (r) => (await r.json().catch(() => ({ error: `status ${r.status}` }))) as SearchAnswer)
       .catch((e) => ({ source: 'recent', from: s.from, to: s.to, depart: s.depart, flights: [], error: (e as Error).message }) as SearchAnswer);
     memo.set(key, p);
@@ -74,8 +79,8 @@ function load(s: RouteSearch): Promise<SearchAnswer> {
 }
 
 /** Flights for a search, or null before one is asked for. */
-export function useFlightSearch(s: RouteSearch | null): { loading: boolean; answer?: SearchAnswer } {
-  const key = s ? `${s.from}-${s.to}-${s.depart}-${s.ret ?? ''}-${s.adults ?? 1}-${s.cabin ?? 'economy'}` : '';
+export function useFlightSearch(s: RouteSearch | null, who = ''): { loading: boolean; answer?: SearchAnswer } {
+  const key = s ? `${s.from}-${s.to}-${s.depart}-${s.ret ?? ''}-${s.adults ?? 1}-${s.cabin ?? 'economy'}-${who}` : '';
   const [got, setGot] = useState<{ key: string; answer: SearchAnswer } | null>(null);
   useEffect(() => {
     if (!s) return;
@@ -90,64 +95,26 @@ export function useFlightSearch(s: RouteSearch | null): { loading: boolean; answ
   return got?.key === key ? { loading: false, answer: got.answer } : { loading: true };
 }
 
-export type Adjusted = { search: RouteSearch; note: string };
-
-const shiftDay = (iso: string, days: number) => {
-  const d = new Date(`${iso}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
-
-/** What to try when a route and date have no flights: the city's other airports, then dates a little either side. */
-function alternatives(s: RouteSearch): Adjusted[] {
-  const out: Adjusted[] = [];
-  const todayIso = new Date().toISOString().slice(0, 10);
-  for (const to of sameCityAirports(s.to).filter((c) => c !== s.to).slice(0, 2)) {
-    out.push({ search: { ...s, to }, note: `No flights into ${s.to} on those dates, so this is ${to}, the same city’s other airport.` });
+/** What changed when a search found nothing and a nearby date or airport was shown instead (null when nothing changed). */
+export function adjustedNote(asked: RouteSearch, a?: SearchAnswer): string | null {
+  if (!a?.flights?.length) return null;
+  if (a.to !== asked.to) return `No flights into ${asked.to} on those dates, so this is ${a.to}, the same city’s other airport.`;
+  if (a.from !== asked.from) return `No flights out of ${asked.from} on those dates, so this is ${a.from}, the same city’s other airport.`;
+  if (a.depart !== asked.depart) {
+    return `No flights on ${formatDay(asked.depart)}${asked.ret ? ` to ${formatDay(asked.ret)}` : ''}, so these are ${formatDay(a.depart)}${a.return ? ` to ${formatDay(a.return)}` : ''}, the closest dates with flights.`;
   }
-  for (const from of sameCityAirports(s.from).filter((c) => c !== s.from).slice(0, 1)) {
-    out.push({ search: { ...s, from }, note: `No flights out of ${s.from} on those dates, so this is ${from}, the same city’s other airport.` });
-  }
-  for (const d of [1, -1, 2, -2, 3, -3]) {
-    const depart = shiftDay(s.depart, d);
-    if (depart < todayIso) continue;
-    const ret = s.ret ? shiftDay(s.ret, d) : undefined;
-    out.push({
-      search: { ...s, depart, ret },
-      note: `No flights on ${formatDay(s.depart)}${s.ret ? ` to ${formatDay(s.ret)}` : ''}, so these are ${formatDay(depart)}${ret ? ` to ${formatDay(ret)}` : ''}, the closest dates with flights.`,
-    });
-  }
-  return out;
+  return null;
 }
 
-/**
- * Like useFlightSearch, but when a search finds no flights it quietly tries the city's other airports
- * and nearby dates, and says what it changed in `adjusted` (whose `search` is the one that was shown).
- */
-export function useFlightSearchWithFallback(s: RouteSearch | null): { loading: boolean; answer?: SearchAnswer; adjusted?: Adjusted } {
-  const first = useFlightSearch(s);
-  const key = s ? `${s.from}-${s.to}-${s.depart}-${s.ret ?? ''}-${s.adults ?? 1}-${s.cabin ?? 'economy'}` : '';
-  const [fb, setFb] = useState<{ key: string; answer?: SearchAnswer; adjusted?: Adjusted } | null>(null);
-  const needs = !!s && !first.loading && !!first.answer && !first.answer.flights?.length && !first.answer.error?.startsWith('bad');
-  useEffect(() => {
-    if (!s || !needs) return;
-    let live = true;
-    (async () => {
-      for (const alt of alternatives(s)) {
-        const a = await load(alt.search);
-        if (!live) return;
-        if (a.flights?.length) return setFb({ key, answer: a, adjusted: alt });
-      }
-      if (live) setFb({ key });
-    })();
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, needs]);
-  if (!needs) return first;
-  if (fb?.key === key) return fb.adjusted ? { loading: false, answer: fb.answer, adjusted: fb.adjusted } : first;
-  return { loading: true };
+/** "Checked just now", "Checked 3 h ago": the older of when we asked and when the fares were seen. */
+export function checkedLabel(a?: SearchAnswer, now = Date.now()): string | null {
+  const times = [a?.checkedAt, a?.observedAt].map((t) => (t ? Date.parse(t) : NaN)).filter((t) => !Number.isNaN(t));
+  if (!times.length) return null;
+  const mins = Math.max(0, Math.round((now - Math.min(...times)) / 60000));
+  if (mins < 2) return 'Checked just now';
+  if (mins < 60) return `Checked ${mins} min ago`;
+  const h = Math.round(mins / 60);
+  return `Checked ${h} h ago`;
 }
 
 type BookingLink = { provider: string; airline: boolean; fare: string; price?: number; url: string };
@@ -160,7 +127,8 @@ export async function openAirlineSite(bookId: string, fallback: string) {
   const tab = Platform.OS === 'web' && typeof window !== 'undefined' ? window.open('', '_blank') : null;
   let url = fallback;
   try {
-    const r = await fetch(`${apiBase()}/api/flight-search?book=${encodeURIComponent(bookId)}`);
+    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    const r = await fetch(`${apiBase()}/api/flight-search?book=${encodeURIComponent(bookId)}`, { headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
     const body = (await r.json()) as { links?: BookingLink[] };
     const links = body.links ?? [];
     url = (links.find((l) => l.airline) ?? links[0])?.url ?? fallback;
