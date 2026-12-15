@@ -54,6 +54,7 @@ export function TripTools({
   isOwner,
   compact,
   print,
+  albumUrl,
   onManageSharing,
   onDuplicate,
   onCheck,
@@ -71,6 +72,8 @@ export function TripTools({
   compact?: boolean;
   /** The Print or save as PDF link (PrintTrip). */
   print: ReactNode;
+  /** The saved shared photo album link (people on the trip only); shows a Trip photos row. */
+  albumUrl?: string | null;
   /** Opens who's going / sharing settings (owner of a private trip). */
   onManageSharing?: () => void;
   onDuplicate?: () => void;
@@ -115,6 +118,7 @@ export function TripTools({
         />
       ) : null}
       {print}
+      {albumUrl ? <ToolLink icon="image" label="Trip photos" hint="Opens the shared photo album" onPress={() => Linking.openURL(albumUrl)} /> : null}
       <ToolLink icon="share" label="Share trip" onPress={() => setSharing(true)} />
       {dated && Platform.OS === 'web' ? <ToolLink icon="calendarPlus" label="Add to calendar" hint="Downloads a calendar file with every plan" onPress={addToCalendar} /> : null}
       {planner && onDuplicate ? <ToolLink icon="copyPlus" label="Duplicate trip" hint="Makes a private copy you can change" onPress={onDuplicate} /> : null}

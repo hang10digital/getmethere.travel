@@ -23,7 +23,7 @@ import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
 import { TripFacts, TripOverview } from '@/components/trip-overview';
 import { TripStagePill } from '@/components/trip-stage-pill';
-import { TripAlbumCard } from '@/components/trip-album-card';
+import { TripAlbumSetting } from '@/components/trip-album-card';
 import { TripTools } from '@/components/trip-tools';
 import { useTripAlbum } from '@/lib/trip-album';
 import { TripMap } from '@/components/trip-map';
@@ -935,6 +935,7 @@ export default function TripScreen() {
       isOwner={isOwner}
       compact={compact}
       print={print}
+      albumUrl={album.url}
       onManageSharing={isOwner ? () => setTab('settings') : undefined}
       onDuplicate={onTrip ? onCopy : undefined}
       onCheck={editable && user && !trip.archived ? () => setChecking(true) : undefined}
@@ -957,11 +958,6 @@ export default function TripScreen() {
         onOpen={(i) => setSheetId(i.id)}
       />
     ) : null;
-  // The shared photo album link: people on the trip only; planners and contributors set it.
-  const albumCard =
-    onTrip && !!user && !album.missingTable && !trip.archived ? (
-      <TripAlbumCard url={album.url} canEdit={canSuggest} onSave={album.save} onRemove={album.remove} onError={setError} />
-    ) : null;
   // Route and who's going lead the side column; the small utilities sit in their own card under it.
   const overview = (compact: boolean) => (
     <View style={{ gap: Spacing.three }}>
@@ -975,7 +971,6 @@ export default function TripScreen() {
         {peopleRow}
       </TripOverview>
       {compact ? null : todoCard}
-      {albumCard}
       {compact ? null : tools(false)}
     </View>
   );
@@ -1608,6 +1603,7 @@ export default function TripScreen() {
 
       {tab === 'settings' && editable && (
         <>
+          {!album.missingTable && !trip.archived ? <TripAlbumSetting url={album.url} onSave={album.save} onRemove={album.remove} onError={setError} /> : null}
           <Card>
             <Field
               label="Trip name"
