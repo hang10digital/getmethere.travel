@@ -15,7 +15,7 @@ import { planLabel } from './item-icon';
  *   [icon] TYPE LABEL                 (its own line where the layout has room; else first in the facts)
  *   Title                             (always the plan's own name: "Drive San Diego to Carlsbad")
  *   when · route or place · length · price · ✓ Booked · files · comments · 👍 votes
- *   (faces) Just Ana, Sam             (only when it's not everyone)
+ *   (faces) Just Ana, Sam / Everyone  (WhoFaces: group trips only, never on a solo trip)
  *
  * Flights draw their route, times and length as a timeline, so their facts line starts at the price.
  */
