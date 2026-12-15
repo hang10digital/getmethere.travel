@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { AiAnswer, AiPicksHead, AiSearchBar, useAiSearch, WithToggle } from '@/components/ai-search';
 import { ExploreTabs, FilterBar, MultiSelect, SearchBox, ShowMore } from '@/components/explore-ui';
 import { CardGrid, CityCard } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
@@ -7,8 +8,9 @@ import { ErrorText, Screen } from '@/components/ui';
 import { useCityList } from '@/hooks/use-cities';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useLoad } from '@/hooks/use-load';
-import { cityOptions } from '@/lib/api';
-import { CITY_STYLES, STAY_LENGTHS, type CityFilters } from '@/lib/discover';
+import { cityOptions, findCities, type CityHit } from '@/lib/api';
+import { CITY_STYLES, cityKeyOf, STAY_LENGTHS, type CityFilters, type CityStyle, type StayLength } from '@/lib/discover';
+import type { AiField } from '@/lib/discover-ai';
 import { MONTH_ORDER, optionsFrom } from '@/lib/explore';
 import { usePageMeta } from '@/lib/page-meta';
 
@@ -43,14 +45,44 @@ export default function CitiesScreen() {
   const set = <K extends keyof CityFilters>(key: K, value: CityFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
   const opts = <T extends string>(values: readonly T[]) => values.map((v) => ({ value: v, label: v }));
 
+  // ✨ AI search: the question becomes these same filters, plus a few top cities by name.
+  const aiFields: AiField[] = [
+    {
+      key: 'query',
+      label: 'Search',
+      kind: 'text',
+      hint: 'Words matched against city names, countries and the things travellers do there (surf, wine, tacos, temples). One word is best; leave empty when other filters say it',
+      get: () => filters.query,
+      set: (v) => set('query', v),
+    },
+    { key: 'continent', label: 'Continent', kind: 'multi', options: opts(options.continent), get: () => filters.continent, set: (v) => set('continent', v) },
+    { key: 'country', label: 'Country', kind: 'multi', options: opts(options.country), get: () => filters.country, set: (v) => set('country', v) },
+    { key: 'style', label: 'Good for', kind: 'multi', options: opts(CITY_STYLES), get: () => filters.style, set: (v) => set('style', v as CityStyle[]) },
+    { key: 'stay', label: 'Stay', kind: 'multi', options: STAY_LENGTHS, hint: 'How long travellers usually stay', get: () => filters.stay, set: (v) => set('stay', v as StayLength[]) },
+    { key: 'month', label: 'Month', kind: 'multi', options: opts(MONTH_ORDER), hint: 'Months travellers go', get: () => filters.month, set: (v) => set('month', v) },
+  ];
+  const ai = useAiSearch({ page: 'cities', fields: aiFields, sorts: SORTS, sort, setSort, picks: { noun: 'cities' } });
+  const picked = usePickedCities(ai.picks);
+  const pickedKeys = new Set(picked.map((c) => c.key));
+
   return (
     <Screen>
       <ExploreTabs active="cities" intro="Where travellers go and what they do there, ranked by how often it shows up in real trips." />
 
-      <SearchBox
-        value={filters.query}
-        onChange={(query) => setFilters((f) => ({ ...f, query }))}
-        placeholder="Search a city, country or something to do"
+      <AiSearchBar
+        ai={ai}
+        placeholder="Ask: best cities to surf in August"
+        ideas={['Best cities to surf in August', 'Warm cities in February', 'Food cities in Europe for a long weekend']}
+        renderOff={(toggle) => (
+          <WithToggle toggle={toggle}>
+            <SearchBox
+              value={filters.query}
+              onChange={(query) => setFilters((f) => ({ ...f, query }))}
+              placeholder="Search a city, country or something to do"
+              roomRight={110}
+            />
+          </WithToggle>
+        )}
       />
       <FilterBar
         count={list.total}
@@ -66,6 +98,18 @@ export default function CitiesScreen() {
         <MultiSelect label="Month" values={filters.month} options={opts(MONTH_ORDER)} onChange={(v) => set('month', v)} />
       </FilterBar>
 
+      <AiAnswer ai={ai} />
+      {picked.length ? (
+        <>
+          <AiPicksHead ai={ai} noun="cities" />
+          <CardGrid>
+            {picked.map((city) => (
+              <CityCard key={city.key} city={city} note={`✨ ${city.why}`} />
+            ))}
+          </CardGrid>
+        </>
+      ) : null}
+
       <ErrorText message={list.error} />
       {!list.loading && !filtered && list.total === 0 && (
         <ThemedText themeColor="textSecondary">No cities yet. They appear as travellers share trips.</ThemedText>
@@ -74,11 +118,29 @@ export default function CitiesScreen() {
         <ThemedText themeColor="textSecondary">No cities match yet. Try fewer filters.</ThemedText>
       )}
       <CardGrid>
-        {list.cities.map((city) => (
+        {list.cities.filter((c) => !pickedKeys.has(c.key)).map((city) => (
           <CityCard key={city.key} city={city} note={city.hits.length ? `Has ${city.hits.slice(0, 2).join(', ')}` : undefined} />
         ))}
       </CardGrid>
       <ShowMore shown={list.cities.length} total={list.total} noun="cities" onPress={list.more} />
     </Screen>
   );
+}
+
+/** The AI's top cities, matched to cities we have pages for, in its order. Names we don't have are dropped. */
+function usePickedCities(picks: { id: string; why: string }[]) {
+  const keys = picks.map((p) => cityKeyOf(p.id)).filter((k): k is string => !!k);
+  const [found, setFound] = useState<{ key: string; cities: (CityHit & { why: string })[] }>({ key: '', cities: [] });
+  const key = keys.join('|');
+  useLoad(async () => {
+    if (!keys.length) return setFound({ key, cities: [] });
+    const res = await findCities({ keys, minThings: 0 }, 0, keys.length);
+    const byKey = new Map(res.cities.map((c) => [c.key, c]));
+    const cities = picks
+      .map((p) => ({ city: byKey.get(cityKeyOf(p.id) ?? ''), why: p.why }))
+      .filter((x): x is { city: CityHit; why: string } => !!x.city)
+      .map((x) => ({ ...x.city, why: x.why }));
+    setFound({ key, cities });
+  }, `ai-picks:${key}`);
+  return found.key === key ? found.cities : [];
 }

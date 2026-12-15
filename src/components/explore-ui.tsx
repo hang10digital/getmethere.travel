@@ -40,7 +40,21 @@ export function ExploreTabs({ active, intro, sub }: { active: ExploreTab; /** A 
   );
 }
 
-export function SearchBox({ value, onChange, placeholder, compact }: { value: string; onChange: (v: string) => void; placeholder: string; /** A slimmer box for page headers. */ compact?: boolean }) {
+export function SearchBox({
+  value,
+  onChange,
+  placeholder,
+  compact,
+  roomRight,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  /** A slimmer box for page headers. */
+  compact?: boolean;
+  /** Space kept on the right for a button inside the box (the ✨ AI switch). */
+  roomRight?: number;
+}) {
   const theme = useTheme();
   return (
     <TextInput
@@ -48,7 +62,7 @@ export function SearchBox({ value, onChange, placeholder, compact }: { value: st
       onChangeText={onChange}
       placeholder={placeholder}
       placeholderTextColor={theme.textSecondary}
-      style={[styles.search, compact && styles.searchCompact, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
+      style={[styles.search, compact && styles.searchCompact, roomRight ? { paddingRight: roomRight } : null, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
     />
   );
 }

@@ -6,6 +6,7 @@ import { QuietLinks } from '@/components/brand-ui';
 import { CitySection } from '@/components/city-ui';
 import { DealCard, SampleNote } from '@/components/deal-card';
 import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
+import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch, WithToggle } from '@/components/ai-search';
 import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { HotelTabs } from '@/components/hotel-tabs';
 import { CardGrid } from '@/components/place-card';
@@ -23,6 +24,7 @@ import { useKnownCities } from '@/hooks/use-cities';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { hotelProgramOf, programById, type Wallet } from '@/lib/wallet';
 import { usePageMeta } from '@/lib/page-meta';
+import type { AiField } from '@/lib/discover-ai';
 
 type Sort = 'picked';
 /** The big chains, by loyalty program, plus everything else. */
@@ -73,13 +75,44 @@ export default function HotelsScreen() {
     setCountry([]);
   };
 
+  // ✨ AI search: the question becomes these same filters, plus a few top hotels from the list.
+  const aiFields: AiField[] = [
+    { key: 'query', label: 'Search', kind: 'text', hint: 'One city, country or hotel name, matched against the list. Empty when other filters say it', get: () => query, set: setQuery },
+    { key: 'brand', label: 'Brand', kind: 'multi', options: BRANDS, get: () => brand, set: setBrand },
+    { key: 'country', label: 'Country', kind: 'multi', options: countries.map((c) => ({ value: c, label: c })), get: () => country, set: setCountry },
+    ...(hasPrograms
+      ? [{ key: 'mine', label: 'Status', kind: 'multi' as const, options: [{ value: 'mine', label: 'Where I have status' }], get: () => (mine ? ['mine'] : []), set: (v: string[]) => setMine(v.length > 0) }]
+      : []),
+  ];
+  const ai = useAiSearch({
+    page: 'hotels',
+    fields: aiFields,
+    sorts: SORTS,
+    sort,
+    setSort,
+    picks: { noun: 'hotels', from: SAMPLE_HOTEL_DEALS.map((d) => ({ id: d.id, label: `${d.name}, ${d.city}, ${d.country}${d.note ? `. ${d.note}` : ''}` })) },
+  });
+  const picked = ai.picks
+    .map((p) => ({ deal: results.find((d) => d.id === p.id), why: p.why }))
+    .filter((x): x is { deal: HotelDeal; why: string } => !!x.deal);
+  const pickedIds = new Set(picked.map((x) => x.deal.id));
+
   return (
     <Screen>
       <HotelTabs active="deals" intro="Hotels worth a trip, with your status on the chains you belong to. Search for prices on your dates, or see each city's full list on its page." />
       <HomeStrip />
       <WhereToStay />
 
-      <SearchBox value={query} onChange={setQuery} placeholder="Search a city, country or hotel" />
+      <AiSearchBar
+        ai={ai}
+        placeholder="Ask: best beach hotels for a honeymoon"
+        ideas={['Best beach hotels for a honeymoon', 'Hyatts in Europe', 'Where can I use my hotel status?']}
+        renderOff={(toggle) => (
+          <WithToggle toggle={toggle}>
+            <SearchBox value={query} onChange={setQuery} placeholder="Search a city, country or hotel" roomRight={110} />
+          </WithToggle>
+        )}
+      />
       <FilterBar count={results.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
         <MultiSelect label="Brand" values={brand} options={BRANDS} onChange={setBrand} />
         <MultiSelect label="Country" values={country} options={countries.map((c) => ({ value: c, label: c }))} onChange={setCountry} />
@@ -98,10 +131,24 @@ export default function HotelsScreen() {
         ]}
       />
 
+      <AiAnswer ai={ai} />
+      {picked.length ? (
+        <>
+          <AiPicksHead ai={ai} noun="hotels" />
+          <CardGrid>
+            {picked.map(({ deal: d, why }) => (
+              <View key={d.id} style={{ flex: 1, gap: Spacing.one }}>
+                <PickWhy why={why} />
+                <HotelDealCard deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
+              </View>
+            ))}
+          </CardGrid>
+        </>
+      ) : null}
       <SampleNote>Tap See prices for live rates and availability.</SampleNote>
       {results.length === 0 && <ThemedText themeColor="textSecondary">No hotels match. Try fewer filters.</ThemedText>}
       <CardGrid>
-        {results.map((d) => (
+        {results.filter((d) => !pickedIds.has(d.id)).map((d) => (
           <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
         ))}
       </CardGrid>

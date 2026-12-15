@@ -1,0 +1,354 @@
+import { router, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { LineIcon } from '@/components/line-icon';
+import { ThemedText } from '@/components/themed-text';
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { askHref } from '@/lib/ai-ask';
+import { AiPlanError, afterSpend, latestAiCredits, onCreditsChange, shortCredits, type AiCredits } from '@/lib/ai-trip';
+import { AI_QUESTION_MAX, askDiscoverAi, type AiField, type AiPick, type AiPicks, type AiResult, type DiscoverPage } from '@/lib/discover-ai';
+import { askToJoin } from '@/lib/join-prompt';
+import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
+
+type Snapshot = { values: Record<string, string[] | string>; sort: string };
+
+/**
+ * The ✨ AI search on a Discover page. The page passes its filters (as AiFields that read and write its own
+ * state) and its sorts; a question is turned into those filters by api/discover-ai.ts and applied, so the
+ * page's normal results update. Undo puts back what was there before.
+ */
+export function useAiSearch<S extends string>({
+  page,
+  fields,
+  sorts,
+  sort,
+  setSort,
+  picks,
+}: {
+  page: DiscoverPage;
+  fields: AiField[];
+  sorts: { value: S; label: string }[];
+  sort: S;
+  setSort: (s: S) => void;
+  picks?: AiPicks;
+}) {
+  const [on, setOn] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ message: string; upgrade: boolean } | null>(null);
+  const [result, setResult] = useState<(AiResult & { question: string; before: Snapshot }) | null>(null);
+
+  const snapshot = (): Snapshot => ({ values: Object.fromEntries(fields.map((f) => [f.key, f.get()])), sort });
+  const restore = (s: Snapshot) => {
+    for (const f of fields) {
+      const v = s.values[f.key];
+      if (f.kind === 'text') f.set(typeof v === 'string' ? v : '');
+      else f.set(Array.isArray(v) ? v : []);
+    }
+    setSort(s.sort as S);
+  };
+
+  const ask = async (q: string) => {
+    const m = q.trim().slice(0, AI_QUESTION_MAX);
+    if (!m || busy) return;
+    setQuestion(m);
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await askDiscoverAi({ page, question: m, fields, sorts, picks });
+      // A follow-up question undoes to what was there before the first one.
+      const before = result?.before ?? snapshot();
+      if (res.fits) {
+        // A fresh question starts from a clean page: what it didn't ask for is cleared.
+        for (const f of fields) {
+          const v = res.filters[f.key];
+          if (f.kind === 'text') f.set(typeof v === 'string' ? v : '');
+          else f.set(Array.isArray(v) ? v : typeof v === 'string' ? [v] : []);
+        }
+        if (res.sort && sorts.some((s) => s.value === res.sort)) setSort(res.sort as S);
+      }
+      setResult({ ...res, question: m, before });
+      const c = latestAiCredits();
+      if (c && res.credits) afterSpend(c, res.credits.left);
+    } catch (e) {
+      setError({ message: (e as Error).message, upgrade: e instanceof AiPlanError && e.upgrade });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return {
+    page,
+    on,
+    setOn,
+    question,
+    setQuestion,
+    busy,
+    error,
+    result,
+    fields,
+    sorts,
+    sort,
+    ask,
+    /** Top picks to pin above the results, while the answer is showing. */
+    picks: (result?.fits ? result.picks : []) as AiPick[],
+    /** Clears the answer and picks; the filters it set stay. */
+    dismiss: () => setResult(null),
+    undo: () => {
+      if (result) restore(result.before);
+      setResult(null);
+    },
+  };
+}
+
+export type AiSearch = ReturnType<typeof useAiSearch>;
+
+/** The latest Travel credit balance, kept in step with the top nav pill. */
+function useCredits() {
+  const [c, setC] = useState<AiCredits | null>(latestAiCredits());
+  useEffect(() => onCreditsChange(setC), []);
+  return c;
+}
+
+/**
+ * The search bar with its ✨ AI switch. Off, it shows the page's own search (`renderOff`, given the switch to
+ * place inside it); on, a question box. Signed out, the switch shows a lock and asks them to join.
+ */
+export function AiSearchBar({
+  ai,
+  renderOff,
+  placeholder,
+  ideas,
+}: {
+  ai: AiSearch;
+  renderOff: (toggle: React.ReactNode) => React.ReactNode;
+  placeholder: string;
+  ideas: string[];
+}) {
+  const theme = useTheme();
+  const signedIn = useStore(selectCurrentUser) != null;
+  const locked = useStore(selectAuthReady) && !signedIn;
+  const credits = useCredits();
+  const turnOn = () => {
+    if (locked) return askToJoin({ reason: 'ask', resume: () => ai.setOn(true) });
+    ai.setOn(true);
+  };
+
+  const toggle = <AiToggle on={ai.on} locked={locked} onPress={() => (ai.on ? ai.setOn(false) : turnOn())} />;
+  if (!ai.on) return <>{renderOff(toggle)}</>;
+
+  const send = () => ai.ask(ai.question);
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <View style={[styles.field, { borderColor: Accent, backgroundColor: theme.backgroundElement }]}>
+        <ThemedText style={{ fontSize: 16 }}>✨</ThemedText>
+        <TextInput
+          autoFocus
+          value={ai.question}
+          onChangeText={ai.setQuestion}
+          onSubmitEditing={send}
+          returnKeyType="search"
+          maxLength={AI_QUESTION_MAX}
+          editable={!ai.busy}
+          placeholder={placeholder}
+          placeholderTextColor={theme.textSecondary}
+          style={[styles.input, { color: theme.text }]}
+          accessibilityLabel="Ask AI to search this page"
+        />
+        {ai.busy ? (
+          <View style={styles.send}>
+            <ActivityIndicator color="#ffffff" size="small" />
+          </View>
+        ) : (
+          <Pressable onPress={send} disabled={!ai.question.trim()} accessibilityRole="button" accessibilityLabel="Search with AI" style={[styles.send, { opacity: ai.question.trim() ? 1 : 0.45 }]}>
+            <LineIcon name="arrowUp" color="#ffffff" size={18} />
+          </Pressable>
+        )}
+        {toggle}
+      </View>
+      {!ai.result && !ai.busy ? (
+        <View style={styles.ideas}>
+          {ideas.map((i) => (
+            <Pressable
+              key={i}
+              onPress={() => ai.ask(i)}
+              accessibilityRole="button"
+              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.idea, { borderColor: hovered ? Accent : theme.backgroundSelected }]}>
+              <ThemedText type="small" numberOfLines={1}>
+                {i}
+              </ThemedText>
+            </Pressable>
+          ))}
+          <ThemedText type="small" themeColor="textSecondary" style={styles.cost}>
+            A few Travel credits a search{credits ? ` · ${shortCredits(credits.total)} left` : ''}
+          </ThemedText>
+        </View>
+      ) : null}
+      {ai.busy ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Setting the filters for “{ai.question}”…
+        </ThemedText>
+      ) : null}
+      {ai.error ? (
+        <View style={styles.errorRow}>
+          <ThemedText type="small" style={{ color: '#D93F3F', flexShrink: 1 }}>
+            {ai.error.message}
+          </ThemedText>
+          {ai.error.upgrade ? <TextLink label="Get Travel credits" onPress={() => router.push('/pricing?show=credits')} /> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The ✨ AI switch: a small pill, green when on. */
+function AiToggle({ on, locked, onPress }: { on: boolean; locked: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={locked ? 'AI search: sign up free to use it' : on ? 'Turn off AI search' : 'Search with AI'}
+      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.toggle,
+        on ? { backgroundColor: Accent, borderColor: Accent } : { backgroundColor: theme.background, borderColor: hovered ? Accent : theme.backgroundSelected },
+      ]}>
+      {locked ? <LineIcon name="lock" color={theme.textSecondary} size={12} /> : <ThemedText style={{ fontSize: 13 }}>✨</ThemedText>}
+      <ThemedText type="smallBold" style={{ color: on ? '#ffffff' : theme.text, fontSize: 13 }}>
+        {on ? 'AI on' : 'Ask AI'}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+/** Puts the switch inside a page's own pill-shaped search box, on the right. */
+export function WithToggle({ toggle, children }: { toggle: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <View style={styles.withToggle}>
+      {children}
+      <View style={styles.inside} pointerEvents="box-none">
+        {toggle}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Under the filter bar: the AI's one-line answer, the filters it set as chips you can remove, Undo, and Ask AI
+ * for more. When the page couldn't answer the question, a short answer and "Open in Ask AI".
+ */
+export function AiAnswer({ ai }: { ai: AiSearch }) {
+  const theme = useTheme();
+  const r = ai.result;
+  if (!r) return null;
+  const chips: { key: string; label: string; remove?: () => void }[] = [];
+  for (const f of ai.fields) {
+    if (!(f.key in r.filters)) continue;
+    if (f.kind === 'text') {
+      const v = f.get();
+      if (v.trim()) chips.push({ key: f.key, label: `${f.label}: ${v}`, remove: () => f.set('') });
+    } else {
+      for (const v of f.get()) {
+        const label = f.options.find((o) => o.value === v)?.label ?? v;
+        chips.push({ key: `${f.key}:${v}`, label: `${f.label}: ${label}`, remove: () => f.set(f.get().filter((x) => x !== v)) });
+      }
+    }
+  }
+  if (r.sort) {
+    const s = ai.sorts.find((x) => x.value === ai.sort);
+    if (s && ai.sort === r.sort) chips.push({ key: 'sort', label: `Sort: ${s.label}` });
+  }
+  return (
+    <View style={[styles.answer, { backgroundColor: theme.backgroundElement, borderLeftColor: Accent }]} accessibilityLiveRegion="polite">
+      <View style={styles.answerHead}>
+        <ThemedText style={{ fontSize: 15 }}>✨</ThemedText>
+        <ThemedText style={{ flex: 1, fontSize: 15, lineHeight: 22 }}>{r.answer}</ThemedText>
+        <Pressable onPress={ai.dismiss} hitSlop={8} accessibilityRole="button" accessibilityLabel="Hide the AI answer">
+          <LineIcon name="x" color={theme.textSecondary} size={16} />
+        </Pressable>
+      </View>
+      {r.fits && chips.length ? (
+        <View style={styles.chips}>
+          {chips.map((c) => (
+            <Pressable
+              key={c.key}
+              onPress={c.remove}
+              disabled={!c.remove}
+              accessibilityRole="button"
+              accessibilityLabel={c.remove ? `Remove ${c.label}` : c.label}
+              style={[styles.chip, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+              <ThemedText type="small" numberOfLines={1}>
+                {c.label}
+              </ThemedText>
+              {c.remove ? <LineIcon name="x" color={theme.textSecondary} size={12} /> : null}
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <View style={styles.answerFoot}>
+        {r.fits ? <TextLink label="Undo" onPress={ai.undo} /> : null}
+        <TextLink label={r.fits ? 'Ask more in Ask AI →' : 'Open in Ask AI →'} strong={!r.fits} onPress={() => router.push(askHref(r.question) as Href)} />
+        {r.credits?.used ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>
+            {r.credits.used} Travel credits
+          </ThemedText>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** "✨ AI picks for …": the AI's top picks, pinned above the page's results. */
+export function AiPicksHead({ ai, noun }: { ai: AiSearch; noun: string }) {
+  if (!ai.picks.length || !ai.result) return null;
+  return (
+    <View style={{ gap: 2 }}>
+      <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+        ✨ Top {noun} for “{ai.result.question}”
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Picked by AI from our list. Everything else that matches is below.
+      </ThemedText>
+    </View>
+  );
+}
+
+/** The AI's reason, over a pinned card that has no note line of its own. */
+export function PickWhy({ why }: { why: string }) {
+  return (
+    <ThemedText type="small" numberOfLines={1} style={{ color: Accent, fontWeight: '600' }}>
+      ✨ {why}
+    </ThemedText>
+  );
+}
+
+function TextLink({ label, onPress, strong }: { label: string; onPress: () => void; strong?: boolean }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button">
+      <ThemedText type={strong ? 'smallBold' : 'small'} style={{ color: Accent }}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1.5, borderRadius: 999, padding: 5, paddingLeft: Spacing.three },
+  input: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 8, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  send: { width: 36, height: 36, borderRadius: 18, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, height: 32 },
+  withToggle: { position: 'relative', justifyContent: 'center' },
+  inside: { position: 'absolute', right: 8, top: 0, bottom: 0, justifyContent: 'center' },
+  ideas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
+  idea: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
+  cost: { fontSize: 12, marginLeft: 'auto' },
+  errorRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+  answer: { borderRadius: 14, borderLeftWidth: 3, padding: Spacing.three, gap: Spacing.two },
+  answerHead: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, maxWidth: '100%' },
+  answerFoot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+});
