@@ -90,26 +90,30 @@ export function useHomeCity(): string {
  * Where the next upcoming trip needs a hotel: the first town on the soonest trip that isn't home, preferring one
  * with no stay booked yet. Falls back to the trip's destination. Empty when there's no such trip.
  */
-export function nextTripCity(trips: Trip[], items: ItineraryItem[], home: string, today = new Date().toISOString().slice(0, 10)): string {
+export function nextTripInfo(trips: Trip[], items: ItineraryItem[], home: string, today = new Date().toISOString().slice(0, 10)): { city: string; start: string | null } | null {
   const away = (name?: string) => !!name?.trim() && !(home && samePlace(placeText(name), townOf(home)));
   for (const trip of upcomingTrips(trips, today)) {
     const mine = items.filter((i) => i.tripId === trip.id);
     const stops = tripStops(mine).filter((s) => away(placeText(s.name)));
     const hasStay = (name: string) => mine.some((i) => i.category === 'stay' && samePlace(i.details.location ?? i.title, name));
     const stop = stops.find((s) => !hasStay(s.name)) ?? stops[0];
-    if (stop) return placeText(stop.name);
-    if (away(trip.destination)) return placeText(trip.destination!);
+    if (stop) return { city: placeText(stop.name), start: trip.startDate };
+    if (away(trip.destination)) return { city: placeText(trip.destination!), start: trip.startDate };
   }
-  return '';
+  return null;
 }
 
+export const nextTripCity = (...a: Parameters<typeof nextTripInfo>) => nextTripInfo(...a)?.city ?? '';
+
 /** The town of the next trip that needs a hotel (see nextTripCity), or empty. */
-export function useNextTripCity(): string {
+export function useNextTrip() {
   const home = useHomeCity();
   const trips = useStore(selectMyTrips);
   const items = useStore((s) => s.items);
-  return useMemo(() => nextTripCity(trips, items, home), [trips, items, home]);
+  return useMemo(() => nextTripInfo(trips, items, home), [trips, items, home]);
 }
+
+export const useNextTripCity = (): string => useNextTrip()?.city ?? '';
 
 /** Just the town of the home city: "San Diego". */
 export const townOf = (city: string) => city.split(',')[0].trim();

@@ -1,25 +1,23 @@
-import { Link, type Href } from 'expo-router';
+import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { QuietLinks } from '@/components/brand-ui';
-import { CitySection } from '@/components/city-ui';
-import { DealCard, SampleNote } from '@/components/deal-card';
+import { DealCard } from '@/components/deal-card';
 import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch, WithToggle } from '@/components/ai-search';
 import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { HotelTabs } from '@/components/hotel-tabs';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
-import { Chip, Grid, Screen, useButtonStyle } from '@/components/ui';
+import { Chip, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { townOf, useNextTripCity } from '@/lib/hotel-search';
+import { townOf, useNextTrip } from '@/lib/hotel-search';
+import { daysUntil } from '@/lib/dates';
 import { openPartner } from '@/lib/affiliate';
 import { stayBooking } from '@/lib/place-booking';
 import { hotelDealItems, hotelStatus, isDream, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
 import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
-import { GUIDE_SEEDS } from '@/lib/guides-data';
 import { useKnownCities } from '@/hooks/use-cities';
 import { loadPlaceRowLite } from '@/lib/api';
 import type { StoredPlaceInfo } from '@/lib/place-info';
@@ -141,9 +139,8 @@ export default function HotelsScreen() {
 
   return (
     <Screen>
-      <HotelTabs active="deals" intro="Hotels worth a trip, with your status on the chains you belong to. Search for prices on your dates, or see each city's full list on its page." />
-      <HomeStrip />
-      <WhereToStay />
+      <HotelTabs active="deals" intro="" />
+      <NextTripLine />
 
       <AiSearchBar
         ai={ai}
@@ -169,8 +166,6 @@ export default function HotelsScreen() {
             .map((id) => brandOfProgram(id))
             .filter((b): b is NonNullable<typeof b> => !!b)
             .map((b) => ({ href: hotelBrandHref(b.id), label: `About ${b.name}` })),
-          { href: '/hotels/brands', label: 'All hotel brands' },
-          { href: '/rewards', label: 'Rewards programs' },
         ]}
       />
 
@@ -188,7 +183,6 @@ export default function HotelsScreen() {
           </CardGrid>
         </>
       ) : null}
-      <SampleNote>Tap See prices for live rates and availability.</SampleNote>
       {matched.length === 0 && <ThemedText themeColor="textSecondary">{ai.matches ? 'Nothing here fits that question. Try asking it another way.' : 'No hotels match. Try fewer filters.'}</ThemedText>}
       <CardGrid>
         {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
@@ -199,83 +193,32 @@ export default function HotelsScreen() {
   );
 }
 
-/** "Where to stay in <next trip's city>": the city's hotels, neighbourhoods, guide and a price search. Never the home city. */
-function WhereToStay() {
-  const home = useNextTripCity();
-  const key = cityKeyOf(home) ?? '';
-  const known = useKnownCities(key ? [key] : []);
-  const town = townOf(home);
-  const slug = citySlug(key);
-  if (!home || !known.has(key)) return null;
-  const links: { href: Href; title: string; note: string }[] = [
-    { href: `/places/${slug}/stays`, title: `Every hotel in ${town}`, note: 'Where travellers stayed, on a map, with filters for brand, style and price.' },
-    { href: `/places/${slug}/areas`, title: `${town} neighbourhoods`, note: 'Which part of town suits you, before you pick a hotel.' },
-    ...(GUIDE_SEEDS[key] ? [{ href: `/places/${slug}/guide` as Href, title: `${town} guide`, note: 'Our long read on the city: where to go, eat and stay.' }] : []),
-    { href: { pathname: '/hotels/search', params: { where: home } }, title: `Hotel prices in ${town}`, note: 'Every hotel with prices for your dates.' },
-  ];
+/** One quiet line for the next trip: "Next trip: Carlsbad in 10 days · Search Carlsbad hotels →". Hidden with no upcoming trip. */
+function NextTripLine() {
+  const next = useNextTrip();
+  const known = useKnownCities(next ? [cityKeyOf(next.city) ?? ''] : []);
+  if (!next) return null;
+  const town = townOf(next.city);
+  const key = cityKeyOf(next.city) ?? '';
+  const days = next.start ? daysUntil(next.start) : null;
+  const when = days === null ? '' : days === 0 ? ' starts today' : days === 1 ? ' tomorrow' : ` in ${days} days`;
   return (
-    <CitySection title={`Where to stay in ${town}`}>
-      <Grid minWidth={240} max={4} rowGap={Spacing.three}>
-        {links.map((g) => (
-          <Link key={g.title} href={g.href}>
-            <ThemedText>
-              <ThemedText style={{ color: Accent }}>{g.title} →</ThemedText>
-              {'\n'}
-              <ThemedText type="small" themeColor="textSecondary">
-                {g.note}
-              </ThemedText>
-            </ThemedText>
+    <ThemedText type="small" themeColor="textSecondary">
+      Next trip: {town}{when} ·{' '}
+      <Link href={{ pathname: '/hotels/search', params: { where: next.city } }} style={{ color: Accent }}>
+        Search {town} hotels →
+      </Link>
+      {known.has(key) ? (
+        <>
+          {' · '}
+          <Link href={`/places/${citySlug(key)}/stays`} style={{ color: Accent }}>
+            All {town} stays →
           </Link>
-        ))}
-      </Grid>
-    </CitySection>
+        </>
+      ) : null}
+    </ThemedText>
   );
 }
-
-/** The next trip's city: its full hotel list and a price search for it. Hidden when no trip is coming up. */
-function HomeStrip() {
-  const theme = useTheme();
-  const primary = useButtonStyle('primary', 'sm');
-  const secondary = useButtonStyle('secondary', 'sm');
-  const home = useNextTripCity();
-  const cityKeys = useKnownCities(home ? [cityKeyOf(home) ?? ''] : []);
-  const town = townOf(home);
-  const key = cityKeyOf(home) ?? '';
-  if (!home) return null;
-  return (
-    <View style={[styles.strip, { backgroundColor: theme.backgroundElement }]}>
-      <View style={{ flex: 1, minWidth: 220, gap: 2 }}>
-        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-          Staying in {town}?
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          Prices for your dates, or every hotel travellers stayed at.
-        </ThemedText>
-      </View>
-      <View style={styles.stripLinks}>
-        <Link href={{ pathname: '/hotels/search', params: { where: home } }} asChild>
-          <Pressable style={primary.container}>
-            <ThemedText type="smallBold" style={{ color: primary.text }}>
-              Hotel prices in {town}
-            </ThemedText>
-          </Pressable>
-        </Link>
-        {cityKeys.has(key) ? (
-          <Link href={`/places/${citySlug(key)}/stays`} asChild>
-            <Pressable style={secondary.container}>
-              <ThemedText type="smallBold" style={{ color: secondary.text }}>All hotels in {town}</ThemedText>
-            </Pressable>
-          </Link>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  strip: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, borderRadius: 14, padding: Spacing.three },
-  stripLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-});
 
 function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: HotelDeal; wallet: Wallet | null; dream: boolean; hasCityPage: boolean }) {
   const chain = hotelStatus(wallet, d.name);
