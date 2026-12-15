@@ -131,6 +131,52 @@ export function LoungeCard({ lounge, note, access }: { lounge: Lounge; note?: st
   );
 }
 
+/**
+ * The same lounge as one compact line (Lounges → List): a small photo, the name, what and where it is, how
+ * you get in (green when your wallet does, else who gets in) and its icon row. Opens the lounge page.
+ */
+export function LoungeRow({ lounge, note, access }: { lounge: Lounge; note?: string; access?: LoungeAccess }) {
+  const theme = useTheme();
+  const photo = useLoungeCardPhoto(lounge);
+  const stats = useThingStats('lounge', lounge.id);
+  return (
+    <Link href={`/lounges/${lounge.id}`} asChild>
+      <Pressable style={StyleSheet.flatten([styles.row, { borderBottomColor: theme.backgroundSelected }])}>
+        <View style={styles.thumb}>
+          <LoungePhoto lounge={lounge} url={photo.url} height={84} />
+          {access?.yours ? (
+            <View style={styles.rowTick} pointerEvents="none">
+              <ThemedText style={styles.inText}>✓</ThemedText>
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.rowText}>
+          <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16 }}>
+            {lounge.name}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {[loungeDetails(lounge).kindLabel, `${lounge.airport} ${lounge.terminal}`, note].filter(Boolean).join(' · ')}
+          </ThemedText>
+          {access?.yours ? (
+            <ThemedText type="small" numberOfLines={1} style={{ color: Accent }}>
+              You&apos;re in with {access.yours}
+              {access.condition ? `, ${access.condition}` : ''}
+            </ThemedText>
+          ) : access?.rules ? (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12 }}>
+              Who gets in: {access.rules}
+            </ThemedText>
+          ) : null}
+          <CardStats
+            stats={stats}
+            save={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${lounge.airport} · ${lounge.terminal}`, photoUrl: photo.stock ? undefined : photo.url }}
+          />
+        </View>
+      </Pressable>
+    </Link>
+  );
+}
+
 /** A titled, sideways-scrolling row of lounge cards (see Shelf). Hidden when empty. */
 export function LoungeShelf({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode[] }) {
   return (
@@ -142,6 +188,10 @@ export function LoungeShelf({ title, hint, children }: { title: string; hint?: s
 
 const styles = StyleSheet.create({
   card: { gap: Spacing.two },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two, paddingHorizontal: Spacing.one, borderBottomWidth: StyleSheet.hairlineWidth },
+  thumb: { width: 104 },
+  rowTick: { position: 'absolute', top: 6, left: 6, backgroundColor: Accent, borderRadius: 999, width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
+  rowText: { flex: 1, minWidth: 0, gap: 2 },
   photo: { borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   chair: { fontSize: 28, lineHeight: 34, opacity: 0.45 },
   inTag: { position: 'absolute', top: 10, left: 10, backgroundColor: Accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
