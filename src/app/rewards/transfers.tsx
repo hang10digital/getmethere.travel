@@ -7,7 +7,7 @@ import { CitySection } from '@/components/city-ui';
 import { SearchBox } from '@/components/explore-ui';
 import { RewardsTabs } from '@/components/rewards-tabs';
 import { ThemedText } from '@/components/themed-text';
-import { Screen, Segmented } from '@/components/ui';
+import { Grid, Screen, Segmented } from '@/components/ui';
 import { MarkLogo } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -39,7 +39,9 @@ export default function TransfersScreen() {
 
       <AirlineLookup />
 
-      <CitySection title="Transfer partner chart" note="Every partner of the five big bank programs, with the ratio. 1:1 means 1,000 bank points become 1,000 miles. Highlighted: a transfer bonus is on now.">
+      <Callout kind="tip" title="Know how many points you have?" text="The [transfer calculator](/rewards/tools/transfers) shows what a balance becomes at every partner of your card, with today's bonuses added, sorted by what it's worth." />
+
+      <CitySection title="Transfer partner chart" more={{ href: '/rewards/tools/transfers', label: 'Transfer calculator' }} note="Every partner of the five big bank programs, A to Z, with the ratio. 1:1 means 1,000 bank points become 1,000 miles. Highlighted: a transfer bonus is on now.">
         <View style={{ gap: Spacing.three }}>
           <Segmented
             small
@@ -53,7 +55,8 @@ export default function TransfersScreen() {
           />
           <InfoTable
             head={['Partner', ...BANK_IDS.map((b) => BANK_SHORT[b])]}
-            rows={rows.map((r) => {
+            flex={[1.6, 1, 1, 1, 1, 1]}
+            rows={[...rows].sort((a, b) => partnerOf(a.to).name.localeCompare(partnerOf(b.to).name)).map((r) => {
               const p = partnerOf(r.to);
               return [p.href ? `[${p.name}](${p.href})` : p.name.charAt(0).toUpperCase() + p.name.slice(1), ...BANK_IDS.map((b) => (r.ratios[b] ? (bonusKey.has(`${b}>${r.to}`) ? `**${r.ratios[b]} + bonus**` : r.ratios[b]!) : '–'))];
             })}
@@ -106,7 +109,7 @@ function AirlineLookup() {
     <View style={[styles.lookup, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText type="subtitle">Which points book this airline?</ThemedText>
       <SearchBox value={query} onChange={setQuery} placeholder="Type an airline, like Lufthansa or Qantas" compact />
-      <View style={styles.chips}>
+      <Grid minWidth={180} max={4} rowGap={Spacing.two}>
         {matches.map((a) => (
           <Pressable
             key={a.code}
@@ -116,15 +119,15 @@ function AirlineLookup() {
             }}
             accessibilityRole="button"
             accessibilityState={{ selected: a.code === code }}
-            style={[styles.chip, { borderColor: a.code === code ? theme.text : theme.backgroundSelected, backgroundColor: a.code === code ? theme.background : 'transparent' }]}>
+            style={[styles.chip, { borderColor: a.code === code ? Accent : theme.backgroundSelected, backgroundColor: a.code === code ? theme.background : 'transparent' }, a.code === code && styles.chipOn]}>
             <MarkLogo mark={airlineMark(a.code)} size={22} />
-            <ThemedText type="small" style={{ fontWeight: a.code === code ? '700' : '500' }}>
+            <ThemedText type="small" style={{ fontWeight: a.code === code ? '700' : '500', flexShrink: 1 }} numberOfLines={1}>
               {a.name}
             </ThemedText>
           </Pressable>
         ))}
-        {q && matches.length === 0 ? <ThemedText type="small" themeColor="textSecondary">No airline by that name in our guide yet.</ThemedText> : null}
-      </View>
+      </Grid>
+      {q && matches.length === 0 ? <ThemedText type="small" themeColor="textSecondary">No airline by that name in our guide yet.</ThemedText> : null}
       {picked ? (
         <View style={{ gap: Spacing.two }}>
           <ThemedText>
@@ -136,6 +139,7 @@ function AirlineLookup() {
           {ways.length ? (
             <InfoTable
               head={['Book with', 'Why', 'Bank points that get you there']}
+              flex={[1.1, 0.8, 2]}
               rows={ways.map((w) => {
                 const r = rewardsById(w.program);
                 const name = r ? `[${fullName(r)}](${rewardsHref(r.id)})` : w.program.charAt(0).toUpperCase() + w.program.slice(1);
@@ -155,5 +159,6 @@ function AirlineLookup() {
 const styles = StyleSheet.create({
   lookup: { borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingVertical: 9, paddingLeft: 9, paddingRight: 12 },
+  chipOn: { borderWidth: 2, paddingVertical: 8, paddingLeft: 8, paddingRight: 11 },
 });

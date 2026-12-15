@@ -2,13 +2,13 @@ import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { InfoTable } from '@/components/article-ui';
+import { CardCompare, MAX_COMPARE, scrollToCompare } from '@/components/card-compare';
 import { CitySection } from '@/components/city-ui';
-import { FilterRow, Pill } from '@/components/explore-ui';
+import { SelectField } from '@/components/select-field';
 import { BankPrograms } from '@/components/rewards-hub';
 import { RewardsTabs } from '@/components/rewards-tabs';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Screen, Segmented } from '@/components/ui';
+import { Button, Screen } from '@/components/ui';
 import { CardTile } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -17,7 +17,7 @@ import { anyPartnerCards, openApply, PARTNER_NOTE } from '@/lib/card-links';
 import { currentOffer, offerValue } from '@/lib/card-offers';
 import { usePageMeta } from '@/lib/page-meta';
 import { dollars, pointValue } from '@/lib/points';
-import { selectMyWallet, useStore } from '@/lib/store';
+import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { CARDS, type CardProduct } from '@/lib/wallet';
 
 type Kind = 'all' | CardKind;
@@ -53,10 +53,14 @@ export default function CompareCardsScreen() {
   });
   const { width } = useWindowDimensions();
   const wallet = useStore(selectMyWallet);
+  const me = useStore(selectCurrentUser);
   const [kind, setKind] = useState<Kind>('all');
   const [fee, setFee] = useState<Fee>('any');
   const [lounges, setLounges] = useState(false);
   const [sort, setSort] = useState<Sort>('offer');
+  const [picked, setPicked] = useState<string[]>([]);
+  const theme = useTheme();
+  const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_COMPARE ? p : [...p, id]));
 
   const rows = useMemo<Row[]>(
     () =>
@@ -87,60 +91,85 @@ export default function CompareCardsScreen() {
     );
   }, [rows, kind, fee, lounges, sort]);
 
+  const pickedRows = picked.map((id) => rows.find((r) => r.g.id === id)).filter((r): r is Row => !!r);
+
   return (
-    <Screen>
+    <Screen
+      overlay={
+        picked.length ? (
+          <View style={[styles.bar, !me && { bottom: 96 }]} pointerEvents="box-none">
+            <View style={[styles.barInner, { backgroundColor: theme.text }]}>
+              <ThemedText type="small" style={{ color: theme.background, fontWeight: '600' }}>
+                {picked.length} of {MAX_COMPARE} picked{picked.length < 2 ? ': pick one more' : ''}
+              </ThemedText>
+              {picked.length >= 2 ? (
+                <Pressable onPress={scrollToCompare} accessibilityRole="button" style={styles.barBtn}>
+                  <ThemedText type="small" style={{ color: '#fff', fontWeight: '700' }}>
+                    Compare ↓
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+              <ThemedText type="small" style={{ color: theme.background, opacity: 0.7 }} onPress={() => setPicked([])} accessibilityRole="button">
+                Clear
+              </ThemedText>
+            </View>
+          </View>
+        ) : null
+      }>
       <RewardsTabs active="cards" intro={`${CARD_GUIDES.length} travel cards, side by side. Every card has a full guide: our take, what it earns, the fee against the credits, and how it compares.`} />
 
       <CitySection title="Bank points" note="The flexible points travel cards earn. They move to many airlines and hotels, so they’re worth more than a single airline’s miles.">
         <BankPrograms />
       </CitySection>
 
-      <View style={{ gap: Spacing.two }}>
+      <View style={{ gap: Spacing.three }}>
         <ThemedText type="subtitle">Every card</ThemedText>
-        <FilterRow>
-          {KINDS.map((k) => (
-            <Pill key={k.value} label={k.label} selected={kind === k.value} onPress={() => setKind(k.value)} />
-          ))}
-        </FilterRow>
-        <FilterRow>
-          {FEES.map((f) => (
-            <Pill key={f.value} label={f.label} selected={fee === f.value} onPress={() => setFee(f.value)} />
-          ))}
-          <Pill label="Lounges" selected={lounges} onPress={() => setLounges((v) => !v)} />
-        </FilterRow>
-        <View style={styles.sortRow}>
-          <ThemedText type="small" themeColor="textSecondary">
-            {shown.length} card{shown.length === 1 ? '' : 's'} · Sort by
-          </ThemedText>
-          <Segmented
-            small
-            accessibilityLabel="Sort cards"
+        <View style={[styles.toolbar, { backgroundColor: theme.backgroundElement }]}>
+          <SelectField<Kind> label="Card type" value={kind} onChange={setKind} options={KINDS} width={170} />
+          <SelectField<Fee> label="Yearly fee" value={fee} onChange={setFee} options={FEES.map(({ value, label }) => ({ value, label }))} width={150} />
+          <SelectField<Sort>
+            label="Sort by"
             value={sort}
             onChange={setSort}
             options={[
-              { value: 'offer', label: 'Offer' },
-              { value: 'earning', label: 'Earning' },
-              { value: 'fee', label: 'Fee' },
+              { value: 'offer', label: 'Best welcome offer' },
+              { value: 'earning', label: 'Most earning' },
+              { value: 'fee', label: 'Lowest fee' },
             ]}
+            width={200}
           />
+          <Pressable onPress={() => setLounges((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: lounges }} style={styles.check}>
+            <View style={[styles.box, { borderColor: lounges ? Accent : theme.textSecondary, backgroundColor: lounges ? Accent : 'transparent' }]}>
+              {lounges ? <ThemedText style={styles.tick}>✓</ThemedText> : null}
+            </View>
+            <ThemedText type="small">Lounge access</ThemedText>
+          </Pressable>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.count}>
+            {shown.length} card{shown.length === 1 ? '' : 's'}
+          </ThemedText>
         </View>
       </View>
 
       <View style={{ gap: Spacing.three }}>
         {shown.map((r) => (
-          <CardRow key={r.g.id} r={r} wide={width >= 820} held={!!wallet?.cards.includes(r.g.id)} />
+          <CardRow
+            key={r.g.id}
+            r={r}
+            wide={width >= 820}
+            held={!!wallet?.cards.includes(r.g.id)}
+            picked={picked.includes(r.g.id)}
+            full={picked.length >= MAX_COMPARE}
+            onPick={() => togglePick(r.g.id)}
+          />
         ))}
         {shown.length === 0 ? <ThemedText themeColor="textSecondary">No cards match those filters.</ThemedText> : null}
       </View>
 
-      {shown.length > 1 ? (
-        <CitySection title="Side by side" note={`“Earning, less fee” is what ${dollars(SPEND_TOTAL)} of everyday spending earns in a year at our point values, minus the fee, before credits and offers. Premium cards look worse here because their value is in credits and lounges.`}>
-          <InfoTable
-            head={['Card', 'Fee', 'Welcome offer', 'Earning, less fee', 'Lounges']}
-            rows={shown.map((r) => [`[${cardName(r.card)}](${cardGuideHref(r.g.id)})`, r.fee ? dollars(r.fee) : 'None', r.offerText ?? 'Check', r.yearValue !== null ? dollars(r.yearValue - r.fee) : '–', r.lounges ? 'Yes' : '–'])}
-          />
+      <View nativeID="compare-cards">
+        <CitySection title="Compare cards" note={`Pick 2 to ${MAX_COMPARE} cards to see them side by side, with the best of each line highlighted. “Earning, less fee” is what ${dollars(SPEND_TOTAL)} of everyday spending earns in a year at our point values, minus the fee, before credits and offers.`}>
+          <CardCompare rows={pickedRows} onRemove={togglePick} onPreset={(ids) => setPicked(ids.filter((id) => rows.some((r) => r.g.id === id)).slice(0, MAX_COMPARE))} />
         </CitySection>
-      ) : null}
+      </View>
 
       <ThemedText type="small" themeColor="textSecondary">
         Offers checked December 2026 and hidden once they end or our check gets old. Fees, credits and offers change, so check the issuer&apos;s page before you apply.
@@ -150,11 +179,11 @@ export default function CompareCardsScreen() {
   );
 }
 
-function CardRow({ r, wide, held }: { r: Row; wide: boolean; held: boolean }) {
+function CardRow({ r, wide, held, picked, full, onPick }: { r: Row; wide: boolean; held: boolean; picked: boolean; full: boolean; onPick: () => void }) {
   const theme = useTheme();
   const { g, card } = r;
   return (
-    <View style={[styles.row, { borderColor: theme.backgroundSelected }, wide && styles.rowWide]}>
+    <View style={[styles.row, { borderColor: picked ? Accent : theme.backgroundSelected }, picked && styles.rowPicked, wide && styles.rowWide]}>
       <Link href={cardGuideHref(g.id)} asChild>
         <Pressable style={styles.rowMain} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
           <CardTile card={card} width={wide ? 128 : 104} held={held} />
@@ -186,6 +215,12 @@ function CardRow({ r, wide, held }: { r: Row; wide: boolean; held: boolean }) {
             </ThemedText>
           </Pressable>
         </Link>
+        <Pressable onPress={onPick} disabled={full && !picked} accessibilityRole="checkbox" accessibilityState={{ checked: picked, disabled: full && !picked }} style={[styles.check, full && !picked && { opacity: 0.4 }]}>
+          <View style={[styles.box, { borderColor: picked ? Accent : theme.textSecondary, backgroundColor: picked ? Accent : 'transparent' }]}>
+            {picked ? <ThemedText style={styles.tick}>✓</ThemedText> : null}
+          </View>
+          <ThemedText type="small">Compare</ThemedText>
+        </Pressable>
       </View>
     </View>
   );
@@ -210,6 +245,15 @@ function Fact({ label, value, note, accent }: { label: string; value: string; no
 }
 
 const styles = StyleSheet.create({
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 42 },
+  box: { width: 20, height: 20, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  tick: { color: '#fff', fontSize: 13, lineHeight: 16, fontWeight: '800' },
+  count: { marginLeft: 'auto', paddingBottom: 12 },
+  rowPicked: { borderWidth: 2, padding: Spacing.three - 1 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: Spacing.four, alignItems: 'center' },
+  barInner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 999, paddingVertical: 8, paddingLeft: 18, paddingRight: 14, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  barBtn: { backgroundColor: Accent, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 },
   sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
   row: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.three },
   rowWide: { flexDirection: 'row', alignItems: 'center' },

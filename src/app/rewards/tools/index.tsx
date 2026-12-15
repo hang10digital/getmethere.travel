@@ -5,6 +5,7 @@ import { CitySection } from '@/components/city-ui';
 import { LearnTiles } from '@/components/learn-tiles';
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
+import { ToolRail } from '@/components/tools-rail';
 import { Grid, Screen } from '@/components/ui';
 import { PointsUpsell } from '@/components/upgrade-card';
 import { RewardsTabs } from '@/components/rewards-tabs';
@@ -37,6 +38,9 @@ export default function PointsToolsHub() {
         ))}
       </Grid>
       {access === false ? <PointsUpsell /> : null}
+      <CitySection title="Right now">
+        <ToolRail slug="transfers" grid />
+      </CitySection>
       <CitySection title="Guides to go with them" more={{ href: '/rewards', label: 'All rewards guides' }}>
         <LearnTiles guides={guides} />
       </CitySection>

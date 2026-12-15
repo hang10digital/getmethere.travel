@@ -30,7 +30,8 @@ export const sectionId = (heading: string) =>
     .replace(/^-|-$/g, '');
 
 /** The reading layout: intro, sections and an end, with the facts and contents beside them on wide screens. */
-export function ArticleColumns({ intro, glance, sections, end }: { intro?: ReactNode; glance?: GlanceFact[]; sections: ArticleSection[]; end?: ReactNode }) {
+/** `rail`: extra boxes for the side column on wide screens (after the sections elsewhere). */
+export function ArticleColumns({ intro, glance, sections, end, rail }: { intro?: ReactNode; glance?: GlanceFact[]; sections: ArticleSection[]; end?: ReactNode; rail?: ReactNode }) {
   const wide = useWindowDimensions().width >= 1000;
   const box = glance?.length ? <GlanceBox facts={glance} twoUp={!wide} /> : null;
   const contents = sections.filter((s) => s.heading);
@@ -54,6 +55,7 @@ export function ArticleColumns({ intro, glance, sections, end }: { intro?: React
         </View>
         <View style={styles.rail}>
           {box}
+          {rail}
           {contents.length > 2 ? (
             <View style={Platform.OS === 'web' ? (styles.sticky as object) : null}>
               <Contents sections={contents} vertical />
@@ -69,6 +71,7 @@ export function ArticleColumns({ intro, glance, sections, end }: { intro?: React
       {box}
       {contents.length > 2 ? <Contents sections={contents} /> : null}
       {body}
+      {rail}
       {end}
     </View>
   );
@@ -209,7 +212,8 @@ export function IconCards({ items }: { items: { icon: LineIconName; title: strin
  * A small table. On narrow screens a table of three or more columns turns into one card per row, the
  * first cell as its title, so nothing gets squeezed.
  */
-export function InfoTable({ head, rows, note }: { head: string[]; rows: string[][]; note?: string }) {
+/** `flex`: a width weight per column, when some need more room than others. */
+export function InfoTable({ head, rows, note, flex }: { head: string[]; rows: string[][]; note?: string; flex?: number[] }) {
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 600;
   const line = theme.backgroundSelected;
@@ -236,7 +240,7 @@ export function InfoTable({ head, rows, note }: { head: string[]; rows: string[]
       <View style={[styles.table, { borderColor: line }]}>
         <View style={[styles.tr, { backgroundColor: theme.backgroundElement }]}>
           {head.map((h, i) => (
-            <ThemedText key={h} type="smallBold" themeColor="textSecondary" style={[styles.th, i === 0 && styles.firstCol]}>
+            <ThemedText key={h} type="smallBold" themeColor="textSecondary" style={[styles.th, i === 0 && styles.firstCol, flex?.[i] !== undefined && { flex: flex[i] }]}>
               {h}
             </ThemedText>
           ))}
@@ -244,7 +248,7 @@ export function InfoTable({ head, rows, note }: { head: string[]; rows: string[]
         {rows.map((r) => (
           <View key={r.join('|')} style={[styles.tr, { borderTopColor: line, borderTopWidth: StyleSheet.hairlineWidth }]}>
             {r.map((cell, i) => (
-              <View key={i} style={[styles.td, i === 0 && styles.firstCol]}>
+              <View key={i} style={[styles.td, i === 0 && styles.firstCol, flex?.[i] !== undefined && { flex: flex[i] }]}>
                 <Rich text={cell} small />
               </View>
             ))}

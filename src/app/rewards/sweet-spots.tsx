@@ -3,10 +3,11 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Rich } from '@/components/article-ui';
-import { FilterRow, Pill } from '@/components/explore-ui';
+import { LineIcon, type LineIconName } from '@/components/line-icon';
+import { SelectField } from '@/components/select-field';
 import { RewardsTabs } from '@/components/rewards-tabs';
 import { ThemedText } from '@/components/themed-text';
-import { Grid, Screen } from '@/components/ui';
+import { Grid, Screen, Segmented } from '@/components/ui';
 import { MarkLogo } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -28,6 +29,7 @@ export default function SweetSpotsScreen() {
     title: 'Points sweet spots',
     description: 'Award sweet spots where points and miles go furthest: business class to Japan and Europe, cheap domestic flights, Hawaii and hotel free nights, with prices and which points get you there.',
   });
+  const theme = useTheme();
   const [kind, setKind] = useState<Kind>('all');
   const [region, setRegion] = useState<Region | null>(null);
   const shown = useMemo(() => SWEET_SPOTS.filter((s) => (kind === 'all' || s.kind === kind) && (!region || s.regions.includes(region) || s.regions.includes('anywhere'))), [kind, region]);
@@ -35,18 +37,32 @@ export default function SweetSpotsScreen() {
   return (
     <Screen>
       <RewardsTabs active="sweet-spots" intro={`${SWEET_SPOTS.length} awards where points go much further than usual. Prices from each program’s chart, checked ${SWEET_SPOTS_CHECKED}. Seats come and go, so treat them as ideas to search for.`} />
-      <View style={{ gap: Spacing.two }}>
-        <FilterRow>
-          <Pill label="All" selected={kind === 'all'} onPress={() => setKind('all')} />
-          <Pill label="Flights" selected={kind === 'flight'} onPress={() => setKind('flight')} />
-          <Pill label="Hotels" selected={kind === 'hotel'} onPress={() => setKind('hotel')} />
-        </FilterRow>
-        <FilterRow>
-          <Pill label="Any region" selected={!region} onPress={() => setRegion(null)} />
-          {REGIONS.map((r) => (
-            <Pill key={r} label={REGION_LABELS[r]} selected={region === r} onPress={() => setRegion(region === r ? null : r)} />
-          ))}
-        </FilterRow>
+      <View style={[styles.toolbar, { backgroundColor: theme.backgroundElement }]}>
+        <View style={{ gap: Spacing.one }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Show
+          </ThemedText>
+          <Segmented
+            accessibilityLabel="Flights or hotels"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'flight', label: 'Flights' },
+              { value: 'hotel', label: 'Hotels' },
+            ]}
+          />
+        </View>
+        <SelectField<Region | 'any'>
+          label="Going to"
+          value={region ?? 'any'}
+          onChange={(v) => setRegion(v === 'any' ? null : v)}
+          options={[{ value: 'any', label: 'Anywhere' }, ...REGIONS.map((r) => ({ value: r, label: REGION_LABELS[r] }))]}
+          width={180}
+        />
+        <ThemedText type="small" themeColor="textSecondary" style={styles.count}>
+          {shown.length} sweet spot{shown.length === 1 ? '' : 's'}
+        </ThemedText>
       </View>
       <Grid minWidth={320} max={2} rowGap={Spacing.three}>
         {shown.map((s) => (
@@ -72,40 +88,86 @@ function SpotCard({ s }: { s: SweetSpot }) {
   return (
     <View style={[styles.card, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.head}>
-        {r ? <MarkLogo mark={rewardsMark(r)} size={30} /> : null}
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-            {s.regions.map((x) => REGION_LABELS[x]).join(' · ')} · {s.cabin}
-          </ThemedText>
-          <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+        {r ? <MarkLogo mark={rewardsMark(r)} size={40} /> : null}
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }}>
             {s.title}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {r ? `Book with ${fullName(r)}` : ''}
           </ThemedText>
         </View>
       </View>
-      <ThemedText type="smallBold" style={{ color: Accent, fontSize: 16 }}>
-        {s.price}
-      </ThemedText>
+      <View style={styles.tags}>
+        <View style={[styles.price, { backgroundColor: `${Accent}1a` }]}>
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            {s.price}
+          </ThemedText>
+        </View>
+        {[s.cabin, ...s.regions.map((x) => REGION_LABELS[x])].map((t) => (
+          <View key={t} style={[styles.tag, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+              {t}
+            </ThemedText>
+          </View>
+        ))}
+      </View>
       <Rich text={s.why} small />
-      {s.tip ? <Rich text={`**Tip:** ${s.tip}`} small /> : null}
-      {s.watch ? <Rich text={`**Watch for:** ${s.watch}`} small /> : null}
+      {s.tip ? <Line icon="lightbulb" color={Accent} label="Tip" text={s.tip} /> : null}
+      {s.watch ? <Line icon="info" color="#C7791A" label="Watch for" text={s.watch} /> : null}
       <View style={[styles.foot, { borderTopColor: theme.backgroundSelected }]}>
+        <View style={styles.banks}>
+          {banks.length ? (
+            banks.map((b) => {
+              const bank = rewardsById(b.bank);
+              return (
+                <View key={b.bank} style={styles.bank}>
+                  {bank ? <MarkLogo mark={rewardsMark(bank)} size={18} /> : null}
+                  <ThemedText type="small" style={{ fontSize: 12 }}>
+                    {BANK_SHORT[b.bank]} {b.ratio}
+                  </ThemedText>
+                </View>
+              );
+            })
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+              No bank points move here
+            </ThemedText>
+          )}
+        </View>
         {r ? (
           <Link href={rewardsHref(r.id)}>
-            <ThemedText type="small" style={{ color: Accent }}>
-              {fullName(r)} guide →
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              Guide →
             </ThemedText>
           </Link>
         ) : null}
-        <ThemedText type="small" themeColor="textSecondary">
-          {banks.length ? `From ${banks.map((b) => `${BANK_SHORT[b.bank]} ${b.ratio}`).join(', ')}` : 'No bank transfers in'}
-        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
+function Line({ icon, color, label, text }: { icon: LineIconName; color: string; label: string; text: string }) {
+  return (
+    <View style={styles.line}>
+      <LineIcon name={icon} color={color} size={16} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Rich text={`**${label}:** ${text}`} small />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.two, height: '100%' },
-  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  foot: { borderTopWidth: 1, paddingTop: Spacing.two, gap: 2, marginTop: 'auto' },
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
+  count: { marginLeft: 'auto', paddingBottom: 12 },
+  card: { borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.three, height: '100%' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  price: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  line: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
+  foot: { borderTopWidth: 1, paddingTop: Spacing.three, marginTop: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  banks: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, flexShrink: 1 },
+  bank: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 });
