@@ -5,7 +5,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import { shortName } from '@/lib/profile';
-import { isBooked, needsBooking, TODO_TITLE_LIMIT, type TodoDraft, type TodoLine, type TripTodo } from '@/lib/trip-todos';
+import { bookingWords, isBookable, isBooked, needsBooking, TODO_TITLE_LIMIT, type TodoDraft, type TodoLine, type TripTodo } from '@/lib/trip-todos';
 import type { ItineraryItem, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
@@ -279,7 +279,7 @@ export function TodoCard({
             {l.kind === 'book' ? (
               <>
                 <ThemedText type="small" themeColor="textSecondary">
-                  Book{' '}
+                  {bookingWords(l.item).verb}{' '}
                 </ThemedText>
                 {l.title}
               </>
@@ -351,7 +351,7 @@ export function TodoCard({
   );
 }
 
-/** What an opened plan's To book line can do. Left out for people who can't see or change it. */
+/** What an opened plan's Booking line can do. Left out for people who aren't on the trip. */
 export type BookingControls = {
   /** Everyone on the trip, to pick who's booking it (group trips). */
   people: User[];
@@ -366,9 +366,27 @@ export type BookingControls = {
   askConfirmation?: boolean;
 };
 
+const AMBER = '#B7791F';
+
 /**
- * The To book line on an opened plan: "To book · Jess M." with ✓ Booked, and for planners who's booking
- * it and Remove. Plans not on the list show "Mark as to book" once the pencil shows empty details.
+ * The booking status on a plan's type line, at the right: "✓ Booked" (a confirmation number counts) or
+ * "To book · Sam C." (only for the people on the trip: `toBook` comes from the trip page).
+ */
+export function BookingTag({ item, toBook }: { item: ItineraryItem; toBook?: string }) {
+  const booked = isBooked(item);
+  const label = booked ? bookingWords(item).done : needsBooking(item) ? toBook : undefined;
+  if (!label) return null;
+  return (
+    <ThemedText type="small" numberOfLines={1} style={[styles.tag, { color: booked ? Accent : AMBER }]}>
+      {label}
+    </ThemedText>
+  );
+}
+
+/**
+ * The Booking line on an opened plan. Plans that usually need booking (isBookable) always show it:
+ * "✓ Booked", "To book · Jess M." with ✓ Booked, or "Not booked yet" with ✓ Booked and To book for
+ * planners. Vague plans show it only once they have a status, or under the pencil ("Mark as to book").
  */
 export function BookingRow({ item, controls, showAll }: { item: ItineraryItem; controls: BookingControls; showAll: boolean }) {
   const theme = useTheme();
@@ -378,7 +396,10 @@ export function BookingRow({ item, controls, showAll }: { item: ItineraryItem; c
   const [conf, setConf] = useState('');
   const { people, me, set, markBooked, unbook, askConfirmation } = controls;
   const toBook = needsBooking(item);
-  const bookedOnly = isBooked(item) && !item.details.confirmation;
+  const booked = isBooked(item);
+  const group = people.length > 1;
+  const words = bookingWords(item);
+  const heading = words.verb === 'Reserve' ? 'Reservation' : 'Booking';
 
   const label = (text: string) => (
     <ThemedText type="small" themeColor="textSecondary" style={narrow ? styles.stackLabel : styles.label}>
@@ -393,39 +414,98 @@ export function BookingRow({ item, controls, showAll }: { item: ItineraryItem; c
     </Pressable>
   );
 
-  if (bookedOnly)
+  if (booked)
     return (
       <View style={[styles.row, narrow && styles.stack]}>
-        {label('Booking')}
+        {label(heading)}
         <View style={styles.value}>
-          <ThemedText type="small">✓ Booked</ThemedText>
-          {unbook ? link('Not booked yet', unbook, theme.textSecondary) : null}
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+            {words.done}
+          </ThemedText>
+          <View style={{ flex: 1 }} />
+          {unbook ? link('Undo', unbook, theme.textSecondary) : null}
         </View>
       </View>
     );
 
   if (!toBook) {
-    if (!set || !showAll || isBooked(item)) return null;
+    // Vague plans stay clean: planners get one quiet opt-in link ("Needs a reservation?") on activities, or
+    // under the pencil for anything else.
+    if (!isBookable(item)) {
+      if (!set || !(showAll || item.category === 'activity')) return null;
+      return (
+        <View style={{ gap: Spacing.one }}>
+          <Pressable
+            onPress={() => (group ? setPicking(!picking) : set(null))}
+            hitSlop={4}
+            accessibilityRole="button"
+            style={{ alignSelf: 'flex-start', paddingVertical: 2 }}>
+            <ThemedText type="small" themeColor="textSecondary" style={[small, { textDecorationLine: 'underline' }]}>
+              {words.ask}
+            </ThemedText>
+          </Pressable>
+          {picking ? (
+            <View style={{ gap: 2 }}>
+              <ThemedText type="small" themeColor="textSecondary" style={small}>
+                Who {words.verb === 'Reserve' ? 'reserves' : 'books'} it?
+              </ThemedText>
+              <PersonPick
+                people={people}
+                value={undefined}
+                me={me}
+                onChange={(id) => {
+                  setPicking(false);
+                  set(id);
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+      );
+    }
     return (
-      <Pressable
-        onPress={() => set(null)}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.row, narrow && styles.stack, pressed && { backgroundColor: theme.backgroundElement }]}>
-        {label('Booking')}
-        <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-          Mark as to book (adds it to the To do list)
-        </ThemedText>
-      </Pressable>
+      <View style={{ gap: Spacing.one }}>
+        <View style={[styles.row, narrow && styles.stack]}>
+          {label(heading)}
+          <View style={styles.value}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {words.not}
+            </ThemedText>
+            <View style={{ flex: 1 }} />
+            {set && markBooked ? link(words.done, () => markBooked()) : null}
+            {set
+              ? link(group ? `Who ${words.verb === 'Reserve' ? 'reserves' : 'books'} it?` : 'Add to To do', () => {
+                  if (group) setPicking(!picking);
+                  else set(null);
+                })
+              : null}
+          </View>
+        </View>
+        {picking && set ? (
+          <PersonPick
+            people={people}
+            value={undefined}
+            me={me}
+            onChange={(id) => {
+              setPicking(false);
+              set(id);
+            }}
+          />
+        ) : null}
+      </View>
     );
   }
 
   const who = item.details.bookBy;
   return (
-    <View style={[styles.bookBox, { borderColor: theme.backgroundSelected }]}>
+    <View style={{ gap: Spacing.one }}>
       <View style={[styles.row, narrow && styles.stack]}>
-        {label('To book')}
+        {label(heading)}
         <View style={styles.value}>
-          {people.length > 1 ? (
+          <ThemedText type="small" style={{ color: AMBER, fontWeight: '700' }}>
+            {words.todo}
+          </ThemedText>
+          {group ? (
             <Pressable
               onPress={set ? () => setPicking(!picking) : undefined}
               disabled={!set}
@@ -436,7 +516,7 @@ export function BookingRow({ item, controls, showAll }: { item: ItineraryItem; c
             </Pressable>
           ) : null}
           <View style={{ flex: 1 }} />
-          {markBooked ? link('✓ Booked', () => (askConfirmation ? setConfirming(true) : markBooked())) : null}
+          {markBooked ? link(words.done, () => (askConfirmation ? setConfirming(true) : markBooked())) : null}
           {set ? link('Remove', () => set(false), theme.textSecondary) : null}
         </View>
       </View>
@@ -464,7 +544,7 @@ export function BookingRow({ item, controls, showAll }: { item: ItineraryItem; c
             style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
           />
           <View style={styles.foot}>
-            <Button label="Mark booked" size="sm" onPress={() => markBooked(conf)} />
+            <Button label={words.verb === 'Reserve' ? 'Mark reserved' : 'Mark booked'} size="sm" onPress={() => markBooked(conf)} />
             <Button label="Cancel" size="sm" variant="tertiary" onPress={() => setConfirming(false)} />
           </View>
         </View>
@@ -495,5 +575,5 @@ const styles = StyleSheet.create({
   label: { width: 112 },
   stackLabel: { fontSize: 12, lineHeight: 16 },
   value: { flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two, minWidth: 0 },
-  bookBox: { gap: Spacing.one },
+  tag: { fontSize: 11, lineHeight: 15, fontWeight: '700', flexShrink: 0, maxWidth: '50%' },
 });

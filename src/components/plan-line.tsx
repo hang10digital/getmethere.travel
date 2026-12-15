@@ -4,7 +4,7 @@ import { costLabel, type ItemCost } from '@/lib/budget';
 import { itemFacts, itemWhen } from '@/lib/essentials';
 import type { Journey } from '@/lib/flight-times';
 import { loungeOfItem } from '@/lib/lounges';
-import { isBooked, needsBooking } from '@/lib/trip-todos';
+import { bookingWords, isBooked, needsBooking } from '@/lib/trip-todos';
 import type { ItineraryItem } from '@/lib/types';
 
 import { planLabel } from './item-icon';
@@ -88,7 +88,7 @@ export function planExtraFacts(item: ItineraryItem, extras: PlanExtras, { booked
   const comments = extras.comments ?? 0;
   return [
     extras.cost ? costLabel(extras.cost) : '',
-    booked && !open && isBooked(item) ? '✓ Booked' : '',
+    booked && !open && isBooked(item) ? bookingWords(item).done : '',
     booked && !open ? toBookLabel(item, extras) : '',
     !open && files ? (files === 1 ? 'Ticket attached' : `${files} files`) : '',
     !open && comments ? `${comments} ${comments === 1 ? 'comment' : 'comments'}` : '',

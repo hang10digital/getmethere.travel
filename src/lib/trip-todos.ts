@@ -37,6 +37,28 @@ export const TODO_TITLE_LIMIT = 160;
 
 /** Booked: marked ✓ Booked, or has a confirmation number. */
 export const isBooked = (i: Pick<ItineraryItem, 'details'>) => !!i.details?.confirmation || !!i.details?.booked;
+/**
+ * Plans that usually need booking, so their opened card always shows a Booking line (✓ Booked, To book, or
+ * Not booked yet): stays, flights / trains / buses / ferries, tours, rental cars, insurance and
+ * reservations. Vague plans ("Walk around Old Town", a drive, dinner somewhere) only get one once someone
+ * marks them To book or adds a confirmation number.
+ */
+export function isBookable(i: Pick<ItineraryItem, 'category' | 'subtype' | 'details'>): boolean {
+  if (i.details?.loungeId) return false;
+  if (i.category === 'stay') return true;
+  if (i.category === 'travel') return ['flight', 'train', 'bus', 'ferry'].includes(i.subtype);
+  if (i.category === 'activity') return i.subtype === 'tour';
+  return ['car-rental', 'insurance', 'reservation'].includes(i.subtype);
+}
+
+/** Restaurants and bars are reserved, not booked: the words the Booking line, tags and To do list use. */
+export function bookingWords(i: Pick<ItineraryItem, 'category' | 'subtype'>) {
+  const reserve = i.category === 'activity' && (i.subtype === 'food' || i.subtype === 'nightlife');
+  return reserve
+    ? { done: '✓ Reserved', todo: 'To reserve', verb: 'Reserve', not: 'No reservation yet', ask: 'Needs a reservation?' }
+    : { done: '✓ Booked', todo: 'To book', verb: 'Book', not: 'Not booked yet', ask: 'Needs booking?' };
+}
+
 /** Still to book: marked To book and not booked yet. */
 export const needsBooking = (i: Pick<ItineraryItem, 'details'>) => !!i.details?.toBook && !isBooked(i);
 
