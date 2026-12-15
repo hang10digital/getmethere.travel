@@ -10,7 +10,6 @@ import type { NewItem } from '@/lib/store';
 import type { ItineraryItem, User } from '@/lib/types';
 
 import { DateField } from './date-field';
-import { HScroll } from './hscroll';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Avatar } from './avatar';
@@ -283,11 +282,15 @@ export function DayChoice({
   const choices = all.filter((d) => !after || d > after);
   const [other, setOther] = useState(!!value && !choices.includes(value));
   const scroller = useRef<ScrollViewInstance>(null);
+  const [rowWidth, setRowWidth] = useState(0);
+  const [contentWidth, setContentWidth] = useState(0);
+  const [x, setX] = useState(0);
+  const overflows = rowWidth > 0 && contentWidth > rowWidth + 4;
   const picked = choices.indexOf(value);
   // Open with the picked day (or the first suggested one) in view.
   const focus = picked >= 0 ? picked : choices.findIndex((d) => suggested?.includes(d));
   useEffect(() => {
-    if (focus > 1) scroller.current?.scrollTo({ x: (focus + (none ? 1 : 0) - 1) * (TILE + GAP) + Spacing.three, animated: false });
+    if (focus > 1) scroller.current?.scrollTo({ x: (focus + (none ? 1 : 0) - 1) * (TILE + GAP), animated: false });
     // Only on opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -310,6 +313,22 @@ export function DayChoice({
       {dot ? <View style={[styles.dot, { backgroundColor: on ? theme.background : Accent }]} /> : null}
     </Pressable>
   );
+  // Pages by whole tiles, so a date never ends up cut in half at the edge.
+  const arrow = (dir: 1 | -1) => {
+    const end = dir < 0 ? x <= 4 : x + rowWidth >= contentWidth - 4;
+    const step = Math.max(1, Math.floor(rowWidth / (TILE + GAP)) - 1) * (TILE + GAP);
+    return (
+      <Pressable
+        onPress={() => scroller.current?.scrollTo({ x: Math.max(0, Math.round((x + dir * step) / (TILE + GAP)) * (TILE + GAP)), animated: true })}
+        disabled={end}
+        accessibilityRole="button"
+        accessibilityLabel={dir < 0 ? 'Earlier days' : 'Later days'}
+        hitSlop={6}
+        style={[styles.arrow, { borderColor: theme.backgroundSelected, backgroundColor: theme.background, opacity: end ? 0.35 : 1 }]}>
+        <ThemedText style={{ fontSize: 18, lineHeight: 20, color: theme.text }}>{dir < 0 ? '‹' : '›'}</ThemedText>
+      </Pressable>
+    );
+  };
   const dayNo = (d: string) => all.indexOf(d) + 1;
   const firstSuggested = choices.find((d) => suggested?.includes(d));
   const summary = other
@@ -329,11 +348,19 @@ export function DayChoice({
           </ThemedText>
         ) : null}
       </View>
-      <HScroll
-        ref={scroller}
-        // The row runs into the editor's padding so the ‹ › arrows sit half outside the tiles, not over them.
-        style={{ marginHorizontal: -Spacing.three }}
-        contentContainerStyle={{ gap: GAP, paddingBottom: 2, paddingHorizontal: Spacing.three }}>
+      {/* ‹ tiles › : the arrows sit beside the row, never over a date, and only when there's more to see. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
+        {overflows ? arrow(-1) : null}
+        <ScrollView
+          ref={scroller}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={32}
+          style={{ flex: 1 }}
+          onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}
+          onContentSizeChange={(w) => setContentWidth(w)}
+          onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}
+          contentContainerStyle={{ gap: GAP, paddingBottom: 2 }}>
         {none ? tile('none', !value && !other, () => (setOther(false), onChange('')), none, ['', '–', none.replace(/^No /, 'No ')]) : null}
         {choices.map((d) =>
           tile(
@@ -346,7 +373,9 @@ export function DayChoice({
           ),
         )}
         {tile('other', other, () => setOther(true), 'Another date', ['', '…', 'Other'])}
-      </HScroll>
+        </ScrollView>
+        {overflows ? arrow(1) : null}
+      </View>
       {firstSuggested && !other && value !== firstSuggested ? (
         <Pressable onPress={() => onChange(firstSuggested)} hitSlop={6} accessibilityRole="button" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
           <View style={[styles.dot, { position: 'relative', bottom: 0, backgroundColor: Accent }]} />
@@ -777,6 +806,7 @@ const styles = StyleSheet.create({
   tileSmall: { fontSize: 11, lineHeight: 14, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.3 },
   tileBig: { fontSize: 18, lineHeight: 23, fontWeight: '700' },
   dot: { position: 'absolute', bottom: 3, width: 5, height: 5, borderRadius: 3 },
+  arrow: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   foot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
   input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: 10, fontSize: 16 },
   multi: { minHeight: 84, textAlignVertical: 'top' },
