@@ -82,6 +82,7 @@ export function BudgetView({
   missingGuests,
   groupTools,
   onOpen,
+  onSetGuests,
   onError,
 }: {
   trip: Trip;
@@ -108,6 +109,8 @@ export function BudgetView({
    */
   groupTools: boolean | null;
   onOpen: (item: ItineraryItem) => void;
+  /** Saves which guests are on a plan (on the plan itself, like Who's going). */
+  onSetGuests?: (item: ItineraryItem, guestIds: string[]) => void;
   onError: (message: string | null) => void;
 }) {
   const theme = useTheme();
@@ -234,6 +237,7 @@ export function BudgetView({
       nameOf={nameOf}
       userOf={userOf}
       expense={expenseById.get(item.id)}
+      onSetGuests={!expenseById.has(item.id) && onSetGuests ? (ids) => onSetGuests(item, ids) : undefined}
       onOpen={() => open(item)}
       onError={onError}
     />
@@ -586,7 +590,7 @@ export function BudgetView({
                 .
               </ThemedText>
             ) : together ? (
-              <GuestList people={people} userId={userId} nameOf={personName} canName={!missingGuests} onChange={setGuests} />
+              <GuestList people={people} userId={userId} nameOf={personName} userOf={userOf} canName={!missingGuests} onChange={setGuests} />
             ) : (
               <>
                 <Step label="−" more={false} onPress={() => people.guests > 0 && setGuests(guestDrafts.slice(0, -1))} />
@@ -1013,6 +1017,31 @@ function SettleUpSection({
             ) : (
               <ThemedText type="smallBold">✓ Everyone&apos;s square.</ThemedText>
             )}
+            {/* Guests aren't in the group's sums (their person covers them), so each gets a line to pay their person back. */}
+            {s.guests.length ? (
+              <View style={[styles.guestDebts, { borderColor: theme.backgroundSelected }]}>
+                {s.guests.map((g) => (
+                  <View key={g.guestId} style={styles.transfer}>
+                    <GuestBadge name={nameOf(g.guestId)} size={20} />
+                    <ThemedText style={{ flex: 1 }}>
+                      <ThemedText type="smallBold">{nameOf(g.guestId)}</ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {' '}
+                        (guest)
+                      </ThemedText>
+                      {' owes '}
+                      <ThemedText type="smallBold">{nameOf(g.host) === 'You' ? 'you' : nameOf(g.host)}</ThemedText>
+                    </ThemedText>
+                    <ThemedText type="smallBold" style={styles.money}>
+                      {formatMoney(g.amount, currency)}
+                    </ThemedText>
+                  </View>
+                ))}
+                <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                  Their person already covers this in the payments above.
+                </ThemedText>
+              </View>
+            ) : null}
           </View>
 
           {/* Each person's balance. */}
@@ -1095,12 +1124,14 @@ function GuestList({
   people,
   userId,
   nameOf,
+  userOf,
   canName,
   onChange,
 }: {
   people: BudgetPeople;
   userId: string | null;
   nameOf: (id: string) => string;
+  userOf: (id: string) => User | undefined;
   /** Names can be saved (budget-guests.sql has been run). */
   canName: boolean;
   onChange: (guests: GuestDraft[]) => void;
@@ -1120,7 +1151,7 @@ function GuestList({
     <View style={{ gap: Spacing.two, flex: 1 }}>
       <ThemedText type="small" themeColor="textSecondary">
         A partner, kids or a friend you meet on the way who isn’t on Getmethere. Each guest is with someone, who covers their share when settling up. A guest
-        can come along to all of their person’s plans, or only to the plans you pick (tap the faces under Who owes). {people.named.length} on the trip
+        can come along to all of their person’s plans, or only to the plans you pick in each plan’s Who’s going. {people.named.length} on the trip
         {people.maybes.size ? ` (${people.maybes.size} maybe)` : ''}
         {people.guests ? ` + ${people.guests} ${people.guests === 1 ? 'guest' : 'guests'}` : ''} = {people.travellers} travellers.
       </ThemedText>
@@ -1148,14 +1179,43 @@ function GuestList({
             <ThemedText type="small" themeColor="textSecondary">
               with
             </ThemedText>
-            {people.named.map((id) => (
-              <Chip
-                key={id}
-                label={nameOf(id)}
-                selected={id === g.host}
-                onPress={() => id !== g.host && onChange(list.map((x) => (x.id === g.id ? { ...x, host: id } : x)))}
-              />
-            ))}
+            <Popover
+              label={`${guestName(g, nameOf(g.host))} is with ${nameOf(g.host)}. Change who they're with`}
+              hint="Who they're with"
+              width={220}
+              trigger={
+                <View style={[styles.hostPick, { borderColor: theme.backgroundSelected }]}>
+                  {userOf(g.host) ? <Avatar user={userOf(g.host)!} size={18} /> : null}
+                  <ThemedText type="small" numberOfLines={1}>
+                    {nameOf(g.host)}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 10 }}>
+                    ▼
+                  </ThemedText>
+                </View>
+              }>
+              {(close) => (
+                <View>
+                  {people.named.map((id) => (
+                    <Pressable
+                      key={id}
+                      onPress={() => {
+                        close();
+                        if (id !== g.host) onChange(list.map((x) => (x.id === g.id ? { ...x, host: id } : x)));
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: id === g.host }}
+                      style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: theme.backgroundElement }]}>
+                      {userOf(id) ? <Avatar user={userOf(id)!} size={20} /> : null}
+                      <ThemedText type="small" style={{ flex: 1, fontWeight: id === g.host ? '700' : '400' }}>
+                        {nameOf(id)}
+                      </ThemedText>
+                      {id === g.host ? <ThemedText type="small">✓</ThemedText> : null}
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </Popover>
           </View>
           <Segmented
             small
@@ -1175,9 +1235,13 @@ function GuestList({
             onPress={() => onChange(list.filter((x) => x.id !== g.id))}
             accessibilityRole="button"
             accessibilityLabel={`Remove ${guestName(g, nameOf(g.host))}`}
-            hitSlop={8}>
-            <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
-              Remove
+            hitSlop={8}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+              styles.removeGuest,
+              (pressed || hovered) && { backgroundColor: theme.backgroundSelected },
+            ]}>
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 14, lineHeight: 16 }}>
+              ✕
             </ThemedText>
           </Pressable>
         </View>
@@ -1242,10 +1306,13 @@ function PriceRow({
   nameOf,
   userOf,
   expense,
+  onSetGuests,
   onOpen,
   onError,
 }: {
   item: ItineraryItem;
+  /** Saves the plan's guests on the plan itself; expenses keep theirs on the price. */
+  onSetGuests?: (guestIds: string[]) => void;
   /** Set when this row is an expense rather than a plan. */
   expense?: Expense;
   cost?: ItemCost;
@@ -1358,7 +1425,12 @@ function PriceRow({
       onSave={(split) => cost && void run(setItemCost(item.tripId, item.id, { ...cost, oweSplit: split }))}
       guestList={canPickGuests ? guestList : []}
       // A new set of guests starts as an even split.
-      onGuests={(ids) => cost && void run(setItemCost(item.tripId, item.id, { ...cost, guests: ids, oweSplit: null }))}
+      onGuests={(ids) => {
+        if (!cost) return;
+        if (!onSetGuests) return void run(setItemCost(item.tripId, item.id, { ...cost, guests: ids, oweSplit: null }));
+        onSetGuests(ids);
+        if (cost.oweSplit) void run(setItemCost(item.tripId, item.id, { ...cost, oweSplit: null }));
+      }}
     />
   ) : null;
   // A custom split that no longer adds up to the price (the price changed after it was set).
@@ -2109,14 +2181,15 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     borderBottomWidth: 1,
   },
+  guestDebts: { borderTopWidth: 1, paddingTop: Spacing.two, marginTop: Spacing.one, gap: Spacing.two },
   guestRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
     flexWrap: 'wrap',
-    paddingVertical: Spacing.one,
-    borderBottomWidth: 1,
+    paddingVertical: 2,
   },
+  hostPick: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, maxWidth: 160 },
   payment: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2178,7 +2251,8 @@ const styles = StyleSheet.create({
   phoneControl: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   phoneLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   guestName: { width: 150, paddingVertical: 4 },
-  guestWith: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.one, flexGrow: 1, flexBasis: 260 },
+  guestWith: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  removeGuest: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   guestBadge: { alignItems: 'center', justifyContent: 'center' },
   guestPicks: { borderBottomWidth: 1, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two, marginBottom: Spacing.one, gap: Spacing.one },
   colHeadHint: { textDecorationLine: 'underline', textDecorationStyle: 'dotted' },

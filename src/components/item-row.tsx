@@ -454,7 +454,7 @@ export function ItemRow({
             </EditableRow>
           ) : null}
           {edit?.people && edit.people.length > 1 ? (
-            <WhoRow item={item} people={edit.people} save={edit.save} />
+            <WhoRow item={item} people={edit.people} guests={edit.guests} save={edit.save} />
           ) : null}
           {edit && (showAll || d.notes) ? (
             <EditableRow label="Notes" value={d.notes} placeholder="Add notes" open={field === 'notes'} onOpen={() => setField('notes')}>

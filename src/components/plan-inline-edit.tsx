@@ -34,6 +34,8 @@ export type InlineEdit = {
   currency: string;
   /** Everyone on the trip, for "Who's doing this" (planners only, and only with 2+ people). */
   people?: User[];
+  /** Budget guests (not on Getmethere), picked per plan beside people (planners only). */
+  guests?: PlanGuest[];
   /** Dates and times can change (planners, on plans that are on a day). */
   when?: boolean;
   /** The trip's days, so a date is one tap ("Day 3 · Sun, Apr 4"); other dates still go through a date field. */
@@ -43,6 +45,9 @@ export type InlineEdit = {
   /** Opens the full form, for the type, name, place or route. */
   full?: () => void;
 };
+
+/** A budget guest as Who's going shows them: their name, who they're with, and whether they're on this plan. */
+export type PlanGuest = { id: string; name: string; hostName: string; on: boolean };
 
 /** The fields of a plan as a NewItem, with some changed. */
 export const withChanges = (i: ItineraryItem, patch: Partial<NewItem>, details: Partial<ItineraryItem['details']> = {}): NewItem => ({
@@ -732,7 +737,7 @@ const whoMessage = (before: string[], after: string[], people: User[]) => {
  * floats past the pop-up's edge). Tap as many people as you like, then Done saves them in one go
  * (one Undo). Nobody picked, or everybody, means Everyone.
  */
-export function WhoRow({ item, people, save }: { item: ItineraryItem; people: User[]; save: InlineEdit['save'] }) {
+export function WhoRow({ item, people, guests = [], save }: { item: ItineraryItem; people: User[]; guests?: PlanGuest[]; save: InlineEdit['save'] }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const narrow = useNarrow();
@@ -746,6 +751,19 @@ export function WhoRow({ item, people, save }: { item: ItineraryItem; people: Us
         </ThemedText>
         <View style={styles.whoValue}>
           <WhoSummary picked={picked} />
+          {guests
+            .filter((g) => g.on)
+            .map((g) => (
+              <View key={g.id} style={styles.face}>
+                <GuestDot name={g.name} size={16} />
+                <ThemedText type="small">
+                  {g.name}{' '}
+                  <ThemedText type="small" themeColor="textSecondary">
+                    (guest)
+                  </ThemedText>
+                </ThemedText>
+              </View>
+            ))}
           {open ? null : (
             <Pressable
               onPress={() => setOpen(true)}
@@ -764,12 +782,20 @@ export function WhoRow({ item, people, save }: { item: ItineraryItem; people: Us
         <WhoPicker
           who={who.filter((id) => people.some((p) => p.id === id))}
           people={people}
-          commit={(next) => {
+          guests={guests}
+          commit={(next, guestIds) => {
             // Everyone picked is the same as Everyone.
             const kept = next.length < people.length ? next : [];
             const now = who.filter((id) => people.some((p) => p.id === id));
-            if (kept.length === now.length && kept.every((id) => now.includes(id))) return;
-            save(withChanges(item, {}, { who: kept.length ? kept : undefined }), whoMessage(who, kept, people));
+            const samePeople = kept.length === now.length && kept.every((id) => now.includes(id));
+            const before = guests.filter((g) => g.on).map((g) => g.id);
+            const sameGuests = guestIds.length === before.length && guestIds.every((id) => before.includes(id));
+            if (samePeople && sameGuests) return;
+            const changes: Partial<ItineraryItem['details']> = { who: kept.length ? kept : undefined };
+            // Guests are saved on the plan once they're changed here; until then they follow their person.
+            if (!sameGuests) changes.guests = guestIds;
+            const guestNote = sameGuests ? '' : guestMessage(before, guestIds, guests);
+            save(withChanges(item, {}, changes), samePeople ? guestNote : whoMessage(who, kept, people));
           }}
           close={() => setOpen(false)}
         />
@@ -813,12 +839,64 @@ function WhoSummary({ picked }: { picked: User[] }) {
 }
 
 /** Pick many people at once: Everyone / Clear, search on big trips, two columns on wide screens. */
-function WhoPicker({ who, people, commit, close }: { who: string[]; people: User[]; commit: (next: string[]) => void; close: () => void }) {
+/** The Undo toast for a change of guests on a plan. */
+const guestMessage = (before: string[], after: string[], guests: PlanGuest[]) => {
+  const name = (id: string) => guests.find((g) => g.id === id)?.name ?? 'a guest';
+  const added = after.filter((id) => !before.includes(id));
+  const off = before.filter((id) => !after.includes(id));
+  if (added.length === 1 && !off.length) return `Added ${name(added[0])}`;
+  if (off.length === 1 && !added.length) return `Took ${name(off[0])} off`;
+  return `${after.length} ${after.length === 1 ? 'guest' : 'guests'} on this plan`;
+};
+
+/** A guest's face: a grey circle with their initial (guests have no photo). */
+function GuestDot({ name, size }: { name: string; size: number }) {
+  const theme = useTheme();
+  return (
+    <View
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.backgroundSelected, alignItems: 'center', justifyContent: 'center' }}>
+      <ThemedText style={{ fontSize: Math.round(size * 0.55), lineHeight: size, fontWeight: '700', color: theme.textSecondary }}>
+        {(name.trim()[0] ?? '?').toUpperCase()}
+      </ThemedText>
+    </View>
+  );
+}
+
+function WhoPicker({
+  who,
+  people,
+  guests,
+  commit,
+  close,
+}: {
+  who: string[];
+  people: User[];
+  guests: PlanGuest[];
+  commit: (next: string[], guests: string[]) => void;
+  close: () => void;
+}) {
   const theme = useTheme();
   const narrow = useNarrow();
   const [q, setQ] = useState('');
+  // People and guests share one draft (guest ids never look like user ids), so Done saves both at once.
   // Nobody ticked shows as everybody ticked: that's what Everyone means.
-  const { draft, setDraft, finish } = useDraft(who.length ? who : people.map((p) => p.id), (v) => commit(v), close);
+  const isGuest = (id: string) => guests.some((g) => g.id === id);
+  const {
+    draft: all_,
+    setDraft: setAll,
+    finish,
+  } = useDraft(
+    [...(who.length ? who : people.map((p) => p.id)), ...guests.filter((g) => g.on).map((g) => g.id)],
+    (v) =>
+      commit(
+        v.filter((id) => !isGuest(id)),
+        v.filter(isGuest),
+      ),
+    close,
+  );
+  const draft = all_.filter((id) => !isGuest(id));
+  const guestDraft = all_.filter(isGuest);
+  const setDraft = (next: string[]) => setAll([...next, ...guestDraft]);
   const searchable = people.length > 8;
   const term = q.trim().toLowerCase();
   const listed = term ? people.filter((p) => p.name.toLowerCase().includes(term) || shortName(p).toLowerCase().includes(term)) : people;
@@ -882,6 +960,42 @@ function WhoPicker({ who, people, commit, close }: { who: string[]; people: User
           </ThemedText>
         ) : null}
       </ScrollView>
+      {guests.length ? (
+        <View style={{ gap: 2 }}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ paddingHorizontal: 4, fontSize: 12 }}>
+            Guests (not on Getmethere)
+          </ThemedText>
+          <View style={styles.pickGrid}>
+            {guests.map((g) => {
+              const on = guestDraft.includes(g.id);
+              return (
+                <Pressable
+                  key={g.id}
+                  onPress={() => setAll(on ? all_.filter((x) => x !== g.id) : [...all_, g.id])}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`${g.name}, guest of ${g.hostName}`}
+                  style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+                    styles.menuItem,
+                    { width: narrow ? '100%' : '50%' },
+                    (pressed || hovered) && { backgroundColor: theme.backgroundElement },
+                  ]}>
+                  <View style={{ opacity: on ? 1 : 0.45 }}>
+                    <GuestDot name={g.name} size={18} />
+                  </View>
+                  <ThemedText type="small" numberOfLines={1} themeColor={on ? undefined : 'textSecondary'} style={{ flex: 1, fontWeight: on ? '600' : '400' }}>
+                    {g.name}{' '}
+                    <ThemedText type="small" themeColor="textSecondary" style={{ fontWeight: '400', fontSize: 12 }}>
+                      with {g.hostName}
+                    </ThemedText>
+                  </ThemedText>
+                  <View style={{ width: 14 }}>{on ? <LineIcon name="check" color={theme.text} size={14} /> : null}</View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
       {!draft.length ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ paddingHorizontal: 4 }}>
           Nobody picked means everyone.
