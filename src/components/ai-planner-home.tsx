@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Linking, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { LineIcon, type LineIconName } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { CharCount, Grid } from '@/components/ui';
 import { Accent, coverGradient, Spacing, Radius } from '@/constants/theme';
@@ -302,19 +303,43 @@ export function DraftHero({
           </ThemedText>
           {summary ? <ThemedText style={[styles.sub, phone && { fontSize: 15, lineHeight: 22 }]}>{summary}</ThemedText> : null}
         </View>
-        {stats.length ? (
-          <View style={styles.statRow} accessibilityRole="summary">
-            {stats.map((s) => (
-              <View key={s.label} style={[styles.statTile, phone && { paddingHorizontal: 10, minWidth: 0 }]}>
-                <ThemedText style={[styles.statNum, phone && { fontSize: 18, lineHeight: 22 }]}>{s.n}</ThemedText>
-                <ThemedText style={styles.statLabel}>{s.label}</ThemedText>
-              </View>
-            ))}
-          </View>
-        ) : null}
-        <View style={[styles.draftActions, { borderTopColor: 'rgba(255,255,255,0.18)' }]}>{actions}</View>
+        {/* One row: the trip at a glance on the left, the actions on the right (wraps on phones). */}
+        <View style={styles.draftBottom}>
+          {stats.length ? (
+            <View style={styles.statRow} accessibilityRole="summary">
+              {stats.map((s) => (
+                <View key={s.label} style={styles.statPill}>
+                  <ThemedText style={styles.statText}>
+                    <ThemedText style={[styles.statText, { fontWeight: '800' }]}>{s.n}</ThemedText> {s.label}
+                  </ThemedText>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <View style={[styles.draftActions, phone && { width: '100%' }]}>{actions}</View>
+        </View>
       </View>
     </View>
+  );
+}
+
+/** A small round frosted icon button for a photo: Edit details, Start over, Delete. The label shows as a tooltip on web. */
+export function GlassIconButton({ icon, label, onPress, disabled, on, danger }: { icon: LineIconName; label: string; onPress: () => void; disabled?: boolean; on?: boolean; danger?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+      title={label}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.glassIcon,
+        (hovered || on) && { backgroundColor: 'rgba(255,255,255,0.3)' },
+        { opacity: disabled ? 0.55 : pressed ? 0.8 : 1 },
+      ]}>
+      <LineIcon name={icon} color={danger ? '#FFB4B4' : '#ffffff'} size={18} />
+    </Pressable>
   );
 }
 
@@ -368,7 +393,7 @@ export function AiModeTabs({ current }: { current: 'plan' | 'ask' }) {
 }
 
 /** The big "✨ Draft my trip" button: primary (green), or with quiet a secondary (outlined) one. */
-export function DraftButton({ label, onPress, disabled, quiet }: { label: string; onPress: () => void; disabled?: boolean; quiet?: boolean }) {
+export function DraftButton({ label, onPress, disabled, quiet, compact }: { label: string; onPress: () => void; disabled?: boolean; quiet?: boolean; /** Less side padding, for tight rows on phones. */ compact?: boolean }) {
   const theme = useTheme();
   return (
     <Pressable
@@ -377,12 +402,13 @@ export function DraftButton({ label, onPress, disabled, quiet }: { label: string
       accessibilityRole="button"
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.draftBtn,
+        compact && { paddingHorizontal: 14 },
         // quiet = a secondary button (outlined), so only the main action is green.
         quiet ? { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.textSecondary + '66' } : { backgroundColor: hovered ? '#0B8A78' : Accent },
         !quiet && styles.draftShadow,
         { opacity: disabled ? 0.6 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
       ]}>
-      <ThemedText style={{ color: quiet ? theme.text : '#ffffff', fontWeight: '800', fontSize: 16 }}>{label}</ThemedText>
+      <ThemedText numberOfLines={1} style={{ color: quiet ? theme.text : '#ffffff', fontWeight: '800', fontSize: 16 }}>{label}</ThemedText>
     </Pressable>
   );
 }
@@ -707,17 +733,18 @@ export function QuietLinks() {
 
 const styles = StyleSheet.create({
   hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#0B5D73' },
-  draftHero: { minHeight: 440 },
+  draftHero: { minHeight: 380 },
   draftHeroInner: { flexGrow: 1, paddingTop: Spacing.four },
   draftEyebrow: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
   draftEyebrowText: { color: '#ffffff', fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 1.2 },
   draftTitle: { fontSize: 42, lineHeight: 48 },
   draftMeta: { color: '#ffffff', fontSize: 15, lineHeight: 21, fontWeight: '700' },
-  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  statTile: { minWidth: 84, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
-  statNum: { color: '#ffffff', fontSize: 22, lineHeight: 26, fontWeight: '800' },
-  statLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 12, lineHeight: 16, fontWeight: '600' },
-  draftActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.three },
+  draftBottom: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flexShrink: 1 },
+  statPill: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  statText: { color: '#ffffff', fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  draftActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  glassIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   glassBtn: { borderRadius: Radius.button + 2, paddingVertical: 13, paddingHorizontal: 20, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   heroCredit: { alignSelf: 'flex-end', marginTop: -Spacing.two, maxWidth: '100%' },
   heroCreditText: { color: 'rgba(255,255,255,0.75)', fontSize: 11, lineHeight: 14 },

@@ -12,7 +12,7 @@ import { withChanges, type InlineEdit, type PlanGuest, type PriceDraft } from '@
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
-import { CompactRow, DayHeader, Expander, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type ItineraryView, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
+import { CompactRow, DayHeader, dayPlaces, Expander, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type ItineraryView, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet, VisibilityPicker } from '@/components/share-sheet';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
@@ -1791,25 +1791,6 @@ function Tabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string }[]
 }
 
 /** Where a day happens: its plans' places in order, else where you sleep. */
-function dayPlaces(dayItems: ItineraryItem[], nights: SpanMarker[]): string[] {
-  const out: string[] = [];
-  // "mammoth" typed on one plan is the same place as "Mammoth Lakes" on another: list it once.
-  const words = (p: string) => p.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const add = (raw?: string) => {
-    const p = raw?.trim();
-    if (!p) return;
-    const w = words(p);
-    const same = out.findIndex((o) => {
-      const ow = words(o);
-      return w.every((x) => ow.includes(x)) || ow.every((x) => w.includes(x));
-    });
-    if (same < 0) out.push(p);
-    else if (words(out[same]).length < w.length) out[same] = p;
-  };
-  for (const i of dayItems) add(i.category === 'travel' ? i.details.to : i.details.location);
-  if (!out.length) for (const n of nights) add(n.item.details.location);
-  return out.slice(0, 3);
-}
 
 const styles = StyleSheet.create({
   checkSheet: { gap: Spacing.three, borderRadius: 20, padding: Spacing.four, width: '100%', maxWidth: 560, alignSelf: 'center' },

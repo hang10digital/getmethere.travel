@@ -45,7 +45,7 @@ export function FlightRoute({ j, size = 'regular' }: { j: Journey; size?: 'regul
   return (
     <View style={styles.route} accessible accessibilityLabel={routeA11y(j)}>
       <View style={styles.end}>
-        <ThemedText style={timeStyle}>{first.time ? formatTime(first.time) : '--:--'}</ThemedText>
+        <ThemedText style={timeStyle} numberOfLines={1}>{first.time ? formatTime(first.time) : '--:--'}</ThemedText>
         <ThemedText style={codeStyle}>{first.fromAirport?.code ?? abbreviate(first.from)}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.city}>
           {first.fromAirport?.city ?? first.from}
@@ -78,7 +78,7 @@ export function FlightRoute({ j, size = 'regular' }: { j: Journey; size?: 'regul
 
       <View style={[styles.end, styles.endRight]}>
         <View style={styles.arrivalTime}>
-          <ThemedText style={timeStyle}>{last.endTime ? formatTime(last.endTime) : '--:--'}</ThemedText>
+          <ThemedText style={timeStyle} numberOfLines={1}>{last.endTime ? formatTime(last.endTime) : '--:--'}</ThemedText>
           {shift ? <ThemedText style={[styles.shift, { color: Accent }]}>{shift}</ThemedText> : null}
         </View>
         <ThemedText style={codeStyle}>{last.toAirport?.code ?? abbreviate(last.to)}</ThemedText>
@@ -281,7 +281,8 @@ function routeA11y(j: Journey): string {
 
 const styles = StyleSheet.create({
   route: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
-  end: { minWidth: 56, maxWidth: 110 },
+  // Wide enough for "11:30 PM" plus a +1 badge on one line.
+  end: { minWidth: 56, maxWidth: 150 },
   endRight: { alignItems: 'flex-end' },
   time: { fontSize: 22, lineHeight: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
   timeSmall: { fontSize: 18, lineHeight: 23 },
@@ -289,7 +290,7 @@ const styles = StyleSheet.create({
   code: { fontSize: 14, lineHeight: 18, fontWeight: '700', letterSpacing: 1 },
   codeSmall: { fontSize: 13 },
   city: { fontSize: 12, lineHeight: 16 },
-  arrivalTime: { flexDirection: 'row', alignItems: 'flex-start' },
+  arrivalTime: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'nowrap' },
   shift: { fontSize: 11, lineHeight: 14, fontWeight: '800', marginLeft: 2 },
   middle: { flex: 1, justifyContent: 'center', alignItems: 'stretch', paddingTop: 2 },
   duration: { textAlign: 'center', fontSize: 12, lineHeight: 16, fontWeight: '600' },
