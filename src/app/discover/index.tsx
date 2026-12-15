@@ -2,11 +2,12 @@ import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ExploreTabs, FilterBar, MultiSelect, ShowMore } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, ShowMore } from '@/components/explore-ui';
 import { cityHref } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { FindPlannerLink } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
+import { TripTabs } from '@/components/trip-tabs';
 import { CardAction, TripCard, TripGrid } from '@/components/trip-card';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -86,7 +87,7 @@ export default function TripsExploreScreen() {
 
   return (
     <Screen>
-      <ExploreTabs active="trips" intro="See where other travellers are going and how they plan it. Copy any trip and make it yours." />
+      <TripTabs active="trips" intro="See where other travellers are going and how they plan it. Copy any trip and make it yours." />
 
       <View style={{ gap: Spacing.two, zIndex: 10 }}>
         <View style={styles.fields}>

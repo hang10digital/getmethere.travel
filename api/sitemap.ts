@@ -64,6 +64,8 @@ const FIXED = [
   '/pro',
   '/business',
   '/support',
+  '/discover/lists',
+  '/discover/days',
 ];
 
 /** A city's main sections, listed only for cities with enough places to fill them (thin pages hurt rankings). */
