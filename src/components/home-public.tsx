@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { EventCard, eventsHref } from '@/components/event-ui';
 import { FlightDealCard } from '@/components/flight-deal-card';
+import { AskBox } from '@/components/ask-box';
 import { GuideCard, guideEntries, QuickDoors } from '@/components/home-feed';
 import { LineIcon, type LineIconName } from '@/components/line-icon';
 import { CityCard } from '@/components/place-card';
@@ -81,6 +82,8 @@ export function PublicHome() {
       </View>
 
       <QuickDoors />
+
+      <AskBox />
 
       {cities.length > 0 && (
         <Shelf title="Popular cities" hint="Where travellers are going" more={{ href: '/cities', label: 'All cities' }}>

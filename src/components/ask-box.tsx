@@ -6,10 +6,15 @@ import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { askHref } from '@/lib/ai-ask';
+import { askToJoin } from '@/lib/join-prompt';
+import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
 /**
  * A one-line "Ask AI" box for other pages (Home, city pages): typing a question and pressing Ask opens
  * /ask and asks it there. `place` makes it about one city ("Ask about San Diego"), with ideas to tap.
+ * Signed out it shows locked (greyed, "Sign up free to ask"): any tap opens the sign-up sheet, and the idea they
+ * tapped is asked once they're in.
  */
 export function AskBox({ place }: { place?: string }) {
   const theme = useTheme();
@@ -17,10 +22,14 @@ export function AskBox({ place }: { place?: string }) {
   const ideas = place
     ? [`Best area to stay in ${place}?`, `Most-saved trips to ${place}`, `Hidden gems in ${place}`]
     : ['Honeymoon ideas', 'Where’s warm in February?', 'How do I get from my hotel to the airport?'];
+  const signedIn = useStore(selectCurrentUser) != null;
+  const locked = useStore(selectAuthReady) && !signedIn;
   const go = (q: string) => {
     const m = q.trim();
-    if (m) router.push(`/ask?q=${encodeURIComponent(m.slice(0, 1000))}` as Href);
+    if (locked) return askToJoin({ reason: 'ask', resume: () => router.push(askHref(m) as Href), persist: { kind: 'ask', q: m } });
+    if (m) router.push(askHref(m) as Href);
   };
+  if (locked) return <LockedAskBox place={place} ideas={ideas} onTap={go} />;
   return (
     <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
       <View style={styles.head}>
@@ -58,7 +67,52 @@ export function AskBox({ place }: { place?: string }) {
   );
 }
 
+/** The signed-out box: looks like the real one, greyed, with a lock; every tap asks them to join. */
+function LockedAskBox({ place, ideas, onTap }: { place?: string; ideas: string[]; onTap: (q: string) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
+      <View style={styles.head}>
+        <ThemedText style={{ fontSize: 18 }}>💬</ThemedText>
+        <ThemedText type="smallBold" style={{ fontSize: 16, flexShrink: 1 }}>
+          {place ? `Ask AI about ${place}` : 'Ask AI anything about travel'}
+        </ThemedText>
+        <View style={[styles.lockTag, { borderColor: theme.backgroundSelected }]}>
+          <LineIcon name="lock" color={theme.textSecondary} size={12} />
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, fontWeight: '600' }}>
+            Free account
+          </ThemedText>
+        </View>
+      </View>
+      <Pressable
+        onPress={() => onTap('')}
+        accessibilityRole="button"
+        accessibilityLabel="Sign up free to ask AI"
+        style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.field, { backgroundColor: theme.background, borderColor: hovered ? Accent : theme.backgroundSelected }]}>
+        <LineIcon name="lock" color={theme.textSecondary} size={16} />
+        <ThemedText numberOfLines={1} themeColor="textSecondary" style={[styles.input, { opacity: 0.75 }]}>
+          {place ? `Where to eat, stay, how to get around ${place}…` : 'Where to go, how to get there, what people love…'}
+        </ThemedText>
+        <View style={styles.joinBtn}>
+          <ThemedText style={{ color: '#ffffff', fontWeight: '700', fontSize: 14 }}>Sign up free to ask</ThemedText>
+        </View>
+      </Pressable>
+      <View style={[styles.ideas, { opacity: 0.6 }]}>
+        {ideas.map((i) => (
+          <Pressable key={i} onPress={() => onTap(i)} accessibilityRole="button" style={[styles.idea, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+            <ThemedText type="small" numberOfLines={1}>
+              {i}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  lockTag: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 'auto' },
+  joinBtn: { height: 38, borderRadius: 19, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   box: { borderRadius: 18, padding: Spacing.three, gap: Spacing.two },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   field: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, padding: 5, paddingLeft: Spacing.three },

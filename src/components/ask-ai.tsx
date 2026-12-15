@@ -29,6 +29,7 @@ import { directionsUrl } from '@/lib/directions';
 import { cityOf, legItem, tripDates, tripTitle, useFlightSearch, type Cabin, type SearchFlight } from '@/lib/flight-search';
 import { formatDuration } from '@/lib/flight-times';
 import { useHotelSearch } from '@/lib/hotel-search';
+import { askToJoin } from '@/lib/join-prompt';
 import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
 import type { User } from '@/lib/types';
@@ -323,6 +324,58 @@ export function AskAi({ user, chat, q }: { user: User; chat?: string; q?: string
           </ThemedText>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+/**
+ * /ask for signed-out visitors: the same start page, locked. The box and the example questions show what it
+ * can do; tapping any of them opens the sign-up sheet, and the question they tapped is asked once they're in.
+ */
+export function AskLocked() {
+  const theme = useTheme();
+  const phone = useWindowDimensions().width < 700;
+  const join = (q?: string) => {
+    // Kept in the URL so it is asked on the way back from /sign-in (and in a new tab after a confirm email).
+    if (q) router.setParams({ q });
+    askToJoin({ reason: 'ask', persist: q ? { kind: 'ask', q } : undefined });
+  };
+  return (
+    <View style={{ gap: Spacing.five }}>
+      <AskHero phone={phone} badge={<LockedPill />}>
+        <Pressable
+          onPress={() => join()}
+          accessibilityRole="button"
+          accessibilityLabel="Sign up free to ask AI"
+          style={[styles.promptCard, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, alignItems: 'center' }]}>
+          <View style={[styles.lockedText, phone && { minHeight: 56 }]}>
+            <LineIcon name="lock" color={theme.textSecondary} size={18} />
+            <ThemedText themeColor="textSecondary" style={{ flex: 1, fontSize: phone ? 16 : 18 }}>
+              Ask anything: where to go, how to get there, what people love…
+            </ThemedText>
+          </View>
+          <View style={[styles.sendBtn, styles.sendBig]}>
+            <ThemedText style={{ color: '#ffffff', fontWeight: '800', fontSize: 16 }}>{phone ? 'Sign up' : 'Sign up free to ask'}</ThemedText>
+          </View>
+        </Pressable>
+        <View style={styles.starters}>
+          {starters().map((s) => (
+            <Pressable key={s} onPress={() => join(s)} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.starter, { opacity: 0.8 }, hovered && { backgroundColor: 'rgba(255,255,255,0.28)', opacity: 1 }]}>
+              <ThemedText style={styles.starterText}>{s}</ThemedText>
+            </Pressable>
+          ))}
+        </View>
+      </AskHero>
+      <WhatItKnows />
+    </View>
+  );
+}
+
+function LockedPill() {
+  return (
+    <View style={styles.lockedPill}>
+      <LineIcon name="lock" color="#ffffff" size={13} />
+      <ThemedText style={{ color: '#ffffff', fontSize: 13, fontWeight: '700' }}>Free account needed</ThemedText>
     </View>
   );
 }
@@ -790,6 +843,8 @@ const styles = StyleSheet.create({
   sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
   sendBig: { width: 'auto', height: 52, borderRadius: Radius.button + 2, flexDirection: 'row', gap: Spacing.two, paddingHorizontal: 22, margin: 4 },
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  lockedText: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 64, paddingLeft: Spacing.one },
+  lockedPill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   starter: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   starterText: { color: '#ffffff', fontSize: 14, fontWeight: '600' },
   sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '800' },

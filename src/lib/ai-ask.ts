@@ -21,6 +21,12 @@ export type AskChat = { chatId: string; title: string; messages: number; lastAt:
 
 export const ASK_MESSAGE_MAX = 1000;
 
+/** /ask, asking `q` straight away when there is one. */
+export const askHref = (q?: string) => {
+  const m = q?.trim().slice(0, ASK_MESSAGE_MAX);
+  return m ? `/ask?q=${encodeURIComponent(m)}` : '/ask';
+};
+
 /** A new conversation's id. */
 export const newChatId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto

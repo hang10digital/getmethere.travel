@@ -16,10 +16,10 @@ import type { Heartable } from './hearts';
 import type { TripSaveable } from './trip-resources';
 
 /** What they tapped: picks the sheet's heading and line. */
-export type JoinReason = 'save' | 'add' | 'plan' | 'copy' | 'vote' | 'follow' | 'alert' | 'map' | 'calendar' | 'search' | 'more';
+export type JoinReason = 'save' | 'add' | 'plan' | 'copy' | 'vote' | 'follow' | 'alert' | 'map' | 'calendar' | 'search' | 'ask' | 'more';
 
 /** An action that can finish in another tab (only plain data, no functions). */
-export type PersistedAction = { kind: 'save'; thing: Heartable } | { kind: 'pick'; thing: TripSaveable } | { kind: 'copy-trip'; tripId: string };
+export type PersistedAction = { kind: 'save'; thing: Heartable } | { kind: 'pick'; thing: TripSaveable } | { kind: 'copy-trip'; tripId: string } | { kind: 'ask'; q: string };
 
 export type JoinAsk = {
   reason: JoinReason;
@@ -115,7 +115,7 @@ function forgetStored() {
 const samePath = (a: string, b: string) => a.split('?')[0].replace(/\/$/, '') === b.split('?')[0].replace(/\/$/, '');
 
 /** Headings for the sheet. */
-export function joinCopy(a: JoinAsk): { title: string; line: string; icon: 'bookmark' | 'plus' | 'plane' | 'copy' | 'heart' | 'users' | 'clock' | 'luggage' | 'pin' | 'calendar' } {
+export function joinCopy(a: JoinAsk): { title: string; line: string; icon: 'bookmark' | 'plus' | 'plane' | 'copy' | 'heart' | 'users' | 'clock' | 'luggage' | 'pin' | 'calendar' | 'chat' } {
   const n = a.name?.trim();
   switch (a.reason) {
     case 'save':
@@ -136,6 +136,8 @@ export function joinCopy(a: JoinAsk): { title: string; line: string; icon: 'book
       return { title: 'See the trip as a calendar', line: 'Create a free account to open the calendar view and plan your own days.', icon: 'calendar' };
     case 'search':
       return { title: 'Search every flight', line: 'Create a free account to search flights, compare times and prices, and start a trip with the ones you pick.', icon: 'plane' };
+    case 'ask':
+      return { title: 'Ask AI anything about travel', line: 'Create a free account to ask. Answers use trips real travellers saved, live flight and hotel prices, and your own plans.', icon: 'chat' };
     case 'alert':
       return { title: 'Get price alerts', line: 'Create a free account to hear when fares drop.', icon: 'clock' };
     default:
