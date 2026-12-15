@@ -16,6 +16,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 
+import { fillFlights, flightPrefs, groundProblems, MAX_DRAFT_SEARCHES, type FillResult } from './_draft-flights';
 import { aiBegin, aiClient, aiFinish, aiModel, creditsFor, friendLine, runClaude, communityPicks, fallbackOptions, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, recordCandidates, minDraftCredits, placesIn, reply, rest, SCOPE_RULES, signedInUser, type AiRun, type ChatTurn, type DraftItem, type Me, type TripDraft } from './_ai';
 
 const SCHEMA = {
@@ -179,6 +180,7 @@ async function draftTrip(user: Me, run: AiRun, model: string, prompt: string, bo
     }
     const out = message.content.find((b) => b.type === 'text');
     const parsed = JSON.parse(out && out.type === 'text' ? out.text : '{}') as TripDraft & { reply?: string; followups?: unknown[]; off_topic?: boolean };
+    const startedAt = Date.now();
     if (parsed.off_topic) {
       const credits = await aiFinish(user, run, 'off_topic', message);
       const said = (parsed.reply ?? '').trim().slice(0, 300) || 'I can only help plan trips. Tell me where you’d like to go!';
@@ -194,18 +196,74 @@ async function draftTrip(user: Me, run: AiRun, model: string, prompt: string, bo
       .map((f) => f.trim().slice(0, 80))
       .filter(Boolean)
       .slice(0, 3);
+    // Make it a trip someone could follow: real flights from live fares, then one quick pass to fit the days
+    // around their real times and swap any drive or bus that can't really be done (api/_draft-flights.ts).
+    const followable = await makeFollowable(user, run, prompt, today, parsed.items, current?.items, body.details, startedAt).catch(() => null);
+    const items = followable?.items ?? parsed.items;
+    const extra = followable?.fill.summary ? ` ${followable.fill.summary}${followable.refit ? ' I moved a few plans to fit the real flight times.' : ''}` : '';
     const draft: TripDraft = {
       title: parsed.title,
       summary: parsed.summary,
-      items: parsed.items,
-      chat: [...(revising ? [...chat, { role: 'user' as const, content: ask }] : []), { role: 'assistant' as const, content: said }].slice(-MAX_CHAT),
+      items,
+      chat: [...(revising ? [...chat, { role: 'user' as const, content: ask }] : []), { role: 'assistant' as const, content: `${said}${extra}`.slice(0, MAX_TURN * 2) }].slice(-MAX_CHAT),
     };
     await linkPlaces(user, draft).catch(() => undefined);
     // Places we don't have yet become candidates for the catalog (place-candidates.sql, api/promote-places.ts).
     await recordCandidates(user, draft.items).catch(() => undefined);
-    const { used, left } = await aiFinish(user, run, 'ok', message, { note: `${revising ? 'Draft change' : 'Trip draft'}: ${draft.title}` });
+    // The fit pass (when it ran) is part of this draft: one charge for both.
+    const fitCost = followable?.fitMessage ? creditsFor(followable.fitMessage.usage, followable.fitMessage.model) : 0;
+    const charge = creditsFor(message.usage, message.model) + fitCost;
+    const { used, left } = await aiFinish(user, run, 'ok', message, { charge, extraCost: fitCost, note: `${revising ? 'Draft change' : 'Trip draft'}: ${draft.title}` });
     // Kept for the "Recent drafts" list (ai-assistant.sql); skipped quietly until that SQL has run.
     const [saved] = (await rest<{ id: string }[]>(user, 'ai_drafts?select=id', { prompt, details: body.details ?? {}, draft })) ?? [];
-    return reply({ ...draft, followups, model: message.model, id: saved?.id, credits: { used, left: left ?? Math.max(run.available - used, 0) } });
+    const flights = followable ? { searched: followable.fill.searched, filled: followable.fill.filled, pending: followable.fill.pending } : undefined;
+    return reply({ ...draft, followups, flights, model: message.model, id: saved?.id, credits: { used, left: left ?? Math.max(run.available - used, 0) } });
   }
+}
+
+/** Longest the whole request may run before we skip the fit pass (the Vercel function stops at 300s). */
+const FIT_DEADLINE_MS = 250_000;
+
+/**
+ * Real flights for every flight plan, then, if the real times moved things or a ground journey can't be done,
+ * one pass on the quick model to re-time the days around them. Flights the fit pass adds get filled too
+ * (within the same search budget). Any failure keeps what we have: the draft's Trip check still shows issues.
+ */
+async function makeFollowable(user: Me, run: AiRun, prompt: string, today: string, raw: DraftItem[], before: unknown, details: unknown, startedAt: number) {
+  const prefs = flightPrefs(details);
+  const previous = Array.isArray(before) ? (before as DraftItem[]).filter((i) => i && typeof i === 'object') : [];
+  const items = raw.map((i) => ({ ...i }));
+  const fill: FillResult = await fillFlights(user, items, prefs, { before: previous });
+  const problems = [...fill.moved, ...groundProblems(items)];
+  if (!problems.length) return { items, fill, refit: false, fitMessage: null };
+  const left = FIT_DEADLINE_MS - (Date.now() - startedAt);
+  if (left < 40_000) return { items, fill, refit: false, fitMessage: null };
+
+  const model = await aiModel(user, 'assistant');
+  const client = new Anthropic({ timeout: Math.min(left - 10_000, 150_000), maxRetries: 0 });
+  const fitMessage = await runClaude(client, {
+    model,
+    max_tokens: 32000,
+    ...fallbackOptions(model),
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+    system: SYSTEM,
+    messages: [
+      {
+        role: 'user',
+        content: `Today is ${today}.\n\nTheir trip:\n${prompt}\n\n<current_draft>\n${JSON.stringify({ items: items.map(cleanItem) })}\n</current_draft>\n\nWhat they want changed now:\nMake this a trip they can really follow. Fix these, changing as little else as possible:\n${problems.map((p, n) => `${n + 1}. ${p}`).join('\n')}`,
+      },
+    ],
+  });
+  if (fitMessage.stop_reason !== 'end_turn') return { items, fill, refit: false, fitMessage };
+  const out = fitMessage.content.find((b) => b.type === 'text');
+  const fixed = JSON.parse(out && out.type === 'text' ? out.text : '{}') as { items?: DraftItem[]; off_topic?: boolean };
+  if (fixed.off_topic || !fixed.items?.length) return { items, fill, refit: false, fitMessage };
+  // Real flights carry over by route and day; a flight the fit pass added (in place of a drive) gets looked up.
+  const again = await fillFlights(user, fixed.items, prefs, { before: items, maxSearches: Math.max(0, MAX_DRAFT_SEARCHES - fill.searched) });
+  return {
+    items: fixed.items,
+    fill: { ...again, searched: fill.searched + again.searched, summary: again.summary || fill.summary },
+    refit: true,
+    fitMessage,
+  };
 }

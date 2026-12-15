@@ -43,7 +43,9 @@ export function logPartnerClick(url: string, source?: LinkSource) {
 export function openPartner(url: string, source?: LinkSource) {
   logPartnerClick(url, source);
   // Aviasales links from our fares already carry the marker.
-  const link = url.includes('/api/go?') || /aviasales\.com\/.*[?&]marker=/.test(url) ? url : partnerUrl(url, source);
+  // Route planners we don't earn from (Rome2Rio) open as they are: /api/go only passes partner brands.
+  const direct = url.includes('/api/go?') || /aviasales\.com\/.*[?&]marker=/.test(url) || /^https:\/\/www\.rome2rio\.com\//.test(url);
+  const link = direct ? url : partnerUrl(url, source);
   if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(link, '_blank', 'noopener');
   else WebBrowser.openBrowserAsync(link).catch(() => undefined);
 }

@@ -325,6 +325,23 @@ export function sameCityAirports(code: string): string[] {
   return [...(city?.airports ?? [a.code])].sort((x, y) => airportRank(y) - airportRank(x));
 }
 
+/**
+ * The airport a flight from or to this place most likely uses: "Bali (DPS)" → DPS, "London" → LHR, "SAN" → SAN.
+ * Undefined for places with no airport we know (countries, regions, small towns).
+ */
+export function airportCodeFor(text: string): string | undefined {
+  const raw = text.trim();
+  const { airports } = data();
+  const code = raw.match(/\(([A-Za-z]{3})\)/)?.[1]?.toUpperCase() ?? (/^[A-Z]{3}$/.test(raw) ? raw : undefined);
+  if (code && airports.has(code)) return code;
+  const p = placeOf(raw);
+  if (!p) return;
+  if (p.kind === 'airport') return p.key.slice(2);
+  if (p.kind !== 'city') return;
+  const codes = p.keys.filter((k) => k.startsWith('a:')).map((k) => k.slice(2)).filter((c) => !BUDGET_AIRPORTS.has(c));
+  return codes.sort((x, y) => airportRank(y) - airportRank(x))[0];
+}
+
 /** The city, state and country an airport is in, by name: SAN → San Diego, California, United States. */
 export function airportWhere(code: string): { city: string; region?: string; country?: string; continent?: Continent; size: number } | undefined {
   const { airports, countries, regions } = data();

@@ -39,7 +39,9 @@ export const ITEM_SCHEMA = {
 };
 
 export const ITEM_RULES = `How to fill each item:
-- category travel (subtype flight, train, bus, car, ferry): "from" and "to" are cities or airports (use the airport's city name plus code for flights, e.g. "Los Angeles (LAX)"). day/time = departure, endDay/endTime = arrival. Don't invent flight numbers or airlines.
+- category travel (subtype flight, train, bus, car, ferry): "from" and "to" are cities or airports. day/time = departure, endDay/endTime = arrival.
+- Flights: "from" and "to" are the city plus its main airport code, e.g. "Los Angeles (LAX)", "Bali (DPS)". One flight item per journey, even with connections. The app looks up a real flight for each one afterwards, so give a realistic departure time and a realistic arrival for the whole journey including connections (San Diego to Bali is about 20-24 hours with one or two stops; London to New York about 8 hours nonstop). Never name an airline or flight number, and never say nonstop, direct or how many stops, in the title or notes.
+- Ground and sea travel (train, bus, car = driving, ferry) must be a journey that really exists: a real road, rail line or ferry route, with realistic times. No driving or buses across sea without a car ferry, between continents, or more than about 8 hours at the wheel in a day (split a long road trip with an overnight stop). Name the real operator or service when there is a well-known one ("Shinkansen Nozomi", "Fast boat from Padang Bai"), and use typical times, as timetables are often not out yet.
 - category stay (hotel, hostel, rental, camping): title is a real, well-reviewed place to stay or a clear description ("Machiya townhouse in Gion"). day = check-in, endDay = check-out. location = city.
 - category activity (hike, tour, food, beach, museum, nightlife, other): title names a real place when there is one ("Fushimi Inari at sunrise", "Lunch at Nishiki Market"). location = city or town. time when it matters.
 - category other: car-rental, reservation or note. A car-rental: title = company or "Rental car", location = pick-up place (airport with its code), day/time = pick-up, endDay/endTime = drop-off.
@@ -104,6 +106,10 @@ export type DraftItem = {
   /** Set when the plan matched a place in our catalog (places table): links it to that place's page. */
   placeName?: string;
   googlePlaceId?: string;
+  /** Flights: the real flight picked from live fares (api/_draft-flights.ts). */
+  flight?: DraftFlight;
+  /** Flights with no live fares to pick from: the times are a guess, the card says "Flight not picked yet". */
+  flightTbd?: boolean;
 };
 
 /** One turn of the planner chat that refines a draft. */
@@ -111,6 +117,8 @@ export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 export type TripDraft = { title: string; summary: string; items: DraftItem[]; chat?: ChatTurn[] };
 
 
+
+import type { DraftFlight } from './_draft-flights';
 
 export type Me = { id: string; plan: string; homeAirport?: string; homeCity?: string; headers: Record<string, string>; url: string };
 
@@ -230,9 +238,10 @@ export async function aiFinish(
   run: AiRun,
   outcome: AiOutcome,
   message?: { usage: Parameters<typeof creditsFor>[0]; model: string } | null,
-  opts: { charge?: number; note?: string } = {},
+  opts: { charge?: number; note?: string; extraCost?: number } = {},
 ): Promise<{ used: number; left: number | null }> {
-  const cost = message ? creditsFor(message.usage, message.model) : 0;
+  // extraCost: a second model call that belongs to the same request (a draft's fit pass), logged with it.
+  const cost = (message ? creditsFor(message.usage, message.model) : 0) + (opts.extraCost ?? 0);
   const charge = opts.charge ?? cost;
   const note = (opts.note ?? run.kind).slice(0, 200);
   if (run.id && run.ticket) {
@@ -366,7 +375,7 @@ export function detailLines(raw: unknown, home: string): string[] {
   const airline = str(d.airline, 60);
   if (stops || cabin || airline)
     lines.push(
-      `Flights: ${[stops, cabin && `${cabin} cabin`, airline && `prefer ${airline} (or its partners/alliance)`].filter(Boolean).join(', ')}. Put the cabin and airline in each flight's notes.`,
+      `Flights: ${[stops, cabin && `${cabin} cabin`, airline && `prefer ${airline} (or its partners/alliance)`].filter(Boolean).join(', ')}. The app then picks a real flight to match each flight plan.`,
     );
   // When: an exact date, a month or a season (older clients send only startDate).
   const when = str(d.when, 10);

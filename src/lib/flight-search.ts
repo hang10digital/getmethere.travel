@@ -9,9 +9,6 @@ import * as WebBrowser from 'expo-web-browser';
 
 import { apiBase } from './affiliate';
 import { formatDay } from './dates';
-import { airportWhere } from './geo';
-import type { NewItem } from './store';
-import type { FlightLeg } from './types';
 import { supabase } from './supabase';
 
 export type SearchLeg = {
@@ -24,6 +21,8 @@ export type SearchLeg = {
   via: string[];
   flights: string[];
   aircraft?: string;
+  /** Each flight with its own times, when the source knew them (live fares), so connections show real layovers. */
+  hops?: { from: string; to: string; depart: string; arrive: string; flight: string }[];
 };
 
 export type SearchFlight = {
@@ -162,40 +161,9 @@ export async function openAirlineSite(bookId: string, fallback: string) {
 
 // ---------- Searched flights as trip plans (Flights → Search and Ask AI) ----------
 
-export const cityOf = (code: string) => airportWhere(code)?.city ?? code;
+import { cityOf } from './flight-leg';
 
-/** A searched flight as one itinerary item: first take-off to last landing, with each connection as a leg. */
-export function legItem(leg: SearchLeg, airline: string): NewItem {
-  const stops = [leg.from, ...leg.via, leg.to];
-  const legs: FlightLeg[] | undefined =
-    leg.flights.length > 1
-      ? leg.flights.map((flightNumber, i) => ({
-          fromCode: stops[i],
-          toCode: stops[i + 1],
-          airline,
-          flightNumber,
-          ...(i === 0 ? { day: leg.depart.slice(0, 10), time: leg.depart.slice(11, 16) } : {}),
-          ...(i === leg.flights.length - 1 && leg.arrive ? { endDay: leg.arrive.slice(0, 10), endTime: leg.arrive.slice(11, 16) } : {}),
-        }))
-      : undefined;
-  return {
-    category: 'travel',
-    subtype: 'flight',
-    title: `Fly ${cityOf(leg.from)} to ${cityOf(leg.to)}`,
-    day: leg.depart.slice(0, 10),
-    time: leg.depart.slice(11, 16),
-    details: {
-      from: cityOf(leg.from),
-      to: cityOf(leg.to),
-      fromCode: leg.from,
-      toCode: leg.to,
-      airline: airline || undefined,
-      flightNumber: leg.flights.join(', ') || undefined,
-      ...(leg.arrive ? { endDay: leg.arrive.slice(0, 10), endTime: leg.arrive.slice(11, 16) } : {}),
-      ...(legs ? { legs } : {}),
-    },
-  };
-}
+export { cityOf, legItem } from './flight-leg';
 
 export function tripDates(f: SearchFlight, oneLeg?: boolean) {
   const last = !oneLeg && f.back ? f.back : f.out;

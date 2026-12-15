@@ -85,7 +85,8 @@ export function moveStart(item: ItineraryItem, day: string, time: string): NewIt
   const endDay = d.endDay ? addDays(d.endDay, shift) : d.endDay;
   const sameDayEnd = !!d.endTime && !!item.time && !!time && (!d.endDay || d.endDay === item.day);
   const endTime = sameDayEnd ? fromMin(toMin(d.endTime!) + toMin(time) - toMin(item.time!)) : d.endTime;
-  return withChanges(item, { day, time: time || null }, { endDay, endTime, sortAt: undefined });
+  // Times someone sets themselves are no longer the planner's guess.
+  return withChanges(item, { day, time: time || null }, { endDay, endTime, sortAt: undefined, timesTypical: undefined, flightTbd: undefined });
 }
 
 /**
@@ -98,7 +99,7 @@ export function moveEnd(item: ItineraryItem, endDay: string, endTime: string): N
   const slack = item.category === 'travel' ? 26 * 3600000 : 0;
   if (start !== null && end + slack < start) return 'That’s before it starts.';
   const multi = !!endDay && endDay !== item.day;
-  return withChanges(item, {}, { endDay: multi ? endDay : undefined, endTime: endTime || undefined });
+  return withChanges(item, {}, { endDay: multi ? endDay : undefined, endTime: endTime || undefined, timesTypical: undefined, flightTbd: undefined });
 }
 
 /**

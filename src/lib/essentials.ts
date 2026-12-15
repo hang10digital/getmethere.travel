@@ -44,6 +44,7 @@ export function itemFacts(item: ItineraryItem, opts: { place?: boolean; booked?:
     if (j?.minutes) facts.push(formatDuration(j.minutes));
     if (j && j.layovers.length) facts.push(stopsLabel(j));
     if (d.endDay && d.endDay !== item.day) facts.push(`arrives ${formatDay(d.endDay)}`);
+    if (d.timesTypical && !d.confirmation) facts.push('AI-planned times, check with the operator');
   } else if (item.category === 'stay') {
     const n = stayNights(item);
     if (n) facts.push(`${n} ${n === 1 ? 'night' : 'nights'}`);

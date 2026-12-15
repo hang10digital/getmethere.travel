@@ -20,6 +20,7 @@ import {
   recentDrafts,
   type SavedDraft,
   getAiCredits,
+  draftCosts,
   draftItems,
   profileDetails,
   mainPlace,
@@ -28,6 +29,7 @@ import {
   type TripDetails,
   type TripDraft,
 } from '@/lib/ai-trip';
+import type { ItemCost } from '@/lib/budget';
 import { changeCredits, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { CheckAction, TripCheckCard, useTripCheck } from '@/components/trip-check';
@@ -266,6 +268,7 @@ export default function PlanWithAiScreen() {
   // Each detail as its own chip: "from SBA", "Adventure", "Outdoors"...
   const chips = detailsText ? detailsText.split(' · ').flatMap((p) => (p.includes(', ') && !p.startsWith('from ') ? p.split(', ') : [p])) : [];
   const items = draft ? draftItems(draft, user.id) : [];
+  const costs = draft ? draftCosts(draft) : new Map<string, ItemCost>();
   const days = [...new Set(items.map((i) => i.day).filter((d): d is string => !!d))].sort();
   const ideas = items.filter((i) => !i.day);
   const perDraft = draftCredits(settings);
@@ -409,6 +412,7 @@ export default function PlanWithAiScreen() {
 
       <DraftView
         items={items}
+        costs={costs}
         days={days}
         ideas={ideas}
         coverUrl={coverUrl}
@@ -474,7 +478,7 @@ export default function PlanWithAiScreen() {
 
       {openItem ? (
         <ItemSheet onClose={() => setOpenItem(null)}>
-          <ItemRow item={openItem} defaultOpen />
+          <ItemRow item={openItem} defaultOpen cost={costs.get(openItem.id)} />
         </ItemSheet>
       ) : null}
     </Screen>
@@ -491,6 +495,7 @@ const LAYOUTS: { value: DraftLayout; label: string }[] = [
 /** The plan under the hero: the brief and checks, then day by day, with the chat beside it on wide screens. */
 function DraftView({
   items,
+  costs,
   days,
   ideas,
   coverUrl,
@@ -503,6 +508,8 @@ function DraftView({
   chat,
 }: {
   items: ItineraryItem[];
+  /** Fares of the draft's real flights, by plan id. */
+  costs: Map<string, ItemCost>;
   days: string[];
   ideas: ItineraryItem[];
   coverUrl?: string;
@@ -536,7 +543,7 @@ function DraftView({
         <View key={i.id}>{node}</View>
       );
     if (view === 'list') return <View>{group.map((i) => ring(i, <CompactRow item={i} onPress={() => onOpen(i)} />))}</View>;
-    return <View style={{ gap: Spacing.two }}>{group.map((i) => ring(i, <ItemRow item={i} />))}</View>;
+    return <View style={{ gap: Spacing.two }}>{group.map((i) => ring(i, <ItemRow item={i} cost={costs.get(i.id)} />))}</View>;
   };
   // Every day from the first to the last, so a day with only a hotel night still shows where you sleep.
   const allDays = days.length ? daysBetween(days[0], days[days.length - 1]) : [];
