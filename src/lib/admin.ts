@@ -396,6 +396,24 @@ const trustRpc = <T>(fn: string, args?: Record<string, unknown>) =>
 /** Accounts worth a look: vote bursts from new accounts, very fast voters, busy networks, held accounts. */
 export const loadFlaggedAccounts = () => trustRpc<FlaggedAccount[]>('admin_flagged_accounts').then((r) => r ?? []);
 
+/** Accounts sharing one inbox (mark@… and mark+1@…), made before email-aliases.sql. The oldest keeps the key. */
+export type SharedInboxAccount = {
+  email_key: string;
+  user_id: string;
+  name: string | null;
+  email: string;
+  created_at: string;
+  last_sign_in_at: string | null;
+  /** true for the later accounts; they still work, new ones like them can't be made. */
+  grandfathered: boolean;
+};
+export const loadSharedInboxes = () =>
+  rpc<SharedInboxAccount[]>('admin_duplicate_emails')
+    .then((r) => r ?? [])
+    .catch((e: Error) => {
+      throw /not set up yet/.test(e.message) ? new Error('Shared inboxes need a database update first: run email-aliases.sql in the Supabase SQL Editor.') : e;
+    });
+
 /** Trusts accounts (their votes count) or holds them (their votes stop counting). */
 export const trustAccounts = (ids: string[], trusted: boolean) => trustRpc<void>('admin_trust_accounts', { p_users: ids, p_trusted: trusted });
 

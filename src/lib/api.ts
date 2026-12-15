@@ -313,6 +313,24 @@ export async function signIn(email: string, password: string, captchaToken?: str
 const THROWAWAY = 'Please use a permanent email address. Throwaway email services can’t be used to make an account.';
 
 /**
+ * Thrown by signUp when another account already uses the same inbox (email-aliases.sql): the same address,
+ * or a "+" variant of it (mark+5@… is mark@…), or a dotted Gmail spelling. The form switches to Sign in.
+ */
+export class EmailInUseError extends Error {
+  constructor() {
+    super('You already have an account with this email. Addresses with a “+” part (like you+travel@…) count as the same inbox, so sign in with the address you joined with, or reset your password.');
+    this.name = 'EmailInUseError';
+  }
+}
+
+/** Whether another account already uses this inbox. False until email-aliases.sql is run. */
+async function emailInUse(email: string) {
+  if (!supabase) return false;
+  const res = await supabase.rpc('email_in_use', { p_email: email.trim() });
+  return res.data === true;
+}
+
+/**
  * Creates an account. Returns 'signed-in', or 'confirm-email' if the Supabase project requires
  * people to confirm their email first (Authentication → Sign In / Providers → Email → Confirm email).
  * next: where the email confirmation link should bring them back to (for example the invite they came from).
@@ -326,6 +344,8 @@ export async function signUp(name: string, email: string, password: string, next
   // Throwaway email services are turned away (blocked-email-domains.sql). Before that's run, anyone can join.
   const blocked = await supabase.rpc('email_domain_blocked', { p_email: email.trim() });
   if (blocked.data === true) throw new Error(THROWAWAY);
+  // One account per inbox: mark+1@… and mark+5@… can't make extra accounts (email-aliases.sql).
+  if (await emailInUse(email)) throw new EmailInUseError();
   const back = next && Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}${next}` : undefined;
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
@@ -333,7 +353,13 @@ export async function signUp(name: string, email: string, password: string, next
     options: { data: name.trim() ? { name: name.trim() } : undefined, emailRedirectTo: back, ...(captchaToken ? { captchaToken } : {}) },
   });
   if (error && /captcha/i.test(error.message)) throw new Error("We couldn't check you're a real person. Wait for the check to finish, then try again.");
-  if (error && /DISPOSABLE_EMAIL|database error saving new user/i.test(error.message)) throw new Error(THROWAWAY);
+  if (error && /EMAIL_ALIAS_TAKEN/.test(error.message)) throw new EmailInUseError();
+  if (error && /DISPOSABLE_EMAIL/.test(error.message)) throw new Error(THROWAWAY);
+  // Supabase usually hides a trigger's own message behind this one, so ask which rule turned it away.
+  if (error && /database error saving new user/i.test(error.message)) {
+    if (await emailInUse(email)) throw new EmailInUseError();
+    throw new Error(THROWAWAY);
+  }
   fail(error);
   return data.session ? 'signed-in' : 'confirm-email';
 }

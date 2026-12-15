@@ -8,7 +8,7 @@ import { Turnstile, TURNSTILE_SITE_KEY } from '@/components/turnstile';
 import { Button, ErrorText, Row, Screen, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { LIMITS } from '@/lib/limits';
-import { mode, sendPasswordReset, signIn, signUp } from '@/lib/api';
+import { EmailInUseError, mode, sendPasswordReset, signIn, signUp } from '@/lib/api';
 import { DEMO_USERS } from '@/lib/demo-data';
 import { usePageMeta } from '@/lib/page-meta';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
@@ -85,6 +85,15 @@ export default function SignInScreen() {
       }
       router.replace(next as never);
     } catch (err) {
+      if (err instanceof EmailInUseError) {
+        // Already a member: move them to Sign in with the reason, rather than leaving them on a dead end.
+        setView('in');
+        // Their likely address is the one they typed without the "+" part.
+        setEmail(email.trim().replace(/\+[^@]*@/, '@'));
+        setPassword('');
+        setNotice(err.message);
+        return;
+      }
       setError((err as Error).message);
     } finally {
       setBusy(false);
