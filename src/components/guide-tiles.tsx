@@ -3,11 +3,12 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { airlineHref, allianceLabel, type AirlineInfo } from '@/lib/airline-guide';
 import { airlineLogoUrl } from '@/lib/airlines';
 import { airportHref, type AirportInfo } from '@/lib/airport-guide';
+import { passengersShort } from '@/lib/airport-rank';
 import { loungesAt } from '@/lib/lounges';
 
 /** Airport and airline tiles for the guide lists (/airports, /airlines, Flights → Guides). */
@@ -23,12 +24,19 @@ export function AirportTile({ a }: { a: AirportInfo }) {
           <ThemedText type="smallBold" style={{ fontSize: 16, flexShrink: 1 }} numberOfLines={1}>
             {a.city}
           </ThemedText>
+          {a.fullGuide ? (
+            <View style={styles.badge}>
+              <ThemedText style={styles.badgeText}>Full guide</ThemedText>
+            </View>
+          ) : null}
         </View>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {a.name}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {[a.country, lounges ? `${lounges} ${lounges === 1 ? 'lounge' : 'lounges'}` : ''].filter(Boolean).join(' · ')}
+          {[a.country, a.passengers ? `${passengersShort(a.passengers)} a year` : '', lounges ? `${lounges} ${lounges === 1 ? 'lounge' : 'lounges'}` : '']
+            .filter(Boolean)
+            .join(' · ')}
         </ThemedText>
       </Pressable>
     </Link>
@@ -65,6 +73,8 @@ const styles = StyleSheet.create({
   tile: { borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, gap: 2, height: '100%' },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
   code: { fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: 1 },
+  badge: { marginLeft: 'auto', alignSelf: 'center', backgroundColor: AccentTint, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  badgeText: { color: Accent, fontSize: 11, lineHeight: 14, fontWeight: '700' },
   airlineTile: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, height: '100%' },
   logoBox: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   logo: { width: 32, height: 32 },

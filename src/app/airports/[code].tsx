@@ -5,7 +5,7 @@ import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react
 
 import { AirportHotels, useAirportHotels } from '@/components/airport-hotels';
 import { ArticleColumns, articleStyles, Callout, IconCards, InfoTable, PointList, sectionId, TextCards, type ArticleSection, type GlanceFact } from '@/components/article-ui';
-import { BackLink, HeroTop, heroUp } from '@/components/hero-top';
+import { HeroTop, heroUp } from '@/components/hero-top';
 import { LineIcon } from '@/components/line-icon';
 import { PhotoCredit } from '@/components/photo-credit';
 
@@ -13,6 +13,7 @@ import { CitySection } from '@/components/city-ui';
 import { FlightDealCard } from '@/components/flight-deal-card';
 import { LoungeCard, LoungeShelf } from '@/components/lounge-card';
 import { CardGrid, Photo } from '@/components/place-card';
+import { PlaceMap } from '@/components/place-map';
 import { AirportRentalCars } from '@/components/rental-car-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
@@ -34,7 +35,10 @@ import {
   type AirportInfo,
 } from '@/lib/airport-guide';
 import { airlineLogoUrl } from '@/lib/airlines';
-import { airlineHref, hasAirlinePage } from '@/lib/airline-guide';
+import { airlineGuideCodes, airlineHref, airlineInfo, hasAirlinePage } from '@/lib/airline-guide';
+import { AIRLINE_NAMES } from '@/lib/airport-guide-data';
+import { passengersLabel } from '@/lib/airport-rank';
+import { useAirportWorld, type AirportWorld } from '@/lib/airport-world';
 import { citiesWithPages, searchPublicTrips } from '@/lib/api';
 import { citySlug } from '@/lib/discover';
 import { EMPTY_FILTERS } from '@/lib/explore';
@@ -70,10 +74,12 @@ export default function AirportScreen() {
 }
 
 function AirportPage({ a }: { a: AirportInfo }) {
-  const theme = useTheme();
   const narrow = useWindowDimensions().width < 600;
   const d = airportDetailFor(a.code);
-  const photo = airportPhoto(a.code);
+  const world = useAirportWorld(a.code);
+  // A hand-checked photo first (full guides, airport-photos-data.ts), else the airport's own Wikidata photo.
+  const photo = airportPhoto(a.code) ?? world?.photo;
+  const based = useMemo(() => basedHere(a, world), [a, world]);
   const lounges = loungesAt(a.code);
   const others = otherAirports(a.code);
   const time = localTime(a.tz);
@@ -94,7 +100,9 @@ function AirportPage({ a }: { a: AirportInfo }) {
   });
 
   const us = a.country === 'United States';
-  const sections: ArticleSection[] = d ? fullSections(a, d) : lightSections(a, us);
+  const sections: ArticleSection[] = d ? fullSections(a, d) : lightSections(a, us, based);
+  // The map goes before "Before you fly" on light pages, and at the end of a full guide.
+  if (world) sections.splice(d ? sections.length : sections.length - 1, 0, whereItIs(a, world, narrow));
   // Rental cars come from the rental car guide (rental-cars.ts); the component brings its own heading.
   sections.splice(d ? 2 : sections.length, 0, { id: 'rental-cars', heading: '', body: <AirportRentalCars code={a.code} city={a.city} /> });
   if (hotels?.length) {
@@ -109,8 +117,18 @@ function AirportPage({ a }: { a: AirportInfo }) {
     { icon: 'plane', label: 'Code', value: a.code },
     ...(d ? [{ icon: 'luggage' as const, label: 'Terminals', value: `${d.terminals.length}` }] : []),
     ...(d ? [{ icon: 'pin' as const, label: `To ${a.city}`, value: d.toCentre }] : []),
-    ...(d ? [{ icon: 'users' as const, label: 'Passengers', value: d.passengers }] : []),
-    ...(a.airlines.length ? [{ icon: 'globe' as const, label: d ? 'Biggest airlines' : 'Home airlines', value: a.airlines.slice(0, 3).map(airlineLabel).join(', ') }] : []),
+    ...(d
+      ? [{ icon: 'users' as const, label: 'Passengers', value: d.passengers }]
+      : a.passengers
+        ? [{ icon: 'users' as const, label: a.passengers.year ? `Passengers (${a.passengers.year})` : 'Passengers a year', value: passengersLabel(a.passengers) }]
+        : []),
+    ...(d && a.airlines.length
+      ? [{ icon: 'globe' as const, label: 'Biggest airlines', value: a.airlines.slice(0, 3).map(airlineLabel).join(', ') }]
+      : based.length
+        ? [{ icon: 'globe' as const, label: 'Home airlines', value: based.slice(0, 3).map(airlineLabel).join(', ') }]
+        : []),
+    ...(!d && world?.icao ? [{ icon: 'plane' as const, label: 'ICAO code', value: world.icao }] : []),
+    ...(!d && world?.elevationFt !== undefined ? [{ icon: 'pin' as const, label: 'Elevation', value: elevation(world.elevationFt) }] : []),
     ...(d ? [{ icon: 'wifi' as const, label: 'Wifi', value: d.wifi }] : []),
     ...(time ? [{ icon: 'clock' as const, label: 'Local time', value: formatTime(time) }] : []),
   ];
@@ -126,34 +144,33 @@ function AirportPage({ a }: { a: AirportInfo }) {
 
   return (
     <Screen>
-      {photo ? (
-        <View style={heroUp}>
+      {/* One cover box whatever we have, so nothing jumps when the photo list loads: the photo, else a calm plain cover. */}
+      <View style={heroUp}>
+        {photo ? (
           <Photo id={`airport-${a.code}`} url={commonsUrl(photo)} icon="✈️" height={narrow ? 260 : 340} now />
-          <HeroTop links={[{ label: '← All airports', href: '/flights/airports' }]} title={a.name} />
-          <View style={styles.heroText}>
-            <ThemedText style={styles.kicker}>
-              {a.code} · {airportPlace(a)}
-            </ThemedText>
-            <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={2}>
-              {a.name}
-            </ThemedText>
+        ) : (
+          <View style={[styles.plain, { height: narrow ? 260 : 340 }]}>
+            {world !== undefined ? (
+              <>
+                <ThemedText style={[styles.plainCode, narrow && styles.plainCodeSmall]}>{a.code}</ThemedText>
+                <View style={styles.plainPlane}>
+                  <LineIcon name="plane" color="rgba(255,255,255,0.35)" size={narrow ? 40 : 56} />
+                </View>
+              </>
+            ) : null}
           </View>
-          <PhotoCredit credit={photo.credit} link={commonsPage(photo)} />
+        )}
+        <HeroTop links={[{ label: '← All airports', href: '/flights/airports' }]} title={a.name} />
+        <View style={styles.heroText}>
+          <ThemedText style={styles.kicker}>
+            {a.code} · {airportPlace(a)}
+          </ThemedText>
+          <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={2}>
+            {a.name}
+          </ThemedText>
         </View>
-      ) : (
-        <>
-          <BackLink parent={{ label: 'All airports', href: '/flights/airports' }} title={a.name} />
-          <View style={[styles.hero, { backgroundColor: theme.backgroundElement }]}>
-            <ThemedText style={[styles.code, { color: Accent }]}>{a.code}</ThemedText>
-            <View style={{ gap: 4, flexShrink: 1 }}>
-              <ThemedText type="title" style={styles.name}>
-                {a.name}
-              </ThemedText>
-              <ThemedText themeColor="textSecondary">{airportPlace(a)}</ThemedText>
-            </View>
-          </View>
-        </>
-      )}
+        {photo ? <PhotoCredit credit={photo.credit} link={commonsPage(photo)} /> : null}
+      </View>
       <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -Spacing.two }}>
         {[time ? `🕒 ${formatTime(time)} local time` : '', d ? 'Full guide, checked December 2026' : a.inGuide ? 'Short guide, December 2026' : ''].filter(Boolean).join(' · ')}
       </ThemedText>
@@ -161,7 +178,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
       <ArticleColumns
         intro={
           <View style={{ gap: Spacing.three }}>
-            {d?.intro || a.summary ? <ThemedText style={articleStyles.dek}>{d?.intro ?? a.summary}</ThemedText> : null}
+            <ThemedText style={articleStyles.dek}>{d?.intro ?? a.summary ?? plainIntro(a, based)}</ThemedText>
             {links}
           </View>
         }
@@ -256,18 +273,18 @@ function fullSections(a: AirportInfo, d: AirportDetail): ArticleSection[] {
 }
 
 /** What we can say about any other airport: the short guide line, its home airlines and the basics of flying from it. */
-function lightSections(a: AirportInfo, us: boolean): ArticleSection[] {
+function lightSections(a: AirportInfo, us: boolean, based: string[]): ArticleSection[] {
   const out: ArticleSection[] = [];
   if (a.toTown) out.push(section(`Getting into ${a.city}`, <Callout kind="tip" title="" label="Getting there" text={a.toTown} />));
-  if (a.airlines.length)
+  if (based.length)
     out.push(
       section(
-        'Hub airlines',
+        'Airlines based here',
         <>
           <ThemedText type="small" themeColor="textSecondary">
-            The airlines based here. Many more fly in: check your booking for the terminal.
+            The airlines with a hub or base at {a.code}. Others fly in too: your booking says which terminal to use.
           </ThemedText>
-          <AirlineChips codes={a.airlines} />
+          <AirlineChips codes={based} />
         </>,
       ),
     );
@@ -286,6 +303,76 @@ function lightSections(a: AirportInfo, us: boolean): ArticleSection[] {
     ),
   );
   return out;
+}
+
+/**
+ * Airlines based at an airport, biggest first: the short guide's list, then guide airlines that call it a
+ * hub, then Wikidata's hubs (airport-world-data.ts). Only airlines we know by name, so no stray codes.
+ */
+function basedHere(a: AirportInfo, world: AirportWorld | null | undefined): string[] {
+  const out = [...a.airlines];
+  for (const c of airlineGuideCodes()) if (airlineInfo(c)?.hubs.includes(a.code)) out.push(c);
+  for (const c of world?.hubs ?? []) out.push(c);
+  return [...new Set(out)].filter((c) => AIRLINE_NAMES[c]);
+}
+
+/** A plain first line for airports without a written guide, from the facts we have. */
+function plainIntro(a: AirportInfo, based: string[]): string {
+  const where = [a.region !== a.city ? a.region : '', a.country].filter(Boolean).join(', ');
+  const size = a.size === 3 ? 'A major airport' : a.size === 2 ? 'An airport' : 'A regional airport';
+  const busy = a.passengers ? `, with about ${passengersLabel(a.passengers)} passengers a year${a.passengers.year ? ` (${a.passengers.year})` : ''}` : '';
+  const home = based.length ? ` ${listOf(based.slice(0, 3).map(airlineLabel))} ${based.length === 1 ? 'has its base' : 'have bases'} here.` : '';
+  return `${size} serving ${a.city}${where ? ` in ${where}` : ''}${busy}.${home}`;
+}
+
+const listOf = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** "17 ft (5 m)", or metres first for people who use km. */
+function elevation(ft: number): string {
+  const m = Math.round(ft * 0.3048);
+  return `${ft.toLocaleString('en-US')} ft (${m.toLocaleString('en-US')} m)`;
+}
+
+/** The map and the plain facts every airport has: where it is, its codes, height and website. */
+function whereItIs(a: AirportInfo, w: AirportWorld, narrow: boolean): ArticleSection {
+  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${w.fullName}, ${a.city}`)}`;
+  return section(
+    'Where it is',
+    <>
+      <PlaceMap googleId={null} at={{ lat: w.lat, lng: w.lng }} name={w.fullName} height={narrow ? 240 : 300} zoom={12} />
+      <Facts
+        rows={[
+          ['Airport', w.fullName],
+          ['Serves', airportPlace(a)],
+          ['Codes', `${a.code} (IATA)${w.icao ? ` · ${w.icao} (ICAO)` : ''}`],
+          ...(w.elevationFt !== undefined ? [['Elevation', elevation(w.elevationFt)] as [string, string]] : []),
+        ]}
+      />
+      <View style={styles.links}>
+        <Pill href={maps} label="Open in Maps ↗" external />
+        {w.site ? <Pill href={w.site} label="Official website ↗" external /> : null}
+      </View>
+    </>,
+  );
+}
+
+/** Label and value lines under the map. */
+function Facts({ rows }: { rows: [string, string][] }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.facts, { borderColor: theme.backgroundSelected }]}>
+      {rows.map(([label, value], i) => (
+        <View key={label} style={[styles.fact, i > 0 && { borderTopWidth: 1, borderTopColor: theme.backgroundSelected }]}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ width: 96 }}>
+            {label}
+          </ThemedText>
+          <ThemedText type="small" style={{ flex: 1 }}>
+            {value}
+          </ThemedText>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 /** Airline chips: logo and name, linking to our airline page when we have one. */
@@ -315,8 +402,16 @@ function AirlineChips({ names, codes }: { names?: string[]; codes?: string[] }) 
   );
 }
 
-function Pill({ href, label, accent }: { href: string; label: string; accent?: boolean }) {
+function Pill({ href, label, accent, external }: { href: string; label: string; accent?: boolean; external?: boolean }) {
   const theme = useTheme();
+  if (external)
+    return (
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(href)} style={[styles.pill, { borderColor: theme.backgroundSelected }]}>
+        <ThemedText type="small" numberOfLines={1}>
+          {label}
+        </ThemedText>
+      </Pressable>
+    );
   return (
     <Link href={href as never} asChild>
       <Pressable style={StyleSheet.flatten([styles.pill, { borderColor: accent ? Accent : theme.backgroundSelected }])}>
@@ -338,7 +433,15 @@ function Fares({ a }: { a: AirportInfo }) {
       .filter((d) => !seen.has(d.to) && seen.add(d.to))
       .slice(0, 6);
   }, [fares.deals]);
-  if (!fares.available || (!fares.loading && !best.length)) return null;
+  if (!fares.available || (!fares.loading && !best.length))
+    return (
+      <CitySection title={`Flights from ${a.code}`}>
+        <View style={styles.links}>
+          <Pill href={`/flights/search?from=${a.code}`} label={`Search flights from ${a.code} →`} accent />
+          <Pill href={`/flights/search?to=${a.code}`} label={`Flights to ${a.city}`} />
+        </View>
+      </CitySection>
+    );
   return (
     <CitySection
       title={`Cheap flights from ${a.code}`}
@@ -392,7 +495,18 @@ function WhereTravellersGo({ a }: { a: AirportInfo }) {
     };
   }, [a.code, a.city]);
 
-  if (!list?.places.length) return null;
+  if (!list) return null;
+  if (!list.places.length)
+    return (
+      <CitySection title={`Where travellers go from ${a.code}`}>
+        <View style={styles.links}>
+          <ThemedText themeColor="textSecondary" style={{ alignSelf: 'center' }}>
+            No shared trips start here yet.
+          </ThemedText>
+          <Pill href="/trips/new" label="Plan a trip →" accent />
+        </View>
+      </CitySection>
+    );
   return (
     <CitySection
       title={`Where travellers go from ${a.code}`}
@@ -415,13 +529,16 @@ function WhereTravellersGo({ a }: { a: AirportInfo }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.four, borderRadius: 20, padding: Spacing.four },
-  code: { fontSize: 64, lineHeight: 70, fontWeight: '800', letterSpacing: 2 },
-  name: { fontSize: 30, lineHeight: 36 },
+  plain: { width: '100%', borderRadius: 20, overflow: 'hidden', backgroundColor: '#25403E', backgroundImage: 'linear-gradient(135deg, #2B4A47 0%, #1D3331 100%)' } as object,
+  plainCode: { position: 'absolute', right: Spacing.four, top: Spacing.five, color: 'rgba(255,255,255,0.10)', fontSize: 160, lineHeight: 170, fontWeight: '900', letterSpacing: 6 },
+  plainCodeSmall: { fontSize: 104, lineHeight: 112, top: Spacing.five + Spacing.two },
+  plainPlane: { position: 'absolute', right: Spacing.four + 4, bottom: Spacing.four + 4 },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
   kicker: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', opacity: 0.9 },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
   heroTitleSmall: { fontSize: 28, lineHeight: 34 },
+  facts: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
+  fact: { flexDirection: 'row', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, maxWidth: '100%' },
   airlines: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

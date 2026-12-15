@@ -6,6 +6,7 @@
 import { AIRLINE_CODES, airportDetail, type AirportDetail, type AirportPhoto } from './airport-details-data';
 import { AIRLINE_NAMES, GUIDE, GUIDE_CITIES, GUIDE_NAMES } from './airport-guide-data';
 import { AIRPORT_PHOTOS } from './airport-photos-data';
+import { airportPassengers, type Passengers } from './airport-rank';
 import { airportByCode as zoneAirport } from './flight-times';
 import { airportWhere, sameCityAirports } from './geo';
 import type { Continent } from './places';
@@ -21,7 +22,7 @@ export type AirportInfo = {
   continent?: Continent;
   /** IANA time zone, when known. */
   tz?: string;
-  /** In the hand-written guide (one of the ~110 busiest). */
+  /** In the hand-written short guide (one of the ~110 busiest). */
   inGuide: boolean;
   summary?: string;
   toTown?: string;
@@ -29,6 +30,10 @@ export type AirportInfo = {
   airlines: string[];
   /** 3 large, 2 medium, 1 small. */
   size: number;
+  /** Passengers a year, when Wikidata knows (airport-rank-data.ts). */
+  passengers?: Passengers;
+  /** Has a full written guide (airport-details-data.ts). */
+  fullGuide: boolean;
 };
 
 type GuideRow = { code: string; airlines: string[]; summary?: string; toTown?: string };
@@ -74,6 +79,8 @@ export function airportInfo(raw: string | undefined): AirportInfo | null {
     toTown: g?.toTown,
     airlines: g?.airlines ?? [],
     size: where?.size ?? 2,
+    passengers: airportPassengers(code),
+    fullGuide: !!airportDetail(code),
   };
   memo.set(code, info);
   return info;

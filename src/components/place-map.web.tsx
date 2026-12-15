@@ -17,7 +17,7 @@ import { metresBetween, type LatLng } from '@/lib/geocode';
  *   city's own article for "San Diego Zoo", would pin the city centre, so then no map shows at all.
  *   (Google's coordinates themselves can't go on a non-Google map.)
  */
-export function PlaceMap({ googleId, at, googleAt, name, height }: { googleId: string | null; at: LatLng | null; googleAt?: LatLng; name: string; height?: number }) {
+export function PlaceMap({ googleId, at, googleAt, name, height, zoom }: { googleId: string | null; at: LatLng | null; googleAt?: LatLng; name: string; height?: number; /** Map zoom for the free map (15 = a street, 13 = an airport). */ zoom?: number }) {
   const embed = googleId ? embedMapUrl(googleId) : null;
   if (embed) {
     return (
@@ -35,10 +35,10 @@ export function PlaceMap({ googleId, at, googleAt, name, height }: { googleId: s
   }
   if (!at) return null;
   if (googleAt && metresBetween(at, googleAt) > 600) return null;
-  return <OsmPin at={at} name={name} height={height} />;
+  return <OsmPin at={at} name={name} height={height} zoom={zoom} />;
 }
 
-function OsmPin({ at, name, height }: { at: LatLng; name: string; height?: number }) {
+function OsmPin({ at, name, height, zoom = 15 }: { at: LatLng; name: string; height?: number; zoom?: number }) {
   const scheme = useScheme();
   const holder = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -49,7 +49,7 @@ function OsmPin({ at, name, height }: { at: LatLng; name: string; height?: numbe
     void import('leaflet').then((mod) => {
       const L = (mod as unknown as { default?: typeof Leaflet }).default ?? (mod as unknown as typeof Leaflet);
       if (cancelled) return;
-      map = L.map(el, { scrollWheelZoom: false, attributionControl: true }).setView([at.lat, at.lng], 15);
+      map = L.map(el, { scrollWheelZoom: false, attributionControl: true }).setView([at.lat, at.lng], zoom);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         className: scheme === 'dark' ? 'gmt-tiles-dark' : '',
@@ -67,7 +67,7 @@ function OsmPin({ at, name, height }: { at: LatLng; name: string; height?: numbe
       cancelled = true;
       map?.remove();
     };
-  }, [at.lat, at.lng, name, scheme]);
+  }, [at.lat, at.lng, name, scheme, zoom]);
   return (
     <View style={[styles.frame, height ? { height } : null]}>
       {createElement('style', null, '.gmt-tiles-dark{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}')}
