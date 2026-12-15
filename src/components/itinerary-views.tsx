@@ -7,15 +7,16 @@ import { Accent, coverGradient, MaxContentWidth, Spacing } from '@/constants/the
 import { useTheme } from '@/hooks/use-theme';
 import type { SpanMarker } from '@/lib/essentials';
 import { journey, routeLabel } from '@/lib/flight-times';
-import { useItemPhoto, useTripPhotoChoice } from '@/lib/place-photos';
-import { standInFor, useStandInPool, type StockPhoto } from '@/lib/stock-photos';
-import { isBooked } from '@/lib/trip-todos';
+import { usePlanPhoto } from '@/lib/plan-photo';
+import type { StockPhoto } from '@/lib/stock-photos';
+import { bookingWords, isBooked } from '@/lib/trip-todos';
 import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon, itemEmoji, planLabel } from './item-icon';
-import { customTitle, flightLabel, planExtraFacts, planFacts, toBookLabel, usePlanExtras } from './plan-line';
+import { customTitle, FlightLabel, planExtraFacts, planFacts, toBookLabel, usePlanExtras } from './plan-line';
 import { MoveToItinerary } from './move-to-itinerary';
+import { BookingTag } from './trip-todos';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { LineIcon } from './line-icon';
@@ -208,7 +209,7 @@ export function CompactRow({
           </ThemedText>
         ) : null}
       </View>
-      <WhoFaces item={item} />
+      <WhoFaces item={item} column />
     </Pressable>
     {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} label="Move" /> : null}
     </View>
@@ -216,7 +217,6 @@ export function CompactRow({
 }
 
 /** A stable pick from a list for an id, so a plan keeps the same stock photo between visits. */
-const pickFor = <T,>(id: string, list: T[]): T => list[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % list.length];
 
 /**
  * An activity as a big photo with its name over it: a photo of its own place, else a stock photo of
@@ -224,18 +224,14 @@ const pickFor = <T,>(id: string, list: T[]): T => list[[...id].reduce((h, c) => 
  * for the place. Never its town's photo. With neither, a compact card.
  */
 export function PhotoTile({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
-  const choice = useTripPhotoChoice(item);
-  const photo = useItemPhoto(item);
-  const kind = item.category === 'activity' || item.category === 'stay' ? standInFor(item.category, item.subtype, item.title) : undefined;
-  const pool = useStandInPool(kind, choice !== null);
-  const stock = choice === null && pool.length ? pickFor(item.id, pool) : null;
-  if (choice === null && !stock) return <PlainTile item={item} onPress={onPress} onSchedule={onSchedule} />;
+  const pp = usePlanPhoto(item);
+  if (!pp.url && !pp.loading) return <PlainTile item={item} onPress={onPress} onSchedule={onSchedule} />;
   return (
     <PhotoTileView
       item={item}
-      photo={stock ?? (choice === 'loading' ? null : photo)}
-      stock={stock}
-      loading={choice === 'loading'}
+      photo={pp.stock ?? (pp.url ? { url: pp.url } : null)}
+      stock={pp.stock}
+      loading={pp.loading}
       onPress={onPress}
       onSchedule={onSchedule}
     />
@@ -245,7 +241,7 @@ export function PhotoTile({ item, onPress, onSchedule }: { item: ItineraryItem; 
 /** A stay or activity without a photo: icon, time, name and essentials on one quiet card. */
 export function PlainTile({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
   const theme = useTheme();
-  const facts = planFacts(item, usePlanExtras(item), { idea: false });
+  const facts = planFacts(item, usePlanExtras(item), { idea: false, booked: false });
   return (
     <View style={[styles.plain, { backgroundColor: theme.backgroundElement }]}>
     <Pressable onPress={onPress} style={styles.plainMain} accessibilityRole="button" accessibilityLabel={item.title}>
@@ -336,7 +332,7 @@ function PhotoTileView({
         {isBooked(item) || toBookLabel(item, extras) ? (
           <View style={styles.tag}>
             <ThemedText type="small" style={styles.tagText} numberOfLines={1}>
-              {isBooked(item) ? '✓ Booked' : toBookLabel(item, extras)}
+              {isBooked(item) ? bookingWords(item).done : toBookLabel(item, extras)}
             </ThemedText>
           </View>
         ) : null}
@@ -380,7 +376,7 @@ function PhotoTileView({
 export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
   const theme = useTheme();
   const j = item.subtype === 'flight' ? journey(item) : null;
-  const facts = planFacts(item, usePlanExtras(item), { flightDrawn: !!j });
+  const facts = planFacts(item, usePlanExtras(item), { flightDrawn: !!j, booked: false });
   return (
     <Pressable
       onPress={onPress}
@@ -388,7 +384,7 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
       accessibilityRole="button"
       accessibilityLabel={item.title}>
       <View style={{ flex: 1, gap: 2 }}>
-        <TypeLine item={item} label={j ? flightLabel(j) : undefined} />
+        <TypeLine item={item} label={j ? <FlightLabel j={j} /> : undefined} />
         {!j || customTitle(item.title, j) ? (
           <ThemedText type="smallBold" style={styles.rowTitle} numberOfLines={2}>
             {item.title}
@@ -411,14 +407,16 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
   );
 }
 
-/** The quiet type line atop a plan: its icon and "DRIVE", "HOTEL", "FLIGHT · ALASKA AS12". */
-export function TypeLine({ item, label }: { item: ItineraryItem; label?: string }) {
+/** The quiet type line atop a plan: its icon and "DRIVE", "HOTEL", "FLIGHT · ALASKA AS12", with ✓ Booked / To book at the right. */
+export function TypeLine({ item, label }: { item: ItineraryItem; label?: ReactNode }) {
+  const toBook = usePlanExtras(item).toBook;
   return (
     <View style={styles.flightHead}>
       <ItemIcon item={item} size={14} />
       <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
         {label ?? planLabel(item)}
       </ThemedText>
+      <BookingTag item={item} toBook={toBook} />
     </View>
   );
 }
@@ -430,10 +428,8 @@ export function TypeLine({ item, label }: { item: ItineraryItem; label?: string 
  */
 export function PlanRow({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
   const theme = useTheme();
-  const choice = useTripPhotoChoice(item);
-  const photo = useItemPhoto(item);
-  const thumb = choice === undefined ? photo?.url : typeof choice === 'string' && choice !== 'loading' ? choice : null;
-  const facts = planFacts(item, usePlanExtras(item));
+  const thumb = usePlanPhoto(item).url;
+  const facts = planFacts(item, usePlanExtras(item), { booked: false });
   return (
     <View style={[styles.strip, styles.planRow, { borderColor: theme.backgroundSelected }]}>
       <Pressable onPress={onPress} style={styles.planMain} accessibilityRole="button" accessibilityLabel={`${planLabel(item)}: ${item.title}`}>
@@ -504,16 +500,11 @@ function StayEntry({
   onSchedule?: () => void;
   open?: (from: 'tile' | 'row') => ReactNode;
 }) {
-  const choice = useTripPhotoChoice(item);
-  const found = useItemPhoto(item);
-  const own = choice === undefined ? found?.url : typeof choice === 'string' && choice !== 'loading' ? choice : null;
-  const pool = useStandInPool(standInFor(item.category, item.subtype, item.title), !!own || choice === 'loading');
-  // No photo of its own: a stock photo of the kind of stay (tagged "Stock photo"), so every stay reads the same.
-  const stock = own || choice === 'loading' ? null : pool.length ? pickFor(item.id, pool) : null;
-  if (!own && !stock) return <>{open ? open('row') : <PlanRow item={item} onPress={onPress} onSchedule={onSchedule} />}</>;
+  const pp = usePlanPhoto(item);
+  if (!pp.url) return <>{open ? open('row') : <PlanRow item={item} onPress={onPress} onSchedule={onSchedule} />}</>;
   return (
     <PhotoRun opened={open ? 0 : undefined} renderOpen={open ? (x) => <Expander pointAt={x}>{open('tile')}</Expander> : undefined}>
-      <PhotoTileView item={item} photo={stock ?? { url: own! }} stock={stock} loading={false} onPress={onPress} onSchedule={onSchedule} />
+      <PhotoTileView item={item} photo={pp.stock ?? { url: pp.url }} stock={pp.stock} loading={false} onPress={onPress} onSchedule={onSchedule} />
     </PhotoRun>
   );
 }

@@ -50,6 +50,11 @@ export function FlightRoute({ j, size = 'regular' }: { j: Journey; size?: 'regul
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.city}>
           {first.fromAirport?.city ?? first.from}
         </ThemedText>
+        {first.fromTerminal ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.terminal}>
+            {terminalLabel(first.fromTerminal)}
+          </ThemedText>
+        ) : null}
       </View>
 
       <View style={styles.middle}>
@@ -80,6 +85,11 @@ export function FlightRoute({ j, size = 'regular' }: { j: Journey; size?: 'regul
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.city, { textAlign: 'right' }]}>
           {last.toAirport?.city ?? last.to}
         </ThemedText>
+        {last.toTerminal ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.terminal, { textAlign: 'right' }]}>
+            {terminalLabel(last.toTerminal)}
+          </ThemedText>
+        ) : null}
       </View>
     </View>
   );
@@ -114,7 +124,7 @@ export function FlightTimeline({ j }: { j: Journey }) {
   j.segments.forEach((s, n) => {
     const flight = [s.airline, s.flightNumber].filter(Boolean).join(' ');
     rows.push(
-      <Stop key={`d${n}`} time={s.time} code={s.fromAirport?.code} place={s.fromAirport ? airportLabel(s.fromAirport) : s.from} day={s.day} first={n === 0} />,
+      <Stop key={`d${n}`} time={s.time} code={s.fromAirport?.code} place={s.fromAirport ? airportLabel(s.fromAirport) : s.from} day={s.day} terminal={s.fromTerminal} first={n === 0} />,
       <View key={`f${n}`} style={styles.legRow}>
         <View style={styles.rail}>
           <View style={[styles.railLine, { backgroundColor: Accent }]} />
@@ -127,6 +137,7 @@ export function FlightTimeline({ j }: { j: Journey }) {
         code={s.toAirport?.code}
         place={s.toAirport ? airportLabel(s.toAirport) : s.to}
         day={s.endDay}
+        terminal={s.toTerminal}
         shift={s.dayShift}
         last={n === j.segments.length - 1}
       />,
@@ -196,6 +207,7 @@ function Stop({
   code,
   place,
   day,
+  terminal,
   shift = 0,
   first,
   last,
@@ -204,6 +216,7 @@ function Stop({
   code?: string;
   place: string;
   day: string | null;
+  terminal?: string;
   shift?: number;
   first?: boolean;
   last?: boolean;
@@ -232,15 +245,22 @@ function Stop({
             {place}
           </ThemedText>
         </ThemedText>
-        {day ? (
+        {day || terminal ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
-            {formatDay(day)}
+            {[day ? formatDay(day) : '', terminalLabel(terminal)].filter(Boolean).join(' · ')}
             {shift ? <ThemedText type="small" style={{ color: Accent, fontWeight: '700', fontSize: 12 }}>{`  ${dayShiftLabel(shift)}`}</ThemedText> : null}
           </ThemedText>
         ) : null}
       </View>
     </View>
   );
+}
+
+/** "2" → "Terminal 2"; "T2" / "Terminal 2" stay readable. */
+export function terminalLabel(t: string | undefined): string {
+  const v = (t ?? '').trim();
+  if (!v) return '';
+  return /^terminal/i.test(v) ? v : `Terminal ${v.replace(/^T(?=\d)/i, '')}`;
 }
 
 /** A stand-in code for a place with no known airport: "Tijuana" → "TIJ". */
@@ -265,6 +285,7 @@ const styles = StyleSheet.create({
   endRight: { alignItems: 'flex-end' },
   time: { fontSize: 22, lineHeight: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
   timeSmall: { fontSize: 18, lineHeight: 23 },
+  terminal: { fontSize: 12, lineHeight: 16 },
   code: { fontSize: 14, lineHeight: 18, fontWeight: '700', letterSpacing: 1 },
   codeSmall: { fontSize: 13 },
   city: { fontSize: 12, lineHeight: 16 },

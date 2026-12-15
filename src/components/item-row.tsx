@@ -9,6 +9,7 @@ import { costLabel, type ItemCost } from '@/lib/budget';
 import { ideaDateLabel } from '@/lib/idea-date';
 import { journey } from '@/lib/flight-times';
 import { useItemPhoto } from '@/lib/place-photos';
+import { usePlanPhoto } from '@/lib/plan-photo';
 import { accessTo, airportByCode, loungeDetails, loungeOfItem, loungeRules } from '@/lib/lounges';
 import { selectMyWallet, selectUser, useStore } from '@/lib/store';
 import type { Attachment } from '@/lib/attachments';
@@ -22,8 +23,8 @@ import { SeatMealReminder } from './travel-docs-ui';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon, planLabel } from './item-icon';
-import { customTitle, flightLabel, planFacts, usePlanExtras } from './plan-line';
-import { BookingRow, type BookingControls } from './trip-todos';
+import { customTitle, FlightLabel, planFacts, usePlanExtras } from './plan-line';
+import { BookingRow, BookingTag, type BookingControls } from './trip-todos';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage } from './place-card';
@@ -314,14 +315,17 @@ export function ItemRow({
     price: 'Add a price',
   };
   // Flights give their width to the route; the destination photo shows once the card is open.
-  const showThumb = !!photo && !open && (!j || width >= 640);
+  const thumbUrl = usePlanPhoto(item).url;
+  const showThumb = !!thumbUrl && !open && (!j || width >= 640);
   // One grey line of essentials, the same as every other view: when, where, price, booked, files, comments, votes.
   const toBook = usePlanExtras(item).toBook;
   const meta = planFacts(
     item,
     { cost, files: attachments?.length, comments, up: votes?.up.length, down: votes?.down.length, toBook },
-    { flightDrawn: !!j, open },
+    // Booked / To book sit as a status tag on the type line instead (BookingTag).
+    { flightDrawn: !!j, open, booked: false },
   ).join(' · ');
+  const statusTag = <BookingTag item={item} toBook={toBook} />;
 
   return (
     <View
@@ -347,8 +351,9 @@ export function ItemRow({
             <View style={styles.flightHead}>
               <ItemIcon item={item} size={14} />
               <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
-                {flightLabel(j)}
+                <FlightLabel j={j} />
               </ThemedText>
+              {statusTag}
             </View>
           ) : (
             // Type-led: a quiet label with the kind's icon (🏨 a stay, 🚗 a drive, 🍽️ dinner), as flights have,
@@ -358,6 +363,7 @@ export function ItemRow({
               <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
                 {lounge ? 'Lounge' : planLabel(item)}
               </ThemedText>
+              {statusTag}
             </View>
           )}
           {!j || customTitle(item.title, j) ? (
@@ -378,7 +384,7 @@ export function ItemRow({
           ) : null}
           <WhoFaces item={item} />
         </View>
-        {showThumb ? <Image source={{ uri: photo }} style={styles.photo} contentFit="cover" transition={150} /> : null}
+        {showThumb ? <Image source={{ uri: thumbUrl }} style={styles.photo} contentFit="cover" transition={150} /> : null}
         {locked ? null : (
           <ThemedText type="small" themeColor="textSecondary" style={styles.chevron}>
             {open ? '▴' : '▾'}

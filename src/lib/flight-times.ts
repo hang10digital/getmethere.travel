@@ -138,6 +138,8 @@ export type Segment = {
   endTime: string | null;
   airline?: string;
   flightNumber?: string;
+  fromTerminal?: string;
+  toTerminal?: string;
   /** Departure and arrival instants, when both airports and times are known. */
   departs: number | null;
   arrives: number | null;
@@ -173,6 +175,8 @@ export function itemLegs(item: ItineraryItem): FlightLeg[] {
       endTime: d.endTime,
       airline: d.airline,
       flightNumber: d.flightNumber,
+      fromTerminal: d.fromTerminal,
+      toTerminal: d.toTerminal,
     },
   ];
 }
@@ -204,6 +208,8 @@ export function journey(item: ItineraryItem): Journey | null {
       endTime: leg.endTime ?? null,
       airline: leg.airline,
       flightNumber: leg.flightNumber,
+      fromTerminal: leg.fromTerminal,
+      toTerminal: leg.toTerminal,
       departs,
       arrives: minutes === null ? null : arrives,
       minutes,
