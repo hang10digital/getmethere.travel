@@ -287,7 +287,7 @@ export function DayChoice({
   // Open with the picked day (or the first suggested one) in view.
   const focus = picked >= 0 ? picked : choices.findIndex((d) => suggested?.includes(d));
   useEffect(() => {
-    if (focus > 1) scroller.current?.scrollTo({ x: (focus + (none ? 1 : 0) - 1) * (TILE + GAP), animated: false });
+    if (focus > 1) scroller.current?.scrollTo({ x: (focus + (none ? 1 : 0) - 1) * (TILE + GAP) + Spacing.three, animated: false });
     // Only on opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -329,7 +329,11 @@ export function DayChoice({
           </ThemedText>
         ) : null}
       </View>
-      <HScroll ref={scroller} contentContainerStyle={{ gap: GAP, paddingBottom: 2 }}>
+      <HScroll
+        ref={scroller}
+        // The row runs into the editor's padding so the ‹ › arrows sit half outside the tiles, not over them.
+        style={{ marginHorizontal: -Spacing.three }}
+        contentContainerStyle={{ gap: GAP, paddingBottom: 2, paddingHorizontal: Spacing.three }}>
         {none ? tile('none', !value && !other, () => (setOther(false), onChange('')), none, ['', '–', none.replace(/^No /, 'No ')]) : null}
         {choices.map((d) =>
           tile(
