@@ -1,4 +1,5 @@
 import { usePageTitle } from '@/lib/nav-trail';
+import { AskBox } from '@/components/ask-box';
 import { Link } from 'expo-router';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
@@ -114,6 +115,8 @@ export default function CityScreen() {
         aside={<CityAirports name={city.name} country={city.country} />}
       />
       <GuideIntro city={city} />
+
+      <AskBox place={city.name} />
 
       <CitySection title="How people plan it">
         <HowPeoplePlan city={city} stats={stats} />

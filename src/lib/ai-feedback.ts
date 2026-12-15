@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 
 /** What a rating is about: a new trip draft, a change to one by chat, or a trip assistant answer. */
-export type AiFeedbackKind = 'draft' | 'change' | 'assistant';
+export type AiFeedbackKind = 'draft' | 'change' | 'assistant' | 'ask';
 
 export type AiFeedback = {
   kind: AiFeedbackKind;

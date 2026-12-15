@@ -32,7 +32,7 @@ import { changeCredits, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { CheckAction, TripCheckCard, useTripCheck } from '@/components/trip-check';
 import { fixAllAsk } from '@/lib/trip-check';
-import { AiHero, CreditsBadge, DraftButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
+import { AiHero, AiModeTabs, CreditsBadge, DraftButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
 import { ItemRow } from '@/components/item-row';
 import { CompactRow, ItemSheet, PhotoDay } from '@/components/itinerary-views';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
@@ -310,6 +310,7 @@ export default function PlanWithAiScreen() {
           onDetails={() => setDetailsOpen((o) => !o)}
           detailCount={detailCount}
           editing={!!draft}
+          tabs={draft ? undefined : <AiModeTabs current="plan" />}
           badge={credits ? <CreditsBadge credits={credits} perDraft={perDraft} onDark /> : null}
           action={
             <View style={styles.actions}>

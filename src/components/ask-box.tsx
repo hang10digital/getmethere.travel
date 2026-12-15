@@ -1,0 +1,69 @@
+import { router, type Href } from 'expo-router';
+import { useState } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { LineIcon } from '@/components/line-icon';
+import { ThemedText } from '@/components/themed-text';
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+/**
+ * A one-line "Ask AI" box for other pages (Home, city pages): typing a question and pressing Ask opens
+ * /ask and asks it there. `place` makes it about one city ("Ask about San Diego"), with ideas to tap.
+ */
+export function AskBox({ place }: { place?: string }) {
+  const theme = useTheme();
+  const [text, setText] = useState('');
+  const ideas = place
+    ? [`Best area to stay in ${place}?`, `Most-saved trips to ${place}`, `Hidden gems in ${place}`]
+    : ['Honeymoon ideas', 'Where’s warm in February?', 'How do I get from my hotel to the airport?'];
+  const go = (q: string) => {
+    const m = q.trim();
+    if (m) router.push(`/ask?q=${encodeURIComponent(m.slice(0, 1000))}` as Href);
+  };
+  return (
+    <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
+      <View style={styles.head}>
+        <ThemedText style={{ fontSize: 18 }}>💬</ThemedText>
+        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          {place ? `Ask AI about ${place}` : 'Ask AI anything about travel'}
+        </ThemedText>
+      </View>
+      <View style={[styles.field, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          onSubmitEditing={() => go(text)}
+          returnKeyType="send"
+          maxLength={1000}
+          placeholder={place ? `Where to eat, stay, how to get around ${place}…` : 'Where to go, how to get there, what people love…'}
+          placeholderTextColor={theme.textSecondary}
+          style={[styles.input, { color: theme.text }]}
+          accessibilityLabel={place ? `Ask AI about ${place}` : 'Ask AI a travel question'}
+        />
+        <Pressable onPress={() => go(text)} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Ask" style={[styles.send, { opacity: text.trim() ? 1 : 0.45 }]}>
+          <LineIcon name="arrowUp" color="#ffffff" size={18} />
+        </Pressable>
+      </View>
+      <View style={styles.ideas}>
+        {ideas.map((i) => (
+          <Pressable key={i} onPress={() => go(i)} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.idea, { borderColor: hovered ? Accent : theme.backgroundSelected, backgroundColor: theme.background }]}>
+            <ThemedText type="small" numberOfLines={1}>
+              {i}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { borderRadius: 18, padding: Spacing.three, gap: Spacing.two },
+  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  field: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, padding: 5, paddingLeft: Spacing.three },
+  input: { flex: 1, fontSize: 16, paddingVertical: 8, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  send: { width: 38, height: 38, borderRadius: 19, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
+  ideas: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  idea: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
+});

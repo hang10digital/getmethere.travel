@@ -299,6 +299,9 @@ export function ticketForPlace(placeKey: string): TicketProduct | undefined {
 /** The booking for a travellers' experience ("Whale watching" in San Diego). */
 export const ticketForExperience = (cityKey: string, name: string) => catalogFor(cityKey).find((p) => p.experience?.test(name));
 
+/** Every checked ticket product in a city (Ask AI's experiences lookup). */
+export const ticketsInCity = (cityKey: string) => catalogFor(cityKey.trim().toLowerCase());
+
 /** Products in a city that aren't a place or experience travellers already have: listed on their own. */
 export const moreTickets = (cityKey: string) => catalogFor(cityKey).filter((p) => !p.places && !p.experience);
 

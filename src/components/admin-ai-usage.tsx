@@ -90,7 +90,7 @@ export function AiUsage() {
   );
 }
 
-const KIND_LABEL = { draft: 'Trip draft', change: 'Draft change', assistant: 'Assistant' } as const;
+const KIND_LABEL = { draft: 'Trip draft', change: 'Draft change', assistant: 'Assistant', ask: 'Ask AI' } as const;
 const MODEL_LABEL = (m: string | null) => (m ? m.replace('claude-', '').replace(/-(\d)-(\d)$/, ' $1.$2') : '');
 
 /** 👍 / 👎 on AI answers for the range, and the latest thumbs-down with what was asked and why. */
