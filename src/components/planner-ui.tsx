@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';

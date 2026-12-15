@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image } from '@/components/image';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';

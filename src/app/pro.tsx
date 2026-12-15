@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image } from '@/components/image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { getCountries, type CountryCode } from 'libphonenumber-js';

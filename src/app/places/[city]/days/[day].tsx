@@ -63,7 +63,8 @@ export default function SampleDayScreen() {
     const prev = n > 0 ? at(stops[n - 1]) : undefined;
     return here && prev ? legText(kmBetween(prev, here)) : undefined;
   });
-  const photos = stops.filter((s, n) => s.place && stops.findIndex((x) => x.placeKey === s.placeKey) === n).slice(0, 3);
+  const placed = stops.filter((s, n) => s.place && stops.findIndex((x) => x.placeKey === s.placeKey) === n).slice(0, 3);
+  const photos = placed.length ? placed : stops.slice(0, 3);
   const others = moreDays(city.days, day);
   const who = owner ? owner.name.split(' ')[0] : 'a traveller';
   const wide = width >= 900;
@@ -81,7 +82,7 @@ export default function SampleDayScreen() {
       <View style={heroUp}>
       <View style={styles.hero}>
         <View style={styles.mosaic}>
-          {photos.length ? photos.map((s) => <StopThumb key={s.item.id} stop={s} height={260} radius={0} />) : <View style={{ flex: 1, backgroundColor: theme.backgroundElement }} />}
+          {photos.length ? photos.map((s) => <StopThumb key={s.item.id} stop={s} height={260} radius={0} stockIdea />) : <View style={{ flex: 1, backgroundColor: theme.backgroundElement }} />}
         </View>
         <View style={styles.shade} pointerEvents="none" />
         <View style={styles.heroText} pointerEvents="none">

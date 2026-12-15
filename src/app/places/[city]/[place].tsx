@@ -1,5 +1,5 @@
 import { usePageTitle } from '@/lib/nav-trail';
-import { Image } from 'expo-image';
+import { Image } from '@/components/image';
 import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';

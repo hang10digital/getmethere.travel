@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image } from '@/components/image';
 
 /**
  * Small single-colour line icons (shapes from Lucide, ISC licence), drawn as inline SVG so they need no

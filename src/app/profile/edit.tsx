@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, Redirect, router } from 'expo-router';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';

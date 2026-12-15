@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image } from '@/components/image';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
