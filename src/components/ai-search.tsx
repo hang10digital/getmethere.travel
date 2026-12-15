@@ -8,39 +8,44 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { askHref } from '@/lib/ai-ask';
 import { AiPlanError, afterSpend, latestAiCredits, onCreditsChange, shortCredits, type AiCredits } from '@/lib/ai-trip';
-import { AI_QUESTION_MAX, askDiscoverAi, type AiField, type AiPick, type AiPicks, type AiResult, type DiscoverPage } from '@/lib/discover-ai';
+import { AI_JUDGE_MAX, AI_QUESTION_MAX, askDiscoverAi, judgeDiscoverAi, type AiField, type AiJudge, type AiPick, type DiscoverPage } from '@/lib/discover-ai';
 import { askToJoin } from '@/lib/join-prompt';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
 type Snapshot = { values: Record<string, string[] | string>; sort: string };
+type Shown = { question: string; fits: boolean; answer: string; filters: Record<string, string[] | string>; sort: string; before: Snapshot; used: number; judged: boolean; empty?: boolean };
+type Verdict<T> = { ids: Set<string>; label: string; picks: AiPick[]; items: T[] };
 
 /**
  * The ✨ AI search on a Discover page. The page passes its filters (as AiFields that read and write its own
- * state) and its sorts; a question is turned into those filters by api/discover-ai.ts and applied, so the
- * page's normal results update. Undo puts back what was there before.
+ * state) and its sorts. A question is first turned into those filters (free), so the page's normal results
+ * narrow down; then, when the page passes `judge`, what the filters found is checked by a stronger model,
+ * which keeps only what really fits and picks the best few (Travel credits, only when something fits).
+ * Undo puts back what was there before.
  */
-export function useAiSearch<S extends string>({
+export function useAiSearch<S extends string, T = never>({
   page,
   fields,
   sorts,
   sort,
   setSort,
-  picks,
+  judge,
 }: {
   page: DiscoverPage;
   fields: AiField[];
   sorts: { value: S; label: string }[];
   sort: S;
   setSort: (s: S) => void;
-  picks?: AiPicks;
+  judge?: AiJudge<T>;
 }) {
   const [on, setOn] = useState(false);
   const [question, setQuestion] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<'filters' | 'judging' | null>(null);
+  const [checking, setChecking] = useState(0);
   const [error, setError] = useState<{ message: string; upgrade: boolean } | null>(null);
-  const [result, setResult] = useState<(AiResult & { question: string; before: Snapshot }) | null>(null);
-  // "Beach destinations": the items the AI says fit what filters can't express. Removable like a filter chip.
-  const [match, setMatch] = useState<{ ids: Set<string>; label: string } | null>(null);
+  const [result, setResult] = useState<Shown | null>(null);
+  // What really fits ("Beach destinations"): the page shows only these, picks first. Removable like a filter chip.
+  const [verdict, setVerdict] = useState<Verdict<T> | null>(null);
 
   const snapshot = (): Snapshot => ({ values: Object.fromEntries(fields.map((f) => [f.key, f.get()])), sort });
   const restore = (s: Snapshot) => {
@@ -51,70 +56,119 @@ export function useAiSearch<S extends string>({
     }
     setSort(s.sort as S);
   };
+  const credited = (c?: { left: number }) => {
+    const now = latestAiCredits();
+    if (now && c) afterSpend(now, c.left);
+  };
 
   const ask = async (q: string) => {
     const m = q.trim().slice(0, AI_QUESTION_MAX);
-    if (!m || busy) return;
+    if (!m || phase) return;
     setQuestion(m);
-    setBusy(true);
+    setPhase('filters');
     setError(null);
     try {
-      const res = await askDiscoverAi({ page, question: m, fields, sorts, picks });
+      const res = await askDiscoverAi({ page, question: m, fields, sorts });
       // A follow-up question undoes to what was there before the first one.
       const before = result?.before ?? snapshot();
-      if (res.fits) {
-        // A fresh question starts from a clean page: what it didn't ask for is cleared.
-        for (const f of fields) {
-          const v = res.filters[f.key];
-          if (f.kind === 'text') f.set(typeof v === 'string' ? v : '');
-          else f.set(Array.isArray(v) ? v : typeof v === 'string' ? [v] : []);
-        }
-        if (res.sort && sorts.some((s) => s.value === res.sort)) setSort(res.sort as S);
+      setVerdict(null);
+      if (!res.fits || !judge) {
+        if (res.fits) apply(res.filters, res.sort);
+        setResult({ question: m, fits: res.fits, answer: res.answer, filters: res.filters, sort: res.sort, before, used: 0, judged: false });
+        return;
       }
-      setMatch(res.fits && res.matches.length ? { ids: new Set(res.matches), label: res.matchLabel } : null);
-      setResult({ ...res, question: m, before });
-      const c = latestAiCredits();
-      if (c && res.credits) afterSpend(c, res.credits.left);
+      // A fresh question starts from a clean page: what it didn't ask for is cleared.
+      apply(res.filters, res.sort);
+      const shown: Shown = { question: m, fits: true, answer: res.answer, filters: res.filters, sort: res.sort, before, used: 0, judged: false };
+      setResult(shown);
+
+      setChecking(0);
+      setPhase('judging');
+      const values = Object.fromEntries(fields.map((f) => [f.key, res.filters[f.key] ?? (f.kind === 'text' ? '' : [])]));
+      const items = (await judge.load(values, res.sort || sort)).slice(0, AI_JUDGE_MAX);
+      if (!items.length) {
+        setResult({ ...shown, answer: `No ${judge.noun} match those filters yet, so nothing to check and no credits used.`, judged: true, empty: true });
+        return;
+      }
+      setChecking(items.length);
+      const v = await judgeDiscoverAi({ page, question: m, noun: judge.noun, applied: appliedText(fields, res.filters), candidates: items.map((i) => ({ id: judge.id(i), label: judge.label(i) })) });
+      const byId = new Map(items.map((i) => [judge.id(i), i]));
+      const pickIds = new Set(v.picks.map((p) => p.id));
+      const ordered = [...v.picks.map((p) => byId.get(p.id)), ...v.matches.filter((id) => !pickIds.has(id)).map((id) => byId.get(id))].filter((i): i is T => i !== undefined);
+      setVerdict({ ids: new Set(v.matches), label: v.matchLabel, picks: v.picks, items: ordered });
+      setResult({ ...shown, answer: v.answer || shown.answer, used: v.credits?.used ?? 0, judged: true });
+      credited(v.credits);
     } catch (e) {
       setError({ message: (e as Error).message, upgrade: e instanceof AiPlanError && e.upgrade });
     } finally {
-      setBusy(false);
+      setPhase(null);
     }
   };
 
+  const apply = (filters: Record<string, string[] | string>, newSort: string) => {
+    for (const f of fields) {
+      const v = filters[f.key];
+      if (f.kind === 'text') f.set(typeof v === 'string' ? v : '');
+      else f.set(Array.isArray(v) ? v : typeof v === 'string' ? [v] : []);
+    }
+    if (newSort && sorts.some((s) => s.value === newSort)) setSort(newSort as S);
+  };
+
+  const whys = new Map((verdict?.picks ?? []).map((p) => [p.id, p.why]));
   return {
     page,
     on,
     setOn,
     question,
     setQuestion,
-    busy,
+    busy: !!phase,
+    phase,
+    /** How many results the judge is reading. */
+    checking,
+    noun: judge?.noun ?? 'results',
     error,
     result,
     fields,
     sorts,
     sort,
     ask,
-    /** Top picks to pin above the results, while the answer is showing. */
-    picks: (result?.fits ? result.picks : []) as AiPick[],
-    /** Only these ids, when the AI matched a quality filters can't express ("beach"); null shows everything. */
-    matches: match?.ids ?? null,
-    matchLabel: match?.label ?? '',
-    clearMatches: () => setMatch(null),
+    /** The best few, in the AI's order, with why. */
+    picks: verdict?.picks ?? [],
+    whyOf: (id: string) => whys.get(id),
+    /** Only these ids fit the question; null shows the page's normal results. */
+    matches: verdict?.ids ?? null,
+    /** The items that fit, picks first, for pages that load results a page at a time. */
+    matchedItems: verdict?.items ?? null,
+    matchLabel: verdict?.label ?? '',
+    clearMatches: () => setVerdict(null),
     /** Clears the answer, picks and matches; the filters it set stay. */
     dismiss: () => {
       setResult(null);
-      setMatch(null);
+      setVerdict(null);
     },
     undo: () => {
       if (result) restore(result.before);
       setResult(null);
-      setMatch(null);
+      setVerdict(null);
     },
   };
 }
 
-export type AiSearch = ReturnType<typeof useAiSearch>;
+/** "Month: August · Good for: Beach", for the judge to know what the filters already did. */
+function appliedText(fields: AiField[], filters: Record<string, string[] | string>) {
+  return fields
+    .map((f) => {
+      const v = filters[f.key];
+      if (!v || !v.length) return '';
+      if (f.kind === 'text') return `${f.label}: ${v}`;
+      const vals = (Array.isArray(v) ? v : [v]).map((x) => f.options.find((o) => o.value === x)?.label ?? x);
+      return `${f.label}: ${vals.join(', ')}`;
+    })
+    .filter(Boolean)
+    .join(' · ');
+}
+
+export type AiSearch<T = any> = ReturnType<typeof useAiSearch<string, T>>;
 
 /** The latest Travel credit balance, kept in step with the top nav pill. */
 function useCredits() {
@@ -199,13 +253,13 @@ export function AiSearchBar({
             </Pressable>
           ))}
           <ThemedText type="small" themeColor="textSecondary" style={styles.cost}>
-            A few Travel credits a search{credits ? ` · ${shortCredits(credits.total)} left` : ''}
+            Free unless it finds something{credits ? ` · ${shortCredits(credits.total)} left` : ''}
           </ThemedText>
         </View>
       ) : null}
       {ai.busy ? (
         <ThemedText type="small" themeColor="textSecondary">
-          Setting the filters for “{ai.question}”…
+          {ai.phase === 'judging' ? `Checking which ${ai.checking ? `of ${ai.checking} ` : ''}${ai.noun} really fit…` : `Setting the filters for “${ai.question}”…`}
         </ThemedText>
       ) : null}
       {ai.error ? (
@@ -260,9 +314,12 @@ export function WithToggle({ toggle, children }: { toggle: React.ReactNode; chil
 export function AiAnswer({ ai }: { ai: AiSearch }) {
   const theme = useTheme();
   const r = ai.result;
-  if (!r) return null;
+  // While it's still checking, the line under the search box says so; the answer comes once it's done.
+  if (!r || ai.busy) return null;
+  // The check found nothing that fits: Ask AI can still answer from its own knowledge.
+  const none = !!r.empty || (!!ai.matches && ai.matches.size === 0);
   const chips: { key: string; label: string; remove?: () => void }[] = [];
-  if (ai.matches) chips.push({ key: 'matches', label: `✨ ${ai.matchLabel} · ${ai.matches.size}`, remove: ai.clearMatches });
+  if (ai.matches && ai.matches.size) chips.push({ key: 'matches', label: `✨ ${ai.matchLabel}`, remove: ai.clearMatches });
   for (const f of ai.fields) {
     if (!(f.key in r.filters)) continue;
     if (f.kind === 'text') {
@@ -308,10 +365,10 @@ export function AiAnswer({ ai }: { ai: AiSearch }) {
       ) : null}
       <View style={styles.answerFoot}>
         {r.fits ? <TextLink label="Undo" onPress={ai.undo} /> : null}
-        <TextLink label={r.fits ? 'Ask more in Ask AI →' : 'Open in Ask AI →'} strong={!r.fits} onPress={() => router.push(askHref(r.question) as Href)} />
-        {r.credits?.used ? (
+        <TextLink label={r.fits && !none ? 'Ask more in Ask AI →' : 'Open in Ask AI →'} strong={!r.fits || none} onPress={() => router.push(askHref(r.question) as Href)} />
+        {r.judged || r.used ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>
-            {r.credits.used} Travel credits
+            {r.used ? `${r.used} Travel credits` : 'No credits used'}
           </ThemedText>
         ) : null}
       </View>
@@ -328,7 +385,7 @@ export function AiPicksHead({ ai, noun }: { ai: AiSearch; noun: string }) {
         ✨ Top {noun} for “{ai.result.question}”
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Picked by AI from our list. Everything else that matches is below.
+        Picked by AI. Everything else that fits is below.
       </ThemedText>
     </View>
   );
