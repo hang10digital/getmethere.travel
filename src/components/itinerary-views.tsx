@@ -225,7 +225,7 @@ const pickFor = <T,>(id: string, list: T[]): T => list[[...id].reduce((h, c) => 
 export function PhotoTile({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
   const choice = useTripPhotoChoice(item);
   const photo = useItemPhoto(item);
-  const kind = item.category === 'activity' ? standInFor(item.category, item.subtype, item.title) : undefined;
+  const kind = item.category === 'activity' || item.category === 'stay' ? standInFor(item.category, item.subtype, item.title) : undefined;
   const pool = useStandInPool(kind, choice !== null);
   const stock = choice === null && pool.length ? pickFor(item.id, pool) : null;
   if (choice === null && !stock) return <PlainTile item={item} onPress={onPress} onSchedule={onSchedule} />;
@@ -488,9 +488,9 @@ function PhotoRun({ children, opened, renderOpen }: { children: ReactNode; opene
 }
 
 /**
- * A stay on its check-in day: a full-width photo like a thing to do when the hotel has its own picture
- * (a nice hotel is worth seeing), else its compact row. Never a stock bedroom photo; later nights stay
- * as Tonight bands. `open` gives the opened card: under the photo, or in place of the row.
+ * A stay on its check-in day: a full-width photo like a thing to do, so every stay reads the same: the
+ * hotel's own picture, else a stock photo of the kind of stay (tagged "Stock photo"), else (no stock
+ * library) its compact row. Later nights stay as Tonight bands. `open` gives the opened card: under the photo, or in place of the row.
  */
 function StayEntry({
   item,
@@ -505,11 +505,14 @@ function StayEntry({
 }) {
   const choice = useTripPhotoChoice(item);
   const found = useItemPhoto(item);
-  const url = choice === undefined ? found?.url : typeof choice === 'string' && choice !== 'loading' ? choice : null;
-  if (!url) return <>{open ? open('row') : <PlanRow item={item} onPress={onPress} onSchedule={onSchedule} />}</>;
+  const own = choice === undefined ? found?.url : typeof choice === 'string' && choice !== 'loading' ? choice : null;
+  const pool = useStandInPool(standInFor(item.category, item.subtype, item.title), !!own || choice === 'loading');
+  // No photo of its own: a stock photo of the kind of stay (tagged "Stock photo"), so every stay reads the same.
+  const stock = own || choice === 'loading' ? null : pool.length ? pickFor(item.id, pool) : null;
+  if (!own && !stock) return <>{open ? open('row') : <PlanRow item={item} onPress={onPress} onSchedule={onSchedule} />}</>;
   return (
     <PhotoRun opened={open ? 0 : undefined} renderOpen={open ? (x) => <Expander pointAt={x}>{open('tile')}</Expander> : undefined}>
-      <PhotoTileView item={item} photo={{ url }} loading={false} onPress={onPress} onSchedule={onSchedule} />
+      <PhotoTileView item={item} photo={stock ?? { url: own! }} stock={stock} loading={false} onPress={onPress} onSchedule={onSchedule} />
     </PhotoRun>
   );
 }
