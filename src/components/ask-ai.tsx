@@ -32,6 +32,7 @@ import { useHotelSearch } from '@/lib/hotel-search';
 import { askToJoin } from '@/lib/join-prompt';
 import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
+import type { AskPage } from '@/lib/ask-bubble';
 import type { User } from '@/lib/types';
 
 /*
@@ -56,10 +57,21 @@ function starters(home?: string) {
 
 const MORE = ['Any hidden gems nearby?', 'What do people book ahead?', 'Where should I stay?', 'Plan me a rainy day', 'Best food to try there?'];
 
-export function AskAi({ user, chat, q }: { user: User; chat?: string; q?: string }) {
+/** The floating bubble's panel (components/ask-bubble.tsx) instead of the /ask page. */
+export type AskPanel = {
+  /** The page they are looking at, read as each question is asked. */
+  page: () => AskPage;
+  /** Its name, for the "About this page" line. */
+  pageTitle?: string;
+  /** Example questions that fit the page (empty: the general ones). */
+  starters: string[];
+};
+
+export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?: string; panel?: AskPanel }) {
   const theme = useTheme();
   const settings = useAiSettings();
-  const phone = useWindowDimensions().width < 640;
+  // In the panel everything is laid out as on a phone: it is about as narrow.
+  const phone = useWindowDimensions().width < 640 || !!panel;
   const [chatId, setChatId] = useState(() => chat ?? newChatId());
   const [messages, setMessages] = useState<AskMessage[]>([]);
   const [loading, setLoading] = useState(!!chat);
@@ -117,11 +129,11 @@ export function AskAi({ user, chat, q }: { user: User; chat?: string; q?: string
       scrollToLatest();
     }
     try {
-      const res = await askAi(chatId, m, regenerate);
+      const res = await askAi(chatId, m, regenerate, panel?.page());
       setMessages((all) => (regenerate ? [...all.filter((x) => x.id !== replacing), res.answer] : [...all.filter((x) => x.id !== 'pending'), res.question, res.answer]));
       if (credits && res.credits) setCredits(afterSpend(credits, res.credits.left));
       if (!messages.length && !regenerate) setRecent((r) => [{ chatId, title: m, messages: 2, lastAt: new Date().toISOString() }, ...r.filter((x) => x.chatId !== chatId)]);
-      if (Platform.OS === 'web' && !chat) router.setParams({ chat: chatId, q: undefined });
+      if (Platform.OS === 'web' && !chat && !panel) router.setParams({ chat: chatId, q: undefined });
     } catch (e) {
       if (!regenerate) {
         setMessages((all) => all.filter((x) => x.id !== 'pending'));
@@ -176,9 +188,22 @@ export function AskAi({ user, chat, q }: { user: User; chat?: string; q?: string
     setMessages([]);
     setText('');
     setError(null);
-    router.setParams({ chat: undefined, q: undefined });
+    if (!panel) router.setParams({ chat: undefined, q: undefined });
   };
-  const openChat = (c: AskChat) => router.setParams({ chat: c.chatId, q: undefined });
+  const openChat = (c: AskChat) => {
+    if (!panel) return router.setParams({ chat: c.chatId, q: undefined });
+    // The panel has no address bar of its own: load it here.
+    shown.current = c.chatId;
+    setChatId(c.chatId);
+    setMessages([]);
+    setError(null);
+    setLoading(true);
+    void loadChat(c.chatId).then((m) => {
+      if (shown.current !== c.chatId) return;
+      setMessages(m);
+      setLoading(false);
+    });
+  };
   const removeChat = (c: AskChat) => {
     setRecent((all) => all.filter((x) => x.chatId !== c.chatId));
     void deleteChat(c.chatId);
@@ -199,7 +224,7 @@ export function AskAi({ user, chat, q }: { user: User; chat?: string; q?: string
           onChangeText={setText}
           multiline
           maxLength={ASK_MESSAGE_MAX}
-          placeholder={big ? 'Ask anything: where to go, how to get there, what people love…' : 'Ask a follow-up…'}
+          placeholder={big ? 'Ask anything: where to go, how to get there, what people love…' : messages.length ? 'Ask a follow-up…' : 'Ask anything about travel…'}
           placeholderTextColor={theme.textSecondary}
           style={[big ? styles.promptInput : styles.input, { color: theme.text }, big && phone && { fontSize: 17, minHeight: 90 }]}
           accessibilityLabel="Ask AI a travel question"
@@ -222,6 +247,28 @@ export function AskAi({ user, chat, q }: { user: User; chat?: string; q?: string
         </Pressable>
       </View>
     );
+
+  if (!started && panel) {
+    const picks = panel.starters.length ? panel.starters : starters(user.homeCity).slice(0, 4);
+    return (
+      <View style={{ gap: Spacing.three }}>
+        <PanelIntro pageTitle={panel.pageTitle} badge={credits ? <CreditsBadge credits={credits} perDraft={ASK_CREDITS[settings.assistantModel][1]} unit="a question" /> : null} />
+        <View style={{ gap: Spacing.two }}>
+          {picks.map((s) => (
+            <PanelStarter key={s} text={s} disabled={busy || outOfCredits} onPress={() => send(s)} />
+          ))}
+        </View>
+        <ErrorText message={error} />
+        {composer(false)}
+        {credits && !outOfCredits ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
+            About {perAsk} credits a question · Check times and prices before you book.
+          </ThemedText>
+        ) : null}
+        {recent.length ? <RecentChats chats={recent.slice(0, 5)} onOpen={openChat} onRemove={removeChat} compact /> : null}
+      </View>
+    );
+  }
 
   if (!started) {
     return (
@@ -290,7 +337,7 @@ export function AskAi({ user, chat, q }: { user: User; chat?: string; q?: string
                 <AnswerText text={m.content} />
               </View>
             </View>
-            {m.cards.length ? <AnswerCards cards={m.cards} /> : null}
+            {m.cards.length ? <AnswerCards cards={m.cards} narrow={phone} /> : null}
             {!m.id.startsWith('a-') ? (
               <View style={{ paddingLeft: phone ? 0 : 44 }}>
                 <AiFeedbackBar key={`fb-${m.id}`} onRate={(rating, reason) => feedback(m, rating, reason)} onRetry={m.id === lastAnswerId ? retry : undefined} retrying={busy} />
@@ -316,7 +363,7 @@ export function AskAi({ user, chat, q }: { user: User; chat?: string; q?: string
         </View>
       ) : null}
 
-      <View style={[styles.composerWrap, { backgroundColor: theme.background }]}>
+      <View style={[styles.composerWrap, { backgroundColor: theme.background }, panel && { paddingBottom: Spacing.two }]}>
         {composer(false)}
         {credits && !outOfCredits ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
@@ -380,6 +427,85 @@ function LockedPill() {
   );
 }
 
+// ---------- The bubble's panel ----------
+
+function PanelIntro({ pageTitle, badge }: { pageTitle?: string; badge: ReactNode }) {
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <View style={{ gap: 4 }}>
+        <ThemedText style={{ fontSize: 22, lineHeight: 28, fontWeight: '800' }}>Ask anything about travel</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Answers use trips travellers saved, places they love, live prices and your own trips.
+        </ThemedText>
+      </View>
+      {badge}
+      {pageTitle ? (
+        <View style={[styles.aboutPage, { backgroundColor: `${Accent}14` }]}>
+          <LineIcon name="pin" color={Accent} size={13} />
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }} numberOfLines={1}>
+            On this page: {pageTitle}
+          </ThemedText>
+        </View>
+      ) : null}
+      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.one }}>
+        Try asking
+      </ThemedText>
+    </View>
+  );
+}
+
+function PanelStarter({ text, onPress, disabled, locked }: { text: string; onPress: () => void; disabled?: boolean; locked?: boolean }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.panelStarter, { borderColor: hovered ? Accent : theme.backgroundSelected, backgroundColor: theme.background, opacity: disabled ? 0.5 : 1 }]}>
+      <ThemedText style={{ fontSize: 15 }}>✨</ThemedText>
+      <ThemedText type="small" style={{ flex: 1, fontWeight: '600', fontSize: 15 }}>
+        {text}
+      </ThemedText>
+      <LineIcon name={locked ? 'lock' : 'arrowUp'} color={locked ? theme.textSecondary : Accent} size={14} />
+    </Pressable>
+  );
+}
+
+/**
+ * The panel for signed-out visitors: the same start, locked. Any tap opens the sign-up sheet, and the question
+ * they picked is asked on /ask once they're in (askToJoin reason 'ask', as on /ask itself).
+ */
+export function AskPanelLocked({ pageTitle, starters: picks }: { pageTitle?: string; starters: string[] }) {
+  const theme = useTheme();
+  const join = (q?: string) => askToJoin({ reason: 'ask', persist: q ? { kind: 'ask', q } : undefined });
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <PanelIntro pageTitle={pageTitle} badge={null} />
+      <View style={{ gap: Spacing.two }}>
+        {(picks.length ? picks : starters().slice(0, 4)).map((s) => (
+          <PanelStarter key={s} text={s} onPress={() => join(s)} locked />
+        ))}
+      </View>
+      <Pressable
+        onPress={() => join()}
+        accessibilityRole="button"
+        accessibilityLabel="Sign up free to ask AI"
+        style={[styles.composer, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, alignItems: 'center' }]}>
+        <LineIcon name="lock" color={theme.textSecondary} size={16} />
+        <ThemedText themeColor="textSecondary" style={{ flex: 1, paddingVertical: 11 }} numberOfLines={1}>
+          Ask anything…
+        </ThemedText>
+        <View style={[styles.sendBtn, { width: 'auto', paddingHorizontal: Spacing.three, borderRadius: 22 }]}>
+          <ThemedText style={{ color: '#ffffff', fontWeight: '800', fontSize: 14 }}>Sign up free</ThemedText>
+        </View>
+      </Pressable>
+      <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
+        New accounts get free Travel credits to ask with.
+      </ThemedText>
+    </View>
+  );
+}
+
 // ---------- Start page pieces ----------
 
 function AskHero({ phone, badge, children }: { phone: boolean; badge: ReactNode; children: ReactNode }) {
@@ -437,11 +563,11 @@ function WhatItKnows() {
   );
 }
 
-function RecentChats({ chats, onOpen, onRemove }: { chats: AskChat[]; onOpen: (c: AskChat) => void; onRemove: (c: AskChat) => void }) {
+function RecentChats({ chats, onOpen, onRemove, compact }: { chats: AskChat[]; onOpen: (c: AskChat) => void; onRemove: (c: AskChat) => void; compact?: boolean }) {
   const theme = useTheme();
   return (
     <View style={{ gap: Spacing.two }}>
-      <ThemedText style={styles.sectionTitle}>Your recent questions</ThemedText>
+      <ThemedText style={compact ? styles.panelHeading : styles.sectionTitle}>Your recent questions</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Private to you. We keep your last 30.
       </ThemedText>
@@ -469,7 +595,27 @@ function RecentChats({ chats, onOpen, onRemove }: { chats: AskChat[]; onOpen: (c
 
 // ---------- The answer ----------
 
-/** The reply text: paragraphs and "- " lists, nothing fancier. */
+/** One line of an answer, with [name](/path) links to our own pages (api/ask.ts only lets those through). */
+function Linked({ text }: { text: string }) {
+  const parts = text.split(/(\[[^\]\n]+\]\(\/[^)\s]*\))/g);
+  if (parts.length === 1) return <>{text}</>;
+  return (
+    <>
+      {parts.map((p, i) => {
+        const m = /^\[([^\]\n]+)\]\((\/[^)\s]*)\)$/.exec(p);
+        return m ? (
+          <Link key={i} href={m[2] as Href} style={styles.answerLink}>
+            {m[1]}
+          </Link>
+        ) : (
+          p
+        );
+      })}
+    </>
+  );
+}
+
+/** The reply text: paragraphs and "- " lists, nothing fancier, plus links to our pages. */
 function AnswerText({ text }: { text: string }) {
   const blocks = text.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
   return (
@@ -482,7 +628,9 @@ function AnswerText({ text }: { text: string }) {
               {lines.map((l, j) => (
                 <View key={j} style={{ flexDirection: 'row', gap: Spacing.two }}>
                   <ThemedText style={styles.answerText}>•</ThemedText>
-                  <ThemedText style={[styles.answerText, { flex: 1 }]}>{l.replace(/^\s*[-•]\s+/, '')}</ThemedText>
+                  <ThemedText style={[styles.answerText, { flex: 1 }]}>
+                    <Linked text={l.replace(/^\s*[-•]\s+/, '')} />
+                  </ThemedText>
                 </View>
               ))}
             </View>
@@ -490,7 +638,7 @@ function AnswerText({ text }: { text: string }) {
         }
         return (
           <ThemedText key={i} style={styles.answerText}>
-            {b}
+            <Linked text={b} />
           </ThemedText>
         );
       })}
@@ -523,8 +671,8 @@ function Thinking() {
 }
 
 /** Cards under an answer: photo cards scroll sideways; searches and directions take the full width. */
-function AnswerCards({ cards }: { cards: AskCard[] }) {
-  const phone = useWindowDimensions().width < 640;
+function AnswerCards({ cards, narrow }: { cards: AskCard[]; narrow?: boolean }) {
+  const phone = useWindowDimensions().width < 640 || !!narrow;
   const photo = cards.filter((c) => c.kind === 'trip' || c.kind === 'place' || c.kind === 'experience' || c.kind === 'guide' || c.kind === 'airport');
   const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions');
   return (
@@ -864,6 +1012,10 @@ const styles = StyleSheet.create({
   avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   aiBubble: { flexShrink: 1, maxWidth: 760, borderRadius: 20, borderTopLeftRadius: 6, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three + 2 },
   answerText: { fontSize: 16, lineHeight: 24 },
+  answerLink: { color: Accent, fontWeight: '700', textDecorationLine: 'underline' },
+  panelHeading: { fontSize: 15, lineHeight: 20, fontWeight: '800' },
+  panelStarter: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: 10 },
+  aboutPage: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   followups: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   followup: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },

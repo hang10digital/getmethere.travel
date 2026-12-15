@@ -30,6 +30,7 @@ import { autoStage, STAGE_LABEL, tripStage, type TripStageOverride } from '@/lib
 import { TripDatesEditor } from '@/components/trip-when';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useHideAskBubble } from '@/lib/ask-bubble';
 import { LIMITS } from '@/lib/limits';
 import { daysBetween, formatDay, formatRange } from '@/lib/dates';
 import { scheduleOn, suggestDays } from '@/lib/suggest-day';
@@ -270,6 +271,8 @@ export default function TripScreen() {
   const { loading } = useLoad(() => loadTrip(id), `${id}:${authReady}:${user?.id ?? ''}`);
 
   const canView = trip && (trip.visibility !== 'private' || isOnTrip(trip, user?.id));
+  // Trip Chat and the trip assistant have their own box at the bottom: no Ask AI bubble on top of it.
+  useHideAskBubble(chosenTab === 'chat' || chosenTab === 'assistant');
   // Only say "not found" once sign-in and the trip fetch have both finished.
   if ((!trip || !canView) && (loading || !authReady)) return <Screen><TravelLoading /></Screen>;
   if (!trip || !canView) {

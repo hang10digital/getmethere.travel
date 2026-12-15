@@ -1,6 +1,7 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect } from 'react';
 
+import { AskBubbleHost } from '@/components/ask-bubble';
 import { JoinSheetHost } from '@/components/join-sheet';
 import { ErrorScreen, isChunkLoadError, PageErrorBoundary, reloadForNewVersion } from '@/components/error-boundary';
 import { SiteHeader } from '@/components/site-header';
@@ -36,6 +37,8 @@ export default function RootLayout() {
         <TripSaveHost />
         {/* Signed out: the sign-up sheet for Save, +, Copy... and the gentle banner after some reading. */}
         <JoinSheetHost />
+        {/* The floating Ask AI bubble, bottom right (hidden on /ask and where a page says so). */}
+        <AskBubbleHost />
       </ThemedView>
     </ThemeProvider>
   );
