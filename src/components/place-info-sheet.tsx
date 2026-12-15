@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -37,6 +37,8 @@ import { Button } from './ui';
  */
 export function PlaceInfoSheet({ item, photoUrl, onClose }: { item: ItineraryItem; photoUrl?: string; onClose: () => void }) {
   const theme = useTheme();
+  // Phones: the shared sheet is nearly edge to edge (for plans); this one gets a little breathing room.
+  const phone = useWindowDimensions().width < 560;
   const d = item.details;
   const name = itemPlaceName(item) ?? item.title.trim();
   const town = d.location || undefined;
@@ -90,7 +92,7 @@ export function PlaceInfoSheet({ item, photoUrl, onClose }: { item: ItineraryIte
 
   return (
     <ItemSheet onClose={onClose} panel={{ maxWidth: 560, backgroundColor: theme.background }}>
-      <View style={{ gap: Spacing.three }}>
+      <View style={{ gap: Spacing.three, padding: phone ? Spacing.two : 0 }}>
         <View style={styles.photo}>
           <Photo id={placeKey} url={photo} icon={type.icon} height={220} standIn={standInFor(category, subtype, name)} />
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} style={styles.close}>
