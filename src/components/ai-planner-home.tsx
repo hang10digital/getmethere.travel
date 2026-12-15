@@ -72,7 +72,11 @@ export function useHeroPhoto() {
   return pick;
 }
 
-/** Example trips, each with a hand-picked city cover (city-covers-data.ts) so they load fast and look good. */
+/**
+ * Example trips for "Need a spark?", each with a hand-picked city cover (city-covers-data.ts) so they load fast
+ * and look good. Every cover is a different city (so no photo repeats), and none is a hero photo. Six random
+ * ones show on each visit (see useExamples).
+ */
 export const AI_EXAMPLES: { place: string; prompt: string; cover: string }[] = [
   { place: 'Japan', prompt: '10 days in Japan in April, food and hiking', cover: 'kyoto' },
   { place: 'Lisbon', prompt: 'Long weekend in Lisbon with my wife, great restaurants and views', cover: 'lisbon' },
@@ -80,7 +84,65 @@ export const AI_EXAMPLES: { place: string; prompt: string; cover: string }[] = [
   { place: 'Bali', prompt: 'Family week in Bali with two kids, beaches, temples and easy days', cover: 'bali' },
   { place: 'Santorini', prompt: 'Honeymoon in Santorini and the Amalfi Coast in September', cover: 'santorini' },
   { place: 'Banff', prompt: 'Five days hiking around Banff and Lake Louise, cosy cabins', cover: 'banff' },
+  { place: 'San Diego', prompt: 'Relaxed beach weekend in San Diego with tacos, surf lessons and sunsets', cover: 'san diego' },
+  { place: 'Encinitas', prompt: 'Easy two-night surf trip up the coast from San Diego to Encinitas', cover: 'encinitas' },
+  { place: 'Temecula', prompt: 'Girls weekend wine tasting in Temecula, spa and a great dinner', cover: 'temecula' },
+  { place: 'Paris', prompt: 'Five days in Paris for our anniversary, museums, bakeries and a river cruise', cover: 'paris' },
+  { place: 'Rome', prompt: 'Long weekend in Rome with friends, pasta, ruins and late nights', cover: 'rome' },
+  { place: 'Barcelona', prompt: 'A week in Barcelona in May: Gaudí, tapas and a beach day', cover: 'barcelona' },
+  { place: 'Edinburgh', prompt: 'Four cosy days in Edinburgh at New Year with whisky and castle views', cover: 'edinburgh' },
+  { place: 'Copenhagen', prompt: 'Foodie weekend in Copenhagen, bikes, bakeries and harbour swims', cover: 'copenhagen' },
+  { place: 'Marrakech', prompt: 'Five days in Marrakech with a desert night, souks and a hammam', cover: 'marrakech' },
+  { place: 'Cape Town', prompt: 'Ten days in Cape Town and the winelands, penguins, hikes and great food', cover: 'cape town' },
+  { place: 'Tokyo', prompt: 'Solo week in Tokyo, ramen, record shops, and a day trip to Hakone', cover: 'tokyo' },
+  { place: 'Seoul', prompt: 'Five days in Seoul with friends, street food, K-pop and night markets', cover: 'seoul' },
+  { place: 'Bangkok', prompt: 'Budget week in Bangkok and Chiang Mai, temples, street food and elephants', cover: 'bangkok' },
+  { place: 'Hanoi', prompt: 'Two weeks in Vietnam from Hanoi to Hoi An, mostly food and scooters', cover: 'hanoi' },
+  { place: 'Sydney', prompt: 'Two weeks in Australia: Sydney, a Great Barrier Reef dive and the outback', cover: 'sydney' },
+  { place: 'Hawaii', prompt: 'Family week on Maui in July, snorkelling, waterfalls and a sunrise at Haleakalā', cover: 'maui' },
+  { place: 'Kauai', prompt: 'Quiet week on Kauai for two, coastal hikes, beaches and sunsets', cover: 'kauai' },
+  { place: 'Grand Canyon', prompt: 'Southwest road trip from Las Vegas: Grand Canyon, Sedona and Zion in a week', cover: 'grand canyon' },
+  { place: 'New Orleans', prompt: 'Long weekend in New Orleans with friends, jazz, beignets and a swamp tour', cover: 'new orleans' },
+  { place: 'Chicago', prompt: 'Four days in Chicago in fall, architecture boat tour, deep dish and live blues', cover: 'chicago' },
+  { place: 'Whistler', prompt: 'Week in Vancouver and Whistler in February, skiing then a hot tub', cover: 'whistler' },
+  { place: 'Mexico City', prompt: 'Five days in Mexico City, tacos, museums and a day at the pyramids', cover: 'mexico city' },
+  { place: 'Buenos Aires', prompt: 'Ten days in Buenos Aires and Mendoza, steak, tango and Malbec', cover: 'buenos aires' },
+  { place: 'Rio de Janeiro', prompt: 'Week in Rio de Janeiro in February, beaches, samba and Sugarloaf at sunset', cover: 'rio de janeiro' },
+  { place: 'Patagonia', prompt: 'Eight days trekking Torres del Paine, the W circuit, tents or refugios', cover: 'torres del paine' },
+  { place: 'Cusco', prompt: 'Ten days in Peru: Cusco, the Sacred Valley and Machu Picchu', cover: 'cusco' },
+  { place: 'Lake Como', prompt: 'Slow week on Lake Como with the kids, boat rides, gelato and villages', cover: 'lake como' },
+  { place: 'Prague', prompt: 'Christmas markets weekend in Prague and Vienna, trains and hot wine', cover: 'prague' },
+  { place: 'Budapest', prompt: 'Four days in Budapest with friends, thermal baths and ruin bars', cover: 'budapest' },
+  { place: 'Amsterdam', prompt: 'Spring week in Amsterdam, tulips, canals and bike rides to the coast', cover: 'amsterdam' },
+  { place: 'Mykonos', prompt: 'Greek island hopping with friends in June, Mykonos, Naxos and Paros', cover: 'mykonos' },
+  { place: 'Dubrovnik', prompt: 'Ten days on the Croatian coast, Dubrovnik, Hvar and island ferries', cover: 'dubrovnik' },
+  { place: 'Istanbul', prompt: 'Five days in Istanbul with my mum, bazaars, mosques and Turkish breakfasts', cover: 'istanbul' },
+  { place: 'Zanzibar', prompt: 'Beach week in Zanzibar after a short Tanzania safari, relaxed and romantic', cover: 'zanzibar' },
+  { place: 'Singapore', prompt: 'Stopover in Singapore, hawker centres, gardens and a night safari', cover: 'singapore' },
+  { place: 'Lake Tahoe', prompt: 'Ski weekend at Lake Tahoe with friends, cabin, fireplace and fresh powder', cover: 'lake tahoe' },
+  { place: 'Big Sur', prompt: 'Pacific Coast Highway road trip from San Diego up to Big Sur and Monterey', cover: 'big sur' },
 ];
+
+/** Picks a fresh random set of examples on each visit: no two from the same city, none repeating the cover. */
+export function pickExamples(count = 6, avoid: string[] = []): typeof AI_EXAMPLES {
+  const pool = [...AI_EXAMPLES];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  // Ideas shown a moment ago go to the back, so a shuffle brings new ones.
+  pool.sort((a, b) => Number(avoid.includes(a.cover)) - Number(avoid.includes(b.cover)));
+  const seen = new Set<string>();
+  const out: typeof AI_EXAMPLES = [];
+  for (const e of pool) {
+    if (seen.has(e.cover) || seen.has(e.place) || !curatedCover(e.cover)) continue;
+    seen.add(e.cover);
+    seen.add(e.place);
+    out.push(e);
+    if (out.length === count) break;
+  }
+  return out;
+}
 
 /** A photo for a saved draft: the hand-picked cover of its main stay's city, or of a city named in its title or brief. */
 export function draftPhoto(r: SavedDraft): string | undefined {
@@ -417,11 +479,24 @@ export function DraftButton({ label, onPress, disabled, quiet, compact }: { labe
 export function ExampleCards({ selected, onPick }: { selected: string; onPick: (p: string) => void }) {
   // Two across on phones, so the six fit on about one screen.
   const phone = useWindowDimensions().width < 640;
+  const [examples, setExamples] = useState(() => pickExamples(6));
   return (
     <View style={{ gap: Spacing.three }}>
-      <SectionHead title="Need a spark?" sub="Tap a trip to start from it, then make it yours." />
+      <SectionHead
+        title="Need a spark?"
+        sub="Tap a trip to start from it, then make it yours."
+        right={
+          <Pressable
+            onPress={() => setExamples((cur) => pickExamples(6, cur.map((x) => x.cover)))}
+            accessibilityRole="button"
+            accessibilityLabel="Show new ideas"
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.shuffle, { borderColor: Accent, opacity: pressed ? 0.7 : 1, backgroundColor: hovered ? Accent + '18' : 'transparent' }]}>
+            <ThemedText style={{ color: Accent, fontWeight: '800', fontSize: 14 }}>🔀 Shuffle</ThemedText>
+          </Pressable>
+        }
+      />
       <Grid minWidth={phone ? 140 : 250} max={3} min={phone ? 2 : 1} gap={phone ? Spacing.two : Spacing.three} rowGap={phone ? Spacing.two : Spacing.three}>
-        {AI_EXAMPLES.map((e) => (
+        {examples.map((e) => (
           <PhotoCard key={e.prompt} uri={photo(e.cover)} seed={e.place} height={phone ? 170 : 190} selected={selected === e.prompt} onPress={() => onPick(e.prompt)} label={`Use example: ${e.prompt}`}>
             <ThemedText style={styles.cardKicker}>{e.place.toUpperCase()}</ThemedText>
             <ThemedText style={[styles.cardText, phone && { fontSize: 14, lineHeight: 18 }]} numberOfLines={phone ? 4 : 3}>
@@ -732,6 +807,7 @@ export function QuietLinks() {
 }
 
 const styles = StyleSheet.create({
+  shuffle: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#0B5D73' },
   draftHero: { minHeight: 380 },
   draftHeroInner: { flexGrow: 1, paddingTop: Spacing.four },
