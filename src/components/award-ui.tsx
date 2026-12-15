@@ -91,13 +91,14 @@ export function RewardsTile({ r }: { r: RewardsProgram }) {
   return (
     <Link href={rewardsHref(r.id)} asChild>
       <Pressable style={StyleSheet.flatten([styles.tile, { borderColor: theme.backgroundSelected }])}>
-        <MarkLogo mark={rewardsMark(r)} size={40} />
+        <MarkLogo mark={rewardsMark(r)} size={48} />
         <View style={{ flex: 1, gap: 2 }}>
           <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={1}>
             {r.name}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {holds ? (status && status !== 'member' ? `Yours · ${status}` : 'Yours') : r.by}
+            {r.by}
+            {holds ? <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>{status && status !== 'member' ? ` · Yours · ${status}` : ' · Yours'}</ThemedText> : null}
           </ThemedText>
         </View>
       </Pressable>

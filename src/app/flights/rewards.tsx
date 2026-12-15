@@ -8,7 +8,7 @@ export default function FlightRewardsScreen() {
   usePageMeta({ title: 'Flight rewards programs', description: 'Airline and credit card rewards programs, points calculators and short how-tos for flying on points.' });
   return (
     <Screen>
-      <FlightTabs active="rewards" intro="Every airline and card rewards program, the calculators, and short how-tos." />
+      <FlightTabs active="rewards" intro="Rewards: how each airline and bank points program works, what points are worth, and tools to check a redemption." />
       <RewardsHub scope="flights" />
     </Screen>
   );
