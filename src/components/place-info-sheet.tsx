@@ -36,7 +36,18 @@ import { Button } from './ui';
  * Costs nothing per view: our own stored row, votes and photo, and free Wikipedia/OpenStreetMap facts
  * (read from the database once someone has looked them up). No Google calls.
  */
-export function PlaceInfoSheet({ item, photoUrl, onClose }: { item: ItineraryItem; photoUrl?: string; onClose: () => void }) {
+export function PlaceInfoSheet({
+  item,
+  photoUrl,
+  onClose,
+  embedded,
+}: {
+  item: ItineraryItem;
+  photoUrl?: string;
+  onClose: () => void;
+  /** Drawn inside another sheet (Ask AI's quick look), which has its own frame, close and page link. */
+  embedded?: boolean;
+}) {
   const theme = useTheme();
   // Phones: the shared sheet is nearly edge to edge (for plans); this one gets a little breathing room.
   const phone = useWindowDimensions().width < 560;
@@ -93,14 +104,15 @@ export function PlaceInfoSheet({ item, photoUrl, onClose }: { item: ItineraryIte
     router.push(itemPlaceHref(item));
   };
 
-  return (
-    <ItemSheet onClose={onClose} panel={{ maxWidth: 560, backgroundColor: theme.background }}>
-      <View style={{ gap: Spacing.three, padding: phone ? Spacing.two : 0 }}>
+  const body = (
+      <View style={{ gap: Spacing.three, padding: phone && !embedded ? Spacing.two : 0 }}>
         <View style={styles.photo}>
           <Photo id={placeKey} url={photo} icon={type.icon} height={220} standIn={standInFor(category, subtype, name)} />
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} style={styles.close}>
-            <LineIcon name="x" color="#ffffff" size={16} />
-          </Pressable>
+          {embedded ? null : (
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} style={styles.close}>
+              <LineIcon name="x" color="#ffffff" size={16} />
+            </Pressable>
+          )}
         </View>
 
         <View style={{ gap: 4 }}>
@@ -166,9 +178,14 @@ export function PlaceInfoSheet({ item, photoUrl, onClose }: { item: ItineraryIte
               }}
             />
           ) : null}
-          <Button label="Open full page" variant="tertiary" onPress={openFull} />
+          {embedded ? null : <Button label="Open full page" variant="tertiary" onPress={openFull} />}
         </View>
       </View>
+  );
+  if (embedded) return body;
+  return (
+    <ItemSheet onClose={onClose} panel={{ maxWidth: 560, backgroundColor: theme.background }}>
+      {body}
     </ItemSheet>
   );
 }

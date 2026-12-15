@@ -256,6 +256,69 @@ export function ResourceSheet({
 
 type Render = (entries: Entry[] | null, empty: string) => ReactNode;
 
+/**
+ * A guide, list, neighbourhood, city, trip or sample day as a quick read-only list of its places (Ask AI's
+ * quick look): the same loading as the sheet above, without the add buttons or day picker.
+ */
+export function ResourcePreview({ resource: r }: { resource: TripResource }) {
+  const theme = useTheme();
+  const render: Render = (entries, empty) => {
+    if (!entries) {
+      return (
+        <ThemedText type="small" themeColor="textSecondary">
+          Loading its places…
+        </ThemedText>
+      );
+    }
+    if (!entries.length) {
+      return (
+        <ThemedText type="small" themeColor="textSecondary">
+          {empty}
+        </ThemedText>
+      );
+    }
+    return (
+      <View>
+        {entries.slice(0, 40).map((e, index) => {
+          const head = e.group && e.group !== entries[index - 1]?.group ? e.group : null;
+          return (
+            <View key={e.id}>
+              {head ? (
+                <ThemedText type="small" style={[styles.group, index > 0 && { marginTop: Spacing.three }]}>
+                  {head}
+                </ThemedText>
+              ) : null}
+              <View style={[styles.row, !head && index > 0 && { borderTopWidth: 1, borderColor: theme.backgroundElement }]}>
+                <EntryThumb entry={e} />
+                <View style={{ flex: 1, gap: 1, minWidth: 0 }}>
+                  <ThemedText type="smallBold" numberOfLines={1}>
+                    {e.name}
+                  </ThemedText>
+                  {e.line ? (
+                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                      {e.line}
+                    </ThemedText>
+                  ) : null}
+                </View>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    );
+  };
+  return (
+    <>
+      {r.kind === 'list' ? <ListEntries resource={r} render={render} /> : null}
+      {r.kind === 'area' ? <AreaEntries resource={r} render={render} /> : null}
+      {r.kind === 'city' ? <CityEntries resource={r} render={render} /> : null}
+      {r.kind === 'guide' ? <GuideEntries resource={r} render={render} /> : null}
+      {r.kind === 'trip' ? <TripEntries resource={r} render={render} preview /> : null}
+      {r.kind === 'day' ? <DayEntries resource={r} render={render} editable={false} /> : null}
+    </>
+  );
+}
+
 const THUMB = 44;
 /** A place's photo, or its kind's icon when there's none (a loose plan gets a dashed circle). */
 function EntryThumb({ entry: e }: { entry: Entry }) {
@@ -413,7 +476,7 @@ const planOf = (i: ItineraryItem): Entry['plan'] => {
  * Someone else's public trip kept with yours: its plans day by day (then its loose ideas), each ready to
  * go onto your itinerary. Flights, transport and stays are theirs to book, so only things to do are listed.
  */
-function TripEntries({ resource: r, render }: { resource: TripResource; render: Render }) {
+function TripEntries({ resource: r, render, preview }: { resource: TripResource; render: Render; preview?: boolean }) {
   const { loading } = useLoad(() => loadTrip(r.key), r.key);
   const trip = useStore(selectTrip(r.key), r.key);
   const owner = useStore(selectUser(trip?.ownerId ?? ''), trip?.ownerId ?? '');
@@ -444,9 +507,11 @@ function TripEntries({ resource: r, render }: { resource: TripResource; render: 
           </View>
         </TripCover>
       ) : null}
-      <ThemedText type="small" themeColor="textSecondary">
-        Tap + on any plan to put it on one of your days.
-      </ThemedText>
+      {preview ? null : (
+        <ThemedText type="small" themeColor="textSecondary">
+          Tap + on any plan to put it on one of your days.
+        </ThemedText>
+      )}
       {render(loading && !all.length ? null : entries, "This trip isn't public any more, or has nothing to do in it yet.")}
     </>
   );

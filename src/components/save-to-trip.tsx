@@ -18,7 +18,7 @@ import { pickTripFor } from './trip-save';
 /** Anything that can be saved as an idea: a place, or a festival or season. */
 export type Saveable = Pick<Place, 'title' | 'category' | 'subtype' | 'location' | 'photoUrl'>;
 
-const asItem = (p: Saveable & { tip?: string }): NewItem => ({
+export const asItem = (p: Saveable & { tip?: string }): NewItem => ({
   category: p.category,
   subtype: p.subtype,
   title: p.title,
