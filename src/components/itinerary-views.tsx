@@ -18,6 +18,7 @@ import { customTitle, FlightLabel, planExtraFacts, planFacts, toBookLabel, usePl
 import { MoveToItinerary } from './move-to-itinerary';
 import { BookingTag } from './trip-todos';
 import { WhoFaces } from './who-faces';
+import { JustChanged } from '@/components/just-changed';
 import { ThemedText } from './themed-text';
 import { LineIcon } from './line-icon';
 import { formatTime } from '@/lib/prefs';
@@ -533,9 +534,9 @@ export function PhotoDay({
 }) {
   const ring = (i: ItineraryItem, node: ReactNode) =>
     highlight?.has(i.id) ? (
-      <View key={i.id} style={styles.changed}>
+      <JustChanged key={i.id} itemId={i.id} flashedId={i.id}>
         {node}
-      </View>
+      </JustChanged>
     ) : (
       node
     );
