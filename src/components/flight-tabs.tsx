@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -7,19 +7,21 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type FlightTab = 'deals' | 'search' | 'points' | 'lounges' | 'guides';
-const TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/search' | '/flights/points' | '/flights/lounges' | '/flights/guides' }[] = [
+export type FlightTab = 'deals' | 'search' | 'points' | 'lounges' | 'airports' | 'airlines' | 'tips';
+const TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/search' | '/flights/points' | '/flights/lounges' | '/flights/airports' | '/flights/airlines' | '/flights/tips' }[] = [
   { value: 'deals', label: 'Deals', href: '/flights' },
   { value: 'search', label: 'Search', href: '/flights/search' },
   { value: 'points', label: 'Points', href: '/flights/points' },
   { value: 'lounges', label: 'Lounges', href: '/flights/lounges' },
-  { value: 'guides', label: 'Guides', href: '/flights/guides' },
+  { value: 'airports', label: 'Airports', href: '/flights/airports' },
+  { value: 'airlines', label: 'Airlines', href: '/flights/airlines' },
+  { value: 'tips', label: 'Tips', href: '/flights/tips' },
 ];
 
 /**
  * Explore → Flights, with its own quiet second row: Deals (cash fares, the default), Search (every
- * flight on a route and date), Points (award trips, calculators, programs), Lounges (who gets in where) and Guides (airports,
- * airlines, how-tos). Each is its own page, so every tab has a link.
+ * flight on a route and date), Points (award trips, then points and miles guides), Lounges (who gets in where), Airports, Airlines
+ * and Tips (short flying how-tos). Each is its own page, so every tab has a link. The row scrolls sideways when it is too long for a phone.
  */
 export function FlightTabs({ active, intro }: { active: FlightTab; intro?: string }) {
   const theme = useTheme();
@@ -28,7 +30,7 @@ export function FlightTabs({ active, intro }: { active: FlightTab; intro?: strin
       active="flights"
       intro={intro}
       sub={
-        <View style={[styles.row, { borderBottomColor: theme.backgroundSelected }]} accessibilityRole="tablist">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
           {TABS.map((t) => {
             const on = t.value === active;
             return (
@@ -41,14 +43,15 @@ export function FlightTabs({ active, intro }: { active: FlightTab; intro?: strin
               </Link>
             );
           })}
-        </View>
+        </ScrollView>
       }
     />
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: 1, marginTop: Spacing.one, marginBottom: Spacing.one },
+  scroll: { flexGrow: 0, borderBottomWidth: 1, marginTop: Spacing.one, marginBottom: Spacing.one },
+  row: { flexDirection: 'row', gap: Spacing.four },
   tab: { paddingTop: Spacing.one, paddingBottom: Spacing.two, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: 'transparent' },
   on: { borderBottomColor: Accent },
 });

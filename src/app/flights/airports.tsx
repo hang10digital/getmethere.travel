@@ -1,0 +1,54 @@
+import { useMemo, useState } from 'react';
+
+import { FlightTabs } from '@/components/flight-tabs';
+import { AirportTile } from '@/components/guide-tiles';
+import { FilterRow, Pill, SearchBox } from '@/components/explore-ui';
+import { ThemedText } from '@/components/themed-text';
+import { Grid, Screen } from '@/components/ui';
+import { airlineLabel, airportInfo, guideCodes, type AirportInfo } from '@/lib/airport-guide';
+import { norm } from '@/lib/geo';
+import { usePageMeta } from '@/lib/page-meta';
+
+const CONTINENTS = ['North America', 'Europe', 'Asia', 'Oceania', 'South America', 'Africa'] as const;
+
+/** Explore → Flights → Airports: all airports, the guide's busiest ~110, searchable by code, city, name, country or airline. */
+export default function AirportsScreen() {
+  usePageMeta({ title: 'Airport guides', description: 'Airport guides: terminals, airlines, lounges, getting into town, parking and hotels at the world\'s busiest airports.' });
+  const [query, setQuery] = useState('');
+  const [continent, setContinent] = useState<string | null>(null);
+  const all = useMemo(() => guideCodes().map((c) => airportInfo(c)).filter((a): a is AirportInfo => !!a), []);
+
+  const q = norm(query);
+  let shown = all.filter(
+    (a) =>
+      (!continent || a.continent === continent) &&
+      (!q ||
+        a.code.toLowerCase() === q ||
+        [a.city, a.name, a.country ?? '', a.region ?? '', ...a.airlines.map(airlineLabel)].some((s) => norm(s).includes(q))),
+  );
+  // A code that isn't in the guide still has a page.
+  const typed = /^[a-z]{3}$/.test(q) ? airportInfo(q) : null;
+  if (typed && !shown.some((a) => a.code === typed.code)) shown = [typed, ...shown];
+
+  return (
+    <Screen>
+      <FlightTabs active="airports" intro="The world's busiest airports: getting into town, airlines based there, lounges and cheap flights out." />
+      <SearchBox value={query} onChange={setQuery} placeholder="Code, city or airline, e.g. SAN, Tokyo, Delta" />
+      <FilterRow>
+        <Pill label="All" selected={!continent} onPress={() => setContinent(null)} />
+        {CONTINENTS.map((c) => (
+          <Pill key={c} label={c} selected={continent === c} onPress={() => setContinent(continent === c ? null : c)} />
+        ))}
+      </FilterRow>
+      {shown.length ? (
+        <Grid minWidth={240} max={4}>
+          {shown.map((a) => (
+            <AirportTile key={a.code} a={a} />
+          ))}
+        </Grid>
+      ) : (
+        <ThemedText themeColor="textSecondary">No airports match. Try a three-letter code.</ThemedText>
+      )}
+    </Screen>
+  );
+}

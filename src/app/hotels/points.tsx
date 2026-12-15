@@ -209,6 +209,8 @@ function HotelPointsScreenBody() {
         </Grid>
       </CitySection>
 
+      <HotelProgramsSection />
+
       {cards.length ? (
         <CitySection title="Card points that move to hotels">
           <Grid minWidth={240} max={3}>
@@ -230,6 +232,19 @@ const styles = StyleSheet.create({
   hub: { borderRadius: 14, padding: Spacing.three, gap: 4, height: '100%' },
 });
 
+/** Hotel programs: free for everyone, as the old Guides tab was. */
+function HotelProgramsSection() {
+  return (
+    <CitySection title="Hotel programs" note="How each program earns, what a free night costs, and what status gets you." more={{ href: '/rewards', label: 'All rewards programs' }}>
+      <Grid minWidth={240} max={3}>
+        {rewardsPrograms('hotel').map((r) => (
+          <RewardsTile key={r.id} r={r} />
+        ))}
+      </Grid>
+    </CitySection>
+  );
+}
+
 /** Points tools come with Explorer and Jetsetter (src/lib/plan-gates.ts); everyone else sees what they'd get. */
 export default function HotelPointsScreen() {
   usePageMeta({ title: 'Hotel stays on points', description: 'Hotel award stays you can book with points, with categories, perks and what each point is worth.' });
@@ -239,6 +254,7 @@ export default function HotelPointsScreen() {
     <Screen>
       <HotelTabs active="points" intro="Stay on points instead of cash: where hotel points go furthest, how each program prices a night, and the tricks that stretch them." />
       {access === false ? <PointsUpsell /> : null}
+      <HotelProgramsSection />
     </Screen>
   );
 }

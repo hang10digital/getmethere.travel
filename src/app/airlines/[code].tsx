@@ -45,7 +45,7 @@ export default function AirlineScreen() {
     return (
       <Screen>
         <ThemedText themeColor="textSecondary">We don&apos;t know an airline with the code {String(code ?? '').toUpperCase()}.</ThemedText>
-        <Link href="/airlines">
+        <Link href="/flights/airlines">
           <ThemedText style={{ color: Accent }}>See all airlines →</ThemedText>
         </Link>
       </Screen>
@@ -82,7 +82,7 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
           <Photo id={`airline-${a.code}`} url={photo.url} icon="✈️" height={340} now />
           {/* A soft shade at the bottom so the name reads on any photo. */}
           <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']} style={styles.shade} pointerEvents="none" />
-          <HeroTop links={[{ label: '← All airlines', href: '/airlines' }]} title={a.name} />
+          <HeroTop links={[{ label: '← All airlines', href: '/flights/airlines' }]} title={a.name} />
           <View style={styles.heroText} pointerEvents="none">
             <View style={styles.logo}>
               <Image source={{ uri: airlineLogoUrl(a.code) }} style={{ width: 40, height: 40 }} contentFit="contain" />
@@ -143,7 +143,7 @@ function PlainHero({ a }: { a: AirlineInfo }) {
   const theme = useTheme();
   return (
     <>
-      <BackLink parent={{ label: 'All airlines', href: '/airlines' }} title={a.name} />
+      <BackLink parent={{ label: 'All airlines', href: '/flights/airlines' }} title={a.name} />
       <View style={[styles.plainHero, { backgroundColor: theme.backgroundElement }]}>
         <View style={styles.plainLogo}>
           <Image source={{ uri: airlineLogoUrl(a.code) }} style={{ width: 52, height: 52 }} contentFit="contain" />
@@ -401,7 +401,7 @@ function Partners({ a, text }: { a: AirlineInfo; text: string }) {
 
 /** Quiet links to the airline index and the rewards guides. */
 function MoreAirlines({ a }: { a: AirlineInfo }) {
-  const links: { href: Href; label: string }[] = [{ href: '/airlines', label: 'All airline guides' }];
+  const links: { href: Href; label: string }[] = [{ href: '/flights/airlines', label: 'All airline guides' }];
   if (a.alliance) links.push({ href: '/rewards', label: 'Rewards program guides' });
   return <QuietLinks links={links} />;
 }
