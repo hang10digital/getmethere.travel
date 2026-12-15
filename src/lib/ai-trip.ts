@@ -390,6 +390,12 @@ export async function saveDraft(draft: TripDraft, coverUrl?: string): Promise<st
     // A real flight's fare goes in the trip budget, like + Add to trip from Flights → Search.
     if (d.flight && id) await setItemCost(trip.id, id, { amount: d.flight.price, currency: d.flight.currency, perPerson: false }).catch(() => undefined);
   }
+  // Mark it as made with AI (Trips you made with AI) and take the draft out of the drafts in progress.
+  // Both need ai-trips.sql; before it's run they quietly do nothing.
+  if (supabase) {
+    await supabase.from('trips').update({ made_with_ai: true }).eq('id', trip.id).then(() => undefined, () => undefined);
+    if (draft.id) await supabase.from('ai_drafts').update({ trip_id: trip.id }).eq('id', draft.id).then(() => undefined, () => undefined);
+  }
   return trip.id;
 }
 
@@ -411,7 +417,14 @@ export type SavedDraft = { id: string; prompt: string; details: TripDetails | nu
 /** The traveller's recent drafts, newest first. Empty when the table isn't set up yet or in demo mode. */
 export async function recentDrafts(): Promise<SavedDraft[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase.from('ai_drafts').select('id,prompt,details,draft,created_at').order('created_at', { ascending: false }).limit(20);
+  // Only drafts still in progress: one saved as a trip shows under Trips you made with AI instead.
+  const query = (inProgress: boolean) => {
+    const q = supabase!.from('ai_drafts').select('id,prompt,details,draft,created_at').order('created_at', { ascending: false }).limit(20);
+    return inProgress ? q.is('trip_id', null) : q;
+  };
+  let { data, error } = await query(true);
+  // Before ai-trips.sql there is no trip_id column: show every draft, as before.
+  if (error) ({ data, error } = await query(false));
   if (error || !data) return [];
   return (data as { id: string; prompt: string; details: TripDetails | null; draft: TripDraft; created_at: string }[])
     .filter((r) => r.draft && Array.isArray(r.draft.items))

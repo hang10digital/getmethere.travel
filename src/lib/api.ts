@@ -245,6 +245,32 @@ function cacheTripRows(rows: TripRow[]) {
   store.cacheTrips(rows.map(toTrip));
 }
 
+/**
+ * Your trips saved from the AI planner, newest first, a page at a time, with how many there are in all.
+ * Needs trips.made_with_ai (ai-trips.sql): before that, none. Demo mode: your trips with the planner's ✨ cover.
+ */
+export async function myAiTrips(offset = 0, limit = 6): Promise<{ trips: Trip[]; total: number }> {
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) return { trips: [], total: 0 };
+  if (!supabase) {
+    const all = storeSnapshot()
+      .trips.filter((t) => t.ownerId === user.id && t.coverEmoji === '✨')
+      .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+    return { trips: all.slice(offset, offset + limit), total: all.length };
+  }
+  const { data, error, count } = await db()
+    .from('trips')
+    .select(TRIP_SELECT, { count: 'exact' })
+    .eq('owner_id', user.id)
+    .eq('made_with_ai', true)
+    .order('created_at', { ascending: false })
+    .range(offset, offset + limit - 1);
+  if (error || !data) return { trips: [], total: 0 };
+  const rows = data as unknown as TripRow[];
+  cacheTripRows(rows);
+  return { trips: rows.map(toTrip), total: count ?? rows.length };
+}
+
 // ---------- Auth ----------
 
 /** Loads the signed-in user (if any) and keeps the cache in sync with sign-in and sign-out. */
