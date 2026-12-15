@@ -604,12 +604,23 @@ export async function POST(request: Request): Promise<Response> {
     .filter((r): r is string => typeof r === 'string' && ctx.cards.has(r.trim()) && !seen.has(r.trim()) && !!seen.add(r.trim()))
     .slice(0, MAX_CARDS)
     .map((r) => ctx.cards.get(r.trim())!);
+  const picked = cards.length;
+  // A live flight or hotel search or a directions button is only ever made to be shown: never drop one,
+  // or the reply says "I've set up a search" with nothing under it.
+  if (!offTopic) {
+    for (const [ref, c] of ctx.cards) {
+      if (['flights', 'hotels', 'directions'].includes(c.kind) && !seen.has(ref) && cards.length < MAX_CARDS) {
+        seen.add(ref);
+        cards.push(c);
+      }
+    }
+  }
   // It looked trips or places up but listed no cards (it happens on low effort): the reply then reads
   // "Here are…" with nothing under it. Show the top results it found instead, in the order they came back.
-  if (!offTopic && !cards.length) {
+  if (!offTopic && !picked) {
     const found = [...ctx.cards].filter(([ref, c]) => !pageRefs.has(ref) && ['trip', 'place', 'experience', 'guide', 'airport'].includes(c.kind));
     const kind = found[0]?.[1].kind;
-    cards = found.filter(([, c]) => c.kind === kind).slice(0, 4).map(([, c]) => c);
+    cards = [...found.filter(([, c]) => c.kind === kind).slice(0, 4).map(([, c]) => c), ...cards].slice(0, MAX_CARDS);
   }
   const result = {
     reply: linkify((parsed.reply ?? '').trim(), ctx.links) || 'Sorry, I lost my train of thought. Try again?',

@@ -3,10 +3,14 @@
  * server has STAY22_API_KEY). We never take bookings: each hotel opens the booking site through Stay22
  * with our ID, so Stay22 and the site are the merchant and we earn a commission.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { apiBase } from './affiliate';
-import { selectCurrentUser, useStore } from './store';
+import { upcomingTrips } from './home';
+import { samePlace } from './trip-check';
+import { tripStops } from './trip-route';
+import { selectCurrentUser, selectMyTrips, useStore } from './store';
+import type { ItineraryItem, Trip } from './types';
 
 export type HotelOffer = { supplier: string; total: number; link: string };
 export type HotelResult = {
@@ -76,21 +80,46 @@ export function useHotelSearch(s: StaySearch | null): { loading: boolean; answer
 /** "San Diego (SAN)" → "San Diego": a hotel search is about the town, not the airport code. */
 export const placeText = (v: string) => v.replace(/\s*\([A-Za-z]{3}\)\s*$/, '').trim();
 
-/** The traveller's home city from their profile ("San Diego, California"), or empty. */
+/** The traveller's home city from their profile ("San Diego, California"), or empty. Never a place to suggest hotels. */
 export function useHomeCity(): string {
   const user = useStore(selectCurrentUser);
   return user?.homeCity?.trim() ?? '';
+}
+
+/**
+ * Where the next upcoming trip needs a hotel: the first town on the soonest trip that isn't home, preferring one
+ * with no stay booked yet. Falls back to the trip's destination. Empty when there's no such trip.
+ */
+export function nextTripCity(trips: Trip[], items: ItineraryItem[], home: string, today = new Date().toISOString().slice(0, 10)): string {
+  const away = (name?: string) => !!name?.trim() && !(home && samePlace(placeText(name), townOf(home)));
+  for (const trip of upcomingTrips(trips, today)) {
+    const mine = items.filter((i) => i.tripId === trip.id);
+    const stops = tripStops(mine).filter((s) => away(placeText(s.name)));
+    const hasStay = (name: string) => mine.some((i) => i.category === 'stay' && samePlace(i.details.location ?? i.title, name));
+    const stop = stops.find((s) => !hasStay(s.name)) ?? stops[0];
+    if (stop) return placeText(stop.name);
+    if (away(trip.destination)) return placeText(trip.destination!);
+  }
+  return '';
+}
+
+/** The town of the next trip that needs a hotel (see nextTripCity), or empty. */
+export function useNextTripCity(): string {
+  const home = useHomeCity();
+  const trips = useStore(selectMyTrips);
+  const items = useStore((s) => s.items);
+  return useMemo(() => nextTripCity(trips, items, home), [trips, items, home]);
 }
 
 /** Just the town of the home city: "San Diego". */
 export const townOf = (city: string) => city.split(',')[0].trim();
 
 /**
- * A Where field that starts on the link's ?where=, else the traveller's home city. The profile can load
- * a moment after the page, so home fills in then, unless they've already typed or cleared the field.
+ * A Where field that starts on the link's ?where=, else the next trip's city (never home). Trips can load
+ * a moment after the page, so it fills in then, unless they've already typed or cleared the field.
  */
 export function useWhereField(param?: string): [string, (v: string) => void] {
-  const home = useHomeCity();
+  const home = useNextTripCity();
   const [where, setWhere] = useState(param ?? home);
   const touched = useRef(param !== undefined || !!home);
   useEffect(() => {

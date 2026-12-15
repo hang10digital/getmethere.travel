@@ -1,5 +1,5 @@
 import { Link, router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Faq, Tag, tint } from '@/components/pricing-ui';
@@ -12,6 +12,7 @@ import { formatCredits } from '@/lib/ai-trip';
 import { useTravelCredits } from '@/lib/billing';
 import { creditUses, draftsLabel, packBonus } from '@/lib/credit-uses';
 import { usePageMeta } from '@/lib/page-meta';
+import { creditLabel, myCreditHistory, type CreditEntry } from '@/lib/payments';
 import { planById } from '@/lib/plans';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
@@ -169,6 +170,8 @@ export default function CreditsScreen() {
         </View>
       </View>
 
+      {user ? <CreditHistory /> : null}
+
       <View style={{ marginTop: Spacing.five, gap: 0, maxWidth: 820 }}>
         <ThemedText type="smallBold" style={{ fontSize: 20, marginBottom: Spacing.two }}>
           Questions
@@ -178,6 +181,80 @@ export default function CreditsScreen() {
         <Faq q="What happens if I run out?" a="Nothing breaks. AI features wait until you top up or your plan's credits arrive on the 1st. Flight searches show recent prices, and you can type flights in yourself." />
       </View>
     </Screen>
+  );
+}
+
+/** What added and used your credits, newest first, 25 at a time. Plan refills on the 1st aren't logged one by one. */
+function CreditHistory() {
+  const theme = useTheme();
+  const [rows, setRows] = useState<CreditEntry[] | null | undefined>(undefined);
+  const [more, setMore] = useState(true);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    myCreditHistory()
+      .then((r) => {
+        if (!live) return;
+        setRows(r);
+        setMore(!!r && r.length >= 25);
+      })
+      .catch(() => live && setRows(null));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const loadMore = async () => {
+    if (!rows?.length) return;
+    setBusy(true);
+    const next = await myCreditHistory(rows[rows.length - 1].created_at).catch(() => null);
+    setBusy(false);
+    if (!next) return;
+    setRows([...rows, ...next]);
+    setMore(next.length >= 25);
+  };
+  return (
+    <View style={{ marginTop: Spacing.five }}>
+      <Card title="Credits history">
+        {rows === undefined ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Loading…
+          </ThemedText>
+        ) : rows === null ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            We couldn&apos;t load your history just now.
+          </ThemedText>
+        ) : !rows.length ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Nothing yet. Credits you add and use will show here.
+          </ThemedText>
+        ) : (
+          <View>
+            {rows.map((r, i) => (
+              <View key={r.id} style={[styles.histRow, i > 0 && { borderTopWidth: 1, borderColor: theme.backgroundElement }]}>
+                <ThemedText type="small" themeColor="textSecondary" style={{ width: 96 }}>
+                  {new Date(r.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                </ThemedText>
+                <ThemedText type="small" style={{ flex: 1 }} numberOfLines={1}>
+                  {creditLabel(r)}
+                </ThemedText>
+                <ThemedText type="smallBold" style={r.delta > 0 ? { color: Accent } : undefined}>
+                  {r.delta > 0 ? '+' : '−'}
+                  {formatCredits(Math.abs(r.delta))}
+                </ThemedText>
+              </View>
+            ))}
+            {more ? <Button label={busy ? 'Loading…' : 'Show more'} variant="tertiary" onPress={loadMore} disabled={busy} /> : null}
+          </View>
+        )}
+        <ThemedText type="small" themeColor="textSecondary">
+          Your plan&apos;s monthly credits are added on the 1st and aren&apos;t listed one by one. Receipts for packs are in{' '}
+          <ThemedText type="small" style={{ color: Accent }} onPress={() => router.push('/account/billing')}>
+            Plan & billing
+          </ThemedText>
+          .
+        </ThemedText>
+      </Card>
+    </View>
   );
 }
 
@@ -274,6 +351,7 @@ const styles = StyleSheet.create({
   colBig: { flex: 1.4 },
   full: { alignSelf: 'stretch' },
   card: { borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.three },
+  histRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: 9 },
   useRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   amountBox: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingHorizontal: Spacing.three, width: 120 },
