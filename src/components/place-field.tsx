@@ -21,6 +21,7 @@ export function PlaceField({
   onChange,
   placeholder,
   continents,
+  airports,
   known,
   extra = [],
   idle = [],
@@ -30,6 +31,8 @@ export function PlaceField({
   onChange: (v: string) => void;
   placeholder: string;
   continents?: boolean;
+  /** Flights: list a city's airports under it, and keep an exact match in the list. */
+  airports?: boolean;
   known?: Set<string>;
   extra?: string[];
   idle?: Hint[];
@@ -39,14 +42,14 @@ export function PlaceField({
   const hints = useMemo(() => {
     if (!focused) return [];
     if (!value.trim()) return idle;
-    const places: Hint[] = searchPlaces(value, { continents, known });
+    const places: Hint[] = searchPlaces(value, { continents, known, airports, limit: airports ? 8 : undefined });
     const q = value.trim().toLowerCase();
     for (const e of extra) {
       if (places.length >= 6) break;
       if (e.toLowerCase().startsWith(q) && !places.some((p) => p.label.toLowerCase() === e.toLowerCase())) places.push({ label: e });
     }
-    return places.filter((p) => p.label.toLowerCase() !== q);
-  }, [focused, value, continents, known, extra, idle]);
+    return airports ? places : places.filter((p) => p.label.toLowerCase() !== q);
+  }, [focused, value, continents, airports, known, extra, idle]);
   return (
     <View style={styles.wrap}>
       <View style={[styles.box, { borderColor: focused ? theme.textSecondary : theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}>

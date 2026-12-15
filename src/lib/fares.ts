@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 
 import { apiBase } from './affiliate';
 import type { FlightDeal } from './deals';
-import { resolvePlace } from './geo';
+import { resolvePlace, sameCityAirports } from './geo';
 
 type Fare = Omit<FlightDeal, 'cabin' | 'live'> & { countryCode: string; airlineCode: string; link: string };
 type Answer = { origin?: string; originCity?: string; fares?: Fare[]; error?: string };
@@ -41,7 +41,9 @@ function load(origin: string): Promise<Answer> {
 export function originCode(text?: string): string | undefined {
   const place = text?.trim() ? resolvePlace(text) : undefined;
   if (!place || (place.kind !== 'airport' && place.kind !== 'city')) return;
-  return place.keys.find((k) => k.startsWith('a:'))?.slice(2);
+  // A city with several airports searches its biggest one (London → LHR, New York → JFK).
+  const codes = place.keys.filter((k) => k.startsWith('a:')).map((k) => k.slice(2));
+  return place.kind === 'airport' ? codes[0] : sameCityAirports(codes[0] ?? '')[0] ?? codes[0];
 }
 
 /** Fares from `origin` (an IATA code), or from the visitor's nearest airport when it's empty. */
