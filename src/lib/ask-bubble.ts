@@ -35,6 +35,27 @@ export const useAskBubbleOpen = () => useSyncExternalStore(subscribe, () => open
 /** Opened at least once this visit (the panel then stays mounted, keeping the conversation). */
 export const useAskBubbleUsed = () => useSyncExternalStore(subscribe, () => used, () => false);
 
+/**
+ * A question typed somewhere else on the page (the Home and city ask boxes): opens the panel, which asks it
+ * as a new question. Kept until the panel takes it, so it also works when the panel mounts for the first time.
+ */
+let waiting: { q: string; n: number } | null = null;
+let asks = 0;
+export const askInBubble = (q: string) => {
+  const m = q.trim();
+  if (!m) return;
+  waiting = { q: m, n: ++asks };
+  openAskBubble();
+};
+/** Changes each time askInBubble is called (0 before). */
+export const useBubbleAsk = () => useSyncExternalStore(subscribe, () => waiting?.n ?? 0, () => 0);
+/** The waiting question, taken (only once). */
+export const takeBubbleAsk = () => {
+  const w = waiting;
+  waiting = null;
+  return w?.q ?? null;
+};
+
 /** The conversation on screen in the panel (null before the first question), for "Full page". */
 let panelChat: string | null = null;
 export const setPanelChat = (id: string | null) => {
