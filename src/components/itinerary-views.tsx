@@ -643,6 +643,27 @@ export function SpanMarkerRow({ marker, onPress, open }: { marker: SpanMarker; o
   );
 }
 
+/** The places a day happens in, for its header: where plans are (or arrive), else where you sleep. Up to 3. */
+export function dayPlaces(dayItems: ItineraryItem[], nights: SpanMarker[]): string[] {
+  const out: string[] = [];
+  // "mammoth" typed on one plan is the same place as "Mammoth Lakes" on another: list it once.
+  const words = (p: string) => p.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const add = (raw?: string) => {
+    const p = raw?.trim();
+    if (!p) return;
+    const w = words(p);
+    const same = out.findIndex((o) => {
+      const ow = words(o);
+      return w.every((x) => ow.includes(x)) || ow.every((x) => w.includes(x));
+    });
+    if (same < 0) out.push(p);
+    else if (words(out[same]).length < w.length) out[same] = p;
+  };
+  for (const i of dayItems) add(i.category === 'travel' ? i.details.to : i.details.location);
+  if (!out.length) for (const n of nights) add(n.item.details.location);
+  return out.slice(0, 3);
+}
+
 /**
  * The top of a day in the Photos, Cards and List views: a calendar tile, "Day 3 · Friday", and a line
  * with where you are, so days stand apart at a glance. Where you sleep is a "Tonight" band at the
