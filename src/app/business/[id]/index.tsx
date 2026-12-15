@@ -8,11 +8,15 @@ import { Breakdown, change, Funnel, KpiTile, LineChart, SmallBars } from '@/comp
 import { BusinessLogo, OwnerPreview, placeHrefFor, VerifiedTag, WEEKDAYS } from '@/components/business-ui';
 import { FilterRow, Pill } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, ErrorText, Field, Grid, Row, Screen } from '@/components/ui';
+import { PhoneField, joinForSave, splitForField } from '@/components/phone-field';
+import { DateField } from '@/components/date-field';
+import { TimeSelect } from '@/components/time-select';
+import { Button, Card, CharCount, Chip, ErrorText, Field, Grid, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   BUSINESS_LIMITS,
+  OFFER_ICONS,
   BUSINESS_PRICE_LABEL,
   businessStats,
   cleanLink,
@@ -23,6 +27,7 @@ import {
   type Business,
   type StatsDay,
 } from '@/lib/business';
+import { parseDay, serializeDay, type DayHours } from '@/lib/business-hours';
 import { usePageTitle } from '@/lib/nav-trail';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { selectCurrentUser, useStore } from '@/lib/store';
@@ -111,6 +116,7 @@ function Dashboard({ business: b, welcome, tab: startTab }: { business: Business
               logo={b.paid ? b.logo_url : null}
               about={b.about}
               offer={b.paid ? b.offer : null}
+              offerIcon={b.offer_icon}
               highlights={b.highlights}
               featured={b.paid && b.featured_ok}
               bookDirect={b.paid && !!b.booking_url}
@@ -150,7 +156,7 @@ function OwnerHeader({ business: b, cover, pageHref }: { business: Business; cov
       <View style={styles.headRow}>
         <View style={[styles.logoWrap, { backgroundColor: theme.background, borderColor: theme.background }]}>
           {b.logo_url ? (
-            <BusinessLogo url={b.logo_url} size={72} />
+            <BusinessLogo url={b.logo_url} size={96} />
           ) : (
             <View style={[styles.logoBlank, { backgroundColor: theme.backgroundElement }]}>
               <ThemedText style={{ fontSize: 28, fontWeight: '700' }} themeColor="textSecondary">
@@ -385,7 +391,7 @@ function Editor({ business: b }: { business: Business }) {
   const theme = useTheme();
   const [about, setAbout] = useState(b.about ?? '');
   const [website, setWebsite] = useState(b.website ?? '');
-  const [phone, setPhone] = useState(b.phone ?? '');
+  const [phone, setPhone] = useState(() => splitForField(b.phone));
   const [email, setEmail] = useState(b.contact_email ?? '');
   const [booking, setBooking] = useState(b.booking_url ?? '');
   const [photos, setPhotos] = useState<string[]>(b.photos ?? []);
@@ -393,9 +399,10 @@ function Editor({ business: b }: { business: Business }) {
   const [logo, setLogo] = useState<string | null>(b.logo_url);
   const [highlights, setHighlights] = useState<string[]>(b.highlights ?? []);
   const [newHighlight, setNewHighlight] = useState('');
-  const [hours, setHours] = useState<string[]>(b.hours?.length === 7 ? b.hours : Array(7).fill(''));
+  const [hours, setHours] = useState<DayHours[]>(() => (b.hours?.length === 7 ? b.hours : Array(7).fill('')).map(parseDay));
   const [offer, setOffer] = useState(b.offer ?? '');
   const [offerUntil, setOfferUntil] = useState(b.offer_until ?? '');
+  const [offerIcon, setOfferIcon] = useState<string>(b.offer_icon ?? OFFER_ICONS[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -408,20 +415,20 @@ function Editor({ business: b }: { business: Business }) {
       const contact = email.trim().toLowerCase();
       if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)) throw new Error('That email doesn’t look right.');
       const until = offerUntil.trim();
-      if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) throw new Error('Write the offer’s end date as YYYY-MM-DD, or leave it empty.');
       await updateBusiness(b.id, {
         about,
         website: cleanLink(website, 'Website'),
-        phone,
+        phone: joinForSave(phone.country, phone.text),
         contact_email: contact,
         booking_url: cleanLink(booking, 'Booking link'),
         photos,
         cover_photo: cover,
         logo_url: logo,
         highlights: highlights.map((h) => h.trim()).filter(Boolean),
-        hours: hours.some((h) => h.trim()) ? hours.map((h) => h.trim()) : [],
+        hours: hours.some((h) => h.state !== 'unset') ? hours.map(serializeDay) : [],
         offer: offer.trim() || null,
         offer_until: offer.trim() && until ? until : null,
+        offer_icon: offerIcon,
       });
       setSaved(true);
     } catch (e) {
@@ -481,7 +488,7 @@ function Editor({ business: b }: { business: Business }) {
               </Pressable>
             )}
           </View>
-          <View style={{ width: 130, gap: Spacing.one }}>
+          <View style={{ width: 200, gap: Spacing.one }}>
             <ThemedText type="smallBold">{b.paid ? 'Logo' : 'Logo (Business plan)'}</ThemedText>
             {logo ? (
               <View style={[styles.logoBox, { borderColor: theme.backgroundSelected, backgroundColor: '#fff' }]}>
@@ -574,7 +581,7 @@ function Editor({ business: b }: { business: Business }) {
         />
         <View style={{ gap: Spacing.two }}>
           <ThemedText type="smallBold">
-            Highlights <ThemedText type="small" themeColor="textSecondary">(up to {BUSINESS_LIMITS.highlights}, short)</ThemedText>
+            Highlights <ThemedText type="small" themeColor="textSecondary">({highlights.length} of {BUSINESS_LIMITS.highlights}, up to {BUSINESS_LIMITS.highlight} characters each)</ThemedText>
           </ThemedText>
           {highlights.length ? (
             <View style={styles.chips}>
@@ -587,6 +594,7 @@ function Editor({ business: b }: { business: Business }) {
           ) : null}
           {highlights.length < BUSINESS_LIMITS.highlights ? (
             <View style={styles.addRow}>
+              <View style={{ flex: 1, gap: 4 }}>
               <TextInput
                 value={newHighlight}
                 onChangeText={setNewHighlight}
@@ -594,8 +602,12 @@ function Editor({ business: b }: { business: Business }) {
                 maxLength={BUSINESS_LIMITS.highlight}
                 placeholder="e.g. Rooftop pool, Dogs welcome, Late kitchen"
                 placeholderTextColor={theme.textSecondary}
-                style={[styles.input, { color: theme.text, backgroundColor: theme.background }]}
+                style={[styles.input, { flex: 0, color: theme.text, backgroundColor: theme.background }]}
               />
+              <View style={{ alignItems: 'flex-end' }}>
+                <CharCount value={newHighlight} max={BUSINESS_LIMITS.highlight} />
+              </View>
+              </View>
               <Button label="Add" variant="secondary" onPress={addHighlight} />
             </View>
           ) : null}
@@ -604,34 +616,70 @@ function Editor({ business: b }: { business: Business }) {
 
       <Card style={styles.card}>
         <View style={styles.spread}>
-          <SectionTitle title="Opening hours" note="Leave a day empty if you’d rather not say." />
+          <SectionTitle title="Opening hours" note="Pick Closed, Open (no times) or Open with times for each day. Leave it on “Not shown” to say nothing." />
           <Pressable onPress={() => setHours(Array(7).fill(hours[0]))} hitSlop={6}>
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
               Copy Monday to every day
             </ThemedText>
           </Pressable>
         </View>
-        {WEEKDAYS.map((d, i) => (
-          <View key={d} style={styles.hoursRow}>
-            <ThemedText type="small" style={{ width: 100 }}>
-              {d}
-            </ThemedText>
-            <TextInput
-              value={hours[i]}
-              onChangeText={(v) => setHours(hours.map((h, j) => (j === i ? v : h)))}
-              maxLength={BUSINESS_LIMITS.hours}
-              placeholder={i === 0 ? 'e.g. 11 am – 10 pm, or Closed' : ''}
-              placeholderTextColor={theme.textSecondary}
-              style={[styles.input, { color: theme.text, backgroundColor: theme.background }]}
-            />
-          </View>
-        ))}
+        {WEEKDAYS.map((d, i) => {
+          const h = hours[i];
+          const setDay = (v: DayHours) => setHours(hours.map((x, j) => (j === i ? v : x)));
+          return (
+            <View key={d} style={[styles.hoursRow, { zIndex: 10 - i }]}>
+              <ThemedText type="small" style={{ width: 100 }}>
+                {d}
+              </ThemedText>
+              <View style={styles.hoursControls}>
+                <Chip label="Not shown" selected={h.state === 'unset'} onPress={() => setDay({ state: 'unset' })} />
+                <Chip label="Closed" selected={h.state === 'closed'} onPress={() => setDay({ state: 'closed' })} />
+                <Chip label="Open" selected={h.state === 'open'} onPress={() => setDay({ state: 'open' })} />
+                <Chip label="Open with times" selected={h.state === 'times'} onPress={() => setDay(h.state === 'times' ? h : { state: 'times', from: '09:00', to: '17:00' })} />
+                {h.state === 'times' ? (
+                  <View style={styles.timesRow}>
+                    <TimeSelect label={`${d} opens`} value={h.from} onChange={(from) => setDay({ ...h, from })} />
+                    <ThemedText type="small" themeColor="textSecondary">
+                      to
+                    </ThemedText>
+                    <TimeSelect label={`${d} closes`} value={h.to} onChange={(to) => setDay({ ...h, to })} />
+                  </View>
+                ) : null}
+                {h.state === 'text' ? (
+                  <View style={styles.timesRow}>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Saved as “{h.text}”. Pick a choice above to replace it.
+                    </ThemedText>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
       </Card>
 
       <Card style={styles.card}>
         <SectionTitle title={b.paid ? 'Special offer' : 'Special offer (Business plan)'} note="One line at the top of your owner section, like “10% off direct bookings” or “Free dessert with dinner on Tuesdays”." />
         <Field label="Offer" placeholder="Leave empty for none" value={offer} onChangeText={setOffer} maxLength={BUSINESS_LIMITS.offer} />
-        <Field label="Ends on (optional, YYYY-MM-DD)" placeholder="2027-01-31" value={offerUntil} onChangeText={setOfferUntil} maxLength={10} autoCapitalize="none" />
+        <View style={{ gap: Spacing.one }}>
+          <ThemedText type="smallBold">Icon</ThemedText>
+          <View style={styles.chips}>
+            {OFFER_ICONS.map((ic) => (
+              <Pressable
+                key={ic}
+                onPress={() => setOfferIcon(ic)}
+                accessibilityRole="button"
+                accessibilityLabel={`Use ${ic} icon`}
+                style={[styles.iconBtn, { backgroundColor: theme.background, borderColor: offerIcon === ic ? Accent : theme.backgroundSelected, borderWidth: offerIcon === ic ? 2 : 1 }]}>
+                <ThemedText style={{ fontSize: 22 }}>{ic}</ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.three, flexWrap: 'wrap' }}>
+          <DateField label="Ends on (optional)" value={offerUntil} onChange={setOfferUntil} min={new Date().toISOString().slice(0, 10)} />
+          {offerUntil ? <Button label="No end date" variant="tertiary" onPress={() => setOfferUntil('')} /> : null}
+        </View>
         {!b.paid ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
             You can save it now. It shows on your page while you’re on the Business plan.
@@ -643,7 +691,7 @@ function Editor({ business: b }: { business: Business }) {
         <SectionTitle title="Contact and booking" />
         <Grid minWidth={220} max={2} gap={Spacing.three} rowGap={Spacing.three}>
           <Field label="Website" placeholder="https://" value={website} onChangeText={setWebsite} maxLength={BUSINESS_LIMITS.url} autoCapitalize="none" />
-          <Field label="Phone" value={phone} onChangeText={setPhone} maxLength={BUSINESS_LIMITS.phone} keyboardType="phone-pad" />
+          <PhoneField country={phone.country} text={phone.text} onChange={setPhone} />
           <Field label="Email for guests" value={email} onChangeText={setEmail} maxLength={BUSINESS_LIMITS.email} keyboardType="email-address" autoCapitalize="none" />
         </Grid>
         <View style={{ gap: Spacing.one }}>
@@ -753,8 +801,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, flexWrap: 'wrap', paddingHorizontal: Spacing.three, marginTop: -Spacing.two },
   cover: { height: 180, borderRadius: 20, overflow: 'hidden' },
-  logoWrap: { borderRadius: 20, borderWidth: 4, marginTop: -48 },
-  logoBlank: { width: 72, height: 72, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  logoWrap: { borderRadius: 24, borderWidth: 4, marginTop: -56 },
+  logoBlank: { width: 96, height: 96, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   planChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 },
   tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#8883' },
   tab: { paddingVertical: Spacing.two, borderBottomWidth: 2, marginBottom: -1 },
@@ -770,7 +818,7 @@ const styles = StyleSheet.create({
   todoDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5 },
   lookRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   coverBox: { height: 130, borderRadius: 12, overflow: 'hidden' },
-  logoBox: { width: 130, height: 130, borderRadius: 16, overflow: 'hidden', borderWidth: 1 },
+  logoBox: { width: 200, height: 200, borderRadius: 16, overflow: 'hidden', borderWidth: 1 },
   thumbBox: { height: 100, borderRadius: 12, overflow: 'hidden' },
   thumb: { width: '100%', height: '100%' },
   thumbActions: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-between', padding: 6, backgroundColor: 'rgba(0,0,0,0.45)' },
@@ -778,7 +826,10 @@ const styles = StyleSheet.create({
   addPhoto: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  addRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
+  addRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   input: { flex: 1, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: 10, fontSize: 15 },
-  hoursRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  hoursRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  hoursControls: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap', flexShrink: 1 },
+  iconBtn: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  timesRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 });

@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { Link, router, type Href } from 'expo-router';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { PlaceBusiness, PlaceEvent } from '@/lib/business';
+import { showDay } from '@/lib/business-hours';
 import { citySlug } from '@/lib/discover';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
@@ -92,20 +93,20 @@ export function OwnerSection({ business, name, onTap }: { business: Owned; name:
   const theme = useTheme();
   const highlights = business.highlights ?? [];
   const hours = business.hours ?? [];
-  if (!business.about && !business.contact_email && !business.offer && !highlights.length && !hours.length && !business.logo_url) return <VerifiedLine />;
+  if (!business.about && !business.offer && !highlights.length && !hours.length && !business.logo_url) return <VerifiedLine />;
   const today = (new Date().getDay() + 6) % 7;
   return (
     <View style={[styles.owner, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.ownerHead}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 }}>
-          <BusinessLogo url={business.logo_url} size={36} />
+          <BusinessLogo url={business.logo_url} size={56} />
           <ThemedText type="smallBold">From the owner</ThemedText>
         </View>
         <VerifiedTag />
       </View>
       {business.offer ? (
         <View style={[styles.offer, { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText type="smallBold">🎁 {business.offer}</ThemedText>
+          <ThemedText type="smallBold">{business.offer_icon || '🎁'} {business.offer}</ThemedText>
           {business.offer_until ? (
             <ThemedText type="small" themeColor="textSecondary">
               {offerEnds(business.offer_until)}
@@ -132,23 +133,11 @@ export function OwnerSection({ business, name, onTap }: { business: Owned; name:
                 {d}
               </ThemedText>
               <ThemedText type={i === today ? 'smallBold' : 'small'} themeColor={i === today ? undefined : 'textSecondary'}>
-                {hours[i] || '–'}
+                {showDay(hours[i])}
               </ThemedText>
             </View>
           ))}
         </View>
-      ) : null}
-      {business.contact_email ? (
-        <Pressable
-          onPress={() => {
-            onTap?.('website_click');
-            void Linking.openURL(`mailto:${business.contact_email}`);
-          }}
-          hitSlop={6}>
-          <ThemedText type="small" style={{ color: Accent }} numberOfLines={1}>
-            ✉️ Email {name}
-          </ThemedText>
-        </Pressable>
       ) : null}
     </View>
   );
@@ -164,6 +153,7 @@ export function OwnerPreview({
   logo,
   about,
   offer,
+  offerIcon,
   highlights,
   featured,
   bookDirect,
@@ -174,6 +164,7 @@ export function OwnerPreview({
   logo?: string | null;
   about?: string | null;
   offer?: string | null;
+  offerIcon?: string | null;
   highlights?: string[];
   featured?: boolean;
   bookDirect?: boolean;
@@ -194,7 +185,7 @@ export function OwnerPreview({
       </View>
       <View style={{ padding: Spacing.three, gap: Spacing.two }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' }}>
-          <BusinessLogo url={logo} size={32} />
+          <BusinessLogo url={logo} size={48} />
           <ThemedText type="smallBold" style={{ fontSize: 18, flexShrink: 1 }} numberOfLines={1}>
             {name}
           </ThemedText>
@@ -203,7 +194,7 @@ export function OwnerPreview({
         {offer ? (
           <View style={[styles.offer, { backgroundColor: theme.backgroundElement }]}>
             <ThemedText type="small" style={{ fontWeight: '600' }} numberOfLines={1}>
-              🎁 {offer}
+              {offerIcon || '🎁'} {offer}
             </ThemedText>
           </View>
         ) : null}
@@ -266,7 +257,7 @@ export function VerifiedTag() {
 }
 
 const styles = StyleSheet.create({
-  owner: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
+  owner: { borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.three },
   ownerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, flexWrap: 'wrap' },
   tag: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two, paddingVertical: 1, alignSelf: 'flex-start' },
   tagText: { fontSize: 11, lineHeight: 16, fontWeight: '600' },
