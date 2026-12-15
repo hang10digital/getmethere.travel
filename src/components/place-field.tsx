@@ -7,7 +7,7 @@ import { searchPlaces } from '@/lib/geo';
 
 import { ThemedText } from './themed-text';
 
-export type Hint = { label: string; detail?: string };
+export type Hint = { label: string; detail?: string; badge?: string };
 
 /**
  * A labelled place box ("From", "To") that suggests airports, cities, states, countries (and, with
@@ -84,6 +84,13 @@ export function PlaceField({
               }}
               style={({ pressed }) => [styles.option, pressed ? { backgroundColor: theme.backgroundElement } : null]}>
               <ThemedText type="small">{h.label}</ThemedText>
+              {h.badge ? (
+                <View style={[styles.badge, { backgroundColor: theme.backgroundSelected }]}>
+                  <ThemedText type="small" style={styles.badgeText}>
+                    {h.badge}
+                  </ThemedText>
+                </View>
+              ) : null}
               {h.detail ? (
                 <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.detail}>
                   {h.detail}
@@ -105,4 +112,6 @@ const styles = StyleSheet.create({
   list: { position: 'absolute', top: '100%', left: Spacing.three, right: Spacing.three, marginTop: 4, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.one, zIndex: 20 },
   option: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   detail: { flexShrink: 1, fontSize: 12 },
+  badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 },
+  badgeText: { fontSize: 11, fontWeight: '600' },
 });

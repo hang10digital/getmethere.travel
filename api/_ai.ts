@@ -122,10 +122,19 @@ export async function signedInUser(token: string): Promise<Me | null> {
   if (!userRes.ok) return null;
   const user = (await userRes.json()) as { id?: string };
   if (!user.id) return null;
-  const profRes = await fetch(`${c.url}/rest/v1/profiles?select=plan,home_airport,home_city&id=eq.${encodeURIComponent(user.id)}`, { headers });
+  // Since scraper-lockdown.sql only the card columns (plan, home_city…) can be read straight from profiles;
+  // home_airport comes from profiles_for(), which returns it for your own profile.
+  const profRes = await fetch(`${c.url}/rest/v1/profiles?select=plan,home_city&id=eq.${encodeURIComponent(user.id)}`, { headers });
   if (!profRes.ok) return null;
-  const [p] = (await profRes.json()) as { plan?: string; home_airport?: string; home_city?: string }[];
-  return { id: user.id, plan: p?.plan ?? 'free', homeAirport: p?.home_airport ?? undefined, homeCity: p?.home_city ?? undefined, headers, url: c.url };
+  const [p] = (await profRes.json()) as { plan?: string; home_city?: string }[];
+  let homeAirport: string | undefined;
+  try {
+    const own = await fetch(`${c.url}/rest/v1/rpc/profiles_for`, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ p_ids: [user.id] }) });
+    if (own.ok) homeAirport = ((await own.json()) as { home_airport?: string | null }[])[0]?.home_airport ?? undefined;
+  } catch {
+    // Not needed to sign in.
+  }
+  return { id: user.id, plan: p?.plan ?? 'free', homeAirport, homeCity: p?.home_city ?? undefined, headers, url: c.url };
 }
 
 /** Calls one of the ai_credits functions as the traveller. Null when it fails (e.g. the SQL hasn't run). */

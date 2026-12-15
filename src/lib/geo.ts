@@ -26,6 +26,8 @@ export type Place = {
   country?: string;
   continent?: Continent;
   size: number;
+  /** A small tag beside a suggestion, like "Main airport". */
+  badge?: string;
 };
 
 const CONTINENTS: Record<string, Continent> = {
@@ -237,6 +239,8 @@ export function placeOf(text?: string): Place | undefined {
 const MAIN_AIRPORTS = new Set(
   'LHR JFK CDG HND MXP ORD IAD FCO SVO IST KIX ICN GRU EZE PVG PEK BKK IAH DFW LAX MIA ARN BER GIG CGK YYZ YUL OSL CPH HEL WAW BUH OTP BOM DEL SJO SAL MEX TXL BSB SSA'.split(' '),
 );
+/** Secondary airports far from the city that mostly serve budget airlines (Paris Beauvais, London Luton…). */
+const BUDGET_AIRPORTS = new Set('BVA LTN STN BGY CIA TSF HHN NYO CRL EIN GRO PSA WMI'.split(' '));
 const airportRank = (code: string) => (MAIN_AIRPORTS.has(code) ? 10 : 0) + (data().airports.get(code)?.size ?? 0);
 
 const KIND_ORDER: Record<PlaceKind, number> = { continent: 0, country: 1, city: 2, airport: 3, region: 4 };
@@ -291,8 +295,15 @@ export function searchPlaces(typed: string, opts: { continents?: boolean; known?
       continue;
     }
     codes.sort((x, y) => airportRank(y) - airportRank(x));
-    flat.push({ ...p, detail: `City · all airports (${codes.join(', ')})` });
-    for (const c of codes) if (flat.length < (opts.limit ?? 6) + 4) flat.push(airportPlace(airports.get(c)!));
+    const [main, ...others] = codes;
+    flat.push({ ...p, detail: `City · searches ${main}, also ${others.join(', ')}` });
+    codes.forEach((c, i) => {
+      if (flat.length >= (opts.limit ?? 6) + 4) return;
+      const a = airportPlace(airports.get(c)!);
+      const where = a.detail.replace(/^Airport · /, '');
+      if (i === 0) flat.push({ ...a, badge: 'Main airport', detail: `Airport · ${where}` });
+      else flat.push({ ...a, detail: `Airport · ${BUDGET_AIRPORTS.has(c) ? 'Secondary, often budget airlines' : 'Secondary airport'} · ${where}` });
+    });
   }
   const seen2 = new Set<string>();
   return flat.filter((p) => !seen2.has(p.label) && seen2.add(p.label)).slice(0, opts.limit ?? 6);
