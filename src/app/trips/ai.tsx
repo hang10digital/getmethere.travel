@@ -1,6 +1,6 @@
 import { Redirect, router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { FindPlannerLink } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
@@ -34,7 +34,8 @@ import { CheckAction, TripCheckCard, useTripCheck } from '@/components/trip-chec
 import { fixAllAsk } from '@/lib/trip-check';
 import { AiHero, AiModeTabs, chipIcon, CreditsBadge, DraftButton, DraftHero, GlassButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
 import { ItemRow } from '@/components/item-row';
-import { CompactRow, ItemSheet, PhotoDay } from '@/components/itinerary-views';
+import { CompactRow, ItemSheet, PhotoDay, SpanMarkerRow } from '@/components/itinerary-views';
+import { spanMarkers, type SpanMarker } from '@/lib/essentials';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { rateAi } from '@/lib/ai-feedback';
 import { AiFeedbackBar } from '@/components/ai-feedback-bar';
@@ -54,7 +55,9 @@ export default function PlanWithAiScreen() {
   const [prompt, setPrompt] = useState('');
   const [draft, setDraft] = useState<TripDraft | null>(null);
   const [busy, setBusy] = useState<'drafting' | 'refining' | 'saving' | null>(null);
+  // What the last change by chat added, moved or edited (ringed) and removed (named), kept until the next change.
   const [changed, setChanged] = useState<Set<string>>(new Set());
+  const [removed, setRemoved] = useState<string[]>([]);
   // The version before the last change by chat, so Try again can redo that change.
   const [prev, setPrev] = useState<TripDraft | null>(null);
   const [chatText, setChatText] = useState('');
@@ -119,6 +122,8 @@ export default function PlanWithAiScreen() {
     setError(null);
     setDraft(null);
     setPrev(null);
+    setChanged(new Set());
+    setRemoved([]);
     try {
       const d = await draftTrip(ask, details);
       setDraft(d);
@@ -155,7 +160,8 @@ export default function PlanWithAiScreen() {
       setDraft(d);
       setPrev(before);
       setChanged(fresh);
-      setTimeout(() => setChanged(new Set()), 12000);
+      const kept = new Set(d.items.map((i) => i.title.trim()));
+      setRemoved([...new Set(before.items.map((i) => i.title.trim()).filter((t) => t && !kept.has(t)))]);
       // Recent drafts keep the latest version of this conversation only.
       if (d.id) {
         setRecent((r) => [{ id: d.id!, prompt, details, draft: d, createdAt: new Date().toISOString() }, ...r.filter((x) => x.id !== before.id)].slice(0, 20));
@@ -205,6 +211,7 @@ export default function PlanWithAiScreen() {
     if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails(withDetails(details, r.details));
     setChatText('');
     setChanged(new Set());
+    setRemoved([]);
     setError(null);
     setDetailsOpen(false);
     setConfirmDelete(false);
@@ -220,6 +227,7 @@ export default function PlanWithAiScreen() {
     setPrompt('');
     setChatText('');
     setChanged(new Set());
+    setRemoved([]);
     setError(null);
     setDetailsOpen(false);
     setConfirmDelete(false);
@@ -411,6 +419,11 @@ export default function PlanWithAiScreen() {
         ideas={ideas}
         coverUrl={coverUrl}
         changed={changed}
+        removed={removed}
+        onClearChanges={() => {
+          setChanged(new Set());
+          setRemoved([]);
+        }}
         wide={wide}
         onOpen={setOpenItem}
         top={
@@ -459,6 +472,7 @@ export default function PlanWithAiScreen() {
             onSend={refine}
             busy={busy === 'refining'}
             perChange={perChange}
+            wide={wide}
             feedback={draft.chat?.length ? <AiFeedbackBar key={`${draft.id}:${draft.chat.length}`} onRate={rateDraft} onRetry={retryDraft} retrying={!!busy} /> : null}
           />
         }
@@ -487,6 +501,8 @@ function DraftView({
   ideas,
   coverUrl,
   changed,
+  removed,
+  onClearChanges,
   wide,
   onOpen,
   top,
@@ -497,6 +513,9 @@ function DraftView({
   ideas: ItineraryItem[];
   coverUrl?: string;
   changed: Set<string>;
+  /** Plans the last change took out, by name. */
+  removed: string[];
+  onClearChanges: () => void;
   wide: boolean;
   onOpen: (i: ItineraryItem) => void;
   /** The brief, trip check and details panel, above the plan. */
@@ -511,14 +530,22 @@ function DraftView({
   const [view, setView] = useState<DraftLayout>('cards');
   const show = (group: ItineraryItem[]) => {
     if (view === 'photos') return <PhotoDay items={group} onOpen={onOpen} highlight={changed} />;
-    const ring = (i: ItineraryItem, node: React.ReactNode) => (
-      <View key={i.id} style={changed.has(i.id) ? styles.changed : undefined}>
-        {node}
-      </View>
-    );
+    const ring = (i: ItineraryItem, node: React.ReactNode) =>
+      changed.has(i.id) ? (
+        <View key={i.id} style={[styles.changed, { borderColor: Accent }]}>
+          <View style={[styles.changedTag, { backgroundColor: Accent }]}>
+            <ThemedText style={styles.changedTagText}>✨ Just changed</ThemedText>
+          </View>
+          {node}
+        </View>
+      ) : (
+        <View key={i.id}>{node}</View>
+      );
     if (view === 'list') return <View>{group.map((i) => ring(i, <CompactRow item={i} onPress={() => onOpen(i)} />))}</View>;
     return <View style={{ gap: Spacing.two }}>{group.map((i) => ring(i, <ItemRow item={i} />))}</View>;
   };
+  // Every day from the first to the last, so a day with only a hotel night still shows where you sleep.
+  const allDays = days.length ? daysBetween(days[0], days[days.length - 1]) : [];
   const dayHead = (badge: string, title: string, sub: string) => (
     <View style={styles.dayHead}>
       <View style={[styles.dayBadge, { backgroundColor: Accent }]}>
@@ -545,12 +572,34 @@ function DraftView({
         </View>
         <Segmented options={LAYOUTS} value={view} onChange={setView} accessibilityLabel="Layout" small />
       </View>
-      {days.map((day, n) => {
+      {changed.size || removed.length ? (
+        <View style={[styles.changeNote, { backgroundColor: Accent + '14', borderColor: Accent + '55' }]}>
+          <ThemedText type="small" style={{ flex: 1 }}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>✨ Your last change: </ThemedText>
+            {[
+              changed.size ? `${changed.size} ${changed.size === 1 ? 'plan' : 'plans'} added or changed (ringed below)` : '',
+              removed.length ? `removed ${removed.slice(0, 3).join(', ')}${removed.length > 3 ? ` and ${removed.length - 3} more` : ''}` : '',
+            ]
+              .filter(Boolean)
+              .join('; ')}
+            .
+          </ThemedText>
+          <Pressable onPress={onClearChanges} accessibilityRole="button" accessibilityLabel="Clear highlights" hitSlop={8}>
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>Clear</ThemedText>
+          </Pressable>
+        </View>
+      ) : null}
+      {allDays.map((day, n) => {
         const group = items.filter((i) => i.day === day).sort(byTime);
+        // As on the trip page: check-outs before the day's plans, "🌙 Tonight · Night 2 of 3" after them.
+        const { morning, evening } = spanMarkers(items, day);
+        const bands = (ms: SpanMarker[]) => ms.map((m) => <SpanMarkerRow key={`${m.kind}|${m.item.id}`} marker={m} onPress={() => onOpen(m.item)} />);
         return (
           <View key={day} style={{ gap: Spacing.two }}>
             {dayHead(String(n + 1), `Day ${n + 1}`, `${formatDay(day)} · ${group.length} ${group.length === 1 ? 'plan' : 'plans'}`)}
-            {show(group)}
+            {bands(morning)}
+            {group.length ? show(group) : null}
+            {bands(evening)}
           </View>
         );
       })}
@@ -609,7 +658,9 @@ function DraftChat({
   busy,
   perChange,
   feedback,
+  wide,
 }: {
+  wide: boolean;
   draft: TripDraft;
   text: string;
   onText: (t: string) => void;
@@ -623,8 +674,12 @@ function DraftChat({
   const chat = draft.chat?.length ? draft.chat : [{ role: 'assistant' as const, content: 'Here’s a first plan. Tell me what to change: a day, a hotel, the pace, anything.' }];
   const followups = draft.followups?.length ? draft.followups : busy ? [] : ['Make it more relaxed', 'Cheaper places to stay', 'Add a special dinner'];
   const canSend = !busy && !!text.trim();
+  // The panel stays within the screen: the chat scrolls inside it (newest at the bottom) and the box stays in view.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const screenH = useWindowDimensions().height;
+  const maxHeight = Math.max(440, screenH - (wide ? 140 : 160));
   return (
-    <View style={[styles.chat, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+    <View style={[styles.chat, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, maxHeight }]}>
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.chatHead}>
         <View style={styles.chatAvatarLg}>
           <ThemedText style={{ fontSize: 20, lineHeight: 24 }}>✨</ThemedText>
@@ -634,9 +689,13 @@ function DraftChat({
           <ThemedText style={styles.chatSub}>Ask for any change. I update the plan and keep the rest.</ThemedText>
         </View>
       </LinearGradient>
-      <View style={styles.chatBody}>
+      <ScrollView
+        ref={scroller}
+        style={{ flexShrink: 1 }}
+        contentContainerStyle={styles.chatBody}
+        onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}>
         <View style={{ gap: Spacing.two }}>
-          {chat.slice(-8).map((t, n) =>
+          {chat.map((t, n) =>
             t.role === 'user' ? (
               <View key={n} style={[styles.bubble, styles.userBubble, { backgroundColor: Accent }]}>
                 <ThemedText type="small" style={{ color: '#ffffff' }}>
@@ -688,6 +747,8 @@ function DraftChat({
             </View>
           </View>
         ) : null}
+      </ScrollView>
+      <View style={styles.composerWrap}>
         <View style={[styles.composer, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
           <TextInput
             value={text}
@@ -729,7 +790,10 @@ function DraftChat({
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   chatCol: { width: 380, gap: Spacing.three },
-  changed: { borderWidth: 2, borderColor: Accent, borderRadius: 14, padding: 2 },
+  changed: { borderWidth: 2, borderRadius: 16, padding: 3, paddingTop: 14, marginTop: 8 },
+  changedTag: { position: 'absolute', top: -11, left: 12, zIndex: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 },
+  changedTagText: { color: '#ffffff', fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 0.3 },
+  changeNote: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   chat: {
     borderWidth: 1,
     borderRadius: 20,
@@ -745,6 +809,7 @@ const styles = StyleSheet.create({
   chatTitle: { color: '#ffffff', fontSize: 18, lineHeight: 22, fontWeight: '800' },
   chatSub: { color: 'rgba(255,255,255,0.88)', fontSize: 13, lineHeight: 18 },
   chatBody: { padding: Spacing.three, gap: Spacing.three },
+  composerWrap: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.three, paddingTop: Spacing.one },
   aiRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
   chatAvatar: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   bubble: { borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, maxWidth: '88%' },
