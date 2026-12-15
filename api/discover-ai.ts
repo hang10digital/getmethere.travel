@@ -6,7 +6,7 @@
  *     sorts: [{ value, label }], picks?: { noun: "cities", from?: [{ id, label }] } }
  *   Authorization: Bearer <the signed-in traveller's Supabase access token>
  *
- * The ✨ AI switch in the Discover search bars (Cities, Trips, Flights, Hotels). One small Claude call turns a
+ * The ✨ AI switch in the Discover search bars (Cities, Trips, Lists, Sample days, Flights, Hotels). One small Claude call turns a
  * question into that page's own filters and sort, so the normal results update and the traveller can tweak
  * them. "Best" is a judgement filters can't make, so it may also name a few top picks: from the page's own
  * list when it sends one (hotels, flight destinations), else by name (cities), which the app then matches to
@@ -25,12 +25,14 @@ const MAX_FIELDS = 12;
 const MAX_OPTIONS = 300;
 const MAX_PICK_LIST = 400;
 const MAX_PICKS = 6;
-const PAGES = ['cities', 'trips', 'flights', 'hotels'] as const;
+const PAGES = ['cities', 'trips', 'lists', 'days', 'flights', 'hotels'] as const;
 type Page = (typeof PAGES)[number];
 
 const ABOUT: Record<Page, string> = {
   cities: 'Discover → Cities: cities travellers go to, each with things to do, how long people stay and the months they go.',
   trips: 'Discover → Trips: real trip itineraries other travellers shared, which people copy and make their own.',
+  lists: 'Discover → Trips → Lists: lists of favourite places (where to eat, drink, see, stay) that travellers made for cities around the world.',
+  days: 'Discover → Trips → Sample days: single real days from travellers\' trips, stop by stop, in cities around the world.',
   flights: 'Discover → Flights → Deals: cheap round-trip and one-way fares from one airport or city to many destinations.',
   hotels: 'Discover → Hotels: a hand-picked list of hotels worth a trip, by brand and country.',
 };
