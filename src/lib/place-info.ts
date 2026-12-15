@@ -93,11 +93,34 @@ export type OsmInfo = {
 type Address = Record<string, string | undefined>;
 function formatAddress(a: Address | undefined): string | undefined {
   if (!a) return undefined;
-  const street = [a.house_number, a.road ?? a.pedestrian ?? a.footway].filter(Boolean).join(' ');
-  const town = a.city ?? a.town ?? a.village ?? a.municipality;
+  const road = a.road ?? a.pedestrian ?? a.footway;
+  // Japan and other places without street names number blocks inside a district ("Ōtemachi 1-chōme 9"):
+  // the district stands in for the street, so a house number never shows on its own.
+  const street = road
+    ? [a.house_number, road].filter(Boolean).join(' ')
+    : [a.quarter ?? a.neighbourhood, a.quarter ? a.neighbourhood : undefined, a.house_number].filter(Boolean).join(' ') || undefined;
+  const town = a.city ?? a.town ?? a.village ?? a.municipality ?? a.city_district;
+  // Wards ("Chiyoda") read better with their city or prefecture after them ("Chiyoda, Tokyo").
+  const region = !a.city && a.city_district ? (a.state ?? a.province) : undefined;
   const local = [town, a.postcode].filter(Boolean).join(' ');
-  const out = [street, a.suburb && a.suburb !== town ? a.suburb : undefined, local].filter(Boolean).join(', ');
+  const out = [street, a.suburb && a.suburb !== town && !street?.includes(a.suburb) ? a.suburb : undefined, local, region !== town ? region : undefined]
+    .filter(Boolean)
+    .join(', ');
   return out || undefined;
+}
+
+/**
+ * A street address worth showing for a place, or undefined: not just the town again, and not a partial one
+ * that starts with a bare number ("1, Chiyoda 100-0004", from before addresses were formatted with their
+ * district). The plan's Address row, the place pop-up and the place page all use this, so they agree.
+ */
+export function usableAddress(address: string | undefined | null, townName?: string): string | undefined {
+  const a = address?.trim();
+  if (!a) return undefined;
+  const first = a.split(',')[0].trim();
+  if (townName && first.toLowerCase() === townName.trim().toLowerCase()) return undefined;
+  if (!/\p{L}/u.test(first)) return undefined;
+  return a;
 }
 
 const osmCache = new Map<string, Promise<OsmInfo | null>>();
