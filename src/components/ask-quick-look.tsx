@@ -19,8 +19,9 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
 import { copyTrip, PlanLimitError } from '@/lib/api';
-import { askCardPath, type AskCard } from '@/lib/ask-cards';
-import { guideHeartKey } from '@/lib/hearts';
+import { askCardPath, PHOTO_CARD_KINDS, type AskCard } from '@/lib/ask-cards';
+import { airlineLogoUrl } from '@/lib/airlines';
+import { areaHeartKey, dayHeartKey, guideHeartKey } from '@/lib/hearts';
 import { askToJoin } from '@/lib/join-prompt';
 import { standInFor } from '@/lib/stock-photos';
 import { selectCurrentUser, useStore } from '@/lib/store';
@@ -28,13 +29,25 @@ import type { TripResource } from '@/lib/trip-resources';
 import type { Category, ItineraryItem } from '@/lib/types';
 
 /** The cards a quick look can show: the ones with a page of their own (or a ticket link). */
-export type LookCard = Extract<AskCard, { kind: 'trip' | 'place' | 'experience' | 'guide' | 'airport' }>;
+export type LookCard = Extract<AskCard, { kind: (typeof PHOTO_CARD_KINDS)[number] }>;
 
 const SIDE_W = 460;
 /** The Ask AI side panel's width (ask-bubble.tsx): a quick look from the panel opens beside it. */
 const PANEL_W = 420;
 
-const KICKER: Record<LookCard['kind'], string> = { trip: 'Trip', place: 'Place', experience: 'Tickets', guide: 'Travel guide', airport: 'Airport' };
+const KICKER: Record<LookCard['kind'], string> = {
+  trip: 'Trip',
+  place: 'Place',
+  experience: 'Tickets',
+  guide: 'Travel guide',
+  airport: 'Airport',
+  list: 'List',
+  day: 'Sample day',
+  area: 'Neighbourhood',
+  airline: 'Airline',
+  brand: 'Hotel group',
+  rewards: 'Rewards program',
+};
 
 const resourceOf = (kind: TripResource['kind'], key: string, name: string, location?: string): TripResource => ({
   tripId: '',
@@ -187,6 +200,91 @@ function Body({ card }: { card: LookCard }) {
       </>
     );
   }
+  if (card.kind === 'list') {
+    return (
+      <>
+        {card.photo ? <Banner colors={['#5b3b8c', '#0E9F8B']} icon="" image={card.photo} /> : null}
+        <Title title={card.title} sub={[`${card.places} places`, card.saves ? `${card.saves} ${card.saves === 1 ? 'save' : 'saves'}` : '', card.ranked ? 'Ranked' : ''].filter(Boolean).join(' · ')} />
+        <ResourcePreview resource={resourceOf('list', card.id, card.title, card.cityKey)} />
+      </>
+    );
+  }
+  if (card.kind === 'day') {
+    return (
+      <>
+        <Title title={card.title} sub={card.month ? `A real traveller’s day in ${card.month}` : 'A real traveller’s day'} />
+        <ResourcePreview resource={resourceOf('day', dayHeartKey(card.cityKey, card.dayId), card.title, card.cityKey)} />
+      </>
+    );
+  }
+  if (card.kind === 'area') {
+    return (
+      <>
+        <Banner colors={['#0B5D73', '#3b8fa8']} icon="🏘️" />
+        <Title title={card.name} />
+        {card.tags.length ? <Chips items={card.tags} /> : null}
+        <ThemedText type="small" style={{ lineHeight: 20 }}>
+          {card.blurb}
+        </ThemedText>
+        <ResourcePreview resource={resourceOf('area', areaHeartKey(card.cityKey, card.areaKey), card.name, card.cityKey)} />
+      </>
+    );
+  }
+  if (card.kind === 'airline') {
+    return (
+      <>
+        <Banner colors={['#20304a', '#3b6fa8']} icon="" logo={airlineLogoUrl(card.code)} />
+        <Title title={`${card.name} (${card.code})`} sub={[card.alliance ?? 'No alliance', card.country].filter(Boolean).join(' · ')} />
+        {card.summary ? (
+          <ThemedText type="small" style={{ lineHeight: 20 }}>
+            {card.summary}
+          </ThemedText>
+        ) : null}
+        <Facts
+          rows={[
+            card.loyalty ? ['Rewards program', card.loyalty] : null,
+            card.hubs.length ? ['Hubs', card.hubs.join(' · ')] : null,
+          ]}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          The full page has its cabins, lounges, bags and how to earn and use its miles.
+        </ThemedText>
+      </>
+    );
+  }
+  if (card.kind === 'brand') {
+    return (
+      <>
+        <Banner colors={['#3a2b4a', '#8a5a9a']} icon="🏨" />
+        <Title title={card.name} sub={card.loyalty ? `Rewards: ${card.loyalty}` : 'No points program'} />
+        <ThemedText type="small" style={{ lineHeight: 20 }}>
+          {card.summary}
+        </ThemedText>
+        {card.brands.length ? <Chips items={card.brands} max={8} /> : null}
+      </>
+    );
+  }
+  if (card.kind === 'rewards') {
+    return (
+      <>
+        <Banner colors={['#6b4e10', '#c8962a']} icon={card.programKind === 'card' ? '💳' : card.programKind === 'hotel' ? '🏨' : '✈️'} />
+        <Title title={card.name} sub={`By ${card.by} · earns ${card.unit}`} />
+        <ThemedText type="small" style={{ lineHeight: 20 }}>
+          {card.summary}
+        </ThemedText>
+        {card.uses.length ? (
+          <View style={{ gap: 6 }}>
+            <ThemedText type="smallBold">Good ways to use it</ThemedText>
+            {card.uses.map((u) => (
+              <ThemedText key={u} type="small" style={{ lineHeight: 20 }}>
+                • {u}
+              </ThemedText>
+            ))}
+          </View>
+        ) : null}
+      </>
+    );
+  }
   if (card.kind === 'airport') {
     return (
       <>
@@ -248,6 +346,11 @@ function Actions({ card, onOpenFull, onClose }: { card: LookCard; onOpenFull?: (
     const key = guideHeartKey(card.cityKey, card.areaKey);
     add = () => pickTripFor({ kind: 'guide', key, name: card.title, location: card.cityKey });
     save = <HeartButton thing={{ kind: 'guide', key, name: card.title, location: card.cityKey }} look="text" withLabel />;
+  } else if (card.kind === 'list' || card.kind === 'day' || card.kind === 'area') {
+    const key = card.kind === 'list' ? card.id : card.kind === 'day' ? dayHeartKey(card.cityKey, card.dayId) : areaHeartKey(card.cityKey, card.areaKey);
+    const name = card.kind === 'area' ? card.name : card.title;
+    add = () => pickTripFor({ kind: card.kind, key, name, location: card.cityKey });
+    save = <HeartButton thing={{ kind: card.kind, key, name, location: card.cityKey }} look="text" withLabel />;
   } else if (card.kind === 'place') {
     const place = { title: card.name, category: card.category as 'stay' | 'activity', subtype: card.subtype ?? 'other', location: card.location ?? card.cityKey, photoUrl: card.photo };
     add = () => openTripPicker({ name: card.name, where: place.location, items: [asItem(place)] });
@@ -295,20 +398,44 @@ function Title({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-function Banner({ colors, icon, image }: { colors: [string, string]; icon: string; image?: string }) {
+function Banner({ colors, icon, image, logo }: { colors: [string, string]; icon: string; image?: string; logo?: string }) {
   return (
-    <View style={[styles.photo, { height: 110 }]}>
+    <View style={[styles.photo, { height: image ? 160 : 110 }]}>
       {image ? <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={colors} style={StyleSheet.absoluteFill} />}
-      <ThemedText style={{ fontSize: 34, lineHeight: 40 }}>{icon}</ThemedText>
+      {logo ? (
+        <View style={styles.logoBox}>
+          <Image source={{ uri: logo }} style={{ width: 54, height: 54 }} contentFit="contain" />
+        </View>
+      ) : icon ? (
+        <ThemedText style={{ fontSize: 34, lineHeight: 40 }}>{icon}</ThemedText>
+      ) : null}
     </View>
   );
 }
 
-function Chips({ items }: { items: string[] }) {
+function Facts({ rows }: { rows: ([string, string] | null)[] }) {
+  const theme = useTheme();
+  const shown = rows.filter((r): r is [string, string] => !!r);
+  if (!shown.length) return null;
+  return (
+    <View style={[styles.facts, { borderColor: theme.backgroundSelected }]}>
+      {shown.map(([label, value]) => (
+        <View key={label} style={{ gap: 2 }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {label}
+          </ThemedText>
+          <ThemedText type="small">{value}</ThemedText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Chips({ items, max = 5 }: { items: string[]; max?: number }) {
   const theme = useTheme();
   return (
     <View style={styles.chips}>
-      {items.slice(0, 5).map((s) => (
+      {items.slice(0, max).map((s) => (
         <View key={s} style={[styles.chip, { backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="small">{s}</ThemedText>
         </View>
@@ -334,5 +461,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   photo: { borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  logoBox: { width: 72, height: 72, borderRadius: 16, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  facts: { gap: Spacing.two, paddingTop: Spacing.two, borderTopWidth: 1 },
   chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
 });

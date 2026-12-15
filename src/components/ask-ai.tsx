@@ -22,6 +22,7 @@ import { rateAi } from '@/lib/ai-feedback';
 import { ASK_CREDITS, minAskCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiPlanError, afterSpend, formatCredits, getAiCredits, type AiCredits } from '@/lib/ai-trip';
 import { airlineLogoUrl } from '@/lib/airlines';
+import { areaHeartKey, dayHeartKey } from '@/lib/hearts';
 import { formatDay } from '@/lib/dates';
 import { money } from '@/lib/deals';
 import { directionsUrl } from '@/lib/directions';
@@ -31,6 +32,7 @@ import { useHotelSearch } from '@/lib/hotel-search';
 import { askToJoin } from '@/lib/join-prompt';
 import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
+import { PHOTO_CARD_KINDS } from '@/lib/ask-cards';
 import { setPanelChat, takeBubbleAsk, useBubbleAsk, type AskPage } from '@/lib/ask-bubble';
 import type { User } from '@/lib/types';
 
@@ -57,6 +59,17 @@ function starters(home?: string) {
 /** The small question box: one line (22px text + 11px padding top and bottom) up to about six. */
 const INPUT_MIN = 44;
 const INPUT_MAX = 160;
+const fitInput = (h: number) => Math.min(INPUT_MAX, Math.max(INPUT_MIN, Math.ceil(h)));
+function webInputHeight(e: unknown): number {
+  const el = ((e as { target?: unknown }).target ?? (e as { nativeEvent?: { target?: unknown } }).nativeEvent?.target) as HTMLTextAreaElement | undefined;
+  if (!el || typeof el.scrollHeight !== 'number' || !el.style) return INPUT_MIN;
+  if (!el.value) return INPUT_MIN;
+  const was = el.style.height;
+  el.style.height = `${INPUT_MIN}px`;
+  const h = el.scrollHeight;
+  el.style.height = was;
+  return fitInput(h);
+}
 
 const MORE = ['Any hidden gems nearby?', 'What do people book ahead?', 'Where should I stay?', 'Plan me a rainy day', 'Best food to try there?'];
 
@@ -84,6 +97,8 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [upgrade, setUpgrade] = useState(false);
+  // The small box starts one line tall and grows with the question (up to about six lines).
+  const [inputH, setInputH] = useState(INPUT_MIN);
   const lastQuestion = useRef<unknown>(null);
 
   useEffect(() => {
@@ -128,6 +143,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     setUpgrade(false);
     if (!regenerate) {
       setText('');
+      setInputH(INPUT_MIN);
       setMessages((all) => [...all, { id: 'pending', role: 'user', content: m, cards: [], createdAt: new Date().toISOString() }]);
       scrollToLatest();
     }
@@ -239,8 +255,6 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
 
   const outOfCredits = upgrade || (credits ? credits.total < minAskCredits(settings) : false);
   const perAsk = ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–');
-  // The small box starts one line tall and grows with the question (up to about six lines).
-  const [inputH, setInputH] = useState(INPUT_MIN);
   const started = messages.length > 0 || loading;
 
   const composer = (big: boolean) =>
@@ -257,7 +271,10 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
           placeholderTextColor={theme.textSecondary}
           style={[big ? styles.promptInput : [styles.input, { height: inputH }], { color: theme.text }, big && phone && { fontSize: 17, minHeight: 90 }]}
           numberOfLines={big ? undefined : 1}
-          onContentSizeChange={big ? undefined : (e) => setInputH(Math.min(INPUT_MAX, Math.max(INPUT_MIN, Math.ceil(e.nativeEvent.contentSize.height))))}
+          onContentSizeChange={big || Platform.OS === 'web' ? undefined : (e) => setInputH(fitInput(e.nativeEvent.contentSize.height))}
+          // Web: a textarea's scrollHeight never drops below its current height, so measure it at its
+          // smallest each time (otherwise the box stays tall after a long question is sent or deleted).
+          onChange={big || Platform.OS !== 'web' ? undefined : (e) => setInputH(webInputHeight(e))}
           accessibilityLabel="Ask AI a travel question"
           onKeyPress={(e) => {
             const ev = e.nativeEvent as { key: string; shiftKey?: boolean };
@@ -729,7 +746,7 @@ function Thinking() {
 function AnswerCards({ cards, narrow, inPanel }: { cards: AskCard[]; narrow?: boolean; inPanel?: boolean }) {
   const phone = useWindowDimensions().width < 640 || !!narrow;
   const [open, setOpen] = useState<number | null>(null);
-  const photo = cards.filter((c): c is LookCard => c.kind === 'trip' || c.kind === 'place' || c.kind === 'experience' || c.kind === 'guide' || c.kind === 'airport');
+  const photo = cards.filter((c): c is LookCard => (PHOTO_CARD_KINDS as readonly string[]).includes(c.kind));
   const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions');
   return (
     <View style={{ gap: Spacing.three, paddingLeft: phone ? 0 : 44 }}>
@@ -828,6 +845,39 @@ function PhotoCard({ card, onOpen }: { card: LookCard; onOpen: () => void }) {
     sub = card.dek;
     image = <LinearGradient colors={['#1d3b4a', '#0E9F8B']} style={StyleSheet.absoluteFill} />;
     plus = <AddToTripButton thing={{ kind: 'guide', key: card.areaKey ? `${card.cityKey}|${card.areaKey}` : card.cityKey, name: card.title, location: card.cityKey }} />;
+  } else if (card.kind === 'list') {
+    kicker = card.ranked ? 'RANKED LIST' : 'LIST';
+    title = card.title;
+    sub = [`${card.places} places`, card.saves ? `♥ ${card.saves}` : ''].filter(Boolean).join(' · ');
+    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#5b3b8c', '#0E9F8B']} style={StyleSheet.absoluteFill} />;
+    plus = <AddToTripButton thing={{ kind: 'list', key: card.id, name: card.title, location: card.cityKey }} />;
+  } else if (card.kind === 'day') {
+    kicker = 'SAMPLE DAY';
+    title = card.title;
+    sub = card.stops.slice(0, 3).join(' → ');
+    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#8a4b16', '#E0A030']} style={StyleSheet.absoluteFill} />;
+    plus = <AddToTripButton thing={{ kind: 'day', key: dayHeartKey(card.cityKey, card.dayId), name: card.title, location: card.cityKey }} />;
+  } else if (card.kind === 'area') {
+    kicker = 'NEIGHBOURHOOD';
+    title = card.name;
+    sub = card.blurb;
+    image = <LinearGradient colors={['#0B5D73', '#3b8fa8']} style={StyleSheet.absoluteFill} />;
+    plus = <AddToTripButton thing={{ kind: 'area', key: areaHeartKey(card.cityKey, card.areaKey), name: card.name, location: card.cityKey }} />;
+  } else if (card.kind === 'airline') {
+    kicker = 'AIRLINE';
+    title = `${card.name} (${card.code})`;
+    sub = [card.alliance, card.loyalty].filter(Boolean).join(' · ');
+    image = <LogoTile uri={airlineLogoUrl(card.code)} colors={['#20304a', '#3b6fa8']} />;
+  } else if (card.kind === 'brand') {
+    kicker = 'HOTEL GROUP';
+    title = card.name;
+    sub = card.loyalty ?? card.brands.slice(0, 3).join(', ');
+    image = <LinearGradient colors={['#3a2b4a', '#8a5a9a']} style={StyleSheet.absoluteFill} />;
+  } else if (card.kind === 'rewards') {
+    kicker = card.programKind === 'card' ? 'CARD POINTS' : 'REWARDS';
+    title = card.name;
+    sub = `by ${card.by}`;
+    image = <LinearGradient colors={['#6b4e10', '#c8962a']} style={StyleSheet.absoluteFill} />;
   } else {
     kicker = 'AIRPORT';
     title = `${card.name} (${card.code})`;
@@ -864,6 +914,18 @@ function PhotoCard({ card, onOpen }: { card: LookCard; onOpen: () => void }) {
     <View style={{ width: CARD_W }}>
       {body}
       {plus}
+    </View>
+  );
+}
+
+/** A logo on a colour band, for cards with no photo (airlines). */
+function LogoTile({ uri, colors }: { uri: string; colors: [string, string] }) {
+  return (
+    <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+      <LinearGradient colors={colors} style={StyleSheet.absoluteFill} />
+      <View style={{ width: 72, height: 72, borderRadius: 16, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' }}>
+        <Image source={{ uri }} style={{ width: 54, height: 54 }} contentFit="contain" />
+      </View>
     </View>
   );
 }
