@@ -91,7 +91,7 @@ export const REWARDS: RewardsProgram[] = [
     by: 'American Airlines',
     unit: 'miles',
     airlines: ['AA'],
-    cards: ['citi-aadvantage-executive'],
+    cards: ['citi-aadvantage-executive', 'citi-aadvantage-platinum'],
     summary:
       'American Airlines’ program. Status is earned with Loyalty Points, which come from flying and also from AAdvantage cards and partners, so you can reach status without flying much.',
     earn: [
@@ -121,7 +121,7 @@ export const REWARDS: RewardsProgram[] = [
     by: 'United Airlines',
     unit: 'miles',
     airlines: ['UA'],
-    cards: ['united-club-infinite', 'united-explorer'],
+    cards: ['united-club-infinite', 'united-quest', 'united-explorer'],
     summary: 'United’s program. Miles never expire, awards cover the whole Star Alliance, and members with a United card see more award seats.',
     earn: [
       'Flights earn miles by what you pay before taxes: 5 a dollar as a member, up to 11 with Premier 1K.',
@@ -150,7 +150,7 @@ export const REWARDS: RewardsProgram[] = [
     by: 'Delta Air Lines',
     unit: 'miles',
     airlines: ['DL'],
-    cards: ['delta-reserve', 'delta-platinum'],
+    cards: ['delta-reserve', 'delta-platinum', 'delta-gold'],
     summary: 'Delta’s program. Miles never expire and awards are priced by the fare, so there’s no chart. Medallion status is earned on dollars spent (MQDs).',
     earn: [
       'Flights earn miles by what you pay before taxes: 5 a dollar as a member, up to 11 with Diamond Medallion.',
@@ -301,7 +301,7 @@ export const REWARDS: RewardsProgram[] = [
     by: 'Southwest Airlines',
     unit: 'points',
     airlines: ['WN'],
-    cards: ['southwest-priority'],
+    cards: ['southwest-priority', 'southwest-premier', 'southwest-plus'],
     summary:
       'Southwest’s program. Award prices follow the cash fare, so a fare sale is an award sale too, and points never expire. The Companion Pass, which lets someone fly with you for just the taxes, is the big prize.',
     earn: [
@@ -360,7 +360,7 @@ export const REWARDS: RewardsProgram[] = [
     name: 'Marriott Bonvoy',
     by: 'Marriott International',
     unit: 'points',
-    cards: ['marriott-brilliant', 'marriott-boundless'],
+    cards: ['marriott-brilliant', 'marriott-bevy', 'marriott-boundless'],
     summary: 'The biggest hotel program, across 30-odd brands from Courtyard and Moxy to Westin, W, Ritz-Carlton and St. Regis.',
     earn: [
       '10 points a dollar at most hotels (5 at Residence Inn, TownePlace Suites and Element), plus a status bonus.',
@@ -385,7 +385,7 @@ export const REWARDS: RewardsProgram[] = [
     name: 'Hilton Honors',
     by: 'Hilton',
     unit: 'points',
-    cards: ['hilton-aspire', 'hilton-surpass', 'hilton-honors'],
+    cards: ['hilton-aspire', 'hilton-surpass', 'hilton-business', 'hilton-honors'],
     summary: 'Hilton’s program, across about two dozen brands from Hampton and Hilton Garden Inn to Conrad and Waldorf Astoria. Points are worth less each, but you earn a lot of them.',
     earn: [
       '10 points a dollar at most hotels, plus a status bonus of 20% to 120%.',
@@ -702,7 +702,7 @@ export const REWARDS: RewardsProgram[] = [
     name: 'Membership Rewards',
     by: 'American Express',
     unit: 'points',
-    cards: ['amex-platinum', 'amex-gold', 'amex-blue-business-plus'],
+    cards: ['amex-platinum', 'amex-gold', 'amex-business-platinum', 'amex-business-gold', 'amex-blue-business-plus'],
     summary: 'American Express’s points, from the Platinum, Gold and Green cards. Lots of airline partners, and the only bank points that move to Delta.',
     earn: ['Gold Card: 4 points a dollar at restaurants and US supermarkets (up to yearly caps).', 'Platinum Card: 5 points a dollar on flights booked with airlines or through Amex Travel.'],
     transfers: [
@@ -738,7 +738,7 @@ export const REWARDS: RewardsProgram[] = [
     name: 'Ultimate Rewards',
     by: 'Chase',
     unit: 'points',
-    cards: ['chase-sapphire-reserve', 'chase-sapphire-preferred', 'chase-freedom-unlimited'],
+    cards: ['chase-sapphire-reserve', 'chase-sapphire-preferred', 'ink-business-preferred', 'chase-freedom-unlimited', 'chase-freedom-flex', 'ink-business-unlimited', 'ink-business-cash'],
     summary: 'Chase’s points. They move to partners only from the Sapphire cards and Ink Business Preferred; points from Freedom cards can be pooled into those first.',
     earn: ['Sapphire Reserve: 8 points a dollar through Chase Travel, 4 on flights and hotels booked direct.', 'Sapphire Preferred: 3 points a dollar on dining, 2 on travel.'],
     transfers: [
@@ -771,7 +771,7 @@ export const REWARDS: RewardsProgram[] = [
     name: 'Capital One Miles',
     by: 'Capital One',
     unit: 'miles',
-    cards: ['capital-one-venture-x', 'capital-one-venture'],
+    cards: ['capital-one-venture-x', 'capital-one-venture', 'venture-x-business', 'capital-one-ventureone'],
     summary: 'Capital One’s miles, from the Venture and Venture X cards: at least 2 miles a dollar on everything, with many airline partners outside the US.',
     earn: ['Venture and Venture X: 2 miles a dollar on everything.', 'Venture X: 10 miles a dollar on hotels and rental cars, 5 on flights, booked through Capital One Travel.'],
     transfers: [

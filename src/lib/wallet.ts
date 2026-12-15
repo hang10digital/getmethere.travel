@@ -76,6 +76,21 @@ export const CARDS: CardProduct[] = [
   { id: 'hilton-surpass', name: 'Hilton Honors Surpass', issuer: 'American Express', perks: [] },
   { id: 'marriott-boundless', name: 'Marriott Bonvoy Boundless', issuer: 'Chase', perks: [] },
   { id: 'ihg-premier', name: 'IHG One Rewards Premier', issuer: 'Chase', perks: [] },
+  { id: 'ink-business-preferred', name: 'Ink Business Preferred', issuer: 'Chase', perks: [] },
+  { id: 'ink-business-unlimited', name: 'Ink Business Unlimited', issuer: 'Chase', perks: [] },
+  { id: 'ink-business-cash', name: 'Ink Business Cash', issuer: 'Chase', perks: [] },
+  { id: 'chase-freedom-flex', name: 'Freedom Flex', issuer: 'Chase', perks: [] },
+  { id: 'amex-business-gold', name: 'Business Gold Card', issuer: 'American Express', perks: [] },
+  { id: 'amex-business-platinum', name: 'Business Platinum Card', issuer: 'American Express', perks: [{ network: 'centurion' }, { network: 'priority-pass' }, { network: 'sky-club', onlyAirline: 'DL' }] },
+  { id: 'venture-x-business', name: 'Venture X Business', issuer: 'Capital One', perks: [{ network: 'capital-one' }, { network: 'priority-pass' }] },
+  { id: 'capital-one-ventureone', name: 'VentureOne', issuer: 'Capital One', perks: [] },
+  { id: 'delta-gold', name: 'Delta SkyMiles Gold', issuer: 'American Express', perks: [] },
+  { id: 'united-quest', name: 'United Quest Card', issuer: 'Chase', perks: [] },
+  { id: 'southwest-plus', name: 'Southwest Rapid Rewards Plus', issuer: 'Chase', perks: [] },
+  { id: 'southwest-premier', name: 'Southwest Rapid Rewards Premier', issuer: 'Chase', perks: [] },
+  { id: 'citi-aadvantage-platinum', name: 'AAdvantage Platinum Select', issuer: 'Citi', perks: [] },
+  { id: 'hilton-business', name: 'Hilton Honors Business Card', issuer: 'American Express', perks: [] },
+  { id: 'marriott-bevy', name: 'Marriott Bonvoy Bevy', issuer: 'American Express', perks: [] },
 ];
 
 export type ProgramKind = 'airline' | 'hotel';
@@ -340,9 +355,9 @@ export type WalletProgram = { id: string; tier?: string };
 export type BankCurrency = { id: string; name: string; cards: string[] };
 
 export const BANK_CURRENCIES: BankCurrency[] = [
-  { id: 'amex-mr', name: 'Amex Membership Rewards', cards: ['amex-platinum', 'amex-gold', 'amex-blue-business-plus'] },
-  { id: 'chase-ur', name: 'Chase Ultimate Rewards', cards: ['chase-sapphire-reserve', 'chase-sapphire-preferred'] },
-  { id: 'capital-one-miles', name: 'Capital One Miles', cards: ['capital-one-venture-x', 'capital-one-venture'] },
+  { id: 'amex-mr', name: 'Amex Membership Rewards', cards: ['amex-platinum', 'amex-gold', 'amex-blue-business-plus', 'amex-business-gold', 'amex-business-platinum'] },
+  { id: 'chase-ur', name: 'Chase Ultimate Rewards', cards: ['chase-sapphire-reserve', 'chase-sapphire-preferred', 'ink-business-preferred'] },
+  { id: 'capital-one-miles', name: 'Capital One Miles', cards: ['capital-one-venture-x', 'capital-one-venture', 'venture-x-business', 'capital-one-ventureone'] },
   { id: 'citi-ty', name: 'Citi ThankYou Points', cards: ['citi-strata-elite', 'citi-strata-premier'] },
   { id: 'bilt-points', name: 'Bilt Points', cards: ['bilt'] },
 ];
