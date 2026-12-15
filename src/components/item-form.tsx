@@ -15,6 +15,7 @@ import type { Category, FlightLeg, ItineraryItem, User } from '@/lib/types';
 
 import { AirportField } from './airport-field';
 import { DateField } from './date-field';
+import { DayChoice } from './plan-inline-edit';
 import { ItemAttachments } from './item-attachments';
 import { clip, LIMITS } from '@/lib/limits';
 import { getPrefs } from '@/lib/prefs';
@@ -467,9 +468,18 @@ export function ItemForm({
   const shortDay = (iso: string) =>
     new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
   const ideaDateFields = (
-    <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-      <DateField label={category === 'stay' ? 'Check-in (optional)' : 'Date (optional)'} value={ideaDay} onChange={setIdeaDay} />
-      {category === 'stay' ? <DateField label="Check-out" value={ideaEndDay} onChange={setIdeaEndDay} /> : null}
+    <View style={{ gap: Spacing.two }}>
+      <DayChoice
+        label={category === 'stay' ? 'Check-in (optional)' : 'Date (optional)'}
+        value={ideaDay}
+        days={placement?.days}
+        none="No date"
+        onChange={(v) => {
+          setIdeaDay(v);
+          if (!v || (ideaEndDay && ideaEndDay <= v)) setIdeaEndDay('');
+        }}
+      />
+      {category === 'stay' && ideaDay ? <DayChoice label="Check-out" value={ideaEndDay} days={placement?.days} after={ideaDay} onChange={setIdeaEndDay} /> : null}
     </View>
   );
   const where = placement && contributor ? (

@@ -182,6 +182,7 @@ export function ItemRow({
           dayLabel="Date"
           timeLabel="Time"
           showDay
+          days={edit.days}
           commit={(day, t) => edit.save(moveStart(item, day, t), `${label === 'When' || label === 'Starts' ? (day === item.day ? 'Time' : 'Date') : label} changed`)}
           close={close}
         />
@@ -195,6 +196,8 @@ export function ItemRow({
           dayLabel="Date"
           timeLabel="Time"
           showDay={spans}
+          days={edit.days}
+          after={item.category === 'stay' ? (item.day ?? undefined) : undefined}
           commit={(day, t) => {
             const next = moveEnd(item, spans ? day : item.day ?? '', t);
             if (typeof next === 'string') return next;
@@ -367,6 +370,7 @@ export function ItemRow({
                 day={d.ideaDay ?? ''}
                 endDay={d.ideaEndDay ?? ''}
                 endLabel={item.category === 'stay' ? 'Check-out' : null}
+                days={edit.days}
                 commit={(day, end) =>
                   edit.save(
                     withChanges(item, { day: null }, { ideaDay: day || undefined, ideaEndDay: (day && end) || undefined }),

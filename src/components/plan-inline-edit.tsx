@@ -10,6 +10,8 @@ import type { NewItem } from '@/lib/store';
 import type { ItineraryItem, User } from '@/lib/types';
 
 import { DateField } from './date-field';
+import { HScroll } from './hscroll';
+import { Chip } from './ui';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Avatar } from './avatar';
@@ -36,6 +38,8 @@ export type InlineEdit = {
   people?: User[];
   /** Dates and times can change (planners, on plans that are on a day). */
   when?: boolean;
+  /** The trip's days, so a date is one tap ("Day 3 · Sun, Apr 4"); other dates still go through a date field. */
+  days?: string[];
   /** Opens the full form, for the type, name, place or route. */
   full?: () => void;
 };
@@ -245,6 +249,57 @@ const keys = (finish: (keep: boolean) => void, enter = true) =>
       }
     : {};
 
+const chipDay = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/**
+ * A date picked from the trip's days in one tap ("Day 3 · Sun, Apr 4"), with "Other date" for anything
+ * else (a date field). `after` keeps only later days (a check-out). `none` adds a "No date" choice first.
+ * Without trip days it's just the date field.
+ */
+export function DayChoice({
+  label,
+  value,
+  onChange,
+  days,
+  after,
+  none,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  days?: string[];
+  after?: string;
+  none?: string;
+}) {
+  const choices = (days ?? []).filter((d) => !after || d > after);
+  const [other, setOther] = useState(!!value && !choices.includes(value));
+  if (!choices.length) return <DateField label={label || 'Date'} value={value} onChange={onChange} min={after || undefined} />;
+  const chips = [
+    ...(none ? [<Chip key="none" label={none} selected={!value && !other} onPress={() => (setOther(false), onChange(''))} />] : []),
+    ...choices.map((d) => (
+      <Chip key={d} label={`Day ${(days ?? []).indexOf(d) + 1} · ${chipDay(d)}`} selected={!other && d === value} onPress={() => (setOther(false), onChange(d))} />
+    )),
+    <Chip key="other" label="Other date" selected={other} onPress={() => setOther(true)} />,
+  ];
+  return (
+    <View style={{ gap: Spacing.one, minWidth: 0, flexBasis: '100%' }}>
+      {label ? <ThemedText type="smallBold">{label}</ThemedText> : null}
+      {choices.length <= 14 ? (
+        // Up to two weeks: every day in view (wrapping), so the picked one is never scrolled out of sight.
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>{chips}</View>
+      ) : (
+        <HScroll contentContainerStyle={{ gap: Spacing.one }}>{chips}</HScroll>
+      )}
+      {other ? (
+        <View style={{ flexDirection: 'row' }}>
+          <DateField label="Date" value={value} onChange={onChange} min={after || undefined} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** Date and time of a start or an end. */
 export function WhenEditor({
   day,
@@ -252,6 +307,8 @@ export function WhenEditor({
   dayLabel,
   timeLabel,
   showDay,
+  days,
+  after,
   commit,
   close,
 }: {
@@ -261,6 +318,10 @@ export function WhenEditor({
   timeLabel: string;
   /** False for a same-day end (only the time). */
   showDay: boolean;
+  /** The trip's days, offered as one-tap choices. */
+  days?: string[];
+  /** Only days after this one (an end). */
+  after?: string;
   commit: (day: string, time: string) => string | void;
   close: () => void;
 }) {
@@ -276,7 +337,7 @@ export function WhenEditor({
       onKeyDown={Platform.OS === 'web' ? (e: KeyboardEvent) => (e.key === 'Enter' ? finish(true) : e.key === 'Escape' ? finish(false) : undefined) : undefined}
       style={{ gap: Spacing.two }}>
       <View style={styles.pair}>
-        {showDay ? <DateField label={dayLabel} value={draft.day} onChange={(v) => setDraft({ ...draft, day: v })} /> : null}
+        {showDay ? <DayChoice label={dayLabel} value={draft.day} days={days} after={after} onChange={(v) => setDraft({ ...draft, day: v })} /> : null}
         <DateField label={timeLabel} mode="time" value={draft.time} onChange={(v) => setDraft({ ...draft, time: v })} />
       </View>
       <EditorFoot finish={finish} error={error} />
@@ -292,11 +353,14 @@ export function IdeaDateEditor({
   day,
   endDay,
   endLabel,
+  days,
   commit,
   close,
 }: {
   day: string;
   endDay: string;
+  /** The trip's days, offered as one-tap choices. */
+  days?: string[];
   /** "Check-out" for a stay; null hides the end date. */
   endLabel: string | null;
   commit: (day: string, endDay: string) => string | void;
@@ -315,8 +379,18 @@ export function IdeaDateEditor({
       onKeyDown={Platform.OS === 'web' ? (e: KeyboardEvent) => (e.key === 'Enter' ? finish(true) : e.key === 'Escape' ? finish(false) : undefined) : undefined}
       style={{ gap: Spacing.two }}>
       <View style={styles.pair}>
-        <DateField label={endLabel ? 'Check-in' : 'Date'} value={draft.day} onChange={(v) => setDraft({ ...draft, day: v })} />
-        {endLabel ? <DateField label={endLabel} value={draft.endDay} onChange={(v) => setDraft({ ...draft, endDay: v })} /> : null}
+        <DayChoice
+          // A single date sits under the row's own "Date" label; a stay names both ends.
+          label={endLabel ? 'Check-in' : ''}
+          value={draft.day}
+          days={days}
+          none="No date"
+          // A new check-in keeps the stay's length where it can; a check-out before it is cleared.
+          onChange={(v) => setDraft({ day: v, endDay: v && draft.endDay > v ? draft.endDay : '' })}
+        />
+        {endLabel && draft.day ? (
+          <DayChoice label={endLabel} value={draft.endDay} days={days} after={draft.day} onChange={(v) => setDraft({ ...draft, endDay: v })} />
+        ) : null}
       </View>
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
         It stays in Ideas. Move it to the itinerary when it&apos;s decided.

@@ -428,9 +428,10 @@ export default function TripScreen() {
         currency: newPriceCurrency,
         people: people.length > 1 ? people : undefined,
         when: !!item.day,
+        days,
       };
     if (contributor && !item.day && item.createdBy === user?.id)
-      return { save: (input, what) => saveInline(item, { ...input, day: null }, what), currency: newPriceCurrency, full };
+      return { save: (input, what) => saveInline(item, { ...input, day: null }, what), currency: newPriceCurrency, full, days };
     return undefined;
   };
   // A saved sample day: load the public trip it came from, then pick which day its stops go on.
