@@ -399,105 +399,181 @@ export function whoLabel(item: ItineraryItem, people: User[]): string {
  * "Who's going" on one compact line: small faces and names (or "Everyone"), then a small + that opens a
  * short list of everyone on the trip. Tap a name in the list to add or take them off; each tap saves.
  */
+/** The Undo toast for a change of who's going. */
+const whoMessage = (before: string[], after: string[], people: User[]) => {
+  const name = (id: string) => {
+    const u = people.find((p) => p.id === id);
+    return u ? shortName(u) : 'someone';
+  };
+  if (!after.length) return 'Everyone’s going';
+  const added = after.filter((id) => !before.includes(id));
+  const off = before.filter((id) => !after.includes(id));
+  if (before.length && added.length === 1 && !off.length) return `Added ${name(added[0])}`;
+  if (before.length && off.length === 1 && !added.length) return `Took ${name(off[0])} off`;
+  return `${after.length} ${after.length === 1 ? 'person' : 'people'} going`;
+};
+
+/**
+ * Who's going: a short line of faces, and a + that opens a picker in the plan itself (it never
+ * floats past the pop-up's edge). Tap as many people as you like, then Done saves them in one go
+ * (one Undo). Nobody picked, or everybody, means Everyone.
+ */
 export function WhoRow({ item, people, save }: { item: ItineraryItem; people: User[]; save: InlineEdit['save'] }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
-  const [q, setQ] = useState('');
-  // Phones have no room beside the +, so the list drops below it there.
   const narrow = useNarrow();
   const who = item.details.who ?? [];
-  // Big trips: the list scrolls after about 7 people, and a search box shows from 9.
-  const searchable = people.length > 8;
-  const listed = q.trim() ? people.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase())) : people;
-  const toggle = () => {
-    setQ('');
-    setOpen(!open);
-  };
   const picked = who.map((id) => people.find((p) => p.id === id)).filter((u): u is User => !!u);
-  const set = (next: string[], what: string) =>
-    // Everyone picked is the same as Everyone.
-    save(withChanges(item, {}, { who: next.length && next.length < people.length ? next : undefined }), what);
-  const option = (key: string, label: string, on: boolean, onPress: () => void, user?: User) => (
-    <Pressable
-      key={key}
-      onPress={onPress}
-      accessibilityRole="menuitem"
-      accessibilityState={{ selected: on }}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.menuItem, (pressed || hovered) && { backgroundColor: theme.backgroundElement }]}>
-      {user ? <Avatar user={user} size={18} /> : <View style={{ width: 18 }} />}
-      <ThemedText type="small" style={{ flex: 1, fontWeight: on ? '600' : '400' }}>
+  return (
+    <View style={[styles.row, styles.stacked, !narrow && open && { gap: Spacing.two }]}>
+      <View style={[styles.whoTop, narrow && styles.stacked]}>
+        <ThemedText type="small" themeColor="textSecondary" style={narrow ? styles.stackLabel : styles.label}>
+          Who&apos;s going
+        </ThemedText>
+        <View style={styles.whoValue}>
+          <WhoSummary picked={picked} />
+          {open ? null : (
+            <Pressable
+              onPress={() => setOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Change who's going"
+              hitSlop={6}
+              // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+              title="Change who's going"
+              style={({ pressed }) => [styles.plus, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+              <LineIcon name="plus" color={theme.textSecondary} size={12} />
+            </Pressable>
+          )}
+        </View>
+      </View>
+      {open ? (
+        <WhoPicker
+          who={who.filter((id) => people.some((p) => p.id === id))}
+          people={people}
+          commit={(next) => {
+            // Everyone picked is the same as Everyone.
+            const kept = next.length < people.length ? next : [];
+            const now = who.filter((id) => people.some((p) => p.id === id));
+            if (kept.length === now.length && kept.every((id) => now.includes(id))) return;
+            save(withChanges(item, {}, { who: kept.length ? kept : undefined }), whoMessage(who, kept, people));
+          }}
+          close={() => setOpen(false)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** A few people by name; more than that as stacked faces with the first two names and "+N". */
+function WhoSummary({ picked }: { picked: User[] }) {
+  const theme = useTheme();
+  if (!picked.length) return <ThemedText type="small">Everyone</ThemedText>;
+  if (picked.length <= 3)
+    return (
+      <>
+        {picked.map((p) => (
+          <View key={p.id} style={styles.face}>
+            <Avatar user={p} size={16} />
+            <ThemedText type="small">{shortName(p)}</ThemedText>
+          </View>
+        ))}
+      </>
+    );
+  return (
+    <View style={styles.face}>
+      <View style={{ flexDirection: 'row' }}>
+        {picked.slice(0, 5).map((p, i) => (
+          <View key={p.id} style={[styles.stackFace, { marginLeft: i ? -5 : 0, borderColor: theme.background }]}>
+            <Avatar user={p} size={16} />
+          </View>
+        ))}
+      </View>
+      <ThemedText type="small" numberOfLines={1} style={{ flexShrink: 1 }}>
+        {picked.slice(0, 2).map(shortName).join(', ')}{' '}
+        <ThemedText type="small" themeColor="textSecondary">
+          +{picked.length - 2}
+        </ThemedText>
+      </ThemedText>
+    </View>
+  );
+}
+
+/** Pick many people at once: Everyone / Clear, search on big trips, two columns on wide screens. */
+function WhoPicker({ who, people, commit, close }: { who: string[]; people: User[]; commit: (next: string[]) => void; close: () => void }) {
+  const theme = useTheme();
+  const narrow = useNarrow();
+  const [q, setQ] = useState('');
+  // Nobody ticked shows as everybody ticked: that's what Everyone means.
+  const { draft, setDraft, finish } = useDraft(who.length ? who : people.map((p) => p.id), (v) => commit(v), close);
+  const searchable = people.length > 8;
+  const term = q.trim().toLowerCase();
+  const listed = term ? people.filter((p) => p.name.toLowerCase().includes(term) || shortName(p).toLowerCase().includes(term)) : people;
+  const all = draft.length === people.length;
+  const link = (label: string, onPress: () => void, off: boolean) => (
+    <Pressable onPress={onPress} disabled={off} hitSlop={6} accessibilityRole="button" style={{ opacity: off ? 0.4 : 1 }}>
+      <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: off ? 'none' : 'underline' }}>
         {label}
       </ThemedText>
-      <View style={{ width: 14 }}>{on ? <LineIcon name="check" color={theme.text} size={14} /> : null}</View>
     </Pressable>
   );
   return (
-    <View style={[styles.row, styles.whoRow, narrow && styles.stacked, open && { zIndex: 10 }]}>
-      <ThemedText type="small" themeColor="textSecondary" style={narrow ? styles.stackLabel : styles.label}>
-        Who&apos;s going
-      </ThemedText>
-      <View style={styles.whoValue}>
-        {picked.length ? (
-          // A long pick shows the first few, then "+N".
-          [...picked.slice(0, picked.length > 5 ? 4 : 5)].map((p) => (
-            <View key={p.id} style={styles.face}>
-              <Avatar user={p} size={16} />
-              <ThemedText type="small">{shortName(p)}</ThemedText>
-            </View>
-          ))
-        ) : (
-          <ThemedText type="small">Everyone</ThemedText>
-        )}
-        {picked.length > 5 ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            +{picked.length - 4}
+    <View
+      // @ts-expect-error onKeyDown is a web-only View prop.
+      onKeyDown={Platform.OS === 'web' ? (e: KeyboardEvent) => (e.key === 'Escape' ? finish(false) : undefined) : undefined}
+      style={[styles.picker, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+      <View style={styles.pickerHead}>
+        <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+          {all ? `Everyone (${people.length})` : `${draft.length} of ${people.length} going`}
+        </ThemedText>
+        {link('Everyone', () => setDraft(people.map((p) => p.id)), all)}
+        {link('Clear', () => setDraft([]), !draft.length)}
+      </View>
+      {searchable ? (
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder="Search people"
+          placeholderTextColor={theme.textSecondary}
+          accessibilityLabel="Search people on this trip"
+          style={[styles.menuSearch, { color: theme.text, borderColor: theme.backgroundSelected }]}
+        />
+      ) : null}
+      <ScrollView style={styles.menuList} contentContainerStyle={styles.pickGrid}>
+        {listed.map((p) => {
+          const on = draft.includes(p.id);
+          return (
+            <Pressable
+              key={p.id}
+              onPress={() => setDraft(on ? draft.filter((x) => x !== p.id) : [...draft, p.id])}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+                styles.menuItem,
+                { width: narrow ? '100%' : '50%' },
+                (pressed || hovered) && { backgroundColor: theme.backgroundElement },
+              ]}>
+              <View style={{ opacity: on ? 1 : 0.45 }}>
+                <Avatar user={p} size={18} />
+              </View>
+              <ThemedText type="small" numberOfLines={1} themeColor={on ? undefined : 'textSecondary'} style={{ flex: 1, fontWeight: on ? '600' : '400' }}>
+                {shortName(p)}
+              </ThemedText>
+              <View style={{ width: 14 }}>{on ? <LineIcon name="check" color={theme.text} size={14} /> : null}</View>
+            </Pressable>
+          );
+        })}
+        {!listed.length ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ padding: Spacing.two }}>
+            No one by that name
           </ThemedText>
         ) : null}
-        <View>
-          <Pressable
-            onPress={toggle}
-            accessibilityRole="button"
-            accessibilityLabel="Change who's going"
-            accessibilityState={{ expanded: open }}
-            hitSlop={6}
-            // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
-            title="Change who's going"
-            style={({ pressed }) => [styles.plus, { borderColor: theme.backgroundSelected }, (pressed || open) && { backgroundColor: theme.backgroundElement }]}>
-            <LineIcon name="plus" color={theme.textSecondary} size={12} />
-          </Pressable>
-          {open ? (
-            <>
-              <Pressable style={styles.catcher} onPress={toggle} accessibilityLabel="Close" />
-              {/* To the right of the +, centred on it. */}
-              <View style={[styles.menu, narrow && styles.menuBelow, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]} accessibilityRole="menu">
-                {searchable ? (
-                  <TextInput
-                    autoFocus
-                    value={q}
-                    onChangeText={setQ}
-                    placeholder="Search people"
-                    placeholderTextColor={theme.textSecondary}
-                    accessibilityLabel="Search people on this trip"
-                    style={[styles.menuSearch, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  />
-                ) : null}
-                <ScrollView style={styles.menuList}>
-                  {q.trim() ? null : option('all', 'Everyone', !picked.length, () => picked.length && set([], 'Everyone’s going'))}
-                  {listed.map((p) => {
-                    const on = who.includes(p.id);
-                    return option(p.id, shortName(p), on, () => set(on ? who.filter((x) => x !== p.id) : [...who, p.id], on ? `Took ${shortName(p)} off` : `Added ${shortName(p)}`), p);
-                  })}
-                  {!listed.length ? (
-                    <ThemedText type="small" themeColor="textSecondary" style={{ padding: Spacing.three }}>
-                      No one by that name
-                    </ThemedText>
-                  ) : null}
-                </ScrollView>
-              </View>
-            </>
-          ) : null}
-        </View>
-      </View>
+      </ScrollView>
+      {!draft.length ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ paddingHorizontal: 4 }}>
+          Nobody picked means everyone.
+        </ThemedText>
+      ) : null}
+      <EditorFoot finish={finish} error={null} />
     </View>
   );
 }
@@ -521,14 +597,15 @@ const styles = StyleSheet.create({
   moneyInput: { flex: 1, fontSize: 16, height: 40, paddingRight: Spacing.three },
   segment: { flexDirection: 'row', borderWidth: 1, borderRadius: 999, padding: 2, height: 42, alignItems: 'center' },
   segmentOption: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  whoRow: { position: 'relative' },
+  whoTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   whoValue: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: 2 },
   face: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   plus: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  catcher: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 },
-  menu: { position: 'absolute', top: 10, left: 30, transform: [{ translateY: '-50%' }], minWidth: 200, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 2, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' },
-  menuBelow: { top: 26, left: -4, transform: [] },
-  menuList: { maxHeight: 7 * 34 },
-  menuSearch: { borderWidth: 1, borderRadius: 8, marginHorizontal: Spacing.two, marginTop: Spacing.one, marginBottom: Spacing.one, paddingHorizontal: Spacing.two, paddingVertical: 6, fontSize: 14 },
-  menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: 7 },
+  stackFace: { borderWidth: 1.5, borderRadius: 10 },
+  picker: { borderWidth: 1, borderRadius: 12, padding: Spacing.two, gap: Spacing.two },
+  pickerHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: 4 },
+  pickGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  menuList: { maxHeight: 6 * 32 },
+  menuSearch: { borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two, paddingVertical: 6, fontSize: 14 },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: 6, paddingVertical: 6, borderRadius: 8 },
 });
