@@ -71,7 +71,7 @@ export function useTripAlbum(tripId: string, enabled: boolean) {
     async (input: string) => {
       const parsed = parseAlbumUrl(input);
       if ('error' in parsed) throw new Error(parsed.error);
-      if (!supabase) return;
+      if (!supabase) return setUrl(parsed.url); // demo mode: kept on this page only
       const { error } = await supabase.from('trip_albums').upsert({ trip_id: tripId, url: parsed.url, updated_at: new Date().toISOString() });
       if (error) throw new Error(/trip_albums|schema cache/.test(error.message) ? 'Albums need a database update first: run trip-albums.sql.' : error.message);
       setUrl(parsed.url);
@@ -79,7 +79,7 @@ export function useTripAlbum(tripId: string, enabled: boolean) {
     [tripId],
   );
   const remove = useCallback(async () => {
-    if (!supabase) return;
+    if (!supabase) return setUrl(null);
     const { error } = await supabase.from('trip_albums').delete().eq('trip_id', tripId);
     if (error) throw new Error(error.message);
     setUrl(null);
