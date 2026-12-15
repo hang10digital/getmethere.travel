@@ -22,9 +22,21 @@ export type ItemCost = {
   amount: number;
   currency: string;
   perPerson: boolean;
-  /** Who on the trip paid it, for settling up. Null or missing: nobody yet. */
+  /** Who on the trip paid it, for settling up. Null or missing: nobody yet. The first of `payers` when there are several. */
   paidBy?: string | null;
+  /** Everyone who paid it, splitting it evenly (two people paying for a dinner six owe on). Read with payersOf(). */
+  payers?: string[] | null;
+  /** Custom amounts each person on the plan owes, in the price's currency (a guest's part is in their person's). Null: split evenly. */
+  oweSplit?: Record<string, number> | null;
+  /** Custom amounts each payer paid, in the price's currency. Null: the payers split it evenly. */
+  paidSplit?: Record<string, number> | null;
 };
+
+/** A custom split with at least one amount, or null for an even one. */
+export const customSplit = (split: Record<string, number> | null | undefined) => (split && Object.keys(split).length ? split : null);
+
+/** Who paid a price: everyone in `payers`, else the one `paidBy`, else nobody. */
+export const payersOf = (c: Pick<ItemCost, 'paidBy' | 'payers'> | undefined): string[] => (c?.payers?.length ? c.payers : c?.paidBy ? [c.paidBy] : []);
 /** Money one person on the trip gave another to settle up. */
 export type TripPayment = { id: string; tripId: string; from: string; to: string; amount: number; currency: string; createdAt: string };
 export type TripBudget = {
@@ -64,6 +76,8 @@ type Entry = {
   missingTables?: boolean;
   /** settle-up.sql hasn't been run yet: no "Paid by" or payments. */
   missingSettleUp?: boolean;
+  /** budget-splits.sql hasn't been run yet: one payer per price and even splits only. */
+  missingPayers?: boolean;
 };
 const byTrip = new Map<string, Entry>();
 const listeners = new Set<() => void>();
@@ -78,22 +92,33 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-type CostRow = { item_id: string; trip_id: string; amount: number | string; currency: string; per_person: boolean; paid_by?: string | null };
+type CostRow = {
+  item_id: string;
+  trip_id: string;
+  amount: number | string;
+  currency: string;
+  per_person: boolean;
+  paid_by?: string | null;
+  payers?: string[] | null;
+  owe_split?: Record<string, number> | null;
+  paid_split?: Record<string, number> | null;
+};
 type PaymentRow = { id: string; trip_id: string; from_user: string; to_user: string; amount: number | string; currency: string; created_at: string };
 type BudgetRow = { trip_id: string; currency: string; travellers: number; target: number | string | null; guest_hosts?: string[] | null };
 
 async function load(tripId: string) {
   if (!supabase) return;
   const client = supabase;
-  const [withPayer, withHosts, payments] = await Promise.all([
-    client.from('item_costs').select('item_id, trip_id, amount, currency, per_person, paid_by').eq('trip_id', tripId),
+  const [withPayers, withHosts, payments] = await Promise.all([
+    client.from('item_costs').select('item_id, trip_id, amount, currency, per_person, paid_by, payers, owe_split, paid_split').eq('trip_id', tripId),
     client.from('trip_budgets').select('trip_id, currency, travellers, target, guest_hosts').eq('trip_id', tripId).maybeSingle(),
     client.from('trip_payments').select('id, trip_id, from_user, to_user, amount, currency, created_at').eq('trip_id', tripId).order('created_at'),
   ]);
-  // Before settle-up.sql has been run there's no paid_by column: load prices without it.
-  const costs = withPayer.error
-    ? await client.from('item_costs').select('item_id, trip_id, amount, currency, per_person').eq('trip_id', tripId)
-    : withPayer;
+  // Before payers.sql there's no payers column, and before settle-up.sql no paid_by either: load what's there.
+  const withPayer = withPayers.error
+    ? await client.from('item_costs').select('item_id, trip_id, amount, currency, per_person, paid_by').eq('trip_id', tripId)
+    : withPayers;
+  const costs = withPayer.error ? await client.from('item_costs').select('item_id, trip_id, amount, currency, per_person').eq('trip_id', tripId) : withPayer;
   // Before guest-hosts.sql has been run there's no guest_hosts column: load the budget without it.
   const budget = withHosts.error
     ? await client.from('trip_budgets').select('trip_id, currency, travellers, target').eq('trip_id', tripId).maybeSingle()
@@ -103,6 +128,7 @@ async function load(tripId: string) {
   setTrip(tripId, {
     missingTables: false,
     missingSettleUp: !!withPayer.error || !!payments.error,
+    missingPayers: !!withPayers.error,
     costs: (costs.data as CostRow[]).map((r) => ({
       itemId: r.item_id,
       tripId: r.trip_id,
@@ -110,6 +136,9 @@ async function load(tripId: string) {
       currency: r.currency,
       perPerson: r.per_person,
       paidBy: r.paid_by ?? null,
+      payers: r.payers ?? null,
+      oweSplit: r.owe_split ?? null,
+      paidSplit: r.paid_split ?? null,
     })),
     payments: payments.error
       ? []
@@ -168,6 +197,7 @@ const NEEDS_SQL = 'Prices need a database update first: run budget.sql in the Su
 export const PAID_GROUP_PREFIX = 'PAID_GROUP: ';
 const paidGroup = (message: string) => (message.startsWith(PAID_GROUP_PREFIX) ? message.slice(PAID_GROUP_PREFIX.length) : null);
 const NEEDS_GUEST_SQL = 'Guests need a database update first: run guest-hosts.sql in the Supabase SQL Editor.';
+const NEEDS_PAYERS_SQL = 'Several payers and custom splits need a database update first: run budget-splits.sql in the Supabase SQL Editor.';
 const NEEDS_SETTLE_SQL = 'Settling up needs a database update first: run settle-up.sql in the Supabase SQL Editor.';
 
 /**
@@ -178,17 +208,38 @@ export async function setItemCost(tripId: string, itemId: string, cost: Omit<Ite
   const current = byTrip.get(tripId) ?? EMPTY;
   const before = current.costs.find((c) => c.itemId === itemId);
   const others = current.costs.filter((c) => c.itemId !== itemId);
-  const merged: ItemCost | null = cost ? { paidBy: before?.paidBy ?? null, ...cost, itemId, tripId } : null;
+  const merged: ItemCost | null = cost
+    ? {
+        paidBy: before?.paidBy ?? null,
+        payers: before?.payers ?? null,
+        oweSplit: before?.oweSplit ?? null,
+        paidSplit: before?.paidSplit ?? null,
+        ...cost,
+        itemId,
+        tripId,
+      }
+    : null;
+  // Several payers: the first is also saved as paid_by, so a single payer reads the same everywhere.
+  if (merged && cost?.payers !== undefined) merged.paidBy = cost.payers?.[0] ?? null;
   const next = merged ? [...others, merged] : others;
   if (!supabase) return setTrip(tripId, { costs: next });
   if (cost) {
     const row: Record<string, unknown> = { item_id: itemId, trip_id: tripId, amount: cost.amount, currency: cost.currency, per_person: cost.perPerson };
-    if (cost.paidBy !== undefined) row.paid_by = cost.paidBy;
+    if (cost.payers !== undefined) {
+      row.paid_by = cost.payers?.[0] ?? null;
+      // Before budget-splits.sql there's no column for more than one: keep just the first.
+      if (!current.missingPayers) row.payers = cost.payers?.length ? cost.payers : null;
+    } else if (cost.paidBy !== undefined) row.paid_by = cost.paidBy;
+    if (!current.missingPayers) {
+      if (cost.oweSplit !== undefined) row.owe_split = customSplit(cost.oweSplit);
+      if (cost.paidSplit !== undefined) row.paid_split = customSplit(cost.paidSplit);
+    }
     const { error } = await supabase.from('item_costs').upsert(row);
     if (error) {
       const paid = paidGroup(error.message);
       if (paid) throw new Error(paid);
       if (/paid_by/.test(error.message)) throw new Error(NEEDS_SETTLE_SQL);
+      if (/payers|owe_split|paid_split/.test(error.message)) throw new Error(NEEDS_PAYERS_SQL);
       throw new Error(error.code === '42P01' || /item_costs/.test(error.message) ? NEEDS_SQL : error.message);
     }
   } else {
@@ -340,6 +391,12 @@ export type PricedPlan = {
   /** The whole group's cost, and each person's share, in the trip's currency. */
   total: number | null;
   each: number | null;
+  /** What each named person on it owes, in the trip's currency: `each`, or their custom amount. */
+  partOf: Record<string, number | null>;
+  /** What each guest's part comes to (0 with a custom split, where it's in their person's amount). */
+  guestEach: number | null;
+  /** The amounts owed were set by hand (Custom), not split evenly. */
+  custom: boolean;
   /** Only part of the group is on it. */
   split: boolean;
 };
@@ -408,6 +465,10 @@ export function summarize(
     const heads = Math.max(1, userIds.length + guests);
     const group = groupAmount(cost, heads);
     const total = toTrip(group, cost.currency);
+    const each = total === null ? null : total / heads;
+    const owe = customSplit(cost.oweSplit);
+    const partOf: Record<string, number | null> = {};
+    for (const id of userIds) partOf[id] = owe ? toTrip(owe[id] ?? 0, cost.currency) : each;
     return {
       item,
       cost,
@@ -416,13 +477,22 @@ export function summarize(
       guests,
       groupAmount: group,
       total,
-      each: total === null ? null : total / heads,
+      each,
+      partOf,
+      guestEach: owe ? 0 : each,
+      custom: !!owe,
       split: !!item.details.who?.length && userIds.length < people.travellers,
     };
   };
   const ordered = [...items].sort((a, b) => `${a.day ?? '9999'}${itemTime(a)}`.localeCompare(`${b.day ?? '9999'}${itemTime(b)}`));
-  const plans = ordered.filter((i) => i.day).map(price).filter((p): p is PricedPlan => !!p);
-  const ideas = ordered.filter((i) => !i.day).map(price).filter((p): p is PricedPlan => !!p);
+  const plans = ordered
+    .filter((i) => i.day)
+    .map(price)
+    .filter((p): p is PricedPlan => !!p);
+  const ideas = ordered
+    .filter((i) => !i.day)
+    .map(price)
+    .filter((p): p is PricedPlan => !!p);
 
   const byCurrency = new Map<string, number>();
   let total: number | null = 0;
@@ -448,14 +518,14 @@ export function summarize(
   for (const p of plans) {
     for (const id of p.userIds) {
       const s = row(id, id);
-      s.amount = add(s.amount, p.each);
-      s.plans.push({ item: p.item, amount: p.each });
+      s.amount = add(s.amount, p.partOf[id]);
+      s.plans.push({ item: p.item, amount: p.partOf[id] });
     }
-    if (p.guests) {
+    if (p.guests && !p.custom) {
       for (const [host] of hosts) {
         const s = row(`guest:${host}`);
-        s.amount = add(s.amount, p.each);
-        s.plans.push({ item: p.item, amount: p.each });
+        s.amount = add(s.amount, p.guestEach);
+        s.plans.push({ item: p.item, amount: p.guestEach });
       }
     }
   }
@@ -529,21 +599,28 @@ export function settleUp(summary: BudgetSummary, payments: TripPayment[], rates:
   let unpaid = 0;
   let incomplete = false;
   for (const p of summary.plans) {
-    if (!p.cost.paidBy) {
+    const paidBy = payersOf(p.cost);
+    if (!paidBy.length) {
       unpaid += 1;
       continue;
     }
-    if (p.total === null || p.each === null) {
+    if (p.total === null || p.each === null || Object.values(p.partOf).some((v) => v === null)) {
       incomplete = true;
       continue;
     }
-    of(p.cost.paidBy).paid += p.total;
-    for (const id of p.userIds) of(id).owes += p.each;
+    // Several payers split it evenly, unless they set what each paid.
+    const paidSplit = customSplit(p.cost.paidSplit);
+    for (const id of paidBy) {
+      const v = paidSplit ? toTrip(paidSplit[id] ?? 0, p.cost.currency) : p.total / paidBy.length;
+      if (v === null) incomplete = true;
+      else of(id).paid += v;
+    }
+    for (const id of p.userIds) of(id).owes += p.partOf[id] ?? 0;
     // Each guest's part is covered by the person they're with.
-    if (p.guests) {
+    if (p.guests && !p.custom && p.guestEach !== null) {
       for (const [host, count] of summary.guestHosts) {
-        of(host).owes += p.each * count;
-        of(host).guestPart += p.each * count;
+        of(host).owes += p.guestEach * count;
+        of(host).guestPart += p.guestEach * count;
       }
     }
   }

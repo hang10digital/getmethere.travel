@@ -365,7 +365,7 @@ export default function TripScreen() {
   const lastInline = (itemId: string) => (moved?.inline === itemId ? moved : null);
   const priceBefore = (itemId: string): CostDraft => {
     const c = costFor(itemId);
-    return c ? { amount: c.amount, currency: c.currency, perPerson: c.perPerson, paidBy: c.paidBy } : null;
+    return c ? { amount: c.amount, currency: c.currency, perPerson: c.perPerson, paidBy: c.paidBy, payers: c.payers ?? null, oweSplit: c.oweSplit ?? null, paidSplit: c.paidSplit ?? null } : null;
   };
   const saveInline = (item: ItineraryItem, input: NewItem, what: string) => {
     const prev = lastInline(item.id);
@@ -1355,6 +1355,7 @@ export default function TripScreen() {
           userId={user?.id ?? null}
           missingTables={money.missingTables}
           missingSettleUp={money.missingSettleUp}
+          missingPayers={money.missingPayers}
           groupTools={groupTools}
           onOpen={(i) => setSheetId(i.id)}
           onError={setError}
