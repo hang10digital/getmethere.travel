@@ -10,7 +10,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ASK_CREDITS, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
-import { askPageFor, closeAskBubble, newPanelChat, NO_BUBBLE, openAskBubble, panelChatId, usePanelHasChat, pageStarters, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
+import { askPageFor, closeAskBubble, newPanelChat, NO_BUBBLE, openAskBubble, panelChatId, usePanelHasChat, pageStarters, pickIdeas, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
 import { currentJoinAsk, subscribeJoin } from '@/lib/join-prompt';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
@@ -69,7 +69,9 @@ export function AskBubbleHost() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const starters = useMemo(() => pageStarters({ path: page.path, title: page.title }), [page.path, page.title]);
+  // A few of the page's example questions, picked fresh each visit.
+  const [seed] = useState(() => Math.random());
+  const starters = useMemo(() => pickIdeas(pageStarters({ path: page.path, title: page.title }), 4, seed), [page.path, page.title, seed]);
   const title = page.title && !['Back', 'Home'].includes(page.title) ? page.title : undefined;
 
   if (!authReady || blocked) return null;

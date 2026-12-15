@@ -35,7 +35,7 @@ import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
 import { PHOTO_CARD_KINDS } from '@/lib/ask-cards';
 import { dictationSupported, useDictation } from '@/lib/dictation';
-import { askTripAssistant, setPanelChat, takeBubbleAsk, useBubbleAsk, useNewPanelChat, type AskPage } from '@/lib/ask-bubble';
+import { askTripAssistant, generalIdeas, useIdeas, setPanelChat, takeBubbleAsk, useBubbleAsk, useNewPanelChat, type AskPage } from '@/lib/ask-bubble';
 import type { User } from '@/lib/types';
 
 /*
@@ -46,17 +46,6 @@ import type { User } from '@/lib/types';
  */
 
 /** Example questions, with the asker's home town where it makes them personal. */
-function starters(home?: string) {
-  const town = home?.split(',')[0].trim();
-  return [
-    town ? `Honeymoon ideas from ${town}` : 'Where should we go for our honeymoon?',
-    town ? `Most-saved trips from ${town}` : 'What are the most-saved trips right now?',
-    'How do I get from my hotel to the beach?',
-    'Best time to visit Japan?',
-    town ? `Cheap long weekends from ${town}` : 'Ideas for a cheap long weekend',
-    'What should I pack for Iceland in winter?',
-  ];
-}
 
 /** The small question box: one line (22px text + 11px padding top and bottom) up to about six. */
 const INPUT_MIN = 44;
@@ -88,6 +77,8 @@ export type AskPanel = {
 export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?: string; panel?: AskPanel }) {
   const theme = useTheme();
   const settings = useAiSettings();
+  // Example questions: a new pick from the pool on each visit.
+  const ideas = useIdeas(generalIdeas(user.homeCity), 6);
   // In the panel everything is laid out as on a phone: it is about as narrow.
   const phone = useWindowDimensions().width < 640 || !!panel;
   const [chatId, setChatId] = useState(() => chat ?? newChatId());
@@ -330,7 +321,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     );
 
   if (!started && panel) {
-    const picks = panel.starters.length ? panel.starters : starters(user.homeCity).slice(0, 4);
+    const picks = panel.starters.length ? panel.starters : ideas.slice(0, 4);
     return (
       <View style={{ gap: Spacing.three }}>
         <PanelIntro pageTitle={panel.pageTitle} />
@@ -353,7 +344,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
         <AskHero phone={phone} badge={null}>
           {composer(true)}
           <View style={styles.starters}>
-            {starters(user.homeCity).map((s) => (
+            {ideas.map((s) => (
               <Pressable key={s} onPress={() => send(s)} disabled={busy || outOfCredits} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.starter, hovered && { backgroundColor: 'rgba(255,255,255,0.28)' }]}>
                 <ThemedText style={styles.starterText}>{s}</ThemedText>
               </Pressable>
@@ -480,6 +471,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
  */
 export function AskLocked() {
   const theme = useTheme();
+  const ideas = useIdeas(generalIdeas(), 6);
   const phone = useWindowDimensions().width < 700;
   const join = (q?: string) => {
     // Kept in the URL so it is asked on the way back from /sign-in (and in a new tab after a confirm email).
@@ -505,7 +497,7 @@ export function AskLocked() {
           </View>
         </Pressable>
         <View style={styles.starters}>
-          {starters().map((s) => (
+          {ideas.map((s) => (
             <Pressable key={s} onPress={() => join(s)} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.starter, { opacity: 0.8 }, hovered && { backgroundColor: 'rgba(255,255,255,0.28)', opacity: 1 }]}>
               <ThemedText style={styles.starterText}>{s}</ThemedText>
             </Pressable>
@@ -575,12 +567,13 @@ function PanelStarter({ text, onPress, disabled, locked }: { text: string; onPre
  */
 export function AskPanelLocked({ pageTitle, starters: picks }: { pageTitle?: string; starters: string[] }) {
   const theme = useTheme();
+  const general = useIdeas(generalIdeas(), 4);
   const join = (q?: string) => askToJoin({ reason: 'ask', persist: q ? { kind: 'ask', q } : undefined });
   return (
     <View style={{ gap: Spacing.three }}>
       <PanelIntro pageTitle={pageTitle} />
       <View style={{ gap: Spacing.two }}>
-        {(picks.length ? picks : starters().slice(0, 4)).map((s) => (
+        {(picks.length ? picks : general).map((s) => (
           <PanelStarter key={s} text={s} onPress={() => join(s)} locked />
         ))}
       </View>
