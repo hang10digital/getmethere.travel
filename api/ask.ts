@@ -413,6 +413,23 @@ const PROMISE = /^\s*(sure|ok(ay)?|great|good question)?[,.!\s]*(i['’]ll|i wil
 const NUDGE =
   'Don’t say you will look something up: call the tools now if they help (find_places, search_trips…), then give the full answer with its cards in your next reply. If a lookup finds nothing, answer from your own knowledge.';
 
+// Answers like "Here are some Japan trips travellers saved" written without calling a tool, so nothing
+// shows under them. Sent back once to look them up for real.
+const CLAIMS = /\b(here (are|is)|here['’]s|i found|these|take a look at)\b[^.!?]{0,60}\b(trips?|places|spots|ideas|itinerar(y|ies)|picks)\b|\b(trips|places|spots) (other )?travell?ers\b|\bmost[- ]saved\b|\btravell?ers (have )?(saved|shared|love)\b/i;
+const LOOK_UP =
+  'You wrote as if you found trips or places, but you haven’t looked anything up yet. Call search_trips or find_places now, then answer again with their refs in cards. If they find nothing, say so plainly and answer from your own knowledge.';
+
+/** A reply that claims to show trips or places with no cards to show (no lookup ran). */
+function claimsWithoutLooking(json: string, looked: boolean): boolean {
+  if (looked) return false;
+  try {
+    const p = JSON.parse(json) as { off_topic?: boolean; reply?: string };
+    return !p.off_topic && CLAIMS.test(p.reply ?? '');
+  } catch {
+    return false;
+  }
+}
+
 /** A reply that only announces a lookup ("I'll check what travellers saved…") and answers nothing. */
 function isPromise(json: string): boolean {
   try {
@@ -564,6 +581,8 @@ export async function POST(request: Request): Promise<Response> {
   const usage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
   let answered: string | null = null;
   let nudges = 0;
+  let lookedUp = false;
+  let checkedClaim = false;
   let answerModel = model;
   const spent = () => ({ usage, model: answerModel });
   try {
@@ -592,6 +611,7 @@ export async function POST(request: Request): Promise<Response> {
       if (res.stop_reason === 'tool_use') {
         messages.push({ role: 'assistant', content: res.content });
         const calls = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use').slice(0, 6);
+        if (calls.some((c) => c.name === 'search_trips' || c.name === 'find_places' || c.name === 'find_experiences' || c.name === 'read_guide')) lookedUp = true;
         const results = await Promise.all(
           calls.map(async (c) => {
             const out = await runTool(ctx, c.name, (c.input ?? {}) as Record<string, unknown>).catch(() => 'That lookup failed. Carry on without it.');
@@ -609,6 +629,13 @@ export async function POST(request: Request): Promise<Response> {
         nudges++;
         messages.push({ role: 'assistant', content: res.content });
         messages.push({ role: 'user', content: NUDGE });
+        answered = null;
+        continue;
+      }
+      if (!last && !checkedClaim && claimsWithoutLooking(answered, lookedUp)) {
+        checkedClaim = true;
+        messages.push({ role: 'assistant', content: res.content });
+        messages.push({ role: 'user', content: LOOK_UP });
         answered = null;
         continue;
       }
