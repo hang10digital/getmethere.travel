@@ -4,15 +4,14 @@
  * Tells Google, Bing and AI crawlers which public pages exist, so they find cities, places, guides, airports,
  * airlines, rewards guides, public trips and public lists without having to click through the app.
  * - /sitemap.xml: the index, pointing at the parts below.
- * - pages: fixed pages plus everything built from the app's own data files (guides, airports, airlines,
+ * - pages: fixed pages plus everything built from the app's own data files (guides, every airport, airlines,
  *   rewards, hotel brands, neighbourhoods) and every city that has places.
  * - places-<n>: every place page, 40,000 a file (a sitemap may hold 50,000).
  * - trips, lists: public ones only (read with the publishable key, so only what a signed-out visitor sees).
  * Cached on Vercel's CDN for 6 hours.
  */
 import { AIRLINE_GUIDE } from '../src/lib/airline-guide-data';
-import { AIRPORTS } from '../src/lib/airports-data';
-import { GUIDE as AIRPORT_GUIDE } from '../src/lib/airport-guide-data';
+import { allAirportCodes } from '../src/lib/airport-rank';
 import { AREA_SEEDS } from '../src/lib/areas-data';
 import { CARD_GUIDES } from '../src/lib/card-guides';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
@@ -134,11 +133,8 @@ async function pagesPart(): Promise<string[]> {
       urls.push(base, `${base}/see-and-do`, `${base}/eat-and-drink`, `${base}/stays`);
     }
   }
-  const guideAirports = AIRPORT_GUIDE.split('\n').map((l) => l.split('|')[0].trim());
-  const bigAirports = AIRPORTS.split('\n')
-    .filter((l) => l.startsWith('L|'))
-    .map((l) => l.split('|')[1]);
-  for (const code of new Set([...guideAirports, ...bigAirports])) if (/^[A-Z]{3}$/.test(code)) urls.push(`/airports/${code}`);
+  // Every airport with scheduled passenger flights has a page (about 4,000).
+  for (const code of [...allAirportCodes()].sort()) urls.push(`/airports/${code}`);
   for (const line of AIRLINE_GUIDE.split('\n')) {
     const code = line.split('|')[0].trim();
     if (/^[A-Z0-9]{2}$/.test(code)) urls.push(`/airlines/${code}`);
