@@ -19,6 +19,7 @@ import {
   setItemCost,
   settleUp,
   summarize,
+  attendeesOf,
   type TripBudget,
   type TripPayment,
   tripCurrency,
@@ -132,6 +133,9 @@ export function BudgetView({
 
   const unpriced = planned.filter((i) => !costs.some((c) => c.itemId === i.id));
   const [onlyUnpriced, setOnlyUnpriced] = useState(false);
+  const [hideFree, setHideFree] = useState(false);
+  const [sort, setSort] = useState<'date' | 'price'>('date');
+  const memberSet = new Set(memberIds);
   const [ideasOpen, setIdeasOpen] = useState(false);
   // Rows lay their controls out in one line when there's room, and stack them under the price on phones.
   const [listWidth, setListWidth] = useState(0);
@@ -148,6 +152,8 @@ export function BudgetView({
       currency={currency}
       people={people}
       showPayer={canSettle && !missingSettleUp && !!item.day}
+      payerColumn={payerColumn}
+      going={isGroup ? attendeesOf(item, people, memberSet) : null}
       narrow={narrow}
       nameOf={nameOf}
       userOf={userOf}
@@ -155,7 +161,16 @@ export function BudgetView({
       onError={onError}
     />
   );
-  const shown = onlyUnpriced && unpriced.length ? unpriced : planned;
+  const payerColumn = canSettle && !missingSettleUp;
+  const costOf = (i: ItineraryItem) => costs.find((c) => c.itemId === i.id);
+  const free = planned.filter((i) => costOf(i)?.amount === 0);
+  // The list as asked for: only unpriced plans or everything, free ones hidden, by date or biggest price first.
+  const filtered = (onlyUnpriced && unpriced.length ? unpriced : planned).filter((i) => !(hideFree && costOf(i)?.amount === 0));
+  const groupPrice = (i: ItineraryItem) => {
+    const p = pricedById.get(i.id);
+    return p ? (p.total ?? p.groupAmount) : -1;
+  };
+  const shown = sort === 'price' ? [...filtered].sort((a, b) => groupPrice(b) - groupPrice(a)) : filtered;
 
   // Where you stand with the group, in one line under the total: "You owe Jess M. $120".
   const myMoves = settle && anyPaid && userId ? settle.transfers.filter((t) => t.from === userId || t.to === userId) : [];
@@ -307,21 +322,54 @@ export function BudgetView({
                   .join(' ')
               : undefined
           }
-          right={
-            sum.plans.length && unpriced.length ? (
+          right={null}>
+          {sum.plans.length ? (
+            <View style={styles.toolbar}>
               <Segmented
                 small
-                value={onlyUnpriced ? 'todo' : 'all'}
-                onChange={(v) => setOnlyUnpriced(v === 'todo')}
-                accessibilityLabel="Which plans to show"
+                value={sort}
+                onChange={setSort}
+                accessibilityLabel="Sort plans"
                 options={[
-                  { value: 'all', label: 'All' },
-                  { value: 'todo', label: `No price (${unpriced.length})` },
+                  { value: 'date', label: 'By date' },
+                  { value: 'price', label: 'By price', accessibilityLabel: 'Biggest price first' },
                 ]}
               />
-            ) : null
-          }>
+              {unpriced.length ? <Chip label={`No price (${unpriced.length})`} selected={onlyUnpriced} onPress={() => setOnlyUnpriced(!onlyUnpriced)} /> : null}
+              {free.length ? <Chip label={`Hide free (${free.length})`} selected={hideFree} onPress={() => setHideFree(!hideFree)} /> : null}
+            </View>
+          ) : null}
+          {planned.length && !narrow ? (
+            <View style={[styles.colHeads, { borderColor: theme.backgroundSelected }]}>
+              <ThemedText type="small" themeColor="textSecondary" style={[styles.colHead, { flex: 1, paddingLeft: 38 }]}>
+                Plan
+              </ThemedText>
+              {isGroup ? (
+                <>
+                  <ThemedText type="small" themeColor="textSecondary" style={[styles.colHead, { width: GOING_W }]}>
+                    Going
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary" style={[styles.colHead, { width: TOGGLE_W, textAlign: 'center' }]}>
+                    Price is
+                  </ThemedText>
+                </>
+              ) : null}
+              {payerColumn ? (
+                <ThemedText type="small" themeColor="textSecondary" style={[styles.colHead, { width: PAYER_W, textAlign: 'center' }]}>
+                  Paid
+                </ThemedText>
+              ) : null}
+              <ThemedText type="small" themeColor="textSecondary" style={[styles.colHead, { width: PRICE_W, textAlign: 'right', paddingRight: Spacing.two }]}>
+                {sort === 'price' ? 'Price ↓' : 'Price'}
+              </ThemedText>
+            </View>
+          ) : null}
           {shown.map(row)}
+          {planned.length && !shown.length ? (
+            <ThemedText themeColor="textSecondary" style={{ paddingVertical: Spacing.two }}>
+              Nothing to show with these filters.
+            </ThemedText>
+          ) : null}
           {planned.length === 0 ? (
             <ThemedText themeColor="textSecondary" style={{ paddingVertical: Spacing.two }}>
               Nothing on the itinerary yet. Plans you add there show up here, ready for a price.
@@ -803,6 +851,8 @@ function PriceRow({
   currency,
   people,
   showPayer,
+  payerColumn,
+  going,
   narrow,
   nameOf,
   userOf,
@@ -815,6 +865,10 @@ function PriceRow({
   currency: string;
   people: BudgetPeople;
   showPayer: boolean;
+  /** The list has a Paid column, so rows without a payer keep its space. */
+  payerColumn: boolean;
+  /** Who's on the plan (group trips), shown as faces in the Going column. */
+  going: { userIds: string[]; guests: number } | null;
   narrow: boolean;
   nameOf: (id: string) => string;
   userOf: (id: string) => User | undefined;
@@ -929,7 +983,7 @@ function PriceRow({
             {item.title}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }} numberOfLines={narrow ? 2 : 1}>
-            {[item.day ? formatDay(item.day) : 'Idea', who, maths].filter(Boolean).join(' · ')}
+            {[item.day ? formatDay(item.day) : 'Idea', going && !narrow ? '' : who, maths].filter(Boolean).join(' · ')}
           </ThemedText>
         </View>
       </Pressable>
@@ -944,11 +998,17 @@ function PriceRow({
           ) : null}
         </View>
       ) : (
+        // Fixed-width columns, so every row lines up under the headers.
         <View style={styles.controls}>
-          {toggle}
-          {payer}
-          {/* Keeps price boxes lined up whether or not a row has a payer. */}
-          {showPayer && !payer ? <View style={{ width: PAYER_SIZE }} /> : null}
+          {going ? (
+            <>
+              <View style={{ width: GOING_W }}>
+                <Faces userIds={going.userIds} guests={going.guests} label={who} userOf={userOf} />
+              </View>
+              <View style={{ width: TOGGLE_W, alignItems: 'center' }}>{toggle}</View>
+            </>
+          ) : null}
+          {payerColumn ? <View style={{ width: PAYER_W, alignItems: 'center' }}>{payer}</View> : null}
           {priceBox}
         </View>
       )}
@@ -957,6 +1017,42 @@ function PriceRow({
 }
 
 const PAYER_SIZE = 28;
+// Column widths on wide screens, shared by the headers and the rows.
+const GOING_W = 104;
+const TOGGLE_W = 100;
+const PAYER_W = 36;
+const PRICE_W = 116;
+
+/** Who's on a plan as a row of small overlapping faces, "+N" past four (guests count too). */
+function Faces({ userIds, guests, label, userOf }: { userIds: string[]; guests: number; label: string; userOf: (id: string) => User | undefined }) {
+  const theme = useTheme();
+  const users = userIds.map(userOf).filter((u): u is User => !!u);
+  const shownUsers = users.slice(0, 4);
+  const extra = users.length - shownUsers.length + guests;
+  const names =
+    label === 'Everyone' ? `Everyone: ${users.map((u) => shortName(u)).join(', ')}${guests ? ` + ${guests} ${guests === 1 ? 'guest' : 'guests'}` : ''}` : label;
+  return (
+    <HoverHint label={names} style={styles.faces}>
+      {shownUsers.map((u, i) => (
+        <View key={u.id} style={[styles.face, { borderColor: theme.background, marginLeft: i ? -6 : 0 }]}>
+          <Avatar user={u} size={22} />
+        </View>
+      ))}
+      {extra > 0 ? (
+        <View
+          style={[
+            styles.face,
+            styles.more,
+            { borderColor: theme.background, backgroundColor: theme.backgroundSelected, marginLeft: shownUsers.length ? -6 : 0 },
+          ]}>
+          <ThemedText type="small" style={{ fontSize: 10, fontWeight: '700' }}>
+            +{extra}
+          </ThemedText>
+        </View>
+      ) : null}
+    </HoverHint>
+  );
+}
 
 /**
  * Who paid, as a small round photo next to the price (a dashed "?" circle when nobody has yet). Tapping it
@@ -1218,6 +1314,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
+  toolbar: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.one, marginBottom: Spacing.two },
+  colHeads: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingBottom: Spacing.one, borderBottomWidth: 1 },
+  colHead: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  faces: { flexDirection: 'row', alignItems: 'center' },
+  face: { borderWidth: 2, borderRadius: 13, overflow: 'hidden' },
+  more: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1238,7 +1340,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 8,
     paddingLeft: Spacing.two,
-    width: 116,
+    width: PRICE_W,
   },
   input: {
     borderWidth: 1,
