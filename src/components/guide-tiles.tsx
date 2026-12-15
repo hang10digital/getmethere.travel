@@ -9,6 +9,7 @@ import { airlineHref, allianceLabel, type AirlineInfo } from '@/lib/airline-guid
 import { airlineLogoUrl } from '@/lib/airlines';
 import { airportHref, type AirportInfo } from '@/lib/airport-guide';
 import { loungesAt } from '@/lib/lounges';
+import { rewardsForAirline, rewardsHref } from '@/lib/rewards';
 
 /** Airport and airline tiles for the guide lists (/airports, /airlines, Flights → Guides). */
 
@@ -37,27 +38,39 @@ export function AirportTile({ a }: { a: AirportInfo }) {
 
 export function AirlineTile({ a }: { a: AirlineInfo }) {
   const theme = useTheme();
+  const program = rewardsForAirline(a.code);
   return (
-    <Link href={airlineHref(a.code)} asChild>
-      <Pressable style={StyleSheet.flatten([styles.airlineTile, { borderColor: theme.backgroundSelected }])}>
-        <View style={styles.logoBox}>
-          <Image source={{ uri: airlineLogoUrl(a.code) }} style={styles.logo} contentFit="contain" />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={1}>
-            {a.name}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {[a.country, a.inGuide ? allianceLabel(a.alliance) : ''].filter(Boolean).join(' · ')}
-          </ThemedText>
-          {a.hubs.length ? (
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              {a.hubs.slice(0, 4).join(' · ')}
+    <View style={StyleSheet.flatten([styles.airlineBox, { borderColor: theme.backgroundSelected }])}>
+      <Link href={airlineHref(a.code)} asChild>
+        <Pressable style={styles.airlineTile}>
+          <View style={styles.logoBox}>
+            <Image source={{ uri: airlineLogoUrl(a.code) }} style={styles.logo} contentFit="contain" />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={1}>
+              {a.name}
             </ThemedText>
-          ) : null}
-        </View>
-      </Pressable>
-    </Link>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {[a.country, a.inGuide ? allianceLabel(a.alliance) : ''].filter(Boolean).join(' · ')}
+            </ThemedText>
+            {a.hubs.length ? (
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                {a.hubs.slice(0, 4).join(' · ')}
+              </ThemedText>
+            ) : null}
+          </View>
+        </Pressable>
+      </Link>
+      {program ? (
+        <Link href={rewardsHref(program.id)} asChild>
+          <Pressable style={styles.program}>
+            <ThemedText type="small" style={{ color: Accent }} numberOfLines={1}>
+              {program.name} →
+            </ThemedText>
+          </Pressable>
+        </Link>
+      ) : null}
+    </View>
   );
 }
 
@@ -65,7 +78,9 @@ const styles = StyleSheet.create({
   tile: { borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, gap: 2, height: '100%' },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
   code: { fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: 1 },
-  airlineTile: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, height: '100%' },
+  airlineBox: { borderWidth: 1, borderRadius: 14, height: '100%', overflow: 'hidden' },
+  airlineTile: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingTop: Spacing.two + 4, paddingBottom: Spacing.two + 4, flexGrow: 1 },
+  program: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two + 2, paddingTop: 0 },
   logoBox: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   logo: { width: 32, height: 32 },
 });
