@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -6,7 +7,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { isIsoDate } from '@/lib/dates';
 import type { ItemCost } from '@/lib/budget';
 import { airportByCode, airportLabel, findAirport, journey } from '@/lib/flight-times';
-import { cleanFlightNumber, lookupFlight, lookupMessage, looksLikeFlightNumber, type LookedUpFlight, type LookupEnd } from '@/lib/flights';
+import { cleanFlightNumber, lookupFlight, lookupMessage, looksLikeFlightNumber, lookupUseNote, type LookedUpFlight, type LookupEnd } from '@/lib/flights';
 import { attachFiles, pickFiles, type Attachment, type PickedFile } from '@/lib/attachments';
 import { CATEGORIES, categoryOf, subtypeOf } from '@/lib/item-types';
 import type { NewItem } from '@/lib/store';
@@ -183,6 +184,10 @@ export function ItemForm({
   );
   const [lookBusy, setLookBusy] = useState(false);
   const [lookNote, setLookNote] = useState<string | null>(null);
+  // This month's free lookups and Travel credits are used up: the note offers a top-up.
+  const [lookOut, setLookOut] = useState(false);
+  // A quiet line on the found flight about what the lookup used ("2 free lookups left this month").
+  const [lookUse, setLookUse] = useState<string | null>(null);
   // One flight number can fly several legs in a day (LAX → HND → BKK): the person picks theirs.
   const [choices, setChoices] = useState<LookedUpFlight[][] | null>(null);
   const [aircraft, setAircraft] = useState('');
@@ -285,9 +290,16 @@ export function ItemForm({
     const r = await lookupFlight(number, lookDate);
     setLookBusy(false);
     if (!r.flights.length) {
-      setLookNote(lookupMessage(r.problem ?? 'none', number));
+      setLookNote(lookupMessage(r.problem ?? 'none', number, r.use));
+      // Out of lookups: straight to the fields, number and date kept, so nothing typed is lost.
+      if (r.problem === 'allowance-used') {
+        setLookOut(true);
+        setFlightStep('manual');
+      }
       return false;
     }
+    setLookOut(false);
+    setLookUse(lookupUseNote(r.use));
     const options = flightChoices(r.flights);
     if (options.length === 1) applyFlight(options[0]);
     else setChoices(options);
@@ -812,6 +824,7 @@ export function ItemForm({
                 },
               })}
               aircraft={aircraft}
+              note={lookUse}
               onEdit={() => {
                 if (connections.length) setMore(true);
                 setFlightStep('manual');
@@ -846,6 +859,18 @@ export function ItemForm({
               {subtype === 'flight' && lookNote && !choices ? (
                 <ThemedText type="small" themeColor="textSecondary">
                   {lookNote}
+                  {lookOut ? (
+                    <>
+                      {' '}
+                      <ThemedText type="smallBold" style={{ color: Accent }} onPress={() => router.push('/pricing?show=credits')}>
+                        Get Travel credits
+                      </ThemedText>
+                      {' · '}
+                      <ThemedText type="smallBold" style={{ color: Accent }} onPress={() => router.push('/pricing')}>
+                        See plans
+                      </ThemedText>
+                    </>
+                  ) : null}
                 </ThemedText>
               ) : null}
               {subtype === 'flight' ? (
@@ -1240,11 +1265,14 @@ export function ItemForm({
 function FoundFlight({
   j,
   aircraft,
+  note,
   onEdit,
   onChange,
 }: {
   j: ReturnType<typeof journey>;
   aircraft: string;
+  /** What the lookup used, when worth saying ("2 free lookups left this month"). */
+  note?: string | null;
   onEdit: () => void;
   onChange: () => void;
 }) {
@@ -1270,6 +1298,11 @@ function FoundFlight({
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
         {[aircraft, 'Scheduled times, local at each airport. Check them against your booking.'].filter(Boolean).join(' · ')}
       </ThemedText>
+      {note ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
+          {note}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }

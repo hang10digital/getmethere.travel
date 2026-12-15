@@ -175,7 +175,7 @@ export function afterSpend(c: AiCredits, left: number): AiCredits {
   return { ...c, monthlyLeft: c.monthlyLeft - fromPlan, rollover: Math.max(0, c.rollover - spent), extra: left - (c.monthlyLeft - fromPlan), total: left };
 }
 
-/** The signed-in traveller's AI credits. Null when they can't be read (e.g. ai-credits.sql hasn't run). */
+/** The signed-in traveller's Travel credits. Null when they can't be read (e.g. ai-credits.sql hasn't run). */
 export async function getAiCredits(plan: PlanId): Promise<AiCredits | null> {
   if (!supabase) {
     // Demo: what a fresh account on this plan would have.

@@ -6,7 +6,7 @@
  * The trip assistant: answers questions about one trip and suggests plans (in the app's item shape) that the
  * traveller adds with one tap. It reads the trip, its plans and the recent conversation with the traveller's
  * own token, so only people who can plan the trip can use it. The conversation is saved on the trip
- * (trip_ai_messages, ai-assistant.sql) for everyone planning it. Paid with AI credits, like the planner.
+ * (trip_ai_messages, ai-assistant.sql) for everyone planning it. Paid with Travel credits, like the planner.
  */
 import Anthropic from '@anthropic-ai/sdk';
 
@@ -170,7 +170,7 @@ export async function POST(request: Request): Promise<Response> {
   if ((await rpc<boolean>(user, 'can_edit_trip', { t: tripId })) !== true) {
     return reply({ error: 'Only people planning this trip can use its assistant.' }, 403);
   }
-  // Every plan can use the assistant: it runs on AI credits. aiBegin checks the limits and sets a typical
+  // Every plan can use the assistant: it runs on Travel credits. aiBegin checks the limits and sets a typical
   // answer's credits aside (ai-guard.sql); aiFinish settles the real cost.
   const model = await aiModel(user, 'assistant');
   const started = await aiBegin(user, 'assistant', minAskCredits(model), tripId);

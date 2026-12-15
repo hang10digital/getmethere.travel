@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Shared by the AI endpoints (api/plan-trip.ts, api/trip-assistant.ts): who's asking, AI credits, the item
+ * Shared by the AI endpoints (api/plan-trip.ts, api/trip-assistant.ts): who's asking, Travel credits, the item
  * format Claude writes plans in, and linking plans to places in our catalog. Files starting with _ aren't routes.
  */
 import Anthropic from '@anthropic-ai/sdk';
@@ -188,7 +188,7 @@ const TOO_MANY: Record<string, [number, string]> = {
   day: [429, 'You’ve reached today’s AI limit. It resets at midnight UTC.'],
   drafts: [429, 'You’ve drafted a lot of trips today. Try again tomorrow, or change one of today’s drafts.'],
   paused: [503, 'AI planning is taking a short break. Please try again later.'],
-  credits: [402, 'You’re out of AI credits for now. Top up to keep going.'],
+  credits: [402, 'You’re out of Travel credits for now. Top up to keep going.'],
 };
 
 /**

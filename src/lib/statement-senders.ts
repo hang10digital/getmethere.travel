@@ -80,5 +80,5 @@ export const allStatementDomains = (ids?: string[]) =>
 /** Gmail's own forwarding check: it mails a code to the new address before a filter can forward to it. */
 export const GMAIL_CONFIRM_SENDER = 'forwarding-noreply@google.com';
 
-/** How far below zero AI credits may go for reading forwarded emails (bookings and statements). Paid back from the next credits. */
+/** How far below zero Travel credits may go for reading forwarded emails (bookings and statements). Paid back from the next credits. */
 export const EMAIL_OVERDRAFT = 100;

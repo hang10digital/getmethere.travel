@@ -144,7 +144,7 @@ function AiFeedbackList({ days }: { days: number }) {
   );
 }
 
-/** A user's AI credits on their admin page: balance, recent moves, and giving credits. */
+/** A user's Travel credits on their admin page: balance, recent moves, and giving credits. */
 export function AiUserCredits({ userId }: { userId: string }) {
   const theme = useTheme();
   const [data, setData] = useState<AiUser | null>(null);
@@ -177,7 +177,7 @@ export function AiUserCredits({ userId }: { userId: string }) {
   const b = data?.balance;
   return (
     <Card style={{ gap: Spacing.two }}>
-      <ThemedText type="smallBold">AI credits</ThemedText>
+      <ThemedText type="smallBold">Travel credits</ThemedText>
       <ErrorText message={error} />
       {data ? (
         <>

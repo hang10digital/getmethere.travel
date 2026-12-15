@@ -34,7 +34,7 @@ import type { ItineraryItem, Trip, User } from '@/lib/types';
 const NOTICE: Partial<Record<EmailImport['status'], (imp: EmailImport) => string>> = {
   processing: () => 'Reading this email…',
   not_travel: (i) => `No booking found in this email${i.files.length ? `. Its ${fileCount(i)} ${i.files.length === 1 ? 'is' : 'are'} in Files` : ''}.`,
-  no_credits: (i) => `Not read: you're out of AI credits${i.files.length ? `. Its ${fileCount(i)} ${i.files.length === 1 ? 'is' : 'are'} in Files` : ''}.`,
+  no_credits: (i) => `Not read: you're out of Travel credits${i.files.length ? `. Its ${fileCount(i)} ${i.files.length === 1 ? 'is' : 'are'} in Files` : ''}.`,
   needs_plan: (i) => `Reading booking emails comes with Explorer and Jetsetter${i.files.length ? `. Its ${fileCount(i)} ${i.files.length === 1 ? 'is' : 'are'} in Files` : ''}.`,
   failed: () => 'Something went wrong reading this email. Try forwarding it again.',
   rejected: (i) => `Not added: ${i.fromEmail} isn't the account email of anyone planning this trip. Forward it from the email you sign in with.`,
@@ -46,7 +46,7 @@ const FILE_NOTICE: Partial<Record<EmailImport['status'], (imp: EmailImport) => s
     i.files.some((f) => f.idDocument)
       ? 'This looks like a passport or ID, so nothing was copied from it. Keep passport details in Travel documents instead, and think about removing the file.'
       : 'No booking found in this file.',
-  no_credits: () => 'Not read: you’re out of AI credits.',
+  no_credits: () => 'Not read: you’re out of Travel credits.',
   needs_plan: () => 'Reading files with AI comes with Explorer and up.',
   failed: () => 'Something went wrong reading this file. Try again from Files.',
 };
@@ -247,7 +247,7 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
       <ThemedText type="smallBold">Add plans by email</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Forward flight, hotel, tour and ticket confirmations to this trip&apos;s address. We read them with AI, save their PDFs and photos to the trip, and show the plans
-        at the top of the itinerary for you to check and add. Each email uses a few AI credits.
+        at the top of the itinerary for you to check and add. Each email uses a few Travel credits.
       </ThemedText>
       {!paid ? (
         <ThemedText type="small">

@@ -28,7 +28,7 @@ function emailLine(e: WalletEmail): string {
         ? `Skipped “${e.subject || 'an email'}”: no balance in it, so no credits used`
         : `No balance found in “${e.subject || 'an email'}”`;
     case 'no_credits':
-      return `Not read: out of AI credits. Top up and it’ll work next time`;
+      return `Not read: out of Travel credits. Top up and it’ll work next time`;
     case 'needs_plan':
       return 'Not read: balances from email come with Explorer and up';
     case 'rejected':
@@ -117,7 +117,7 @@ export function WalletStatements({ user, ids }: { user: User; ids: string[] }) {
         <>
           <ThemedText type="small" themeColor="textSecondary">
             Your email passes statements on to your Wallet address. We read only the balance, status and expiry, and don&apos;t keep the email. Mail without a balance
-            is skipped for free; a statement uses a few AI credits.
+            is skipped for free; a statement uses a few Travel credits.
           </ThemedText>
           {gmail ? (
             <View style={[styles.notice, { borderColor: Accent }]}>
@@ -137,7 +137,7 @@ export function WalletStatements({ user, ids }: { user: User; ids: string[] }) {
           </Link>
           {owed > 0 ? (
             <ThemedText type="small">
-              You&apos;re {owed.toLocaleString('en-US')} AI credits below zero from reading emails (we allow up to {EMAIL_OVERDRAFT}). They come off your next credits.{' '}
+              You&apos;re {owed.toLocaleString('en-US')} Travel credits below zero from reading emails (we allow up to {EMAIL_OVERDRAFT}). They come off your next credits.{' '}
               <Link href="/pricing?show=credits" style={{ color: Accent, fontWeight: '700' }}>
                 Top up
               </Link>
