@@ -26,12 +26,14 @@ import { customTitle, flightLabel, planFacts } from './plan-line';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage } from './place-card';
-import { useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
+import { ADDRESS_LIMIT, AddressRow, useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
 
 import { Avatar } from './avatar';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { formatTime } from '@/lib/prefs';
+import { directionsUrl } from '@/lib/directions';
+import { usePlanAddress } from '@/lib/plan-address';
 
 /** Which part of a plan a detail row shows, for changing it in place. */
 type RowKey = 'start' | 'end' | 'confirmation' | 'price';
@@ -71,6 +73,33 @@ function detailRows(item: ItineraryItem, flight: boolean, cost?: ItemCost, extra
   return rows
     .filter((r) => !!r.value || (!!r.key && keepEmpty.includes(r.key)))
     .map((r) => ({ label: r.label, value: r.value ?? '', key: r.key }));
+}
+
+type AddressKey = 'address' | 'fromAddress' | 'toAddress';
+type AddressLine = { key: AddressKey; label: string; placeholder: string; value: string; found?: boolean; directions: string };
+
+/**
+ * The street addresses an opened plan can show: where it is (a stay, a dinner), or where an A-to-B plan
+ * leaves from and gets to (a drive, a train, a transfer, a rental car's pick-up and drop-off). Each is
+ * optional; an empty one is offered only to someone who can fill it in. Arrival directions start from the
+ * departure address when there is one.
+ */
+function addressRows(item: ItineraryItem, place: { address: string; found: boolean } | null): AddressLine[] {
+  const d = item.details;
+  const line = (key: AddressKey, label: string, value: string | undefined, from?: string, found?: boolean): AddressLine => ({
+    key,
+    label,
+    placeholder: { Address: 'Add address', 'Departs from': 'Add departure address', 'Arrives at': 'Add arrival address' }[label] ?? `Add ${label.toLowerCase()}`,
+    value: value?.trim() ?? '',
+    found,
+    directions: value ? directionsUrl(value.trim(), from?.trim() || undefined) : '',
+  });
+  if (item.category === 'travel')
+    return [line('fromAddress', 'Departs from', d.fromAddress), line('toAddress', 'Arrives at', d.toAddress, d.fromAddress)];
+  if (item.subtype === 'car-rental')
+    return [line('address', 'Pick-up address', d.address), line('toAddress', 'Drop-off address', d.toAddress, d.address)];
+  if (d.loungeId) return [];
+  return [line('address', 'Address', place?.address, undefined, place?.found)];
 }
 
 /** One itinerary item as a card: icon circle, title, place, time, optional photo. Tap it to see everything. */
@@ -159,13 +188,16 @@ export function ItemRow({
   const d = item.details;
   const found = useItemPhoto(item);
   const photo = found?.url;
-  const mapPlace = item.category === 'travel' ? d.to : d.location;
-  // A street address picked from the suggestions is the exact spot; otherwise search by name and town.
-  const mapQuery = (item.category !== 'travel' && d.address) || [item.category === 'travel' ? '' : item.title, mapPlace].filter(Boolean).join(', ');
+  // The plan's street address, or (for plans saved before addresses were) its place's, looked up once opened.
+  const placeAddress = usePlanAddress(item, open);
+  const mapPlace = item.category === 'travel' ? d.toAddress || d.to : placeAddress?.address || d.location;
+  // A street address is the exact spot; otherwise search by name and town.
+  const mapQuery = (item.category === 'travel' ? d.toAddress : placeAddress?.address) || [item.category === 'travel' ? '' : item.title, mapPlace].filter(Boolean).join(', ');
   const j = item.category === 'travel' && item.subtype === 'flight' ? journey(item) : null;
+  const addresses = addressRows(item, placeAddress);
   const { width } = useWindowDimensions();
   // The one detail line being changed in place, if any.
-  const [field, setField] = useState<RowKey | 'notes' | 'name' | 'ideaDay' | null>(null);
+  const [field, setField] = useState<RowKey | AddressKey | 'notes' | 'name' | 'ideaDay' | null>(null);
   // The pencil shows every detail that can be filled in (empty ones too) right here; filled ones are
   // always tap-to-change.
   const [showAll, setShowAll] = useState(false);
@@ -365,6 +397,38 @@ export function ItemRow({
               </View>
             ),
           )}
+          {addresses.map((a) =>
+            a.value ? (
+              <AddressRow
+                key={a.key}
+                label={a.label}
+                value={a.value}
+                found={a.found}
+                directions={a.directions}
+                open={field === a.key}
+                onOpen={edit ? () => setField(a.key) : undefined}>
+                {edit ? (
+                  <TextEditor
+                    value={a.value}
+                    maxLength={ADDRESS_LIMIT}
+                    placeholder="Street address"
+                    commit={(v) => edit.save(withChanges(item, {}, { [a.key]: v || undefined }), v ? 'Address saved' : 'Address taken off')}
+                    close={close}
+                  />
+                ) : null}
+              </AddressRow>
+            ) : edit && showAll && !lounge ? (
+              <EditableRow key={a.key} label={a.label} placeholder={a.placeholder} open={field === a.key} onOpen={() => setField(a.key)}>
+                <TextEditor
+                  value=""
+                  maxLength={ADDRESS_LIMIT}
+                  placeholder="Street address"
+                  commit={(v) => (v ? edit.save(withChanges(item, {}, { [a.key]: v }), 'Address saved') : undefined)}
+                  close={close}
+                />
+              </EditableRow>
+            ) : null,
+          )}
           {edit && !item.day && (showAll || d.ideaDay) ? (
             // Ideas can carry the date they're for without going on the itinerary.
             <EditableRow
@@ -424,7 +488,8 @@ export function ItemRow({
           <FlightLounges item={item} />
           <BookLinks links={itemBookLinks(item)} source="trip" />
           <View style={styles.actions}>
-            {mapPlace ? (
+            {/* With an address row showing, its own pin gives directions; this one is for plans without one. */}
+            {mapPlace && !addresses.some((x) => x.value) ? (
               <IconButton
                 icon="pin"
                 label={`Open ${item.title} in Maps`}

@@ -277,122 +277,119 @@ export function BudgetView({
 
       {/* The total, big and simple, with your part and where you stand. */}
       <View style={[styles.hero, { backgroundColor: theme.backgroundElement }]}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>
-          Trip cost
-        </ThemedText>
-        {sum.plans.length ? (
-          <ThemedText style={styles.total}>{totalText}</ThemedText>
-        ) : (
-          <>
-            <ThemedText style={[styles.total, { color: theme.textSecondary }]}>{formatMoney(0, currency)}</ThemedText>
-            <ThemedText themeColor="textSecondary">
-              {planned.length
-                ? 'No prices yet. Type what each plan costs in the list below, or add a price when you open a plan.'
-                : 'Add plans to the itinerary, then put a price on each to see what the trip costs.'}
-            </ThemedText>
-          </>
-        )}
-        {sum.plans.length && isGroup && sum.total !== null ? (
-          sum.uneven ? (
-            <ThemedText themeColor="textSecondary">
-              {mine && mine.amount !== null ? (
-                <>
-                  Your share{' '}
-                  <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-                    {formatMoney(mine.amount, currency)}
-                  </ThemedText>
-                  {' · '}
-                </>
-              ) : null}
-              {people.travellers} travellers · shares differ by who&apos;s on each plan
-            </ThemedText>
-          ) : (
-            <ThemedText themeColor="textSecondary">
-              {formatMoney(even ?? 0, currency)} per person · {people.travellers} travellers
-            </ThemedText>
-          )
-        ) : null}
-        {standing ? (
-          <ThemedText
-            type="smallBold"
-            style={{
-              color: myMoves.some((t) => t.from === userId) ? RED : myMoves.length ? GREEN : theme.text,
-            }}>
-            {standing}
+        <View style={[styles.heroMain, narrow && { flexBasis: 170 }]}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>
+            Trip cost
           </ThemedText>
-        ) : null}
+          {sum.plans.length ? (
+            <ThemedText style={styles.total}>{totalText}</ThemedText>
+          ) : (
+            <>
+              <ThemedText style={[styles.total, { color: theme.textSecondary }]}>{formatMoney(0, currency)}</ThemedText>
+              <ThemedText themeColor="textSecondary">
+                {planned.length
+                  ? 'No prices yet. Type what each plan costs in the list below, or add a price when you open a plan.'
+                  : 'Add plans to the itinerary, then put a price on each to see what the trip costs.'}
+              </ThemedText>
+            </>
+          )}
+          {sum.plans.length && isGroup && sum.total !== null ? (
+            sum.uneven ? (
+              <ThemedText themeColor="textSecondary">
+                {mine && mine.amount !== null ? (
+                  <>
+                    Your share{' '}
+                    <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                      {formatMoney(mine.amount, currency)}
+                    </ThemedText>
+                    {' · '}
+                  </>
+                ) : null}
+                {people.travellers} travellers
+              </ThemedText>
+            ) : (
+              <ThemedText themeColor="textSecondary">
+                {formatMoney(even ?? 0, currency)} per person · {people.travellers} travellers
+              </ThemedText>
+            )
+          ) : null}
+          {standing ? (
+            <ThemedText
+              type="smallBold"
+              style={{
+                color: myMoves.some((t) => t.from === userId) ? RED : myMoves.length ? GREEN : theme.text,
+              }}>
+              {standing}
+            </ThemedText>
+          ) : null}
+          {sum.plans.length || (sum.ideas.length && sum.ideasTotal !== null) ? (
+            <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.one }}>
+              {sum.plans.length
+                ? [
+                    realPlans.length ? `${pricedPlans} of ${realPlans.length} ${realPlans.length === 1 ? 'plan' : 'plans'} priced` : '',
+                    expenses.length ? `${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                : ''}
+              {sum.ideas.length && sum.ideasTotal !== null
+                ? `${sum.plans.length ? ' · ' : ''}${formatMoney(sum.ideasTotal, currency)} more in priced ideas, not counted until they're on the itinerary`
+                : ''}
+              {sum.converted && rates ? ` · other currencies at today's rates (${rates.date})` : ''}
+              {sum.converted && !rates && sum.total === null ? ' · totals stay in each currency until rates load' : ''}
+            </ThemedText>
+          ) : null}
+        </View>
+
+        {/* How much of the budget is used, as a small ring. */}
         {target ? (
-          <View style={{ gap: Spacing.one, marginTop: Spacing.two }}>
-            <View style={[styles.bar, { backgroundColor: theme.backgroundSelected }]}>
-              <View
-                style={[
-                  styles.barFill,
-                  {
-                    width: `${(spentShare ?? 0) * 100}%`,
-                    backgroundColor: sum.total !== null && sum.total > target ? RED : Accent,
-                  },
-                ]}
-              />
-            </View>
-            <ThemedText type="small" themeColor="textSecondary">
+          <View style={[styles.heroRing, narrow && { width: 92 }]}>
+            <Ring
+              size={narrow ? 64 : 84}
+              thickness={narrow ? 7 : 9}
+              share={spentShare ?? 0}
+              color={sum.total !== null && sum.total > target ? RED : Accent}
+              track={theme.backgroundSelected}>
+              <ThemedText type="smallBold" style={{ fontSize: 15 }}>
+                {sum.total === null ? '—' : `${Math.round((sum.total / target) * 100)}%`}
+              </ThemedText>
+            </Ring>
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, textAlign: 'center' }}>
               {sum.total === null
-                ? `Budget ${formatMoney(target, currency)}`
+                ? `of ${formatMoney(target, currency)}`
                 : sum.total > target
-                  ? `${formatMoney(sum.total - target, currency)} over your ${formatMoney(target, currency)} budget`
+                  ? `${formatMoney(sum.total - target, currency)} over ${formatMoney(target, currency)}`
                   : `${formatMoney(target - sum.total, currency)} left of ${formatMoney(target, currency)}`}
             </ThemedText>
           </View>
         ) : null}
-        {sum.plans.length || (sum.ideas.length && sum.ideasTotal !== null) ? (
-          <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.one }}>
-            {sum.plans.length
-              ? [
-                  realPlans.length ? `${pricedPlans} of ${realPlans.length} ${realPlans.length === 1 ? 'plan' : 'plans'} priced` : '',
-                  expenses.length ? `${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'}` : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              : ''}
-            {sum.ideas.length && sum.ideasTotal !== null
-              ? `${sum.plans.length ? ' · ' : ''}${formatMoney(sum.ideasTotal, currency)} more in priced ideas, not counted until they're on the itinerary`
-              : ''}
-            {sum.converted && rates ? ` · other currencies at today's rates (${rates.date})` : ''}
-            {sum.converted && !rates && sum.total === null ? ' · totals stay in each currency until rates load' : ''}
-          </ThemedText>
+
+        {/* Where the money goes. */}
+        {sum.plans.length ? (
+          <View style={[styles.heroCats, narrow && { flexBasis: '100%' }]}>
+            {[
+              ...sum.byCategory
+                .filter((c) => c.count)
+                .map((c) => ({ key: c.category, label: LABELS[c.category], icon: categoryOf(c.category).icon, total: c.total })),
+              ...expenseBars,
+            ].map((c) => (
+              <View key={c.key} style={{ gap: 3 }}>
+                <View style={styles.catRow}>
+                  <ThemedText type="small" numberOfLines={1} style={{ flex: 1, fontSize: 13 }}>
+                    {c.icon} {c.label}
+                  </ThemedText>
+                  <ThemedText type="smallBold" style={[styles.money, { fontSize: 13 }]}>
+                    {c.total !== null ? formatMoney(c.total, currency) : '—'}
+                  </ThemedText>
+                </View>
+                <View style={[styles.bar, { height: 4, backgroundColor: theme.backgroundSelected }]}>
+                  <View style={[styles.barFill, { width: `${((c.total ?? 0) / maxCat) * 100}%`, backgroundColor: Accent }]} />
+                </View>
+              </View>
+            ))}
+          </View>
         ) : null}
       </View>
-
-      {/* Where the money goes. */}
-      {sum.plans.length ? (
-        <View style={{ gap: Spacing.two }}>
-          {[
-            ...sum.byCategory
-              .filter((c) => c.count)
-              .map((c) => ({ key: c.category, label: LABELS[c.category], icon: categoryOf(c.category).icon, total: c.total })),
-            ...expenseBars,
-          ].map((c) => (
-            <View key={c.key} style={styles.catRow}>
-              <ThemedText type="small" numberOfLines={1} style={[styles.catLabel, narrow && { width: 96 }]}>
-                {c.icon} {c.label}
-              </ThemedText>
-              <View style={[styles.bar, styles.catBar, { backgroundColor: theme.backgroundElement }]}>
-                <View
-                  style={[
-                    styles.barFill,
-                    {
-                      width: `${((c.total ?? 0) / maxCat) * 100}%`,
-                      backgroundColor: Accent,
-                    },
-                  ]}
-                />
-              </View>
-              <ThemedText type="smallBold" style={styles.catAmount}>
-                {c.total !== null ? formatMoney(c.total, currency) : '—'}
-              </ThemedText>
-            </View>
-          ))}
-        </View>
-      ) : null}
 
       {/* Every plan with its price: the list you fill in, so it comes before anything worked out from it. */}
       <View onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}>
@@ -1571,6 +1568,50 @@ function Popover({
   );
 }
 
+/**
+ * A ring filled clockwise from the top to `share` (0 to 1), drawn with two clipped half rings so it needs no
+ * SVG. Children sit in the middle.
+ */
+function Ring({
+  size,
+  thickness,
+  share,
+  color,
+  track,
+  children,
+}: {
+  size: number;
+  thickness: number;
+  share: number;
+  color: string;
+  track: string;
+  children?: React.ReactNode;
+}) {
+  const p = Math.max(0, Math.min(1, share));
+  const circle = { position: 'absolute' as const, top: 0, width: size, height: size, borderRadius: size / 2, borderWidth: thickness };
+  // One half of the ring, rotated by `deg` and seen through a window on the other side.
+  const half = (side: 'right' | 'left', deg: number) => (
+    <View style={{ position: 'absolute', top: 0, left: side === 'right' ? size / 2 : 0, width: size / 2, height: size, overflow: 'hidden' }}>
+      <View style={{ position: 'absolute', top: 0, left: side === 'right' ? -size / 2 : 0, width: size, height: size, transform: [{ rotate: `${deg}deg` }] }}>
+        <View style={{ position: 'absolute', top: 0, left: side === 'right' ? 0 : size / 2, width: size / 2, height: size, overflow: 'hidden' }}>
+          <View style={[circle, { left: side === 'right' ? 0 : -size / 2, borderColor: color }]} />
+        </View>
+      </View>
+    </View>
+  );
+  return (
+    <View
+      style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(p * 100) }}>
+      <View style={[circle, { left: 0, borderColor: track }]} />
+      {p > 0 ? half('right', Math.min(p, 0.5) * 360) : null}
+      {p > 0.5 ? half('left', (p - 0.5) * 360) : null}
+      {children}
+    </View>
+  );
+}
+
 /** Small overlapping faces with "+N" past `max`. */
 function FaceStack({ users, guests = [], extra = 0, size = 22, max = 4 }: { users: User[]; guests?: string[]; extra?: number; size?: number; max?: number }) {
   const theme = useTheme();
@@ -2013,7 +2054,18 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one + 2,
   },
   notice: { borderRadius: 12, padding: Spacing.three },
-  hero: { borderRadius: 18, padding: Spacing.four, gap: 2 },
+  hero: {
+    borderRadius: 18,
+    padding: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.four,
+  },
+  heroMain: { flexGrow: 1, flexShrink: 1, flexBasis: 240, gap: 2 },
+  heroRing: { alignItems: 'center', gap: Spacing.one, width: 120 },
+  heroCats: { flexGrow: 1, flexBasis: 220, maxWidth: 340, gap: Spacing.two },
   kicker: {
     fontSize: 11,
     fontWeight: '700',
@@ -2021,8 +2073,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   total: {
-    fontSize: 40,
-    lineHeight: 48,
+    fontSize: 34,
+    lineHeight: 40,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },

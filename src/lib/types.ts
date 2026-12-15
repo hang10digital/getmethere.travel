@@ -93,6 +93,13 @@ export type ItemDetails = {
   address?: string;
   /** Rental cars: where it goes back, when that isn't where it was picked up (`location`). */
   dropoff?: string;
+  /**
+   * Plans that go from A to B (drives, transfers, trains, flights): the street address it leaves from and
+   * the one it gets to, when someone added them. Optional; `from` / `to` stay the towns. A rental car's
+   * drop-off address is `toAddress` (its pick-up is `address`).
+   */
+  fromAddress?: string;
+  toAddress?: string;
   airline?: string; // flights
   flightNumber?: string; // flights
   /** IATA codes for flights, when known (e.g. "SAN"). Otherwise worked out from `from` / `to`. */
