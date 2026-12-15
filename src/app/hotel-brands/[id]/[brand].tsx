@@ -34,7 +34,7 @@ export default function HotelSubBrandScreen() {
     return (
       <Screen>
         <ThemedText themeColor="textSecondary">We don&apos;t have a page for that hotel brand.</ThemedText>
-        <Link href={group ? hotelBrandHref(group.id) : '/hotel-brands'}>
+        <Link href={group ? hotelBrandHref(group.id) : '/hotels/brands'}>
           <ThemedText style={{ color: Accent }}>{group ? `See ${group.name} →` : 'See all hotel brands →'}</ThemedText>
         </Link>
       </Screen>

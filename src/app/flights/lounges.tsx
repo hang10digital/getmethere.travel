@@ -79,7 +79,7 @@ export default function LoungesScreen() {
               About {code} →
             </ThemedText>
           </Link>
-          <Link href="/airports">
+          <Link href="/flights/airports">
             <ThemedText type="small" style={{ color: Accent }}>
               All airports →
             </ThemedText>

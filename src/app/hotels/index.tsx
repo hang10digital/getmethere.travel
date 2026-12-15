@@ -1,15 +1,16 @@
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { QuietLinks } from '@/components/brand-ui';
+import { CitySection } from '@/components/city-ui';
 import { DealCard, SampleNote } from '@/components/deal-card';
 import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
 import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
 import { HotelTabs } from '@/components/hotel-tabs';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
-import { Screen, useButtonStyle } from '@/components/ui';
+import { Grid, Screen, useButtonStyle } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { townOf, useHomeCity } from '@/lib/hotel-search';
@@ -17,6 +18,7 @@ import { openPartner } from '@/lib/affiliate';
 import { stayBooking } from '@/lib/place-booking';
 import { hotelDealItems, hotelStatus, isDream, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
 import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
+import { GUIDE_SEEDS } from '@/lib/guides-data';
 import { useKnownCities } from '@/hooks/use-cities';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import { hotelProgramOf, programById, type Wallet } from '@/lib/wallet';
@@ -75,6 +77,7 @@ export default function HotelsScreen() {
     <Screen>
       <HotelTabs active="deals" intro="Hotels worth a trip, with your status on the chains you belong to. Search for prices on your dates, or see each city's full list on its page." />
       <HomeStrip />
+      <WhereToStay />
 
       <SearchBox value={query} onChange={setQuery} placeholder="Search a city, country or hotel" />
       <FilterBar count={results.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
@@ -90,7 +93,7 @@ export default function HotelsScreen() {
             .map((id) => brandOfProgram(id))
             .filter((b): b is NonNullable<typeof b> => !!b)
             .map((b) => ({ href: hotelBrandHref(b.id), label: `About ${b.name}` })),
-          { href: '/hotel-brands', label: 'All hotel brands' },
+          { href: '/hotels/brands', label: 'All hotel brands' },
           { href: '/rewards', label: 'Rewards programs' },
         ]}
       />
@@ -103,6 +106,39 @@ export default function HotelsScreen() {
         ))}
       </CardGrid>
     </Screen>
+  );
+}
+
+/** "Where to stay in <home city>": the city's hotels, neighbourhoods, guide and a price search, from the profile home city. */
+function WhereToStay() {
+  const home = useHomeCity();
+  const key = cityKeyOf(home) ?? '';
+  const known = useKnownCities(key ? [key] : []);
+  const town = townOf(home);
+  const slug = citySlug(key);
+  if (!home || !known.has(key)) return null;
+  const links: { href: Href; title: string; note: string }[] = [
+    { href: `/places/${slug}/stays`, title: `Every hotel in ${town}`, note: 'Where travellers stayed, on a map, with filters for brand, style and price.' },
+    { href: `/places/${slug}/areas`, title: `${town} neighbourhoods`, note: 'Which part of town suits you, before you pick a hotel.' },
+    ...(GUIDE_SEEDS[key] ? [{ href: `/places/${slug}/guide` as Href, title: `${town} guide`, note: 'Our long read on the city: where to go, eat and stay.' }] : []),
+    { href: { pathname: '/hotels/search', params: { where: home } }, title: `Hotel prices in ${town}`, note: 'Every hotel with prices for your dates.' },
+  ];
+  return (
+    <CitySection title={`Where to stay in ${town}`}>
+      <Grid minWidth={240} max={4} rowGap={Spacing.three}>
+        {links.map((g) => (
+          <Link key={g.title} href={g.href}>
+            <ThemedText>
+              <ThemedText style={{ color: Accent }}>{g.title} →</ThemedText>
+              {'\n'}
+              <ThemedText type="small" themeColor="textSecondary">
+                {g.note}
+              </ThemedText>
+            </ThemedText>
+          </Link>
+        ))}
+      </Grid>
+    </CitySection>
   );
 }
 

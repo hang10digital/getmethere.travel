@@ -1,9 +1,11 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { IdeaTile, RewardsTile, ToolTile } from '@/components/award-ui';
+import { CardGuideTiles } from '@/components/card-guide-tiles';
 import { CitySection } from '@/components/city-ui';
+import { LearnTiles } from '@/components/learn-tiles';
 import { FilterBar, MultiSelect, SingleSelect } from '@/components/explore-ui';
 import { CreateAlertButton } from '@/components/fare-alerts';
 import { PlaceField } from '@/components/place-field';
@@ -26,6 +28,8 @@ import { resolvePlace } from '@/lib/geo';
 import { bookableWith, bookPaths, dealValue, programLabel, samplePointsDeals, type PointsDeal } from '@/lib/points-deals';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
 import type { Wallet } from '@/lib/wallet';
+import { POINTS_TOOLS, pointsToolHref } from '@/lib/points-tools';
+import { CARD_GUIDES } from '@/lib/card-guides';
 import { LEARN } from '@/lib/rewards-learn';
 import { rewardsForAirline, rewardsPrograms, type RewardsProgram } from '@/lib/rewards';
 import { PointsUpsell } from '@/components/upgrade-card';
@@ -241,25 +245,7 @@ function FlightPointsScreenBody() {
         </CitySection>
       ) : null}
 
-      <CitySection title="How-tos" more={{ href: '/rewards/tools', label: 'Points tools' }}>
-        <View style={styles.links}>
-          {LEARN.map((g) => (
-            <Link key={g.id} href={`/rewards/learn/${g.id}`}>
-              <ThemedText type="small" style={{ color: Accent }}>
-                {g.title} →
-              </ThemedText>
-            </Link>
-          ))}
-        </View>
-      </CitySection>
-
-      <CitySection title="Airline programs" more={{ href: '/rewards', label: 'Hotel and card programs' }}>
-        <Grid minWidth={240} max={3}>
-          {rewardsPrograms('airline').map((r) => (
-            <RewardsTile key={r.id} r={r} />
-          ))}
-        </Grid>
-      </CitySection>
+      <PointsGuidesSection />
       <View />
     </Screen>
   );
@@ -271,6 +257,38 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
 });
 
+/** Points & miles guides, under the award deals and free for everyone: how-tos, tools, card guides and every rewards program. */
+function PointsGuidesSection() {
+  return (
+    <>
+      <CitySection title="Points and miles guides" note="Short, visual guides to getting more from your points." more={{ href: '/rewards', label: 'All rewards guides' }}>
+        <LearnTiles guides={LEARN} />
+      </CitySection>
+      <CitySection title="Points tools" note="Is this award worth it, transfers, status, and what your points are worth." more={{ href: '/rewards/tools', label: 'All points tools' }}>
+        <View style={styles.links}>
+          {POINTS_TOOLS.map((t) => (
+            <Link key={t.slug} href={pointsToolHref(t.slug) as Href}>
+              <ThemedText type="small" style={{ color: Accent }}>
+                {t.title} →
+              </ThemedText>
+            </Link>
+          ))}
+        </View>
+      </CitySection>
+      <CitySection title="Card guides" note="The big travel cards: what they earn, the fee against the credits, and who they suit.">
+        <CardGuideTiles guides={CARD_GUIDES} />
+      </CitySection>
+      <CitySection title="Airline programs" more={{ href: '/rewards', label: 'Hotel and card programs' }}>
+        <Grid minWidth={240} max={3}>
+          {rewardsPrograms('airline').map((r) => (
+            <RewardsTile key={r.id} r={r} />
+          ))}
+        </Grid>
+      </CitySection>
+    </>
+  );
+}
+
 /** Points tools come with Explorer and Jetsetter (src/lib/plan-gates.ts); everyone else sees what they'd get. */
 export default function FlightPointsScreen() {
   usePageMeta({ title: 'Award flights on points', description: 'Award seats you can book with points and miles, with what each point is worth.' });
@@ -280,6 +298,7 @@ export default function FlightPointsScreen() {
     <Screen>
       <FlightTabs active="points" />
       {access === false ? <PointsUpsell /> : null}
+      <PointsGuidesSection />
     </Screen>
   );
 }

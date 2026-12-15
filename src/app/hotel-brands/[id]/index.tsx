@@ -36,7 +36,7 @@ export default function HotelBrandScreen() {
     return (
       <Screen>
         <ThemedText themeColor="textSecondary">We don&apos;t have a page for that hotel brand.</ThemedText>
-        <Link href="/hotel-brands">
+        <Link href="/hotels/brands">
           <ThemedText style={{ color: Accent }}>See all hotel brands →</ThemedText>
         </Link>
       </Screen>
@@ -112,7 +112,7 @@ function BrandPage({ b }: { b: HotelBrand }) {
 
   return (
     <Screen>
-      <BackLink parent={{ label: 'All hotel brands', href: '/hotel-brands' }} title={b.name} />
+      <BackLink parent={{ label: 'All hotel brands', href: '/hotels/brands' }} title={b.name} />
 
       {guide.hero ? (
         <Hero b={b} />

@@ -60,7 +60,7 @@ export default function AirportScreen() {
     return (
       <Screen>
         <ThemedText themeColor="textSecondary">We don&apos;t know an airport with the code {String(code ?? '').toUpperCase()}.</ThemedText>
-        <Link href="/airports">
+        <Link href="/flights/airports">
           <ThemedText style={{ color: Accent }}>See all airports →</ThemedText>
         </Link>
       </Screen>
@@ -129,7 +129,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
       {photo ? (
         <View style={heroUp}>
           <Photo id={`airport-${a.code}`} url={commonsUrl(photo)} icon="✈️" height={narrow ? 260 : 340} now />
-          <HeroTop links={[{ label: '← All airports', href: '/airports' }]} title={a.name} />
+          <HeroTop links={[{ label: '← All airports', href: '/flights/airports' }]} title={a.name} />
           <View style={styles.heroText}>
             <ThemedText style={styles.kicker}>
               {a.code} · {airportPlace(a)}
@@ -142,7 +142,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
         </View>
       ) : (
         <>
-          <BackLink parent={{ label: 'All airports', href: '/airports' }} title={a.name} />
+          <BackLink parent={{ label: 'All airports', href: '/flights/airports' }} title={a.name} />
           <View style={[styles.hero, { backgroundColor: theme.backgroundElement }]}>
             <ThemedText style={[styles.code, { color: Accent }]}>{a.code}</ThemedText>
             <View style={{ gap: 4, flexShrink: 1 }}>
