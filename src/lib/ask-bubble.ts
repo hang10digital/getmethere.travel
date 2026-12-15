@@ -82,7 +82,8 @@ export function askPageFor(path: string): AskPage {
 function docTitle(path: string): string | undefined {
   if (typeof document === 'undefined' || typeof window === 'undefined' || window.location.pathname !== path) return undefined;
   const t = document.title.split(' · ')[0].trim();
-  return t && !/getmethere/i.test(t) ? t : undefined;
+  // A page's name ("La Jolla Cove, San Diego"), not a tagline or description (the home page's title is one).
+  return t && t.length <= 48 && !/getmethere/i.test(t) ? t : undefined;
 }
 
 const titleCase = (s: string) => decodeURIComponent(s).replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());

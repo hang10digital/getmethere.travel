@@ -450,7 +450,7 @@ function PanelIntro({ pageTitle }: { pageTitle?: string }) {
       {pageTitle ? (
         <View style={[styles.aboutPage, { backgroundColor: `${Accent}14` }]}>
           <LineIcon name="pin" color={Accent} size={13} />
-          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }} numberOfLines={1}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
             On this page: {pageTitle}
           </ThemedText>
         </View>
@@ -714,11 +714,11 @@ function AnswerCards({ cards, narrow }: { cards: AskCard[]; narrow?: boolean }) 
   return (
     <View style={{ gap: Spacing.three, paddingLeft: phone ? 0 : 44 }}>
       {photo.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.three, paddingRight: Spacing.three }}>
+        <CardRow>
           {photo.map((c, i) => (
             <PhotoCard key={i} card={c} />
           ))}
-        </ScrollView>
+        </CardRow>
       ) : null}
       {wide.map((c, i) =>
         c.kind === 'flights' ? <FlightsCard key={`w${i}`} card={c} /> : c.kind === 'hotels' ? <HotelsCard key={`w${i}`} card={c} /> : c.kind === 'directions' ? <DirectionsCard key={`w${i}`} card={c} /> : null,
@@ -728,6 +728,52 @@ function AnswerCards({ cards, narrow }: { cards: AskCard[]; narrow?: boolean }) 
 }
 
 const CARD_W = 236;
+const CARD_GAP = Spacing.three;
+
+/**
+ * Photo cards side by side: swipe on phones, ‹ › buttons over the ends with a mouse (a mouse wheel only
+ * scrolls the chat up and down). Snaps to whole cards.
+ */
+function CardRow({ children }: { children: ReactNode[] }) {
+  const theme = useTheme();
+  const scroller = useRef<ScrollView>(null);
+  const [width, setWidth] = useState(0);
+  const [x, setX] = useState(0);
+  const unit = CARD_W + CARD_GAP;
+  const maxX = Math.max(0, children.length * unit - CARD_GAP - width);
+  const go = (dir: 1 | -1) => {
+    const perPage = Math.max(1, Math.floor((width + CARD_GAP) / unit));
+    const to = Math.min(maxX, Math.max(0, (Math.round(x / unit) + dir * perPage) * unit));
+    scroller.current?.scrollTo({ x: to, animated: true });
+  };
+  const arrow = (dir: 1 | -1) => (
+    <Pressable
+      key={dir}
+      onPress={() => go(dir)}
+      accessibilityRole="button"
+      accessibilityLabel={dir < 0 ? 'Previous cards' : 'More cards'}
+      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.rowArrow, dir < 0 ? { left: 6 } : { right: 6 }, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, hovered && { borderColor: Accent }]}>
+      <LineIcon name={dir < 0 ? 'chevronLeft' : 'chevronRight'} color={theme.text} size={18} />
+    </Pressable>
+  );
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <ScrollView
+        ref={scroller}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}
+        scrollEventThrottle={32}
+        snapToInterval={unit}
+        decelerationRate="fast"
+        contentContainerStyle={{ gap: CARD_GAP }}>
+        {children}
+      </ScrollView>
+      {width > 0 && x > 4 ? arrow(-1) : null}
+      {width > 0 && x < maxX - 4 ? arrow(1) : null}
+    </View>
+  );
+}
 
 function PhotoCard({ card }: { card: AskCard }) {
   const theme = useTheme();
@@ -1048,10 +1094,11 @@ const styles = StyleSheet.create({
   avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   aiBubble: { flexShrink: 1, maxWidth: 760, borderRadius: 20, borderTopLeftRadius: 6, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three + 2 },
   answerText: { fontSize: 16, lineHeight: 24 },
+  rowArrow: { position: 'absolute', top: 54, width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center', ...(Platform.OS === 'web' ? ({ boxShadow: '0 2px 8px rgba(0,0,0,0.18)' } as object) : null) },
   answerLink: { color: Accent, fontWeight: '700', textDecorationLine: 'underline' },
   panelHeading: { fontSize: 15, lineHeight: 20, fontWeight: '800' },
   panelStarter: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: 10 },
-  aboutPage: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  aboutPage: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', maxWidth: '100%', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   followups: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   followup: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
