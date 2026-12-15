@@ -1,9 +1,11 @@
-import { Link, usePathname } from 'expo-router';
+import { Link, router, usePathname } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, WideContentWidth, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useIsAdmin } from '@/lib/admin';
+import { formatCredits, getAiCredits, latestAiCredits, onCreditsChange, shortCredits } from '@/lib/ai-trip';
 import { loadUnreadComments } from '@/lib/api';
 import { setScheme, useScheme } from '@/lib/color-scheme';
 import { useUnreadReplies } from '@/lib/support';
@@ -19,8 +21,20 @@ const LINKS = [
   { href: '/', label: 'Home', signedIn: true },
   { href: '/discover', label: 'Discover', signedIn: false },
   { href: '/trips', label: 'My travel', signedIn: false },
-  { href: '/trips/ai', label: '✨ AI Planner', signedIn: false },
+  { href: '/trips/ai', label: '✨ AI', signedIn: false },
 ] as const;
+
+/** The signed-in traveller's Travel credits, kept fresh as AI features spend them. Null when signed out or unreadable. */
+function useCreditBalance(userId?: string, plan?: Parameters<typeof getAiCredits>[0]) {
+  const [total, setTotal] = useState<number | null>(latestAiCredits()?.total ?? null);
+  useEffect(() => {
+    if (!userId || !plan) return;
+    const off = onCreditsChange((c) => setTotal(c ? c.total : null));
+    getAiCredits(plan).catch(() => null);
+    return off;
+  }, [userId, plan]);
+  return userId ? total : null;
+}
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -39,6 +53,8 @@ export function SiteHeader() {
   const waiting: Record<string, number> = {
     '/trips': user ? myTrips.filter((t) => memberOf(t, user.id)?.rsvp === 'invited').length + mentions : 0,
   };
+
+  const balance = useCreditBalance(user?.id, user?.plan);
 
   // A pro planner's client link (/c/<code>) carries the planner's branding, not ours.
   if (pathname.startsWith('/c/')) return null;
@@ -69,6 +85,23 @@ export function SiteHeader() {
                   <ThemedText type="small" themeColor={active ? 'text' : 'textSecondary'} style={active ? styles.active : undefined}>
                     {l.label}
                   </ThemedText>
+                  {l.href === '/trips/ai' && balance !== null ? (
+                    <Pressable
+                      onPress={(e) => {
+                        e.preventDefault?.();
+                        e.stopPropagation?.();
+                        router.push('/pricing?show=credits');
+                      }}
+                      hitSlop={6}
+                      accessibilityRole="link"
+                      accessibilityLabel={`${formatCredits(balance)} Travel credits. Top up`}
+                      {...({ title: `${formatCredits(balance)} Travel credits` } as object)}
+                      style={styles.creditPill}>
+                      <ThemedText type="small" themeColor="textSecondary" style={styles.creditText}>
+                        {shortCredits(balance)}
+                      </ThemedText>
+                    </Pressable>
+                  ) : null}
                   {waiting[l.href] ? (
                     <View style={styles.badge} accessibilityLabel={`${waiting[l.href]} waiting`}>
                       <ThemedText style={styles.badgeText}>{waiting[l.href]}</ThemedText>
@@ -106,6 +139,8 @@ const styles = StyleSheet.create({
   linkWrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   badge: { minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#ffffff', fontSize: 10, lineHeight: 12, fontWeight: '800' },
+  creditPill: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: `${Accent}1A` },
+  creditText: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
   bar: { width: '100%', alignItems: 'center' },
   inner: {
     width: '100%',
