@@ -131,6 +131,12 @@ export function BudgetView({
   const memberIds = [trip.ownerId, ...trip.memberIds];
   const sum = summarize(items, costs, currency, people, memberIds, rates);
   const [targetDraft, setTargetDraft] = useState<string | null>(null);
+  const saveTarget = () => {
+    if (targetDraft === null) return;
+    const n = Number(targetDraft.replace(/[^0-9.]/g, ''));
+    setTargetDraft(null);
+    void save({ target: targetDraft.trim() && n > 0 ? n : null });
+  };
   const isGroup = people.travellers > 1;
   const together = people.named.length > 1;
   const canSettle = together && groupTools === true;
@@ -345,28 +351,53 @@ export function BudgetView({
           ) : null}
         </View>
 
-        {/* How much of the budget is used, as a small ring. */}
-        {target ? (
-          <View style={[styles.heroRing, narrow && { width: 92 }]}>
-            <Ring
-              size={narrow ? 64 : 84}
-              thickness={narrow ? 7 : 9}
-              share={spentShare ?? 0}
-              color={sum.total !== null && sum.total > target ? RED : Accent}
-              track={theme.backgroundSelected}>
-              <ThemedText type="smallBold" style={{ fontSize: 15 }}>
-                {sum.total === null ? '—' : `${Math.round((sum.total / target) * 100)}%`}
+        {/* How much of the budget is used, as a small ring, with the budget itself edited in place. */}
+        <View style={[styles.heroRing, narrow && { width: 92 }]}>
+          {target ? (
+            <>
+              <Ring
+                size={narrow ? 64 : 84}
+                thickness={narrow ? 7 : 9}
+                share={spentShare ?? 0}
+                color={sum.total !== null && sum.total > target ? RED : Accent}
+                track={theme.backgroundSelected}>
+                <ThemedText type="smallBold" style={{ fontSize: 15 }}>
+                  {sum.total === null ? '—' : `${Math.round((sum.total / target) * 100)}%`}
+                </ThemedText>
+              </Ring>
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, textAlign: 'center' }}>
+                {sum.total === null
+                  ? `of ${formatMoney(target, currency)}`
+                  : sum.total > target
+                    ? `${formatMoney(sum.total - target, currency)} over ${formatMoney(target, currency)}`
+                    : `${formatMoney(target - sum.total, currency)} left of ${formatMoney(target, currency)}`}
               </ThemedText>
-            </Ring>
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, textAlign: 'center' }}>
-              {sum.total === null
-                ? `of ${formatMoney(target, currency)}`
-                : sum.total > target
-                  ? `${formatMoney(sum.total - target, currency)} over ${formatMoney(target, currency)}`
-                  : `${formatMoney(target - sum.total, currency)} left of ${formatMoney(target, currency)}`}
-            </ThemedText>
-          </View>
-        ) : null}
+            </>
+          ) : null}
+          {targetDraft !== null ? (
+            <TextInput
+              autoFocus
+              value={targetDraft}
+              onChangeText={setTargetDraft}
+              onBlur={saveTarget}
+              onSubmitEditing={saveTarget}
+              placeholder={`e.g. 5000 ${currency}`}
+              placeholderTextColor={theme.textSecondary}
+              keyboardType="decimal-pad"
+              accessibilityLabel="Trip budget"
+              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, width: 110, fontSize: 13, paddingVertical: 4 }]}
+            />
+          ) : (
+            <Pressable
+              onPress={() => setTargetDraft(target ? String(target) : '')}
+              accessibilityRole="button"
+              accessibilityLabel={target ? 'Edit the trip budget' : 'Set a budget for the trip'}>
+              <ThemedText type="small" style={{ fontSize: 12, color: Accent, fontWeight: '600' }}>
+                {target ? '✎ Edit budget' : '+ Set a budget'}
+              </ThemedText>
+            </Pressable>
+          )}
+        </View>
 
         {/* Where the money goes. */}
         {sum.plans.length ? (
@@ -405,27 +436,15 @@ export function BudgetView({
                 ? 'Type each plan’s price, 0 if it’s free.'
                 : [
                     'Type a price next to each plan, or 0 if it’s free.',
-                    'Add an expense for anything that isn’t a plan.',
                     isGroup || payerColumn ? 'Rest on a column name to see what it means.' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')
               : undefined
-          }
-          right={
-            missingTables ? null : (
-              <Button
-                label={narrow ? 'Add expense' : 'Add an expense'}
-                icon="+"
-                size="sm"
-                variant="secondary"
-                onPress={() => setEditing('new')}
-                accessibilityLabel="Add an expense that isn't a plan, like gas, groceries or a taxi"
-              />
-            )
           }>
-          {sum.plans.length ? (
+          {sum.plans.length || !missingTables ? (
             <View style={styles.toolbar}>
+              {sum.plans.length ? (
               <Segmented
                 small
                 value={sort}
@@ -436,6 +455,7 @@ export function BudgetView({
                   { value: 'price', label: 'By price', accessibilityLabel: 'Biggest price first' },
                 ]}
               />
+              ) : null}
               {unpriced.length ? (
                 <Segmented
                   small
@@ -461,6 +481,18 @@ export function BudgetView({
                   ]}
                 />
               ) : null}
+              {missingTables ? null : (
+                <View style={{ marginLeft: 'auto' }}>
+                  <Button
+                    label={narrow ? 'Expense' : 'Add expense'}
+                    icon="+"
+                    size="sm"
+                    variant="tertiary"
+                    onPress={() => setEditing('new')}
+                    accessibilityLabel="Add an expense that isn't a plan, like gas, groceries or a taxi"
+                  />
+                </View>
+              )}
             </View>
           ) : null}
           {planned.length && !narrow ? (
@@ -608,30 +640,6 @@ export function BudgetView({
               </>
             )}
           </View>
-        </View>
-        <View style={styles.setting}>
-          <ThemedText type="smallBold">Budget (optional)</ThemedText>
-          <TextInput
-            value={targetDraft ?? (target ? String(target) : '')}
-            onChangeText={setTargetDraft}
-            onBlur={() => {
-              if (targetDraft === null) return;
-              const n = Number(targetDraft.replace(/[^0-9.]/g, ''));
-              setTargetDraft(null);
-              void save({ target: targetDraft.trim() && n > 0 ? n : null });
-            }}
-            placeholder={`e.g. 5000 ${currency}`}
-            placeholderTextColor={theme.textSecondary}
-            keyboardType="decimal-pad"
-            style={[
-              styles.input,
-              {
-                color: theme.text,
-                borderColor: theme.backgroundSelected,
-                width: 180,
-              },
-            ]}
-          />
         </View>
       </View>
       {editing ? (
@@ -1150,8 +1158,7 @@ function GuestList({
   return (
     <View style={{ gap: Spacing.two, flex: 1 }}>
       <ThemedText type="small" themeColor="textSecondary">
-        A partner, kids or a friend you meet on the way who isn’t on Getmethere. Each guest is with someone, who covers their share when settling up. A guest
-        can come along to all of their person’s plans, or only to the plans you pick in each plan’s Who’s going. {people.named.length} on the trip
+        Guests aren’t on Getmethere; their person covers their share. Pick which plans they join in each plan’s Who’s going. {people.named.length} on the trip
         {people.maybes.size ? ` (${people.maybes.size} maybe)` : ''}
         {people.guests ? ` + ${people.guests} ${people.guests === 1 ? 'guest' : 'guests'}` : ''} = {people.travellers} travellers.
       </ThemedText>
@@ -1247,14 +1254,9 @@ function GuestList({
         </View>
       ))}
       {people.travellers < 50 ? (
-        <Pressable
-          onPress={() => onChange([...list, { id: newGuestId(), host: adder, name: null }])}
-          style={[styles.smallButton, { borderColor: Accent, alignSelf: 'flex-start' }]}
-          accessibilityRole="button">
-          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
-            + Add a guest
-          </ThemedText>
-        </Pressable>
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button label="Add a guest" icon="+" size="sm" variant="tertiary" onPress={() => onChange([...list, { id: newGuestId(), host: adder, name: null }])} />
+        </View>
       ) : null}
     </View>
   );
