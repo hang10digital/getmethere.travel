@@ -9,13 +9,14 @@ import type { SpanMarker } from '@/lib/essentials';
 import { journey, routeLabel } from '@/lib/flight-times';
 import { useItemPhoto, useTripPhotoChoice } from '@/lib/place-photos';
 import { standInFor, useStandInPool, type StockPhoto } from '@/lib/stock-photos';
-import { isBooked } from '@/lib/trip-todos';
+import { bookingWords, isBooked } from '@/lib/trip-todos';
 import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon, itemEmoji, planLabel } from './item-icon';
 import { customTitle, flightLabel, planExtraFacts, planFacts, toBookLabel, usePlanExtras } from './plan-line';
 import { MoveToItinerary } from './move-to-itinerary';
+import { BookingTag } from './trip-todos';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { LineIcon } from './line-icon';
@@ -245,7 +246,7 @@ export function PhotoTile({ item, onPress, onSchedule }: { item: ItineraryItem; 
 /** A stay or activity without a photo: icon, time, name and essentials on one quiet card. */
 export function PlainTile({ item, onPress, onSchedule }: { item: ItineraryItem; onPress: () => void; onSchedule?: () => void }) {
   const theme = useTheme();
-  const facts = planFacts(item, usePlanExtras(item), { idea: false });
+  const facts = planFacts(item, usePlanExtras(item), { idea: false, booked: false });
   return (
     <View style={[styles.plain, { backgroundColor: theme.backgroundElement }]}>
     <Pressable onPress={onPress} style={styles.plainMain} accessibilityRole="button" accessibilityLabel={item.title}>
@@ -336,7 +337,7 @@ function PhotoTileView({
         {isBooked(item) || toBookLabel(item, extras) ? (
           <View style={styles.tag}>
             <ThemedText type="small" style={styles.tagText} numberOfLines={1}>
-              {isBooked(item) ? '✓ Booked' : toBookLabel(item, extras)}
+              {isBooked(item) ? bookingWords(item).done : toBookLabel(item, extras)}
             </ThemedText>
           </View>
         ) : null}
@@ -380,7 +381,7 @@ function PhotoTileView({
 export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: () => void }) {
   const theme = useTheme();
   const j = item.subtype === 'flight' ? journey(item) : null;
-  const facts = planFacts(item, usePlanExtras(item), { flightDrawn: !!j });
+  const facts = planFacts(item, usePlanExtras(item), { flightDrawn: !!j, booked: false });
   return (
     <Pressable
       onPress={onPress}
@@ -411,14 +412,16 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
   );
 }
 
-/** The quiet type line atop a plan: its icon and "DRIVE", "HOTEL", "FLIGHT · ALASKA AS12". */
+/** The quiet type line atop a plan: its icon and "DRIVE", "HOTEL", "FLIGHT · ALASKA AS12", with ✓ Booked / To book at the right. */
 export function TypeLine({ item, label }: { item: ItineraryItem; label?: string }) {
+  const toBook = usePlanExtras(item).toBook;
   return (
     <View style={styles.flightHead}>
       <ItemIcon item={item} size={14} />
       <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
         {label ?? planLabel(item)}
       </ThemedText>
+      <BookingTag item={item} toBook={toBook} />
     </View>
   );
 }
@@ -433,7 +436,7 @@ export function PlanRow({ item, onPress, onSchedule }: { item: ItineraryItem; on
   const choice = useTripPhotoChoice(item);
   const photo = useItemPhoto(item);
   const thumb = choice === undefined ? photo?.url : typeof choice === 'string' && choice !== 'loading' ? choice : null;
-  const facts = planFacts(item, usePlanExtras(item));
+  const facts = planFacts(item, usePlanExtras(item), { booked: false });
   return (
     <View style={[styles.strip, styles.planRow, { borderColor: theme.backgroundSelected }]}>
       <Pressable onPress={onPress} style={styles.planMain} accessibilityRole="button" accessibilityLabel={`${planLabel(item)}: ${item.title}`}>
