@@ -6,6 +6,7 @@
  * people do it, and how long they stay in the city. The shared places table (places.sql) adds what
  * trips can't: a Google place id and travellers' star ratings. See src/lib/place-info.ts.
  */
+import { dayHoldsTogether } from './day-quality';
 import { dayTitle } from './day-title';
 import { daysBetween } from './dates';
 import { itemTime } from './item-types';
@@ -410,9 +411,11 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
       for (const a of keys)
         for (const b of keys) if (a !== b) (c.together[a] ??= {})[b] = (c.together[a][b] ?? 0) + 1;
       const sorted = [...sd.items].sort((a, b) => itemTime(a).localeCompare(itemTime(b)));
+      const cityName = mostCommon(c.names) ?? sd.cityKey;
+      // Only days that hold together are shown as sample days (3+ stops, times that fit, real places).
+      if (!dayHoldsTogether(sorted, cityName)) continue;
       const away = sorted.find((i) => cityKeyOf(i.details.location) !== sd.cityKey);
-      const name = mostCommon(c.names) ?? sd.cityKey;
-      const title = dayTitle(sorted, name, away?.details.location?.split(',')[0].trim());
+      const title = dayTitle(sorted, cityName, away?.details.location?.split(',')[0].trim());
       const photoUrl = sorted.find((i) => i.details.photoUrl)?.details.photoUrl;
       c.days.push({ id: dayId(day, trip.id), cityKey: sd.cityKey, title, trip, day, items: sorted, photoUrl });
     }
@@ -442,7 +445,10 @@ export function buildCities(trips: Trip[], items: ItineraryItem[], opts: { keepE
     const inCity = places.filter((p) => !p.dayTrip);
     const { ideas, experiences } = groupIdeas(c.ideas, c.near, places, key, byLikes);
     // A variety of days: the best few, one per trip where there are enough trips, then the next fullest.
-    const allDays = [...c.days].sort((a, b) => b.items.length - a.items.length || byLikes(a.trip, b.trip));
+    // Days from trips that already happened first, then the fullest.
+    const today = new Date().toISOString().slice(0, 10);
+    const happened = (d: SampleDay) => (d.trip.endDate && d.trip.endDate < today ? 1 : 0);
+    const allDays = [...c.days].sort((a, b) => happened(b) - happened(a) || b.items.length - a.items.length || byLikes(a.trip, b.trip));
     const days: SampleDay[] = [];
     for (const d of allDays) if (days.length < SAMPLE_DAYS && !days.some((x) => x.trip.id === d.trip.id)) days.push(d);
     for (const d of allDays) if (days.length < SAMPLE_DAYS && !days.includes(d)) days.push(d);

@@ -5,7 +5,10 @@ import { HeroFacts } from '@/components/hero-facts';
 import { useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { CityMissing, dayHeart, DayPreview, daysHref, StopThumb, useCity } from '@/components/city-ui';
+import { CityMissing, CitySection, dayHeart, DayPreview, daysHref, StopThumb, useCity } from '@/components/city-ui';
+import { Comments, VoteArrows } from '@/components/reviews';
+import { useContentVotes } from '@/hooks/use-content-votes';
+import { dayHeartKey } from '@/lib/hearts';
 import { DayMap, type DayPin } from '@/components/day-map';
 import { cityHref } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
@@ -46,6 +49,8 @@ export default function SampleDayScreen() {
     [stops, city],
   );
   const found = usePlaceCoords(lookups);
+  // 👍/👎 and tips on the day itself: they decide which days rise on Discover → Sample days.
+  const votes = useContentVotes('day', city && day ? dayHeartKey(city.key, day.id) : '');
 
   if (!city || !day) {
     return (
@@ -93,7 +98,11 @@ export default function SampleDayScreen() {
         <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }]} />
       </View>
       </View>
-      <HeroFacts kicker={[formatDay(day.day), `${stops.length} stops`, dayPace(stops.length)].join(' · ')} save={dayHeart(day)} />
+      <HeroFacts
+        kicker={[formatDay(day.day), `${stops.length} stops`, dayPace(stops.length)].join(' · ')}
+        votes={<VoteArrows votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} onSave={votes.save} onRemove={votes.remove} />}
+        save={dayHeart(day)}
+      />
 
       <View style={styles.bar}>
         <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
@@ -134,6 +143,10 @@ export default function SampleDayScreen() {
           {timeline}
         </>
       )}
+
+      <CitySection title="Was it a good day?" note="Vote it up or down and leave a tip for the next person. The best days rise to the top of Sample days.">
+        <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="day" onSave={votes.save} onRemove={votes.remove} />
+      </CitySection>
 
       {others.length > 0 && (
         <View style={{ gap: Spacing.three, marginTop: Spacing.two }}>

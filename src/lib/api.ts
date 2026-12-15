@@ -2638,7 +2638,7 @@ export async function loadThingCosts(keys: string[]): Promise<Record<string, { b
 // ---------- Votes on neighbourhoods (content-votes.sql) ----------
 
 /** What can be voted on besides places and lounges. Key as in hearts: "<city key>|<area slug>" or the city key. */
-export type VoteKind = 'area' | 'city' | 'experience';
+export type VoteKind = 'area' | 'city' | 'experience' | 'day';
 export type ContentVote = { userId: string; vote?: 1 | -1; note?: string; createdAt: string };
 type ContentVoteRow = { kind: string; key: string; user_id: string; vote: number | null; note: string | null; created_at: string };
 const NEEDS_CONTENT_VOTES = 'Votes on neighbourhoods need a quick database update first: run content-votes.sql in Supabase.';
