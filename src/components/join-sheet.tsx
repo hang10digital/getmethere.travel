@@ -31,7 +31,7 @@ import { ThemedText } from './themed-text';
 import { pickTripFor } from './trip-save';
 import { Button } from './ui';
 
-const PERKS = ['Save places, guides and trips you like', 'Copy real itineraries and make them yours', 'Plan with friends and keep every booking in one place'];
+const PERKS = ['Save places, guides and trips you like', 'Copy real itineraries and make them yours', 'Plan trips with friends, all in one place'];
 
 export function JoinSheetHost() {
   const ask = useSyncExternalStore(subscribeJoin, currentJoinAsk, () => null);
