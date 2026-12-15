@@ -172,7 +172,30 @@ export type AiCredits = { monthlyLeft: number; rollover: number; extra: number; 
 export function afterSpend(c: AiCredits, left: number): AiCredits {
   const spent = Math.max(0, c.total - left);
   const fromPlan = Math.min(c.monthlyLeft, spent);
-  return { ...c, monthlyLeft: c.monthlyLeft - fromPlan, rollover: Math.max(0, c.rollover - spent), extra: left - (c.monthlyLeft - fromPlan), total: left };
+  return publishCredits({ ...c, monthlyLeft: c.monthlyLeft - fromPlan, rollover: Math.max(0, c.rollover - spent), extra: left - (c.monthlyLeft - fromPlan), total: left });
+}
+
+// The latest balance we know, shared so the top nav pill stays in step with every AI feature.
+let latestCredits: AiCredits | null = null;
+const creditListeners = new Set<(c: AiCredits | null) => void>();
+export function publishCredits(c: AiCredits | null): AiCredits {
+  latestCredits = c;
+  creditListeners.forEach((fn) => fn(c));
+  return c as AiCredits;
+}
+export const latestAiCredits = () => latestCredits;
+export function onCreditsChange(fn: (c: AiCredits | null) => void) {
+  creditListeners.add(fn);
+  return () => {
+    creditListeners.delete(fn);
+  };
+}
+
+/** A short balance for tight spots: 840, 1.5k, 14.5k, 135k. */
+export function shortCredits(n: number): string {
+  if (n < 1000) return String(Math.max(0, Math.round(n)));
+  const k = n / 1000;
+  return `${k >= 100 ? Math.round(k) : (Math.round(k * 10) / 10).toString()}k`;
 }
 
 /** The signed-in traveller's Travel credits. Null when they can't be read (e.g. ai-credits.sql hasn't run). */
@@ -181,18 +204,18 @@ export async function getAiCredits(plan: PlanId): Promise<AiCredits | null> {
     // Demo: what a fresh account on this plan would have.
     const { monthly: all, trial } = aiSettings();
     const monthly = all[plan];
-    return { monthlyLeft: monthly, rollover: 0, extra: trial, monthlyAllowance: monthly, total: monthly + trial };
+    return publishCredits({ monthlyLeft: monthly, rollover: 0, extra: trial, monthlyAllowance: monthly, total: monthly + trial });
   }
   const { data, error } = await supabase.rpc('ai_credits_get');
   const row = (data as { monthly_left: number; extra: number; monthly_allowance: number; rollover_left?: number }[] | null)?.[0];
   if (error || !row) return null;
-  return {
+  return publishCredits({
     monthlyLeft: row.monthly_left,
     rollover: row.rollover_left ?? 0,
     extra: row.extra,
     monthlyAllowance: row.monthly_allowance,
     total: row.monthly_left + row.extra,
-  };
+  });
 }
 
 /** One item as the planner returns it (api/plan-trip.ts). "" means not set. */
