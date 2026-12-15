@@ -26,7 +26,7 @@ export function FlightLounges({ item }: { item: ItineraryItem }) {
     : `${found.lounges.length} ${found.lounges.length === 1 ? 'lounge' : 'lounges'} at ${code}`;
 
   return (
-    <Link href={{ pathname: '/lounges', params: { airport: code } }}>
+    <Link href={{ pathname: '/flights/lounges', params: { airport: code } }}>
       <ThemedText type="small" themeColor="textSecondary">
         🛋️ {label}
         {' '}›

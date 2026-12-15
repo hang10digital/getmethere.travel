@@ -191,7 +191,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
 
       <CitySection
         title={`Lounges at ${a.code}`}
-        more={lounges.length ? { href: { pathname: '/lounges', params: { airport: a.code } }, label: 'Who gets in' } : undefined}>
+        more={lounges.length ? { href: { pathname: '/flights/lounges', params: { airport: a.code } }, label: 'Who gets in' } : undefined}>
         {lounges.length ? (
           <LoungeShelf title="">
             {lounges.map((l) => (

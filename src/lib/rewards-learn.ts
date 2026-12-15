@@ -61,7 +61,7 @@ const T = {
   hotelPoints: { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Hotels where your points go furthest.' },
   search: { href: '/flights/search', icon: 'search', title: 'Flight search', note: 'The cash price, to compare with the award.' },
   programs: { href: '/rewards', icon: 'globe', title: 'Program guides', note: 'Earning, status and good uses for 15 programs.' },
-  lounges: { href: '/lounges', icon: 'luggage', title: 'Lounges', note: 'Which lounges your cards and status open.' },
+  lounges: { href: '/flights/lounges', icon: 'luggage', title: 'Lounges', note: 'Which lounges your cards and status open.' },
   alerts: { href: '/pricing', icon: 'clock', title: 'Award seat alerts', note: 'Coming to the Jetsetter plan.', soon: true },
 } satisfies Record<string, Tool>;
 

@@ -13,11 +13,11 @@ import { useHomeCode } from '@/lib/flight-home';
 import { loungesAt } from '@/lib/lounges';
 import { usePageMeta } from '@/lib/page-meta';
 
-const HOW_TOS: { href: '/rewards/learn/basics' | '/rewards/learn/award-seats' | '/rewards/learn/status' | '/lounges'; title: string; note: string }[] = [
+const HOW_TOS: { href: '/rewards/learn/basics' | '/rewards/learn/award-seats' | '/rewards/learn/status' | '/flights/lounges'; title: string; note: string }[] = [
   { href: '/rewards/learn/basics', title: 'Points and miles, the basics', note: 'How earning and spending works, in five minutes.' },
   { href: '/rewards/learn/award-seats', title: 'Finding award seats', note: 'Where to look, and when seats open up.' },
   { href: '/rewards/learn/status', title: 'Status, and whether to chase it', note: 'What elite status brings, and what it costs.' },
-  { href: '/lounges', title: 'Airport lounges', note: 'Which lounges you can get into, from your cards and status.' },
+  { href: '/flights/lounges', title: 'Airport lounges', note: 'Which lounges you can get into, from your cards and status.' },
 ];
 
 /**
@@ -51,7 +51,7 @@ export default function FlightGuidesScreen() {
           ))}
         </Grid>
         {lounges ? (
-          <Link href={{ pathname: '/lounges', params: { airport: home } }}>
+          <Link href={{ pathname: '/flights/lounges', params: { airport: home } }}>
             <ThemedText type="small" style={{ color: Accent }}>
               {`${lounges} ${lounges === 1 ? 'lounge' : 'lounges'} at ${home} →`}
             </ThemedText>

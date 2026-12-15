@@ -330,7 +330,7 @@ function WalletHero({ wallet }: { wallet: Wallet }) {
                   ))}
                 </View>
               ) : null}
-              <Link href="/lounges">
+              <Link href="/flights/lounges">
                 <ThemedText type="smallBold" style={{ color: '#7FE3D3' }}>
                   See lounges you can use →
                 </ThemedText>

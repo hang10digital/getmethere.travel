@@ -91,7 +91,7 @@ function CardPage({ g, card }: { g: CardGuide; card: (typeof CARDS)[number] }) {
     ...(program ? [{ href: rewardsHref(program.id), icon: 'globe' as const, title: `${fullName(program)} guide`, note: 'Transfer partners, how to book and the good uses.' }] : []),
     { href: `/rewards/tools?program=${g.program}`, icon: 'sliders', title: 'Is it worth it?', note: 'Check what your points get you on an award.' },
     { href: '/wallet', icon: 'wallet', title: mine ? 'Your wallet' : 'Add it to your wallet', note: 'See which lounges and perks you can use on each trip.' },
-    { href: '/lounges', icon: 'luggage', title: 'Lounges', note: 'Which lounges your cards open.' },
+    { href: '/flights/lounges', icon: 'luggage', title: 'Lounges', note: 'Which lounges your cards open.' },
   ];
 
   return (
