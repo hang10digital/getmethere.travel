@@ -22,7 +22,9 @@ import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
 import { TripFacts, TripOverview } from '@/components/trip-overview';
 import { TripStagePill } from '@/components/trip-stage-pill';
+import { TripAlbumCard } from '@/components/trip-album-card';
 import { TripTools } from '@/components/trip-tools';
+import { useTripAlbum } from '@/lib/trip-album';
 import { TripMap } from '@/components/trip-map';
 import { TripFiles } from '@/components/trip-files';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
@@ -137,6 +139,7 @@ export default function TripScreen() {
   const [hiddenCheck, hideCheck] = useHiddenCheck(id);
   // To-dos: plans marked To book plus loose ones (insurance...), for the people on the trip.
   const todos = useTripTodos(id, !!trip && isOnTrip(trip, user?.id));
+  const album = useTripAlbum(id, !!trip && !!user && isOnTrip(trip, user.id));
   const todoList = useMemo(() => todoLines(plan, todos.todos), [plan, todos.todos]);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
@@ -938,6 +941,11 @@ export default function TripScreen() {
       voteCount={pollsToVote}
     />
   );
+  // The shared photo album link: people on the trip only; planners and contributors set it.
+  const albumCard =
+    onTrip && !!user && !album.missingTable && !trip.archived ? (
+      <TripAlbumCard url={album.url} canEdit={canSuggest} onSave={album.save} onRemove={album.remove} onError={setError} />
+    ) : null;
   // Route and who's going lead the side column; the small utilities sit in their own card under it.
   const overview = (compact: boolean) => (
     <View style={{ gap: Spacing.three }}>
@@ -950,6 +958,7 @@ export default function TripScreen() {
         {peopleRow}
       </TripOverview>
       {compact ? null : todoCard}
+      {albumCard}
       {compact ? null : tools(false)}
     </View>
   );
