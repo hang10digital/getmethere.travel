@@ -8,7 +8,7 @@ import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow, type PlanVotes } from '@/components/item-row';
 import { PlanExtrasContext } from '@/components/plan-line';
-import type { InlineEdit, PriceDraft } from '@/components/plan-inline-edit';
+import { withChanges, type InlineEdit, type PlanGuest, type PriceDraft } from '@/components/plan-inline-edit';
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
@@ -63,7 +63,7 @@ import { type SpanMarker, spanMarkers } from '@/lib/essentials';
 import { itemInput, moveToDay, moveWithinDay, nextFreeTime, toIdea, type ItemPatch } from '@/lib/reorder';
 import { itemTime, tripDates, tripTownOn } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
-import { budgetPeople, expenseCost, expenseItem, formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
+import { attendeesOf, budgetPeople, expenseCost, guestName, expenseItem, formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { getPrefs, usePrefs } from '@/lib/prefs';
@@ -430,6 +430,16 @@ export default function TripScreen() {
   // confirmation # of their own ideas; viewers nothing.
   // Days to suggest for an idea's date: the usual best fits, minus any it would clash on (a second hotel that night).
   const ideaDays = (item: ItineraryItem) => suggestDays(item, items, days).filter((d) => !moveClash(item, { ...scheduleOn(item, d), day: d }, items));
+  // Budget guests for a plan's Who's going: who they're with and whether they're on it (planners only).
+  const personName = (id: string) => {
+    const u = usersById.find((x) => x.id === id);
+    return u ? (id === user?.id ? 'You' : shortName(u)) : 'Someone';
+  };
+  const planGuests = (item: ItineraryItem): PlanGuest[] | undefined => {
+    if (!isPlanner || !splitPeople?.guestList.length) return undefined;
+    const on = attendeesOf(item, splitPeople, new Set([trip.ownerId, ...trip.memberIds]), money.costs.find((c) => c.itemId === item.id)).guestIds;
+    return splitPeople.guestList.map((g) => ({ id: g.id, name: guestName(g, personName(g.host)), hostName: personName(g.host), on: on.includes(g.id) }));
+  };
   const editFor = (item: ItineraryItem, done?: () => void): InlineEdit | undefined => {
     const full = () => {
       done?.();
@@ -442,6 +452,7 @@ export default function TripScreen() {
         savePrice: (price, what) => savePriceInline(item, price, what),
         currency: newPriceCurrency,
         people: people.length > 1 ? people : undefined,
+        guests: planGuests(item),
         when: !!item.day,
         days,
         suggested: item.day ? undefined : ideaDays(item),
@@ -1456,6 +1467,7 @@ export default function TripScreen() {
           missingGuests={money.missingGuests}
           groupTools={groupTools}
           onOpen={(i) => setSheetId(i.id)}
+          onSetGuests={(i, ids) => saveInline(i, withChanges(i, {}, { guests: ids }), 'Guests changed')}
           onError={setError}
         />
       )}

@@ -133,6 +133,11 @@ export type ItemDetails = {
    */
   who?: string[];
   /**
+   * Budget guests (people not on Getmethere, ids from the trip budget) on this plan. Missing: each guest
+   * comes along whenever the person they're with does (unless they only join picked plans).
+   */
+  guests?: string[];
+  /**
    * Where an item without a time sits in its day, as a hidden "HH:MM(.fraction)" sort key, set when
    * someone moves it with the up/down arrows. Never shown; a real time always wins.
    */

@@ -606,8 +606,10 @@ export function attendeesOf(
   const picked = (item.details.who ?? []).filter((id) => memberIds.has(id) && !people.out.has(id));
   const userIds = picked.length ? picked : people.named;
   // Guests picked for this plan, or else every guest whose person is on it (except "only picked plans" guests).
-  const guestIds = cost?.guests
-    ? people.guestList.filter((g) => cost.guests!.includes(g.id)).map((g) => g.id)
+  // Picked on the plan itself (Who's going), or on its price (expenses, and older picks).
+  const explicit = item.details.guests ?? cost?.guests;
+  const guestIds = explicit
+    ? people.guestList.filter((g) => explicit.includes(g.id)).map((g) => g.id)
     : people.guestList.filter((g) => !g.picked && userIds.includes(g.host)).map((g) => g.id);
   return { userIds, guestIds, guests: guestIds.length };
 }
@@ -817,6 +819,8 @@ export type SettleUp = {
   unpaid: number;
   /** Some amounts couldn't be converted into the trip's currency yet. */
   incomplete: boolean;
+  /** What each guest owes the person they're with (who covers them in the group's sums), for paid plans. */
+  guests: { guestId: string; host: string; amount: number }[];
 };
 
 /**
@@ -836,6 +840,7 @@ export function settleUp(summary: BudgetSummary, payments: TripPayment[], rates:
   for (const s of summary.shares) if (s.userId) of(s.userId);
   let unpaid = 0;
   let incomplete = false;
+  const guestOwes = new Map<string, number>();
   for (const p of summary.plans) {
     const paidBy = payersOf(p.cost);
     if (!paidBy.length) {
@@ -860,6 +865,7 @@ export function settleUp(summary: BudgetSummary, payments: TripPayment[], rates:
       if (!host) continue;
       of(host).owes += p.partOf[gid] ?? 0;
       of(host).guestPart += p.partOf[gid] ?? 0;
+      guestOwes.set(gid, (guestOwes.get(gid) ?? 0) + (p.partOf[gid] ?? 0));
     }
   }
   for (const pay of payments) {
@@ -889,7 +895,10 @@ export function settleUp(summary: BudgetSummary, payments: TripPayment[], rates:
     if (d.left < 0.005) debtors.shift();
     if (c.left < 0.005) creditors.shift();
   }
-  return { balances, transfers, unpaid, incomplete };
+  const guests = summary.guestList
+    .map((g) => ({ guestId: g.id, host: g.host, amount: Math.round((guestOwes.get(g.id) ?? 0) * 100) / 100 }))
+    .filter((g) => g.amount >= 0.01);
+  return { balances, transfers, unpaid, incomplete, guests };
 }
 
 /** The currency to total a trip in: its setting, else the one most of its prices use, else US dollars. */
