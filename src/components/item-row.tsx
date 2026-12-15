@@ -8,6 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import { costLabel, type ItemCost } from '@/lib/budget';
 import { itemFacts, itemWhen } from '@/lib/essentials';
+import { ideaDateLabel } from '@/lib/idea-date';
 import { journey, type Journey } from '@/lib/flight-times';
 import { useItemPhoto } from '@/lib/place-photos';
 import { accessTo, airportByCode, loungeDetails, loungeOfItem, loungeRules, type Lounge } from '@/lib/lounges';
@@ -26,7 +27,7 @@ import { ItemIcon, planLabel } from './item-icon';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage, itemPlaceHref } from './place-card';
-import { useNarrow, CONFIRMATION_LIMIT, EditableRow, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
+import { useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
 
 import { Avatar } from './avatar';
 import { WhoFaces } from './who-faces';
@@ -154,7 +155,7 @@ export function ItemRow({
   const j = item.category === 'travel' && item.subtype === 'flight' ? journey(item) : null;
   const { width } = useWindowDimensions();
   // The one detail line being changed in place, if any.
-  const [field, setField] = useState<RowKey | 'notes' | 'name' | null>(null);
+  const [field, setField] = useState<RowKey | 'notes' | 'name' | 'ideaDay' | null>(null);
   // The pencil shows every detail that can be filled in (empty ones too) right here; filled ones are
   // always tap-to-change.
   const [showAll, setShowAll] = useState(false);
@@ -354,6 +355,28 @@ export function ItemRow({
               </View>
             ),
           )}
+          {edit && !item.day && (showAll || d.ideaDay) ? (
+            // Ideas can carry the date they're for without going on the itinerary.
+            <EditableRow
+              label={item.category === 'stay' ? 'Nights' : 'Date'}
+              value={ideaDateLabel(item)}
+              placeholder="Add a date (optional)"
+              open={field === 'ideaDay'}
+              onOpen={() => setField('ideaDay')}>
+              <IdeaDateEditor
+                day={d.ideaDay ?? ''}
+                endDay={d.ideaEndDay ?? ''}
+                endLabel={item.category === 'stay' ? 'Check-out' : null}
+                commit={(day, end) =>
+                  edit.save(
+                    withChanges(item, { day: null }, { ideaDay: day || undefined, ideaEndDay: (day && end) || undefined }),
+                    day ? 'Date saved' : 'Date taken off',
+                  )
+                }
+                close={close}
+              />
+            </EditableRow>
+          ) : null}
           {edit?.people && edit.people.length > 1 ? (
             <WhoRow item={item} people={edit.people} save={edit.save} />
           ) : null}

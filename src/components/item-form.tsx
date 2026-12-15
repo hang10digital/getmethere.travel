@@ -142,6 +142,9 @@ export function ItemForm({
   const pickSeq = useRef(0);
   const carRental = category === 'other' && subtype === 'car-rental';
   const [asIdea, setAsIdea] = useState(!!placement?.idea || !!contributor);
+  // An idea can still say which date (or nights) it's for. It stays in Ideas until it's moved.
+  const [ideaDay, setIdeaDay] = useState(d.ideaDay ?? '');
+  const [ideaEndDay, setIdeaEndDay] = useState(d.ideaEndDay ?? '');
   // An idea has no dates: its date fields are hidden and cleared.
   const dated = !asIdea;
   const [time, setTime] = useState(start?.time ?? defaultTime ?? '');
@@ -283,6 +286,9 @@ export function ItemForm({
     if (!category) return;
     setError(null);
     if (placement && !asIdea && !day) return setError('Pick a day, or put it under Ideas.');
+    const ideaDated = !day && isIsoDate(ideaDay);
+    if (!day && ideaDay && !ideaDated) return setError('Pick a valid date for the idea.');
+    if (ideaDated && ideaEndDay && (!isIsoDate(ideaEndDay) || ideaEndDay <= ideaDay)) return setError('Check-out needs to be after check-in.');
     if (day && !isIsoDate(day)) return setError('Pick a valid date.');
     if (endDay && !isIsoDate(endDay)) return setError('Pick a valid end date.');
     if (endDay && day && endDay < day && category !== 'travel') return setError('The end date is before the start date.');
@@ -404,6 +410,8 @@ export function ItemForm({
           // Options to choose from: editing a plan keeps it in its set (and its pick).
           choice: d.choice,
           picked: d.picked,
+          ideaDay: ideaDated ? ideaDay : undefined,
+          ideaEndDay: ideaDated && category === 'stay' && ideaEndDay ? ideaEndDay : undefined,
         },
       }, amount === null ? null : { amount, currency: cur, perPerson });
       if (!initial && files.length && typeof savedId === 'string') await upload(savedId);
@@ -423,6 +431,8 @@ export function ItemForm({
         setKeepIdea(false);
         setTime('');
         setEndDay('');
+        setIdeaDay('');
+        setIdeaEndDay('');
         setEndTime('');
         setFlightNumber('');
         setAirline('');
@@ -456,16 +466,25 @@ export function ItemForm({
   };
   const shortDay = (iso: string) =>
     new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const ideaDateFields = (
+    <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+      <DateField label={category === 'stay' ? 'Check-in (optional)' : 'Date (optional)'} value={ideaDay} onChange={setIdeaDay} />
+      {category === 'stay' ? <DateField label="Check-out" value={ideaEndDay} onChange={setIdeaEndDay} /> : null}
+    </View>
+  );
   const where = placement && contributor ? (
-    <ThemedText type="small" themeColor="textSecondary">
-      This goes into the trip&apos;s Ideas for everyone to see and vote on. The trip&apos;s planners put ideas on a day.
-    </ThemedText>
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="small" themeColor="textSecondary">
+        This goes into the trip&apos;s Ideas for everyone to see and vote on. The trip&apos;s planners put ideas on a day.
+      </ThemedText>
+      {ideaDateFields}
+    </View>
   ) : placement ? (
     <View style={{ gap: Spacing.two }}>
       <View style={[styles.placeSeg, { borderColor: theme.backgroundSelected }]}>
         {[
           { idea: false, label: 'Itinerary', hint: 'On a day' },
-          { idea: true, label: 'Ideas', hint: 'No date yet' },
+          { idea: true, label: 'Ideas', hint: 'Not decided yet' },
         ].map((o) => {
           const on = asIdea === o.idea;
           return (
@@ -485,6 +504,7 @@ export function ItemForm({
           );
         })}
       </View>
+      {asIdea ? ideaDateFields : null}
       {!asIdea && placement.days.length ? (
         <HScroll contentContainerStyle={{ gap: Spacing.one }}>
           {placement.days.map((d, n) => (

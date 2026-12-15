@@ -104,6 +104,13 @@ export type ItemDetails = {
    */
   legs?: FlightLeg[];
   endDay?: string; // YYYY-MM-DD: arrival day for travel, check-out for stays
+  /**
+   * Ideas only: the date it's meant for (YYYY-MM-DD), if someone set one. It stays in Ideas until it's moved
+   * to the itinerary, where it becomes the plan's day. `ideaEndDay` is a stay's check-out (or a multi-day
+   * plan's last day). Moving a plan back to Ideas keeps its dates here.
+   */
+  ideaDay?: string;
+  ideaEndDay?: string;
   endTime?: string; // HH:MM
   confirmation?: string;
   notes?: string;

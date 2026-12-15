@@ -3,16 +3,19 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { formatDay } from '@/lib/dates';
+import { ideaDateLabel } from '@/lib/idea-date';
 import { subtypeOf } from '@/lib/item-types';
 import { experienceOf, planKind } from '@/lib/plan-kind';
 import { kindOf } from '@/lib/thing-kinds';
 import { shortName } from '@/lib/profile';
+import { townOf } from '@/lib/suggest-day';
 import type { ItineraryItem, User } from '@/lib/types';
 
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 
-export type IdeaSort = 'newest' | 'oldest' | 'name' | 'place';
+export type IdeaSort = 'newest' | 'oldest' | 'name' | 'date' | 'place';
 /** What an idea is, for the Ideas tab's sections and chips. */
 export type IdeaGroup = 'eat' | 'do' | 'experiences' | 'loose' | 'stay' | 'travel' | 'other';
 export type IdeaFilters = { type: 'all' | IdeaGroup; place: string; by: string; q: string; sort: IdeaSort };
@@ -49,8 +52,22 @@ const SORTS: { value: IdeaSort; label: string }[] = [
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
   { value: 'name', label: 'A to Z' },
+  { value: 'date', label: 'By date' },
   { value: 'place', label: 'Group by place' },
 ];
+/** The sort menu: "Group by city" on trips with ideas in two or more towns, else "Group by area". */
+const sortsFor = (cities: boolean) => SORTS.map((o) => (o.value === 'place' ? { ...o, label: cities ? 'Group by city' : 'Group by area' } : o));
+
+/** The town an idea is in ("Kyoto" from "Nishiki Market, Kyoto"), or travel's destination town. */
+export function ideaCity(i: ItineraryItem): string {
+  return townOf(i.category === 'travel' ? i.details.to : i.details.location) ?? '';
+}
+/** True when the ideas are spread over two or more towns: then places mean towns (filter and group by city). */
+export function ideasInCities(ideas: ItineraryItem[]): boolean {
+  return new Set(ideas.map((i) => ideaCity(i).toLowerCase()).filter(Boolean)).size >= 2;
+}
+/** Where an idea is, for the place filter and grouping: its town on a multi-town trip, else its area. */
+const whereFn = (ideas: ItineraryItem[]) => (ideasInCities(ideas) ? ideaCity : ideaPlace);
 
 /** Where an idea is: the first part of its place ("Old Town" from "Old Town, San Diego, CA"), or travel's destination. */
 export function ideaPlace(i: ItineraryItem): string {
@@ -66,9 +83,10 @@ const NO_PLACE = 'No place yet';
  */
 export function organizeIdeas(ideas: ItineraryItem[], f: IdeaFilters): { title?: string; items: ItineraryItem[] }[] {
   const q = f.q.trim().toLowerCase();
+  const where = whereFn(ideas);
   const hits = ideas.filter((i) => {
     if (f.type !== 'all' && ideaGroup(i) !== f.type) return false;
-    if (f.place && ideaPlace(i).toLowerCase() !== f.place.toLowerCase()) return false;
+    if (f.place && where(i).toLowerCase() !== f.place.toLowerCase()) return false;
     if (f.by && i.createdBy !== f.by) return false;
     if (!q) return true;
     const d = i.details;
@@ -82,15 +100,29 @@ export function organizeIdeas(ideas: ItineraryItem[], f: IdeaFilters): { title?:
   const newest = (a: ItineraryItem, b: ItineraryItem) => age(b).localeCompare(age(a));
   const byName = (a: ItineraryItem, b: ItineraryItem) => a.title.localeCompare(b.title);
   const order2 = f.sort === 'oldest' ? (a: ItineraryItem, b: ItineraryItem) => -newest(a, b) : f.sort === 'name' ? byName : newest;
+  // By date: a group per date the ideas are for, in date order, then the ones with no date.
+  if (f.sort === 'date') {
+    const groups = new Map<string, ItineraryItem[]>();
+    for (const i of hits) {
+      const key = i.details.ideaDay ?? '';
+      groups.set(key, [...(groups.get(key) ?? []), i]);
+    }
+    const dated = [...groups.keys()].filter(Boolean).sort();
+    if (!dated.length) return [{ items: [...hits].sort(newest) }];
+    return [...dated, ...(groups.has('') ? [''] : [])].map((key) => ({
+      title: key ? formatDay(key) : 'No date yet',
+      items: groups.get(key)!.sort((a, b) => (ideaDateLabel(a) ?? '').localeCompare(ideaDateLabel(b) ?? '') || newest(a, b)),
+    }));
+  }
   if (f.sort === 'place') {
     const groups = new Map<string, ItineraryItem[]>();
     for (const i of hits) {
-      const p = ideaPlace(i) || NO_PLACE;
+      const p = where(i) || NO_PLACE;
       const key = p.toLowerCase();
       groups.set(key, [...(groups.get(key) ?? []), i]);
     }
     return [...groups.values()]
-      .map((items) => ({ title: ideaPlace(items[0]) || NO_PLACE, items: items.sort(newest) }))
+      .map((items) => ({ title: where(items[0]) || NO_PLACE, items: items.sort(newest) }))
       .sort((a, b) => (a.title === NO_PLACE ? 1 : b.title === NO_PLACE ? -1 : b.items.length - a.items.length || a.title.localeCompare(b.title)));
   }
   // One kind picked: one list. Otherwise a section per kind (Food & drink, See & do, ...), when there's more than one.
@@ -177,9 +209,11 @@ export function IdeaTools({
     { value: 'all' as const, label: 'All', n: ideas.length },
     ...GROUPS.map((t) => ({ value: t.value, label: t.label, n: ideas.filter((i) => groupOf.get(i.id) === t.value).length })),
   ].filter((t) => t.value === 'all' || t.n > 0 || t.value === value.type);
+  const cities = ideasInCities(ideas);
+  const where = whereFn(ideas);
   const places = new Map<string, { label: string; n: number }>();
   for (const i of ideas) {
-    const p = ideaPlace(i);
+    const p = where(i);
     if (!p) continue;
     const k = p.toLowerCase();
     places.set(k, { label: places.get(k)?.label ?? p, n: (places.get(k)?.n ?? 0) + 1 });
@@ -214,10 +248,10 @@ export function IdeaTools({
         <View style={styles.menus}>
           {placeOptions.length >= 2 ? (
             <Menu
-              label={value.place ? (places.get(value.place.toLowerCase())?.label ?? value.place) : 'All places'}
+              label={value.place ? (places.get(value.place.toLowerCase())?.label ?? value.place) : cities ? 'All cities' : 'All places'}
               active={!!value.place}
               value={value.place}
-              options={[{ value: '', label: 'All places', n: ideas.length }, ...placeOptions.map((p) => ({ value: p.label, label: p.label, n: p.n }))]}
+              options={[{ value: '', label: cities ? 'All cities' : 'All places', n: ideas.length }, ...placeOptions.map((p) => ({ value: p.label, label: p.label, n: p.n }))]}
               onChange={(place) => set({ place })}
             />
           ) : null}
@@ -234,10 +268,10 @@ export function IdeaTools({
             />
           ) : null}
           <Menu
-            label={SORTS.find((s) => s.value === value.sort)?.label ?? 'Newest first'}
+            label={sortsFor(cities).find((s) => s.value === value.sort)?.label ?? 'Newest first'}
             active={value.sort !== 'newest'}
             value={value.sort}
-            options={SORTS}
+            options={sortsFor(cities)}
             onChange={(sort) => set({ sort })}
           />
         </View>
