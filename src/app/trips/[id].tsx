@@ -1603,7 +1603,6 @@ export default function TripScreen() {
 
       {tab === 'settings' && editable && (
         <>
-          {!album.missingTable && !trip.archived ? <TripAlbumSetting url={album.url} onSave={album.save} onRemove={album.remove} onError={setError} /> : null}
           <Card>
             <Field
               label="Trip name"
@@ -1676,6 +1675,7 @@ export default function TripScreen() {
             <VisibilityPicker trip={trip} canChange={isOwner} onError={setError} />
           </Card>
           {user ? <EmailInboxCard trip={trip} user={user} /> : null}
+          {!album.missingTable && !trip.archived ? <TripAlbumSetting url={album.url} onSave={album.save} onRemove={album.remove} onError={setError} /> : null}
           {isOwner && (
             <Card>
               <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
