@@ -82,6 +82,9 @@ export type FlightLeg = {
   endTime?: string;
   airline?: string;
   flightNumber?: string;
+  /** Terminals, when a flight lookup knew them ("2", "B"). */
+  fromTerminal?: string;
+  toTerminal?: string;
 };
 
 /** Optional fields; which ones apply depends on the category (see src/lib/item-types.ts). */
@@ -105,6 +108,9 @@ export type ItemDetails = {
   /** IATA codes for flights, when known (e.g. "SAN"). Otherwise worked out from `from` / `to`. */
   fromCode?: string;
   toCode?: string;
+  /** Flights: terminals at the first take-off and last landing, when a flight lookup knew them. */
+  fromTerminal?: string;
+  toTerminal?: string;
   /**
    * Connecting flights, in order, when there are two or more. The item's own from/day/time are then the
    * first take-off and to/endDay/endTime the last landing, so every view still reads it as one journey.

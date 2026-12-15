@@ -22,7 +22,7 @@ import { SeatMealReminder } from './travel-docs-ui';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon, planLabel } from './item-icon';
-import { customTitle, flightLabel, planFacts, usePlanExtras } from './plan-line';
+import { customTitle, FlightLabel, planFacts, usePlanExtras } from './plan-line';
 import { BookingRow, BookingTag, type BookingControls } from './trip-todos';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
@@ -349,7 +349,7 @@ export function ItemRow({
             <View style={styles.flightHead}>
               <ItemIcon item={item} size={14} />
               <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
-                {flightLabel(j)}
+                <FlightLabel j={j} />
               </ThemedText>
               {statusTag}
             </View>

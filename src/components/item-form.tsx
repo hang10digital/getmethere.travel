@@ -5,8 +5,8 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isIsoDate } from '@/lib/dates';
 import type { ItemCost } from '@/lib/budget';
-import { findAirport } from '@/lib/flight-times';
-import { lookupFlight } from '@/lib/flights';
+import { airportByCode, airportLabel, findAirport, journey } from '@/lib/flight-times';
+import { cleanFlightNumber, lookupFlight, lookupMessage, looksLikeFlightNumber, type LookedUpFlight, type LookupEnd } from '@/lib/flights';
 import { attachFiles, pickFiles, type Attachment, type PickedFile } from '@/lib/attachments';
 import { CATEGORIES, categoryOf, subtypeOf } from '@/lib/item-types';
 import type { NewItem } from '@/lib/store';
@@ -16,9 +16,10 @@ import type { Category, FlightLeg, ItineraryItem, User } from '@/lib/types';
 import { AirportField } from './airport-field';
 import { DateField } from './date-field';
 import { DayChoice } from './plan-inline-edit';
+import { FlightTimeline, terminalLabel } from './flight-card';
 import { ItemAttachments } from './item-attachments';
 import { clip, LIMITS } from '@/lib/limits';
-import { getPrefs } from '@/lib/prefs';
+import { formatTime, getPrefs } from '@/lib/prefs';
 import { searchHint } from '@/lib/place-fit';
 import { osmDetails } from '@/lib/place-info';
 import { PlaceNameField, type PickedPlace } from './place-name-field';
@@ -30,7 +31,18 @@ import { HScroll } from '@/components/hscroll';
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** A connecting flight being typed in. */
-type LegDraft = { from: string; to: string; day: string; time: string; endDay: string; endTime: string; flightNumber: string; airline: string };
+type LegDraft = {
+  from: string;
+  to: string;
+  day: string;
+  time: string;
+  endDay: string;
+  endTime: string;
+  flightNumber: string;
+  airline: string;
+  fromTerminal?: string;
+  toTerminal?: string;
+};
 const toDraft = (l: FlightLeg): LegDraft => ({
   from: l.from ?? '',
   to: l.to ?? '',
@@ -40,6 +52,8 @@ const toDraft = (l: FlightLeg): LegDraft => ({
   endTime: l.endTime ?? '',
   flightNumber: l.flightNumber ?? '',
   airline: l.airline ?? '',
+  fromTerminal: l.fromTerminal,
+  toTerminal: l.toTerminal,
 });
 
 /** A price as typed into the form, ready to save. Null clears it. */
@@ -160,6 +174,20 @@ export function ItemForm({
   const [flightNumber, setFlightNumber] = useState((firstLeg ? firstLeg.flightNumber : d.flightNumber) ?? '');
   const [airline, setAirline] = useState((firstLeg ? firstLeg.airline : d.airline) ?? '');
   const [connections, setConnections] = useState<LegDraft[]>(() => (d.legs && d.legs.length > 1 ? d.legs.slice(1).map(toDraft) : []));
+  const [fromTerminal, setFromTerminal] = useState((firstLeg ? firstLeg.fromTerminal : d.fromTerminal) ?? '');
+  const [toTerminal, setToTerminal] = useState((firstLeg ? firstLeg.toTerminal : d.toTerminal) ?? '');
+  // New flights start with just the flight number and date (Look up). A looked-up flight shows as one card;
+  // "Enter it yourself" (or Edit on that card) opens every field. Editing a saved flight starts with the fields.
+  const [flightStep, setFlightStep] = useState<'lookup' | 'found' | 'manual'>(() =>
+    initial || preset?.details?.from || preset?.details?.to ? 'manual' : 'lookup',
+  );
+  const [lookBusy, setLookBusy] = useState(false);
+  const [lookNote, setLookNote] = useState<string | null>(null);
+  // One flight number can fly several legs in a day (LAX → HND → BKK): the person picks theirs.
+  const [choices, setChoices] = useState<LookedUpFlight[][] | null>(null);
+  const [aircraft, setAircraft] = useState('');
+  // Airport + terminal as the plan's Departs from / Arrives at (tap for directions), while those airports stay.
+  const [airportAddr, setAirportAddr] = useState<{ from: string; to: string; fromAddress: string; toAddress: string } | null>(null);
   const [price, setPrice] = useState(cost ? String(cost.amount) : '');
   // Prices are in the traveller's own currency (profile preferences); one saved in another currency keeps it.
   const [currency] = useState(cost?.currency ?? defaultCurrency);
@@ -234,18 +262,94 @@ export function ItemForm({
     setError(null);
   };
 
-  const lookUp = async () => {
-    if (!flightNumber.trim()) return setError('Enter a flight number first.');
-    if (!isIsoDate(day)) return setError('Pick the flight date first.');
+  // The day the flight leaves: the plan's day, or an idea's date.
+  const lookDate = dated ? day : ideaDay;
+  const lookUp = async (): Promise<boolean> => {
+    const number = cleanFlightNumber(flightNumber);
+    setChoices(null);
+    if (!number) {
+      setLookNote('Type the flight number, like NH105.');
+      return false;
+    }
+    if (!looksLikeFlightNumber(number)) {
+      setLookNote(lookupMessage('bad-number', number));
+      return false;
+    }
+    if (!isIsoDate(lookDate)) {
+      setLookNote(dated ? 'Add the date it leaves, then Look up.' : 'Pick the date above, then Look up.');
+      return false;
+    }
     setError(null);
-    const f = await lookupFlight(flightNumber, day);
-    setAirline(f.airline);
-    setFlightNumber(f.flightNumber);
-    setFrom(f.from);
-    setTo(f.to);
-    setTime(f.departTime);
-    setEndDay(f.endDay !== day ? f.endDay : '');
-    setEndTime(f.endTime);
+    setLookNote(null);
+    setLookBusy(true);
+    const r = await lookupFlight(number, lookDate);
+    setLookBusy(false);
+    if (!r.flights.length) {
+      setLookNote(lookupMessage(r.problem ?? 'none', number));
+      return false;
+    }
+    const options = flightChoices(r.flights);
+    if (options.length === 1) applyFlight(options[0]);
+    else setChoices(options);
+    return true;
+  };
+
+  /** Fills the form from a looked-up flight (one leg, or a whole multi-leg flight) and shows it as a card. */
+  const applyFlight = (legs: LookedUpFlight[]) => {
+    const first = legs[0];
+    const last = legs[legs.length - 1];
+    setChoices(null);
+    setLookNote(null);
+    setError(null);
+    setFlightNumber(first.flightNumber);
+    setAirline(first.airline);
+    setFrom(first.from.code);
+    setTo(first.to.code);
+    setFromTerminal(first.from.terminal ?? '');
+    setToTerminal(first.to.terminal ?? '');
+    setTime(first.departTime);
+    setEndTime(first.arriveTime);
+    if (dated) {
+      setDayRaw(first.departDay);
+      setEndDayRaw(first.arriveDay !== first.departDay ? first.arriveDay : '');
+    } else {
+      // Ideas keep their date in ideaDay; an arrival day needs a plan day, so only the time is kept.
+      setIdeaDay(first.departDay);
+      setEndDayRaw('');
+    }
+    setConnections(
+      legs.slice(1).map((l) => ({
+        from: l.from.code,
+        to: l.to.code,
+        day: l.departDay,
+        time: l.departTime,
+        endDay: l.arriveDay !== l.departDay ? l.arriveDay : '',
+        endTime: l.arriveTime,
+        flightNumber: l.flightNumber,
+        airline: l.airline,
+        fromTerminal: l.from.terminal,
+        toTerminal: l.to.terminal,
+      })),
+    );
+    setAircraft(first.aircraft ?? '');
+    setAirportAddr({ from: first.from.code, to: last.to.code, fromAddress: airportAddress(first.from), toAddress: airportAddress(last.to) });
+    setFlightStep('found');
+  };
+
+  /** Back to the flight number and date, keeping them. */
+  const changeFlight = () => {
+    setFrom('');
+    setTo('');
+    setFromTerminal('');
+    setToTerminal('');
+    setTime('');
+    setEndDayRaw('');
+    setEndTime('');
+    setAirline('');
+    setConnections([]);
+    setAircraft('');
+    setAirportAddr(null);
+    setFlightStep('lookup');
   };
 
   const upload = async (itemId: string) => {
@@ -292,6 +396,13 @@ export function ItemForm({
   const save = async () => {
     if (!category) return;
     setError(null);
+    // A new flight still at its number and date: look it up and show it, so they check it before adding.
+    if (category === 'travel' && subtype === 'flight' && flightStep === 'lookup') {
+      if (choices) return setError('Pick your flight above.');
+      if (!flightNumber.trim()) return setError('Look up your flight, or choose “Enter it yourself”.');
+      await lookUp();
+      return;
+    }
     if (placement && !asIdea && !day) return setError('Pick a day, or put it under Ideas.');
     const ideaDated = !day && isIsoDate(ideaDay);
     if (!day && ideaDay && !ideaDated) return setError('Pick a valid date for the idea.');
@@ -303,7 +414,7 @@ export function ItemForm({
     if (time && !TIME.test(time)) return setError('Times look like 09:30.');
     if (endTime && !TIME.test(endTime)) return setError('Times look like 09:30.');
     // If there's an end, it must come after the start. Times are local at each end, as on a ticket.
-    if (endTime && !day) return setError('Add a start date too.');
+    if (endTime && !day && !ideaDated) return setError('Add a start date too.');
     if (category === 'travel') {
       if (travelGap !== null && travelGap <= -MAX_CLOCK_GAP) return setError('The arrival is more than a day before the departure. Check the dates.');
       if (endDay && day && !endTime && endDay < day) return setError('Add the arrival time too, so we can check it.');
@@ -348,7 +459,7 @@ export function ItemForm({
     const code = (v: string) => (isFlight ? findAirport(v)?.code : undefined);
     // All flights of the journey, first one from the main fields. Each lands on its own day or the day it left.
     const legs: FlightLeg[] = [
-      { from, to, day, time, endDay, endTime, flightNumber, airline },
+      { from, to, day, time, endDay, endTime, flightNumber, airline, fromTerminal, toTerminal },
       ...extra,
     ].map((l, n, all) => {
       const legDay = l.day || (n > 0 ? all[n - 1].endDay || all[n - 1].day : '') || day;
@@ -363,6 +474,8 @@ export function ItemForm({
         endTime: clean(l.endTime),
         airline: clean(l.airline),
         flightNumber: clean(l.flightNumber.toUpperCase()),
+        fromTerminal: clean(l.fromTerminal ?? ''),
+        toTerminal: clean(l.toTerminal ?? ''),
       };
     });
     const last = legs[legs.length - 1];
@@ -384,14 +497,24 @@ export function ItemForm({
           to: category === 'travel' ? (multi ? last.to : clean(to)) : undefined,
           fromCode: isFlight ? legs[0].fromCode : undefined,
           toCode: isFlight ? last.toCode : undefined,
+          fromTerminal: isFlight ? legs[0].fromTerminal : undefined,
+          toTerminal: isFlight ? last.toTerminal : undefined,
           legs: multi ? legs : undefined,
           // A stay or activity with no address of its own is in the trip's town that day.
           location: category !== 'travel' ? (clean(location) ?? (category === 'stay' || category === 'activity' ? clean(near ?? '') : undefined)) : undefined,
           address: category !== 'travel' && (location.trim() || place) ? clean(address) : undefined,
           dropoff: carRental ? clean(dropoff) : undefined,
           // Street addresses added on the opened plan stay while the towns they're in do.
-          fromAddress: category === 'travel' && clean(from) === d.from ? d.fromAddress : undefined,
-          toAddress: (category === 'travel' && clean(multi ? last.to ?? '' : to) === d.to) || (carRental && (clean(dropoff) ?? null) === (d.dropoff ?? null)) ? d.toAddress : undefined,
+          // A looked-up flight's airport (and terminal) is where it leaves from, for directions.
+          fromAddress:
+            isFlight && airportAddr && clean(from) === airportAddr.from
+              ? airportAddr.fromAddress
+              : category === 'travel' && clean(from) === d.from
+                ? d.fromAddress
+                : undefined,
+          toAddress: isFlight && airportAddr && clean(multi ? (last.to ?? '') : to) === airportAddr.to
+            ? airportAddr.toAddress
+            : (category === 'travel' && clean(multi ? last.to ?? '' : to) === d.to) || (carRental && (clean(dropoff) ?? null) === (d.dropoff ?? null)) ? d.toAddress : undefined,
           airline: subtype === 'flight' ? clean(airline) : undefined,
           flightNumber: subtype === 'flight' ? clean(flightNumber.toUpperCase()) : undefined,
           endDay: category === 'travel' ? itemEndDay : endDay || undefined,
@@ -447,6 +570,13 @@ export function ItemForm({
         setFlightNumber('');
         setAirline('');
         setConnections([]);
+        setFromTerminal('');
+        setToTerminal('');
+        setAircraft('');
+        setAirportAddr(null);
+        setChoices(null);
+        setLookNote(null);
+        setFlightStep('lookup');
         setPrice('');
         setPerPerson(false);
         setConfirmation('');
@@ -538,6 +668,29 @@ export function ItemForm({
     </View>
   ) : null;
 
+  // One flight number flying several legs that day: pick yours.
+  const choiceList = choices ? (
+    <View style={{ gap: Spacing.one }}>
+      <ThemedText type="smallBold">{cleanFlightNumber(flightNumber)} flies more than one leg that day. Which is yours?</ThemedText>
+      {choices.map((c, n) => {
+        const last = c[c.length - 1];
+        return (
+          <Pressable
+            key={n}
+            onPress={() => applyFlight(c)}
+            accessibilityRole="button"
+            style={[styles.choice, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+            <ThemedText type="smallBold">{[...c.map((l) => l.from.code), last.to.code].join(' → ')}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {formatTime(c[0].departTime)} – {formatTime(last.arriveTime)}
+              {c.length > 1 ? ' · the whole flight' : ''}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
+  ) : null;
+
   const fields = (
     <>
       {where}
@@ -572,8 +725,110 @@ export function ItemForm({
             ))}
           </Row>
 
-          {category === 'travel' && (
+          {category === 'travel' && subtype === 'flight' && flightStep === 'lookup' ? (
+            <View style={{ gap: Spacing.two }}>
+              <Row>
+                <Field
+                  label="Flight number"
+                  value={flightNumber}
+                  onChangeText={(v) => {
+                    setFlightNumber(v);
+                    setLookNote(null);
+                    setChoices(null);
+                  }}
+                  onSubmitEditing={() => void lookUp()}
+                  returnKeyType="search"
+                  placeholder="NH105"
+                  autoCapitalize="characters"
+                  maxLength={LIMITS.flightNumber}
+                />
+                {dated ? (
+                  <DateField
+                    label="Date it leaves"
+                    value={day}
+                    onChange={(v) => {
+                      setDay(v);
+                      setLookNote(null);
+                      setChoices(null);
+                    }}
+                  />
+                ) : null}
+                <View style={{ alignSelf: 'flex-end' }}>
+                  <Button label={lookBusy ? 'Looking up…' : 'Look up'} variant="secondary" disabled={lookBusy} onPress={() => void lookUp()} />
+                </View>
+              </Row>
+              {choices ? (
+                choiceList
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {lookNote ?? 'Type the flight number and the day it leaves. We’ll fill in the airports, terminals and times.'}
+                </ThemedText>
+              )}
+              <Pressable
+                onPress={() => {
+                  setLookNote(null);
+                  setChoices(null);
+                  setFlightStep('manual');
+                }}
+                accessibilityRole="button"
+                hitSlop={6}
+                style={{ alignSelf: 'flex-start' }}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  No flight number?{' '}
+                  <ThemedText type="smallBold" style={{ color: Accent }}>
+                    Enter it yourself
+                  </ThemedText>
+                </ThemedText>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {category === 'travel' && subtype === 'flight' && flightStep === 'found' ? (
+            <FoundFlight
+              j={journey({
+                id: '',
+                tripId: '',
+                createdBy: '',
+                category: 'travel',
+                subtype: 'flight',
+                title: '',
+                day: lookDate || null,
+                time: time || null,
+                details: {
+                  from,
+                  to,
+                  endDay: endDay || undefined,
+                  endTime: endTime || undefined,
+                  airline,
+                  flightNumber,
+                  fromTerminal,
+                  toTerminal,
+                  legs: connections.length
+                    ? [
+                        { from, to, fromCode: from, toCode: to, day: lookDate, time, endDay: endDay || lookDate, endTime, airline, flightNumber, fromTerminal, toTerminal },
+                        ...connections.map((c) => ({ ...c, fromCode: c.from, toCode: c.to, endDay: c.endDay || c.day })),
+                      ]
+                    : undefined,
+                },
+              })}
+              aircraft={aircraft}
+              onEdit={() => {
+                if (connections.length) setMore(true);
+                setFlightStep('manual');
+              }}
+              onChange={changeFlight}
+            />
+          ) : null}
+
+          {category === 'travel' && (subtype !== 'flight' || flightStep === 'manual') && (
             <>
+              {subtype === 'flight' && !initial ? (
+                <Pressable onPress={() => setFlightStep('lookup')} accessibilityRole="button" hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+                  <ThemedText type="smallBold" style={{ color: Accent }}>
+                    ← Look it up by flight number instead
+                  </ThemedText>
+                </Pressable>
+              ) : null}
               {subtype === 'flight' && connections.length > 0 ? (
                 <ThemedText type="smallBold" style={styles.legHeading}>
                   Flight 1
@@ -583,14 +838,36 @@ export function ItemForm({
                 <Row>
                   <Field label="Flight number" value={flightNumber} onChangeText={setFlightNumber} placeholder="NH105" autoCapitalize="characters" maxLength={LIMITS.flightNumber} />
                   <View style={{ alignSelf: 'flex-end' }}>
-                    <Button label="Look up" variant="secondary" onPress={lookUp} />
+                    <Button label={lookBusy ? 'Looking up…' : 'Look up'} variant="secondary" disabled={lookBusy} onPress={() => void lookUp()} />
                   </View>
                 </Row>
               )}
+              {subtype === 'flight' && choices ? choiceList : null}
+              {subtype === 'flight' && lookNote && !choices ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {lookNote}
+                </ThemedText>
+              ) : null}
               {subtype === 'flight' ? (
                 <Row style={{ alignItems: 'flex-start' }}>
-                  <AirportField label="From" value={from} onChange={setFrom} placeholder="City, airport or code" />
-                  <AirportField label="To" value={to} onChange={setTo} placeholder="City, airport or code" />
+                  <AirportField
+                    label="From"
+                    value={from}
+                    onChange={(v) => {
+                      setFrom(v);
+                      setFromTerminal('');
+                    }}
+                    placeholder="City, airport or code"
+                  />
+                  <AirportField
+                    label="To"
+                    value={to}
+                    onChange={(v) => {
+                      setTo(v);
+                      setToTerminal('');
+                    }}
+                    placeholder="City, airport or code"
+                  />
                 </Row>
               ) : (
                 <Row style={{ alignItems: 'flex-start' }}>
@@ -614,11 +891,6 @@ export function ItemForm({
                   actually lands the next day, set the arrival date.
                 </ThemedText>
               ) : null}
-              {subtype === 'flight' && airline ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  {airline} {flightNumber} (sample data until a flight API is connected)
-                </ThemedText>
-              ) : null}
               {more && subtype === 'flight' &&
                 connections.map((c, n) => {
                   const set = (patch: Partial<LegDraft>) => setConnections(connections.map((x, k) => (k === n ? { ...x, ...patch } : x)));
@@ -639,8 +911,8 @@ export function ItemForm({
                         <Field label="Airline (optional)" value={c.airline} onChangeText={(v) => set({ airline: v })} placeholder="Lufthansa" maxLength={LIMITS.itemPlace} />
                       </Row>
                       <Row style={{ alignItems: 'flex-start' }}>
-                        <AirportField label="From" value={c.from} onChange={(v) => set({ from: v })} placeholder="City, airport or code" />
-                        <AirportField label="To" value={c.to} onChange={(v) => set({ to: v })} placeholder="City, airport or code" />
+                        <AirportField label="From" value={c.from} onChange={(v) => set({ from: v, fromTerminal: undefined })} placeholder="City, airport or code" />
+                        <AirportField label="To" value={c.to} onChange={(v) => set({ to: v, toTerminal: undefined })} placeholder="City, airport or code" />
                       </Row>
                       <Row>
                         <DateField label="Departure date" value={c.day} onChange={(v) => set({ day: v })} />
@@ -962,6 +1234,63 @@ export function ItemForm({
 }
 
 /**
+ * A looked-up flight, as the person will see it on the trip: route, local times, terminals, airline and
+ * length. Edit opens every field; Change flight goes back to the number and date.
+ */
+function FoundFlight({
+  j,
+  aircraft,
+  onEdit,
+  onChange,
+}: {
+  j: ReturnType<typeof journey>;
+  aircraft: string;
+  onEdit: () => void;
+  onChange: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.placeCard, { flexDirection: 'column', alignItems: 'stretch', borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two }}>
+        <ThemedText type="smallBold">✓ Found your flight</ThemedText>
+        <View style={{ flexDirection: 'row', gap: Spacing.three }}>
+          <Pressable onPress={onEdit} accessibilityRole="button" hitSlop={6}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              Edit
+            </ThemedText>
+          </Pressable>
+          <Pressable onPress={onChange} accessibilityRole="button" hitSlop={6}>
+            <ThemedText type="smallBold" style={{ color: Accent }}>
+              Change flight
+            </ThemedText>
+          </Pressable>
+        </View>
+      </View>
+      {j ? <FlightTimeline j={j} /> : null}
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
+        {[aircraft, 'Scheduled times, local at each airport. Check them against your booking.'].filter(Boolean).join(' · ')}
+      </ThemedText>
+    </View>
+  );
+}
+
+/**
+ * A flight number's legs that day as choices: one leg alone, or the whole flight when its legs connect
+ * (LAX → HND, HND → BKK, or LAX → HND → BKK).
+ */
+function flightChoices(flights: LookedUpFlight[]): LookedUpFlight[][] {
+  const singles = flights.map((f) => [f]);
+  const chained = flights.length > 1 && flights.every((f, n) => n === 0 || flights[n - 1].to.code === f.from.code);
+  return chained ? [flights, ...singles] : singles;
+}
+
+/** "San Diego International (SAN), Terminal 2": where a looked-up flight leaves from, for directions. */
+function airportAddress(e: LookupEnd): string {
+  const a = airportByCode(e.code);
+  return [`${a ? airportLabel(a) : e.name} (${e.code})`, terminalLabel(e.terminal)].filter(Boolean).join(', ');
+}
+
+/**
  * The place a stay or activity is at, once picked: its name and street address as one card, with Change
  * to search again. The address comes from OpenStreetMap; when it has none, the person can type it.
  */
@@ -1031,6 +1360,7 @@ const styles = StyleSheet.create({
   col: { flexGrow: 1, flexBasis: 0, minWidth: 160 },
   placeCard: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two, borderWidth: 1, borderRadius: 12, padding: Spacing.three },
   placeIcon: { fontSize: 22, lineHeight: 28 },
+  choice: { borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, gap: 2 },
   moreToggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.three },
   placeSeg: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
   placeSegItem: { flex: 1, alignItems: 'center', borderRadius: 9, borderWidth: 1, borderColor: 'transparent', paddingVertical: Spacing.one + 2 },

@@ -93,7 +93,9 @@ export function CalendarView({
       .filter((i) => i.category !== 'stay' && i.day && (i.day === day || (i.day < day && !!i.details.endDay && day <= i.details.endDay)))
       .sort((a, b) => (a.day === day ? itemTime(a) : '00:00').localeCompare(b.day === day ? itemTime(b) : '00:00'));
   const entryText = (i: ItineraryItem, day: string) => {
-    if (i.day === day) return `${i.time ? `${formatTime(i.time)} ` : ''}${i.title}`;
+    // Flights lead with their number ("3:45 PM NH125 · Fly LAX to Tokyo"), as on the other views.
+    const number = i.category === 'travel' && i.subtype === 'flight' ? (i.details.legs?.[0]?.flightNumber ?? i.details.flightNumber) : undefined;
+    if (i.day === day) return `${i.time ? `${formatTime(i.time)} ` : ''}${number ? `${number} · ` : ''}${i.title}`;
     if (i.category === 'travel') return `Arrives ${formatTime(i.details.endTime)} ${i.details.to ?? i.title}`.replace(/\s+/g, ' ');
     return `↳ ${i.title}`;
   };

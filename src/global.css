@@ -14,3 +14,8 @@
 [role='button']:focus:not(:focus-visible) {
   outline: none;
 }
+
+/* Keyboard focus rings sit a little outside what's focused, so they never touch its text (opened plan cards). */
+[role='button']:focus-visible {
+  outline-offset: 6px;
+}
