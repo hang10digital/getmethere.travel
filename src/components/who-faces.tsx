@@ -5,16 +5,19 @@ import { shortName } from '@/lib/profile';
 import type { ItineraryItem, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
+import { HoverHint } from './hover-hint';
 import { ThemedText } from './themed-text';
 
 const selectUsers = (s: State) => s.users;
 const selectTrips = (s: State) => s.trips;
 
 /**
- * Who's doing a plan: small faces with "Just Ana R., Sam C." when it's only some of the trip, or the
- * group's faces with "Everyone" when it's all of them. Nothing on a trip with just one person.
+ * Who's doing a plan: small faces with a number ("3") when it's only some of the trip, or the group's
+ * faces with "Everyone" when it's all of them. The names show on hover (and to screen readers). Nothing
+ * on a trip with just one person. `column` is for List rows: label then faces, a fixed width, so the faces
+ * of every row end at the same right edge.
  */
-export function WhoFaces({ item, light }: { item: ItineraryItem; light?: boolean }) {
+export function WhoFaces({ item, light, column }: { item: ItineraryItem; light?: boolean; column?: boolean }) {
   const users = useStore(selectUsers);
   const trips = useStore(selectTrips);
   const trip = trips.find((t) => t.id === item.tripId);
@@ -28,25 +31,31 @@ export function WhoFaces({ item, light }: { item: ItineraryItem; light?: boolean
   const people = ids.map((id) => users.find((u) => u.id === id)).filter((u): u is User => !!u);
   if (!people.length) return null;
   const names = people.map(shortName);
-  const label = all ? 'Everyone' : `Just ${names.length <= 3 ? names.join(', ') : `${names.slice(0, 2).join(', ')} +${names.length - 2}`}`;
+  const label = all ? 'Everyone' : String(people.length);
+  const hint = all ? `Everyone: ${names.join(', ')}` : `Just ${names.join(', ')}`;
   return (
-    <View style={styles.row} accessibilityLabel={all ? `Everyone: ${names.join(', ')}` : `Just ${names.join(', ')}`}>
-      <View style={styles.faces}>
+    <HoverHint label={hint} below align={column ? 'right' : 'left'} style={column ? styles.column : undefined}>
+    <View style={[styles.row, column && styles.columnRow]}>
+      <ThemedText type="small" themeColor={light ? undefined : 'textSecondary'} style={[{ fontSize: 12 }, column && styles.columnLabel, light && { color: '#ffffff' }]} numberOfLines={1}>
+        {label}
+      </ThemedText>
+      <View style={[styles.faces, column && { width: 18 + 12 * 3, justifyContent: 'flex-end' }]}>
         {people.slice(0, 4).map((p, i) => (
           <View key={p.id} style={[styles.face, { marginLeft: i ? -6 : 0, borderColor: light ? 'rgba(255,255,255,0.9)' : 'transparent' }]}>
             <Avatar user={p} size={18} />
           </View>
         ))}
       </View>
-      <ThemedText type="small" themeColor={light ? undefined : 'textSecondary'} style={[{ fontSize: 12 }, light && { color: '#ffffff' }]} numberOfLines={1}>
-        {label}
-      </ThemedText>
     </View>
+    </HoverHint>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   faces: { flexDirection: 'row' },
+  column: { width: 18 + 12 * 3 + 64 + 6, alignItems: 'flex-end' },
+  columnRow: { width: '100%' },
+  columnLabel: { width: 64, textAlign: 'right' },
   face: { borderWidth: 1.5, borderRadius: 10 },
 });

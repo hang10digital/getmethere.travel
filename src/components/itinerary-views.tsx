@@ -209,7 +209,7 @@ export function CompactRow({
           </ThemedText>
         ) : null}
       </View>
-      <WhoFaces item={item} />
+      <WhoFaces item={item} column />
     </Pressable>
     {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} label="Move" /> : null}
     </View>
