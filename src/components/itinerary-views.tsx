@@ -13,7 +13,7 @@ import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon, itemEmoji, planLabel } from './item-icon';
-import { customTitle, flightLabel, planExtraFacts, planFacts, usePlanExtras } from './plan-line';
+import { customTitle, FlightLabel, planExtraFacts, planFacts, usePlanExtras } from './plan-line';
 import { MoveToItinerary } from './move-to-itinerary';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
@@ -387,7 +387,7 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
       accessibilityRole="button"
       accessibilityLabel={item.title}>
       <View style={{ flex: 1, gap: 2 }}>
-        <TypeLine item={item} label={j ? flightLabel(j) : undefined} />
+        <TypeLine item={item} label={j ? <FlightLabel j={j} /> : undefined} />
         {!j || customTitle(item.title, j) ? (
           <ThemedText type="smallBold" style={styles.rowTitle} numberOfLines={2}>
             {item.title}
@@ -411,7 +411,7 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
 }
 
 /** The quiet type line atop a plan: its icon and "DRIVE", "HOTEL", "FLIGHT · ALASKA AS12". */
-export function TypeLine({ item, label }: { item: ItineraryItem; label?: string }) {
+export function TypeLine({ item, label }: { item: ItineraryItem; label?: ReactNode }) {
   return (
     <View style={styles.flightHead}>
       <ItemIcon item={item} size={14} />

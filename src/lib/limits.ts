@@ -65,3 +65,9 @@ export const FLIGHT_SEARCH_LIMITS = {
   free: { perHour: 20, perDay: 60 },
   paid: { perHour: 60, perDay: 300 },
 } as const;
+
+/**
+ * Flight number lookups in the Add to your trip form (api/flight-lookup.ts, paid per call; stored answers are
+ * free). Counted by flight_search_allow, so live searches and lookups share one counter for the account.
+ */
+export const FLIGHT_LOOKUP_LIMITS = { perHour: 30, perDay: 100 } as const;

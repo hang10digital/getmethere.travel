@@ -1,10 +1,13 @@
 import { createContext, useContext } from 'react';
+import { Text } from 'react-native';
 
 import { costLabel, type ItemCost } from '@/lib/budget';
 import { itemFacts, itemWhen } from '@/lib/essentials';
 import type { Journey } from '@/lib/flight-times';
 import { loungeOfItem } from '@/lib/lounges';
 import type { ItineraryItem } from '@/lib/types';
+
+import { useTheme } from '@/hooks/use-theme';
 
 import { planLabel } from './item-icon';
 
@@ -89,6 +92,24 @@ export function flightLabel(j: Journey): string {
   }
   const f = [s[0].airline, s[0].flightNumber].filter(Boolean).join(' ');
   return f ? `Flight · ${f}` : 'Flight';
+}
+
+/**
+ * The flight's type line inside a type-label Text: "FLIGHT · " quiet, then the airline and flight number in
+ * full-strength text, so the number reads at a glance on a closed card.
+ */
+export function FlightLabel({ j }: { j: Journey }) {
+  const theme = useTheme();
+  const label = flightLabel(j);
+  const cut = label.indexOf(' · ');
+  if (cut < 0) return <>{label}</>;
+  return (
+    <>
+      {label.slice(0, cut + 3)}
+      {/* Plain Text so it keeps the type line's size and caps. */}
+      <Text style={{ color: theme.text, fontWeight: '700' }}>{label.slice(cut + 3)}</Text>
+    </>
+  );
 }
 
 /** True if a flight's name says more than its route ("Honeymoon flight"), so it's worth showing over the timeline. */
