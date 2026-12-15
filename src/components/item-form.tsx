@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -82,7 +82,13 @@ export function ItemForm({
   defaultCategory,
   defaultSubtype,
   nearFor,
+  todoForm,
 }: {
+  /**
+   * New plans: a third choice beside Itinerary and Ideas, "To do" (a task like travel insurance, not a
+   * plan). Picking it swaps the plan fields for this form.
+   */
+  todoForm?: ReactNode;
   /** The trip's town on a day (or with no day), so place search looks there first. */
   nearFor?: (day: string | null) => string | undefined;
   /** A new plan's title bar, instead of the usual one (e.g. "Another option instead of ..."). */
@@ -589,7 +595,9 @@ export function ItemForm({
     </ThemedText>
   );
 
+  const [asTodo, setAsTodo] = useState(false);
   const pickPlace = (idea: boolean) => {
+    setAsTodo(false);
     setAsIdea(idea);
     setError(null);
     if (idea) {
@@ -626,14 +634,15 @@ export function ItemForm({
     <View style={{ gap: Spacing.two }}>
       <View style={[styles.placeSeg, { borderColor: theme.backgroundSelected }]}>
         {[
-          { idea: false, label: 'Itinerary', hint: 'On a day' },
-          { idea: true, label: 'Ideas', hint: 'Not decided yet' },
+          { idea: false, todo: false, label: 'Itinerary', hint: 'On a day' },
+          { idea: true, todo: false, label: 'Ideas', hint: 'Not decided yet' },
+          ...(todoForm ? [{ idea: false, todo: true, label: 'To do', hint: 'A task' }] : []),
         ].map((o) => {
-          const on = asIdea === o.idea;
+          const on = o.todo ? asTodo : !asTodo && asIdea === o.idea;
           return (
             <Pressable
               key={o.label}
-              onPress={() => pickPlace(o.idea)}
+              onPress={() => (o.todo ? setAsTodo(true) : pickPlace(o.idea))}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
               style={[styles.placeSegItem, on && { backgroundColor: theme.background, borderColor: theme.textSecondary }]}>
@@ -647,8 +656,9 @@ export function ItemForm({
           );
         })}
       </View>
-      {asIdea ? ideaDateFields : null}
-      {!asIdea && placement.days.length ? (
+      {asTodo ? todoForm : null}
+      {asIdea && !asTodo ? ideaDateFields : null}
+      {!asIdea && !asTodo && placement.days.length ? (
         <HScroll contentContainerStyle={{ gap: Spacing.one }}>
           {placement.days.map((d, n) => (
             <Chip key={d} label={`Day ${n + 1} · ${shortDay(d)}`} selected={d === day} onPress={() => setDay(d)} />
@@ -685,6 +695,8 @@ export function ItemForm({
     <>
       {where}
 
+      {asTodo ? null : (
+      <>
       <View style={styles.categories}>
         {CATEGORIES.map((c) => {
           const selected = c.value === category;
@@ -1177,10 +1189,12 @@ export function ItemForm({
           )}
         </>
       )}
+      </>
+      )}
     </>
   );
 
-  const footer = category ? (
+  const footer = category && !asTodo ? (
     <>
       <ErrorText message={error} />
       <Row>

@@ -4,6 +4,7 @@ import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWin
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ItemCost } from '@/lib/budget';
+import { addressOfGoogle, addressOfOurs, useAddressSuggestions } from '@/lib/address-search';
 import { LIMITS } from '@/lib/limits';
 import { shortName } from '@/lib/profile';
 import type { NewItem } from '@/lib/store';
@@ -640,6 +641,225 @@ export function TextEditor({
   );
 }
 
+/**
+ * A street address that suggests as you type: our places first, then Google's (addresses and places), the
+ * same search as adding a plan. Picking one fills the box with its street address (from OpenStreetMap, so
+ * it can be kept); anything typed by hand saves as it is. Empty takes the address off.
+ */
+export function AddressEditor({
+  value,
+  near,
+  withName,
+  placeholder = 'Street address or place',
+  commit,
+  close,
+}: {
+  value: string;
+  /** The town this end of the plan is in ("Carlsbad"), so places there come first. */
+  near?: string;
+  /** Put a picked place's name in front of its address (a drive's Departs from), not just the street. */
+  withName?: boolean;
+  placeholder?: string;
+  commit: (v: string) => void;
+  close: () => void;
+}) {
+  const theme = useTheme();
+  const { draft, setDraft, finish, error } = useDraft(value, (v) => commit(v.trim()), close);
+  // The text a pick put in the box: no list for it until something new is typed.
+  const [settled, setSettled] = useState<string | null>(value || null);
+  const [finding, setFinding] = useState(false);
+  const pickSeq = useRef(0);
+  const s = useAddressSuggestions(draft, draft !== settled, near);
+  const list = draft.trim().length >= 3 && draft !== settled && (s.ours.length > 0 || s.google.length > 0 || s.moreFromGoogle);
+
+  const pick = (label: string, resolve: () => Promise<string>) => {
+    const seq = ++pickSeq.current;
+    setSettled(label);
+    setDraft(label);
+    setFinding(true);
+    void resolve()
+      .catch(() => label)
+      .then((text) => {
+        if (pickSeq.current !== seq) return; // Typed again (or picked another) meanwhile.
+        setFinding(false);
+        setSettled(text);
+        setDraft(text);
+      });
+  };
+  const option = ({ pressed }: { pressed: boolean }) => [styles.option, pressed ? { backgroundColor: theme.backgroundElement } : null];
+
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <TextInput
+        autoFocus
+        value={draft}
+        onChangeText={(v) => {
+          pickSeq.current++;
+          setFinding(false);
+          setDraft(v);
+        }}
+        maxLength={ADDRESS_LIMIT}
+        placeholder={placeholder}
+        placeholderTextColor={theme.textSecondary}
+        onSubmitEditing={() => finish(true)}
+        {...keys(finish)}
+        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+      />
+      {list ? (
+        <View style={[styles.suggest, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+          {s.ours.map((p) => (
+            <Pressable
+              key={`ours:${p.placeKey}`}
+              onPress={() => pick(p.name, () => addressOfOurs(p, !!withName))}
+              accessibilityLabel={`${p.name}${p.location ? `, ${p.location}` : ''}`}
+              style={option}>
+              <ThemedText type="small" numberOfLines={1}>
+                {p.name}
+              </ThemedText>
+              {p.location ? (
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.optionDetail}>
+                  {p.location}
+                </ThemedText>
+              ) : null}
+            </Pressable>
+          ))}
+          {s.google.length > 0 && s.ours.length > 0 ? <View style={[styles.rule, { backgroundColor: theme.backgroundSelected }]} /> : null}
+          {s.google.map((g) => (
+            <Pressable
+              key={`google:${g.placeId}`}
+              onPress={() => {
+                const token = s.takeSession();
+                pick(g.name, () => addressOfGoogle(g, token, !!withName));
+              }}
+              style={option}>
+              <ThemedText type="small" numberOfLines={1}>
+                {g.name}
+              </ThemedText>
+              {g.detail ? (
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.optionDetail}>
+                  {g.detail}
+                </ThemedText>
+              ) : null}
+            </Pressable>
+          ))}
+          {s.moreFromGoogle && s.google.length === 0 ? (
+            <Pressable onPress={s.askGoogle} accessibilityRole="button" style={option}>
+              <ThemedText type="small" style={{ color: Accent }}>
+                Not here? Search Google
+              </ThemedText>
+            </Pressable>
+          ) : null}
+          {s.google.length > 0 ? (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.poweredBy}>
+              Suggestions from Google
+            </ThemedText>
+          ) : null}
+        </View>
+      ) : null}
+      {finding ? (
+        <ThemedText type="small" themeColor="textSecondary" style={styles.optionDetail}>
+          Finding the street address…
+        </ThemedText>
+      ) : null}
+      <EditorFoot finish={finish} error={error} />
+    </View>
+  );
+}
+
+/**
+ * A plan's address as a small second line under the time it goes with ("Departs Fri at 7:00 AM", then where
+ * from). Tap the address for directions; the pencil changes it in place. An empty one ("Add departure
+ * address") shows only to someone filling in the plan. Lines up with the values above it.
+ */
+export function AddressSubline({
+  label,
+  value,
+  placeholder,
+  found,
+  directions,
+  open,
+  onOpen,
+  children,
+}: {
+  /** What the line is ("Departs from"), for screen readers and the editor's heading. */
+  label: string;
+  value: string;
+  placeholder: string;
+  found?: boolean;
+  directions: string;
+  open: boolean;
+  onOpen?: () => void;
+  children?: ReactNode;
+}) {
+  const theme = useTheme();
+  // Hover belongs to what's shown: saving an address swaps the line without a hover-out.
+  const [hoverOn, setHoverOn] = useState<string | null>(null);
+  const hover = hoverOn === value;
+  const setHover = (on: boolean) => setHoverOn(on ? value : null);
+  const narrow = useNarrow();
+  if (open && onOpen) {
+    return (
+      <View style={[styles.editing, { borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {label}
+        </ThemedText>
+        {children}
+      </View>
+    );
+  }
+  const indent = narrow ? null : { paddingLeft: 6 + 112 + Spacing.three };
+  if (!value) {
+    return (
+      <Pressable
+        onPress={onOpen}
+        onHoverIn={() => setHover(true)}
+        onHoverOut={() => setHover(false)}
+        accessibilityRole="button"
+        accessibilityLabel={placeholder}
+        style={({ pressed }) => [styles.row, styles.subRow, indent, (hover || pressed) && { backgroundColor: theme.backgroundElement }]}>
+        <LineIcon name="pin" color={theme.textSecondary} size={12} />
+        <ThemedText type="small" themeColor="textSecondary" style={[styles.value, styles.subText]}>
+          {placeholder}
+        </ThemedText>
+        <View style={{ opacity: hover || Platform.OS !== 'web' ? 1 : 0.45 }}>
+          <LineIcon name="plus" color={theme.textSecondary} size={13} />
+        </View>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={[styles.row, styles.subRow, indent]}>
+      <Pressable
+        onPress={() => void Linking.openURL(directions)}
+        onHoverIn={() => setHover(true)}
+        onHoverOut={() => setHover(false)}
+        accessibilityRole="link"
+        accessibilityLabel={`${label}: ${value}. Get directions in Maps`}
+        // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+        title="Get directions in Maps"
+        style={[styles.value, { flexDirection: 'row', alignItems: 'center', gap: Spacing.two }]}>
+        <LineIcon name="pin" color={theme.textSecondary} size={12} />
+        <ThemedText type="small" themeColor="textSecondary" selectable={false} style={[styles.subText, { flex: 1, textDecorationLine: hover ? 'underline' : 'none' }]}>
+          {value}
+          {found ? <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>{'  '}OpenStreetMap</ThemedText> : null}
+        </ThemedText>
+      </Pressable>
+      {onOpen ? (
+        <Pressable
+          onPress={onOpen}
+          accessibilityRole="button"
+          accessibilityLabel={`Change ${label.toLowerCase()}`}
+          hitSlop={6}
+          // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+          title={`Change ${label.toLowerCase()}`}
+          style={{ opacity: Platform.OS === 'web' ? 0.6 : 1 }}>
+          <LineIcon name="pencil" color={theme.textSecondary} size={13} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 /** Amount, and whether it's the total or each person's. An empty amount takes the price off. */
 export function PriceEditor({
   cost,
@@ -1041,5 +1261,12 @@ const styles = StyleSheet.create({
   pickGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   menuList: { maxHeight: 6 * 32 },
   menuSearch: { borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two, paddingVertical: 6, fontSize: 14 },
+  subRow: { paddingVertical: 1, marginTop: -2, gap: Spacing.two },
+  subText: { fontSize: 13, lineHeight: 18 },
+  suggest: { borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one },
+  option: { paddingHorizontal: Spacing.three, paddingVertical: 6, gap: 1 },
+  optionDetail: { fontSize: 12 },
+  rule: { height: 1, marginVertical: Spacing.one, marginHorizontal: Spacing.three },
+  poweredBy: { fontSize: 10, textAlign: 'right', paddingHorizontal: Spacing.three, paddingTop: 2 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: 6, paddingVertical: 6, borderRadius: 8 },
 });

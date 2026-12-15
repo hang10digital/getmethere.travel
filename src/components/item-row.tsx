@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
@@ -22,11 +22,12 @@ import { SeatMealReminder } from './travel-docs-ui';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon, planLabel } from './item-icon';
-import { customTitle, FlightLabel, planFacts } from './plan-line';
+import { customTitle, FlightLabel, planFacts, usePlanExtras } from './plan-line';
+import { BookingRow, type BookingControls } from './trip-todos';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage } from './place-card';
-import { ADDRESS_LIMIT, AddressRow, useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
+import { AddressEditor, AddressRow, AddressSubline, useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
 
 import { Avatar } from './avatar';
 import { WhoFaces } from './who-faces';
@@ -76,7 +77,18 @@ function detailRows(item: ItineraryItem, flight: boolean, cost?: ItemCost, extra
 }
 
 type AddressKey = 'address' | 'fromAddress' | 'toAddress';
-type AddressLine = { key: AddressKey; label: string; placeholder: string; value: string; found?: boolean; directions: string };
+type AddressLine = {
+  key: AddressKey;
+  label: string;
+  placeholder: string;
+  value: string;
+  found?: boolean;
+  directions: string;
+  /** Shown as a small line under this time row (Departs → where from), when that row shows. */
+  under?: RowKey;
+  /** The town this end is in, to put places there first in the address search. */
+  near?: string;
+};
 
 /**
  * The street addresses an opened plan can show: where it is (a stay, a dinner), or where an A-to-B plan
@@ -86,20 +98,28 @@ type AddressLine = { key: AddressKey; label: string; placeholder: string; value:
  */
 function addressRows(item: ItineraryItem, place: { address: string; found: boolean } | null): AddressLine[] {
   const d = item.details;
-  const line = (key: AddressKey, label: string, value: string | undefined, from?: string, found?: boolean): AddressLine => ({
+  const line = (key: AddressKey, label: string, value: string | undefined, more: Partial<AddressLine> & { from?: string } = {}): AddressLine => ({
     key,
     label,
     placeholder: { Address: 'Add address', 'Departs from': 'Add departure address', 'Arrives at': 'Add arrival address' }[label] ?? `Add ${label.toLowerCase()}`,
     value: value?.trim() ?? '',
-    found,
-    directions: value ? directionsUrl(value.trim(), from?.trim() || undefined) : '',
+    found: more.found,
+    under: more.under,
+    near: more.near || undefined,
+    directions: value ? directionsUrl(value.trim(), more.from?.trim() || undefined) : '',
   });
   if (item.category === 'travel')
-    return [line('fromAddress', 'Departs from', d.fromAddress), line('toAddress', 'Arrives at', d.toAddress, d.fromAddress)];
+    return [
+      line('fromAddress', 'Departs from', d.fromAddress, { under: 'start', near: d.from }),
+      line('toAddress', 'Arrives at', d.toAddress, { from: d.fromAddress, under: 'end', near: d.to }),
+    ];
   if (item.subtype === 'car-rental')
-    return [line('address', 'Pick-up address', d.address), line('toAddress', 'Drop-off address', d.toAddress, d.address)];
+    return [
+      line('address', 'Pick-up address', d.address, { under: 'start', near: d.location }),
+      line('toAddress', 'Drop-off address', d.toAddress, { from: d.address, under: 'end', near: d.dropoff || d.location }),
+    ];
   if (d.loungeId) return [];
-  return [line('address', 'Address', place?.address, undefined, place?.found)];
+  return [line('address', 'Address', place?.address, { found: place?.found, near: d.location })];
 }
 
 /** One itinerary item as a card: icon circle, title, place, time, optional photo. Tap it to see everything. */
@@ -125,8 +145,11 @@ export function ItemRow({
   onToggle,
   accent = false,
   hidePhoto = false,
+  booking,
 }: {
   item: ItineraryItem;
+  /** The plan's To book line (people on the trip): who's booking it, ✓ Booked, and for planners the controls. */
+  booking?: BookingControls;
   /**
    * Opened from outside (a photo tile, a list row, a map pin): with onToggle the card's open state is the
    * caller's, and tapping its top calls onToggle (to fold it away) instead of opening or closing itself.
@@ -214,6 +237,25 @@ export function ItemRow({
       ]
     : [];
   const close = () => setField(null);
+  const rows = detailRows(item, !!j, cost, loungeRows, keepEmpty);
+  const rowKeys = new Set(rows.map((r) => r.key).filter(Boolean));
+  // Empty addresses are offered only while filling the plan in (the pencil), never for lounges.
+  const offerEmpty = !!edit && showAll && !lounge;
+  // Searches as you type (our places, then Google's); typed text saves as it is.
+  const addressEditor = (a: AddressLine) =>
+    edit ? (
+      <AddressEditor
+        value={a.value}
+        near={a.near}
+        withName={item.category === 'travel' || item.subtype === 'car-rental'}
+        commit={(v) =>
+          v || a.value
+            ? edit.save(withChanges(item, {}, { [a.key]: v || undefined }), v ? 'Address saved' : 'Address taken off')
+            : undefined
+        }
+        close={close}
+      />
+    ) : null;
   const editorFor = (key: RowKey, label: string) => {
     if (!edit) return null;
     if (key === 'start')
@@ -274,9 +316,10 @@ export function ItemRow({
   // Flights give their width to the route; the destination photo shows once the card is open.
   const showThumb = !!photo && !open && (!j || width >= 640);
   // One grey line of essentials, the same as every other view: when, where, price, booked, files, comments, votes.
+  const toBook = usePlanExtras(item).toBook;
   const meta = planFacts(
     item,
-    { cost, files: attachments?.length, comments, up: votes?.up.length, down: votes?.down.length },
+    { cost, files: attachments?.length, comments, up: votes?.up.length, down: votes?.down.length, toBook },
     { flightDrawn: !!j, open },
   ).join(' · ');
 
@@ -381,24 +424,41 @@ export function ItemRow({
               />
             </EditableRow>
           ) : null}
-          {detailRows(item, !!j, cost, loungeRows, keepEmpty).map(({ label, value, key }) =>
-            editable(key) ? (
-              <EditableRow key={label} label={label} value={value} placeholder={placeholderFor[key!]} open={field === key} onOpen={() => setField(key!)}>
-                {editorFor(key!, label)}
-              </EditableRow>
-            ) : (
-              <View key={label} style={[styles.detailRow, narrow && { flexDirection: 'column', gap: 0 }]}>
-                <ThemedText type="small" themeColor="textSecondary" style={narrow ? { fontSize: 12, lineHeight: 16 } : styles.detailLabel}>
-                  {label}
-                </ThemedText>
-                <ThemedText type="small" style={styles.detailValue} selectable>
-                  {value}
-                </ThemedText>
-              </View>
-            ),
-          )}
+          {rows.map(({ label, value, key }) => {
+            const sub = key ? addresses.find((a) => a.under === key) : undefined;
+            return (
+              <Fragment key={label}>
+                {editable(key) ? (
+                  <EditableRow label={label} value={value} placeholder={placeholderFor[key!]} open={field === key} onOpen={() => setField(key!)}>
+                    {editorFor(key!, label)}
+                  </EditableRow>
+                ) : (
+                  <View style={[styles.detailRow, narrow && { flexDirection: 'column', gap: 0 }]}>
+                    <ThemedText type="small" themeColor="textSecondary" style={narrow ? { fontSize: 12, lineHeight: 16 } : styles.detailLabel}>
+                      {label}
+                    </ThemedText>
+                    <ThemedText type="small" style={styles.detailValue} selectable>
+                      {value}
+                    </ThemedText>
+                  </View>
+                )}
+                {sub && (sub.value || offerEmpty) ? (
+                  <AddressSubline
+                    label={sub.label}
+                    value={sub.value}
+                    placeholder={sub.placeholder}
+                    found={sub.found}
+                    directions={sub.directions}
+                    open={field === sub.key}
+                    onOpen={edit ? () => setField(sub.key) : undefined}>
+                    {addressEditor(sub)}
+                  </AddressSubline>
+                ) : null}
+              </Fragment>
+            );
+          })}
           {addresses.map((a) =>
-            a.value ? (
+            a.under && rowKeys.has(a.under) ? null : a.value ? (
               <AddressRow
                 key={a.key}
                 label={a.label}
@@ -407,25 +467,11 @@ export function ItemRow({
                 directions={a.directions}
                 open={field === a.key}
                 onOpen={edit ? () => setField(a.key) : undefined}>
-                {edit ? (
-                  <TextEditor
-                    value={a.value}
-                    maxLength={ADDRESS_LIMIT}
-                    placeholder="Street address"
-                    commit={(v) => edit.save(withChanges(item, {}, { [a.key]: v || undefined }), v ? 'Address saved' : 'Address taken off')}
-                    close={close}
-                  />
-                ) : null}
+                {addressEditor(a)}
               </AddressRow>
-            ) : edit && showAll && !lounge ? (
+            ) : offerEmpty ? (
               <EditableRow key={a.key} label={a.label} placeholder={a.placeholder} open={field === a.key} onOpen={() => setField(a.key)}>
-                <TextEditor
-                  value=""
-                  maxLength={ADDRESS_LIMIT}
-                  placeholder="Street address"
-                  commit={(v) => (v ? edit.save(withChanges(item, {}, { [a.key]: v }), 'Address saved') : undefined)}
-                  close={close}
-                />
+                {addressEditor(a)}
               </EditableRow>
             ) : null,
           )}
@@ -456,6 +502,7 @@ export function ItemRow({
           {edit?.people && edit.people.length > 1 ? (
             <WhoRow item={item} people={edit.people} guests={edit.guests} save={edit.save} />
           ) : null}
+          {booking ? <BookingRow item={item} controls={booking} showAll={showAll} /> : null}
           {edit && (showAll || d.notes) ? (
             <EditableRow label="Notes" value={d.notes} placeholder="Add notes" open={field === 'notes'} onOpen={() => setField('notes')}>
               <TextEditor

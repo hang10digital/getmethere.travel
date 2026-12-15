@@ -5,6 +5,7 @@ import { costLabel, type ItemCost } from '@/lib/budget';
 import { itemFacts, itemWhen } from '@/lib/essentials';
 import type { Journey } from '@/lib/flight-times';
 import { loungeOfItem } from '@/lib/lounges';
+import { isBooked, needsBooking } from '@/lib/trip-todos';
 import type { ItineraryItem } from '@/lib/types';
 
 import { useTheme } from '@/hooks/use-theme';
@@ -17,14 +18,28 @@ import { planLabel } from './item-icon';
  *
  *   [icon] TYPE LABEL                 (its own line where the layout has room; else first in the facts)
  *   Title                             (always the plan's own name: "Drive San Diego to Carlsbad")
- *   when · route or place · length · price · ✓ Booked · files · comments · 👍 votes
+ *   when · route or place · length · price · ✓ Booked (or To book · Jess M.) · files · comments · 👍 votes
  *   (faces) Just Ana, Sam / Everyone  (WhoFaces: group trips only, never on a solo trip)
  *
  * Flights draw their route, times and length as a timeline, so their facts line starts at the price.
  */
 
 /** What only the trip page knows about a plan: its price (planners), files, comments and votes. */
-export type PlanExtras = { cost?: ItemCost; files?: number; comments?: number; up?: number; down?: number };
+export type PlanExtras = {
+  cost?: ItemCost;
+  files?: number;
+  comments?: number;
+  up?: number;
+  down?: number;
+  /**
+   * "To book · Jess M." (or "To book") on a plan that still needs booking. Only the trip page sets it, and
+   * only for the people on the trip: it's the group's own to-do, not something visitors see.
+   */
+  toBook?: string;
+};
+
+/** The To book tag for a plan that still needs booking; '' otherwise. */
+export const toBookLabel = (item: ItineraryItem, extras: PlanExtras) => (needsBooking(item) && extras.toBook ? extras.toBook : '');
 
 export const PlanExtrasContext = createContext<(item: ItineraryItem) => PlanExtras>(() => ({}));
 
@@ -76,7 +91,8 @@ export function planExtraFacts(item: ItineraryItem, extras: PlanExtras, { booked
   const comments = extras.comments ?? 0;
   return [
     extras.cost ? costLabel(extras.cost) : '',
-    booked && !open && item.details.confirmation ? '✓ Booked' : '',
+    booked && !open && isBooked(item) ? '✓ Booked' : '',
+    booked && !open ? toBookLabel(item, extras) : '',
     !open && files ? (files === 1 ? 'Ticket attached' : `${files} files`) : '',
     !open && comments ? `${comments} ${comments === 1 ? 'comment' : 'comments'}` : '',
     !open ? voteCounts(extras.up, extras.down) : '',

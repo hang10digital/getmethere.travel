@@ -9,11 +9,12 @@ import type { SpanMarker } from '@/lib/essentials';
 import { journey, routeLabel } from '@/lib/flight-times';
 import { useItemPhoto, useTripPhotoChoice } from '@/lib/place-photos';
 import { standInFor, useStandInPool, type StockPhoto } from '@/lib/stock-photos';
+import { isBooked } from '@/lib/trip-todos';
 import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon, itemEmoji, planLabel } from './item-icon';
-import { customTitle, FlightLabel, planExtraFacts, planFacts, usePlanExtras } from './plan-line';
+import { customTitle, FlightLabel, planExtraFacts, planFacts, toBookLabel, usePlanExtras } from './plan-line';
 import { MoveToItinerary } from './move-to-itinerary';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
@@ -332,10 +333,10 @@ function PhotoTileView({
         <View style={{ flex: 1 }} />
         {/* Ideas have Move to itinerary top left, so the credit goes top right. */}
         {stockTag && moveButton ? stockTag : null}
-        {item.details.confirmation ? (
+        {isBooked(item) || toBookLabel(item, extras) ? (
           <View style={styles.tag}>
-            <ThemedText type="small" style={styles.tagText}>
-              ✓ Booked
+            <ThemedText type="small" style={styles.tagText} numberOfLines={1}>
+              {isBooked(item) ? '✓ Booked' : toBookLabel(item, extras)}
             </ThemedText>
           </View>
         ) : null}
