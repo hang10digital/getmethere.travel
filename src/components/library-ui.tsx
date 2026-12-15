@@ -31,7 +31,7 @@ export function usePagedSearch<T>(key: string, fetch: (offset: number, limit: nu
 }
 
 /** The To box as on Discover → Trips: a city, country, continent or any words. */
-export function WhereField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function WhereField({ value, onChange, accessory }: { value: string; onChange: (v: string) => void; /** Beside the box: the ✨ Ask AI switch. */ accessory?: React.ReactNode }) {
   const [known, setKnown] = useState<Set<string>>(new Set());
   const [cityNames, setCityNames] = useState<string[]>([]);
   useLoad(async () => {
@@ -42,6 +42,7 @@ export function WhereField({ value, onChange }: { value: string; onChange: (v: s
   return (
     <View style={{ zIndex: 10, flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
       <PlaceField label="Where" value={value} onChange={onChange} placeholder="City, country, continent or anything" continents known={known} extra={cityNames} />
+      {accessory ? <View style={{ justifyContent: 'center' }}>{accessory}</View> : null}
     </View>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { AiAnswer, AiSearchBar, useAiSearch } from '@/components/ai-search';
 import { FilterBar, ShowMore } from '@/components/explore-ui';
 import { usePagedSearch, WhereField } from '@/components/library-ui';
 import { ListCard } from '@/components/list-ui';
@@ -11,6 +12,7 @@ import { ErrorText, Screen } from '@/components/ui';
 import { useDebounced } from '@/hooks/use-debounced';
 import { searchLists, type LibrarySort } from '@/lib/discover-search';
 import type { TravelList } from '@/lib/lists';
+import type { AiField } from '@/lib/discover-ai';
 import { usePageMeta } from '@/lib/page-meta';
 
 const SORTS: { value: LibrarySort; label: string }[] = [
@@ -29,12 +31,30 @@ export default function DiscoverListsScreen() {
     return { rows: r.lists, total: r.total };
   });
   const searching = !!where.trim();
+  // ✨ AI search: lists only filter by place, so the AI mostly works out where ("tacos near the beach" → San Diego).
+  const aiFields: AiField[] = [
+    {
+      key: 'to',
+      label: 'Where',
+      kind: 'text',
+      hint: 'One city, country or continent, or one word that is in the list ("tacos", "rooftop"). One place or word only',
+      get: () => to,
+      set: setTo,
+    },
+  ];
+  const ai = useAiSearch({ page: 'lists', fields: aiFields, sorts: SORTS, sort, setSort });
 
   return (
     <Screen>
       <TripTabs active="lists" intro="Travellers' favourite spots, ranked and explained. Find one for where you're going." />
-      <WhereField value={to} onChange={setTo} />
+      <AiSearchBar
+        ai={ai}
+        placeholder="Ask: best taco lists in Mexico"
+        ideas={['Best taco lists in Mexico', 'Rooftop bars in Europe', 'Coffee shops in Tokyo']}
+        renderOff={(toggle) => <WhereField value={to} onChange={setTo} accessory={toggle} />}
+      />
       <FilterBar count={found.total} noun={['list', 'lists']} onClear={to ? () => setTo('') : undefined} sorts={SORTS} sort={sort} onSort={setSort} />
+      <AiAnswer ai={ai} />
       <ErrorText message={found.error} />
       {!found.loading && found.total === 0 && (
         <ThemedText themeColor="textSecondary">{searching ? 'No lists for there yet. Try a wider place, like a country or continent.' : 'No public lists yet. Make one from any city page.'}</ThemedText>
