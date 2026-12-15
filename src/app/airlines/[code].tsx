@@ -340,14 +340,14 @@ function Lounges({ a, text }: { a: AirlineInfo; text: string }) {
       {own.length ? (
         <LoungeShelf title={`${a.name} lounges in our guide`}>
           {own.map((l) => (
-            <LoungeCard key={l.id} lounge={l} note={l.airport} />
+            <LoungeCard key={l.id} lounge={l} />
           ))}
         </LoungeShelf>
       ) : null}
       {partner.length ? (
         <LoungeShelf title={`${ALLIANCE_NAMES[a.alliance!]} lounges`} hint={`${ALLIANCE_NAMES[a.alliance!]} status gets you in when you fly ${a.name} or its partners.`}>
           {partner.map((l) => (
-            <LoungeCard key={l.id} lounge={l} note={l.airport} />
+            <LoungeCard key={l.id} lounge={l} />
           ))}
         </LoungeShelf>
       ) : null}

@@ -2,10 +2,12 @@ import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { airportByCode, type Lounge } from '@/lib/lounges';
+import { airportByCode, loungeDetails, loungeKind, type Lounge, type LoungeAccess, type LoungeKind } from '@/lib/lounges';
+import { pickFor } from '@/lib/plan-photo';
 import { usePlacePhoto } from '@/lib/place-photos';
+import { useStandInPool, type StockPhoto } from '@/lib/stock-photos';
 
 import { useThingStats } from './heart-button';
 import { CardStats } from './card-stats';
@@ -29,6 +31,29 @@ export function useLoungePhoto(lounge: Lounge): { url: string; credit?: string; 
   return free;
 }
 
+/** The stock library a lounge with no photo of its own borrows from (stock-photos.ts STAND_IN). */
+const STAND_IN_BY_KIND: Record<LoungeKind, string> = {
+  centurion: 'lounge-bar',
+  chase: 'lounge-bar',
+  'capital-one': 'lounge-bar',
+  premium: 'lounge-premium',
+  business: 'lounge',
+  'airline-club': 'lounge',
+  independent: 'lounge',
+};
+
+/**
+ * A card's picture: the lounge's own free photo, else a stock photo of a lounge like it (a bar for card
+ * lounges, a dining room for first class), picked by its id so it stays put and neighbours differ. The
+ * stock one is always tagged "Stock photo", never passed off as the lounge (the rule for stays too).
+ */
+export function useLoungeCardPhoto(lounge: Lounge): { url?: string; stock: StockPhoto | null } {
+  const own = useLoungePhoto(lounge);
+  const pool = useStandInPool(STAND_IN_BY_KIND[loungeKind(lounge)], !!own);
+  const stock = !own && pool.length ? pickFor(lounge.id, pool) : null;
+  return { url: own?.url ?? stock?.url, stock };
+}
+
 /** The photo, or a quiet tinted panel with a small lounge chair when there's none. */
 export function LoungePhoto({ lounge, url, height }: { lounge: Lounge; url?: string; height: number }) {
   const theme = useTheme();
@@ -44,17 +69,31 @@ export function LoungePhoto({ lounge, url, height }: { lounge: Lounge; url?: str
 }
 
 /**
- * A lounge card, kept quiet: the photo, then the name, one short line (airport and terminal) and its
- * icon row with the save button. `note` adds a small grey word to that line, such as "Home".
+ * A lounge card: the photo (with a green "You're in" tag when your wallet gets you in), then the name, one
+ * short line (what kind of lounge, airport and terminal) and its icon row with the save button. `note`
+ * adds a small grey word to that line, such as "Home".
  */
-export function LoungeCard({ lounge, note }: { lounge: Lounge; note?: string }) {
-  const photo = useLoungePhoto(lounge);
+export function LoungeCard({ lounge, note, access }: { lounge: Lounge; note?: string; access?: LoungeAccess }) {
+  const photo = useLoungeCardPhoto(lounge);
   const stats = useThingStats('lounge', lounge.id);
+  const city = airportByCode(lounge.airport)?.city;
   return (
     <Link href={`/lounges/${lounge.id}`} asChild>
       <Pressable style={styles.card}>
         <View>
-          <LoungePhoto lounge={lounge} url={photo?.url} height={170} />
+          <LoungePhoto lounge={lounge} url={photo.url} height={170} />
+          {access?.yours ? (
+            <View style={styles.inTag} pointerEvents="none">
+              <ThemedText style={styles.inText}>✓ You&apos;re in</ThemedText>
+            </View>
+          ) : null}
+          {photo.stock ? (
+            <View style={styles.stockTag} pointerEvents="none">
+              <ThemedText style={styles.stockText} numberOfLines={1}>
+                Stock photo · {photo.stock.credit}
+              </ThemedText>
+            </View>
+          ) : null}
           <AddToTripButton
             items={[
               {
@@ -63,10 +102,10 @@ export function LoungeCard({ lounge, note }: { lounge: Lounge; note?: string }) 
                 title: lounge.name,
                 day: null,
                 time: null,
-                details: { location: `${lounge.airport}, ${lounge.terminal}`, loungeId: lounge.id, photoUrl: photo?.url ?? lounge.photo?.url },
+                details: { location: `${lounge.airport}, ${lounge.terminal}`, loungeId: lounge.id, photoUrl: photo.stock ? undefined : photo.url },
               },
             ]}
-            newTripTitle={`${airportByCode(lounge.airport)?.city ?? lounge.airport} trip`}
+            newTripTitle={`${city ?? lounge.airport} trip`}
           />
         </View>
         <View style={{ gap: 2 }}>
@@ -74,9 +113,18 @@ export function LoungeCard({ lounge, note }: { lounge: Lounge; note?: string }) 
             {lounge.name}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {[`${lounge.airport} · ${lounge.terminal}`, note].filter(Boolean).join(' · ')}
+            {[loungeDetails(lounge).kindLabel, `${lounge.airport} ${lounge.terminal}`, note].filter(Boolean).join(' · ')}
           </ThemedText>
-          <CardStats stats={stats} save={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${lounge.airport} · ${lounge.terminal}`, photoUrl: photo?.url }} />
+          {access?.yours ? (
+            <ThemedText type="small" numberOfLines={1} style={{ color: Accent }}>
+              With {access.yours}
+              {access.condition ? `, ${access.condition}` : ''}
+            </ThemedText>
+          ) : null}
+          <CardStats
+            stats={stats}
+            save={{ kind: 'lounge', key: lounge.id, name: lounge.name, location: `${lounge.airport} · ${lounge.terminal}`, photoUrl: photo.stock ? undefined : photo.url }}
+          />
         </View>
       </Pressable>
     </Link>
@@ -96,4 +144,8 @@ const styles = StyleSheet.create({
   card: { gap: Spacing.two },
   photo: { borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   chair: { fontSize: 28, lineHeight: 34, opacity: 0.45 },
+  inTag: { position: 'absolute', top: 10, left: 10, backgroundColor: Accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  inText: { color: '#fff', fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  stockTag: { position: 'absolute', bottom: 8, left: 8, maxWidth: '80%', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  stockText: { color: '#fff', fontSize: 10, lineHeight: 14 },
 });
