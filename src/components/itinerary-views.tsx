@@ -13,7 +13,7 @@ import type { Category, ItineraryItem } from '@/lib/types';
 
 import { FlightNote, FlightRoute } from './flight-card';
 import { ItemIcon, itemEmoji, planLabel } from './item-icon';
-import { customTitle, flightLabel, planFacts, usePlanExtras } from './plan-line';
+import { customTitle, flightLabel, planExtraFacts, planFacts, usePlanExtras } from './plan-line';
 import { MoveToItinerary } from './move-to-itinerary';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
@@ -288,7 +288,12 @@ function PhotoTileView({
   onSchedule?: () => void;
 }) {
   // Booked and Idea are tags on the photo; the type follows the time, since a photo has no type line.
-  const facts = planFacts(item, usePlanExtras(item), { label: true, booked: false, idea: false });
+  const extras = usePlanExtras(item);
+  // Wide photos are short: the name and when/what/where sit at the left, who's going and the price at
+  // the right, so the text doesn't pile up. Phones keep it stacked.
+  const wide = useWindowDimensions().width >= 640;
+  const facts = planFacts(item, extras, { label: true, booked: false, idea: false, extras: !wide });
+  const side = wide ? planExtraFacts(item, extras, { booked: false }) : [];
   const moveButton = !!onSchedule && !item.day;
   const stockTag = stock ? (
     <View style={[styles.stockTag, moveButton && { maxWidth: '45%' }]} pointerEvents="none">
@@ -335,18 +340,30 @@ function PhotoTileView({
           </View>
         ) : null}
       </View>
-      <View style={styles.tileText}>
-        {/* Two lines at most on a photo: the title, then time, type and place on one line. */}
-        <ThemedText style={styles.tileTitle} numberOfLines={1}>
-          {item.title}
-        </ThemedText>
-        <View style={styles.tileMeta}>
-          <ThemedText style={styles.tileEmoji}>{itemEmoji(item)}</ThemedText>
-          <ThemedText style={[styles.tileTime, { flex: 1 }]} numberOfLines={1}>
-            {facts.join('  ·  ')}
+      <View style={[styles.tileText, wide && styles.tileTextWide]}>
+        {/* Time, type and place on one line, then the name (two lines at most) last, at the bottom left. */}
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          {wide ? null : <WhoFaces item={item} light />}
+          <View style={styles.tileMeta}>
+            <ThemedText style={styles.tileEmoji}>{itemEmoji(item)}</ThemedText>
+            <ThemedText style={[styles.tileTime, { flex: 1 }]} numberOfLines={1}>
+              {facts.join('  ·  ')}
+            </ThemedText>
+          </View>
+          <ThemedText style={styles.tileTitle} numberOfLines={2}>
+            {item.title}
           </ThemedText>
         </View>
-        <WhoFaces item={item} light />
+        {wide ? (
+          <View style={styles.tileSide}>
+            <WhoFaces item={item} light />
+            {side.length ? (
+              <ThemedText style={[styles.tileTime, { textAlign: 'right' }]} numberOfLines={1}>
+                {side.join('  ·  ')}
+              </ThemedText>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </Pressable>
     {onSchedule && !item.day ? (
@@ -736,8 +753,9 @@ const styles = StyleSheet.create({
   planThumb: { width: 64, height: 64, borderRadius: 10 },
   tileMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tileEmoji: { fontSize: 13, lineHeight: 18 },
-  stockTag: { alignSelf: 'flex-start', maxWidth: '60%', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  stockText: { color: '#ffffff', fontSize: 10, lineHeight: 14, opacity: 0.9 },
+  // The stock photo credit stays honest but quiet: small, dim, no heavy box.
+  stockTag: { alignSelf: 'flex-start', maxWidth: '60%', backgroundColor: 'rgba(0,0,0,0.25)', borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
+  stockText: { color: '#ffffff', fontSize: 9, lineHeight: 12, opacity: 0.7 },
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 16, padding: Spacing.two, paddingRight: Spacing.three },
   dateTile: { width: 54, borderRadius: 12, overflow: 'hidden', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(17,24,28,0.18)', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' },
   dateMonth: { width: '100%', textAlign: 'center', backgroundColor: '#2563EB', color: '#FFFFFF', fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 1, paddingTop: 2, paddingBottom: 1 },
@@ -755,6 +773,8 @@ const styles = StyleSheet.create({
   tag: { backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 999, paddingHorizontal: Spacing.two, paddingVertical: 2 },
   tagText: { color: '#11181C', fontSize: 12, lineHeight: 18, fontWeight: '600' },
   tileText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
+  tileTextWide: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.four },
+  tileSide: { alignItems: 'flex-end', gap: 4, maxWidth: '40%', flexShrink: 0 },
   tileTime: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.95 },
   tileTitle: { color: '#ffffff', fontSize: 20, lineHeight: 25, fontWeight: '800' },
   strip: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.three },
