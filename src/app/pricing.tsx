@@ -8,7 +8,7 @@ import { Chip, Screen } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { BUSINESS_PRICE_LABEL } from '@/lib/business';
-import { draftCredits, useAiSettings } from '@/lib/ai-settings';
+import { creditsInPlainTerms, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
 import { canSwitchPlanInApp, setPlan } from '@/lib/api';
 import { COMPARE, MONTHLY_ALLOWANCE, planById, TRAVELLER_PLANS as PLANS, USE_CREDITS, type CompareValue, type Plan } from '@/lib/plans';
@@ -37,7 +37,7 @@ export default function PricingScreen() {
   // The AI line on each plan comes from the admin's AI settings.
   const aiLine = (id: PlanId) => {
     if (id === 'free') return `${formatCredits(ai.trial)} Travel credits to try`;
-    return `${formatCredits(ai.monthly[id])} Travel credits a month`;
+    return `${formatCredits(ai.monthly[id])} credits a month, ${creditsInPlainTerms(ai.monthly[id], ai).replace(/ or .*/, '')}`;
   };
 
   return (
