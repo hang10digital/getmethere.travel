@@ -125,7 +125,7 @@ export function BrandLogo({ uri, name, color = '#3A3F47', width, height }: { uri
     const size = Math.max(8, Math.min(height * 0.2, (width - 20) / (longest * 0.85 + 1)));
     return (
       <View style={[styles.plate, plate, { backgroundColor: '#FFFFFF', paddingHorizontal: 8 }]}>
-        <ThemedText numberOfLines={2} style={{ color, fontWeight: '600', fontSize: size, lineHeight: size * 1.2, letterSpacing: 1.5, textAlign: 'center' }}>
+        <ThemedText numberOfLines={3} style={{ color, fontWeight: '600', fontSize: size, lineHeight: size * 1.2, letterSpacing: 1.5, textAlign: 'center' }}>
           {words}
         </ThemedText>
       </View>

@@ -76,6 +76,7 @@ export const BRAND_LOGOS: Record<string, string> = {
   'W Hotels': F('whotels.com'),
   EDITION: F('editionhotels.com'),
   Westin: C('8/87/Westin_Hotels_%26_Resorts_logo.svg'),
+  'Marriott Hotels': C('b/b3/Marriott_hotels_logo14.svg'),
   Sheraton: C('5/59/Sheraton_%281%29.svg'),
   'Le Méridien': C('6/6a/LeMeridien.svg'),
   Renaissance: C('4/4e/RenaissanceHotelsNew.svg'),
@@ -146,7 +147,12 @@ export const BRAND_LOGOS: Record<string, string> = {
   // Wyndham
   Wyndham: C('f/fa/Wyndham_Hotels_%26_Resorts_logo.svg'),
   Ramada: C('e/e0/Ramada_Worldwide_logo.svg'),
+  'Days Inn': C('d/de/Days-inn-1.svg'),
+  'Super 8': C('8/83/Super_8.svg'),
+  Microtel: C('7/7c/Microtel.svg'),
   // Choice
+  Cambria: C('b/b8/Cambria_new_logo.jpg'),
+  'Sleep Inn': C('0/0d/Sleep_in_2019.svg'),
   'Quality Inn': U('1/19/Quality_Inn_Logo.png'),
   Clarion: C('2/21/Clarion_Logo.png'),
   'Country Inn & Suites': C('3/30/Country_Inn_%26_Suites_Radisson_logo.svg'),
