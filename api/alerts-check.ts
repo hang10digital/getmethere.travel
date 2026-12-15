@@ -18,7 +18,7 @@
  * "waiting for live award seat data" and will run here once a feed is connected.
  *
  * Env: SUPABASE_SERVICE_ROLE_KEY, TRAVELPAYOUTS_TOKEN, RESEND_API_KEY (email; without it only the 🔔 gets them),
- * EMAIL_REPLY_FROM, CRON_SECRET. Needs notifications.sql.
+ * EMAIL_REPLY_FROM, CRON_SECRET. Needs fare-alerts.sql, notifications.sql and fare-alert-access.sql (service role grants).
  */
 import { alertDestinationCode, alertOrigin, cashBlocker, fareDates, fareKey, matchFares, type MatchAlert, type MatchFare } from '../src/lib/alert-match';
 import { fetchFares, type Fare } from './_fares';
@@ -356,7 +356,11 @@ export async function POST(request: Request): Promise<Response> {
   }
   const id = typeof body.alertId === 'string' && /^[0-9a-f-]{36}$/i.test(body.alertId) ? body.alertId : '';
   if (!id) return reply({ error: 'Which alert?' }, 400);
-  const [r] = (await db<AlertRow[]>(svc, `fare_alerts?select=*&id=eq.${id}&user_id=eq.${user.id}`)) ?? [];
+  const found = await db<AlertRow[]>(svc, `fare_alerts?select=*&id=eq.${id}&user_id=eq.${user.id}`);
+  // Null means the server couldn't read the table at all (no grant for the service role, or the SQL hasn't
+  // run), which is not the same as the alert being gone.
+  if (!found) return reply({ error: 'Alerts can’t be checked yet: the server can’t read them. Has fare-alert-access.sql been run?' }, 500);
+  const [r] = found;
   if (!r) return reply({ error: 'That alert was deleted.' }, 404);
   const who = (await people(svc, [user.id])).get(user.id);
   if (!allowed(who, r.kind)) return reply({ error: r.kind === 'points' ? 'Points alerts come with the Jetsetter plan.' : 'Fare deal alerts come with the Explorer plan.' }, 403);
