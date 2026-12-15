@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { searchPlaces } from '@/lib/geo';
 
+import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 
-export type Hint = { label: string; detail?: string; badge?: string };
+export type Hint = { label: string; detail?: string; badge?: string; kind?: 'airport' | 'city' | 'region' | 'country' | 'continent'; child?: boolean };
 
 /**
  * A labelled place box ("From", "To") that suggests airports, cities, states, countries (and, with
@@ -38,6 +39,7 @@ export function PlaceField({
   idle?: Hint[];
 }) {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
   const [focused, setFocused] = useState(false);
   const hints = useMemo(() => {
     if (!focused) return [];
@@ -74,7 +76,8 @@ export function PlaceField({
         ) : null}
       </View>
       {hints.length > 0 && (
-        <View style={[styles.list, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+        // Wider than the box, so names and details fit on a line (never wider than the screen).
+        <View style={[styles.list, { minWidth: Math.min(440, width - 32), backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
           {hints.map((h) => (
             <Pressable
               key={h.label}
@@ -82,20 +85,27 @@ export function PlaceField({
                 onChange(h.label);
                 setFocused(false);
               }}
-              style={({ pressed }) => [styles.option, pressed ? { backgroundColor: theme.backgroundElement } : null]}>
-              <ThemedText type="small">{h.label}</ThemedText>
-              {h.badge ? (
-                <View style={[styles.badge, { backgroundColor: theme.backgroundSelected }]}>
-                  <ThemedText type="small" style={styles.badgeText}>
-                    {h.badge}
+              style={({ pressed }) => [styles.option, h.child ? styles.child : null, pressed ? { backgroundColor: theme.backgroundElement } : null]}>
+              <LineIcon name={h.kind === 'airport' ? 'plane' : h.kind === 'country' || h.kind === 'continent' || h.kind === 'region' ? 'globe' : 'pin'} color={theme.textSecondary} size={16} />
+              <View style={styles.text}>
+                <View style={styles.nameRow}>
+                  <ThemedText type="small" style={styles.name}>
+                    {h.label}
                   </ThemedText>
+                  {h.badge ? (
+                    <View style={[styles.badge, { backgroundColor: theme.backgroundSelected }]}>
+                      <ThemedText type="small" style={styles.badgeText}>
+                        {h.badge}
+                      </ThemedText>
+                    </View>
+                  ) : null}
                 </View>
-              ) : null}
-              {h.detail ? (
-                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.detail}>
-                  {h.detail}
-                </ThemedText>
-              ) : null}
+                {h.detail ? (
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.detail}>
+                    {h.detail}
+                  </ThemedText>
+                ) : null}
+              </View>
             </Pressable>
           ))}
         </View>
@@ -109,8 +119,12 @@ const styles = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 2 },
   label: { minWidth: 36, flexShrink: 0 },
   input: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 2, outlineStyle: 'none' } as object,
-  list: { position: 'absolute', top: '100%', left: Spacing.three, right: Spacing.three, marginTop: 4, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.one, zIndex: 20 },
-  option: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  list: { position: 'absolute', top: '100%', left: Spacing.three, marginTop: 4, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.one, zIndex: 20 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  child: { paddingLeft: Spacing.three + 22 },
+  text: { flex: 1, minWidth: 0, gap: 1 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  name: { fontWeight: '600' },
   detail: { flexShrink: 1, fontSize: 12 },
   badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 },
   badgeText: { fontSize: 11, fontWeight: '600' },
