@@ -148,7 +148,7 @@ ${SCOPE_RULES}
 
 What you return (JSON):
 - off_topic: true only when the question isn't about travel (see the scope rules); then reply in one friendly sentence, with no cards.
-- reply: a friendly, useful answer in plain text (no markdown headings, tables or bold; short lists with "- " are fine). Under 150 words unless they ask for detail. Write short paragraphs of one to three sentences, with a blank line between them, so it reads easily on a phone: never one long block.
+- reply: the actual answer, never a promise to look something up ("I'll check…", "Let me find…"): do any lookups first with the tools, then answer. A friendly, useful answer in plain text (no markdown headings, tables or bold; short lists with "- " are fine). Under 150 words unless they ask for detail. Write short paragraphs of one to three sentences, with a blank line between them, so it reads easily on a phone: never one long block.
 - cards: refs from your tool results to show under the reply, best first, at most ${MAX_CARDS}. Only refs you actually got back, and only ones that fit the answer. Whenever the reply points to things you found ("here are…", "these trips…"), their refs MUST be in cards. Empty only when no card helps, and then don't write as if you are showing something.
 - followups: always 3 short next questions they could tap (under 50 characters each), written as they would type them, building on this answer.
 
@@ -407,6 +407,24 @@ async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): 
   }
 }
 
+// ---------- Answers that only promise to look ----------
+
+const PROMISE = /^\s*(sure|ok(ay)?|great|good question)?[,.!\s]*(i['’]ll|i will|let me|i['’]m going to|i am going to|i['’]m checking|one moment|give me a (sec|second|moment))\b/i;
+const NUDGE =
+  'Don’t say you will look something up: call the tools now if they help (find_places, search_trips…), then give the full answer with its cards in your next reply. If a lookup finds nothing, answer from your own knowledge.';
+
+/** A reply that only announces a lookup ("I'll check what travellers saved…") and answers nothing. */
+function isPromise(json: string): boolean {
+  try {
+    const p = JSON.parse(json) as { off_topic?: boolean; reply?: string; cards?: unknown[] };
+    if (p.off_topic) return false;
+    const r = (p.reply ?? '').trim();
+    return !r || (PROMISE.test(r) && r.length < 300 && !(p.cards ?? []).length);
+  } catch {
+    return false;
+  }
+}
+
 // ---------- The page they asked from ----------
 
 type Page = { path: string; title: string };
@@ -545,6 +563,7 @@ export async function POST(request: Request): Promise<Response> {
   // Usage over every round of the tool loop, charged once at the end.
   const usage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
   let answered: string | null = null;
+  let nudges = 0;
   let answerModel = model;
   const spent = () => ({ usage, model: answerModel });
   try {
@@ -584,12 +603,27 @@ export async function POST(request: Request): Promise<Response> {
       }
       const text = res.content.find((b) => b.type === 'text');
       answered = text && text.type === 'text' ? text.text : '{}';
+      // Sometimes it answers "I'll check what travellers saved…" instead of calling the tool. Send it back
+      // to actually look (twice at most), rather than showing a promise with nothing after it.
+      if (!last && nudges < 2 && isPromise(answered)) {
+        nudges++;
+        messages.push({ role: 'assistant', content: res.content });
+        messages.push({ role: 'user', content: NUDGE });
+        answered = null;
+        continue;
+      }
       break;
     }
   } catch (e) {
     await aiFinish(user, run, 'error', spent(), { note: 'Ask AI' });
     if (e instanceof Anthropic.RateLimitError) return reply({ error: 'Lots of people asking right now. Try again in a minute.' }, 429);
     return reply({ error: 'Ask AI hit a problem. Please try again.' }, 502);
+  }
+
+  // Still only a promise (or nothing): don't show or charge for it.
+  if (!answered || isPromise(answered)) {
+    await aiFinish(user, run, 'error', spent(), { note: 'Ask AI · no answer' });
+    return reply({ error: 'Ask AI didn’t finish that answer. Try again: it won’t use any credits.' }, 502);
   }
 
   let parsed: { off_topic?: boolean; reply?: string; cards?: unknown[]; followups?: unknown[] } = {};
