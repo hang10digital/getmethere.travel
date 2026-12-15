@@ -24,7 +24,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 0,
     tripLimit: 10,
     audience: 'Everything to plan a trip',
-    features: ['Up to 10 trips', 'Itinerary, budget and PDF', 'Trip check and calendar', "Join friends' trips", 'AI planner and trip assistant', 'Flight and hotel search', 'Wallet: cards, status and balances', '50 MB of files per trip'],
+    features: ['Up to 10 trips', 'Itinerary, budget and PDF', 'Trip check and calendar', "Join friends' trips", 'AI planner and trip assistant', 'Flight and hotel search', '1 fare deal alert', 'Wallet: cards, status and balances', '50 MB of files per trip'],
   },
   {
     id: 'traveller',
@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 50,
     audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends, up to 10 a trip', 'Group polls: vote on options', 'Split costs and settle up', 'Travel documents and member numbers', 'Live flight prices on every search', '250 MB of files per trip'],
+    features: ['Everything in Free', 'Up to 50 trips', 'Invite friends, up to 10 a trip', 'Group polls: vote on options', 'Split costs and settle up', 'Travel documents and member numbers', 'Live flight prices on every search', '3 fare deal alerts', '250 MB of files per trip'],
   },
   {
     id: 'explorer',
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 150,
     audience: 'For travel hackers',
-    features: ['Everything in Traveller', 'Up to 150 trips', 'Up to 20 people a trip', 'Email bookings into trips', 'AI reads uploaded tickets', 'Wallet balances from statements', 'Points calculators and award deals', '1 GB of files per trip', 'Soon: offline trips'],
+    features: ['Everything in Traveller', 'Up to 150 trips', 'Up to 20 people a trip', 'Email bookings into trips', 'AI reads uploaded tickets', 'Wallet balances from statements', 'Points calculators and award deals', '25 fare deal alerts', '1 GB of files per trip', 'Soon: offline trips'],
   },
   {
     id: 'jetsetter',
@@ -48,7 +48,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 99,
     tripLimit: 500,
     audience: 'For points and miles pros',
-    features: ['Everything in Explorer', 'Up to 500 trips', 'Any number of people a trip', 'Priority support', '2 GB of files per trip', 'Soon: award seat alerts', 'Soon: fare drop alerts', 'Soon: live flight status'],
+    features: ['Everything in Explorer', 'Up to 500 trips', 'Any number of people a trip', 'Priority support', '2 GB of files per trip', 'Points seat alerts (sending soon)', 'Soon: live flight status'],
   },
   {
     id: 'planner',
@@ -164,6 +164,8 @@ export const COMPARE: CompareSection[] = [
       { label: 'Travel documents: passport expiry, Known Traveler and member numbers', hint: 'Text only, encrypted and private to you. Reminds you when a passport runs short for a trip.', values: paid() },
       { label: 'Points deals for flights and hotels', values: pts() },
       { label: 'Points value and transfer calculators', values: pts() },
+      { label: 'Fare deal alerts', hint: 'Watch a route or region with your own price cap. Cheap cash fares land in your 🔔 and by email.', values: { free: '1', traveller: '3', explorer: '25', jetsetter: '25', planner: '25' } },
+      { label: 'Points seat alerts', hint: 'Watch award seats by route, cabin and program. Save them now; sending starts when live award seat data is on.', values: top() },
     ],
   },
   {
@@ -193,8 +195,7 @@ export const COMPARE: CompareSection[] = [
     title: 'Coming soon',
     rows: [
       { label: 'Offline trips', values: pts('Soon') },
-      { label: 'Award seat alerts', hint: 'Hear when seats on points open up on the routes you watch.', values: top('Soon') },
-      { label: 'Fare drops from your home airport', values: top('Soon') },
+      { label: 'Points seat alerts sending', hint: 'Points alerts start sending once live award seat data is switched on.', values: top('Soon') },
       { label: 'Live flight status', values: top('Soon') },
       { label: 'Team seats', values: { ...top(false), planner: 'Soon' } },
       { label: 'Travel credits shared across clients', values: { ...top(false), planner: 'Soon' } },
@@ -211,8 +212,15 @@ export const INVITE_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'pl
 export const POINTS_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 /** Plans whose Wallet balances update from forwarded statement emails (keep in step with STATEMENT_PLANS in api/email-in.ts). */
 export const STATEMENT_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
-/** Plans that can save fare alerts, points and cash (fare-alerts.sql enforces it). Sending starts with a live feed. */
-export const ALERT_PLANS: PlanId[] = ['jetsetter', 'planner'];
+/** Plans that can save cash fare (deal) alerts: every plan, with DEAL_ALERT_LIMIT each (fare-alert-plans.sql enforces it). */
+export const DEAL_ALERT_PLANS: PlanId[] = ['free', 'traveller', 'explorer', 'jetsetter', 'planner'];
+/** Fare deal alerts per plan: one on Free as a taster (it can still lead to a booking), the full 25 from Explorer. */
+export const DEAL_ALERT_LIMIT: Record<PlanId, number> = { free: 1, traveller: 3, explorer: 25, jetsetter: 25, planner: 25 };
+/** Plans that can save points seat alerts. */
+export const POINTS_ALERT_PLANS: PlanId[] = ['jetsetter', 'planner'];
+/** Plans with any kind of alert (the Alerts page). */
+export const ALERT_PLANS: PlanId[] = DEAL_ALERT_PLANS;
+export const alertPlans = (kind: 'points' | 'cash'): PlanId[] => (kind === 'points' ? POINTS_ALERT_PLANS : DEAL_ALERT_PLANS);
 /** Alerts one person can keep (fare-alerts.sql says the same). */
 export const MAX_ALERTS = 25;
 

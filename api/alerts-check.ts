@@ -3,7 +3,7 @@
  * The fare alert matcher.
  *
  *   GET  /api/alerts-check                      Vercel Cron, once a day (vercel.json, CRON_SECRET): checks every
- *                                               live alert of Jetsetter / Professional members and admins.
+ *                                               live alert (deal alerts: Explorer and up; points: Jetsetter, Professional; admins).
  *   POST /api/alerts-check { alertId }          The alert's owner: check this one now (right after saving it, or
  *                                               "Check now" on /alerts). At most once every 5 minutes per alert.
  *   POST /api/alerts-check { alertId, test }    The alert's owner: send a sample notification (and email) so they
@@ -26,7 +26,12 @@ import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 
 const SITE = 'https://getmethere.travel';
 const DOMAIN = (process.env.EMAIL_IN_DOMAIN || 'in.getmethere.travel').toLowerCase();
-const ALERT_PLANS = ['jetsetter', 'planner'];
+/** Keep in step with DEAL_ALERT_PLANS / POINTS_ALERT_PLANS in src/lib/plans.ts. */
+const DEAL_PLANS = ['free', 'traveller', 'explorer', 'jetsetter', 'planner'];
+/** Fare deal alerts checked per person (DEAL_ALERT_LIMIT in plans.ts): the oldest ones, if a plan drops. */
+const DEAL_LIMIT: Record<string, number> = { free: 1, traveller: 3 };
+const POINTS_PLANS = ['jetsetter', 'planner'];
+const allowed = (who: Person | undefined, kind: 'points' | 'cash'): who is Person => !!who && (who.admin || (kind === 'points' ? POINTS_PLANS : DEAL_PLANS).includes(who.plan));
 /** Fare feed calls a run may make (each is one origin, or one origin + destination). Free, but be polite. */
 const MAX_FARE_CALLS = 150;
 /** Emails a run may send (Resend's free tier is 100 a day). */
@@ -48,6 +53,7 @@ type AlertRow = {
   email: boolean | null;
   last_checked_at: string | null;
   last_sent_at: string | null;
+  created_at: string;
 };
 
 type Person = { id: string; plan: string; home_airport: string | null; admin: boolean };
@@ -185,7 +191,7 @@ export async function checkAlert(svc: Me, r: AlertRow, who: Person | undefined, 
     await finish(svc, r, { check_note: note, last_match_count: matches, ...extra });
     return { alertId: r.id, matches, sent, note, emailed };
   };
-  if (!who || (!who.admin && !ALERT_PLANS.includes(who.plan))) return done('Alerts send on the Jetsetter plan.');
+  if (!allowed(who, r.kind)) return done(r.kind === 'points' ? 'Points alerts send on the Jetsetter plan.' : 'Fare deal alerts send on the Explorer plan and up.');
   const blocked = cashBlocker(a);
   if (blocked) return done(blocked);
   const from = alertOrigin(a, who.home_airport);
@@ -298,8 +304,23 @@ export async function runAll(svc: Me) {
   let checked = 0;
   let sent = 0;
   let emailed = 0;
+  // Someone who dropped to a plan with fewer deal alerts keeps their oldest ones running.
+  const used = new Map<string, number>();
+  const byAge = [...rows].sort((x, y) => (x.created_at < y.created_at ? -1 : 1));
+  const over = new Set<string>();
+  for (const r of byAge) {
+    if (r.kind !== 'cash') continue;
+    const p = who.get(r.user_id);
+    const n = (used.get(r.user_id) ?? 0) + 1;
+    used.set(r.user_id, n);
+    if (p && !p.admin && n > (DEAL_LIMIT[p.plan] ?? 25)) over.add(r.id);
+  }
   for (const r of rows) {
     if (Date.now() - started > TIME_BUDGET_MS) break;
+    if (over.has(r.id)) {
+      await finish(svc, r, { check_note: 'Over your plan’s fare alert limit, so this one is paused. Upgrade to Explorer for 25.' });
+      continue;
+    }
     const res = await checkAlert(svc, r, who.get(r.user_id), state);
     checked++;
     sent += res.sent ? 1 : 0;
@@ -338,7 +359,7 @@ export async function POST(request: Request): Promise<Response> {
   const [r] = (await db<AlertRow[]>(svc, `fare_alerts?select=*&id=eq.${id}&user_id=eq.${user.id}`)) ?? [];
   if (!r) return reply({ error: 'That alert was deleted.' }, 404);
   const who = (await people(svc, [user.id])).get(user.id);
-  if (!who || (!who.admin && !ALERT_PLANS.includes(who.plan))) return reply({ error: 'Alerts send on the Jetsetter plan.' }, 403);
+  if (!allowed(who, r.kind)) return reply({ error: r.kind === 'points' ? 'Points alerts come with the Jetsetter plan.' : 'Fare deal alerts come with the Explorer plan.' }, 403);
 
   if (body.test === true) {
     // A few tests an hour is plenty.
