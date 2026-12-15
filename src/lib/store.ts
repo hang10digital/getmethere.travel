@@ -29,6 +29,8 @@ export type State = {
   items: ItineraryItem[];
   currentUserId: string | null;
   likedTripIds: string[];
+  /** When each liked (saved) trip was saved, for "Recently saved" on All saved. Missing = unknown. */
+  likedTripAt?: Record<string, string>;
   /** People the signed-in person follows. */
   followingIds?: string[];
   /** Who follows whom, for the people we've looked at. Demo mode keeps the whole graph here. */
@@ -350,6 +352,8 @@ export const selectLikedTrips = (s: State) =>
     .reverse()
     .map((id) => s.trips.find((t) => t.id === id))
     .filter((t): t is Trip => !!t && t.ownerId !== s.currentUserId && !(s.currentUserId && t.memberIds.includes(s.currentUserId)));
+const NO_TIMES: Record<string, string> = {};
+export const selectLikedTripAt = (s: State) => s.likedTripAt ?? NO_TIMES;
 export const selectFollows = (userId: string) => (s: State) => (s.followingIds ?? NO_ONE).includes(userId);
 const NO_EDGES: FollowEdge[] = [];
 export const selectFollowEdges = (s: State) => s.followEdges ?? NO_EDGES;
@@ -517,6 +521,7 @@ export function toggleLike(tripId: string) {
   setState({
     ...state,
     likedTripIds: liked ? state.likedTripIds.filter((id) => id !== tripId) : [...state.likedTripIds, tripId],
+    likedTripAt: liked ? state.likedTripAt : { ...state.likedTripAt, [tripId]: new Date().toISOString() },
     trips: state.trips.map((t) => (t.id === tripId ? { ...t, likes: t.likes + (liked ? -1 : 1) } : t)),
   });
 }
@@ -954,9 +959,10 @@ export function uncacheItem(itemId: string) {
   setState({ ...state, items: state.items.filter((i) => i.id !== itemId) });
 }
 
-export function cacheSession(user: User | null, likedTripIds: string[] = [], followingIds: string[] = []) {
+export function cacheSession(user: User | null, likedTripIds: string[] = [], followingIds: string[] = [], likedTripAt: Record<string, string> = {}) {
   setState({
     ...state,
+    likedTripAt,
     users: user ? mergeUsers(state.users, [user]) : state.users,
     currentUserId: user?.id ?? null,
     wallets: user ? state.wallets : {},
@@ -973,6 +979,7 @@ export function cacheLike(tripId: string, liked: boolean) {
   setState({
     ...state,
     likedTripIds: liked ? [...state.likedTripIds, tripId] : state.likedTripIds.filter((id) => id !== tripId),
+    likedTripAt: liked ? { ...state.likedTripAt, [tripId]: new Date().toISOString() } : state.likedTripAt,
     trips: state.trips.map((t) => (t.id === tripId ? { ...t, likes: t.likes + (liked ? 1 : -1) } : t)),
   });
 }

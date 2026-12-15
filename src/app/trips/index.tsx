@@ -259,6 +259,36 @@ export default function MyTravelScreen() {
 
   return (
     <Screen>
+      {current ? (
+        // View all: a slim header (back, title, count, hint), the search, then one row of filters, count and sort.
+        <View style={{ gap: Spacing.three, zIndex: 5 }}>
+          <ThemedText type="small" themeColor="textSecondary" onPress={() => go({})} accessibilityRole="link">
+            ← My travel
+          </ThemedText>
+          <View style={{ gap: 4 }}>
+            <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
+              <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>
+                {current.title}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {current.entries.length}
+              </ThemedText>
+            </Row>
+            {current.hint ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {current.hint}
+              </ThemedText>
+            ) : null}
+          </View>
+          <SearchBox value={query} onChange={setQuery} placeholder={`Search ${current.title.toLowerCase()} by name or place`} />
+          <FilterBar count={shownCurrent!.entries.length} noun={isTrips(current) ? ['trip', 'trips'] : currentIsVotes ? ['vote', 'votes'] : ['save', 'saves']}
+            sorts={sorts} sort={sort} onSort={(s) => go({ show: current.value, sort: s })}>
+            {currentIsVotes ? (
+              <VoteFilterChips value={voteFilter} ups={myVotes.ups} downs={myVotes.downs} onChange={(v) => go({ show: 'votes', sort: params.sort, votes: v })} />
+            ) : null}
+          </FilterBar>
+        </View>
+      ) : (
       <View style={styles.header}>
         <View style={{ gap: 4, flexShrink: 1 }}>
           <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>
@@ -289,7 +319,8 @@ export default function MyTravelScreen() {
             disabled={!canCreate && plan.id !== 'free'} />
         </View>
       </View>
-      {plan.tripLimit !== null && owned >= plan.tripLimit - Math.min(5, Math.ceil(plan.tripLimit * 0.2)) && (
+      )}
+      {!current && plan.tripLimit !== null && owned >= plan.tripLimit - Math.min(5, Math.ceil(plan.tripLimit * 0.2)) && (
         <ThemedText type="small" themeColor="textSecondary">
           {owned} of {plan.tripLimit} trips used.{' '}
           {!canCreate && (plan.id === 'free' ? 'Upgrade for more room.' : 'Delete an old trip to add another, or get in touch if you need more.')}
@@ -297,22 +328,7 @@ export default function MyTravelScreen() {
       )}
       <ErrorText message={error} />
 
-      {current ? (
-        <View style={{ gap: Spacing.three, zIndex: 5 }}>
-          <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }} onPress={() => go({})} accessibilityRole="link">
-            ← All of My travel
-          </ThemedText>
-          <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
-            {current.title}
-          </ThemedText>
-          <SearchBox value={query} onChange={setQuery} placeholder={`Search ${current.title.toLowerCase()} by name or place`} />
-          {currentIsVotes ? (
-            <VoteFilterChips value={voteFilter} ups={myVotes.ups} downs={myVotes.downs} onChange={(v) => go({ show: 'votes', sort: params.sort, votes: v })} />
-          ) : null}
-          <FilterBar count={shownCurrent!.entries.length} noun={isTrips(current) ? ['trip', 'trips'] : currentIsVotes ? ['vote', 'votes'] : ['save', 'saves']}
-            sorts={sorts} sort={sort} onSort={(s) => go({ show: current.value, sort: s })} />
-        </View>
-      ) : nextTrip ? (
+      {current ? null : nextTrip ? (
         <NextTrip trip={nextTrip} stage={stages.get(nextTrip.id)} today={today} items={allItems.filter((i) => i.tripId === nextTrip.id)} />
       ) : null}
 
@@ -340,6 +356,11 @@ export default function MyTravelScreen() {
                     {searching ? total(shownSaved) : savedCount}
                   </ThemedText>
                 ) : null}
+                {savedCount > 0 ? (
+                  <ThemedText type="smallBold" style={{ color: Accent, marginLeft: 'auto' }} onPress={() => router.push('/saved')} accessibilityRole="link">
+                    View all {savedCount} →
+                  </ThemedText>
+                ) : null}
               </Row>
               {saved.length > 0 ? (
                 <ThemedText type="small" themeColor="textSecondary">
@@ -350,7 +371,14 @@ export default function MyTravelScreen() {
               )}
             </View>
           )}
-          {shelves(shownSaved, (g) => (g.value === 'trips' ? 'Trips' : g.label))}
+          {/* Each saved kind's View all opens All saved, filtered to that kind. */}
+          {shownSaved.map((g) => (
+            <View key={g.value} nativeID={`mt-${g.value}`}>
+              <Shelf title={g.label} hint={g.hint} onViewAll={() => router.push(`/saved?kind=${g.value}`)}>
+                {g.entries.map((e) => e.node)}
+              </Shelf>
+            </View>
+          ))}
 
           {voteCount > 0 && (!searching || total(shownVotes) > 0) ? (
             <View nativeID="votes" style={[styles.savedHead, { borderTopColor: theme.backgroundSelected }]}>
@@ -414,7 +442,7 @@ function scrollToId(id: string, smooth = false) {
 /** All / ▲ Upvoted N / ▼ Downvoted N, for Your votes. */
 function VoteFilterChips({ value, ups, downs, onChange }: { value: VoteFilter; ups: number; downs: number; onChange: (v: VoteFilter) => void }) {
   return (
-    <Row style={{ gap: Spacing.two, marginTop: Spacing.one }}>
+    <Row style={{ gap: Spacing.two }}>
       {VOTE_FILTERS.map((f) => (
         <Chip
           key={f.value}
@@ -434,11 +462,6 @@ function FullGroup({ group, trips, noun }: { group: TravelGroup; trips: boolean;
   const nodes = page.map((e) => e.node);
   return (
     <View style={{ gap: Spacing.three }}>
-      {group.hint ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          {group.hint}
-        </ThemedText>
-      ) : null}
       {trips ? <TripGrid>{nodes}</TripGrid> : <CardGrid>{nodes}</CardGrid>}
       <ShowMore shown={shown} total={total} noun={noun ?? (trips ? 'trips' : 'saves')} onPress={more} />
     </View>
