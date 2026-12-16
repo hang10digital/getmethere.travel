@@ -11,6 +11,7 @@
  * A run takes trips that are queued (public but never indexed), changed since they were indexed, or indexed by an
  * older FACTS_VERSION, works out their rows with the app's own code (exploreRows) and stores them in batches, for
  * up to 50 seconds. Admins' content edits (hidden places) are read first, so it sees what the app sees.
+ * A trip that fails stays queued with the reason and is tried again later (explore-index-retry.sql), never dropped.
  *
  * Env: SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET.
  */
@@ -67,7 +68,30 @@ async function itemsOf(svc: Me, ids: string[]): Promise<ItineraryItem[] | null> 
   return out;
 }
 
-export type RunResult = { indexed: number; failed: number; left: { queued: number; stale: number; outdated: number } | null; timedOut: boolean };
+type Backlog = { queued: number; stale: number; outdated: number; failed?: number; last_error?: string | null };
+export type RunResult = {
+  indexed: number;
+  failed: number;
+  /** queued/stale/outdated: due now; failed: waiting to be tried again (lastError says why). */
+  left: { queued: number; stale: number; outdated: number; failed: number; lastError: string | null } | null;
+  timedOut: boolean;
+};
+
+/** Stores a batch; the number stored, or the reason the whole call failed. */
+async function storeMany(svc: Me, rows: unknown[]): Promise<number | string> {
+  try {
+    const res = await fetch(`${svc.url}/rest/v1/rpc/explore_store_many`, {
+      method: 'POST',
+      headers: { ...svc.headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ p_version: FACTS_VERSION, p_rows: rows }),
+    });
+    const text = await res.text();
+    if (!res.ok) return `Store failed (${res.status}): ${text.slice(0, 200)}`;
+    return Number(JSON.parse(text)) || 0;
+  } catch (e) {
+    return `Store failed: ${(e as Error).message}`;
+  }
+}
 
 export async function runIndex(svc: Me, budgetMs = TIME_BUDGET_MS): Promise<RunResult> {
   const started = Date.now();
@@ -89,26 +113,43 @@ export async function runIndex(svc: Me, budgetMs = TIME_BUDGET_MS): Promise<RunR
       itemsOf(svc, ids),
     ]);
     if (!tripRows || !items) {
+      await rpc(svc, 'explore_index_failed', { p_trips: ids, p_error: `Couldn't read the ${tripRows ? 'plans' : 'trips'} from the database.` });
       failed += ids.length;
       break;
     }
     const byTrip = new Map<string, ItineraryItem[]>();
     for (const it of items) (byTrip.get(it.tripId) ?? byTrip.set(it.tripId, []).get(it.tripId)!).push(it);
-    const rows = tripRows.map((r) => {
-      const trip = tripFromRow(r);
-      const { facts, cities } = exploreRows(trip, byTrip.get(trip.id) ?? []);
-      return { trip: trip.id, facts, cities };
-    });
-    const saved = await rpc<number>(svc, 'explore_store_many', { p_version: FACTS_VERSION, p_rows: rows });
-    if (saved === null) {
-      failed += rows.length;
-      break;
+    const rows: { trip: string; facts: unknown; cities: unknown }[] = [];
+    for (const r of tripRows) {
+      try {
+        const trip = tripFromRow(r);
+        const { facts, cities } = exploreRows(trip, byTrip.get(trip.id) ?? []);
+        rows.push({ trip: trip.id, facts, cities });
+      } catch (e) {
+        // Kept on the queue with the reason, and tried again later.
+        await rpc(svc, 'explore_index_failed', { p_trips: [r.id], p_error: `App code: ${(e as Error).message}` });
+        failed += 1;
+      }
     }
-    indexed += saved;
-    failed += rows.length - saved;
+    if (!rows.length) continue;
+    const stored = await storeMany(svc, rows);
+    if (typeof stored === 'string') {
+      await rpc(svc, 'explore_index_failed', { p_trips: rows.map((r) => r.trip), p_error: stored });
+      failed += rows.length;
+      continue;
+    }
+    indexed += stored;
+    failed += rows.length - stored;
   }
-  const [left] = (await rpc<{ queued: number; stale: number; outdated: number }[]>(svc, 'explore_index_backlog', { p_version: FACTS_VERSION })) ?? [];
-  return { indexed, failed, left: left ? { queued: Number(left.queued), stale: Number(left.stale), outdated: Number(left.outdated) } : null, timedOut };
+  const [left] = (await rpc<Backlog[]>(svc, 'explore_index_backlog', { p_version: FACTS_VERSION })) ?? [];
+  return {
+    indexed,
+    failed,
+    left: left
+      ? { queued: Number(left.queued), stale: Number(left.stale), outdated: Number(left.outdated), failed: Number(left.failed ?? 0), lastError: left.last_error ?? null }
+      : null,
+    timedOut,
+  };
 }
 
 async function allowedRun(svc: Me, request: Request): Promise<boolean> {

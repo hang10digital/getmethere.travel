@@ -2670,12 +2670,22 @@ export async function rebuildExploreIndex(onProgress: (done: number) => void, sh
   while (!shouldStop()) {
     const session = supabase ? (await supabase.auth.getSession()).data.session : null;
     const res = await fetch('/api/explore-index', { method: 'POST', headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
-    const body = (await res.json().catch(() => ({}))) as { error?: string; indexed?: number; left?: { queued: number; stale: number; outdated: number } | null };
-    if (!res.ok) throw new Error(body.error ?? 'The index job didn’t run. Try again.');
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      indexed?: number;
+      left?: { queued: number; stale: number; outdated: number; failed?: number; lastError?: string | null } | null;
+    };
+    if (!res.ok) throw new Error(body.error ?? `The index job didn’t run (${res.status}). Try again.`);
     done += body.indexed ?? 0;
     onProgress(done);
     const left = body.left ? body.left.queued + body.left.stale + body.left.outdated : 0;
-    if (!left) break;
+    if (!left) {
+      // Trips that failed stay queued and are tried again later; say why so it doesn't look like it just stopped.
+      if (body.left?.failed) {
+        throw new Error(`${body.left.failed} trips couldn’t be built yet (tried again automatically). Last error: ${body.left.lastError ?? 'unknown'}`);
+      }
+      break;
+    }
     // Nothing moved twice in a row: the rest can't be built (the job skips those), so stop asking.
     idle = body.indexed ? 0 : idle + 1;
     if (idle >= 2) break;
