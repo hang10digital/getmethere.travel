@@ -1203,9 +1203,9 @@ const TRACKS: Track[] = [
   // In the air
   kmTrack('distance', 'flying', 'plane', 'Distance flown', (m) => m.km, (at, km) =>
     at === 40_075 ? `Fly the length of the Equator (${km(at)})` : at === 384_400 ? `Fly as far as the Moon (${km(at)})` : at === 768_800 ? `Fly to the Moon and back (${km(at)})` : `Fly ${km(at)}`,
-  [[mi(1_000), 'Off the ground'], [mi(10_000), 'Frequent flyer'], [40_075, 'Around the world'], [mi(100_000), 'Six figures'], [mi(250_000), 'Quarter million'], [384_400, 'To the Moon'], [mi(500_000), 'Half a million'], [768_800, 'There and back'], [mi(1_000_000), 'Million miler']]),
+  [[mi(1_000), 'Off the ground'], [mi(10_000), 'Frequent flyer'], [40_075, 'Around the world'], [mi(100_000), 'Six figures'], [384_400, 'To the Moon'], [768_800, 'There and back'], [mi(1_000_000), 'Million miler']]),
   countTrack('flights', 'flying', 'plane-takeoff', 'Flights taken', (m) => m.flights, (at) => `Take ${pl(at, 'flight')}`, [[1, 'Wheels up'], [5, 'Window seat'], [10, 'Boarding group one'], [25, 'Elite'], [50, 'Road warrior'], [100, 'Hundred flights'], [250, 'Sky dweller'], [500, 'Captain'], [1000, 'Thousand flights']]),
-  countTrack('airports', 'flying', 'plane-landing', 'Airports', (m) => m.airports, (at) => `Fly through ${pl(at, 'different airport')}`, [[5, 'Terminal tourist'], [10, 'Gate hopper'], [25, 'Runway regular'], [50, 'Hub collector'], [100, 'Airport atlas'], [250, 'Every gate']]),
+  countTrack('airports', 'flying', 'plane-landing', 'Airports', (m) => m.airports, (at) => `Fly through ${pl(at, 'different airport')}`, [[5, 'Terminal tourist'], [10, 'Gate hopper'], [25, 'Runway regular'], [50, 'Hub collector'], [100, 'Airport atlas'], [250, 'Gate to gate']]),
   countTrack('airlines', 'flying', 'tickets-plane', 'Airlines', (m) => m.airlines, (at) => `Fly with ${pl(at, 'different airline')}`, [[3, 'Open-minded flyer'], [5, 'Alliance shopper'], [10, 'Airline sampler'], [25, 'Livery spotter'], [50, 'Tail-fin collector']]),
   kmTrack('longest-flight', 'flying', 'timer', 'Longest flight', (m) => m.longestFlightKm, (at, km) => `Take a single flight of ${km(at)} or more`, [[mi(1_000), 'Cross-country'], [mi(3_000), 'Long haul'], [mi(6_000), 'Ultra long haul'], [mi(8_000), 'Half a world away']]),
   countTrack('route', 'flying', 'repeat', 'Favourite route', (m) => m.routeRepeat, (at) => `Fly the same route ${at} times`, [[3, 'Regular'], [5, 'Commuter'], [10, 'Know the crew'], [25, 'Own the route']]),
@@ -1235,10 +1235,10 @@ const TRACKS: Track[] = [
   countTrack('road-trips', 'road', 'car', 'Road trips', (m) => m.roadTrips, (at) => `Take ${pl(at, 'road trip')} (two or more drives, or a hire car)`, [[1, 'Road tripper'], [5, 'Route 66'], [10, 'Mile muncher'], [25, 'King of the road']]),
   kmTrack('drive-distance', 'road', 'gauge', 'Distance driven', (m) => m.driveKm, (at, km) => `Drive about ${km(at)} on your trips`, [[mi(100), 'Behind the wheel'], [mi(1_000), 'Scenic route'], [mi(5_000), 'Open road'], [mi(10_000), 'Highway regular'], [mi(25_000), 'Around the world by road']]),
   kmTrack('longest-drive', 'road', 'milestone', 'Longest road trip', (m) => m.longestDriveKm, (at, km) => (at === mi(2_800) ? `Drive coast to coast: about ${km(at)} on one trip` : `Drive about ${km(at)} on one trip`), [[mi(300), 'Day drive'], [mi(1_000), 'Long haul driver'], [mi(2_000), 'Across the map'], [mi(2_800), 'Coast to coast']]),
-  countTrack('state-lines', 'road', 'signpost', 'State lines', (m) => m.stateLines, (at) => (at === 1 ? 'Drive across a state or province line' : `Drive across ${at} state or province lines`), [[1, 'Welcome to...'], [5, 'State hopper'], [15, 'Interstate'], [40, 'Fifty-state driver']]),
+  countTrack('state-lines', 'road', 'signpost', 'State lines', (m) => m.stateLines, (at) => (at === 1 ? 'Drive across a state or province line' : `Drive across ${at} state or province lines`), [[1, 'Welcome to...'], [5, 'State hopper'], [15, 'Interstate'], [40, 'Line after line']]),
   countTrack('border-drives', 'road', 'car-front', 'Borders by car', (m) => m.borderDrives, (at) => (at === 1 ? 'Drive from one country into another' : `Drive across a border ${at} times`), [[1, 'Passports, please'], [3, 'Border run'], [10, 'Overlander']]),
   countTrack('driving-days', 'road', 'fuel', 'Days on the road', (m) => m.driveDays, (at) => `Drive on ${at} different days of one trip`, [[2, 'Two-day drive'], [4, 'Long drive'], [7, 'A week on the road'], [14, 'Life on the road']]),
-  countTrack('national-parks', 'road', 'trees', 'National parks', (m) => m.parks, (at) => (at === 1 ? 'Visit a national park on a road trip' : `Visit ${at} national parks on road trips`), [[1, 'Park pass'], [5, 'Ranger'], [10, 'Junior naturalist'], [25, 'Every park']]),
+  countTrack('national-parks', 'road', 'trees', 'National parks', (m) => m.parks, (at) => (at === 1 ? 'Visit a national park on a road trip' : `Visit ${at} national parks on road trips`), [[1, 'Park pass'], [5, 'Ranger'], [10, 'Junior naturalist'], [25, 'Park passport']]),
 
   // Trips and timing
   countTrack('trips', 'trips', 'luggage', 'Trips taken', (m) => m.trips, (at) => `Take ${pl(at, 'trip')}`, [[1, 'Bon voyage'], [3, 'Getting the habit'], [5, 'Packing pro'], [10, 'Ten trips'], [25, 'Always going'], [50, 'Fifty trips'], [100, 'Hundred trips']]),
@@ -1279,7 +1279,7 @@ const TRACKS: Track[] = [
   countTrack('wonders', 'places', 'star', 'Wonders of the world', (m) => m.wonders, (at) => (at === WONDERS.length ? `See all ${WONDERS.length} wonders (the New Seven Wonders and the Great Pyramid)` : at === 1 ? 'See a wonder of the world' : `See ${at} wonders of the world`), [[1, 'Wonderstruck'], [3, 'Wonder wanderer'], [5, 'Marvel'], [WONDERS.length, 'All the wonders']]),
   countTrack('icons', 'places', 'camera', 'World-famous sights', (m) => m.icons, (at) => `See ${pl(at, 'world-famous sight')} (Eiffel Tower, Uluru, Angkor Wat...)`, [[1, 'Postcard moment'], [5, 'Bucket list'], [10, 'Landmark hunter'], [20, 'Seen it all']]),
   kindTrack('hotels', 'places', 'hotel', 'Hotel stays', 'stay:hotel', (at) => `Stay in ${pl(at, 'hotel')}`, [[1, 'Checked in'], [5, 'Room service'], [25, 'Hotel regular'], [50, 'Concierge knows you'], [100, 'Hundred hotels']]),
-  countTrack('hotel-brands', 'places', 'layers', 'Hotel brands', (m) => m.hotelBrands, (at) => `Stay with ${pl(at, 'different hotel brand')} (W, Hampton, Park Hyatt...)`, [[3, 'Brand sampler'], [10, 'Brand explorer'], [25, 'Every logo'], [50, 'Brand connoisseur']]),
+  countTrack('hotel-brands', 'places', 'layers', 'Hotel brands', (m) => m.hotelBrands, (at) => `Stay with ${pl(at, 'different hotel brand')} (W, Hampton, Park Hyatt...)`, [[3, 'Brand sampler'], [10, 'Brand explorer'], [25, 'Logo collector'], [50, 'Brand connoisseur']]),
   countTrack('luxury-nights', 'places', 'concierge-bell', 'Luxury nights', (m) => m.luxuryNights, (at) => (at === 1 ? 'Spend a night at a luxury hotel brand' : `Spend ${at} nights at luxury hotel brands`), [[1, 'Turndown service'], [5, 'Five-star habit'], [15, 'Suite life'], [40, 'Palace guest']]),
   countTrack('hotel-hopper', 'places', 'door-closed', 'Hotel hopper', (m) => m.hotelHopper, (at) => `Stay in ${at} different places on one trip`, [[3, 'Three beds, one trip'], [5, 'Hotel hopper'], [8, 'New bed every night']]),
   countTrack('same-hotel', 'places', 'bookmark-check', 'Same hotel again', (m) => m.sameHotel, (at) => `Stay at the same place on ${at} different trips`, [[2, 'Welcome back'], [3, 'The usual room'], [5, 'They know your name']]),
@@ -1313,42 +1313,42 @@ const TRACKS: Track[] = [
   expTrack('festivals', 'party-popper', 'Festivals', (at) => `Go to ${pl(at, 'festival or carnival', 'festivals or carnivals')}`, [[1, 'Festival goer'], [3, 'Wristband collector'], [10, 'Carnival king']]),
   expTrack('cooking', 'chef-hat', 'Cooking classes', (at) => `Take ${pl(at, 'cooking class', 'cooking classes')}`, [[1, 'Apron on'], [3, 'Sous chef'], [5, 'Chef’s table']]),
   expTrack('scenic-flights', 'helicopter', 'Scenic flights', (at) => (at === 1 ? 'Take a scenic flight by helicopter, seaplane or balloon' : `Take ${pl(at, 'scenic flight')} by helicopter, seaplane or balloon`), [[1, 'Up and away'], [3, 'Bird’s-eye view'], [10, 'Sky high']]),
-  expTrack('cable-cars', 'cable-car', 'Cable cars and funiculars', (at) => (at === 1 ? 'Ride a cable car or funicular' : `Ride ${pl(at, 'cable car or funicular')}`), [[1, 'Going up'], [5, 'Cable rider'], [15, 'Summit shuttle']]),
+  expTrack('cable-cars', 'cable-car', 'Cable cars and funiculars', (at) => (at === 1 ? 'Ride a cable car or funicular' : `Ride ${pl(at, 'cable car or funicular', 'cable cars or funiculars')}`), [[1, 'Going up'], [5, 'Cable rider'], [15, 'Summit shuttle']]),
   expTrack('cycling', 'bike', 'Bike rides', (at) => (at === 1 ? 'Go on a bike ride' : `Go on ${pl(at, 'bike ride')}`), [[1, 'On two wheels'], [5, 'Pedal power'], [15, 'Saddle sore']]),
   expTrack('coffee', 'coffee', 'Coffee and tea', (at) => (at === 1 ? 'Stop at a coffee or tea spot' : `Stop at ${pl(at, 'coffee or tea spot')}`), [[5, 'Coffee break'], [25, 'Caffeinated'], [50, 'Bean counter']]),
-  expTrack('breweries', 'beer', 'Breweries and distilleries', (at) => (at === 1 ? 'Visit a brewery or distillery' : `Visit ${pl(at, 'brewery or distillery')}`), [[1, 'First pour'], [10, 'Hop head'], [25, 'Master distiller']]),
-  expTrack('bookshops', 'book-marked', 'Bookshops and libraries', (at) => (at === 1 ? 'Browse a bookshop or library' : `Browse ${pl(at, 'bookshop or library')}`), [[1, 'Bookworm'], [5, 'Shelf browser'], [15, 'Well read']]),
+  expTrack('breweries', 'beer', 'Breweries and distilleries', (at) => (at === 1 ? 'Visit a brewery or distillery' : `Visit ${pl(at, 'brewery or distillery', 'breweries or distilleries')}`), [[1, 'First pour'], [10, 'Hop head'], [25, 'Master distiller']]),
+  expTrack('bookshops', 'book-marked', 'Bookshops and libraries', (at) => (at === 1 ? 'Browse a bookshop or library' : `Browse ${pl(at, 'bookshop or library', 'bookshops or libraries')}`), [[1, 'Bookworm'], [5, 'Shelf browser'], [15, 'Well read']]),
   expTrack('caves', 'flashlight', 'Caves', (at) => (at === 1 ? 'Go into a cave' : `Go into ${pl(at, 'cave')}`), [[1, 'Into the dark'], [5, 'Spelunker'], [10, 'Cave dweller']]),
   expTrack('glaciers', 'thermometer-snowflake', 'Glaciers', (at) => (at === 1 ? 'See a glacier' : `See ${pl(at, 'glacier')}`), [[1, 'Ice age'], [3, 'Glacier walker'], [8, 'Frozen giants']]),
-  expTrack('canyons', 'stone', 'Canyons and gorges', (at) => (at === 1 ? 'See a canyon or gorge' : `See ${pl(at, 'canyon or gorge')}`), [[1, 'Deep end'], [5, 'Gorge-ous'], [10, 'Canyon country']]),
+  expTrack('canyons', 'stone', 'Canyons and gorges', (at) => (at === 1 ? 'See a canyon or gorge' : `See ${pl(at, 'canyon or gorge', 'canyons or gorges')}`), [[1, 'Deep end'], [5, 'Gorge-ous'], [10, 'Canyon country']]),
   expTrack('lighthouses', 'lighthouse', 'Lighthouses', (at) => (at === 1 ? 'Visit a lighthouse' : `Visit ${pl(at, 'lighthouse')}`), [[1, 'Guiding light'], [5, 'Keeper'], [15, 'Lighthouse hunter']]),
-  expTrack('viewpoints', 'eye', 'Viewpoints', (at) => (at === 1 ? 'Take in a viewpoint or observation deck' : `Take in ${pl(at, 'viewpoint or observation deck')}`), [[1, 'Room with a view'], [10, 'Lookout'], [25, 'View hunter']]),
+  expTrack('viewpoints', 'eye', 'Viewpoints', (at) => (at === 1 ? 'Take in a viewpoint or observation deck' : `Take in ${pl(at, 'viewpoint or observation deck', 'viewpoints or observation decks')}`), [[1, 'Room with a view'], [10, 'Lookout'], [25, 'View hunter']]),
   expTrack('ruins', 'amphora', 'Ancient ruins', (at) => (at === 1 ? 'Explore an ancient site' : `Explore ${pl(at, 'ancient site')}`), [[1, 'Ancient history'], [10, 'Ruin hunter'], [25, 'Archaeologist']]),
   expTrack('street-art', 'spray-can', 'Street art', (at) => (at === 1 ? 'Seek out a street art spot' : `Seek out ${pl(at, 'street art spot')}`), [[1, 'Wall gazer'], [5, 'Street art fan'], [15, 'Mural hunter']]),
-  expTrack('golf', 'land-plot', 'Golf', (at) => (at === 1 ? 'Play a round of golf' : `Play ${pl(at, 'round of golf')}`), [[1, 'Tee off'], [5, 'Fairway finder'], [15, 'Course collector']]),
+  expTrack('golf', 'land-plot', 'Golf', (at) => (at === 1 ? 'Play a round of golf' : `Play ${pl(at, 'round of golf', 'rounds of golf')}`), [[1, 'Tee off'], [5, 'Fairway finder'], [15, 'Course collector']]),
   expTrack('climbing', 'hand-grab', 'Climbing', (at) => (at === 1 ? 'Go climbing once' : `Go climbing ${at} times`), [[1, 'On the rocks'], [5, 'Rope team'], [15, 'Wall crawler']]),
-  expTrack('adrenaline', 'wind', 'Adrenaline', (at) => (at === 1 ? 'Do a jump, zip line or skydive' : `Do ${pl(at, 'jump, zip line or skydive')}`), [[1, 'Leap of faith'], [5, 'Daredevil'], [15, 'Adrenaline junkie']]),
+  expTrack('adrenaline', 'wind', 'Adrenaline', (at) => (at === 1 ? 'Do a jump, zip line or skydive' : `Do ${pl(at, 'jump, zip line or skydive', 'jumps, zip lines or skydives')}`), [[1, 'Leap of faith'], [5, 'Daredevil'], [15, 'Adrenaline junkie']]),
   expTrack('horses', 'paw-print', 'Horse riding', (at) => (at === 1 ? 'Go horse riding once' : `Go horse riding ${at} times`), [[1, 'Saddle up'], [5, 'Trail rider'], [15, 'Horse whisperer']]),
   expTrack('fishing', 'fish-symbol', 'Fishing', (at) => (at === 1 ? 'Go fishing once' : `Go fishing ${at} times`), [[1, 'Gone fishing'], [5, 'Reel deal'], [15, 'Patient angler']]),
   expTrack('sailing', 'anchor', 'Sailing and boat trips', (at) => (at === 1 ? 'Go on a sailing or boat trip' : `Go on ${pl(at, 'sailing or boat trip')}`), [[1, 'Anchors aweigh'], [5, 'Crew member'], [15, 'Skipper']]),
   expTrack('northern-lights', 'sparkle', 'Northern lights', (at) => (at === 1 ? 'Go aurora hunting once' : `Go aurora hunting ${at} times`), [[1, 'Lights in the sky'], [3, 'Aurora chaser']]),
   expTrack('stargazing', 'telescope', 'Stargazing', (at) => (at === 1 ? 'Go stargazing once' : `Go stargazing ${at} times`), [[1, 'Star struck'], [3, 'Dark skies'], [10, 'Star chaser']]),
-  expTrack('workshops', 'palette', 'Classes and workshops', (at) => (at === 1 ? 'Take a class or workshop' : `Take ${pl(at, 'class or workshop')}`), [[1, 'Learn something'], [5, 'Hands on'], [15, 'Lifelong learner']]),
-  expTrack('snow-days', 'dog', 'Snow days', (at) => (at === 1 ? 'Have a snow day (sledding, dog sledding, snowshoes...)' : `Have ${pl(at, 'snow day (sledding, dog sledding, snowshoes...)')}`), [[1, 'Snow day'], [5, 'Winter wonderland'], [15, 'Snow globe']]),
-  expTrack('jungle', 'leafy-green', 'Jungles and rainforests', (at) => (at === 1 ? 'Explore a jungle or rainforest' : `Explore ${pl(at, 'jungle or rainforest')}`), [[1, 'Into the jungle'], [3, 'Canopy walker'], [10, 'Rainforest ranger']]),
+  expTrack('workshops', 'palette', 'Classes and workshops', (at) => (at === 1 ? 'Take a class or workshop' : `Take ${pl(at, 'class or workshop', 'classes or workshops')}`), [[1, 'Learn something'], [5, 'Hands on'], [15, 'Lifelong learner']]),
+  expTrack('snow-days', 'dog', 'Snow days', (at) => (at === 1 ? 'Have a snow day (sledding, dog sledding, snowshoes...)' : `Have ${pl(at, 'snow day (sledding, dog sledding, snowshoes...)', 'snow days (sledding, dog sledding, snowshoes...)')}`), [[1, 'Snow day'], [5, 'Winter wonderland'], [15, 'Snow globe']]),
+  expTrack('jungle', 'leafy-green', 'Jungles and rainforests', (at) => (at === 1 ? 'Explore a jungle or rainforest' : `Explore ${pl(at, 'jungle or rainforest', 'jungles or rainforests')}`), [[1, 'Into the jungle'], [3, 'Canopy walker'], [10, 'Rainforest ranger']]),
   expTrack('island-days', 'sun-medium', 'Island days', (at) => (at === 1 ? 'Visit an island' : `Visit ${pl(at, 'island')}`), [[1, 'Day on an island'], [10, 'Island regular'], [25, 'Barefoot regular']]),
   expTrack('volunteering', 'hand-heart', 'Volunteering', (at) => (at === 1 ? 'Give back once' : `Give back ${at} times`), [[1, 'Giving back'], [3, 'Good deeds'], [10, 'Changemaker']]),
   expTrack('shopping', 'shopping-bag', 'Shopping', (at) => (at === 1 ? 'Go on a shopping trip' : `Go on ${pl(at, 'shopping trip')}`), [[1, 'Retail therapy'], [10, 'Shop around'], [25, 'Born to shop']]),
   expTrack('karaoke', 'mic-vocal', 'Karaoke', (at) => (at === 1 ? 'Sing karaoke once' : `Sing karaoke ${at} times`), [[1, 'Mic drop'], [5, 'Power ballad']]),
-  expTrack('wild-swimming', 'waves-ladder', 'Wild swimming', (at) => (at === 1 ? 'Swim in a cenote, rock pool or swimming hole' : `Swim in ${pl(at, 'cenote, rock pool or swimming hole')}`), [[1, 'Take the plunge'], [5, 'Wild swimmer'], [15, 'Water baby']]),
+  expTrack('wild-swimming', 'waves-ladder', 'Wild swimming', (at) => (at === 1 ? 'Swim in a cenote, rock pool or swimming hole' : `Swim in ${pl(at, 'cenote, rock pool or swimming hole', 'cenotes, rock pools or swimming holes')}`), [[1, 'Take the plunge'], [5, 'Wild swimmer'], [15, 'Water baby']]),
   expTrack('off-road', 'truck', 'Off-road', (at) => (at === 1 ? 'Go off-road once' : `Go off-road ${at} times`), [[1, 'Off the tarmac'], [5, 'Dust trail'], [15, 'Four-wheel drive']]),
   expTrack('tastings', 'candy', 'Tastings', (at) => (at === 1 ? 'Go to a chocolate, cheese or olive oil tasting' : `Go to ${pl(at, 'chocolate, cheese or olive oil tasting')}`), [[1, 'Sweet tooth'], [5, 'Taste buds'], [15, 'Connoisseur']]),
-  expTrack('farms', 'wheat', 'Farms and orchards', (at) => (at === 1 ? 'Visit a farm, orchard or plantation' : `Visit ${pl(at, 'farm, orchard or plantation')}`), [[1, 'Farm fresh'], [5, 'Pick your own'], [15, 'Country life']]),
-  expTrack('race-day', 'medal', 'Races run', (at) => (at === 1 ? 'Run a race abroad (marathon, 10k, parkrun...)' : `Run ${pl(at, 'race abroad (marathon, 10k, parkrun...)')}`), [[1, 'Race day'], [5, 'Finisher'], [15, 'Running tourist']]),
+  expTrack('farms', 'wheat', 'Farms and orchards', (at) => (at === 1 ? 'Visit a farm, orchard or plantation' : `Visit ${pl(at, 'farm, orchard or plantation', 'farms, orchards or plantations')}`), [[1, 'Farm fresh'], [5, 'Pick your own'], [15, 'Country life']]),
+  expTrack('race-day', 'medal', 'Races run', (at) => (at === 1 ? 'Run a race abroad (marathon, 10k, parkrun...)' : `Run ${pl(at, 'race abroad (marathon, 10k, parkrun...)', 'races abroad (marathon, 10k, parkrun...)')}`), [[1, 'Race day'], [5, 'Finisher'], [15, 'Running tourist']]),
   expTrack('wellness', 'flower', 'Wellness', (at) => (at === 1 ? 'Do a yoga, meditation or retreat session' : `Do ${pl(at, 'yoga, meditation or retreat session')}`), [[1, 'Deep breath'], [5, 'Zen mode'], [15, 'Inner peace']]),
-  expTrack('film-locations', 'clapperboard', 'Film locations', (at) => (at === 1 ? 'Visit a film location or studio' : `Visit ${pl(at, 'film location or studio')}`), [[1, 'On location'], [5, 'Set jetter'], [10, 'Movie buff']]),
-  expTrack('ghost-tours', 'ghost', 'Spooky places', (at) => (at === 1 ? 'Visit a haunted place, crypt or catacomb' : `Visit ${pl(at, 'haunted place, crypt or catacomb')}`), [[1, 'Spooked'], [5, 'Ghost hunter'], [10, 'Things that go bump']]),
-  expTrack('bridges', 'bridge', 'Famous bridges', (at) => (at === 1 ? 'Cross a bridge you set out to see' : `Cross ${pl(at, 'bridge you set out to see')}`), [[1, 'Over troubled water'], [5, 'Bridge walker'], [15, 'Span collector']]),
+  expTrack('film-locations', 'clapperboard', 'Film locations', (at) => (at === 1 ? 'Visit a film location or studio' : `Visit ${pl(at, 'film location or studio', 'film locations or studios')}`), [[1, 'On location'], [5, 'Set jetter'], [10, 'Movie buff']]),
+  expTrack('ghost-tours', 'ghost', 'Spooky places', (at) => (at === 1 ? 'Visit a haunted place, crypt or catacomb' : `Visit ${pl(at, 'haunted place, crypt or catacomb', 'haunted places, crypts or catacombs')}`), [[1, 'Spooked'], [5, 'Ghost hunter'], [10, 'Things that go bump']]),
+  expTrack('bridges', 'bridge', 'Famous bridges', (at) => (at === 1 ? 'Cross a bridge you set out to see' : `Cross ${pl(at, 'bridge you set out to see', 'bridges you set out to see')}`), [[1, 'Over troubled water'], [5, 'Bridge walker'], [15, 'Span collector']]),
   expTrack('cemeteries', 'tombstone', 'Cemeteries', (at) => (at === 1 ? 'Visit a famous cemetery' : `Visit ${pl(at, 'famous cemetery', 'famous cemeteries')}`), [[1, 'Rest in peace'], [5, 'Grave matters']]),
   expTrack('golden-hours', 'haze', 'Sunrise and sunset', (at) => (at === 1 ? 'Plan a sunrise or a sunset' : `Plan ${at} sunrises or sunsets`), [[1, 'Golden hour'], [10, 'Chasing light'], [25, 'Sun worshipper']]),
   expTrack('lakes', 'bird', 'Lakes', (at) => (at === 1 ? 'Spend time at a lake' : `Spend time at ${at} lakes`), [[1, 'Lakeside'], [5, 'Lake hopper'], [15, 'Land of lakes']]),
@@ -1376,7 +1376,7 @@ const TRACKS: Track[] = [
 
   // More of the world
   countTrack('landlocked', 'countries', 'lock', 'Landlocked countries', (m) => m.landlocked, (at) => (at === 1 ? 'Visit a country with no coastline' : `Visit ${at} countries with no coastline`), [[1, 'No coastline'], [5, 'Inland explorer'], [15, 'Far from the sea'], [30, 'Landlocked legend']]),
-  countTrack('monarchies', 'countries', 'scroll', 'Kingdoms', (m) => m.monarchies, (at) => (at === 1 ? 'Visit a country with a king, queen or emir' : `Visit ${at} countries with a king, queen or emir`), [[1, 'Royal visit'], [10, 'Court circuit'], [25, 'Crown jewels'], [40, 'Every kingdom']]),
+  countTrack('monarchies', 'countries', 'scroll', 'Kingdoms', (m) => m.monarchies, (at) => (at === 1 ? 'Visit a country with a king, queen or emir' : `Visit ${at} countries with a king, queen or emir`), [[1, 'Royal visit'], [10, 'Court circuit'], [25, 'Crown jewels'], [40, 'Many crowns']]),
   countTrack('alphabet', 'countries', 'case-upper', 'Country alphabet', (m) => m.letters, (at) => (at === 24 ? 'Visit a country for every letter that starts one (A to Z, no W or X)' : `Visit countries starting with ${at} different letters`), [[5, 'ABC'], [10, 'Spelling bee'], [18, 'Alphabet soup'], [24, 'A to Z']]),
   countTrack('time-zones', 'countries', 'clock', 'Time zones', (m) => m.zones, (at) => `Be in ${at} different time zones`, [[3, 'Time shifter'], [6, 'Zone hopper'], [12, 'Half the clock'], [18, 'Around the clock']]),
   { id: 'low-place', group: 'countries', icon: 'arrow-down-to-line', title: 'Below sea level', goal: () => 'Go below sea level (the Dead Sea, Death Valley...)', tiers: once('Below sea level', 2), value: (m) => m.lowPlace },
@@ -1405,7 +1405,7 @@ const TRACKS: Track[] = [
 
   // More trips
   countTrack('domestic', 'trips', 'signpost-big', 'Trips at home', (m) => m.domestic, (at) => `Take ${pl(at, 'trip')} in your home country`, [[1, 'Close to home'], [10, 'Know your own country'], [25, 'Home ground'], [50, 'Homegrown traveller']]),
-  countTrack('holidays', 'trips', 'calendar-fold', 'Holidays away', (m) => m.holidays, (at) => (at === 5 ? 'Be away on Valentine’s, St Patrick’s, the Fourth of July, Halloween and Thanksgiving' : `Be away on ${at} different holidays (Valentine’s, Halloween...)`), [[1, 'Holiday away'], [3, 'Holiday hopper'], [5, 'Every holiday away']]),
+  countTrack('holidays', 'trips', 'calendar-fold', 'Holidays away', (m) => m.holidays, (at) => (at === 5 ? 'Be away on Valentine’s, St Patrick’s, the Fourth of July, Halloween and Thanksgiving' : (at === 1 ? 'Be away on a holiday (Valentine’s, Halloween...)' : `Be away on ${at} different holidays (Valentine’s, Halloween...)`)), [[1, 'Holiday away'], [3, 'Holiday hopper'], [5, 'Every holiday away']]),
   countTrack('winter-sun', 'trips', 'sun-snow', 'Winter sun', (m) => m.winterSun, (at) => (at === 1 ? 'Leave in winter (December to February) for the tropics or the south' : `Head for winter sun ${at} times`), [[1, 'Winter sun'], [5, 'Snowbird'], [10, 'Endless summer']]),
   countTrack('all-nights', 'trips', 'clipboard-check', 'Every night sorted', (m) => m.allNights, (at) => (at === 1 ? 'Take a trip with a place to stay on every night' : `Take ${at} trips with a place to stay on every night`), [[1, 'Every night sorted'], [10, 'Well organised'], [25, 'Nothing left to chance']]),
   countTrack('celebrations', 'trips', 'cake', 'Celebration trips', (m) => m.celebrations, (at) => (at === 1 ? 'Take a trip for a big occasion (honeymoon, birthday, wedding...)' : `Take ${at} trips for big occasions`), [[1, 'Something to celebrate'], [3, 'Cheers to that'], [10, 'Life of the party']]),
@@ -1451,6 +1451,33 @@ function metalOf(tier: Tier, i: number, count: number): Metal {
   if (count === 1) return 2;
   const top = count >= 5 ? 4 : 3;
   return Math.round((i / (count - 1)) * top) as Metal;
+}
+
+/**
+ * Mistakes in the badge list that would show up as odd level ladders: levels out of order (a bigger number
+ * listed before a smaller one), two levels at nearly the same number, finishes that step down, and repeated
+ * ids, titles, level names or icons. Empty when all is well. Checked by scripts/check-badges.mjs.
+ */
+export function badgeProblems(): string[] {
+  const out: string[] = [];
+  const seen = (what: string, xs: string[]) => {
+    const dup = xs.filter((x, i) => xs.indexOf(x) !== i);
+    for (const x of new Set(dup)) out.push(`Repeated ${what}: ${x}`);
+  };
+  for (const t of TRACKS) {
+    t.tiers.forEach((tier, i) => {
+      if (i === 0) return;
+      const prev = t.tiers[i - 1];
+      if (!(tier.at > prev.at)) out.push(`${t.id}: "${tier.name}" (${tier.at}) is not above "${prev.name}" (${prev.at})`);
+      else if (prev.at > 0 && tier.at / prev.at < 1.05) out.push(`${t.id}: "${prev.name}" (${prev.at}) and "${tier.name}" (${tier.at}) are almost the same`);
+      if (metalOf(tier, i, t.tiers.length) < metalOf(prev, i - 1, t.tiers.length)) out.push(`${t.id}: "${tier.name}" has a lower finish than "${prev.name}"`);
+    });
+  }
+  seen('id', TRACKS.map((t) => t.id));
+  seen('title', TRACKS.map((t) => t.title));
+  seen('level name', TRACKS.flatMap((t) => t.tiers.map((x) => x.name)));
+  seen('icon', TRACKS.map((t) => String(t.icon)).filter((i) => !i.startsWith('map:')));
+  return out;
 }
 
 /** How many badges there are (250). Levels are steps within a badge, not badges of their own. */
