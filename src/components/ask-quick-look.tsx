@@ -50,6 +50,7 @@ const KICKER: Record<LookCard['kind'], string> = {
   rewards: 'Rewards program',
   card: 'Card guide',
   howto: 'Points how-to',
+  event: 'Event',
 };
 
 const resourceOf = (kind: TripResource['kind'], key: string, name: string, location?: string): TripResource => ({
@@ -373,6 +374,21 @@ function Body({ card }: { card: LookCard }) {
       </>
     );
   }
+  if (card.kind === 'event') {
+    return (
+      <>
+        <Banner colors={['#5a2a6b', '#d0603a']} icon="🎉" image={card.photo} />
+        <Title title={card.name} sub={`${card.eventKind} · ${card.place}`} />
+        <Facts rows={[['Next dates', card.dates], card.cost ? ['Cost', card.cost === 'free' ? 'Free' : card.cost === 'mixed' ? 'Free and paid parts' : 'Paid'] : null]} />
+        <ThemedText type="small" style={{ lineHeight: 20 }}>
+          {card.summary}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          The full page has the next few years&apos; dates, the official site and our sources.
+        </ThemedText>
+      </>
+    );
+  }
   return (
     <>
       <View style={styles.photo}>
@@ -437,6 +453,10 @@ function Actions({ card, onOpenFull, onClose }: { card: LookCard; onOpenFull?: (
         withLabel
       />
     );
+  } else if (card.kind === 'event') {
+    const place = { title: card.name, category: 'activity' as const, subtype: 'other', location: card.location ?? card.place, photoUrl: card.photo };
+    add = () => openTripPicker({ name: card.name, where: place.location, items: [asItem(place)] });
+    save = <HeartButton thing={{ kind: 'event', key: card.id, name: card.name, location: place.location, photoUrl: card.photo }} look="text" withLabel />;
   } else if (card.kind === 'experience') {
     main = <Button label="Get tickets ↗" onPress={() => openPartner(card.url)} />;
     add = () => openTripPicker({ name: card.title, where: card.city, items: [asItem({ title: card.title, category: 'activity', subtype: 'tour', location: card.city })] });

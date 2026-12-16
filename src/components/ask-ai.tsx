@@ -1220,6 +1220,12 @@ function PhotoCard({ card, onOpen }: { card: LookCard; onOpen: () => void }) {
     title = card.title;
     sub = card.blurb;
     image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#0f4a44', '#0E9F8B']} style={StyleSheet.absoluteFill} />;
+  } else if (card.kind === 'event') {
+    kicker = `EVENT · ${card.eventKind.toUpperCase()}`;
+    title = card.name;
+    sub = `${card.dates} · ${card.place}`;
+    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#5a2a6b', '#d0603a']} style={StyleSheet.absoluteFill} />;
+    plus = <AddToTripButton place={{ title: card.name, category: 'activity', subtype: 'other', location: card.location ?? card.place, photoUrl: card.photo }} tip={card.dates} />;
   } else {
     kicker = 'AIRPORT';
     title = `${card.name} (${card.code})`;

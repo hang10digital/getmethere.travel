@@ -1,5 +1,5 @@
 /** Cards with a page of their own, shown as photo cards in a sideways row (the rest take the full width). */
-export const PHOTO_CARD_KINDS = ['city', 'trip', 'place', 'experience', 'guide', 'airport', 'list', 'day', 'area', 'airline', 'brand', 'rewards', 'card', 'howto'] as const;
+export const PHOTO_CARD_KINDS = ['city', 'trip', 'place', 'experience', 'guide', 'airport', 'list', 'day', 'area', 'airline', 'brand', 'rewards', 'card', 'howto', 'event'] as const;
 
 /** A card under an Ask AI answer (api/ask.ts builds them, components/ask-ai.tsx draws them). */
 export type AskCard =
@@ -26,6 +26,8 @@ export type AskCard =
   | { kind: 'card'; id: string; name: string; fee: string; bestFor: string; offer?: string; programName?: string; pros: string[]; cons: string[] }
   /** A rewards how-to or tool page (/rewards/learn/…, /rewards/transfers, /rewards/bonuses, /rewards/sweet-spots, /rewards/cards),
    *  or one of our travel how-to articles (/how-to/…, `travel`), with its cover and section headings. */
+  /** A city or world event (city_events): its next dates, where, and a photo. */
+  | { kind: 'event'; id: string; cityKey: string; name: string; dates: string; place: string; eventKind: string; summary: string; photo?: string; cost?: string; location?: string }
   | { kind: 'howto'; path: string; title: string; blurb: string; travel?: boolean; photo?: string; sections?: string[] }
   | { kind: 'flights'; from: string; to: string; depart: string; return?: string; adults?: number; cabin?: string }
   | { kind: 'hotels'; where: string; checkin: string; checkout: string; adults: number }
@@ -69,6 +71,8 @@ export function askCardPath(card: AskCard): string | null {
       return `/rewards/${card.id}`;
     case 'card':
       return `/rewards/cards/${card.id}`;
+    case 'event':
+      return `${cityPath(card.cityKey)}/events/${card.id.slice(card.id.indexOf('|') + 1)}`;
     case 'howto':
       return /^\/rewards\/[a-z0-9/-]*$/.test(card.path) || /^\/how-to\/[a-z0-9-]+(\?[A-Za-z0-9=&.]*)?$/.test(card.path) || /^\/news\/[a-z0-9-]+$/.test(card.path) || /^\/resources\/[a-z0-9/-]*$/.test(card.path) ? card.path : null;
     default:
