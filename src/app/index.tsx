@@ -9,7 +9,7 @@ import { guideHref } from '@/components/guide-ui';
 import { FlightDealCard } from '@/components/flight-deal-card';
 import { IdeaIconRow } from '@/components/home-cards';
 import { AskBox } from '@/components/ask-box';
-import { GuideCard, guideEntries, HomeSlider, HowtoCard, QuickDoors, TripStrip, type Slide } from '@/components/home-feed';
+import { GuideCard, guideEntries, HomeSlider, HowtoCard, NewsCard, QuickDoors, TripStrip, type Slide } from '@/components/home-feed';
 import { CityCard, PlacePhoto } from '@/components/place-card';
 import { PublicHome } from '@/components/home-public';
 import { Shelf } from '@/components/shelf';
@@ -52,6 +52,7 @@ import {
 } from '@/lib/store';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
+import { NEWS } from '@/lib/news-data';
 import { TRAVEL_HOWTOS } from '@/lib/travel-howtos';
 
 const selectAllItems = (s: State) => s.items;
@@ -364,9 +365,15 @@ export default function HomeScreen() {
         </Shelf>
       )}
 
-      <Shelf title="Travel how-tos" hint="Insurance, passports, delays, money abroad and more" more={{ href: '/how-to', label: 'All how-tos' }}>
+      <Shelf title="Travel how-tos" hint="Insurance, passports, bag fees, money abroad and more" more={{ href: '/resources', label: 'All resources' }}>
         {howtos.map((h) => (
           <HowtoCard key={h.id} howto={h} />
+        ))}
+      </Shelf>
+
+      <Shelf title="Travel news" hint="Rule changes, airline news and points moves, with sources" more={{ href: '/resources?show=news', label: 'All news' }}>
+        {NEWS.slice(0, 6).map((n) => (
+          <NewsCard key={n.id} post={n} />
         ))}
       </Shelf>
 

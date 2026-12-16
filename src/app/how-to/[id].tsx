@@ -29,7 +29,7 @@ export default function HowtoScreen() {
     return (
       <Screen>
         <ThemedText themeColor="textSecondary">We don&apos;t have that guide.</ThemedText>
-        <Link href="/how-to">
+        <Link href="/resources">
           <ThemedText style={{ color: Accent }}>See all travel how-tos →</ThemedText>
         </Link>
       </Screen>
@@ -51,9 +51,9 @@ export default function HowtoScreen() {
     <Screen>
       <View style={heroUp}>
         <Photo id={`howto-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now />
-        <HeroTop links={[{ label: '← How-tos', href: '/how-to' }]} title={g.title} />
+        <HeroTop links={[{ label: '← Resources', href: '/resources' }]} title={g.title} />
         <View style={styles.heroText}>
-          <ThemedText style={styles.kicker}>Travel how-to</ThemedText>
+          <ThemedText style={styles.kicker}>{g.group === 'compare' ? 'Compare airlines' : 'Travel how-to'}</ThemedText>
           <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={3}>
             {g.title}
           </ThemedText>
@@ -83,7 +83,7 @@ export default function HowtoScreen() {
         }
       />
 
-      <CitySection title="More how-tos" more={{ href: '/how-to', label: 'All how-tos' }}>
+      <CitySection title={g.group === 'compare' ? 'More comparisons' : 'More how-tos'} more={{ href: '/resources', label: 'All resources' }}>
         <LearnTiles base="/how-to" guides={[...TRAVEL_HOWTOS.filter((o) => o.id !== g.id && o.group === g.group), ...TRAVEL_HOWTOS.filter((o) => o.group !== g.group)].slice(0, 6)} />
       </CitySection>
     </Screen>

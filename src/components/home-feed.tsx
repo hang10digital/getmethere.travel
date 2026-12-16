@@ -24,6 +24,8 @@ import { countdown } from './next-trip';
 import { ThemedText } from './themed-text';
 import { shortRange } from './trip-card';
 import { STAGE_TONE } from './trip-stage-pill';
+import { newsCoverUrl } from '@/components/news-ui';
+import { NEWS_TAGS, newsDate, newsPath, type NewsPost } from '@/lib/news-data';
 
 // ---- The slider at the top of Home -------------------------------------------------------------------
 
@@ -310,6 +312,26 @@ export function HowtoCard({ howto }: { howto: TravelHowto }) {
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
           {howto.blurb}
+        </ThemedText>
+      </Pressable>
+    </Link>
+  );
+}
+
+/** A travel news post on the Home "Travel news" shelf. */
+export function NewsCard({ post }: { post: NewsPost }) {
+  return (
+    <Link href={newsPath(post) as Href} asChild>
+      <Pressable style={{ gap: Spacing.two }} accessibilityLabel={post.title}>
+        <View style={styles.guidePhoto}>
+          <LinearGradient colors={['#1d2a30', '#3a4f5a']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <Image source={{ uri: newsCoverUrl(post) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+        </View>
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16, fontWeight: '600' }}>
+          {newsDate(post)} · {NEWS_TAGS[post.tags[0]]}
+        </ThemedText>
+        <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }} numberOfLines={2}>
+          {post.title}
         </ThemedText>
       </Pressable>
     </Link>
