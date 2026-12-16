@@ -7,11 +7,12 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type ResourcesTab = 'home' | 'how-tos' | 'compare' | 'news';
+export type ResourcesTab = 'home' | 'how-tos' | 'compare' | 'tools' | 'news';
 const TABS: { value: ResourcesTab; label: string; href: Href }[] = [
   { value: 'home', label: 'Home', href: '/resources' },
   { value: 'how-tos', label: 'How-tos', href: '/resources/how-tos' },
   { value: 'compare', label: 'Compare', href: '/resources/compare' },
+  { value: 'tools', label: 'Tools', href: '/resources/tools' },
   { value: 'news', label: 'News', href: '/resources/news' },
 ];
 

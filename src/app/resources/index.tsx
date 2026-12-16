@@ -63,12 +63,12 @@ export default function ResourcesHome() {
             </CitySection>
           );
         })}
-        <CitySection title="Handy tools" note="Quick help while you plan.">
+        <CitySection title="Handy tools" note="Live advisories, visas, delays and more." more={{ href: '/resources/tools', label: 'All tools' }}>
           <ToolCards
             items={[
-              { href: '/how-to/currency', icon: 'shuffle', title: 'Currency converter', note: 'What a price abroad is in your own money.' },
-              { href: '/documents', icon: 'lock', title: 'Travel documents', note: 'Passport expiry and traveller numbers, kept private.' },
-              { href: '/rewards/learn', icon: 'wallet', title: 'Points how-tos', note: 'Getting more from points and miles.' },
+              { href: '/resources/countries', icon: 'globe', title: 'Travel advisories and visas', note: 'Every country: advisory level, entry rules, plugs.' },
+              { href: '/resources/tools/compensation', icon: 'banknote', title: 'Delay compensation checker', note: 'What you’re owed under EU261, UK and US rules.' },
+              { href: '/resources/tools/airport-delays', icon: 'clock', title: 'US airport delays now', note: 'Live FAA ground stops and delays.' },
             ]}
           />
         </CitySection>

@@ -70,7 +70,7 @@ export function askCardPath(card: AskCard): string | null {
     case 'card':
       return `/rewards/cards/${card.id}`;
     case 'howto':
-      return /^\/rewards\/[a-z0-9/-]*$/.test(card.path) || /^\/how-to\/[a-z0-9-]+(\?[A-Za-z0-9=&.]*)?$/.test(card.path) || /^\/news\/[a-z0-9-]+$/.test(card.path) ? card.path : null;
+      return /^\/rewards\/[a-z0-9/-]*$/.test(card.path) || /^\/how-to\/[a-z0-9-]+(\?[A-Za-z0-9=&.]*)?$/.test(card.path) || /^\/news\/[a-z0-9-]+$/.test(card.path) || /^\/resources\/[a-z0-9/-]*$/.test(card.path) ? card.path : null;
     default:
       return null;
   }
