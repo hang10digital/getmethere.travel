@@ -326,8 +326,9 @@ export default function TripScreen() {
   // Every open poll on the trip (on a day or in Ideas), and the ones you haven't voted on yet.
   const polls = openSets(items);
   // In a poll only a 👍 counts (a 👎 left from before it was a poll doesn't show there).
+  // Someone who said they can't make it can still vote, but isn't nagged to.
   const needsMyVote = (set: ItineraryItem[]) =>
-    canSuggest && !!user && !set.some((i) => tripVotes.votes.some((v) => v.itemId === i.id && v.userId === user.id && v.vote === 1));
+    canSuggest && !!user && myMembership?.rsvp !== 'no' && !set.some((i) => tripVotes.votes.some((v) => v.itemId === i.id && v.userId === user.id && v.vote === 1));
   const pollsToVote = tripVotes.missingTable || people.length < 2 ? 0 : polls.filter(needsMyVote).length;
   const ideaGroups = organizeIdeas(allIdeas, ideaFilters);
   const ideasShown = ideaGroups.reduce((n, g) => n + g.items.length, 0);
