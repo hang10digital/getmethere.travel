@@ -32,7 +32,8 @@ import { TripShareSheet, type ShareMode, type StoryKind } from '@/components/tri
 import { ShareMoment } from '@/components/share-moment';
 import { useFriendVotes } from '@/lib/share-polls';
 import { TripRecapView } from '@/components/trip-recap';
-import { tripEnded } from '@/lib/trip-recap';
+import { PhotoReel } from '@/components/photo-reel';
+import { previewSlides, tripEnded } from '@/lib/trip-recap';
 import { CountryEssentials } from '@/components/country-essentials';
 import { TripDatesGrid } from '@/components/trip-dates-grid';
 import { TripPackingSheet } from '@/components/trip-packing';
@@ -47,7 +48,7 @@ import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { askTripAssistant, useHideAskBubble } from '@/lib/ask-bubble';
 import { LIMITS } from '@/lib/limits';
-import { daysBetween, formatDay, formatRange } from '@/lib/dates';
+import { daysBetween, daysUntil, formatDay, formatRange } from '@/lib/dates';
 import { scheduleOn, suggestDays } from '@/lib/suggest-day';
 import { moveClash, type MoveClash } from '@/lib/idea-date';
 import { flightDealItems } from '@/lib/deals';
@@ -326,6 +327,8 @@ export default function TripScreen() {
   // Share on social (route video, carousel, story cards); `poll` opens on a "Help us pick" card for that set.
   const [social, setSocial] = useState<{ mode: ShareMode; story?: StoryKind; poll?: string } | null>(null);
   const [friendBump, setFriendBump] = useState(0);
+  // The preview reel on an upcoming trip's cover (where in the reel it's playing from).
+  const [previewAt, setPreviewAt] = useState<number | null>(null);
   const friendVotes = useFriendVotes(trip?.id, onTrip && !!user, friendBump);
   // Group trip tools: the date grid and the packing lists open in sheets from Trip tools.
   const [datesOpen, setDatesOpen] = useState(false);
@@ -375,6 +378,12 @@ export default function TripScreen() {
   // Once a trip is over it gets a Recap (numbers, photo reel, journal). People who went open on it; anyone
   // else opens on the itinerary (the plans are what they came for) unless the link says ?tab=recap.
   const ended = tripEnded(trip, localToday());
+  // Before (and during) a trip: its plans' photos as a reel to get excited about, from a pill on the cover.
+  const toGo = trip.startDate ? daysUntil(trip.startDate) : null;
+  const preview = (ended || trip.archived ? [] : previewSlides(trip, items, (i) => photos.get(i.id) ?? i.details.photoUrl)).map((s) =>
+    // The cover counts down: "12 days to go · Lisbon · Porto".
+    s.key === 'cover' && toGo !== null && toGo > 0 ? { ...s, caption: [toGo === 1 ? 'Tomorrow' : `${toGo} days to go`, s.caption].filter(Boolean).join(' · ') } : s,
+  );
   // Trip tools is a phones-only tab: on a wider window its cards are the side column again.
   const tab: Tab =
     (chosenTab === 'tools' && wide ? null : chosenTab) ??
@@ -1352,6 +1361,17 @@ export default function TripScreen() {
           ) : null}
         </HeroTop>
         <View style={styles.heroBottom}>
+          {preview.length >= 3 ? (
+            <Pressable
+              onPress={() => setPreviewAt(0)}
+              accessibilityRole="button"
+              accessibilityLabel={`Play the trip preview, ${preview.length} photos`}
+              style={styles.reelPill}>
+              <ThemedText type="small" style={styles.reelPillText}>
+                ▶ Preview trip
+              </ThemedText>
+            </Pressable>
+          ) : null}
           {trip.startDate && trip.endDate ? (
             <ThemedText style={styles.heroDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText>
           ) : null}
@@ -1544,6 +1564,35 @@ export default function TripScreen() {
         />
       ) : null}
       {pollsUpsell ? <PollsUpsell onClose={() => setPollsUpsell(false)} /> : null}
+      {previewAt !== null && preview.length ? (
+        <PhotoReel
+          slides={preview}
+          start={previewAt}
+          title={trip.title}
+          onClose={() => setPreviewAt(null)}
+          end={
+            <View style={styles.reelEnd}>
+              <ThemedText style={styles.reelEndBig}>
+                {toGo !== null && toGo > 1 ? `${toGo} days to go` : toGo === 1 ? 'Tomorrow!' : toGo === 0 ? 'Today!' : 'One day soon'}
+              </ThemedText>
+              <ThemedText style={styles.reelEndSub}>{trip.title}</ThemedText>
+              {Platform.OS === 'web' ? (
+                <Pressable
+                  onPress={() => {
+                    setPreviewAt(null);
+                    setSocial({ mode: 'reel' });
+                  }}
+                  accessibilityRole="button"
+                  style={styles.reelShare}>
+                  <ThemedText type="smallBold" style={{ color: '#0f1a1d' }}>
+                    Share as a video
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+            </View>
+          }
+        />
+      ) : null}
       {social ? (
         <TripShareSheet
           trip={trip}
@@ -2164,6 +2213,12 @@ const styles = StyleSheet.create({
   plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   invite: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
   plannersLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1, minWidth: 0 },
+  reelPill: { alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.45)', borderColor: 'rgba(255,255,255,0.55)', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 1, marginBottom: Spacing.one },
+  reelPillText: { color: '#ffffff', fontWeight: '700' },
+  reelEnd: { alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.four },
+  reelEndBig: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', textAlign: 'center' },
+  reelEndSub: { color: '#d9e4e1', fontSize: 17, lineHeight: 24, textAlign: 'center' },
+  reelShare: { marginTop: Spacing.three, backgroundColor: '#ffffff', borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
   heroBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
   heroDates: { color: '#ffffff', fontSize: 15, fontWeight: '600', opacity: 0.95 },
   heroTitle: { color: '#ffffff', fontSize: 34, lineHeight: 40, fontWeight: '800' },

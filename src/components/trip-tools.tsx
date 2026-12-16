@@ -161,7 +161,7 @@ export function TripTools({
       {albumUrl ? <ToolLink icon="image" label="Trip photos" hint="Opens the shared photo album" onPress={() => Linking.openURL(albumUrl)} /> : null}
       <ToolLink icon="share" label="Share trip" onPress={() => setSharing(true)} />
       {onShareSocial && Platform.OS === 'web' ? (
-        <ToolLink icon="image" label="Share as image or video" hint="Route video, Instagram carousel and story cards" onPress={onShareSocial} />
+        <ToolLink icon="image" label="Share as image or video" hint="Route video, photo reel, Instagram carousel and story cards" onPress={onShareSocial} />
       ) : null}
       {dated && me ? (
         <ToolLink icon="calendarPlus" label="Live calendar" hint="Subscribe in Google, Apple or Outlook Calendar so changes show up by themselves" onPress={() => setFeeding(true)} />
@@ -299,7 +299,7 @@ function ShareTripSheet({
             <View style={{ flex: 1 }}>
               <ThemedText type="smallBold">Share as image or video</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                A route video for Reels and TikTok, an Instagram carousel, and story cards.
+                A route video or photo reel for Reels and TikTok, an Instagram carousel, and story cards.
               </ThemedText>
             </View>
             <LineIcon name="chevronRight" color={theme.textSecondary} size={16} />

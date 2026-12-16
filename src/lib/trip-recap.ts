@@ -28,6 +28,12 @@ export type TripRecap = {
 
 const sorted = (items: ItineraryItem[]) => [...items].sort((a, b) => `${a.day ?? '9999'}${itemTime(a)}`.localeCompare(`${b.day ?? '9999'}${itemTime(b)}`));
 
+/** "Lisbon · Porto · Sintra +2": the stops, kept short enough for one line. */
+const stopsLine = (stops: RouteStop[]) => {
+  const names = [...new Set(stops.map((s) => s.name.split(',')[0].trim()))];
+  return names.length > 4 ? `${names.slice(0, 3).join(' · ')} +${names.length - 3}` : names.join(' · ');
+};
+
 /** Whether a trip has ended (its last day is before `today`). */
 export const tripEnded = (trip: Pick<Trip, 'startDate' | 'endDate'>, today: string) => !!trip.startDate && (trip.endDate ?? trip.startDate) < today;
 
@@ -71,7 +77,7 @@ export function reelSlides(trip: Trip, recap: TripRecap, photoOf: (item: Itinera
     seen.add(s.url);
     slides.push(s);
   };
-  if (trip.coverUrl?.startsWith('http')) add({ key: 'cover', url: trip.coverUrl, title: trip.title, caption: recap.stops.map((s) => s.name.split(',')[0]).join(' · ') });
+  if (trip.coverUrl?.startsWith('http')) add({ key: 'cover', url: trip.coverUrl, title: trip.title, caption: stopsLine(recap.stops) });
   for (const d of recap.dayList) {
     for (const i of d.plans) {
       if (i.category !== 'stay' && i.category !== 'activity') continue;
@@ -83,3 +89,25 @@ export function reelSlides(trip: Trip, recap: TripRecap, photoOf: (item: Itinera
   }
   return slides;
 }
+
+/**
+ * The reel before a trip (something to get excited about): the same cover and plan photos in trip order,
+ * then ideas that have a photo, so a trip that's still mostly ideas has a reel too.
+ */
+export function previewSlides(trip: Trip, items: ItineraryItem[], photoOf: (item: ItineraryItem) => string | null | undefined): ReelSlide[] {
+  const slides = reelSlides(trip, tripRecap(trip, items), photoOf);
+  const seen = new Set(slides.map((s) => s.url));
+  for (const i of items) {
+    if (!i.details.idea || (i.category !== 'stay' && i.category !== 'activity')) continue;
+    const url = photoOf(i);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    const where = (i.details.location ?? '').split(',')[0].trim();
+    slides.push({ key: i.id, url, title: i.details.placeName ?? i.title, caption: ['On the wish list', where].filter(Boolean).join(' · ') });
+  }
+  return slides;
+}
+
+/** The trip's reel: what happened once it's over, else the preview. */
+export const tripReel = (trip: Trip, items: ItineraryItem[], photoOf: (item: ItineraryItem) => string | null | undefined, today: string) =>
+  tripEnded(trip, today) ? reelSlides(trip, tripRecap(trip, items), photoOf) : previewSlides(trip, items, photoOf);
