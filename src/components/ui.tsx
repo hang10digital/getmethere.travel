@@ -274,6 +274,8 @@ export function Segmented<V extends string>({
   small?: boolean;
 }) {
   const theme = useTheme();
+  // Narrow phones: tighter segments, and they may shrink (labels wrap) rather than run off the screen.
+  const narrow = useWindowDimensions().width < 440;
   return (
     <View
       accessibilityRole="tablist"
@@ -288,8 +290,8 @@ export function Segmented<V extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={o.accessibilityLabel}
-            style={[styles.seg, stretch && styles.segStretch, small && styles.segSmall, on && [styles.segOn, { backgroundColor: theme.background }]]}>
-            <ThemedText type="small" themeColor={on ? 'text' : 'textSecondary'} style={[{ fontWeight: on ? '700' : '500' }, small && styles.segSmallText]}>
+            style={[styles.seg, narrow && styles.segNarrow, stretch && styles.segStretch, small && styles.segSmall, on && [styles.segOn, { backgroundColor: theme.background }]]}>
+            <ThemedText type="small" themeColor={on ? 'text' : 'textSecondary'} style={[{ fontWeight: on ? '700' : '500', textAlign: 'center' }, narrow && !small && styles.segNarrowText, small && styles.segSmallText]}>
               {o.label}
             </ThemedText>
           </Pressable>
@@ -317,7 +319,7 @@ const styles = StyleSheet.create({
   scroll: { alignItems: 'center', paddingBottom: Spacing.six, flexGrow: 1 },
   // zIndex 1 keeps open dropdowns (place suggestions, menus) above the footer, which comes later in the page.
   content: { width: '100%', maxWidth: WideContentWidth, padding: Spacing.four, gap: Spacing.four, zIndex: 1 },
-  footer: { width: '100%', maxWidth: WideContentWidth - Spacing.four * 2, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.four, borderTopWidth: 1, paddingTop: Spacing.three, marginTop: 'auto', zIndex: 0 },
+  footer: { width: '100%', maxWidth: WideContentWidth - Spacing.four * 2, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: Spacing.four, rowGap: Spacing.two, paddingHorizontal: Spacing.four, borderTopWidth: 1, paddingTop: Spacing.three, marginTop: 'auto', zIndex: 0 },
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   button: {
     minWidth: 0,
@@ -342,8 +344,10 @@ const styles = StyleSheet.create({
   fieldHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: Spacing.two },
   input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16 },
   chip: { paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: Radius.pill, borderWidth: 1 },
-  segTrack: { flexDirection: 'row', alignSelf: 'flex-start', padding: 3, borderRadius: Radius.control, borderWidth: 1, gap: 2 },
-  seg: { paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: Radius.control - 3 },
+  segTrack: { flexDirection: 'row', alignSelf: 'flex-start', maxWidth: '100%', padding: 3, borderRadius: Radius.control, borderWidth: 1, gap: 2 },
+  seg: { flexShrink: 1, justifyContent: 'center', paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: Radius.control - 3 },
+  segNarrow: { paddingHorizontal: Spacing.two },
+  segNarrowText: { fontSize: 13 },
   segStretch: { flex: 1, alignItems: 'center', paddingVertical: Spacing.two },
   segTrackSmall: { padding: 2, borderRadius: 8 },
   segSmall: { paddingVertical: 2, paddingHorizontal: Spacing.two, borderRadius: 6 },

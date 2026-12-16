@@ -123,15 +123,17 @@ export function CitySection({
   more?: { href: Href; label: string };
   children: React.ReactNode;
 }) {
+  // Phones: a smaller title, and the "See all" link never squeezed onto two lines.
+  const phone = useWindowDimensions().width < 600;
   return (
     <View style={{ gap: Spacing.three, marginTop: Spacing.two }}>
       <View style={{ gap: Spacing.one }}>
         <View style={styles.sectionHead}>
-          <ThemedText type="subtitle" style={[styles.sectionTitle, { flexShrink: 1 }]}>
+          <ThemedText type="subtitle" style={[styles.sectionTitle, phone && styles.sectionTitlePhone, { flexShrink: 1 }]}>
             {title}
           </ThemedText>
           {more ? (
-            <Link href={more.href}>
+            <Link href={more.href} style={{ flexShrink: 0 }}>
               <ThemedText type="smallBold" style={{ color: Accent }}>
                 {more.label} →
               </ThemedText>
@@ -667,6 +669,7 @@ const styles = StyleSheet.create({
   pageTitle: { fontSize: 34, lineHeight: 40 },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: Spacing.three },
   sectionTitle: { fontSize: 24, lineHeight: 30 },
+  sectionTitlePhone: { fontSize: 21, lineHeight: 27 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   statCell: { flex: 1, minWidth: 0 },
   statCellNarrow: { width: '50%' },

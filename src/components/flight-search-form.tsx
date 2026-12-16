@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   step: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: Spacing.two },
   barPhone: { flexDirection: 'column', flexWrap: 'nowrap' },
-  places: { flexDirection: 'row', alignItems: 'center', flexGrow: 2, flexBasis: 440, minWidth: 0 },
+  places: { flexDirection: 'row', alignItems: 'center', flexGrow: 2, flexShrink: 1, flexBasis: 440, minWidth: 0 },
   placesPhone: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two, flexBasis: 'auto' },
   place: { flex: 1, minWidth: 0 },
   swap: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginHorizontal: -10, zIndex: 3 },

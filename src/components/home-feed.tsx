@@ -232,7 +232,8 @@ export function QuickDoors() {
               <LineIcon name={d.icon} size={18} color={theme.text} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <ThemedText type="smallBold" numberOfLines={1}>
+              {/* Two lines on phones so "Points & miles" isn't cut to "Points & …". */}
+              <ThemedText type="smallBold" numberOfLines={narrow ? 2 : 1}>
                 {d.label}
               </ThemedText>
               {!narrow ? (
@@ -358,7 +359,7 @@ const styles = StyleSheet.create({
   stageDot: { width: 7, height: 7, borderRadius: 4 },
   doors: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   door: { flexGrow: 1, flexBasis: 170, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
-  doorNarrow: { flexBasis: 140 },
+  doorNarrow: { flexBasis: 140, paddingHorizontal: Spacing.two + 2 },
   doorIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   guidePhoto: { height: 170, borderRadius: 16, overflow: 'hidden' },
 });

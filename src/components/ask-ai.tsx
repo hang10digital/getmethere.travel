@@ -338,7 +338,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
           onChangeText={write}
           multiline
           maxLength={ASK_MESSAGE_MAX}
-          placeholder={dictation.listening ? 'Listening… say your question' : big ? 'Ask anything: where to go, how to get there, what people love…' : messages.length ? 'Ask a follow-up…' : 'Ask anything about travel…'}
+          placeholder={dictation.listening ? 'Listening… say your question' : big && !phone ? 'Ask anything: where to go, how to get there, what people love…' : messages.length ? 'Ask a follow-up…' : 'Ask anything about travel…'}
           placeholderTextColor={theme.textSecondary}
           style={[big ? [styles.promptInput, { height: bigBox.height }] : [styles.input, { height: small.height }], { color: theme.text }, big && phone && { fontSize: 17 }]}
           onContentSizeChange={big ? bigBox.onContentSizeChange : small.onContentSizeChange}
@@ -357,8 +357,9 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
           disabled={busy || !text.trim()}
           accessibilityRole="button"
           accessibilityLabel="Ask"
-          style={({ pressed }) => [styles.sendBtn, { opacity: busy || !text.trim() ? 0.45 : pressed ? 0.8 : 1 }, big && styles.sendBig]}>
-          {big ? <ThemedText style={{ color: '#ffffff', fontWeight: '800', fontSize: 16 }}>Ask</ThemedText> : null}
+          style={({ pressed }) => [styles.sendBtn, { opacity: busy || !text.trim() ? 0.45 : pressed ? 0.8 : 1 }, big && styles.sendBig, big && phone && styles.sendBigPhone]}>
+          {/* Phones keep the box wide: just the arrow, no "Ask" label. */}
+          {big && !phone ? <ThemedText style={{ color: '#ffffff', fontWeight: '800', fontSize: 16 }}>Ask</ThemedText> : null}
           <LineIcon name="arrowUp" color="#ffffff" size={big ? 18 : 20} />
         </Pressable>
       </View>
@@ -1558,6 +1559,7 @@ const styles = StyleSheet.create({
   },
   micBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
+  sendBigPhone: { width: 48, height: 48, paddingHorizontal: 0 },
   sendBig: { width: 'auto', height: 52, borderRadius: Radius.button + 2, flexDirection: 'row', gap: Spacing.two, paddingHorizontal: 22, margin: 4 },
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   lockedText: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 64, paddingLeft: Spacing.one },

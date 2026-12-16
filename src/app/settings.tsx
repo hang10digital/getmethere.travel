@@ -393,7 +393,7 @@ function PrefRow({ label, children }: { label: string; children: ReactNode }) {
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: Spacing.two },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four, alignItems: 'flex-start' },
-  main: { flexGrow: 2, flexBasis: 480, gap: Spacing.four, minWidth: 280 },
+  main: { flexGrow: 2, flexShrink: 1, flexBasis: 480, gap: Spacing.four, minWidth: 280 },
   side: { flexGrow: 1, flexBasis: 300, gap: Spacing.four, minWidth: 260 },
   section: { borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.three },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

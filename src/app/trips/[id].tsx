@@ -1,7 +1,7 @@
 import { usePageTitle } from '@/lib/nav-trail';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { Linking, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
@@ -2131,8 +2131,13 @@ export default function TripScreen() {
 
 function Tabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string }[]; value: Tab; onChange: (t: Tab) => void }) {
   const theme = useTheme();
+  // On phones the tabs are wider than the screen, so the row slides sideways instead of cutting off Budget and Trip settings.
   return (
-    <View style={[styles.tabs, { borderColor: theme.backgroundSelected }]}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={[styles.tabsScroll, { borderColor: theme.backgroundSelected }]}
+      contentContainerStyle={styles.tabs}>
       {tabs.map((t) => {
         const active = t.value === value;
         return (
@@ -2143,7 +2148,7 @@ function Tabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string }[]
           </Pressable>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -2167,8 +2172,9 @@ const styles = StyleSheet.create({
   heroTitle: { color: '#ffffff', fontSize: 34, lineHeight: 40, fontWeight: '800' },
   pill: { backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
   pillText: { color: '#11181C', fontWeight: '600' },
-  tabs: { flexDirection: 'row', gap: Spacing.four, borderBottomWidth: 1 },
-  tab: { paddingVertical: Spacing.two, borderBottomWidth: 3, borderColor: 'transparent', marginBottom: -1 },
+  tabsScroll: { flexGrow: 0, borderBottomWidth: 1 },
+  tabs: { flexDirection: 'row', gap: Spacing.four },
+  tab: { paddingVertical: Spacing.two, borderBottomWidth: 3, borderColor: 'transparent' },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, zIndex: 10 },
   toolbarRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginLeft: 'auto', zIndex: 10 },
   addButton: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two + 4, paddingVertical: 6 },

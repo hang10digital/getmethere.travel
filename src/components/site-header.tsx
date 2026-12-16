@@ -1,6 +1,6 @@
 import { Link, router, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, WideContentWidth, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -56,15 +56,43 @@ export function SiteHeader() {
   };
 
   const balance = useCreditBalance(user?.id, user?.plan);
+  // Phones: brand and icons on one row, the page links spread across a second row (no ragged wrap).
+  const { width } = useWindowDimensions();
+  const phone = width < 640;
 
   // A pro planner's client link (/c/<code>) carries the planner's branding, not ours.
   if (pathname.startsWith('/c/')) return null;
   // The first-run welcome is a focused flow with its own top bar (Back, progress, Skip).
   if (pathname === '/welcome') return null;
 
+  // The bell, light/dark switch and account menu: on the links row on wide screens, beside the brand on phones.
+  const tools = (
+    <>
+      {user ? <NotificationBell userId={user.id} /> : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        onPress={() => setScheme(scheme === 'dark' ? 'light' : 'dark')}
+        hitSlop={8}>
+        <ThemedText style={styles.toggle}>{scheme === 'dark' ? '☀️' : '🌙'}</ThemedText>
+      </Pressable>
+      {user ? (
+        <AccountMenu compact={phone} user={user} isAdmin={!!isAdmin} supportUnread={supportReplies} friendRequests={friendRequests} />
+      ) : (
+        <Link href="/sign-in" asChild>
+          <Pressable style={styles.account}>
+            <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
+              Sign in
+            </ThemedText>
+          </Pressable>
+        </Link>
+      )}
+    </>
+  );
+
   return (
     <ThemedView type="backgroundElement" style={styles.bar}>
-      <View style={styles.inner}>
+      <View style={[styles.inner, phone && styles.innerPhone]}>
         <Link href="/" asChild>
           <Pressable>
             <ThemedText type="smallBold" style={styles.brand}>
@@ -72,7 +100,8 @@ export function SiteHeader() {
             </ThemedText>
           </Pressable>
         </Link>
-        <View style={styles.links}>
+        {phone ? <View style={styles.tools}>{tools}</View> : null}
+        <View style={phone ? styles.phoneLinks : styles.links}>
           {LINKS.filter((l) => user || !l.signedIn).map((l) => {
             const active =
               l.href === '/'
@@ -114,25 +143,7 @@ export function SiteHeader() {
               </Link>
             );
           })}
-          {user ? <NotificationBell userId={user.id} /> : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            onPress={() => setScheme(scheme === 'dark' ? 'light' : 'dark')}
-            hitSlop={8}>
-            <ThemedText style={styles.toggle}>{scheme === 'dark' ? '☀️' : '🌙'}</ThemedText>
-          </Pressable>
-          {user ? (
-            <AccountMenu user={user} isAdmin={!!isAdmin} supportUnread={supportReplies} friendRequests={friendRequests} />
-          ) : (
-            <Link href="/sign-in" asChild>
-              <Pressable style={styles.account}>
-                <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
-                  Sign in
-                </ThemedText>
-              </Pressable>
-            </Link>
-          )}
+          {phone ? null : tools}
         </View>
       </View>
     </ThemedView>
@@ -140,7 +151,7 @@ export function SiteHeader() {
 }
 
 const styles = StyleSheet.create({
-  linkWrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  linkWrap: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32 },
   badge: { minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#ffffff', fontSize: 10, lineHeight: 12, fontWeight: '800' },
   creditPill: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: `${Accent}1A` },
@@ -157,7 +168,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: Spacing.two,
   },
+  innerPhone: { paddingVertical: Spacing.two, rowGap: Spacing.one },
   brand: { fontSize: 18 },
+  tools: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  // Full-width second row on phones, links spread evenly with roomy tap areas.
+  phoneLinks: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   links: { flexDirection: 'row', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two, flexWrap: 'wrap', flexShrink: 1 },
   active: { textDecorationLine: 'underline' },
   toggle: { fontSize: 18, lineHeight: 22 },

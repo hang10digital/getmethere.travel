@@ -715,22 +715,26 @@ export function DayHeader({
         <ThemedText style={styles.dateNum}>{date.getUTCDate()}</ThemedText>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, flexWrap: 'wrap' }}>
-          <ThemedText style={styles.dayTitle}>Day {index + 1}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {weekday}
-          </ThemedText>
-          <View style={{ flex: 1 }} />
-          {action ?? (count ? (
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-              {count === 1 ? '1 plan' : `${count} plans`}
+        {/* Day and weekday may wrap; the count, + and arrow stay together on the right, so phones never drop the arrow onto its own line. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', columnGap: Spacing.two, flexWrap: 'wrap' }}>
+            <ThemedText style={styles.dayTitle}>Day {index + 1}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {weekday}
             </ThemedText>
-          ) : null)}
-          {onToggle ? (
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-              {folded ? '▸' : '▾'}
-            </ThemedText>
-          ) : null}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 0 }}>
+            {action ?? (count ? (
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                {count === 1 ? '1 plan' : `${count} plans`}
+              </ThemedText>
+            ) : null)}
+            {onToggle ? (
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                {folded ? '▸' : '▾'}
+              </ThemedText>
+            ) : null}
+          </View>
         </View>
         {places.length ? (
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>

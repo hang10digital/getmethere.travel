@@ -155,7 +155,8 @@ export function DealCard({
             {[kicker, badge].filter(Boolean).join(' · ')}
           </ThemedText>
           {price && priceNote ? (
-            <ThemedText type="small" themeColor="textSecondary">
+            // One line under the price; the route beside it gives way with "…" on narrow cards.
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 0, maxWidth: '60%' }}>
               {priceNote}
             </ThemedText>
           ) : null}
