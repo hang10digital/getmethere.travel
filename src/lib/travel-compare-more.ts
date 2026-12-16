@@ -16,7 +16,7 @@ const L = {
   driving: { href: '/how-to/driving-abroad', icon: 'car', title: 'Driving abroad', note: 'Permits, tolls and road rules.' },
   cardCover: { href: '/how-to/card-trip-protection', icon: 'wallet', title: 'Trip cover from your card', note: 'Including rental car cover.' },
   lounges: { href: '/flights/lounges', icon: 'luggage', title: 'Lounges', note: 'Lounges at 25 airports.' },
-  wallet: { href: '/wallet', icon: 'wallet', title: 'Your wallet', note: 'Which of your cards open lounges.' },
+  wallet: { href: '/settings/wallet', icon: 'wallet', title: 'Your wallet', note: 'Which of your cards open lounges.' },
   basic: { href: '/how-to/basic-economy-compared', icon: 'tag', title: 'Basic economy compared', note: 'What the cheapest fares leave out.' },
   bags: { href: '/how-to/checked-bag-fees', icon: 'luggage', title: 'Bag fees by airline', note: 'Checked bag prices side by side.' },
   sizes: { href: '/how-to/carry-on-sizes', icon: 'luggage', title: 'Carry-on sizes', note: 'What fits on each airline.' },

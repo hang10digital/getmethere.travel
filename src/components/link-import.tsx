@@ -135,7 +135,7 @@ export function LinkImportForm({
 
       <ErrorText message={error} />
       {noCredits ? (
-        <Link href="/account/billing" style={{ color: Accent, fontWeight: '700' }}>
+        <Link href="/settings/account" style={{ color: Accent, fontWeight: '700' }}>
           Top up Travel credits →
         </Link>
       ) : null}

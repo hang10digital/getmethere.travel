@@ -52,7 +52,7 @@ export type TravelHowto = LearnGuide & {
 // Our pages these articles link to, worded the same everywhere.
 const T = {
   cards: { href: '/rewards/cards', icon: 'wallet', title: 'Travel cards', note: 'Which cards include trip cover, lounges and no foreign fees.' },
-  documents: { href: '/documents', icon: 'lock', title: 'Travel documents', note: 'Keep passport expiry and traveller numbers in one private place.' },
+  documents: { href: '/settings/travel', icon: 'lock', title: 'Travel documents', note: 'Keep passport expiry and traveller numbers in one private place.' },
   flights: { href: '/flights/search', icon: 'plane', title: 'Flight search', note: 'Every flight on a route, with times and stops.' },
   airports: { href: '/airports', icon: 'globe', title: 'Airport guides', note: 'Terminals, security, lounges and getting into town.' },
   lounges: { href: '/flights/lounges', icon: 'luggage', title: 'Lounges', note: 'Somewhere calm to wait out a delay.' },
@@ -556,7 +556,7 @@ const FIRST_HOWTOS: TravelHowto[] = [
               'Add your **Known Traveler Number** to every airline profile, and to bookings made before you had it.',
               'Look for the PreCheck mark on your boarding pass. No mark, no PreCheck lane.',
               'The name on the booking must match your membership exactly.',
-              'Save your number in [travel documents](/documents) so it’s handy when booking.',
+              'Save your number in [travel documents](/settings/travel) so it’s handy when booking.',
             ],
           },
           { kind: 'note', title: 'No Global Entry yet?', text: 'US citizens can use the free Mobile Passport Control app at many airports to get through customs faster.' },

@@ -260,7 +260,7 @@ function FileAiState({ state, canRead, onRead }: { state: AiState; canRead: bool
     return (
       <ThemedText type="small" themeColor="textSecondary" style={styles.aiText}>
         Looks like an ID.{' '}
-        <ThemedText type="small" style={[styles.aiText, { color: Accent, fontWeight: '600' }]} onPress={() => router.push('/documents')}>
+        <ThemedText type="small" style={[styles.aiText, { color: Accent, fontWeight: '600' }]} onPress={() => router.push('/settings/travel')}>
           Travel documents →
         </ThemedText>
       </ThemedText>

@@ -62,7 +62,7 @@ export function LoyaltyBox({ title, lines, walletLabel, guide }: { title: string
             </Link>
           ) : null}
           {walletLabel ? (
-            <Link href="/wallet">
+            <Link href="/settings/wallet">
               <ThemedText type="smallBold" style={{ color: '#0B3B35', textDecorationLine: 'underline' }}>
                 {walletLabel}
               </ThemedText>

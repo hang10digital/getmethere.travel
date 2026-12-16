@@ -13,7 +13,8 @@ import { selectAuthReady, selectCurrentUser, selectMyTripsAll, useStore } from '
 
 /**
  * Your own profile, the way you'd show it off: every trip you're on (private ones marked), with Edit,
- * Share and Settings. Account details, privacy and preferences live on /settings.
+ * Share and Settings. Everything you manage (profile details, privacy, travel info, wallet, notifications,
+ * preferences, plan) lives in the Settings tabs (/settings/<tab>).
  */
 export default function AccountScreen() {
   const user = useStore(selectCurrentUser);
@@ -31,7 +32,7 @@ export default function AccountScreen() {
         own
         actions={
           <>
-            <Link href="/profile/edit" asChild>
+            <Link href="/settings/profile" asChild>
               <Pressable hitSlop={6} style={{ borderWidth: 1, borderColor: Accent, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
                 <ThemedText type="smallBold" style={{ color: Accent }}>
                   Edit profile
@@ -40,8 +41,7 @@ export default function AccountScreen() {
             </Link>
             <ShareProfile user={user} own />
             <QuietLink href={profilePath(user)} label="View as others see it" muted />
-            <QuietLink href="/family" label="Your family" muted />
-            <QuietLink href="/settings" label="Settings" muted />
+            <QuietLink href="/settings/profile" label="Settings" muted />
           </>
         }
       />

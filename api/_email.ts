@@ -187,7 +187,7 @@ export async function sendTemplate(
     reason: def.category ? `You’re getting this because ${categoryLabel(def.category).toLowerCase()} emails are on for your account.` : undefined,
     unsubscribeUrl: unsub,
     categoryLabel: def.category ? categoryLabel(def.category).toLowerCase() : undefined,
-    settingsUrl: def.category ? `${SITE}/account/notifications` : undefined,
+    settingsUrl: def.category ? `${SITE}/settings/notifications` : undefined,
   });
   const headers: Record<string, string> = {};
   if (unsub) {

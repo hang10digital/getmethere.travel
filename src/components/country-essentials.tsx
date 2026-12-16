@@ -65,7 +65,7 @@ function EntryLinks({ codes }: { codes: string[] }) {
       {!passports.codes.length && passports.loaded ? (
         <ThemedText type="small" themeColor="textSecondary">
           Visa rules depend on your passport.{' '}
-          <Link href="/settings">
+          <Link href="/settings/travel">
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
               Add your nationality
             </ThemedText>

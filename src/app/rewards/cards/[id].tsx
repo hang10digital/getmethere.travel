@@ -167,7 +167,7 @@ function CardPage({ g, card }: { g: CardGuide; card: CardProduct }) {
   const tools: ToolLink[] = [
     ...(program ? [{ href: rewardsHref(program.id), icon: 'globe' as const, title: `${fullName(program)} guide`, note: 'Transfer partners, how to book and the good uses.' }] : []),
     { href: `/rewards/tools?program=${g.program}`, icon: 'sliders', title: 'Is it worth it?', note: 'Check what your points get you on an award.' },
-    { href: '/wallet', icon: 'wallet', title: mine ? 'Your wallet' : 'Add it to your wallet', note: 'See which lounges and perks you can use on each trip.' },
+    { href: '/settings/wallet', icon: 'wallet', title: mine ? 'Your wallet' : 'Add it to your wallet', note: 'See which lounges and perks you can use on each trip.' },
     { href: '/rewards/cards', icon: 'copy', title: 'Compare cards', note: 'Every card we cover, by fee, earning and offer.' },
   ];
 

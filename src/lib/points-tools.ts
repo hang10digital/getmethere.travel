@@ -99,7 +99,7 @@ export const POINTS_TOOLS: PointsTool[] = [
       { icon: 'sliders', label: 'You get', value: 'A dollar value per program and in total' },
     ],
     steps: [
-      { title: 'Add your balances', text: 'Put your points in [your wallet](/wallet) once and they show here, valued, every time.' },
+      { title: 'Add your balances', text: 'Put your points in [your wallet](/settings/wallet) once and they show here, valued, every time.' },
       { title: 'Or try any balance', text: 'Pick a program and type a balance to see it in dollars.' },
       { title: 'Use the number as a yardstick', text: 'Compare it with what an award would save you. If an award gets less, cash may be better.' },
     ],

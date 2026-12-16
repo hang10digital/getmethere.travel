@@ -99,7 +99,7 @@ export function NotificationBell({ userId }: { userId: string }) {
                   See all
                 </ThemedText>
               </Pressable>
-              <Pressable onPress={() => go('/alerts')} hitSlop={6}>
+              <Pressable onPress={() => go('/settings/notifications')} hitSlop={6}>
                 <ThemedText type="small" themeColor="textSecondary">
                   Alerts
                 </ThemedText>
@@ -118,7 +118,7 @@ export function EmptyNotes({ onGo }: { onGo: (href: string) => void }) {
       <ThemedText type="small" themeColor="textSecondary">
         Nothing yet. Fare alert matches, lower prices on your bookings, trip invites, replies to you and to-dos you&apos;re given show up here.
       </ThemedText>
-      <Pressable onPress={() => onGo('/alerts')} hitSlop={6}>
+      <Pressable onPress={() => onGo('/settings/notifications')} hitSlop={6}>
         <ThemedText type="small" style={{ color: Accent }}>
           Set up a fare alert
         </ThemedText>

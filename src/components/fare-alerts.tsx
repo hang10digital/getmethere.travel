@@ -149,7 +149,7 @@ export function AlertSheet({ start, editing, onClose }: { start: NewAlert; editi
                   size="sm"
                   onPress={() => {
                     onClose();
-                    router.push('/alerts');
+                    router.push('/settings/notifications');
                   }}
                 />
               </Row>

@@ -599,7 +599,7 @@ export async function POST(request: Request): Promise<Response> {
 
   if (op === 'push-test') {
     if (!pushReady()) return reply({ error: 'Push isn’t set up on the server yet.' }, 503);
-    const n = await pushTo(svc, [user.id], { title: 'Flight alerts are on', body: 'This is how gate changes and delays will show up on this device.', url: '/alerts', tag: 'push-test' });
+    const n = await pushTo(svc, [user.id], { title: 'Flight alerts are on', body: 'This is how gate changes and delays will show up on this device.', url: '/settings/notifications', tag: 'push-test' });
     return reply({ sent: n });
   }
 

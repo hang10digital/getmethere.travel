@@ -385,7 +385,7 @@ function TravelSection({ summary, own, first, userId, trips }: { summary: Travel
     .filter((c) => !!c)
     .sort((a, b) => a!.name.localeCompare(b!.name));
   return (
-    <Section title={own ? 'Your travels' : `${first}’s travels`} more={own ? { label: 'Edit countries', href: '/profile/edit' } : undefined}>
+    <Section title={own ? 'Your travels' : `${first}’s travels`} more={own ? { label: 'Edit countries', href: '/settings/profile' } : undefined}>
       <WorldMap visited={s.countries} pins={s.pins} countryTrips={s.countryTrips} />
       {names.length ? (
         <ThemedText style={styles.flags} accessibilityLabel={names.map((c) => c!.name).join(', ')}>
@@ -511,7 +511,7 @@ function YearLink({ year, own, first, userId }: { year: string; own?: boolean; f
   );
 }
 
-type More = { label: string; href: '/people?tab=friends' | '/profile/edit' } | { label: string; onPress: () => void };
+type More = { label: string; href: '/people?tab=friends' | '/settings/profile' } | { label: string; onPress: () => void };
 
 function Section({ title, children, more }: { title: string; children: ReactNode; more?: More }) {
   return (
@@ -544,7 +544,7 @@ function Section({ title, children, more }: { title: string; children: ReactNode
 /** A quiet link to the profile editor, shown in place of an empty section on your own profile. */
 function Prompt({ text }: { text: string }) {
   return (
-    <Link href="/profile/edit" asChild>
+    <Link href="/settings/profile" asChild>
       <Pressable hitSlop={6} style={{ alignSelf: 'flex-start' }}>
         <ThemedText type="small" style={{ color: Accent }}>
           + {text}

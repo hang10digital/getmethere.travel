@@ -1,10 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { formatCredits, getAiCredits, latestAiCredits, onCreditsChange, shortCredits } from '@/lib/ai-trip';
 import { signOut } from '@/lib/api';
+import { setScheme, useScheme } from '@/lib/color-scheme';
 import { useMyBusinesses } from '@/lib/business';
 import { isPro, loadInquiries } from '@/lib/pro';
 import type { User } from '@/lib/types';
@@ -12,7 +14,28 @@ import type { User } from '@/lib/types';
 import { Avatar } from './avatar';
 import { ThemedText } from './themed-text';
 
-type Entry = { label: string; href?: string; badge?: number; onPress?: () => void; divider?: boolean };
+type Entry = {
+  label: string;
+  href?: string;
+  badge?: number;
+  onPress?: () => void;
+  divider?: boolean;
+  /** Quiet text on the right (the Travel credits balance). */
+  value?: string;
+  /** A switch on the right instead (Dark mode). Tapping the row flips it. */
+  toggle?: boolean;
+};
+
+/** The signed-in traveller's Travel credits, kept fresh as AI features spend them. Null when unreadable. */
+function useCreditBalance(userId: string, plan: Parameters<typeof getAiCredits>[0]) {
+  const [total, setTotal] = useState<number | null>(latestAiCredits()?.total ?? null);
+  useEffect(() => {
+    const off = onCreditsChange((c) => setTotal(c ? c.total : null));
+    getAiCredits(plan).catch(() => null);
+    return off;
+  }, [userId, plan]);
+  return total;
+}
 
 /**
  * The avatar + first name at the top right. Opens a calm list of account places.
@@ -43,6 +66,8 @@ export function AccountMenu({
   const anchor = useRef<React.ComponentRef<typeof View>>(null);
   // Pro planners: "Plan my trip" requests they haven't opened yet.
   const [newRequests, setNewRequests] = useState(0);
+  const balance = useCreditBalance(user.id, user.plan);
+  const scheme = useScheme();
   const pro = isPro(user.plan);
   // Business owners (or anyone with a claim in) get their dashboard here; nobody else sees business links.
   const biz = useMyBusinesses(user.id).data;
@@ -75,17 +100,17 @@ export function AccountMenu({
     router.push(href as never);
   };
 
-  // Your own places first, then account housekeeping, then Admin and Sign out.
+  // Your balance and your own places first, then Settings (every account page is a tab there), then Admin and Sign out.
   const entries: Entry[] = [
+    ...(balance !== null ? [{ label: '✨ Travel credits', href: '/credits', value: shortCredits(balance) } as Entry] : []),
     { label: 'People', href: '/people', badge: friendRequests },
     // Pro planners: their public profile, branding and trip requests.
     ...(pro ? [{ label: 'Planner profile', href: '/pro', badge: newRequests } as Entry] : []),
     ...(pro ? [{ label: 'Clients', href: '/clients' } as Entry] : []),
-    { label: 'Cards & memberships', href: '/wallet' },
-    { label: 'Travel documents', href: '/documents' },
     ...(owner ? [{ label: 'Your businesses', href: '/business/dashboard' } as Entry] : []),
-    { label: 'Settings', href: '/settings', divider: true },
-    { label: 'Plan & billing', href: '/account/billing' },
+    { label: 'Settings', href: '/settings/profile', divider: true },
+    { label: 'Plan & billing', href: '/settings/account' },
+    { label: 'Dark mode', toggle: true, onPress: () => setScheme(scheme === 'dark' ? 'light' : 'dark') },
     { label: 'Help & support', href: '/support', badge: supportUnread },
     ...(isAdmin ? [{ label: 'Admin', href: '/admin', divider: true } as Entry] : []),
     {
@@ -152,10 +177,27 @@ export function AccountMenu({
               <View key={e.label}>
                 {e.divider ? <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} /> : null}
                 <Pressable
-                  accessibilityRole="menuitem"
+                  accessibilityRole={e.toggle ? 'switch' : 'menuitem'}
+                  accessibilityState={e.toggle ? { checked: scheme === 'dark' } : undefined}
+                  accessibilityLabel={e.value && balance !== null ? `${formatCredits(balance)} Travel credits. Top up` : undefined}
                   onPress={() => (e.href ? go(e.href) : e.onPress?.())}
                   style={({ pressed }) => [styles.item, (pressed || undefined) && { backgroundColor: theme.backgroundElement }]}>
                   <ThemedText type="small">{e.label}</ThemedText>
+                  {e.value ? (
+                    <View style={styles.valuePill}>
+                      <ThemedText type="small" themeColor="textSecondary" style={styles.valueText}>
+                        {e.value}
+                      </ThemedText>
+                    </View>
+                  ) : null}
+                  {e.toggle ? (
+                    <Switch
+                      value={scheme === 'dark'}
+                      onValueChange={(v) => setScheme(v ? 'dark' : 'light')}
+                      trackColor={{ true: Accent, false: theme.backgroundSelected }}
+                      style={styles.switch}
+                    />
+                  ) : null}
                   {e.badge ? (
                     <View style={styles.badge}>
                       <ThemedText style={styles.badgeText}>{e.badge}</ThemedText>
@@ -180,6 +222,9 @@ const styles = StyleSheet.create({
   sheet: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: Spacing.four },
   who: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
   item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
+  valuePill: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 999, backgroundColor: `${Accent}1A` },
+  valueText: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  switch: { transform: [{ scale: 0.8 }], marginVertical: -6 },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: Spacing.one },
   badge: { minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#ffffff', fontSize: 10, lineHeight: 12, fontWeight: '800' },

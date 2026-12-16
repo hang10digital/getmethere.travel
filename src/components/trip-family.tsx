@@ -126,14 +126,14 @@ export function TripFamilyPanel({
                 />
               ))}
             </Row>
-            <Link href="/family" style={{ color: Accent, fontSize: 13, fontWeight: '600' }}>
+            <Link href="/settings/travel" style={{ color: Accent, fontSize: 13, fontWeight: '600' }}>
               Edit your family
             </Link>
           </View>
         ) : mine.loaded && !mine.missingTable ? (
           <ThemedText type="small" themeColor="textSecondary">
             Travelling with kids or a pet?{' '}
-            <Link href="/family" style={{ color: Accent, fontWeight: '600' }}>
+            <Link href="/settings/travel" style={{ color: Accent, fontWeight: '600' }}>
               Add your family
             </Link>{' '}
             once on your profile, then put them on any trip in one tap.
