@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Linking, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { onPhotoText } from './photo-scrim';
 import { LineIcon, type LineIconName } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { CharCount, Grid } from '@/components/ui';
@@ -898,9 +899,9 @@ const styles = StyleSheet.create({
   modeTab: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   modeTabOn: { backgroundColor: '#ffffff' },
   modeText: { color: '#ffffff', fontSize: 14, fontWeight: '800' },
-  eyebrow: { color: '#ffffff', fontSize: 13, fontWeight: '800', letterSpacing: 1.5, opacity: 0.9 },
-  headline: { color: '#ffffff', fontSize: 46, lineHeight: 52, fontWeight: '800', letterSpacing: -0.5 },
-  sub: { color: 'rgba(255,255,255,0.92)', fontSize: 17, lineHeight: 25 },
+  eyebrow: { color: '#ffffff', fontSize: 13, fontWeight: '800', letterSpacing: 1.5, ...onPhotoText },
+  headline: { color: '#ffffff', fontSize: 46, lineHeight: 52, fontWeight: '800', letterSpacing: -0.5, ...onPhotoText },
+  sub: { color: '#ffffff', fontSize: 17, lineHeight: 25, ...onPhotoText },
   promptCard: {
     borderRadius: 18,
     overflow: 'hidden',

@@ -1,3 +1,4 @@
+import { onPhotoText } from '@/components/photo-scrim';
 import { Image } from '@/components/image';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -168,7 +169,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
       {/* One cover box whatever we have, so nothing jumps when the photo list loads: the photo, else a calm plain cover. */}
       <View style={heroUp}>
         {photo ? (
-          <Photo id={`airport-${a.code}`} url={commonsUrl(photo)} icon="✈️" height={narrow ? 260 : 340} now />
+          <Photo id={`airport-${a.code}`} url={commonsUrl(photo)} icon="✈️" height={narrow ? 260 : 340} now hero />
         ) : (
           <View style={[styles.plain, { height: narrow ? 260 : 340 }]}>
             {world !== undefined ? (
@@ -556,8 +557,8 @@ const styles = StyleSheet.create({
   plainCodeSmall: { fontSize: 104, lineHeight: 112, top: Spacing.five + Spacing.two },
   plainPlane: { position: 'absolute', right: Spacing.four + 4, bottom: Spacing.four + 4 },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
-  kicker: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', opacity: 0.9 },
-  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
+  kicker: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', ...onPhotoText },
+  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', ...onPhotoText },
   heroTitleSmall: { fontSize: 28, lineHeight: 34 },
   facts: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   fact: { flexDirection: 'row', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },

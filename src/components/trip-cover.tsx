@@ -6,6 +6,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { coverGradient } from '@/constants/theme';
 import type { Trip } from '@/lib/types';
 
+import { PhotoScrim } from './photo-scrim';
 import { ThemedText } from './themed-text';
 
 /**
@@ -17,11 +18,14 @@ export function TripCover({
   height,
   children,
   style,
+  hero = false,
 }: {
   trip: Pick<Trip, 'id' | 'coverUrl' | 'coverEmoji'>;
   height: number;
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** The trip page's own cover, with the title over it: the stronger shared shade (PhotoScrim). */
+  hero?: boolean;
 }) {
   return (
     <View style={[styles.cover, { height }, style]}>
@@ -34,12 +38,16 @@ export function TripCover({
       {trip.coverUrl ? (
         <Image source={{ uri: trip.coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
       ) : null}
-      <LinearGradient
-        colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0.65)']}
-        locations={[0, 0.45, 1]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
+      {hero ? (
+        <PhotoScrim />
+      ) : (
+        <LinearGradient
+          colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0.65)']}
+          locations={[0, 0.45, 1]}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+      )}
       {children}
     </View>
   );

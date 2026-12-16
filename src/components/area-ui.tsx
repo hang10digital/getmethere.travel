@@ -44,6 +44,7 @@ const photoName = (a: CityArea) => (a.name.includes('&') ? (a.aliases[0] ?? a.na
  * An area's photo: an admin's, else a free one found for its name in the city (Wikipedia, Commons,
  * Flickr), else a stock photo of the neighbourhood (Unsplash, Pexels). All stored or free to show.
  */
+/** `credit` is set on the area's own pages, where the photo is the cover with the name over it. */
 export function AreaPhoto({ area, cityName, height, credit }: { area: CityArea; cityName: string; height: number; credit?: boolean }) {
   const found = usePlacePhotoFor(area.photoUrl ? null : { title: photoName(area), location: cityName, category: 'activity', subtype: 'tour' });
   const [settled, setSettled] = useState(false);
@@ -53,7 +54,7 @@ export function AreaPhoto({ area, cityName, height, credit }: { area: CityArea; 
     return () => clearTimeout(t);
   }, []);
   const stock = useStockPhoto(`${photoName(area)} ${cityName}`, !!area.photoUrl || !!found || !settled);
-  const photo = <Photo id={area.key} url={area.photoUrl ?? found?.url ?? stock?.url} icon="🏘️" height={height} />;
+  const photo = <Photo id={area.key} url={area.photoUrl ?? found?.url ?? stock?.url} icon="🏘️" height={height} hero={credit} />;
   const shown = area.photoUrl ? null : (found ?? stock);
   if (!credit || !shown?.credit) return photo;
   // The area's own page credits the photographer (Unsplash and Pexels ask for it, as do free licences).

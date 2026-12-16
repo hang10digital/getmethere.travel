@@ -1,9 +1,9 @@
 import { Image } from '@/components/image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BrandLogo, brandStyles } from '@/components/brand-ui';
 import { PhotoCredit } from '@/components/photo-credit';
+import { onPhotoText, PhotoScrim } from '@/components/photo-scrim';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { heroCredit, heroLink, heroUrl, type GroupHero } from '@/lib/hotel-group-guide';
@@ -19,7 +19,7 @@ export function HotelPhotoHero({ hero, logo, name, line, phoneLine }: { hero: Gr
   return (
     <View style={[styles.hero, { height: phone ? 240 : 340 }]}>
       <Image source={{ uri: heroUrl(hero) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityLabel={hero.caption} />
-      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.1)', 'rgba(0,0,0,0.7)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <PhotoScrim />
       <View style={styles.heroText} pointerEvents="box-none">
         <BrandLogo {...logo} name={name} width={phone ? 88 : 112} height={phone ? 56 : 70} />
         <View style={{ gap: 2, flexShrink: 1 }}>
@@ -41,5 +41,5 @@ export function HotelPhotoHero({ hero, logo, name, line, phoneLine }: { hero: Gr
 const styles = StyleSheet.create({
   hero: { borderRadius: 20, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#2B2F36' },
   heroText: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.four, paddingBottom: Spacing.four + 10 },
-  white: { color: '#FFFFFF' },
+  white: { color: '#FFFFFF', ...onPhotoText },
 });

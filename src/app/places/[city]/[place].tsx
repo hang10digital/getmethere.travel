@@ -1,4 +1,5 @@
 import { usePageTitle } from '@/lib/nav-trail';
+import { onPhotoText } from '@/components/photo-scrim';
 import { Image } from '@/components/image';
 import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -314,7 +315,7 @@ export default function PlaceScreen() {
           </>
         ) : null}
         </HeroTop>
-        <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} standIn={category ? standInFor(category, subtype, name) : undefined} />
+        <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} standIn={category ? standInFor(category, subtype, name) : undefined} hero />
         <View style={styles.heroText}>
           <ThemedText style={styles.heroTitle} numberOfLines={2}>
             {name}
@@ -1039,8 +1040,8 @@ const styles = StyleSheet.create({
   panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.three },
   scrollButton: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
-  heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800' },
-  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
+  heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800', ...onPhotoText },
+  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', ...onPhotoText },
   thumb: { width: 220, height: 150, borderRadius: 14 },
   cols: { flexDirection: 'row-reverse', gap: Spacing.five, alignItems: 'flex-start' },
   stack: { gap: Spacing.four },

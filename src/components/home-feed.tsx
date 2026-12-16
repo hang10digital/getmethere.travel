@@ -21,6 +21,7 @@ import { guideHref } from './guide-ui';
 import { HomeTripCover } from './home-cards';
 import { LineIcon, type LineIconName } from './line-icon';
 import { countdown } from './next-trip';
+import { onPhotoText, PhotoScrim } from './photo-scrim';
 import { ThemedText } from './themed-text';
 import { shortRange } from './trip-card';
 import { STAGE_TONE } from './trip-stage-pill';
@@ -69,6 +70,9 @@ function SlidePhoto({ slide }: { slide: Slide }) {
 export function HomeSlider({ slides }: { slides: Slide[] }) {
   const { width } = useWindowDimensions();
   const phone = width < 640;
+  // Below ~900px there's no room for the text and a button + arrows side by side: the button becomes a
+  // link line under the text and the dots move up to the top corner.
+  const compact = width < 900;
   const [at, setAt] = useState(0);
   const [paused, setPaused] = useState(false);
   const n = slides.length;
@@ -80,6 +84,7 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
   }, [at, paused, n]);
   if (!n) return null;
   const go = (d: number) => setAt((i) => (i + d + n) % n);
+  const current = slides[index];
   const height = width >= 1080 ? 460 : width >= 720 ? 400 : 340;
   return (
     <View
@@ -96,60 +101,70 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
           accessibilityElementsHidden={i !== index}>
           <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <SlidePhoto slide={s} />
-          <LinearGradient
-            colors={['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.15)', 'rgba(0,0,0,0.72)']}
-            locations={[0, 0.4, 1]}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
+          <PhotoScrim strong reach={compact ? 0.8 : 0.7} />
           <Link href={s.href} asChild>
             <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={`${s.title}. ${s.cta}`} />
           </Link>
-          <View style={[styles.slideText, phone && { padding: Spacing.four, paddingBottom: Spacing.five + 4 }]} pointerEvents="box-none">
+          {/* The text sits low, inside the darkest part of the shade. The button lives beside the arrows
+              (desktop) or becomes a short link line (phone), so it doesn't push the words up the photo. */}
+          <View
+            style={[styles.slideText, compact ? styles.slideTextPhone : { maxWidth: Math.min(620, width * 0.56) }]}
+            pointerEvents="box-none">
             <ThemedText style={styles.slideKicker} numberOfLines={1}>
               {s.kicker.toUpperCase()}
             </ThemedText>
             <ThemedText style={[styles.slideTitle, phone && { fontSize: 28, lineHeight: 33 }]} numberOfLines={2}>
               {s.title}
             </ThemedText>
-            <ThemedText style={styles.slideSub} numberOfLines={phone ? 2 : 2}>
+            <ThemedText style={[styles.slideSub, phone && { fontSize: 15, lineHeight: 21 }]} numberOfLines={2}>
               {s.sub}
             </ThemedText>
-            <Link href={s.href} asChild>
-              <Pressable style={styles.slideCta} accessibilityRole="link">
-                <ThemedText style={styles.slideCtaText}>{s.cta} →</ThemedText>
-              </Pressable>
-            </Link>
+            {compact ? (
+              <Link href={s.href} asChild>
+                <Pressable style={{ alignSelf: 'flex-start' }} hitSlop={8} accessibilityRole="link">
+                  <ThemedText style={styles.slideLink}>{s.cta} →</ThemedText>
+                </Pressable>
+              </Link>
+            ) : null}
           </View>
         </View>
       ))}
-      {n > 1 ? (
-        <View style={[styles.controls, phone && { right: Spacing.three, bottom: Spacing.three }]}>
-          {!phone ? (
-            <Pressable onPress={() => go(-1)} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Previous">
-              <LineIcon name="chevronLeft" size={16} color="#ffffff" />
+      <View style={[styles.controls, compact && styles.controlsPhone]} pointerEvents="box-none">
+        {!compact ? (
+          <Link href={current.href} asChild>
+            <Pressable style={styles.slideCta} accessibilityRole="link">
+              <ThemedText style={styles.slideCtaText}>{current.cta} →</ThemedText>
             </Pressable>
-          ) : null}
-          <View style={styles.dots}>
-            {slides.map((s, i) => (
-              <Pressable
-                key={s.key}
-                onPress={() => setAt(i)}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel={`Slide ${i + 1} of ${n}: ${s.title}`}
-                accessibilityState={{ selected: i === index }}
-                style={[styles.dot, i === index && styles.dotOn]}
-              />
-            ))}
+          </Link>
+        ) : null}
+        {n > 1 ? (
+          <View style={styles.pager}>
+            {!compact ? (
+              <Pressable onPress={() => go(-1)} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Previous">
+                <LineIcon name="chevronLeft" size={16} color="#ffffff" />
+              </Pressable>
+            ) : null}
+            <View style={[styles.dots, compact && styles.dotsPhone]}>
+              {slides.map((s, i) => (
+                <Pressable
+                  key={s.key}
+                  onPress={() => setAt(i)}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Slide ${i + 1} of ${n}: ${s.title}`}
+                  accessibilityState={{ selected: i === index }}
+                  style={[styles.dot, i === index && styles.dotOn]}
+                />
+              ))}
+            </View>
+            {!compact ? (
+              <Pressable onPress={() => go(1)} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Next">
+                <LineIcon name="chevronRight" size={16} color="#ffffff" />
+              </Pressable>
+            ) : null}
           </View>
-          {!phone ? (
-            <Pressable onPress={() => go(1)} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Next">
-              <LineIcon name="chevronRight" size={16} color="#ffffff" />
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -341,15 +356,22 @@ export function NewsCard({ post }: { post: NewsPost }) {
 
 const styles = StyleSheet.create({
   slider: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#1d2a30' },
-  slideText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.five, paddingBottom: Spacing.five + 8, gap: Spacing.two, maxWidth: 720 },
-  slideKicker: { color: 'rgba(255,255,255,0.9)', fontSize: 12, lineHeight: 16, fontWeight: '800', letterSpacing: 1.3 },
-  slideTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
-  slideSub: { color: 'rgba(255,255,255,0.92)', fontSize: 16, lineHeight: 22 },
-  slideCta: { alignSelf: 'flex-start', marginTop: Spacing.two, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
+  slideText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.five, paddingBottom: Spacing.four + 2, gap: Spacing.two },
+  // Phones and tablets: full width, dots moved to the top corner so the words can sit right at the bottom.
+  slideTextPhone: { padding: Spacing.four, paddingBottom: Spacing.four - 2, gap: 6 },
+  slideKicker: { color: '#ffffff', fontSize: 12, lineHeight: 16, fontWeight: '800', letterSpacing: 1.3, ...onPhotoText },
+  slideTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', ...onPhotoText },
+  slideSub: { color: '#ffffff', fontSize: 16, lineHeight: 23, fontWeight: '500', ...onPhotoText },
+  slideLink: { color: '#ffffff', fontSize: 14, lineHeight: 20, fontWeight: '800', marginTop: 2, textDecorationLine: 'underline', ...onPhotoText },
+  slideCta: { backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
   slideCtaText: { color: '#10302a', fontSize: 15, lineHeight: 20, fontWeight: '700' },
-  controls: { position: 'absolute', right: Spacing.four, bottom: Spacing.four, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, zIndex: 5 },
+  controls: { position: 'absolute', right: Spacing.five, bottom: Spacing.four + 6, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, zIndex: 5 },
+  controlsPhone: { right: Spacing.three, top: Spacing.three, bottom: 'auto' },
+  pager: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   arrow: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
+  // A small dark pill behind the dots up top, where there's no shade.
+  dotsPhone: { backgroundColor: 'rgba(0,0,0,0.32)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 6 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.5)' },
   dotOn: { width: 20, backgroundColor: '#ffffff' },
   strip: { flexDirection: 'row', gap: Spacing.three },

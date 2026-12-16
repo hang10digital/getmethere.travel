@@ -2,6 +2,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { onPhotoText } from '@/components/photo-scrim';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { CityMissing, CitySection, experienceHref, experiencesHref, useCity } from '@/components/city-ui';
@@ -77,7 +78,7 @@ export default function ExperienceScreen() {
     <Screen>
       <View style={heroUp}>
         <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }, { label: 'All experiences', href: experiencesHref(city) }]} />
-        <Photo id={`${city.key}|${group.key}`} icon={experienceIcon(group)} height={300} standIn={group.standIn} now />
+        <Photo id={`${city.key}|${group.key}`} icon={experienceIcon(group)} height={300} standIn={group.standIn} now hero />
         <View style={styles.heroText} pointerEvents="none">
           <ThemedText style={styles.heroTitle} numberOfLines={2}>
             {group.name}
@@ -193,8 +194,8 @@ export default function ExperienceScreen() {
 
 const styles = StyleSheet.create({
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
-  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
-  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
+  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', ...onPhotoText },
+  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', ...onPhotoText },
   summary: { fontSize: 18, lineHeight: 28 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four },
   offers: { borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three },

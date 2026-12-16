@@ -1,6 +1,7 @@
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { onPhotoText } from '@/components/photo-scrim';
 import { ArticleColumns, Callout, Rich, ToolCards } from '@/components/article-ui';
 import { LearnBlockView } from '@/components/learn-ui';
 import { CitySection } from '@/components/city-ui';
@@ -34,7 +35,7 @@ export default function NewsScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={`news-${n.id}`} url={newsCoverUrl(n, 1280)} icon="📰" height={260} now />
+        <Photo id={`news-${n.id}`} url={newsCoverUrl(n, 1280)} icon="📰" height={260} now hero />
         <HeroTop links={[{ label: '← Resources', href: '/resources/news' }]} title={n.title} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>
@@ -138,8 +139,8 @@ const styles = StyleSheet.create({
   rail: { gap: Spacing.three, marginTop: Spacing.four },
   railHead: { fontSize: 12, letterSpacing: 0.8 },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
-  kicker: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', opacity: 0.9 },
-  heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800' },
+  kicker: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', ...onPhotoText },
+  heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800', ...onPhotoText },
   heroTitleSmall: { fontSize: 28, lineHeight: 34 },
   dek: { fontSize: 20, lineHeight: 30, fontWeight: '500' },
 });

@@ -2,6 +2,7 @@ import { Link, Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { onPhotoText } from '@/components/photo-scrim';
 import { useAdmin } from '@/components/admin-edit';
 import { ArticleColumns } from '@/components/article-ui';
 import { AskBox } from '@/components/ask-box';
@@ -121,7 +122,7 @@ function Country({ code }: { code: string }) {
     <Screen>
       <View style={heroUp}>
         {cover ? (
-          <Photo id={`country:${code}`} url={cover.url} icon="🌍" height={300} />
+          <Photo id={`country:${code}`} url={cover.url} icon="🌍" height={300} hero />
         ) : (
           <View style={[styles.flagBand, { backgroundColor: theme.backgroundElement }]}>
             <ThemedText style={styles.bigFlag}>{flag(code)}</ThemedText>
@@ -250,7 +251,7 @@ const styles = StyleSheet.create({
   flagBand: { height: 150, alignItems: 'center', justifyContent: 'center' },
   bigFlag: { fontSize: 96, lineHeight: 110 },
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
-  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
-  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
+  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', ...onPhotoText },
+  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', ...onPhotoText },
   blurb: { fontSize: 18, lineHeight: 27, maxWidth: 760 },
 });
