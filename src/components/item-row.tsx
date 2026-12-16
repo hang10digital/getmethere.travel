@@ -21,6 +21,7 @@ import { BookLinks, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
 import { SeatMealReminder } from './travel-docs-ui';
 import { FlightLounges } from './flight-lounges';
+import { PlanPointsOrCash } from './trip-cards';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon, planLabel } from './item-icon';
 import { customTitle, FlightLabel, planFacts, usePlanExtras } from './plan-line';
@@ -544,6 +545,7 @@ export function ItemRow({
           ) : null}
           {attachments ? <ItemAttachments attachments={attachments} /> : null}
           <FlightLounges item={item} />
+          <PlanPointsOrCash item={item} cost={cost} people={item.details.who?.length || edit?.people?.length || 1} />
           <BookLinks links={itemBookLinks(item)} source="trip" />
           <View style={styles.actions}>
             {/* With an address row showing, its own pin gives directions; this one is for plans without one. */}
