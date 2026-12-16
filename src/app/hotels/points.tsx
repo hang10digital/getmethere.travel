@@ -207,7 +207,6 @@ function HotelPointsScreenBody() {
         ai={ai}
         placeholder="Ask: all-inclusives worth the points"
         ideas={['All-inclusives worth the points', 'Cheap Hyatt nights in Europe', 'Luxury stays I can book now']}
-        extra={viewSwitch}
         renderOff={(toggle) => (
           <View style={styles.searchRow}>
             <View style={styles.search}>

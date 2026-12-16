@@ -23,6 +23,7 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { airportInfo, airportPlace } from '../src/lib/airport-guide';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
+import { climateFor } from '../src/lib/climate-data';
 import { AIRLINE_GUIDE } from '../src/lib/airline-guide-data';
 import { AIRLINE_NAMES } from '../src/lib/airport-guide-data';
 import { AREA_SEEDS } from '../src/lib/areas-data';
@@ -74,6 +75,19 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
 const s = (description: string) => ({ type: 'string', description });
 
 const TOOLS: Anthropic.Beta.BetaTool[] = [
+  {
+    name: 'find_cities',
+    description:
+      'Our city pages for destinations you name: photo, how many shared trips go there, things to do, trip styles, and monthly weather where we have it. Use whenever your answer suggests where to go (warm places in February, best cities for food, beach towns near X, where to go in Europe): pass the cities you will name (and regions or countries, which return their top cities). Returns refs (ct1…) to show as city cards and link as [Name](ct1).',
+    input_schema: obj(
+      {
+        cities: { type: 'array', items: { type: 'string' }, description: 'City names as you will write them, e.g. ["Cabo San Lucas", "Puerto Vallarta", "Lisbon"]. At most 8.' },
+        regions: { type: 'array', items: { type: 'string' }, description: 'Countries or regions you name without a city, e.g. ["Costa Rica", "Hawaii"]. At most 3.' },
+        month: s('Month the question is about, e.g. "February", or empty.'),
+      },
+      ['cities'],
+    ),
+  },
   {
     name: 'search_trips',
     description:
@@ -236,8 +250,10 @@ const SYSTEM = `You are Ask AI in getmethere.travel, a trip planning app. You an
 
 How to answer:
 - Use your own travel knowledge for anything general. Use the tools when our data makes the answer better or more personal: real trips other travellers saved, places they love, lists travellers made, sample days, neighbourhoods, bookable experiences, our guides, airports, airlines, hotel groups, rewards programs, and the asker's own trips. Don't call tools for questions you can answer well without them. Call independent tools together in one turn.
+- Flights: whenever they ask about flights, fares or flying somewhere, call show_flights (it's the only way a search appears). Never write "here are live fares" or "here's a live search" unless show_flights gave you a ref, and always put that ref in cards.
 - Prefer our data when it fits, and say so naturally ("Travellers on getmethere saved this one 48 times"). Never invent trips, places, prices or saves counts: only state numbers that a tool returned. Flight and hotel prices come from the live search cards, so don't quote prices yourself.
 - For "how do I get from my hotel to X": read my_trips for the hotel's address, explain the best way in a sentence or two (transit, walk, drive, rough time) and add show_directions.
+- Where to go ("where's warm in February", "best food cities", "beach towns near X", "where in Europe in spring"): call find_cities with the destinations you'll suggest (and search_trips when real trips would help), then show the cities we have as cards, best first, and link them. Only suggest places that truly fit; our catalog decides which get cards, not which you name.
 - Hotels and where to stay: show real options straight away, without asking for dates first: find_places with category "stay" (the stays travellers saved most) and, when it helps, neighbourhoods. Add show_hotels only when you know the dates; otherwise offer live prices once they say when.
 - "X or Y?", "X vs Y", "which is better": look the options up first when they're places, trips or neighbourhoods we know, then add show_comparison with their refs, and give your pick in a sentence or two.
 - Short follow-ups ("give me three ideas", "more", "cheaper ones", "what about Lisbon") continue the previous question: same kind of thing and same place unless they change it. Hotels stay hotels, restaurants stay restaurants.
@@ -259,7 +275,7 @@ Who they are (<about_them>):
 - Write distances, temperatures, times and money the way <about_them> says (miles or km, °F or °C, 12 or 24 hour, their currency). Only convert prices a tool returned when you say it's approximate.
 
 Links in the reply:
-- When you name a trip, place, list, sample day, neighbourhood, guide, airport, airline, hotel group, rewards program or city that a tool gave you a ref for, you can link it in the reply as [its name](ref), e.g. [La Jolla Cove](p2) or [San Diego](c1). The app turns these into links to its pages. Link each thing once, only with refs you got back. Never write web addresses.
+- When you name a trip, place, list, sample day, neighbourhood, guide, airport, airline, hotel group, rewards program or city that a tool gave you a ref for, you can link it in the reply as [its name](ref), e.g. [La Jolla Cove](p2), [San Diego](c1) or [Lisbon](ct2). The app turns these into links to its pages. Link each thing once, only with refs you got back. Never write web addresses.
 
 The page they're on:
 - <their_page> says which getmethere page they asked from, if any. "This place", "here", "this trip" and the like mean that page. Use it to pick the city or place for your lookups, but answer what they actually asked.`;
@@ -866,9 +882,76 @@ function showDirections(ctx: Ctx, input: Record<string, unknown>): string {
   return `${refFor(ctx, 'd', { kind: 'directions', from, to, mode })}: a directions button from ${from} to ${to}. Include it in cards.`;
 }
 
+type CityRow = { city_key: string; name: string; country: string | null; photo_url: string | null; trips: number; things: number; styles: string[] };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Our cities with these keys ("cabo san lucas"), with and without accents. */
+async function citiesByKeys(me: Me, names: string[]): Promise<CityRow[]> {
+  const keys = [...new Set(names.flatMap((n) => [cityKeyOf(n), plain(cityKeyOf(n))]).filter((k) => k.length >= 2))].slice(0, 80);
+  if (!keys.length) return [];
+  return (await rpc<CityRow[]>(me, 'list_cities', { p_keys: keys, p_sort: 'popular', p_limit: 40, p_offset: 0 })) ?? [];
+}
+
+function cityCard(ctx: Ctx, r: CityRow, month: number): string {
+  const climate = climateFor(r.city_key);
+  const weather = climate && month >= 0 ? `${MONTHS[month]}: highs ${Math.round(climate.highF[month])}°F, lows ${Math.round(climate.lowF[month])}°F, ${Math.round(climate.rainDays[month])} rainy days` : undefined;
+  const known = [...ctx.cards].find(([, c]) => c.kind === 'city' && c.key === r.city_key);
+  const ref =
+    known?.[0] ??
+    refFor(ctx, 'ct', { kind: 'city', key: r.city_key, name: r.name, country: r.country ?? undefined, photo: r.photo_url ?? undefined, trips: Number(r.trips), things: Number(r.things), styles: (r.styles ?? []).slice(0, 4), ...(weather ? { weather } : {}) });
+  return [ref, r.name, r.country, `${r.trips} shared trips`, `${r.things} things to do`, r.styles?.length ? r.styles.slice(0, 4).join('/') : '', weather ? `weather (normals) ${weather}` : ''].filter(Boolean).join(' · ');
+}
+
+async function findCities(ctx: Ctx, input: Record<string, unknown>): Promise<string> {
+  const names = (Array.isArray(input.cities) ? input.cities : []).map((c) => str(c, 60)).filter(Boolean).slice(0, 8);
+  const regions = (Array.isArray(input.regions) ? input.regions : []).map((c) => str(c, 60)).filter(Boolean).slice(0, 3);
+  const month = MONTHS.indexOf(str(input.month, 12));
+  const rows = await citiesByKeys(ctx.me, names);
+  const byKey = new Map(rows.map((r) => [r.city_key, r]));
+  const lines: string[] = [];
+  const missing: string[] = [];
+  for (const n of names) {
+    const r = byKey.get(cityKeyOf(n)) ?? byKey.get(plain(cityKeyOf(n)));
+    if (r) lines.push(cityCard(ctx, r, month));
+    else missing.push(n);
+  }
+  for (const region of regions) {
+    const words = norm(region).split(' ').filter(Boolean);
+    const top = (await rpc<CityRow[]>(ctx.me, 'list_cities', { p_words: words, p_sort: 'popular', p_limit: 3, p_offset: 0 })) ?? [];
+    if (top.length) lines.push(`${region}: ${top.map((r) => cityCard(ctx, r, month)).join(' | ')}`);
+    else missing.push(region);
+  }
+  if (missing.length) lines.push(`No city page yet for: ${missing.join(', ')} (name them without a link or card).`);
+  return lines.join('\n') || 'None of those have a city page yet. Answer from your own knowledge, without city cards.';
+}
+
+/**
+ * Places named in a reply that have a city page with us ("Cabo San Lucas, Puerto Vallarta and Mazatlán"):
+ * capitalised runs of up to four words and the shorter runs inside them, looked up in one call.
+ */
+async function citiesNamedIn(me: Me, text: string, skip: (r: CityRow) => boolean): Promise<CityRow[]> {
+  const runs = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').match(/[A-ZÀ-Þ][\p{L}'’.-]*(?:\s+(?:de|del|da|do|la|las|los|el|[A-ZÀ-Þ][\p{L}'’.-]*)){0,3}/gu) ?? [];
+  const names = new Set<string>();
+  for (const run of runs) {
+    const words = run.split(/\s+/).map((w) => w.replace(/['’]s$|[.'’-]+$/, '')).filter(Boolean);
+    for (let i = 0; i < words.length; i++) for (let j = i + 1; j <= words.length; j++) names.add(words.slice(i, j).join(' '));
+  }
+  if (!names.size) return [];
+  const rows = (await citiesByKeys(me, [...names])).filter((r) => !skip(r));
+  // In the order the reply names them.
+  const at = (r: CityRow) => {
+    const i = plain(text.toLowerCase()).indexOf(plain(r.name.toLowerCase()));
+    return i < 0 ? Infinity : i;
+  };
+  return rows.sort((a, b) => at(a) - at(b));
+}
+
 async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): Promise<string> {
   ctx.used?.add(name);
   switch (name) {
+    case 'find_cities':
+      return findCities(ctx, input);
     case 'search_trips':
       return searchTrips(ctx, input);
     case 'find_places':
@@ -919,6 +1002,23 @@ const NUDGE =
 const CLAIMS = /\b(here (are|is)|here['’]s|i found|these|take a look at)\b[^.!?]{0,60}\b(trips?|places|spots|ideas|itinerar(y|ies)|picks)\b|\b(trips|places|spots) (other )?travell?ers\b|\bmost[- ]saved\b|\btravell?ers (have )?(saved|shared|love)\b/i;
 const LOOK_UP =
   'You wrote as if you found trips or places, but you haven’t looked anything up yet. Call search_trips, find_places, search_lists or search_days now, then answer again with their refs in cards. If they find nothing, say so plainly and answer from your own knowledge.';
+
+// "Here are live fares from San Diego to Cabo…" with no search card: show_flights was never called (or
+// failed on a bad date). Sent back once to set the search up for real.
+const SHOWS_SEARCH = /\b(here (are|is)|here['’]s|i['’]ve (set|put|pulled|added)|i picked|below|showing|live)\b[^.!?]{0,80}\b(fares?|flights?|search|hotel (prices|rates)|rates)\b/i;
+/** A question about flight prices or flying somewhere (it should come with a live search card). */
+const ASKS_FLIGHTS = /\b(flights?|fly|flying|fares?|airfares?|plane tickets?)\b/i;
+const SHOW_SEARCH =
+  'There is no live flight or hotel search in this answer: you never called show_flights or show_hotels (or it returned an error). If they want flights or fares, call show_flights now (IATA codes, dates from today on: pick sensible ones if they gave none and say so); for hotel prices with dates, show_hotels. Then answer again with its ref in cards. If no search fits the question, answer without saying one is shown.';
+const claimsSearch = (json: string, ctx: Ctx, question: string) => {
+  if ([...ctx.cards.values()].some((c) => c.kind === 'flights' || c.kind === 'hotels')) return false;
+  try {
+    const p = JSON.parse(json) as { off_topic?: boolean; reply?: string };
+    return !p.off_topic && (SHOWS_SEARCH.test(p.reply ?? '') || ASKS_FLIGHTS.test(question));
+  } catch {
+    return false;
+  }
+};
 
 /** A reply that claims to show trips or places with no cards to show (no lookup ran). */
 function claimsWithoutLooking(json: string, looked: boolean): boolean {
@@ -1103,6 +1203,7 @@ async function rememberNotes(me: Me, raw: unknown[] | undefined): Promise<string
 }
 
 const SOURCE_LABEL: Record<string, string> = {
+  city: 'our city pages',
   trip: 'trips travellers shared',
   place: 'places travellers saved',
   experience: 'bookable tours',
@@ -1199,6 +1300,7 @@ export async function POST(request: Request): Promise<Response> {
   let nudges = 0;
   let lookedUp = false;
   let checkedClaim = false;
+  let checkedSearch = false;
   let answerModel = model;
   const spent = () => ({ usage, model: answerModel });
   try {
@@ -1227,7 +1329,7 @@ export async function POST(request: Request): Promise<Response> {
       if (res.stop_reason === 'tool_use') {
         messages.push({ role: 'assistant', content: res.content });
         const calls = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use').slice(0, 6);
-        if (calls.some((c) => c.name === 'search_trips' || c.name === 'find_places' || c.name === 'find_experiences' || c.name === 'read_guide' || c.name === 'search_lists' || c.name === 'search_days' || c.name === 'neighbourhoods' || c.name === 'travel_brands' || c.name === 'rewards_info')) lookedUp = true;
+        if (calls.some((c) => c.name === 'find_cities' || c.name === 'search_trips' || c.name === 'find_places' || c.name === 'find_experiences' || c.name === 'read_guide' || c.name === 'search_lists' || c.name === 'search_days' || c.name === 'neighbourhoods' || c.name === 'travel_brands' || c.name === 'rewards_info')) lookedUp = true;
         const results = await Promise.all(
           calls.map(async (c) => {
             const out = await runTool(ctx, c.name, (c.input ?? {}) as Record<string, unknown>).catch(() => 'That lookup failed. Carry on without it.');
@@ -1245,6 +1347,13 @@ export async function POST(request: Request): Promise<Response> {
         nudges++;
         messages.push({ role: 'assistant', content: res.content });
         messages.push({ role: 'user', content: NUDGE });
+        answered = null;
+        continue;
+      }
+      if (!last && !checkedSearch && claimsSearch(answered, ctx, message)) {
+        checkedSearch = true;
+        messages.push({ role: 'assistant', content: res.content });
+        messages.push({ role: 'user', content: SHOW_SEARCH });
         answered = null;
         continue;
       }
@@ -1298,6 +1407,21 @@ export async function POST(request: Request): Promise<Response> {
     const found = [...ctx.cards].filter(([ref, c]) => !pageRefs.has(ref) && (PHOTO_CARD_KINDS as readonly string[]).includes(c.kind));
     const kind = found[0]?.[1].kind;
     cards = [...found.filter(([, c]) => c.kind === kind).slice(0, 4).map(([, c]) => c), ...cards].slice(0, MAX_CARDS);
+  }
+  // An answer that names destinations we have pages for ("Cabo San Lucas, Puerto Vallarta…") but shows no
+  // cards gets their city cards, in the order it names them: our own pages whenever they fit. Not their
+  // home town or the city page they asked from.
+  if (!offTopic && !cards.some((c) => (PHOTO_CARD_KINDS as readonly string[]).includes(c.kind))) {
+    const home = user.homeCity ? plain(cityKeyOf(user.homeCity)) : '';
+    const pageCity = /^\/places\/([^/]+)/.exec(page?.path ?? '')?.[1] ?? '';
+    const month = MONTHS.findIndex((m) => new RegExp(`\\b${m}\\b`, 'i').test(message));
+    const named = await citiesNamedIn(user, parsed.reply ?? '', (r) => plain(r.city_key) === home || linkSlug(r.city_key) === pageCity).catch(() => [] as CityRow[]);
+    const found = named.slice(0, 6).flatMap((r) => {
+      cityCard(ctx, r, month);
+      const c = [...ctx.cards.values()].find((x) => x.kind === 'city' && x.key === r.city_key);
+      return c ? [c] : [];
+    });
+    cards = [...found, ...cards].slice(0, MAX_CARDS);
   }
   const result = {
     reply: linkify((parsed.reply ?? '').trim(), ctx.links) || 'Sorry, I lost my train of thought. Try again?',
