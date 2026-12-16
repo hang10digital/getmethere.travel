@@ -109,6 +109,10 @@
       "includeFiles": ".env",
       "maxDuration": 300
     },
+    "api/flight-watch.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 60
+    },
     "api/price-watch.ts": {
       "includeFiles": ".env",
       "maxDuration": 300

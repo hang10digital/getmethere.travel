@@ -23,6 +23,7 @@
 import { alertDestinationCode, alertOrigin, cashBlocker, fareDates, fareKey, matchFares, type MatchAlert, type MatchFare } from '../src/lib/alert-match';
 import { fetchFares, type Fare } from './_fares';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
+import { pushTo } from './_push';
 
 const SITE = 'https://getmethere.travel';
 const DOMAIN = (process.env.EMAIL_IN_DOMAIN || 'in.getmethere.travel').toLowerCase();
@@ -232,6 +233,9 @@ export async function checkAlert(svc: Me, r: AlertRow, who: Person | undefined, 
     body: fresh.map((f) => ({ alert_id: r.id, fare_key: fareKey(f), price: f.price, sent_at: new Date().toISOString() })),
     prefer: 'resolution=merge-duplicates,return=minimal',
   });
+
+  // A push to their phone or computer too, if they turned that on (Alerts → Flight day → Notifications).
+  if (made?.length) await pushTo(svc, [r.user_id], { title: note.title, body: note.body, url: '/notifications', tag: `alert-${r.id}` });
 
   // Email: when the switch is on, once a day per alert, and within the run's cap.
   let emailed = false;

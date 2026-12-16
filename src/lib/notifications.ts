@@ -21,6 +21,9 @@ export type NotificationKind =
   | 'todo'
   | 'friend_request'
   | 'friend_accepted'
+  | 'flight'
+  | 'flight_follow'
+  | 'flight_share'
   | 'price_drop'
   | 'test';
 
@@ -57,6 +60,8 @@ export type AppNotification = {
     link?: string;
     unit?: string;
     watch?: 'flight' | 'stay';
+    /** Flight day alerts: the watch key. */
+    flight?: string;
   };
   actorId: string | null;
   readAt: string | null;
@@ -222,10 +227,14 @@ export async function deleteNotification(id: string): Promise<void> {
 export type NoteGroup = 'alerts' | 'trips' | 'people';
 
 export const groupOf = (k: NotificationKind): NoteGroup =>
-  k === 'fare_alert' || k === 'points_alert' || k === 'test' ? 'alerts' : k === 'friend_request' || k === 'friend_accepted' ? 'people' : 'trips';
+  k === 'fare_alert' || k === 'points_alert' || k === 'test' || k === 'flight'
+    ? 'alerts'
+    : k === 'friend_request' || k === 'friend_accepted' || k === 'flight_follow' || k === 'flight_share'
+      ? 'people'
+      : 'trips';
 
 export const iconOf = (k: NotificationKind): string =>
-  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', price_drop: '📉' })[k] ?? '🔔';
+  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉' })[k] ?? '🔔';
 
 /** "Just now", "12m", "3h", "Yesterday", "Mar 4". */
 export function ago(iso: string, now = Date.now()): string {

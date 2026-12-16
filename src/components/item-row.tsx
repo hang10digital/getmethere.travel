@@ -23,6 +23,7 @@ import { localToday } from '@/lib/ai-trip';
 import { BookLinks, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
 import { SeatMealReminder } from './travel-docs-ui';
+import { FlightLiveStatus } from './flight-status';
 import { DriveStops, isDrive } from './drive-stops';
 import { FlightLounges } from './flight-lounges';
 import { PlanPointsOrCash } from './trip-cards';
@@ -436,6 +437,7 @@ export function ItemRow({
               <FlightTimeline j={j} />
             </View>
           ) : null}
+          {j && item.subtype === 'flight' ? <FlightLiveStatus item={item} rightsLink /> : null}
           {j ? <SeatMealReminder /> : null}
           {edit && showAll ? (
             <EditableRow label="Name" value={item.title} placeholder="Add a name" open={field === 'name'} onOpen={() => setField('name')}>

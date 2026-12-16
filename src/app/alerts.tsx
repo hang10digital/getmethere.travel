@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AlertRow, AlertSheet } from '@/components/fare-alerts';
+import { FlightDaySection, ShareFlightsSection } from '@/components/flight-alert-settings';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Row, Screen } from '@/components/ui';
 import { AlertsUpsell } from '@/components/upgrade-card';
@@ -90,10 +91,13 @@ export default function AlertsScreen() {
         </View>
       ) : null}
 
+      <FlightDaySection user={user} />
+      <ShareFlightsSection user={user} />
+
       <View style={[styles.how, { borderColor: theme.backgroundSelected }]}>
         <ThemedText type="smallBold">How alerts reach you</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {`Cash fare alerts are checked every morning against fares travellers found in the last few days. New matches show up in your 🔔 and, if the alert says so, by email to ${user.email ?? 'your account email'} (at most once a day per alert). Points alerts start sending once live award seat data is switched on.`}
+          {`Cash fare alerts are checked every morning against fares travellers found in the last few days. New matches show up in your 🔔 and, if the alert says so, by email to ${user.email ?? 'your account email'} (at most once a day per alert). Points alerts start sending once live award seat data is switched on. Flight day alerts arrive in your 🔔, by email for the important ones, and as notifications on devices where you turned them on.`}
         </ThemedText>
       </View>
 

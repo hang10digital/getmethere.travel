@@ -22,9 +22,8 @@ import { FLIGHT_LOOKUP_LIMITS } from '../src/lib/limits';
 import { rpc, serviceMe, signedInUser } from './_ai';
 import { allowUse, type UseCheck } from './_usage';
 import { json } from './_travelpayouts';
-
-const MARKET_KEY = process.env.AERODATABOX_KEY ?? '';
-const RAPID_KEY = process.env.AERODATABOX_RAPIDAPI_KEY ?? '';
+import { adbFlights, aeroDataBoxReady } from './_aerodatabox';
+import type { AdbEnd, AdbFlight, AdbTime } from '../src/lib/flight-status';
 
 /** One end of a looked-up flight. */
 export type LookupEnd = { code: string; name: string; city: string; terminal?: string };
@@ -57,23 +56,6 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const dayOffset = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 // ---------- AeroDataBox ----------
-
-type AdbTime = { utc?: string; local?: string };
-type AdbEnd = {
-  airport?: { iata?: string; icao?: string; name?: string; shortName?: string; municipalityName?: string };
-  scheduledTime?: AdbTime;
-  revisedTime?: AdbTime;
-  terminal?: string;
-};
-type AdbFlight = {
-  number?: string;
-  isCargo?: boolean;
-  codeshareStatus?: string;
-  airline?: { name?: string; iata?: string };
-  aircraft?: { model?: string };
-  departure?: AdbEnd;
-  arrival?: AdbEnd;
-};
 
 /** "2027-01-15 08:25-08:00" or "2027-01-15T08:25" → ["2027-01-15", "08:25"]. */
 function localParts(t: AdbTime | undefined): [string, string] | null {
@@ -112,19 +94,8 @@ function tidy(f: AdbFlight, asked: string): LookedUpFlight | null {
 }
 
 async function aeroDataBox(number: string, date: string): Promise<LookedUpFlight[]> {
-  const path = `flights/number/${encodeURIComponent(number)}/${date}?withAircraftImage=false&withLocation=false&dateLocalRole=Departure`;
-  const res = MARKET_KEY
-    ? await fetch(`https://prod.api.market/api/v1/aedbx/aerodatabox/${path}`, { headers: { 'x-api-market-key': MARKET_KEY, accept: 'application/json' } })
-    : await fetch(`https://aerodatabox.p.rapidapi.com/${path}`, {
-        headers: { 'X-RapidAPI-Key': RAPID_KEY, 'X-RapidAPI-Host': 'aerodatabox.p.rapidapi.com', accept: 'application/json' },
-      });
-  // No flight with that number on that day.
-  if (res.status === 204 || res.status === 404) return [];
-  if (!res.ok) throw new Error(`aerodatabox ${res.status}`);
-  const text = await res.text();
-  if (!text.trim()) return [];
-  const raw = JSON.parse(text) as AdbFlight[] | AdbFlight;
-  const list = (Array.isArray(raw) ? raw : [raw]).map((f) => tidy(f, number)).filter((f): f is LookedUpFlight => !!f);
+  const raw = await adbFlights(number, date);
+  const list = raw.map((f) => tidy(f, number)).filter((f): f is LookedUpFlight => !!f);
   // The same flight can be listed more than once (codeshares); keep one per route and take-off time.
   const seen = new Set<string>();
   return list
@@ -184,7 +155,7 @@ export async function GET(request: Request): Promise<Response> {
   const date = params.get('date') ?? '';
   if (!NUMBER.test(number)) return json({ flights: [], error: 'bad-number' }, 0, 400);
   if (!DAY.test(date) || date < dayOffset(-365) || date > dayOffset(365)) return json({ flights: [], error: 'bad-date' }, 0, 400);
-  if (!MARKET_KEY && !RAPID_KEY) return json({ flights: [], error: 'not-configured' }, 0, 503);
+  if (!aeroDataBoxReady()) return json({ flights: [], error: 'not-configured' }, 0, 503);
 
   const key = `lookup:${number}:${date}`;
   const stored = await readStored(key);

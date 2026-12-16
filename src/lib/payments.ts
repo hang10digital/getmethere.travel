@@ -135,6 +135,7 @@ export function creditLabel(e: CreditEntry): string {
   const known: Record<string, string> = {
     flight_search: 'Live flight search',
     flight_lookup: 'Flight number lookup',
+    flight_watch: 'Live flight updates',
     draft: 'Trip draft',
     change: 'Change to a draft',
     assistant: 'Trip assistant',
