@@ -14,7 +14,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { CARD_GUIDES } from '@/lib/card-guides';
 import { POINTS_TOOLS, pointsToolHref } from '@/lib/points-tools';
 import { fullName, rewardsById, rewardsHref, rewardsPrograms } from '@/lib/rewards';
-import { groupGuide } from '@/lib/hotel-group-guide';
 import { ALLIANCES, BANK_SHORT, banksForAlliance, HOTEL_ROWS } from '@/lib/rewards-overviews';
 import { LEARN } from '@/lib/rewards-learn';
 
@@ -79,13 +78,14 @@ function HotelCompareSection() {
     <CitySection title="Hotel programs side by side" note="How far points go, the free-night rules, what top status takes and when points expire.">
       <InfoTable
         head={['Program', 'Points go', 'Free nights', 'Top status', 'Points expire']}
+        flex={[0.75, 1, 1.5, 1.1, 1]}
         rows={HOTEL_ROWS.map((h) => {
           const r = rewardsById(h.id);
           const top = r?.tiers?.[r.tiers.length - 1];
           return [
             r ? `[${fullName(r)}](${rewardsHref(r.id)})` : h.id,
             h.worth,
-            groupGuide(h.id).freeNights ?? '–',
+            h.free,
             top ? `${top.name}: ${top.needs}` : '–',
             h.expiry,
           ];
