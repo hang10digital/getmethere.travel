@@ -110,7 +110,7 @@ export function Menu({ open, onClose, children, align = 'left' }: { open: boolea
  * small box under it to type in (`children`, given `close`), so the search, ✨ Ask AI, the filters, the count
  * and Sort all share one line instead of a full-width search bar on its own row.
  */
-export function SearchDrop({ label, value, onClear, children }: { label: string; value: string; onClear: () => void; children: (close: () => void) => React.ReactNode }) {
+export function SearchDrop({ label, value, onClear, align = 'left', children }: { label: string; value: string; onClear: () => void; /** 'right' opens the box ending at the chip's right edge, for a chip at the right end of a line. */ align?: 'left' | 'right'; children: (close: () => void) => React.ReactNode }) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const [open, setOpen] = useState(false);
@@ -143,7 +143,7 @@ export function SearchDrop({ label, value, onClear, children }: { label: string;
       {open ? (
         <>
           <Pressable onPress={close} style={styles.backdrop} accessibilityLabel="Close search" />
-          <View style={[styles.menu, styles.searchMenu, { left: -shift, width: room, backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+          <View style={[styles.menu, styles.searchMenu, { ...(align === 'right' ? { right: 0 } : { left: -shift }), width: room, backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
             {children(close)}
             {v ? (
               <Pressable onPress={onClear} style={[styles.menuFoot, { borderTopColor: theme.backgroundSelected }]}>
