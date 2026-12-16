@@ -47,7 +47,7 @@ export function HeroTop({ links, title, children }: { links: { label: string; hr
 export function BackLink({ parent, same = [], title, style }: { parent: { label: string; href: Href }; same?: string[]; title?: string; style?: StyleProp<ViewStyle> }) {
   const back = useBack(parent, { same, title });
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={`Back to ${back.label}`} hitSlop={8} style={[{ alignSelf: 'flex-start' }, style]} onPress={back.go}>
+    <Pressable accessibilityRole="link" accessibilityLabel={`Back to ${back.label}`} hitSlop={8} style={[{ alignSelf: 'flex-start', marginBottom: -10 }, style]} onPress={back.go}>
       <ThemedText type="small" themeColor="textSecondary">
         ← {back.label}
       </ThemedText>
