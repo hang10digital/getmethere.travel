@@ -16,7 +16,7 @@ export function YearInTravelBanner({ trips }: { trips: Trip[] }) {
   const year = defaultYear(trips);
   if (!travelYears(trips).includes(year)) return null;
   return (
-    <Link href={`/year/${year}`} asChild>
+    <Link href={`/year/${year}?play=1`} asChild>
       <Pressable accessibilityRole="link" style={styles.banner}>
         <ThemedText style={{ fontSize: 26 }}>✨</ThemedText>
         <View style={{ flex: 1 }}>
