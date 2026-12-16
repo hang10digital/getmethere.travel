@@ -8,7 +8,7 @@ import type { LineIconName } from '@/components/line-icon';
  * [label](/path) links.
  */
 
-export type PointsToolSlug = 'award-value' | 'transfers' | 'my-points' | 'status' | 'point-values';
+export type PointsToolSlug = 'award-value' | 'transfers' | 'my-points' | 'status' | 'point-values' | 'best-card';
 
 export type PointsTool = {
   slug: PointsToolSlug;
@@ -136,6 +136,32 @@ export const POINTS_TOOLS: PointsTool[] = [
     ],
     guides: ['status', 'basics'],
     takes: 'status',
+  },
+  {
+    slug: 'best-card',
+    title: 'Which card to use',
+    icon: 'banknote',
+    note: 'The card in your wallet that earns the most on this purchase.',
+    description: 'Which credit card should I use for dining, groceries, gas, flights or hotels? See what each card earns on a purchase, valued at our cents-per-point, from your wallet or every card we cover.',
+    intro: 'Different cards earn different points on different things. Pick what you’re buying and how much, and see which card returns the most, in points and in dollars at our values: from the cards in your wallet, or every card we cover.',
+    glance: [
+      { icon: 'clock', label: 'Takes', value: 'Seconds' },
+      { icon: 'wallet', label: 'Uses', value: 'Your wallet, or every card we cover' },
+      { icon: 'sliders', label: 'You get', value: 'Points and dollars back, best first' },
+    ],
+    steps: [
+      { title: 'Pick what you’re buying', text: 'Dining, groceries, gas, flights, hotels or anything else.' },
+      { title: 'Put in the amount', text: 'The bill, or a typical month of that spending.' },
+      { title: 'Your cards first', text: 'Cards in [your wallet](/settings/wallet) are ranked on their own. Switch to every card to see what you’re missing.' },
+      { title: 'Read the return', text: 'The % is what the points are worth against what you spent, at our values. Tap a card for its full guide.' },
+    ],
+    tips: [
+      'Rates are on the card alone. Booking through a card’s travel portal often earns more on flights and hotels.',
+      'Airline and hotel cards earn their top rate only with their own airline or hotel group.',
+      'Some top rates have yearly caps or only count in the US. Each card’s guide has the small print.',
+      'Points are only worth our values if you use them well. Cash-back cards are worth exactly what they say.',
+    ],
+    guides: ['basics', 'worth'],
   },
   {
     slug: 'point-values',

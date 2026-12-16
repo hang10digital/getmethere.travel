@@ -10,7 +10,7 @@ import { TOOL_GROUPS } from '@/lib/travel-tools';
 
 /** Discover → Resources → Tools: every interactive and live tool, grouped. */
 export default function ResourcesTools() {
-  usePageMeta({ title: 'Travel tools', description: 'Free travel tools: travel advisories and visa rules by country, public holidays, airport delays, delay compensation, flight distance and CO₂, world clock, jet lag and sunrise times.' });
+  usePageMeta({ title: 'Travel tools', description: 'Free travel tools: visa rules and advisories, plugs and voltage, emergency numbers, public holidays, airport delays, delay compensation, carry-on sizes, landing times, flight distance, time zones, drive times, jet lag, weather and paying abroad.' });
   return (
     <Screen>
       <ResourcesTabs active="tools" intro="Quick, free tools for planning, with live data where it matters." />

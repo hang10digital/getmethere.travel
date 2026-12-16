@@ -16,6 +16,7 @@ import {
   POINT_FLOORS,
   POINT_VALUES,
   pointsLabel,
+  pointValue,
   redemption,
   STATUS_GOALS,
   statusPrograms,
@@ -26,6 +27,8 @@ import {
 } from '@/lib/points';
 import { fullName, partnerOf, rewardsById, rewardsMark, rewardsPrograms, type RewardsProgram } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
+import { bestCardsFor, cardGuide, cardGuideHref, cardName, SPEND_LABELS, type SpendKind } from '@/lib/card-guides';
+import { cardById } from '@/lib/wallet';
 
 /**
  * The points calculators, one per tool page (src/app/rewards/tools/[tool].tsx): is this redemption worth
@@ -334,6 +337,81 @@ export function ValuesTable() {
         </ThemedText>
       </Link>
     </View>
+  );
+}
+
+const SPEND_KINDS: SpendKind[] = ['dining', 'groceries', 'gas', 'flights', 'hotels', 'other'];
+
+/** Which card earns the most on one purchase: the reader's wallet cards first, or every card we cover. */
+export function BestCardTool() {
+  const theme = useTheme();
+  const wallet = useStore(selectMyWallet);
+  const mine = (wallet?.cards ?? []).filter((id) => cardGuide(id));
+  const [kind, setKind] = useState<SpendKind>('dining');
+  const [amount, setAmount] = useState('100');
+  const [scope, setScope] = useState<'mine' | 'all'>(mine.length ? 'mine' : 'all');
+  const n = parseAmount(amount);
+  const useMine = scope === 'mine' && mine.length > 0;
+  const picks = bestCardsFor(kind, n, pointValue, useMine ? mine : undefined).slice(0, useMine ? 20 : 10);
+  const top = picks[0];
+  const cash = (v: number) => (v < 100 ? `$${v.toFixed(2)}` : dollars(v));
+  const name = (id: string) => {
+    const c = cardById(id);
+    return c ? cardName(c) : id;
+  };
+  return (
+    <ToolCard title="Which card to use" note="Points a dollar × our value a point, for one purchase.">
+      <View style={styles.chips}>
+        {SPEND_KINDS.map((k) => (
+          <Chip key={k} label={SPEND_LABELS[k]} selected={kind === k} onPress={() => setKind(k)} />
+        ))}
+      </View>
+      <View style={[pointsStyles.fields, { alignItems: 'flex-end' }]}>
+        <NumberField label="Amount" value={amount} onChange={setAmount} prefix="$" placeholder="100" width={140} />
+        <View style={[styles.chips, { paddingBottom: 6 }]}>
+          {mine.length ? <Chip label={`My cards (${mine.length})`} selected={useMine} onPress={() => setScope('mine')} /> : null}
+          <Chip label="Every card we cover" selected={!useMine} onPress={() => setScope('all')} />
+        </View>
+      </View>
+      {top && n > 0 ? (
+        <Answer
+          big={`${name(top.g.id)}: about ${cash(top.value)} back`}
+          lines={[`${top.rate}x on ${SPEND_LABELS[kind].toLowerCase()} = ${pointsLabel(top.points)} points, worth about ${top.pct.toFixed(1)}% of what you spend at ${centsLabel(top.cents)} a point.${kind === 'flights' || kind === 'hotels' ? ' Airline and hotel cards earn this only with their own brand.' : ''}`]}
+        />
+      ) : null}
+      {n > 0 ? (
+        <View>
+          {picks.map((p, i) => (
+            <Link key={p.g.id} href={cardGuideHref(p.g.id)} asChild>
+              <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.row, { borderColor: theme.backgroundSelected }])}>
+                <ThemedText type="small" themeColor="textSecondary" style={{ width: 22 }}>
+                  {i + 1}
+                </ThemedText>
+                <ThemedText type="small" style={{ flex: 1 }} numberOfLines={1}>
+                  {name(p.g.id)}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.ratio}>
+                  {p.rate}x
+                </ThemedText>
+                <ThemedText type="smallBold" style={styles.num}>
+                  {cash(p.value)}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.num}>
+                  {p.pct.toFixed(1)}%
+                </ThemedText>
+              </Pressable>
+            </Link>
+          ))}
+        </View>
+      ) : null}
+      {!mine.length ? (
+        <Link href="/settings/wallet">
+          <ThemedText type="small" style={{ color: Accent }}>
+            Add your cards to your wallet to rank just yours →
+          </ThemedText>
+        </Link>
+      ) : null}
+    </ToolCard>
   );
 }
 

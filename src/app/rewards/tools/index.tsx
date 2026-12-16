@@ -26,7 +26,7 @@ export default function PointsToolsHub() {
   const access = usePointsAccess();
   usePageMeta({
     title: 'Points tools and calculators',
-    description: 'Free-to-read points tools: is this award worth it, a transfer calculator for card points, what your points are worth, a status calculator and our point values chart.',
+    description: 'Free-to-read points tools: is this award worth it, a transfer calculator for card points, what your points are worth, a status calculator, which card to use for a purchase and our point values chart.',
   });
   const guides = ['basics', 'worth', 'transfers'].map(learnById).filter((g): g is LearnGuide => g !== null);
   return (
