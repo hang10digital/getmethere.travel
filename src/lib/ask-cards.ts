@@ -1,5 +1,5 @@
 /** Cards with a page of their own, shown as photo cards in a sideways row (the rest take the full width). */
-export const PHOTO_CARD_KINDS = ['trip', 'place', 'experience', 'guide', 'airport', 'list', 'day', 'area', 'airline', 'brand', 'rewards', 'card', 'howto'] as const;
+export const PHOTO_CARD_KINDS = ['city', 'trip', 'place', 'experience', 'guide', 'airport', 'list', 'day', 'area', 'airline', 'brand', 'rewards', 'card', 'howto'] as const;
 
 /** A card under an Ask AI answer (api/ask.ts builds them, components/ask-ai.tsx draws them). */
 export type AskCard =
@@ -9,6 +9,8 @@ export type AskCard =
   | { kind: 'tripchange'; tripId: string; tripTitle: string; change: string }
   /** A side-by-side table: options (with a photo and page when we know them) and rows of short cells. */
   | { kind: 'compare'; title: string; options: { name: string; photo?: string; path?: string }[]; rows: { label: string; values: string[] }[]; verdict?: string }
+  /** A city page of ours (/places/<city>): its photo, how many trips go there and things to do. */
+  | { kind: 'city'; key: string; name: string; country?: string; photo?: string; trips: number; things: number; styles: string[]; weather?: string }
   | { kind: 'trip'; id: string; title: string; destination?: string; cover?: string; saves: number; days?: number; places: string[]; styles: string[]; from?: string }
   | { kind: 'place'; name: string; cityKey: string; slug: string; category: string; subtype?: string; location?: string; photo?: string; saves?: number }
   | { kind: 'experience'; title: string; url: string; provider: string; label: string; city: string }
@@ -42,6 +44,8 @@ const cityPath = (cityKey: string) => `/places/${linkSlug(cityKey) || encodeURIC
 /** The getmethere page a card (or a link in an answer) opens, if it has one. */
 export function askCardPath(card: AskCard): string | null {
   switch (card.kind) {
+    case 'city':
+      return cityPath(card.key);
     case 'trip':
       return `/trips/${card.id}`;
     case 'place':
