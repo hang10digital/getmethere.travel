@@ -36,6 +36,10 @@
       "destination": "/api/pick-page?id=:id"
     },
     {
+      "source": "/cal/:token.ics",
+      "destination": "/api/trip-calendar?t=:token"
+    },
+    {
       "source": "/((?!_expo/|assets/|api/).*)",
       "destination": "/index.html"
     }
@@ -97,10 +101,29 @@
     "api/pick-card.ts": {
       "includeFiles": "{api/_assets/**,.env}"
     },
+    "api/trip-calendar.ts": {
+      "includeFiles": ".env"
+    },
+    "api/packing-suggest.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 60
+    },
+    "api/receipt-read.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 120
+    },
     "api/sitemap.ts": {
       "includeFiles": ".env"
     },
     "api/alerts-check.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 300
+    },
+    "api/flight-watch.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 60
+    },
+    "api/price-watch.ts": {
       "includeFiles": ".env",
       "maxDuration": 300
     }
@@ -113,6 +136,10 @@
     {
       "path": "/api/alerts-check",
       "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/price-watch",
+      "schedule": "0 13 * * *"
     }
   ]
 }

@@ -98,6 +98,31 @@ function toHotel(r: any): HotelResult | null {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
+/**
+ * Stay22's hotels in a place for these dates (no CDN cache): shared with the price watch checker
+ * (api/price-watch.ts). Null when there's no key or Stay22 didn't answer.
+ */
+export async function fetchStay22(where: string, checkin: string, checkout: string, adults = 2, rooms = 1, currency = 'USD'): Promise<{ hotels: HotelResult[]; currency: string } | null> {
+  if (!KEY || !where || !isDay(checkin) || !isDay(checkout) || checkout <= checkin) return null;
+  const q = new URLSearchParams({ address: where.slice(0, 120), adults: String(adults), rooms: String(rooms), pageSize: '40', currency, type: 'hotel', checkin, checkout });
+  if (AID) {
+    q.set('aid', AID);
+    q.set('campaign', 'getmethere-pricewatch');
+  }
+  try {
+    const r = await fetch(`${BASE}?${q}`, { headers: { 'X-API-KEY': KEY, Accept: 'application/json' } });
+    const body = await r.json().catch(() => null);
+    if (!r.ok || !body) return null;
+    const hotels = ((body.results ?? []) as unknown[]).map(toHotel).filter((h): h is HotelResult => !!h);
+    return { hotels, currency: String(body.meta?.currency ?? currency) };
+  } catch {
+    return null;
+  }
+}
+
+/** Whether hotel prices can be checked at all (STAY22_API_KEY is set). */
+export const stay22Ready = () => !!KEY;
+
 export default async function handler(req: Req, res: Res) {
   const where = one(req.query.where).slice(0, 120);
   const checkin = one(req.query.checkin);

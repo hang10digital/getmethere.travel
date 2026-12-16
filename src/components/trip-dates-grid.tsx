@@ -1,0 +1,277 @@
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { formatRange } from '@/lib/dates';
+import { shortName } from '@/lib/profile';
+import { addDays, bestWindows, useTripAvailability, type Avail } from '@/lib/trip-availability';
+import type { Trip, User } from '@/lib/types';
+
+import { Avatar } from './avatar';
+import { TitledSheet } from './compare-sheet';
+import { ThemedText } from './themed-text';
+import { Button, Chip } from './ui';
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const LENGTHS = [2, 3, 4, 5, 7, 10, 14];
+const AMBER = '#E9B949';
+
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** First day of the month a grid starts on: the trip's dates, else its rough month, else next month. */
+function startMonth(trip: Trip): string {
+  const pick = trip.plannedStart ?? (trip.roughMonth ? `${trip.roughMonth}-01` : null) ?? trip.startDate;
+  if (pick && pick >= todayIso()) return `${pick.slice(0, 7)}-01`;
+  const d = new Date();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+const shiftMonth = (first: string, n: number) => {
+  const d = new Date(`${first}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * "When can everyone go?": a month calendar where each person taps the days they can make it (once = yes,
+ * twice = maybe, again = clear). Every day shows how many people are free, and the best stretches that fit
+ * the trip length appear underneath, with a one-tap way for a planner to use them as the trip's dates.
+ */
+export function TripDatesGrid({
+  trip,
+  people,
+  me,
+  planner,
+  onUseDates,
+  onClose,
+}: {
+  trip: Trip;
+  /** Everyone on the trip, the owner first. */
+  people: User[];
+  me: string | undefined;
+  planner: boolean;
+  onUseDates: (start: string, end: string) => Promise<void> | void;
+  onClose: () => void;
+}) {
+  const theme = useTheme();
+  const asking = useMemo(() => people.filter((p) => p.id === trip.ownerId || (trip.members?.find((m) => m.userId === p.id)?.rsvp ?? 'going') !== 'no'), [people, trip]);
+  const ids = useMemo(() => asking.map((p) => p.id), [asking]);
+  const avail = useTripAvailability(trip.id, me, true);
+  const [month, setMonth] = useState(() => startMonth(trip));
+  const [length, setLength] = useState(() => {
+    const span = trip.plannedStart && trip.plannedEnd ? Math.round((Date.parse(trip.plannedEnd) - Date.parse(trip.plannedStart)) / 86_400_000) + 1 : 0;
+    return LENGTHS.includes(span) ? span : 3;
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [using, setUsing] = useState<string | null>(null);
+
+  const mine = useMemo(() => new Map(avail.rows.filter((r) => r.userId === me).map((r) => [r.day, r.status])), [avail.rows, me]);
+  const counts = useMemo(() => {
+    const m = new Map<string, { yes: number; maybe: number }>();
+    for (const r of avail.rows) {
+      if (!ids.includes(r.userId)) continue;
+      const c = m.get(r.day) ?? { yes: 0, maybe: 0 };
+      c[r.status]++;
+      m.set(r.day, c);
+    }
+    return m;
+  }, [avail.rows, ids]);
+  const windows = useMemo(() => bestWindows(avail.rows, ids, length), [avail.rows, ids, length]);
+  const answered = new Set(avail.rows.filter((r) => ids.includes(r.userId)).map((r) => r.userId));
+
+  const tap = (day: string) => {
+    const now = mine.get(day);
+    const next: Avail | null = now === 'yes' ? 'maybe' : now === 'maybe' ? null : 'yes';
+    avail.set([day], next).then(
+      () => setError(null),
+      (e: Error) => setError(e.message),
+    );
+  };
+
+  // The month's cells, Monday first, with blanks before the 1st.
+  const first = new Date(`${month}T00:00:00Z`);
+  const lead = (first.getUTCDay() + 6) % 7;
+  const total = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  const cells: (string | null)[] = [...Array(lead).fill(null), ...Array.from({ length: total }, (_, i) => addDays(month, i))];
+  const today = todayIso();
+  const nameOf = (u: User) => (u.id === me ? 'You' : shortName(u));
+
+  return (
+    <TitledSheet
+      title="When can everyone go?"
+      intro="Tap the days you can make it: once for yes, twice for maybe, three times to clear. Everyone's answers show up here as they come in."
+      onClose={onClose}>
+      {avail.missing ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Picking dates needs a database update first: run group-trip-tools.sql in the Supabase SQL Editor.
+        </ThemedText>
+      ) : null}
+
+      <View style={styles.monthRow}>
+        <Pressable onPress={() => setMonth(shiftMonth(month, -1))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Previous month">
+          <ThemedText type="smallBold" style={{ fontSize: 18 }}>
+            ‹
+          </ThemedText>
+        </Pressable>
+        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          {MONTHS[first.getUTCMonth()]} {first.getUTCFullYear()}
+        </ThemedText>
+        <Pressable onPress={() => setMonth(shiftMonth(month, 1))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Next month">
+          <ThemedText type="smallBold" style={{ fontSize: 18 }}>
+            ›
+          </ThemedText>
+        </Pressable>
+      </View>
+
+      <View style={styles.grid}>
+        {WEEK.map((w, i) => (
+          <View key={i} style={styles.cellWrap}>
+            <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center', fontSize: 11 }}>
+              {w}
+            </ThemedText>
+          </View>
+        ))}
+        {cells.map((day, i) => {
+          if (!day) return <View key={`b${i}`} style={styles.cellWrap} />;
+          const c = counts.get(day);
+          const share = c ? (c.yes + c.maybe * 0.5) / Math.max(1, ids.length) : 0;
+          const m = mine.get(day);
+          const past = day < today;
+          return (
+            <View key={day} style={styles.cellWrap}>
+              <Pressable
+                disabled={past || !me}
+                onPress={() => tap(day)}
+                accessibilityRole="button"
+                accessibilityLabel={`${day}: ${m === 'yes' ? 'you can go' : m === 'maybe' ? 'you might' : 'not picked'}${c ? `, ${c.yes} yes, ${c.maybe} maybe` : ''}`}
+                style={[
+                  styles.cell,
+                  {
+                    backgroundColor: share ? Accent : theme.backgroundElement,
+                    opacity: past ? 0.35 : share ? 0.18 + 0.82 * Math.min(1, share) : 1,
+                    borderColor: m === 'yes' ? Accent : m === 'maybe' ? AMBER : 'transparent',
+                    borderStyle: m === 'maybe' ? 'dashed' : 'solid',
+                  },
+                ]}>
+                <ThemedText type="small" style={{ fontSize: 12, fontWeight: '600', color: share > 0.55 ? '#fff' : theme.text }}>
+                  {Number(day.slice(8))}
+                </ThemedText>
+                {c ? (
+                  <ThemedText type="small" style={{ fontSize: 9, lineHeight: 11, color: share > 0.55 ? '#fff' : theme.textSecondary }}>
+                    {c.yes + c.maybe}
+                  </ThemedText>
+                ) : null}
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+        The small number is how many people can go. A solid ring is your yes, a dashed one your maybe.
+      </ThemedText>
+      {error ? (
+        <ThemedText type="small" style={{ color: '#D93F3F' }}>
+          {error}
+        </ThemedText>
+      ) : null}
+
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">Best dates for a trip of</ThemedText>
+        <View style={styles.chips}>
+          {LENGTHS.map((n) => (
+            <Chip key={n} label={`${n} days`} selected={length === n} onPress={() => setLength(n)} />
+          ))}
+        </View>
+      </View>
+      {windows.length ? (
+        <View style={{ gap: Spacing.two }}>
+          {windows.map((w) => {
+            const everyone = w.everyone.length === ids.length;
+            const start = w.start;
+            const end = addDays(w.start, length - 1);
+            const key = `${w.start}|${w.everyone.length}`;
+            return (
+              <View key={key} style={[styles.window, { backgroundColor: theme.backgroundElement }]}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <ThemedText type="smallBold">{formatRange(start, end)}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                    {everyone ? 'Everyone can go' : `${w.everyone.length} of ${ids.length} can go`}
+                    {w.maybes ? ` · ${w.maybes} ${w.maybes === 1 ? 'is' : 'are'} a maybe` : ''}
+                    {w.days > length ? ` · free for ${w.days} days in a row` : ''}
+                  </ThemedText>
+                </View>
+                {planner ? (
+                  <Button
+                    label={using === key ? 'Saving…' : 'Use these dates'}
+                    size="sm"
+                    variant="secondary"
+                    disabled={using !== null}
+                    onPress={() => {
+                      setUsing(key);
+                      Promise.resolve(onUseDates(start, end)).then(
+                        () => {
+                          setUsing(null);
+                          onClose();
+                        },
+                        (e: Error) => {
+                          setUsing(null);
+                          setError(e.message);
+                        },
+                      );
+                    }}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary">
+          {avail.rows.length ? `No ${length}-day stretch where at least two people overlap yet. Try fewer days, or add more days.` : 'Nobody has picked days yet. Be the first.'}
+        </ThemedText>
+      )}
+
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">Who has answered</ThemedText>
+        {asking.map((p) => (
+          <View key={p.id} style={styles.person}>
+            <Avatar user={p} size={22} />
+            <ThemedText type="small" style={{ flex: 1 }}>
+              {nameOf(p)}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+              {answered.has(p.id) ? `${avail.rows.filter((r) => r.userId === p.id).length} days picked` : 'Hasn’t picked yet'}
+            </ThemedText>
+          </View>
+        ))}
+      </View>
+      {mine.size ? (
+        <Button
+          label="Clear my days"
+          variant="tertiary"
+          size="sm"
+          onPress={() =>
+            avail.set([...mine.keys()], null).then(
+              () => setError(null),
+              (e: Error) => setError(e.message),
+            )
+          }
+        />
+      ) : null}
+    </TitledSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.two },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  cellWrap: { width: `${100 / 7}%`, padding: 2 },
+  cell: { aspectRatio: 1, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  window: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 14, padding: Spacing.three },
+  person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+});

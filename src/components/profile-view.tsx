@@ -487,7 +487,7 @@ function YearLink({ year, own, first, userId }: { year: string; own?: boolean; f
   const theme = useTheme();
   const season = yearInTravelSeason();
   return (
-    <Link href={own ? `/year/${year}` : `/year/${year}?who=${userId}`} asChild>
+    <Link href={own ? `/year/${year}?play=1` : `/year/${year}?who=${userId}&play=1`} asChild>
       <Pressable
         accessibilityRole="link"
         style={[styles.yearLink, { backgroundColor: season ? '#0f1a1d' : theme.backgroundElement }]}>

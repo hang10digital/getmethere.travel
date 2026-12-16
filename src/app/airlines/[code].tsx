@@ -186,6 +186,7 @@ const COMPARE_LINKS = [
   { href: '/how-to/legroom-by-airline', icon: 'up', title: 'Legroom compared', note: 'Economy and extra-legroom seats, ranked.' },
   { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic fares compared', note: 'What the cheapest fare leaves out.' },
   { href: '/how-to/wifi-by-airline', icon: 'wifi', title: 'Wi-Fi compared', note: 'Who has it free, and who has none.' },
+  { href: '/how-to/sports-gear-by-airline', icon: 'luggage', title: 'Surfboards, skis and golf', note: 'Sports gear fees and size limits.' },
 ] satisfies ToolLink[];
 
 function CompareLinks() {
@@ -194,7 +195,7 @@ function CompareLinks() {
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.subhead}>
         Compare with other airlines
       </ThemedText>
-      <ToolCards items={COMPARE_LINKS} max={4} />
+      <ToolCards items={COMPARE_LINKS} max={5} />
     </View>
   );
 }

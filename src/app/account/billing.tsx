@@ -233,6 +233,7 @@ function CreditsSection({ user }: { user: User }) {
 const USE_LABEL: Record<MeteredUse, { title: string; after: string }> = {
   flight_search: { title: 'Live flight searches', after: 'Results someone searched in the last few hours are free and don’t count.' },
   flight_lookup: { title: 'Flight number lookups', after: 'Type a flight number and date and the times fill in.' },
+  flight_watch: { title: 'Flights with live updates', after: 'Gate, delay and landing alerts on travel day. Check-in and leave-now reminders are always free.' },
 };
 
 /** This month's free uses of things that cost us per call. */
@@ -255,7 +256,7 @@ function AllowanceSection({ plan }: { plan: PlanId }) {
 
   return (
     <Section title="Free this month" aside={`Resets ${resets}`}>
-      {(['flight_search', 'flight_lookup'] as MeteredUse[]).map((k) => {
+      {(['flight_search', 'flight_lookup', 'flight_watch'] as MeteredUse[]).map((k) => {
         const cap = MONTHLY_ALLOWANCE[k][plan];
         const n = used ? Math.min(used[k], cap) : null;
         return (

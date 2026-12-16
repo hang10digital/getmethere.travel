@@ -31,6 +31,8 @@ export type EmailItem = DraftItem & {
   toCode: string;
   price: string;
   currency: string;
+  /** Stays: the last day to cancel for free (YYYY-MM-DD) or "nonrefundable"; missing/"" when not said. */
+  cancelBy?: string;
   /** Attachment numbers in the email that belong to this plan. */
   files: number[];
   /** From a link (api/link-read.ts): a loose idea that doesn't name one place, kept as an idea when added. */
@@ -231,6 +233,9 @@ export function emailItemInput(e: EmailItem): NewItem {
     flightNumber: e.subtype === 'flight' ? ok(e.flightNumber, LIMITS.flightNumber) : undefined,
     fromCode: e.subtype === 'flight' ? code(e.fromCode) : undefined,
     toCode: e.subtype === 'flight' ? code(e.toCode) : undefined,
+    // Stays: free cancellation (price watch watches a stay's rate until then) or non-refundable.
+    freeCancelUntil: e.category === 'stay' && /^\d{4}-\d{2}-\d{2}$/.test(e.cancelBy ?? '') ? e.cancelBy : undefined,
+    nonRefundable: e.category === 'stay' && /non.?refundable/i.test(e.cancelBy ?? '') ? true : undefined,
     // A booked plan is never a loose idea, even without a day. A loose idea from a link ("Try street tacos") is.
     idea: e.keepIdea ? true : undefined,
   };

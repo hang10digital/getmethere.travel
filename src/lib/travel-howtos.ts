@@ -21,7 +21,7 @@ export const HOWTO_GROUPS: { id: HowtoGroup; title: string; note: string }[] = [
   { id: 'before', title: 'Before you go', note: 'Insurance, documents and the paperwork worth sorting early.' },
   { id: 'airport', title: 'At the airport', note: 'Security, bags, and what you’re owed when flights go wrong.' },
   { id: 'trip', title: 'On the trip', note: 'Sleep, phones, money and staying safe while you’re away.' },
-  { id: 'compare', title: 'Compare airlines', note: 'Bag fees, legroom, basic fares, carry-on sizes and Wi-Fi, side by side. Rechecked often.' },
+  { id: 'compare', title: 'Compare airlines', note: 'Bag fees, legroom, basic fares, carry-on sizes, Wi-Fi and sports gear, side by side. Rechecked often.' },
 ];
 
 export type TravelHowto = LearnGuide & {
@@ -166,7 +166,7 @@ export const TRAVEL_HOWTOS: TravelHowto[] = [
     group: 'before',
     title: 'Trip cover from your credit card',
     blurb: 'Delay, cancellation, bag and rental car cover that many travel cards include.',
-    cover: { file: 'Credit-cards.jpg', path: '4/4f', credit: 'Lotus Head, CC BY-SA' },
+    cover: { file: 'Karty_kredytowe_i_terminale_POS_w_Centrum_Pieniądza_NBP_im._Sławomira_S._Skrzypka_2022.jpg', path: 'e/e4', credit: 'Adrian Grycuk, CC BY-SA' },
     keywords: ['card protection', 'credit card insurance', 'card insurance', 'trip delay', 'trip delay insurance', 'card benefits', 'rental car insurance', 'collision damage waiver', 'cdw', 'primary rental', 'baggage delay', 'card cover', 'trip protection'],
     checked: 'December 2026',
     updated: 'December 2026',
@@ -1166,7 +1166,7 @@ export const TRAVEL_HOWTOS: TravelHowto[] = [
     group: 'compare',
     title: 'Checked bag fees by airline',
     blurb: 'What each US airline charges for a first and second bag, and how to pay nothing.',
-    cover: { file: 'Baggage_carousel_at_Zurich_International_Airport.jpg', path: '5/59', credit: 'Stimpy, CC BY-SA' },
+    cover: { file: 'Halifax_Stanfield_International_Airport_check-in_hall.jpg', path: 'c/c6', credit: 'Ben MacLeod, CC BY-SA' },
     keywords: ['bag fee', 'bag fees', 'baggage fee', 'baggage fees', 'checked bag fee', 'checked bag fees', 'how much to check a bag', 'cost to check a bag', 'free checked bag', 'free bags', 'checked bag', 'checked luggage', 'luggage fee', 'cheapest bag fees'],
     checked: 'December 2026',
     updated: 'December 2026',
@@ -1228,7 +1228,7 @@ export const TRAVEL_HOWTOS: TravelHowto[] = [
     group: 'compare',
     title: 'Legroom by airline',
     blurb: 'Economy seat pitch on each US airline, and what extra-legroom seats get you.',
-    cover: { file: 'Sunset_from_a_plane_(Unsplash).jpg', path: 'c/c1', credit: 'Paul-Vincent Roll, CC0' },
+    cover: { file: 'Airplane_seating_(6327493213).jpg', path: '3/38', credit: 'Matthew Hurst, CC BY-SA' },
     keywords: ['legroom', 'leg room', 'seat pitch', 'pitch', 'most legroom', 'extra legroom', 'economy plus', 'comfort plus', 'comfort+', 'delta comfort', 'main cabin extra', 'even more space', 'premium class', 'tall', 'seat size', 'roomiest'],
     checked: 'December 2026',
     updated: 'December 2026',
@@ -1284,7 +1284,7 @@ export const TRAVEL_HOWTOS: TravelHowto[] = [
     group: 'compare',
     title: 'Basic economy compared',
     blurb: 'What the cheapest fare leaves out on each airline: bags, seats, changes and miles.',
-    cover: { file: 'Departures_board_at_Miami_Airport_in_Florida,_US.jpg', path: 'd/d4', credit: 'Bobby Hidy, CC BY-SA' },
+    cover: { file: 'Serelo_Economy_Class_Seat.jpg', path: '8/82', credit: 'Gaudi Renanda, CC BY-SA' },
     keywords: ['basic economy', 'basic fare', 'main basic', 'blue basic', 'is basic economy worth it', 'basic vs main', 'main cabin vs basic', 'cheapest fare', 'saver fare', 'wanna get away', 'fare classes', 'fare types'],
     checked: 'December 2026',
     updated: 'December 2026',
@@ -1333,7 +1333,7 @@ export const TRAVEL_HOWTOS: TravelHowto[] = [
     group: 'compare',
     title: 'Carry-on sizes by airline',
     blurb: 'Cabin bag and personal item limits on each US airline, in inches.',
-    cover: { file: 'Hakodate-Airport_Security-check.jpg', path: '7/7f', credit: 'MaedaAkihiko, CC0' },
+    cover: { file: 'Aboard_Air_France_plane_to_Ljubljana_(5745913505).jpg', path: '5/5d', credit: 'Eric Bréchemier, CC BY' },
     keywords: ['carry on size', 'carry-on size', 'carry on dimensions', 'carry-on dimensions', 'cabin bag size', 'personal item size', 'size limit', 'bag size', 'will my bag fit', 'overhead bin size', '22 x 14 x 9', 'under seat bag'],
     checked: 'December 2026',
     updated: 'December 2026',
@@ -1388,7 +1388,7 @@ export const TRAVEL_HOWTOS: TravelHowto[] = [
     group: 'compare',
     title: 'Free Wi-Fi by airline',
     blurb: 'Which airlines have free Wi-Fi now, who gets it, and where there’s none.',
-    cover: { file: 'App-augmented-reality-game-gps-163042.jpg', path: '3/36', credit: 'Pixabay, CC0' },
+    cover: { file: 'Helvetic_Airways_E90-E2_economy_class_seat.jpg', path: 'c/c4', credit: 'Stimpy, CC BY-SA' },
     keywords: ['wifi', 'wi-fi', 'free wifi', 'free wi-fi', 'internet on plane', 'starlink', 'inflight wifi', 'in-flight wifi', 'wifi on plane', 'stream on plane', 'work on the plane'],
     checked: 'December 2026',
     updated: 'December 2026',
@@ -1436,6 +1436,110 @@ export const TRAVEL_HOWTOS: TravelHowto[] = [
       },
     ],
     tools: [{ href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones abroad', note: 'Data when you land.' }, T.flights, T.lounges],
+  },
+  {
+    id: 'sports-gear-by-airline',
+    group: 'compare',
+    title: 'Surfboards, skis and golf clubs by airline',
+    blurb: 'What US airlines charge to fly your board, skis or clubs, the size and weight limits, and how to pack so they arrive in one piece.',
+    cover: { file: 'Surfboards_in_Waikiki.JPG', path: 'e/e5', credit: 'Cristo Vlahos, CC BY-SA' },
+    keywords: ['surfboard', 'surfboards', 'surf board', 'board bag', 'fly with a surfboard', 'surfboard fee', 'longboard', 'paddleboard', 'skis', 'ski bag', 'snowboard', 'boot bag', 'golf clubs', 'golf bag', 'sports equipment', 'sporting equipment', 'sports bag', 'oversize bag', 'oversized baggage'],
+    checked: 'December 2026',
+    updated: 'December 2026',
+    glance: [
+      { icon: 'luggage', label: 'Big US airlines', value: 'Same as a normal bag' },
+      { icon: 'sliders', label: 'Usual size limit', value: '115 in (292 cm) total' },
+      { icon: 'banknote', label: 'Watch for', value: 'Overweight fees over 50 lb' },
+      { icon: 'clock', label: 'Checked', value: 'December 2026' },
+    ],
+    sections: [
+      {
+        heading: 'The short version',
+        blocks: [
+          { kind: 'p', text: 'The big US airlines dropped their old $150 sports bag fees years ago. Today a board bag, ski bag or golf bag is usually charged **like any checked bag**, about $45 for a first bag on a US flight (see [bag fees by airline](/how-to/checked-bag-fees)), as long as it stays inside the size and weight limits.' },
+          { kind: 'p', text: 'What catches people out is **weight**. Most airlines allow 50 lb (23 kg) in economy, and a board bag with two boards, fins, wax and a wetsuit, or a golf bag stuffed with clothes, goes over fast. Overweight fees can be bigger than the bag fee itself.' },
+          { kind: 'tip', title: 'Surfers', text: 'A free first bag from an airline credit card or status usually covers a board bag too, because it counts as a normal checked bag.' },
+        ],
+      },
+      {
+        heading: 'Surfboards side by side',
+        blocks: [
+          {
+            kind: 'table',
+            head: ['Airline', 'Charged as', 'Size limit', 'Boards per bag'],
+            rows: [
+              ['[American](/airlines/AA)', 'Checked bag', '115 linear in (length + width + height)', 'Ask; usually counted as one item'],
+              ['[United](/airlines/UA)', 'Checked bag; oversize fee waived to and from California', 'About 115 in (92 in on United Express)', 'Check with United'],
+              ['[Delta](/airlines/DL)', 'Checked bag; overweight fee over 50 lb', '115 linear in; 72 in long on Delta Connection', 'Up to 2'],
+              ['[Southwest](/airlines/WN)', 'Checked bag, no oversize fee', 'Up to 100 lb accepted, overweight fees over 50 lb', 'Check with Southwest'],
+              ['[Alaska](/airlines/AS) and [Hawaiian](/airlines/HA)', 'Checked bag; oversize and overweight fees waived for sports gear', '115 in (9 ft 7 in) long on 737 and Airbus flights', 'Up to 2 in one case'],
+              ['[JetBlue](/airlines/B6)', 'Checked bag, plus fees if over its limits', 'Up to 99 lb accepted', '1'],
+              ['[Frontier](/airlines/F9)', 'Checked bag, priced by route', 'Check at booking', 'Check at booking'],
+            ],
+            note: 'Checked December 2026 against the airlines’ own sports equipment pages where they load, and surf travel guides updated June and December 2026. Rules for longboards and small regional planes vary most: check your exact flight before you go.',
+          },
+          { kind: 'warn', title: 'Longboards and small planes', text: 'Boards much over 9 feet may not fit, and regional jets (United Express, Delta Connection, Alaska’s E175s) take shorter boards. If you ride a 9’6” or longer, call the airline before you book.' },
+        ],
+      },
+      {
+        heading: 'Skis, snowboards and golf clubs',
+        blocks: [
+          {
+            kind: 'cards',
+            items: [
+              { icon: 'luggage', title: 'Skis and snowboards', tag: 'Plus a boot bag', text: 'Most big airlines count a ski or snowboard bag **plus one boot bag** as a single checked bag. Pack only boots, helmet and goggles in the boot bag, or it may be charged as a second bag.' },
+              { icon: 'luggage', title: 'Golf clubs', tag: 'Hard case helps', text: 'One golf bag with one set of clubs, balls, tees and a pair of shoes counts as one checked bag. Delta asks for a hard case, or a signed damage waiver for a soft bag.' },
+              { icon: 'banknote', title: 'Weight is the catch', tag: '50 lb', text: 'Skis plus boots, or clubs plus clothes, often top 50 lb. American charges sports bags over 50 lb as overweight even for elite members, except one golf bag for its top tiers.' },
+            ],
+          },
+          {
+            kind: 'table',
+            head: ['Airline', 'Skis and boots', 'Golf'],
+            rows: [
+              ['[American](/airlines/AA)', 'Ski bag + boot bag = one bag, if each holds only ski gear', 'Up to 14 clubs, 12 balls, one pair of shoes'],
+              ['[United](/airlines/UA)', 'One bag with up to 2 pairs of skis or 2 boards, plus a boot bag', 'One set of clubs, balls, one pair of shoes'],
+              ['[Delta](/airlines/DL)', 'One ski or snowboard bag; boots counted toward the same 50 lb', 'Hard case, or soft bag with a signed waiver'],
+              ['[Southwest](/airlines/WN)', 'Skis, poles and boots count as one item', 'Clubs, balls and shoes in one bag'],
+              ['[Alaska](/airlines/AS) and [Hawaiian](/airlines/HA)', 'Skis + poles (or a board) plus a boot bag = one piece', 'Standard bag, oversize fee waived'],
+              ['[JetBlue](/airlines/B6)', 'Skis, poles and boots = one piece', 'Up to 14 clubs, 3 balls, one pair of shoes'],
+            ],
+            note: 'Normal checked bag fees apply to each piece. Checked December 2026.',
+          },
+        ],
+      },
+      {
+        heading: 'How to pack and check in',
+        blocks: [
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Use a proper travel bag', text: 'Airlines limit what they’ll pay for if gear is packed in a thin day bag. A padded board bag, ski bag or a hard golf case is worth it.' },
+              { title: 'Protect the weak spots', text: 'Pull the fins, pad the nose and tail with foam or towels, and wrap rails with pipe insulation. For skis, strap them together and put the poles alongside.' },
+              { title: 'Weigh it at home', text: 'A cheap luggage scale saves a surprise overweight fee. Stay under 50 lb (23 kg).' },
+              { title: 'Add it when you book', text: 'Some airlines ask you to add sports gear to the booking, and small planes have limited room. Then arrive early: oversize items go to a separate drop-off.' },
+              { title: 'Photo it, then check it', text: 'Take photos at check-in. If it arrives damaged, report it before you leave the airport. See [lost or damaged bags](/how-to/lost-luggage).' },
+            ],
+          },
+          { kind: 'note', title: 'Wax and fuel', text: 'Surf wax is fine in checked bags. Ski wax irons, lighters and fuel canisters for camping stoves have their own rules; check the airline’s dangerous goods list.' },
+        ],
+      },
+      {
+        heading: 'Questions people ask',
+        blocks: [
+          {
+            kind: 'faq',
+            items: [
+              { q: 'Does a surfboard count as a checked bag?', a: 'On the big US airlines, yes. You pay the normal checked bag fee, and a free bag from a credit card or status usually covers it.' },
+              { q: 'Can I take two boards in one bag?', a: 'Delta, Alaska and Hawaiian accept up to two in one case. JetBlue takes one. Others vary, so ask before you pack a quiver.' },
+              { q: 'What about flights to Hawaii?', a: 'Hawaiian now follows Alaska’s rules: a board bag is a normal checked bag, with oversize fees waived. Between the islands the bag fee is lower.' },
+              { q: 'Are skis and boots one bag or two?', a: 'Usually one, if the boot bag holds only boots and ski gear. Add clothes and it may count as a second bag.' },
+              { q: 'Who pays if my board gets dinged?', a: 'Airlines often limit liability for sports gear, especially in soft bags. Packing well and photos at check-in help any claim; travel insurance or a card’s baggage cover may pay more.' },
+            ],
+          },
+        ],
+      },
+    ],
+    tools: [{ href: '/how-to/checked-bag-fees', icon: 'luggage', title: 'Bag fees by airline', note: 'What a normal checked bag costs on each airline.' }, T.cards, T.flights],
   },
 ];
 

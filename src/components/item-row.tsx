@@ -17,10 +17,16 @@ import { shortName } from '@/lib/profile';
 import type { ItineraryItem, User } from '@/lib/types';
 
 import { PlaceInfoSheet } from './place-info-sheet';
+import { PriceWatchRow } from './price-watch';
+import { watchStatus } from '@/lib/price-watch-rules';
+import { localToday } from '@/lib/ai-trip';
 import { BookLinks, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
 import { SeatMealReminder } from './travel-docs-ui';
+import { FlightLiveStatus } from './flight-status';
+import { DriveStops, isDrive } from './drive-stops';
 import { FlightLounges } from './flight-lounges';
+import { PlanPointsOrCash } from './trip-cards';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon, planLabel } from './item-icon';
 import { customTitle, FlightLabel, planFacts, usePlanExtras } from './plan-line';
@@ -28,17 +34,19 @@ import { BookingRow, BookingTag, type BookingControls } from './trip-todos';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage } from './place-card';
-import { AddressEditor, AddressRow, AddressSubline, useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
+import { AddressEditor, AddressRow, AddressSubline, CancellationEditor, cancelLabel, useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
 
 import { Avatar } from './avatar';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { formatTime } from '@/lib/prefs';
+import type { RoutePlace } from '@/lib/api';
 import { directionsUrl } from '@/lib/directions';
 import { usePlanAddress } from '@/lib/plan-address';
 
 /** Which part of a plan a detail row shows, for changing it in place. */
 type RowKey = 'start' | 'end' | 'confirmation' | 'price';
+const isBookedStay = (i: ItineraryItem) => !!i.details.confirmation || !!i.details.booked;
 type DetailRow = { label: string; value: string; key?: RowKey };
 
 /**
@@ -147,8 +155,11 @@ export function ItemRow({
   accent = false,
   hidePhoto = false,
   booking,
+  addDriveStop,
 }: {
   item: ItineraryItem;
+  /** Long drives: adds one of the suggested stops along the way to the drive's day (planners). */
+  addDriveStop?: (place: RoutePlace, time?: string) => void;
   /** The plan's To book line (people on the trip): who's booking it, ✓ Booked, and for planners the controls. */
   booking?: BookingControls;
   /**
@@ -223,7 +234,7 @@ export function ItemRow({
   const addresses = addressRows(item, placeAddress);
   const { width } = useWindowDimensions();
   // The one detail line being changed in place, if any.
-  const [field, setField] = useState<RowKey | AddressKey | 'notes' | 'name' | 'ideaDay' | null>(null);
+  const [field, setField] = useState<RowKey | AddressKey | 'notes' | 'name' | 'ideaDay' | 'cancel' | null>(null);
   // The pencil shows every detail that can be filled in (empty ones too) right here; filled ones are
   // always tap-to-change.
   const [showAll, setShowAll] = useState(false);
@@ -232,7 +243,11 @@ export function ItemRow({
   const editable = (key?: RowKey) =>
     !!edit && !!key && (key === 'confirmation' || (key === 'price' && !!edit.savePrice) || ((key === 'start' || key === 'end') && canWhen));
   // Lines worth offering even when empty, to someone who can fill them in.
-  const keepEmpty: RowKey[] = edit && showAll
+  // A booked flight or stay with no price yet: offer the price line, so price watch can start.
+  const watchNeedsPrice = !!edit?.savePrice && !cost && (watchStatus(item, false, localToday()) as { hint?: string } | null)?.hint === 'price';
+  const keepEmpty: RowKey[] = !(edit && showAll) && watchNeedsPrice
+    ? ['price']
+    : edit && showAll
     ? [
         'confirmation' as const,
         ...(edit.savePrice ? (['price'] as const) : []),
@@ -314,7 +329,7 @@ export function ItemRow({
     start: 'Add a date',
     end: item.category === 'stay' ? 'Add check-out' : 'Add an end time',
     confirmation: 'Add one',
-    price: 'Add a price',
+    price: watchNeedsPrice ? 'Add what you paid, and we’ll watch for a lower price' : 'Add a price',
   };
   // Flights give their width to the route; the destination photo shows once the card is open.
   const thumbUrl = photo;
@@ -422,6 +437,7 @@ export function ItemRow({
               <FlightTimeline j={j} />
             </View>
           ) : null}
+          {j && item.subtype === 'flight' ? <FlightLiveStatus item={item} rightsLink /> : null}
           {j ? <SeatMealReminder /> : null}
           {edit && showAll ? (
             <EditableRow label="Name" value={item.title} placeholder="Add a name" open={field === 'name'} onOpen={() => setField('name')}>
@@ -514,6 +530,33 @@ export function ItemRow({
             <WhoRow item={item} people={edit.people} guests={edit.guests} save={edit.save} />
           ) : null}
           {booking ? <BookingRow item={item} controls={booking} showAll={showAll} /> : null}
+          {item.category === 'stay' && item.day && (cancelLabel(d) || (edit && (showAll || isBookedStay(item)))) ? (
+            edit ? (
+              <EditableRow label="Cancellation" value={cancelLabel(d)} placeholder="Add the free cancellation date, and we’ll watch for a lower rate" open={field === 'cancel'} onOpen={() => setField('cancel')}>
+                <CancellationEditor
+                  value={d}
+                  before={item.day ?? undefined}
+                  commit={(v) =>
+                    edit.save(
+                      withChanges(item, {}, { freeCancelUntil: v.freeCancelUntil, refundable: v.refundable, nonRefundable: v.nonRefundable }),
+                      cancelLabel(v) ? 'Cancellation saved' : 'Cancellation taken off',
+                    )
+                  }
+                  close={close}
+                />
+              </EditableRow>
+            ) : (
+              <View style={[styles.detailRow, narrow && { flexDirection: 'column', gap: 0 }]}>
+                <ThemedText type="small" themeColor="textSecondary" style={narrow ? { fontSize: 12, lineHeight: 16 } : styles.detailLabel}>
+                  Cancellation
+                </ThemedText>
+                <ThemedText type="small" style={styles.detailValue}>
+                  {cancelLabel(d)}
+                </ThemedText>
+              </View>
+            )
+          ) : null}
+          {edit?.savePrice ? <PriceWatchRow item={item} cost={cost} /> : null}
           {edit && (showAll || d.notes) ? (
             <EditableRow label="Notes" value={d.notes} placeholder="Add notes" open={field === 'notes'} onOpen={() => setField('notes')}>
               <TextEditor
@@ -542,8 +585,10 @@ export function ItemRow({
               </ThemedText>
             </Pressable>
           ) : null}
+          {isDrive(item) ? <DriveStops item={item} onAdd={addDriveStop} /> : null}
           {attachments ? <ItemAttachments attachments={attachments} /> : null}
           <FlightLounges item={item} />
+          <PlanPointsOrCash item={item} cost={cost} people={item.details.who?.length || edit?.people?.length || 1} />
           <BookLinks links={itemBookLinks(item)} source="trip" />
           <View style={styles.actions}>
             {/* With an address row showing, its own pin gives directions; this one is for plans without one. */}

@@ -12,6 +12,7 @@ import { AskBox } from '@/components/ask-box';
 import { GuideCard, guideEntries, HomeSlider, HowtoCard, NewsCard, QuickDoors, TripStrip, type Slide } from '@/components/home-feed';
 import { CityCard, PlacePhoto } from '@/components/place-card';
 import { PublicHome } from '@/components/home-public';
+import { BonusCard } from '@/components/bonus-card';
 import { Shelf } from '@/components/shelf';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
@@ -53,6 +54,7 @@ import {
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
 import { NEWS } from '@/lib/news-data';
+import { liveBonuses } from '@/lib/transfer-bonuses';
 import { TRAVEL_HOWTOS } from '@/lib/travel-howtos';
 
 const selectAllItems = (s: State) => s.items;
@@ -238,7 +240,7 @@ export default function HomeScreen() {
       title: `${cityOf(deal)} from ${money(deal.price)}`,
       sub: `${deal.stops === 0 ? 'Nonstop' : deal.stops === 1 ? 'One stop' : `${deal.stops} stops`} on ${deal.airline}, ${deal.return ? 'round trip' : 'one way'}. Fares like this don't last long.`,
       cta: 'See flight deals',
-      href: '/flights' as const,
+      href: '/flights/deals' as const,
       city: `${cityOf(deal)}, ${deal.country}`,
     };
   });
@@ -334,7 +336,7 @@ export default function HomeScreen() {
       </View>
 
       {deals.length > 0 && (
-        <Shelf title={dealsFrom ? `Flight deals from ${dealsFrom.split(',')[0]}` : 'Flight deals'} hint={fares.available && fares.deals.length ? undefined : 'Sample fares for now'} more={{ href: '/flights', label: 'All deals' }}>
+        <Shelf title={dealsFrom ? `Flight deals from ${dealsFrom.split(',')[0]}` : 'Flight deals'} hint={fares.available && fares.deals.length ? undefined : 'Sample fares for now'} more={{ href: '/flights/deals', label: 'All deals' }}>
           {deals.map((d) => (
             <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} />
           ))}
@@ -376,6 +378,14 @@ export default function HomeScreen() {
           <NewsCard key={n.id} post={n} />
         ))}
       </Shelf>
+
+      {liveBonuses().length > 0 && (
+        <Shelf title="Points bonuses right now" hint="Extra points for moving card points to an airline or hotel" more={{ href: '/rewards', label: 'Rewards' }}>
+          {liveBonuses().map((b) => (
+            <BonusCard key={`${b.from}-${b.to}`} b={b} />
+          ))}
+        </Shelf>
+      )}
 
       <ErrorText message={followError} />
       {followed.length > 0 && (

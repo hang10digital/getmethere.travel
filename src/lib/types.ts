@@ -191,6 +191,14 @@ export type ItemDetails = {
   bookBy?: string;
   /** Marked ✓ Booked without a confirmation number (a confirmation number also counts as booked). */
   booked?: boolean;
+  /**
+   * Stays: the last day it can be cancelled for free (YYYY-MM-DD), or `refundable` when it can be with no
+   * date given, or `nonRefundable`. Price watch only watches stays that can still be cancelled
+   * (src/lib/price-watch-rules.ts).
+   */
+  freeCancelUntil?: string;
+  refundable?: boolean;
+  nonRefundable?: boolean;
 };
 
 export type ItineraryItem = {

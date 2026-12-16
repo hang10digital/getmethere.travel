@@ -5,7 +5,9 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { BadgeChip } from '@/components/badge-ui';
 import { BackLink } from '@/components/hero-top';
 import { Image } from '@/components/image';
+import { StoryPlayer } from '@/components/photo-reel';
 import { ShareCardSheet } from '@/components/share-card-sheet';
+import { yearStorySlides } from '@/components/year-story';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { Button, Chip, ErrorText, Grid, Screen } from '@/components/ui';
@@ -38,7 +40,7 @@ const names = (codes: string[]) => {
  * badges earned and every trip.
  */
 export default function YearInTravelScreen() {
-  const { year: yearParam, who } = useLocalSearchParams<{ year: string; who?: string }>();
+  const { year: yearParam, who, play } = useLocalSearchParams<{ year: string; who?: string; play?: string }>();
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const me = useStore(selectCurrentUser);
@@ -47,6 +49,8 @@ export default function YearInTravelScreen() {
   const id = who || me?.id;
   const { user, self, report, trips, items, error } = useBadgeReport(id);
   const [sharing, setSharing] = useState(false);
+  // ?play=1 (the My travel banner, the profile link) opens straight into the story.
+  const [playing, setPlaying] = useState(play === '1');
   const year = /^\d{4}$/.test(yearParam ?? '') ? yearParam! : new Date().getFullYear().toString();
   usePageTitle(`${year} in travel`);
 
@@ -151,7 +155,14 @@ export default function YearInTravelScreen() {
           </ThemedText>
         )}
         <View style={styles.heroActions}>
-          {y.trips.length ? <Button label={self ? 'Share my year' : 'Share'} onPress={() => setSharing(true)} /> : null}
+          {y.trips.length ? <Button label={self ? 'Play my year' : `Play ${first}’s year`} icon="▶" onPress={() => setPlaying(true)} /> : null}
+          {y.trips.length ? (
+            <Pressable onPress={() => setSharing(true)} accessibilityRole="button" style={styles.lightButton}>
+              <ThemedText type="smallBold" style={{ color: '#0f1a1d' }}>
+                {self ? 'Share my year' : 'Share'}
+              </ThemedText>
+            </Pressable>
+          ) : null}
           {self && !y.trips.length ? <Button label="Plan a trip" onPress={() => router.push('/trips/new')} /> : null}
         </View>
       </View>
@@ -242,6 +253,42 @@ export default function YearInTravelScreen() {
         </>
       ) : null}
 
+      {playing && y.trips.length ? (
+        <StoryPlayer
+          frame
+          title={`${owner} ${year} in travel`}
+          slides={yearStorySlides({ y, user, self, items })}
+          onClose={() => setPlaying(false)}
+          end={
+            <View style={styles.storyEnd}>
+              <ThemedText style={[styles.kicker, { textAlign: 'center' }]}>That was {year}</ThemedText>
+              <View style={[styles.numbers, { justifyContent: 'center' }]}>
+                {numbers.map((x) => (
+                  <View key={x.label} style={{ minWidth: 96, alignItems: 'center' }}>
+                    <ThemedText style={styles.number}>{x.value}</ThemedText>
+                    <ThemedText type="small" style={styles.numberLabel}>
+                      {x.label}
+                    </ThemedText>
+                  </View>
+                ))}
+              </View>
+              <Button
+                label={self ? 'Share my year' : 'Share'}
+                style={{ alignSelf: 'center' }}
+                onPress={() => {
+                  setPlaying(false);
+                  setSharing(true);
+                }}
+              />
+              <Pressable onPress={() => setPlaying(false)} hitSlop={8} accessibilityRole="button">
+                <ThemedText type="smallBold" style={{ color: '#fff', textAlign: 'center' }}>
+                  See the whole page
+                </ThemedText>
+              </Pressable>
+            </View>
+          }
+        />
+      ) : null}
       {sharing ? (
         <ShareCardSheet
           title={self ? `Share your ${year}` : `Share ${first}’s ${year}`}
@@ -299,7 +346,9 @@ const styles = StyleSheet.create({
   numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four },
   number: { color: '#fff', fontSize: 36, lineHeight: 40, fontWeight: '800' },
   numberLabel: { color: '#b9c8c4', textTransform: 'uppercase', letterSpacing: 1, fontSize: 12 },
-  heroActions: { flexDirection: 'row', gap: Spacing.three, flexWrap: 'wrap' },
+  lightButton: { backgroundColor: '#fff', borderRadius: 10, paddingVertical: 10, paddingHorizontal: 16, justifyContent: 'center' },
+  storyEnd: { gap: Spacing.four, alignItems: 'center', maxWidth: 520 },
+  heroActions: { flexDirection: 'row', gap: Spacing.three, flexWrap: 'wrap', alignItems: 'center' },
   years: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   monthsRow: { flexDirection: 'row', gap: Spacing.one, alignItems: 'flex-end' },
   month: { flex: 1, alignItems: 'center', gap: Spacing.one },

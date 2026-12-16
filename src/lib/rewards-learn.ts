@@ -62,7 +62,7 @@ const T = {
   deals: { href: '/flights/points', icon: 'plane', title: 'Points deals', note: 'Award trips where points go furthest.' },
   hotelPoints: { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Hotels where your points go furthest.' },
   search: { href: '/flights/search', icon: 'search', title: 'Flight search', note: 'The cash price, to compare with the award.' },
-  programs: { href: '/rewards', icon: 'globe', title: 'Program guides', note: 'Earning, status and good uses for 30 programs.' },
+  programs: { href: '/rewards/airlines', icon: 'globe', title: 'Program guides', note: 'Earning, status and good uses for 30 programs.' },
   chart: { href: '/rewards/transfers', icon: 'shuffle', title: 'Transfer chart', note: 'Which card points move where, and which book each airline.' },
   spots: { href: '/rewards/sweet-spots', icon: 'lightbulb', title: 'Sweet spots', note: 'Awards that cost far fewer points than you’d expect.' },
   bonuses: { href: '/rewards/bonuses', icon: 'gift', title: 'Transfer bonuses', note: 'Live bonuses on moving card points, checked weekly.' },
