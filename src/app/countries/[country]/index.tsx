@@ -255,7 +255,7 @@ const topThree = (counts: number[]) => {
 const styles = StyleSheet.create({
   flagBand: { height: 150, alignItems: 'center', justifyContent: 'center' },
   bigFlag: { fontSize: 96, lineHeight: 110 },
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', ...onPhotoText },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', ...onPhotoText },
   blurb: { fontSize: 18, lineHeight: 27, maxWidth: 760 },

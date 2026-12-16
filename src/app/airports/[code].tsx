@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
   plainCode: { position: 'absolute', right: Spacing.four, top: Spacing.five, color: 'rgba(255,255,255,0.10)', fontSize: 160, lineHeight: 170, fontWeight: '900', letterSpacing: 6 },
   plainCodeSmall: { fontSize: 104, lineHeight: 112, top: Spacing.five + Spacing.two },
   plainPlane: { position: 'absolute', right: Spacing.four + 4, bottom: Spacing.four + 4 },
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 4 },
   kicker: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', ...onPhotoText },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', ...onPhotoText },
   heroTitleSmall: { fontSize: 28, lineHeight: 34 },

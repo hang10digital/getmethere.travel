@@ -208,7 +208,7 @@ export default function EventScreen() {
 }
 
 const styles = StyleSheet.create({
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800', ...onPhotoText },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', ...onPhotoText },
   facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: Spacing.four, rowGap: Spacing.two, marginTop: -Spacing.two },

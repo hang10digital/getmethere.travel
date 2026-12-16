@@ -1039,7 +1039,7 @@ const styles = StyleSheet.create({
   panel: { borderWidth: 1, borderRadius: 20, padding: Spacing.four, gap: Spacing.four },
   panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.three },
   scrollButton: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 4 },
   heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800', ...onPhotoText },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', ...onPhotoText },
   thumb: { width: 220, height: 150, borderRadius: 14 },

@@ -542,7 +542,7 @@ function Routes({ a }: { a: AirlineInfo }) {
 }
 
 const styles = StyleSheet.create({
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.two, flexDirection: 'row', alignItems: 'center' },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: Spacing.two, flexDirection: 'row', alignItems: 'center' },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', flexShrink: 1, ...onPhotoText },
   heroTitleSmall: { fontSize: 30, lineHeight: 35 },
   logo: { width: 56, height: 56, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },

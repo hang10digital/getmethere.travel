@@ -116,9 +116,12 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
             <ThemedText style={[styles.slideTitle, phone && { fontSize: 28, lineHeight: 33 }]} numberOfLines={2}>
               {s.title}
             </ThemedText>
-            <ThemedText style={[styles.slideSub, phone && { fontSize: 15, lineHeight: 21 }]} numberOfLines={2}>
-              {s.sub}
-            </ThemedText>
+            {/* Phones keep it to the label, the title and the link: the blurb made four lines too many. */}
+            {!phone ? (
+              <ThemedText style={styles.slideSub} numberOfLines={2}>
+                {s.sub}
+              </ThemedText>
+            ) : null}
             {compact ? (
               <Link href={s.href} asChild>
                 <Pressable style={{ alignSelf: 'flex-start' }} hitSlop={8} accessibilityRole="link">

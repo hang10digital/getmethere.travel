@@ -138,7 +138,7 @@ function LatestNews({ skip }: { skip: string }) {
 const styles = StyleSheet.create({
   rail: { gap: Spacing.three, marginTop: Spacing.four },
   railHead: { fontSize: 12, letterSpacing: 0.8 },
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 4 },
   kicker: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', ...onPhotoText },
   heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800', ...onPhotoText },
   heroTitleSmall: { fontSize: 28, lineHeight: 34 },

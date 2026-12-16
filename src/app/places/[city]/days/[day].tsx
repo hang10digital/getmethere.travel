@@ -242,7 +242,7 @@ function Stop({ stop: s, n, leg, last, cityKey, small }: { stop: DayStop; n: num
 const styles = StyleSheet.create({
   hero: { borderRadius: 18, overflow: 'hidden', height: 260 },
   mosaic: { flexDirection: 'row', gap: 2, height: 260 },
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontWeight: '800', ...onPhotoText },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', ...onPhotoText },
   bar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.three },
