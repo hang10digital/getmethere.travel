@@ -2,7 +2,8 @@
  * Travel news (Discover → Resources → News, /news/<id>): short, dated posts on changes travellers should
  * know about: rules, fees, airlines, airports and points and miles. Each says what changed, who it affects
  * and what to do, and links its sources. New posts are added in the weekly slot (project memory
- * travel-howtos.md), newest first. Our own words; no rumours, only announced or reported facts.
+ * travel-howtos.md), newest first. Our own words; no rumours, only announced or reported facts. Once a month a
+ * "What changed for travellers in <month>" roundup sums up that month's posts and other reported changes.
  */
 
 export type NewsTag = 'rules' | 'airlines' | 'airports' | 'rewards';
@@ -46,6 +47,41 @@ export type NewsPost = {
 };
 
 const POSTS: NewsPost[] = [
+  {
+    id: 'what-changed-december-2026',
+    cover: { file: 'Gare_du_Nord_Fallblattanzeiger_Departure-board.JPG', path: '5/5a', credit: 'L. Willms, CC BY-SA' },
+    date: '2026-12-16',
+    title: 'What changed for travellers in December 2026',
+    summary: 'Our monthly roundup: A220 flights held in freezing fog, new ways to use Hyatt, Bilt and Etihad points, airline partnerships in Asia, and a Southwest card change coming in January.',
+    body: [
+      '**Flights.** From December 14, an FAA safety order stops Airbus A220s taking off in freezing fog with low visibility. Delta, JetBlue and Breeze fly the A220 in the US, so winter-morning flights from fog-prone airports such as Salt Lake City can be held. [Read more](/news/faa-a220-freezing-fog).',
+      '**Points and miles.** Etihad Guest miles now move to World of Hyatt at 2.5 to 1, and each program earns in the other ([read more](/news/hyatt-etihad-two-way-transfers)). Bilt added Lufthansa Miles & More as a transfer partner ([read more](/news/bilt-adds-miles-and-more)).',
+      '**New partnerships.** Qatar Airways Privilege Club members can now earn Avios on IndiGo flights in and from India, and IndiGo BluChip members earn on Qatar Airways. Turkish Airlines and Malaysia Airlines now earn in each other’s programs on some routes.',
+      '**Coming in January.** The Southwest Rapid Rewards debit card loses its yearly 7,500-point Companion Pass bonus. From January 1, 2027 it earns 1 qualifying point per $2 spent instead, so about $15,000 of spending gives the same push.',
+      '**Still in force.** Flights to the US still ask at check-in about travel to the DR Congo in the last 21 days ([read more](/news/us-entry-ebola-attestation)). Europe’s ETIAS still has no start date ([read more](/news/etias-date-pulled)).',
+    ],
+    action: 'Flying an A220 on a winter morning? Pick a later flight if you can. Holding Southwest’s debit card for the Companion Pass? Plan your spending before January 1.',
+    when: 'December 2026',
+    who: 'Anyone flying or using points this winter',
+    background: [
+      'Each month we gather the changes that affect trips you’re planning: new rules, airline and airport changes, and points and miles news. Each item links to a full post or to the source, and everything is announced or reported, never rumour.',
+    ],
+    affects: [
+      'The A220 order matters most for winter flights out of mountain and northern airports. The points changes only matter if you hold those programs, but they add new ways to use points you may have left over. The Southwest change affects people working toward a Companion Pass with the debit card rather than a credit card.',
+    ],
+    steps: [
+      'Check the plane type on any winter flight you’ve booked; it says A220 on the booking if it’s affected.',
+      'Look at small, unused Etihad balances: Hyatt may now be a better home for them.',
+      'Before moving Bilt points to Miles & More, price the same seat through other Star Alliance programs.',
+      'Add [Travel news](/news) to your bookmarks: we post the next roundup in January.',
+    ],
+    tags: ['airlines', 'rewards', 'rules'],
+    sources: [
+      { label: 'AwardWallet news roundup, December 12, 2026', url: 'https://awardwallet.com/news/travel-news-roundup-december-12-2026' },
+      { label: 'TheTravel, December 3, 2026', url: 'https://www.thetravel.com/faa-new-rule-threatens-flight-cancellations-for-2-million-delta-air-lines-passengers-starting-december-14/' },
+    ],
+    more: { label: 'All travel news', href: '/news' },
+  },
   {
     id: 'hyatt-etihad-two-way-transfers',
     cover: { file: 'Etihad_Airways_Airbus_A380-861_at_Finkenwerder.jpg', path: 'd/dc', credit: 'Lars Hentschel, CC BY-SA' },

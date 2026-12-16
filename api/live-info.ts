@@ -8,10 +8,15 @@
  * - delays: FAA National Airspace System status (ground stops, ground delays, closures at US airports).
  *   Cached 5 minutes.
  * - holidays&cc=FR: public holidays this year and next for one country (Nager.Date, free, no key). Cached a day.
- * No user data, no keys. If a source fails, the answer says so and the page links to the official site.
+ * - stay-prices&city=Lisbon: the median hotel price per night in US dollars from real bookings in that city
+ *   (fair_price_samples, last two years), for the trip cost estimator. Only a count and a median, and the median
+ *   only once 10 or more bookings match, so no one's booking can be picked out. Cached a day.
+ * No user data leaves, and only stay-prices uses a key (the service role, server-side). If a source fails, the answer says so and the page links to the official site.
  */
 import { fetchAdvisories } from './_advisories';
+import { MIN_SAMPLES, stayPrices } from './_stay-prices';
 import { json } from './_travelpayouts';
+
 
 const UA = { 'User-Agent': 'getmethere.travel (travel tools)', Accept: 'application/json, application/xml, text/xml' };
 
@@ -84,6 +89,13 @@ export async function GET(request: Request): Promise<Response> {
     } catch {
       return json({ error: 'unavailable' }, 300, 502);
     }
+  }
+  if (kind === 'stay-prices') {
+    const city = (new URL(request.url).searchParams.get('city') ?? '').trim().slice(0, 80);
+    if (city.length < 2) return json({ error: 'bad city' }, 3600, 400);
+    const answer = await stayPrices(city);
+    if (!answer) return json({ count: 0, median: null }, 3600);
+    return json({ city, ...answer, min: MIN_SAMPLES }, 24 * 3600);
   }
   return json({ error: 'unknown kind' }, 60, 400);
 }

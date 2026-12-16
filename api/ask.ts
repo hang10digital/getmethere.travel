@@ -23,7 +23,7 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { airportInfo, airportPlace } from '../src/lib/airport-guide';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
-import { climateFor } from '../src/lib/climate-data';
+import { climateFor , CLIMATE, CLIMATE_KEYS, climateName } from '../src/lib/climate-data';
 import { AIRLINE_GUIDE } from '../src/lib/airline-guide-data';
 import { AIRLINE_NAMES } from '../src/lib/airport-guide-data';
 import { AREA_SEEDS } from '../src/lib/areas-data';
@@ -40,12 +40,14 @@ import { beginnerFor } from '../src/lib/rewards-beginner';
 import { REGION_LABELS, SWEET_SPOTS, SWEET_SPOTS_CHECKED, TERMS } from '../src/lib/sweet-spots';
 import { LEARN, learnCover } from '../src/lib/rewards-learn';
 import { howtoPath, howtoText, matchHowtos, TRAVEL_HOWTOS, type TravelHowto } from '../src/lib/travel-howtos';
+import { estimateTrip, tierFor } from '../src/lib/trip-cost';
 import { COLLECTIONS, whereBySlug, WHERE_LISTS, whereText } from '../src/lib/where-to-go';
 import { NEWS, NEWS_TAGS, newsCover, newsDate, newsPath, type NewsPost } from '../src/lib/news-data';
 import { codeForAdvisoryName, LEVELS } from '../src/lib/advisory-names';
 import { COUNTRIES, countryByCode, countryByName } from '../src/lib/countries';
 import { countryPath, countryText } from '../src/lib/country-guide';
 import { ENTRY_CHECKED } from '../src/lib/entry-rules';
+import { stayPrices } from './_stay-prices';
 import { fetchAdvisories } from './_advisories';
 import { dedupeNotes, noteKey } from '../src/lib/ask-notes';
 import { askCardPath, askCityPath, linkSlug, PHOTO_CARD_KINDS, type AskCard } from '../src/lib/ask-cards';
@@ -188,6 +190,27 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
     input_schema: obj({ list: s('A month name ("March"), or "honeymoon", "family" or "budget".') }, ['list']),
   },
   {
+    name: 'weather_by_month',
+    description:
+      'Official climate normals (1991–2020 averages, not forecasts) for the cities we have: average high and low in °F and rainy days for each month, plus the months we think are best. Use for "what is the weather like in Miami in August", "when is the best time to visit Chicago". Returns text and a ref (wx1) for the page. If the city is missing, say so and answer from general knowledge, clearly as general.',
+    input_schema: obj({ city: s('City name, e.g. "New York".') }, ['city']),
+  },
+  {
+    name: 'trip_cost',
+    description:
+      'A rough trip budget for a city or country: places to stay, food, getting around and things to do, in US dollars, for budget, mid-range or comfort travel. Our own estimate by price level; hotels use the median of real bookings in that city once we have 10+. Use for "how much does a week in Lisbon cost", "is Japan expensive", "budget for 5 nights in Mexico City". Flights are not included. Returns a ref (tc1) for the estimator page.',
+    input_schema: obj(
+      {
+        city: s('City name, e.g. "Lisbon". Empty for a whole country.'),
+        country: s('Country name or 2-letter code, e.g. "Portugal".'),
+        nights: { type: 'number', description: 'Nights, default 7.' },
+        people: { type: 'number', description: 'Travellers, default 2.' },
+        style: { type: 'string', enum: ['budget', 'mid', 'comfort'] },
+      },
+      ['country'],
+    ),
+  },
+  {
     name: 'travel_news',
     description:
       'Our travel news posts: dated, sourced changes travellers should know about (entry rules, airline fees and partnerships, airports, points and miles transfers). Use when they ask what is new or changed, about a recent change, or "any news on…". Returns the newest matching posts with refs (nw1…) to show as cards. Never invent news; if nothing matches, say we have no post on it.',
@@ -300,6 +323,8 @@ How to answer:
 - Flights: whenever they ask about flights, fares or flying somewhere, call show_flights (it's the only way a search appears). Never write "here are live fares" or "here's a live search" unless show_flights gave you a ref, and always put that ref in cards.
 - Prefer our data when it fits, and say so naturally ("Travellers on getmethere saved this one 48 times"). Never invent trips, places, prices or saves counts: only state numbers that a tool returned. Flight and hotel prices come from the live search cards, so don't quote prices yourself.
 - For "how do I get from my hotel to X": read my_trips for the hotel's address, explain the best way in a sentence or two (transit, walk, drive, rough time) and add show_directions.
+- Weather and when to go for one city: call weather_by_month first and use its numbers.
+- Trip costs ("how much is a week in Lisbon", "is Japan expensive"): call trip_cost and give the total and per-person figures as a rough estimate, flights not included, and show its card.
 - Where to go ("where's warm in February", "best food cities", "beach towns near X", "where in Europe in spring"): for a month, honeymoon, family or budget question, call where_to_go first (our hand-picked list) and lean on its picks. Then call find_cities with the destinations you'll suggest (and search_trips when real trips would help), then show the cities we have as cards, best first, and link them. Only suggest places that truly fit; our catalog decides which get cards, not which you name.
 - Hotels and where to stay: show real options straight away, without asking for dates first: find_places with category "stay" (the stays travellers saved most) and, when it helps, neighbourhoods. Add show_hotels only when you know the dates; otherwise offer live prices once they say when.
 - "X or Y?", "X vs Y", "which is better": look the options up first when they're places, trips or neighbourhoods we know, then add show_comparison with their refs, and give your pick in a sentence or two.
@@ -731,6 +756,35 @@ function whereToGo(ctx: Ctx, input: Record<string, unknown>): string {
   return `${ref} · ${whereText(w)}`;
 }
 
+/** weather_by_month: the city's normals as text. */
+function weatherByMonth(ctx: Ctx, input: Record<string, unknown>): string {
+  const q = norm(str(input.city, 60));
+  const key = CLIMATE_KEYS.find((k) => norm(k) === q) ?? CLIMATE_KEYS.find((k) => q.includes(norm(k)));
+  if (!key) return `No climate data for that city yet. We have: ${CLIMATE_KEYS.map(climateName).join(', ')}.`;
+  const c = CLIMATE[key];
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const ref = refFor(ctx, 'wx', { kind: 'howto', path: '/resources/tools/weather', title: `${climateName(key)} weather by month`, blurb: 'Average highs, lows and rainy days, and the best months to go.' });
+  const rows = m.map((name, i) => `${name} ${Math.round(c.highF[i])}/${Math.round(c.lowF[i])}°F, ${Math.round(c.rainDays[i])} rainy days`).join('; ');
+  return `${ref} · ${climateName(key)} (${c.source}): ${rows}. Best months: ${c.best.map((b) => m[b - 1]).join(', ')}. Give °C too if they use it.`;
+}
+
+/** trip_cost: our estimate for a city or country, with real hotel prices when there are enough bookings. */
+async function tripCost(ctx: Ctx, input: Record<string, unknown>): Promise<string> {
+  const countryIn = str(input.country, 60).trim();
+  const c = countryIn.length === 2 ? countryByCode(countryIn.toUpperCase()) : countryByName(countryIn);
+  const city = str(input.city, 80).trim();
+  const style = (['budget', 'mid', 'comfort'] as const).find((x) => x === input.style) ?? 'mid';
+  const nights = Math.min(60, Math.max(1, Number(input.nights) || 7));
+  const people = Math.min(20, Math.max(1, Number(input.people) || 2));
+  const real = city ? await stayPrices(city).catch(() => null) : null;
+  const est = estimateTrip({ tier: tierFor(norm(city), c?.code), nights, people, style, realNightly: real?.median ?? null });
+  const where = city ? `${city}${c ? `, ${c.name}` : ''}` : (c?.name ?? countryIn);
+  const ref = refFor(ctx, 'tc', { kind: 'howto', path: '/resources/tools/trip-cost', title: 'Trip cost estimator', blurb: 'A rough budget for any city or country.' });
+  const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
+  const source = est.stayFromBookings ? `Hotels from ${real?.count} real bookings in ${city}; the rest is our estimate.` : 'Our estimate (price levels set December 2026), not a quote.';
+  return `${ref} · ${where}, ${nights} nights, ${people} ${people > 1 ? 'people' : 'person'}, ${style}: about ${usd(est.total)} in all (${usd(est.perPerson)} each), flights not included. ${est.lines.map((l) => `${l.label} ${usd(l.total)} (${l.note})`).join('; ')}. ${source} Say it is a rough estimate.`;
+}
+
 /** travel_news: newest posts first; with a query, posts whose words match. */
 function travelNews(ctx: Ctx, input: Record<string, unknown>): string {
   const words = norm(str(input.query, 80)).split(' ').filter((w) => w.length > 2);
@@ -1096,6 +1150,10 @@ async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): 
       return whereToGo(ctx, input);
     case 'travel_news':
       return travelNews(ctx, input);
+    case 'trip_cost':
+      return tripCost(ctx, input);
+    case 'weather_by_month':
+      return weatherByMonth(ctx, input);
     case 'country_info':
       return countryInfo(ctx, input);
     case 'airport_info':
@@ -1469,7 +1527,7 @@ export async function POST(request: Request): Promise<Response> {
       if (res.stop_reason === 'tool_use') {
         messages.push({ role: 'assistant', content: res.content });
         const calls = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use').slice(0, 6);
-        if (calls.some((c) => c.name === 'find_cities' || c.name === 'search_trips' || c.name === 'find_places' || c.name === 'find_experiences' || c.name === 'read_guide' || c.name === 'search_lists' || c.name === 'search_days' || c.name === 'neighbourhoods' || c.name === 'travel_brands' || c.name === 'rewards_info' || c.name === 'travel_howtos' || c.name === 'travel_news' || c.name === 'where_to_go' || c.name === 'country_info')) lookedUp = true;
+        if (calls.some((c) => c.name === 'find_cities' || c.name === 'search_trips' || c.name === 'find_places' || c.name === 'find_experiences' || c.name === 'read_guide' || c.name === 'search_lists' || c.name === 'search_days' || c.name === 'neighbourhoods' || c.name === 'travel_brands' || c.name === 'rewards_info' || c.name === 'travel_howtos' || c.name === 'travel_news' || c.name === 'where_to_go' || c.name === 'trip_cost' || c.name === 'weather_by_month' || c.name === 'country_info')) lookedUp = true;
         const results = await Promise.all(
           calls.map(async (c) => {
             const out = await runTool(ctx, c.name, (c.input ?? {}) as Record<string, unknown>).catch(() => 'That lookup failed. Carry on without it.');
