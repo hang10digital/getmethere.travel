@@ -15,6 +15,13 @@ import { WORLD_TABS } from './world-tabs';
 
 type Tab = { value: string; label: string; href: Href };
 
+/** Travel's own row: your trips, what you've saved (and voted on), and what you've asked us to watch. */
+export const TRAVEL_TABS: Tab[] = [
+  { value: 'trips', label: 'Trips', href: '/trips' },
+  { value: 'saved', label: 'Saved', href: '/saved' },
+  { value: 'alerts', label: 'Alerts', href: '/alerts' },
+];
+
 /**
  * Detail pages (an airline, an airport, a city, a hotel brand, a how-to...) don't draw their section's
  * second row of tabs themselves, so this works out which row and which tab they belong to. Pages that
@@ -24,6 +31,13 @@ export function subTabsFor(pathname: string): { tabs: Tab[]; active: string } | 
   const seg = pathname.split('/').filter(Boolean);
   const [a, b, c] = seg;
   switch (a) {
+    case 'trips':
+      // Your trips and a trip's own page; the AI planner and import are their own places.
+      return b === 'ai' || b === 'import' ? null : { tabs: TRAVEL_TABS, active: 'trips' };
+    case 'saved':
+      return { tabs: TRAVEL_TABS, active: 'saved' };
+    case 'alerts':
+      return { tabs: TRAVEL_TABS, active: 'alerts' };
     case 'airlines':
       return { tabs: FLIGHT_TABS, active: 'airlines' };
     case 'airports':

@@ -6,7 +6,8 @@ import { LineIcon } from './line-icon';
 import { LoungeCard } from './lounge-card';
 import { PhotoTagBelowBadge } from './place-card';
 import { ThemedText } from './themed-text';
-import { Accent } from '@/constants/theme';
+import { Chip, Row } from './ui';
+import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadMyVotes, type MyVote } from '@/lib/api';
 import type { Heart } from '@/lib/hearts';
@@ -136,3 +137,25 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
   badgeNote: { fontSize: 11, lineHeight: 16, color: '#555' },
 });
+
+const VOTE_FILTERS: { value: VoteFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'up', label: '▲ Upvoted' },
+  { value: 'down', label: '▼ Downvoted' },
+];
+
+/** All / ▲ Upvoted N / ▼ Downvoted N, for Your votes. */
+export function VoteFilterChips({ value, ups, downs, onChange }: { value: VoteFilter; ups: number; downs: number; onChange: (v: VoteFilter) => void }) {
+  return (
+    <Row style={{ gap: Spacing.two }}>
+      {VOTE_FILTERS.map((f) => (
+        <Chip
+          key={f.value}
+          label={f.value === 'up' ? `${f.label} ${ups}` : f.value === 'down' ? `${f.label} ${downs}` : f.label}
+          selected={value === f.value}
+          onPress={() => onChange(f.value)}
+        />
+      ))}
+    </Row>
+  );
+}
