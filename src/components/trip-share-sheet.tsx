@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, 
 import { Image } from '@/components/image';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { lookCards } from '@/lib/card-looks';
 import { CARD_STYLE_LIST, CARD_STYLES, saveCardStyle, savedCardStyle, type CardStyle, type CardStyleId } from '@/lib/card-styles';
 import { leadOf, pollName } from '@/lib/options';
 import { buildRouteScene, canRecordVideo, drawRouteFrame, recordRouteVideo, recordsMp4, routeStill, VIDEO_SECONDS, type RouteScene } from '@/lib/route-video';
@@ -387,18 +388,25 @@ function CarouselMaker({
     if (!photos) return;
     let live = true;
     (async () => {
-      const list: { name: string; make: () => Promise<Blob> }[] = [{ name: 'cover', make: () => svgToPng(coverSlide(data, photos, 0, look), POST.width, POST.height) }];
+      // Bold, Soft and Film have their own layouts; Classic is drawn by trip-share.ts.
+      const own = lookCards(look);
+      const png = (svg: string) => svgToPng(svg, POST.width, POST.height);
+      const cover = (n: number) => png(own ? own.cover(data, photos, n) : coverSlide(data, photos, n, look));
+      const moments = (i: number, n: number) => png(own ? own.moments(data, photos, i, n) : momentsSlide(data, photos, i, n, look));
+      const stays = (i: number, n: number) => png(own ? own.stays(data, photos, i, n) : staysSlide(data, photos, i, n, look));
+      const numbers = (i: number, n: number) => png(own ? own.stats(data, photos, i, n) : statsSlide(data, photos, i, n, look));
+      const list: { name: string; make: () => Promise<Blob> }[] = [{ name: 'cover', make: () => cover(0) }];
       list.push({ name: 'route', make: async () => routeStill(await buildRouteScene(data, POST, look)) });
-      if (data.moments.length) list.push({ name: 'moments', make: () => svgToPng(momentsSlide(data, photos, undefined, undefined, look), POST.width, POST.height) });
-      if (data.stays.length) list.push({ name: 'stays', make: () => svgToPng(staysSlide(data, photos, undefined, undefined, look), POST.width, POST.height) });
-      list.push({ name: 'numbers', make: () => svgToPng(statsSlide(data, photos, undefined, undefined, look), POST.width, POST.height) });
+      if (data.moments.length) list.push({ name: 'moments', make: () => moments(2, 5) });
+      if (data.stays.length) list.push({ name: 'stays', make: () => stays(3, 5) });
+      list.push({ name: 'numbers', make: () => numbers(4, 5) });
       // Slide dots need the real count, so redraw with it.
       const n = list.length;
-      list[0].make = () => svgToPng(coverSlide(data, photos, n, look), POST.width, POST.height);
+      list[0].make = () => cover(n);
       const at = (name: string) => list.findIndex((s) => s.name === name);
-      if (at('moments') > 0) list[at('moments')].make = () => svgToPng(momentsSlide(data, photos, at('moments'), n, look), POST.width, POST.height);
-      if (at('stays') > 0) list[at('stays')].make = () => svgToPng(staysSlide(data, photos, at('stays'), n, look), POST.width, POST.height);
-      list[at('numbers')].make = () => svgToPng(statsSlide(data, photos, at('numbers'), n, look), POST.width, POST.height);
+      if (at('moments') > 0) list[at('moments')].make = () => moments(at('moments'), n);
+      if (at('stays') > 0) list[at('stays')].make = () => stays(at('stays'), n);
+      list[at('numbers')].make = () => numbers(at('numbers'), n);
       const made = await Promise.all(list.map(async (s, i) => ({ name: `${file}-${i + 1}-${s.name}-${look.id}.png`, blob: await s.make() })));
       if (live) setSlides(made.map((m) => ({ ...m, url: URL.createObjectURL(m.blob) })));
     })().catch((e: Error) => live && onError(e.message));
@@ -478,8 +486,10 @@ function StoryMaker({
     let live = true;
     (async () => {
       let blob: Blob;
-      if (kind === 'going') blob = await svgToPng(goingCard(data, where, photos, look), STORY.width, STORY.height);
-      else if (kind === 'countdown') blob = await svgToPng(countdownCard(data, where, left ?? 0, photos, look), STORY.width, STORY.height);
+      const own = lookCards(look);
+      const png = (svg: string) => svgToPng(svg, STORY.width, STORY.height);
+      if (kind === 'going') blob = await png(own ? own.going(data, where, photos) : goingCard(data, where, photos, look));
+      else if (kind === 'countdown') blob = await png(own ? own.countdown(data, where, left ?? 0, photos) : countdownCard(data, where, left ?? 0, photos, look));
       else if (kind === 'poll' && poll) {
         // The poll needs its link before the card can say where to vote.
         const input = sharePollInput(poll, photoOf);
@@ -489,17 +499,10 @@ function StoryMaker({
           setPollId({ choice, id });
           onPollShared?.();
         }
-        blob = await svgToPng(
-          pollCard(
-            pollName(poll),
-            input.options.map((o) => ({ title: o.title, sub: o.sub, photo: o.photo })),
-            pickLabel(id),
-            photos,
-            look,
-          ),
-          STORY.width,
-          STORY.height,
-        );
+        const opts = input.options.map((o) => ({ title: o.title, sub: o.sub, photo: o.photo }));
+        blob = await png(own ? own.poll(pollName(poll), opts, pickLabel(id), photos) : pollCard(pollName(poll), opts, pickLabel(id), photos, look));
+      } else if (own) {
+        blob = await png(own.trip(data, photos, left !== null));
       } else {
         blob = await makeShareImage(
           {

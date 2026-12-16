@@ -284,6 +284,289 @@ function arcCtrl(a: Point, b: Point) {
 }
 const bez = (a: number, c: number, b: number, t: number) => (1 - t) ** 2 * a + 2 * (1 - t) * t * c + t * t * b;
 
+// ---------- Looks: Bold, Soft and Film open and close the video their own way ----------
+
+/** Words wrapped to a width at the biggest size (down to half) that fits in `max` lines. */
+function fitCanvas(ctx: CanvasRenderingContext2D, words: string, maxW: number, size: number, max: number, weight: number | string = S.titleWeight, italic = false) {
+  for (let s = size; ; s = Math.floor(s * 0.92)) {
+    ctx.font = `${italic ? 'italic ' : ''}${weight} ${s}px ${S.font}`;
+    const lines = wrap(ctx, words, maxW, 99);
+    if ((lines.length <= max && lines.every((l) => ctx.measureText(l).width <= maxW)) || s <= size * 0.5) return { lines: lines.slice(0, max), size: s };
+  }
+}
+
+/** Poster type: capitals stacked so each line fills the width. Returns where it ends. */
+function posterCanvas(ctx: CanvasRenderingContext2D, body: string, x: number, top: number, w: number, maxLines: number, maxSize: number, fill: string, lastFill = fill, center = false): number {
+  const t = body.toUpperCase();
+  const words = t.split(/\s+/).filter(Boolean);
+  let rows: string[] = [t];
+  for (let k = Math.min(maxLines, words.length); k >= 1; k--) {
+    const target = t.length / k;
+    const out: string[] = [];
+    let cur = '';
+    for (const word of words) {
+      if (cur && (cur + ' ' + word).length > target + 3 && out.length < k - 1) {
+        out.push(cur);
+        cur = word;
+      } else cur = cur ? `${cur} ${word}` : word;
+    }
+    out.push(cur);
+    if (k > 1 && out.some((l) => l.length <= 2)) continue;
+    rows = out;
+    break;
+  }
+  let y = top;
+  ctx.textAlign = center ? 'center' : 'left';
+  rows.forEach((l, k) => {
+    ctx.font = `900 100px ${S.font}`;
+    const size = Math.max(40, Math.min(maxSize, Math.floor((w / Math.max(1, ctx.measureText(l).width)) * 100)));
+    ctx.font = `900 ${size}px ${S.font}`;
+    y += size * 0.84;
+    ctx.fillStyle = k === rows.length - 1 ? lastFill : fill;
+    ctx.fillText(l, center ? x + w / 2 : x, y);
+    y += size * 0.1;
+  });
+  ctx.textAlign = 'left';
+  return y;
+}
+
+/** A yellow (accent) label block with dark capitals. */
+function blockCanvas(ctx: CanvasRenderingContext2D, x: number, y: number, body: string, size: number, bg = S.accent, ink = S.onAccent, center = false) {
+  ctx.font = `900 ${size}px ${S.font}`;
+  const t = body.toUpperCase();
+  const w = ctx.measureText(t).width + size * 1.1;
+  const h = size * 1.75;
+  const left = center ? x - w / 2 : x;
+  ctx.fillStyle = bg;
+  ctx.fillRect(left, y, w, h);
+  ctx.fillStyle = ink;
+  ctx.fillText(t, left + size * 0.55, y + h / 2 + size * 0.36);
+}
+
+function archClip(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x, y + w / 2);
+  ctx.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
+}
+
+/** The photo filling a box, zoomed a little (for the slow push-in). */
+function photoIn(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, w: number, h: number, zoom: number) {
+  if (!img) {
+    ctx.fillStyle = S.panel;
+    ctx.fillRect(x, y, w, h);
+    return;
+  }
+  const s = Math.max(w / img.width, h / img.height) * zoom;
+  ctx.drawImage(img, x + (w - img.width * s) / 2, y + (h - img.height * s) / 2, img.width * s, img.height * s);
+}
+
+/** The opening seconds for Bold (poster), Soft (arch) and Film (polaroid). */
+function lookCover(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, alpha: number) {
+  const { width: W, height: H } = scene.size;
+  const { data } = scene;
+  const tall = H > W * 1.5;
+  const pad = 64;
+  const zoom = 1 + 0.08 * clamp(t / COVER_END);
+  const inT = ease((t - 0.2) / 0.7);
+  const yOff = (1 - inT) * 40;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = S.bg;
+  ctx.fillRect(0, 0, W, H);
+  const kicker = [data.days ? `${data.days} days` : '', data.cities.length > 1 ? `${data.cities.length} cities` : (data.cities[0] ?? '')].filter(Boolean).join(' · ');
+  if (S.id === 'bold') {
+    const photoH = Math.round(H * (tall ? 0.56 : 0.5));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, photoH);
+    ctx.clip();
+    photoIn(ctx, scene.cover, 0, 0, W, photoH, zoom);
+    ctx.restore();
+    tag(ctx, pad - 8, tall ? 70 : 48, tall ? 30 : 26);
+    ctx.globalAlpha = alpha * inT;
+    if (kicker) blockCanvas(ctx, pad, photoH - 46, kicker, tall ? 40 : 34);
+    const end = posterCanvas(ctx, data.title, pad, photoH + 70 + yOff, W - pad * 2, 3, tall ? 220 : 170, S.ink, S.accent);
+    if (data.when) {
+      ctx.font = `900 ${tall ? 40 : 34}px ${S.font}`;
+      ctx.fillStyle = S.sub;
+      ctx.fillText(data.when.toUpperCase(), pad, Math.min(H - 60, end + 70));
+    }
+  } else if (S.id === 'soft') {
+    const aw = Math.round(W * 0.68);
+    const ah = Math.round(H * (tall ? 0.5 : 0.52));
+    const ax = (W - aw) / 2;
+    const ay = tall ? 200 : 110;
+    ctx.strokeStyle = S.accent;
+    ctx.lineWidth = 2.5;
+    archClip(ctx, ax - 18, ay - 18, aw + 36, ah + 36);
+    ctx.stroke();
+    ctx.save();
+    archClip(ctx, ax, ay, aw, ah);
+    ctx.clip();
+    photoIn(ctx, scene.cover, ax, ay, aw, ah, zoom);
+    ctx.restore();
+    ctx.globalAlpha = alpha * inT;
+    ctx.textAlign = 'center';
+    ctx.font = `italic 400 ${tall ? 48 : 40}px ${S.font}`;
+    ctx.fillStyle = S.accent;
+    const ky = ay + ah + (tall ? 120 : 90) + yOff;
+    ctx.fillText(kicker.toLowerCase(), W / 2, ky);
+    const f = fitCanvas(ctx, data.title, W - 160, tall ? 100 : 80, 2);
+    ctx.fillStyle = S.ink;
+    f.lines.forEach((l, i) => ctx.fillText(l, W / 2, ky + 40 + f.size + i * f.size * 1.15));
+    if (data.when) {
+      ctx.font = `400 ${tall ? 30 : 26}px ${S.font}`;
+      ctx.fillStyle = S.sub;
+      ctx.fillText(data.when.toUpperCase().split('').join(String.fromCharCode(8202)), W / 2, ky + 40 + f.size + f.lines.length * f.size * 1.15 + 30);
+    }
+    ctx.textAlign = 'left';
+    tag(ctx, pad - 8, tall ? 70 : 40, tall ? 28 : 24);
+  } else {
+    // Film: a polaroid, a little crooked, with the title on label-maker tape under it.
+    const pw = Math.round(W * 0.7);
+    const ph = Math.round(pw * (tall ? 1.05 : 0.9));
+    const side = Math.round(pw * 0.06);
+    const foot = Math.round(pw * 0.2);
+    const cx = W / 2;
+    const cy = (tall ? 160 : 90) + (ph + side + foot) / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((-3 * Math.PI) / 180);
+    const fx = -(pw + side * 2) / 2;
+    const fy = -(ph + side + foot) / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.fillRect(fx + 10, fy + 16, pw + side * 2, ph + side + foot);
+    ctx.fillStyle = S.frame ?? '#fff';
+    ctx.fillRect(fx, fy, pw + side * 2, ph + side + foot);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(fx + side, fy + side, pw, ph);
+    ctx.clip();
+    photoIn(ctx, scene.cover, fx + side, fy + side, pw, ph, zoom);
+    ctx.restore();
+    if (data.start) {
+      const [y, m, d] = data.start.split('-').map(Number);
+      ctx.font = `700 ${Math.round(pw * 0.06)}px ${S.font}`;
+      ctx.fillStyle = '#FF7A1A';
+      ctx.textAlign = 'right';
+      ctx.fillText(`'${String(y).slice(2)} ${m} ${d}`, fx + side + pw - 20, fy + side + ph - 24);
+      ctx.textAlign = 'left';
+    }
+    ctx.font = `700 ${Math.round(pw * 0.065)}px ${S.font}`;
+    ctx.fillStyle = S.ink;
+    ctx.textAlign = 'center';
+    ctx.fillText(data.cities.slice(0, 3).join(' · ').toLowerCase(), 0, fy + side + ph + foot * 0.62);
+    ctx.fillStyle = 'rgba(243,230,184,0.8)';
+    ctx.fillRect(-pw * 0.16, fy - 26, pw * 0.32, 60);
+    ctx.restore();
+    ctx.globalAlpha = alpha * inT;
+    const f = fitCanvas(ctx, data.title.toUpperCase(), W - 200, tall ? 62 : 52, 2, 700);
+    const lw = Math.max(...f.lines.map((l) => ctx.measureText(l).width)) + 70;
+    const lh = f.lines.length * f.size * 1.25 + 34;
+    const ly = cy + (ph + side + foot) / 2 + (tall ? 90 : 50) + yOff;
+    ctx.save();
+    ctx.translate(W / 2, ly + lh / 2);
+    ctx.rotate((-2 * Math.PI) / 180);
+    ctx.fillStyle = '#17161a';
+    ctx.beginPath();
+    ctx.roundRect(-lw / 2, -lh / 2, lw, lh, 6);
+    ctx.fill();
+    ctx.fillStyle = '#F4F1EA';
+    ctx.textAlign = 'center';
+    f.lines.forEach((l, i) => ctx.fillText(l, 0, -lh / 2 + 17 + f.size * 0.98 + i * f.size * 1.25));
+    ctx.restore();
+    if (data.when) {
+      ctx.font = `700 ${tall ? 38 : 32}px ${S.font}`;
+      ctx.fillStyle = S.ink;
+      ctx.textAlign = 'center';
+      ctx.fillText(data.when, W / 2, ly + lh + 70);
+    }
+    ctx.textAlign = 'left';
+    tag(ctx, pad - 8, tall ? 60 : 30, tall ? 26 : 22);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** The closing card for Bold, Soft and Film. */
+function lookEnd(ctx: CanvasRenderingContext2D, scene: RouteScene, a: number) {
+  const { width: W, height: H } = scene.size;
+  const { data } = scene;
+  const tall = H > W * 1.5;
+  const pad = 64;
+  ctx.globalAlpha = a;
+  if (S.id === 'bold') {
+    const ink = '#0a0a0a';
+    ctx.fillStyle = S.accent;
+    ctx.fillRect(0, 0, W, H);
+    const end = posterCanvas(ctx, data.title, pad, H * (tall ? 0.22 : 0.14), W - pad * 2, 3, tall ? 200 : 160, ink);
+    blockCanvas(ctx, pad, end + 50, [data.days ? `${data.days} days` : '', data.cities.length ? `${data.cities.length} ${data.cities.length === 1 ? 'city' : 'cities'}` : ''].filter(Boolean).join(' · ') || 'Our trip', tall ? 40 : 34, ink, S.accent);
+    ctx.font = `900 ${tall ? 44 : 36}px ${S.font}`;
+    ctx.fillStyle = ink;
+    ctx.fillText('PLAN A TRIP LIKE THIS', pad, H - (tall ? 330 : 230));
+    blockCanvas(ctx, pad, H - (tall ? 290 : 200), 'getmethere.travel', tall ? 60 : 50, ink, S.accent);
+  } else if (S.id === 'soft') {
+    ctx.fillStyle = S.bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    const mid = H / 2 - 100;
+    ctx.font = `italic 400 ${tall ? 46 : 40}px ${S.font}`;
+    ctx.fillStyle = S.accent;
+    ctx.fillText('that was', W / 2, mid - (tall ? 200 : 160));
+    const f = fitCanvas(ctx, data.title, W - 160, tall ? 96 : 80, 3);
+    ctx.fillStyle = S.ink;
+    f.lines.forEach((l, i) => ctx.fillText(l, W / 2, mid - (tall ? 120 : 90) + f.size + i * f.size * 1.15));
+    const below = mid - (tall ? 120 : 90) + f.size + f.lines.length * f.size * 1.15;
+    ctx.fillStyle = S.accent;
+    ctx.fillRect(W / 2 - 60, below + 30, 120, 2);
+    ctx.font = `italic 400 ${tall ? 36 : 30}px ${S.font}`;
+    ctx.fillStyle = S.sub;
+    ctx.fillText('plan a trip like this, free, on', W / 2, below + 120);
+    ctx.font = `700 ${tall ? 44 : 38}px ${S.font}`;
+    const w = ctx.measureText('getmethere.travel').width + 100;
+    ctx.strokeStyle = S.accent;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - w / 2, below + 160, w, 96, 48);
+    ctx.stroke();
+    ctx.fillStyle = S.ink;
+    ctx.fillText('getmethere.travel', W / 2, below + 224);
+    ctx.textAlign = 'left';
+  } else {
+    ctx.fillStyle = S.bg;
+    ctx.fillRect(0, 0, W, H);
+    const bw = W - 160;
+    const bh = tall ? 760 : 620;
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate((-1.5 * Math.PI) / 180);
+    ctx.fillStyle = S.frame ?? '#fff';
+    ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+    ctx.setLineDash([14, 10]);
+    ctx.strokeStyle = S.ink;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-bw / 2 + 24, -bh / 2 + 24, bw - 48, bh - 48);
+    ctx.setLineDash([]);
+    ctx.textAlign = 'center';
+    ctx.font = `700 ${tall ? 32 : 28}px ${S.font}`;
+    ctx.fillStyle = S.accent;
+    ctx.fillText('ADMIT ONE — TRIP LOG', 0, -bh / 2 + 110);
+    const f = fitCanvas(ctx, data.title, bw - 120, tall ? 64 : 54, 3, 700);
+    ctx.fillStyle = S.ink;
+    f.lines.forEach((l, i) => ctx.fillText(l, 0, -bh / 2 + 200 + i * f.size * 1.2));
+    ctx.font = `400 ${tall ? 32 : 28}px ${S.font}`;
+    ctx.fillStyle = S.sub;
+    ctx.fillText([data.days ? `${data.days} days` : '', data.when].filter(Boolean).join(' · '), 0, bh / 2 - 210);
+    ctx.font = `700 ${tall ? 40 : 34}px ${S.font}`;
+    ctx.fillStyle = S.ink;
+    ctx.fillText('plan yours: getmethere.travel', 0, bh / 2 - 110);
+    ctx.restore();
+    ctx.textAlign = 'left';
+  }
+  ctx.globalAlpha = 1;
+}
+
 /** Draws the frame at `t` seconds. `still` draws the finished route with no cover or end card (carousel slide). */
 export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, still = false) {
   const { width: W, height: H } = scene.size;
@@ -454,7 +737,8 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
 
   // --- The cover at the start, fading into the map. ---
   const coverA = 1 - clamp((t - COVER_END) / MAP_IN);
-  if (coverA > 0) {
+  if (coverA > 0 && S.id !== 'classic') lookCover(ctx, scene, t, coverA);
+  else if (coverA > 0) {
     const page = S;
     S = photoStyle(page);
     ctx.globalAlpha = coverA;
@@ -488,7 +772,8 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
 
   // --- End card. ---
   const endA = clamp((t - ROUTE_END) / END_FADE);
-  if (endA > 0) {
+  if (endA > 0 && S.id !== 'classic') lookEnd(ctx, scene, endA);
+  else if (endA > 0) {
     ctx.globalAlpha = endA * 0.93;
     ctx.fillStyle = S.bg;
     ctx.fillRect(0, 0, W, H);

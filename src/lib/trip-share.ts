@@ -2,7 +2,7 @@ import { flag } from './countries';
 import { daysUntil, formatRange, monthLabel } from './dates';
 import { shortName } from './profile';
 import { CARD_STYLES, photoStyle, type CardStyle } from './card-styles';
-import { brandTag, dataUrl, esc, lines, type ShareStat } from './share-image';
+import { brandTag, dataUrl, esc, fitLines, lines, type ShareStat } from './share-image';
 import { tripRecap } from './trip-recap';
 import type { RouteStop } from './trip-stats';
 import { tripRoute } from './trip-stats';
@@ -178,14 +178,18 @@ function dots(i: number, n: number, W: number): string {
 }
 
 /** The title in big words, wrapped to at most `max` lines, bottom-up from `bottom`. Returns the SVG and the top y. */
-function titleBlock(title: string, x: number, bottom: number, size: number, chars: number, max = 2): { svg: string; top: number } {
-  const ls = lines(title, S.upper ? Math.round(chars * 0.8) : chars, max);
+function titleBlock(title: string, x: number, bottom: number, maxSize: number, max = 2): { svg: string; top: number } {
+  const { lines: ls, size } = fit(T(title), 1080 - x * 2, maxSize, max);
   let out = '';
   ls.forEach((l, i) => {
-    out += text(x, bottom - (ls.length - 1 - i) * size * 1.08, size, T(l), { weight: S.titleWeight });
+    out += text(x, bottom - (ls.length - 1 - i) * size * 1.08, size, l, { weight: S.titleWeight });
   });
   return { svg: out, top: bottom - ls.length * size * 1.08 };
 }
+
+/** Big words fitted to a width with the current style's font (shrinks rather than clipping). */
+const fit = (body: string, width: number, size: number, max: number, weight: number = S.titleWeight) =>
+  fitLines(body, width, { size, max, font: S.font, weight, min: Math.round(size * 0.5) });
 
 // ----- Carousel slides (post size, 4:5) -----
 
@@ -193,7 +197,7 @@ export function coverSlide(d: TripShareData, p: Map<string, string>, n = 5, st: 
   S = photoStyle(st);
   const { width: W, height: H } = POST;
   const kicker = [d.days ? `${d.days} days` : '', d.flags].filter(Boolean).join('  ');
-  const t = titleBlock(d.title, 72, H - 250, 96, 18);
+  const t = titleBlock(d.title, 72, H - 250, 96);
   return svg(
     POST,
     photo(d.cover ? p.get(d.cover) : undefined, 0, 0, W, H) +
@@ -292,8 +296,7 @@ export function goingCard(d: TripShareData, where: string, p: Map<string, string
   S = photoStyle(st);
   const { width: W, height: H } = STORY;
   const pad = 80;
-  const big = lines(`${where}!`, 12, 2);
-  const size = big.some((l) => l.length > 9) ? 128 : 160;
+  const { lines: big, size } = fit(T(`${where}!`), W - pad * 2, 160, 2);
   // Laid out from the bottom: route line, names, faces, dates, the big words, the kicker.
   const faces = d.faces.slice(0, 6);
   const r = 62;
@@ -302,7 +305,7 @@ export function goingCard(d: TripShareData, where: string, p: Map<string, string
   const bigBottom = d.when ? dateY - 96 : dateY;
   let words = text(pad, bigBottom - (big.length - 1) * size * 1.02 - size - 20, 46, "WE'RE GOING TO", { weight: 800, fill: S.accent, spacing: 6 });
   big.forEach((l, k) => {
-    words += text(pad, bigBottom - (big.length - 1 - k) * size * 1.02, size, T(l), { weight: S.titleWeight });
+    words += text(pad, bigBottom - (big.length - 1 - k) * size * 1.02, size, l, { weight: S.titleWeight });
   });
   if (d.when) words += text(pad, dateY, 44, d.when, { fill: S.sub });
   // Faces in a row, overlapping a little.
@@ -338,6 +341,7 @@ export function countdownCard(d: TripShareData, where: string, left: number, p: 
   const pad = 80;
   const num = left === 0 ? 'Today' : String(left);
   const numSize = num.length > 3 ? 240 : 420;
+  const until = fit(T(`until ${where}`), W - pad * 2, 76, 2);
   return svg(
     STORY,
     photo(d.cover ? p.get(d.cover) : undefined, 0, 0, W, H) +
@@ -346,9 +350,7 @@ export function countdownCard(d: TripShareData, where: string, left: number, p: 
       brandTag(pad - 16, 90, { style: S }) +
       text(W / 2, 760, numSize, num, { weight: 800, anchor: 'middle' }) +
       text(W / 2, 860, 52, left === 0 ? "WE'RE OFF" : left === 1 ? 'DAY TO GO' : 'DAYS TO GO', { weight: 800, fill: S.accent, anchor: 'middle', spacing: 8 }) +
-      lines(`until ${where}`, 20, 2)
-        .map((l, k) => text(W / 2, 1010 + k * 84, 76, T(l), { weight: S.titleWeight, anchor: 'middle' }))
-        .join('') +
+      until.lines.map((l, k) => text(W / 2, 1010 + k * until.size * 1.1, until.size, l, { weight: S.titleWeight, anchor: 'middle' })).join('') +
       (d.when ? text(W / 2, 1220, 42, d.when, { fill: S.sub, anchor: 'middle' }) : '') +
       text(W / 2, H - 140, 34, routeLine(d.cities, 4), { fill: S.sub, anchor: 'middle' }),
   );
