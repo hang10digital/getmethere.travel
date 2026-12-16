@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -8,7 +8,6 @@ import { routeHere } from '@/lib/on-trip';
 import { tripRoute } from '@/lib/trip-stats';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
-import { LineIcon } from './line-icon';
 import { isTripOngoing, localToday } from './today-view';
 import { ThemedText } from './themed-text';
 
@@ -258,8 +257,7 @@ function RouteTimeline({ items, today }: { items: ItineraryItem[]; today?: strin
 
 /**
  * The side of the trip page: the route as a timeline with nights, and who's going, each in its own card
- * that folds away. On wide screens they sit in a sticky side column; on phones in the Trip tools sheet
- * (TripSummary is the slim card that opens it).
+ * that folds away. On wide screens they sit in a sticky side column; on phones in the Trip tools tab.
  */
 export function TripOverview({
   items,
@@ -303,84 +301,6 @@ export function TripOverview({
   );
 }
 
-/**
- * Phones: the side column folded down to one slim card above the tabs, so the itinerary leads the page.
- * The route sits on one line (from where you are, on the trip) and who's going under it; the rest of the
- * side column (route timeline, money, cards, essentials, every trip tool) opens from "Trip tools".
- */
-export function TripSummary({
-  items,
-  today,
-  emptyText,
-  onOpen,
-  badge = 0,
-  children,
-}: {
-  items: ItineraryItem[];
-  today?: string;
-  emptyText: string;
-  /** Opens the sheet with the whole side column. */
-  onOpen: () => void;
-  /** Things waiting on you in there (Trip check issues, polls to vote on). */
-  badge?: number;
-  /** Who's going (or who planned it, on someone else's trip). */
-  children?: ReactNode;
-}) {
-  const theme = useTheme();
-  const route = tripRoute(items);
-  const here = today ? routeHere(route, items, today) : -1;
-  // On the trip, the line starts one stop before where you are: the stops behind that are one "…".
-  const from = here > 1 ? here - 1 : 0;
-  const shown = route.slice(from);
-  return (
-    <View style={[styles.panel, styles.summary, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-      <View style={styles.summaryTop}>
-        <Pressable onPress={onOpen} style={styles.summaryRoute} accessibilityRole="button" accessibilityLabel="Route and trip tools">
-          <LineIcon name="route" color={theme.textSecondary} size={16} />
-          {route.length > 1 ? (
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flex: 1, lineHeight: 20 }}>
-              {from ? '…  →  ' : ''}
-              {shown.map((s, k) => (
-                <Fragment key={`${s.name}-${k}`}>
-                  {k ? '  →  ' : ''}
-                  <ThemedText
-                    type="small"
-                    themeColor="textSecondary"
-                    style={[{ lineHeight: 20 }, k + from === here && { color: Accent, fontWeight: '700' }]}>
-                    {k + from === here ? '● ' : ''}
-                    {s.name}
-                  </ThemedText>
-                </Fragment>
-              ))}
-            </ThemedText>
-          ) : (
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flex: 1 }}>
-              {items.length ? (route[0]?.name ?? 'Trip tools') : emptyText}
-            </ThemedText>
-          )}
-        </Pressable>
-        <Pressable
-          onPress={onOpen}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={badge ? `Trip tools, ${badge} waiting on you` : 'Trip tools'}
-          style={[styles.toolsButton, { backgroundColor: theme.backgroundElement }]}>
-          <LineIcon name="grid" color={theme.text} size={15} />
-          <ThemedText type="small" style={{ fontWeight: '600', lineHeight: 18 }}>
-            Trip tools
-          </ThemedText>
-          {badge ? (
-            <View style={styles.badge}>
-              <ThemedText style={styles.badgeText}>{badge > 9 ? '9+' : badge}</ThemedText>
-            </View>
-          ) : null}
-        </Pressable>
-      </View>
-      {children ? <View style={styles.section}>{children}</View> : null}
-    </View>
-  );
-}
-
 /** The small grey caps heading used in the side column. */
 export function Heading({ children }: { children: ReactNode }) {
   return (
@@ -397,12 +317,6 @@ const styles = StyleSheet.create({
   panel: { borderWidth: 1, borderRadius: 18, padding: Spacing.three, gap: Spacing.three },
   route: { gap: Spacing.two },
   section: { gap: Spacing.two },
-  summary: { paddingVertical: Spacing.two + 2, gap: Spacing.two },
-  summaryTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  summaryRoute: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  toolsButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
-  badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: '#fff', fontSize: 11, lineHeight: 14, fontWeight: '700' },
   heading: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8 },
   stop: { flexDirection: 'row', gap: Spacing.two + 2 },
   rail: { width: 12, alignItems: 'center', paddingTop: 5 },
