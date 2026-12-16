@@ -23,6 +23,7 @@ const GROUPS: { title: string; note: string; items: ToolLink[] }[] = [
     note: 'Before you fly, and when it goes wrong.',
     items: [
       { href: '/resources/tools/airport-delays', icon: 'clock', title: 'US airport delays now', note: 'Live FAA ground stops and delay programs.' },
+      { href: '/resources/tools/layover', icon: 'clock', title: 'Layover checker', note: 'Is your connection long enough?' },
       { href: '/resources/tools/compensation', icon: 'banknote', title: 'Delay compensation checker', note: 'What you’re owed under EU261, UK and US rules.' },
       { href: '/resources/tools/flight-distance', icon: 'plane', title: 'Flight distance and CO₂', note: 'Miles, flying time and carbon between any two airports.' },
     ],
@@ -33,6 +34,7 @@ const GROUPS: { title: string; note: string; items: ToolLink[] }[] = [
     items: [
       { href: '/resources/tools/world-clock', icon: 'globe', title: 'World clock', note: 'The time around the world, and when to call home.' },
       { href: '/resources/tools/jet-lag', icon: 'moon', title: 'Jet lag planner', note: 'How long it lasts and how to beat it.' },
+      { href: '/resources/tools/weather', icon: 'sun', title: 'Weather by month', note: 'Highs, lows and rainy days, and the best months to go.' },
       { href: '/resources/tools/sunrise', icon: 'sunrise', title: 'Sunrise and sunset', note: 'For any city and date.' },
     ],
   },
@@ -40,6 +42,7 @@ const GROUPS: { title: string; note: string; items: ToolLink[] }[] = [
     title: 'Money and paperwork',
     note: 'Prices abroad and documents.',
     items: [
+      { href: '/resources/tools/trip-cost', icon: 'wallet', title: 'Trip cost estimator', note: 'A rough budget for any city or country.' },
       { href: '/resources/tools/phrases', icon: 'chat', title: 'Phrases to learn', note: 'Hello, thank you and the bill in 18 languages, with how to say them.' },
       { href: '/resources/tools/tipping', icon: 'banknote', title: 'Tipping by country', note: 'What to leave, with a bill splitter.' },
       { href: '/resources/tools/bag-fees', icon: 'luggage', title: 'Bag fee calculator', note: 'Checked bags for the whole group, both ways.' },

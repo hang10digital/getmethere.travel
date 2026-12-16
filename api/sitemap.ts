@@ -158,7 +158,7 @@ async function pagesPart(): Promise<string[]> {
   for (const l of LEARN) urls.push(`/rewards/learn/${l.id}`);
   urls.push('/resources', '/resources/where-to-go', '/resources/where-to-go/long-weekends', '/resources/how-tos', '/resources/compare', '/resources/planes', '/resources/news', '/resources/tools', '/resources/countries');
   for (const id of PHRASE_LANGUAGES.map((l) => l.id)) urls.push(`/resources/tools/phrases?lang=${id}`);
-  for (const t of ['holidays', 'passport-wait', 'airport-delays', 'compensation', 'flight-distance', 'world-clock', 'jet-lag', 'sunrise', 'tipping', 'bag-fees', 'passport-validity', 'phrases']) urls.push(`/resources/tools/${t}`);
+  for (const t of ['holidays', 'passport-wait', 'airport-delays', 'compensation', 'flight-distance', 'world-clock', 'jet-lag', 'sunrise', 'tipping', 'bag-fees', 'passport-validity', 'layover', 'trip-cost', 'weather', 'phrases']) urls.push(`/resources/tools/${t}`);
   // Every country has a page; ones with a written guide list it too.
   for (const c of COUNTRIES) if (c.code !== 'AQ') urls.push(countryHref(c.code));
   for (const key of Object.keys(COUNTRY_GUIDE_SEEDS)) urls.push(countryGuideHref(key.slice(key.indexOf(':') + 1)));

@@ -11,7 +11,7 @@ import { ThemedText } from './themed-text';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** °F for people who use miles (the US), °C for everyone else, until they switch it here. */
-function useCelsius(): [boolean, (c: boolean) => void] {
+export function useCelsius(): [boolean, (c: boolean) => void] {
   const prefs = usePrefs();
   const [chosen, setChosen] = useState<boolean | null>(null);
   return [chosen ?? prefs.distance !== 'mi', setChosen];

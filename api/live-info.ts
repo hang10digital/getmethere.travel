@@ -8,10 +8,16 @@
  * - delays: FAA National Airspace System status (ground stops, ground delays, closures at US airports).
  *   Cached 5 minutes.
  * - holidays&cc=FR: public holidays this year and next for one country (Nager.Date, free, no key). Cached a day.
- * No user data, no keys. If a source fails, the answer says so and the page links to the official site.
+ * - stay-prices&city=Lisbon&key=lisbon&cc=PT: a typical hotel price per night in US dollars from real bookings in
+ *   that city, for the trip cost estimator, with outliers dropped and eased in against our estimate
+ *   (api/_stay-prices.ts). Only a count and one price, and the price only once enough bookings match. Cached a day.
+ * No user data leaves, and only stay-prices uses a key (the service role, server-side). If a source fails, the answer says so and the page links to the official site.
  */
 import { fetchAdvisories } from './_advisories';
+import { MIN_SAMPLES, stayPrices } from './_stay-prices';
+import { tierFor, tierRoom } from '../src/lib/trip-cost';
 import { json } from './_travelpayouts';
+
 
 const UA = { 'User-Agent': 'getmethere.travel (travel tools)', Accept: 'application/json, application/xml, text/xml' };
 
@@ -84,6 +90,16 @@ export async function GET(request: Request): Promise<Response> {
     } catch {
       return json({ error: 'unavailable' }, 300, 502);
     }
+  }
+  if (kind === 'stay-prices') {
+    const city = (new URL(request.url).searchParams.get('city') ?? '').trim().slice(0, 80);
+    if (city.length < 2) return json({ error: 'bad city' }, 3600, 400);
+    const params = new URL(request.url).searchParams;
+    const cc = (params.get('cc') ?? '').toUpperCase().slice(0, 2);
+    const guess = tierRoom(tierFor((params.get('key') ?? city).toLowerCase().slice(0, 80), cc || undefined));
+    const answer = await stayPrices(city, guess);
+    if (!answer) return json({ count: 0, median: null }, 3600);
+    return json({ city, ...answer, min: MIN_SAMPLES }, 24 * 3600);
   }
   return json({ error: 'unknown kind' }, 60, 400);
 }
