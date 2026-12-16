@@ -12,6 +12,7 @@ import { useScheme } from '@/lib/color-scheme';
 import { usePrefsVersion } from '@/lib/prefs';
 import { recordPath } from '@/lib/nav-trail';
 import { loadSiteContent, useContentVersion } from '@/lib/site-content';
+import { loadTicketLinks, useTicketLinksVersion } from '@/lib/ticket-links';
 
 export default function RootLayout() {
   const scheme = useScheme();
@@ -19,10 +20,13 @@ export default function RootLayout() {
   useEffect(() => recordPath(pathname), [pathname]);
   useEffect(() => startSession(), []);
   useEffect(() => void loadSiteContent().catch(() => undefined), []);
+  useEffect(() => void loadTicketLinks().catch(() => undefined), []);
   // Admin-edited content (lounges etc.) lives outside React state, so pages are remounted when it changes.
   const contentVersion = useContentVersion();
   // Likewise for display preferences (12h/24h, miles/km, ...), which are read by plain formatting functions.
   const prefsVersion = usePrefsVersion();
+  // Ticket pages the daily matcher found, read by plain lookups (placeTickets) too.
+  const ticketsVersion = useTicketLinksVersion();
   return (
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
       <ThemedView style={{ flex: 1 }}>
@@ -31,7 +35,7 @@ export default function RootLayout() {
             went wrong" on that page only and the Stack (with its history) carries on. The outer one is a
             last resort for the Stack itself; resetKey: that crash clears when you go to another page. */}
         <PageErrorBoundary resetKey={pathname}>
-          <Stack key={`${contentVersion}-${prefsVersion}`} screenOptions={{ headerShown: false }} screenLayout={pageLayout} />
+          <Stack key={`${contentVersion}-${prefsVersion}-${ticketsVersion}`} screenOptions={{ headerShown: false }} screenLayout={pageLayout} />
         </PageErrorBoundary>
         {/* "Saved · Add to a trip" after a Save bookmark, and the trip picker. */}
         <TripSaveHost />

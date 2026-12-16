@@ -11,6 +11,7 @@ import { dayTitle } from './day-title';
 import { daysBetween } from './dates';
 import { itemTime } from './item-types';
 import { experienceOf, operatorOf, planKind } from './plan-kind';
+import { slug } from './slug';
 import { ticketForPlace } from './ticket-catalog';
 import { placeInfo } from './places';
 import { isListedPlace } from './travel-place';
@@ -151,18 +152,7 @@ export function cityKeyOf(location: string | undefined): string | null {
   return first.toLowerCase();
 }
 
-/** Letters that don't split into a base letter and an accent, spelled out as Postgres' unaccent does. */
-const SPELLED: Record<string, string> = { ß: 'ss', æ: 'ae', ø: 'o', œ: 'oe', ł: 'l', đ: 'd', þ: 'th', ð: 'd', ı: 'i' };
-
-/** "Smørrebrød lunch" → "smorrebrod-lunch". Must match place_slug() in places.sql. */
-export const slug = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[ßæøœłđþðı]/g, (c) => SPELLED[c])
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+export { slug };
 
 /**
  * A city's address in links: "san diego" → "san-diego", "São Paulo" → "sao-paulo". Names in other

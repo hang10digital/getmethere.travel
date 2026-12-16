@@ -14,9 +14,11 @@
  *
  * Things to do: a tickets button only where there's a real ticket to buy, so it never lands on an empty
  * search. That's a product in ticket-catalog.ts (checked by hand), or the exact Tiqets page an admin set
- * with ✎ Tickets (`ticketsUrl`). An admin can also mark a place `off` (no tickets) to hide a catalog match.
+ * with ✎ Tickets (`ticketsUrl`), or the venue page the daily matcher found (ticket-links.ts). An admin can
+ * also mark a place `off` (no tickets) to hide either kind of match.
  */
 import { hotelSearchUrl } from './affiliate';
+import { autoTickets } from './ticket-links';
 import { ticketForPlace } from './ticket-catalog';
 import { contentEdits } from './site-content';
 
@@ -68,7 +70,10 @@ export function placeTickets(p: { placeKey: string }): PlaceTickets | null {
   if (edit.off) return null;
   if (edit.ticketsUrl && isTiqetsUrl(edit.ticketsUrl)) return { label: 'Get tickets', url: edit.ticketsUrl.trim() };
   const product = ticketForPlace(p.placeKey);
-  return product ? { label: 'Get tickets', url: product.url, title: product.title } : null;
+  if (product) return { label: 'Get tickets', url: product.url, title: product.title };
+  // Found by the daily matcher: the venue's Tiqets page, which lists its tickets and passes.
+  const auto = autoTickets(p.placeKey);
+  return auto ? { label: 'See tickets', url: auto.url, title: auto.title || undefined } : null;
 }
 
 /** For sorting: things with real tickets first. */
