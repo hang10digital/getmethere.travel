@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -257,16 +257,13 @@ function RouteTimeline({ items, today }: { items: ItineraryItem[]; today?: strin
 
 /**
  * The side of the trip page: the route as a timeline with nights, and who's going, each in its own card
- * that folds away. On wide screens they sit in a sticky side column; on phones they run above the plans
- * as one card, with the route on one line.
+ * that folds away. On wide screens they sit in a sticky side column; on phones in the Trip tools tab.
  */
 export function TripOverview({
   items,
   emptyText,
-  compact,
   peopleHeading = "Who's going",
   children,
-  after,
   today,
 }: {
   items: ItineraryItem[];
@@ -275,51 +272,12 @@ export function TripOverview({
   /** "Who's going" for people on the trip; "Planned by" for everyone else. */
   peopleHeading?: string;
   emptyText: string;
-  /** Phones: the route on one line. */
-  compact?: boolean;
   /** Who's going. */
   children?: ReactNode;
-  /** Phones: extra rows (trip tools) at the end of the one card. */
-  after?: ReactNode;
 }) {
   const theme = useTheme();
   const route = tripRoute(items);
   const hasRoute = route.length > 1;
-  const here = today ? routeHere(route, items, today) : -1;
-
-  if (compact)
-    return (
-      <View style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-        {!items.length ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {emptyText}
-          </ThemedText>
-        ) : null}
-        {hasRoute ? (
-          <ThemedText type="small" themeColor="textSecondary" style={{ lineHeight: 20 }}>
-            {route.map((s, k) => (
-              <Fragment key={`${s.name}-${k}`}>
-                {k ? '  →  ' : ''}
-                <ThemedText
-                  type="small"
-                  themeColor="textSecondary"
-                  style={[{ lineHeight: 20 }, k < here && { opacity: 0.55 }, k === here && { color: Accent, fontWeight: '700' }]}>
-                  {k === here ? '● ' : ''}
-                  {s.name}
-                  {s.nights ? ` (${plural(s.nights, 'night', 'nights')})` : ''}
-                </ThemedText>
-              </Fragment>
-            ))}
-          </ThemedText>
-        ) : null}
-        {children ? (
-          <View style={[styles.section, (hasRoute || !items.length) && { borderTopWidth: 1, paddingTop: Spacing.three, borderColor: theme.backgroundSelected }]}>
-            {children}
-          </View>
-        ) : null}
-        {after}
-      </View>
-    );
 
   return (
     <View style={{ gap: Spacing.three }}>
