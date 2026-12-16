@@ -670,11 +670,12 @@ export function VoteButtons({ votes, onVote, title, label }: { votes: PlanVotes;
   };
   return (
     <View style={styles.votes}>
-      {label === null ? null : (
+      {/* The 👍 / 👎 speak for themselves: no label unless a caller asks for one. */}
+      {label ? (
         <ThemedText type="small" themeColor="textSecondary">
-          {label ?? (onVote ? 'Vote on this plan' : 'Votes')}
+          {label}
         </ThemedText>
-      )}
+      ) : null}
       {[button(1), button(-1)]}
     </View>
   );

@@ -90,7 +90,7 @@ import { CompareSheet, PollsUpsell, TitledSheet } from '@/components/compare-she
 import { dayUnits, foldedIds, markUndecided, leaderOf, newChoiceId, openSets, pickChanges, pollName, setOf, settled } from '@/lib/options';
 import { type NewItem, updateItem as showItemNow, canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import { shortName } from '@/lib/profile';
-import { setTripVote, useTripVotes } from '@/lib/trip-votes';
+import { pollVotes, setTripVote, useTripVotes } from '@/lib/trip-votes';
 import { addTodo, bookingWords, isBooked, markItemBooked, needsBooking, removeTodo, setTodoDone, todoIssues, todoLines, updateTodo, useTripTodos, type TodoLine } from '@/lib/trip-todos';
 import { personLabel, TodoCard, TodoComposer, type BookingControls, type TodoPowers } from '@/components/trip-todos';
 import { carPlanFrom, type CarPrompt } from '@/lib/rental-cars';
@@ -325,7 +325,10 @@ export default function TripScreen() {
   const allIdeas = items.filter((i) => !i.day && mine(i) && !foldedOptions.has(i.id) && !inIdeaPoll.has(i.id));
   // Every open poll on the trip (on a day or in Ideas), and the ones you haven't voted on yet.
   const polls = openSets(items);
-  const needsMyVote = (set: ItineraryItem[]) => canSuggest && !!user && !set.some((i) => tripVotes.votes.some((v) => v.itemId === i.id && v.userId === user.id));
+  // In a poll only a 👍 counts (a 👎 left from before it was a poll doesn't show there).
+  // Someone who said they can't make it can still vote, but isn't nagged to.
+  const needsMyVote = (set: ItineraryItem[]) =>
+    canSuggest && !!user && myMembership?.rsvp !== 'no' && !set.some((i) => tripVotes.votes.some((v) => v.itemId === i.id && v.userId === user.id && v.vote === 1));
   const pollsToVote = tripVotes.missingTable || people.length < 2 ? 0 : polls.filter(needsMyVote).length;
   const ideaGroups = organizeIdeas(allIdeas, ideaFilters);
   const ideasShown = ideaGroups.reduce((n, g) => n + g.items.length, 0);
@@ -347,9 +350,11 @@ export default function TripScreen() {
   const budgetLabel = priced?.total ? formatMoney(priced.total, currency) : null;
 
   const run = (action: () => Promise<unknown>) => action().catch((e: Error) => setError(e.message));
+  const peopleIds = new Set(people.map((u) => u.id));
   const votesFor = (item: ItineraryItem): PlanVotes | undefined => {
     if (!onTrip || tripVotes.missingTable) return undefined;
-    const on = tripVotes.votes.filter((v) => v.itemId === item.id);
+    // Only the people on the trip now: someone who left (or was removed) keeps no say.
+    const on = tripVotes.votes.filter((v) => v.itemId === item.id && peopleIds.has(v.userId));
     // Votes are for a group deciding together: on a trip with only you on it they'd mean nothing.
     if (people.length < 2 && !on.length) return undefined;
     const who = (vote: 1 | -1) =>
@@ -744,13 +749,22 @@ export default function TripScreen() {
         : canSuggest
           ? `Vote for the one you’d like. A planner picks${where === 'day' ? ' on the day' : ''}.`
           : undefined;
-  // In a poll a vote is a 👍 on one option; 👎s don't count. One vote each: voting for another option moves it.
-  const scoreOf = (i: ItineraryItem) => votesFor(i)?.up.length ?? 0;
+  // In a poll a vote is a 👍 on one option; 👎s don't count. One vote each: voting for another option moves it,
+  // and someone with 👍s on several options from before they became a poll counts once (their latest).
+  const pollOf = (set: ItineraryItem[]) => {
+    const byUser = pollVotes(set, tripVotes.votes.filter((v) => peopleIds.has(v.userId)));
+    const backers = (i: ItineraryItem) =>
+      [...byUser.values()]
+        .filter((v) => v.itemId === i.id)
+        .map((v) => usersById.find((u) => u.id === v.userId))
+        .filter((u): u is User => !!u);
+    return { backers, score: (i: ItineraryItem) => backers(i).length, mine: (i: ItineraryItem) => !!user && byUser.get(user.id)?.itemId === i.id };
+  };
   const votePoll = (item: ItineraryItem, set: ItineraryItem[]) => {
     if (!user || !canSuggest || tripVotes.missingTable) return undefined;
     return () =>
       run(async () => {
-        const mine = votesFor(item)?.mine === 1;
+        const mine = pollOf(set).mine(item);
         for (const o of set) if (o.id !== item.id && votesFor(o)?.mine) await setTripVote(trip.id, o.id, user.id, null);
         await setTripVote(trip.id, item.id, user.id, mine ? null : 1);
       });
@@ -762,7 +776,8 @@ export default function TripScreen() {
       for (const i of set) await updateItem(trip.id, i.id, asInput(i, { pollName: name }));
     });
   const renderOptions = (set: ItineraryItem[], where: 'day' | 'ideas', key: string, open = false) => {
-    const lead = leaderOf(set, scoreOf);
+    const poll = pollOf(set);
+    const lead = leaderOf(set, poll.score);
     const options = set.map((i, n) => (
       <Fragment key={i.id}>
         {renderItem(i, {
@@ -770,8 +785,8 @@ export default function TripScreen() {
           footer: (
             <OptionFooter
               title={i.title}
-              voters={votesFor(i)?.up}
-              mine={votesFor(i)?.mine === 1}
+              voters={votesFor(i) ? poll.backers(i) : undefined}
+              mine={poll.mine(i)}
               onVote={votePoll(i, set)}
               onPick={editable ? () => pickOption(i, set, true) : undefined}
             />
@@ -792,7 +807,7 @@ export default function TripScreen() {
         key={key}
         name={pollName(set)}
         options={set}
-        votes={shown ? set.reduce((n, i) => n + scoreOf(i), 0) : undefined}
+        votes={shown ? set.reduce((n, i) => n + poll.score(i), 0) : undefined}
         leader={set.find((i) => i.id === lead)}
         needsVote={shown && needsMyVote(set)}
         defaultOpen={open}
@@ -1311,7 +1326,9 @@ export default function TripScreen() {
           title={pollsToVote ? 'Needs your vote' : 'Open polls'}
           intro={
             polls.length
-              ? 'Every choice the group hasn’t made yet. Vote 👍 or 👎 on each option here.'
+              ? canSuggest
+                ? 'Every choice the group hasn’t made yet. You get one vote in each poll.'
+                : 'Every choice the group hasn’t made yet.'
               : 'Nothing left to decide. Every poll has a pick.'
           }
           onClose={() => setPollsOpen(false)}>
