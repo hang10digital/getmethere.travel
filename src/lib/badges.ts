@@ -134,23 +134,35 @@ export type BadgeReport = {
   rank: Rank;
 };
 
-/** A traveller rank: reached at `at` points; `next` is the one after (none at the top). */
-export type Rank = { level: number; name: string; at: number; next?: { name: string; at: number } };
+/**
+ * A traveller's level (1 to 50) and the rank it sits in (ten named ranks of five levels each: levels 1 to 5
+ * are Newcomer, 46 to 50 Legend). `at` is the points level `level` starts at; `next` is the level after
+ * (none at level 50, which is maxed out).
+ */
+export type Rank = {
+  level: number;
+  /** The rank, 1 to 10. */
+  tier: number;
+  /** Which of the rank's five levels this is, 1 to 5. */
+  step: number;
+  name: string;
+  at: number;
+  next?: { level: number; name: string; at: number };
+};
 
 /** Points per level by finish: bronze 1, silver 2, gold 3, platinum 5, diamond 8. */
 const METAL_POINTS = [1, 2, 3, 5, 8];
 
 /**
- * Ranks by points: the first few come quickly, the top takes a lifetime of travel. Set for the 250-badge
- * catalogue (about 2,445 points in all, up from 1,627): each threshold grew by the same half again, so
- * Legend is still about two-thirds of everything and a traveller keeps roughly the rank they had.
+ * Ten ranks of five levels each, 50 levels in all. A rank starts at `at` points (the same thresholds the
+ * 11-rank ladder used, one rank fewer); its five levels are spread evenly up to the next rank. Level 50
+ * (2,040 points, about five-sixths of all 250 badges' 2,447) is maxed out. The first levels come quickly.
  */
 export const RANKS: { name: string; at: number }[] = [
   { name: 'Newcomer', at: 0 },
   { name: 'Stroller', at: 10 },
-  { name: 'Roamer', at: 35 },
-  { name: 'Rover', at: 70 },
-  { name: 'Pathfinder', at: 135 },
+  { name: 'Rover', at: 50 },
+  { name: 'Pathfinder', at: 120 },
   { name: 'Trailblazer', at: 225 },
   { name: 'Navigator', at: 360 },
   { name: 'Jet-setter', at: 535 },
@@ -158,11 +170,41 @@ export const RANKS: { name: string; at: number }[] = [
   { name: 'Odyssey', at: 1110 },
   { name: 'Legend', at: 1560 },
 ];
+/** Where the five levels of Legend would end, to space them out. */
+const RANKS_END = 2160;
+export const LEVELS_PER_RANK = 5;
+export const MAX_LEVEL = RANKS.length * LEVELS_PER_RANK;
+
+/** Every level's starting points: LEVELS[0] is level 1. Rounded to 5 above 50 points. */
+export const LEVELS: { level: number; tier: number; step: number; name: string; at: number }[] = RANKS.flatMap((r, i) => {
+  const end = RANKS[i + 1]?.at ?? RANKS_END;
+  return Array.from({ length: LEVELS_PER_RANK }, (_, j) => {
+    const raw = r.at + ((end - r.at) * j) / LEVELS_PER_RANK;
+    return { level: i * LEVELS_PER_RANK + j + 1, tier: i + 1, step: j + 1, name: r.name, at: raw > 50 ? Math.round(raw / 5) * 5 : Math.round(raw) };
+  });
+});
 
 export function rankFor(points: number): Rank {
   let i = 0;
-  while (i + 1 < RANKS.length && points >= RANKS[i + 1].at) i++;
-  return { level: i + 1, name: RANKS[i].name, at: RANKS[i].at, next: RANKS[i + 1] };
+  while (i + 1 < LEVELS.length && points >= LEVELS[i + 1].at) i++;
+  const l = LEVELS[i];
+  const n = LEVELS[i + 1];
+  return { level: l.level, tier: l.tier, step: l.step, name: l.name, at: l.at, next: n ? { level: n.level, name: n.name, at: n.at } : undefined };
+}
+
+/** The levels of one rank (1 to 10): from level, to level, and the points it starts at. */
+export const rankSpan = (tier: number) => ({
+  from: (tier - 1) * LEVELS_PER_RANK + 1,
+  to: tier * LEVELS_PER_RANK,
+  at: RANKS[tier - 1].at,
+});
+
+/** How far through the current rank's five levels, 0 to 1 (1 at level 50). */
+export function rankBandProgress(r: Rank, points: number): number {
+  if (!r.next) return 1;
+  const start = RANKS[r.tier - 1].at;
+  const end = RANKS[r.tier]?.at ?? RANKS_END;
+  return Math.max(0, Math.min(1, (points - start) / (end - start)));
 }
 
 /** How far to the next rank, 0 to 1. */

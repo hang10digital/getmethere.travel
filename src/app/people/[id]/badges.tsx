@@ -229,7 +229,7 @@ export default function BadgesScreen() {
         style={styles.footnote}
       >
         {[
-          "Travel badges come from trips that have ended, plus countries added to the profile; Community badges from public trips, lists, followers and plans added to friends’ trips. Things you’ve done are spotted from the names of your plans. Road and rail distances are about: the straight line between stops plus a fifth. Tap a card to see every level. Earned means every level done. Rank points: bronze levels are worth 1, silver 2, gold 3, platinum 5, diamond 8.",
+          "Travel badges come from trips that have ended, plus countries added to the profile; Community badges from public trips, lists, followers and plans added to friends’ trips. Things you’ve done are spotted from the names of your plans. Road and rail distances are about: the straight line between stops plus a fifth. Tap a card to see every level. Earned means every level done. Points: bronze levels are worth 1, silver 2, gold 3, platinum 5, diamond 8. Points lift your traveller level, from 1 to 50 across ten ranks.",
           self
             ? "Others see badges from your public trips only. Earn badges and ranks to unlock more travellers to wear as your picture."
             : "",
