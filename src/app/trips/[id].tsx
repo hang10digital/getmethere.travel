@@ -27,12 +27,15 @@ import { TripFacts, TripOverview } from '@/components/trip-overview';
 import { TripStagePill } from '@/components/trip-stage-pill';
 import { TripAlbumSetting } from '@/components/trip-album-card';
 import { TripTools } from '@/components/trip-tools';
+import { CountryEssentials } from '@/components/country-essentials';
+import { TripDatesGrid } from '@/components/trip-dates-grid';
+import { TripPackingSheet } from '@/components/trip-packing';
 import { useTripAlbum } from '@/lib/trip-album';
 import { TripMap } from '@/components/trip-map';
 import { TripFiles } from '@/components/trip-files';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
 import { autoStage, STAGE_LABEL, tripStage, type TripStageOverride } from '@/lib/trip-stage';
-import { TripDatesEditor } from '@/components/trip-when';
+import { fitAroundPlans, TripDatesEditor, whenFields } from '@/components/trip-when';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { askTripAssistant, useHideAskBubble } from '@/lib/ask-bubble';
@@ -273,6 +276,9 @@ export default function TripScreen() {
   const [comparingId, setComparingId] = useState<string | null>(null);
   const [pollsUpsell, setPollsUpsell] = useState(false);
   const [pollsOpen, setPollsOpen] = useState(false);
+  // Group trip tools: the date grid and the packing lists open in sheets from Trip tools.
+  const [datesOpen, setDatesOpen] = useState(false);
+  const [packingOpen, setPackingOpen] = useState(false);
   // Moving an idea onto the itinerary: the idea whose day is being picked. Then the last move of any
   // plan (onto a day, a day earlier or later, up or down, back to Ideas), with how things were, for Undo.
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
@@ -1012,7 +1018,17 @@ export default function TripScreen() {
       onPolls={onTrip && polls.length ? () => setPollsOpen(true) : undefined}
       pollCount={polls.length}
       voteCount={pollsToVote}
-      extra={compact ? moneyCard(true) : null}
+      me={onTrip ? user?.id : undefined}
+      onDates={onTrip && user && people.length > 1 && !trip.archived ? () => setDatesOpen(true) : undefined}
+      onPacking={onTrip && user ? () => setPackingOpen(true) : undefined}
+      extra={
+        compact ? (
+          <>
+            {moneyCard(true)}
+            <CountryEssentials countries={moneyCountries} compact />
+          </>
+        ) : null
+      }
     />
   );
   // On the trip: today's card leads the itinerary (phones put it above the route card).
@@ -1042,6 +1058,7 @@ export default function TripScreen() {
       </TripOverview>
       {compact ? null : todoCard}
       {compact ? null : moneyCard(false)}
+      {compact ? null : <CountryEssentials countries={moneyCountries} />}
       {user && onTrip ? (
         <TripCardsCard items={plan} abroad={moneyCurrencies.length > 0} costFor={isPlanner ? costFor : undefined} people={Math.max(1, people.length)} />
       ) : null}
@@ -1395,6 +1412,17 @@ export default function TripScreen() {
         />
       ) : null}
       {pollsUpsell ? <PollsUpsell onClose={() => setPollsUpsell(false)} /> : null}
+      {datesOpen && user ? (
+        <TripDatesGrid
+          trip={trip}
+          people={people}
+          me={user.id}
+          planner={isOwner}
+          onUseDates={(start, end) => updateTrip(trip.id, whenFields(fitAroundPlans({ mode: 'dates', start, end, month: '' }, planSpan)))}
+          onClose={() => setDatesOpen(false)}
+        />
+      ) : null}
+      {packingOpen && user ? <TripPackingSheet trip={trip} people={people} me={user.id} onClose={() => setPackingOpen(false)} /> : null}
       {pollsOpen ? (
         <TitledSheet
           title={pollsToVote ? 'Needs your vote' : 'Open polls'}

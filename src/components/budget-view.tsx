@@ -4,6 +4,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimension
 
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePayHandles } from '@/lib/pay-links';
+import { ReceiptError, scanReceipt } from '@/lib/receipt-scan';
 import {
   addExpense,
   addPayment,
@@ -46,6 +48,7 @@ import { shortName } from '@/lib/profile';
 import type { Category, ItineraryItem, Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
+import { PayHandlesEditor, PayWith } from './pay-links';
 import { HoverHint } from './hover-hint';
 import { ItemIcon } from './item-icon';
 import { ThemedText } from './themed-text';
@@ -595,7 +598,7 @@ export function BudgetView({
             <ThemedText type="small">To track who paid and who owes whom, run settle-up.sql in the Supabase SQL Editor.</ThemedText>
           </View>
         ) : (
-          <SettleUpSection trip={trip} sum={sum} settle={settle} payments={payments} nameOf={nameOf} userOf={userOf} onError={onError} />
+          <SettleUpSection trip={trip} sum={sum} settle={settle} payments={payments} nameOf={nameOf} userOf={userOf} userId={userId} onError={onError} />
         )
       ) : null}
 
@@ -695,6 +698,7 @@ function ExpenseSheet({
   const [day, setDay] = useState<string | null>(expense ? expense.day : days.includes(today) ? today : null);
   const [who, setWho] = useState<string[] | null>(expense?.who ?? null);
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const value = Number(amount.replace(/[^0-9.]/g, ''));
   const ok = title.trim().length > 0 && amount.trim() !== '' && Number.isFinite(value) && /^[A-Z]{3}$/.test(cur);
   const going = who ?? people;
@@ -712,6 +716,24 @@ function ExpenseSheet({
     } catch (e) {
       onError((e as Error).message);
       setBusy(false);
+    }
+  };
+  // A photo of a receipt fills the form in; nothing is added until it's checked and saved.
+  const scan = async () => {
+    setScanning(true);
+    try {
+      const read = await scanReceipt(trip.id);
+      if (!read) return;
+      if (read.title) setTitle(read.title);
+      if (read.amount) setAmount(String(read.amount));
+      if (read.currency) setCur(read.currency);
+      setKind(read.kind);
+      if (read.day && days.includes(read.day)) setDay(read.day);
+      onError(null);
+    } catch (e) {
+      onError(e instanceof ReceiptError && e.noCredits ? 'You’re out of Travel credits. You can top up from Plan & billing.' : (e as Error).message);
+    } finally {
+      setScanning(false);
     }
   };
   const submit = () => {
@@ -749,6 +771,14 @@ function ExpenseSheet({
                 the itinerary.
               </ThemedText>
             </View>
+            {!expense ? (
+              <View style={{ alignSelf: 'flex-start', gap: 2 }}>
+                <Button label={scanning ? 'Reading the receipt…' : 'Scan a receipt'} size="sm" variant="secondary" disabled={scanning} onPress={scan} />
+                <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                  Pick a photo of the receipt and we’ll fill this in. Uses a few Travel credits; the photo isn’t kept.
+                </ThemedText>
+              </View>
+            ) : null}
             {missing ? (
               <View style={[styles.notice, { backgroundColor: theme.backgroundElement }]}>
                 <ThemedText type="small">Expenses need a quick database update first: run trip-expenses.sql in the Supabase SQL Editor.</ThemedText>
@@ -955,6 +985,7 @@ function SettleUpSection({
   payments,
   nameOf,
   userOf,
+  userId,
   onError,
 }: {
   trip: Trip;
@@ -963,10 +994,13 @@ function SettleUpSection({
   payments: TripPayment[];
   nameOf: (id: string) => string;
   userOf: (id: string) => User | undefined;
+  userId: string | null;
   onError: (message: string | null) => void;
 }) {
   const theme = useTheme();
   const { currency } = sum;
+  // Venmo / PayPal / Wise usernames of the people paying or getting paid, for one-tap payment links.
+  const pay = usePayHandles([...new Set([...(userId ? [userId] : []), ...s.transfers.flatMap((t) => [t.from, t.to])])], true);
   const anyPaid = sum.plans.some((p) => p.cost.paidBy);
   const [busy, setBusy] = useState<string | null>(null);
   const record = (from: string, to: string, amount: number) => {
@@ -992,7 +1026,8 @@ function SettleUpSection({
           <View style={[styles.transfers, { backgroundColor: theme.backgroundElement }]}>
             {s.transfers.length ? (
               s.transfers.map((t) => (
-                <View key={`${t.from}>${t.to}`} style={styles.transfer}>
+                <View key={`${t.from}>${t.to}`} style={{ gap: 2 }}>
+                <View style={styles.transfer}>
                   <ThemedText style={{ flex: 1 }}>
                     <ThemedText type="smallBold" style={{ fontSize: 16 }}>
                       {nameOf(t.from)}
@@ -1020,6 +1055,10 @@ function SettleUpSection({
                       Mark paid
                     </ThemedText>
                   </Pressable>
+                </View>
+                {t.from === userId ? (
+                  <PayWith handles={pay.handles[t.to]} amount={t.amount} currency={currency} note={`${trip.title} (getmethere.travel)`} />
+                ) : null}
                 </View>
               ))
             ) : (
@@ -1051,6 +1090,8 @@ function SettleUpSection({
               </View>
             ) : null}
           </View>
+
+          {userId && !pay.missing ? <PayHandlesEditor mine={pay.handles[userId]} onSave={(next) => pay.save(userId, next)} onError={onError} /> : null}
 
           {/* Each person's balance. */}
           <View>

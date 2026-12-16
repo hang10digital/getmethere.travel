@@ -6,8 +6,10 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatRange } from '@/lib/dates';
 import { canNativeShare, copyText, nativeShare, siteUrl } from '@/lib/share';
 import { icsFileName, tripIcs } from '@/lib/trip-calendar';
+import { kmlFileName, MAX_VENUES, tripKml } from '@/lib/trip-kml';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
+import { CalendarFeedSheet } from './calendar-feed-sheet';
 import { ItemSheet } from './itinerary-views';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
@@ -62,6 +64,9 @@ export function TripTools({
   onPolls,
   pollCount,
   voteCount,
+  me,
+  onDates,
+  onPacking,
   extra,
 }: {
   trip: Trip;
@@ -87,10 +92,18 @@ export function TripTools({
   pollCount?: number;
   /** Polls you haven't voted on: the badge beside "Needs your vote". */
   voteCount?: number;
+  /** The signed-in person (their own live calendar link). */
+  me?: string;
+  /** When can everyone go: opens the date grid (group trips). */
+  onDates?: () => void;
+  /** Opens the packing lists. */
+  onPacking?: () => void;
   /** More rows at the end (phones: the local money line). */
   extra?: ReactNode;
 }) {
   const [sharing, setSharing] = useState(false);
+  const [feeding, setFeeding] = useState(false);
+  const [kml, setKml] = useState<string | null>(null);
   const dated = items.some((i) => i.day);
   const url = siteUrl(`/trips/${trip.id}`);
 
@@ -108,6 +121,25 @@ export function TripTools({
     setTimeout(() => URL.revokeObjectURL(href), 2000);
   };
 
+  // Google My Maps / Earth file: every plan as a pin, grouped by day, plus the route. Places are looked up first.
+  const exportKml = async () => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || kml) return;
+    setKml('Finding places…');
+    try {
+      const text = await tripKml(trip, items, (done, total) => setKml(`Finding places ${done} of ${total}…`));
+      const href = URL.createObjectURL(new Blob([text], { type: 'application/vnd.google-earth.kml+xml' }));
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = kmlFileName(trip);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 2000);
+    } finally {
+      setKml(null);
+    }
+  };
+
   const tools = (
     <>
       {onCheck ? <ToolLink icon="clipboardCheck" label="Check my trip" hint="Looks for missing nights, gaps and clashes" onPress={onCheck} badge={checkCount} /> : null}
@@ -120,10 +152,19 @@ export function TripTools({
           badge={voteCount || undefined}
         />
       ) : null}
+      {onDates ? <ToolLink icon="calendar" label="When can everyone go?" hint="Everyone picks the days they’re free" onPress={onDates} /> : null}
+      {onPacking ? <ToolLink icon="luggage" label="Packing list" hint="A shared list and one for each person" onPress={onPacking} /> : null}
       {print}
       {albumUrl ? <ToolLink icon="image" label="Trip photos" hint="Opens the shared photo album" onPress={() => Linking.openURL(albumUrl)} /> : null}
       <ToolLink icon="share" label="Share trip" onPress={() => setSharing(true)} />
-      {dated && Platform.OS === 'web' ? <ToolLink icon="calendarPlus" label="Add to calendar" hint="Downloads a calendar file with every plan" onPress={addToCalendar} /> : null}
+      {dated && me ? (
+        <ToolLink icon="calendarPlus" label="Live calendar" hint="Subscribe in Google, Apple or Outlook Calendar so changes show up by themselves" onPress={() => setFeeding(true)} />
+      ) : dated && Platform.OS === 'web' ? (
+        <ToolLink icon="calendarPlus" label="Add to calendar" hint="Downloads a calendar file with every plan" onPress={addToCalendar} />
+      ) : null}
+      {dated && Platform.OS === 'web' ? (
+        <ToolLink icon="pin" label={kml ?? 'Export to Google Maps'} hint={`Downloads a KML file for Google My Maps. Looks up the first ${MAX_VENUES} places`} onPress={exportKml} />
+      ) : null}
       {planner && onDuplicate ? <ToolLink icon="copyPlus" label="Duplicate trip" hint="Makes a private copy you can change" onPress={onDuplicate} /> : null}
       {extra}
     </>
@@ -138,6 +179,7 @@ export function TripTools({
           {tools}
         </SideCard>
       )}
+      {feeding && me ? <CalendarFeedSheet tripId={trip.id} me={me} onDownload={addToCalendar} onClose={() => setFeeding(false)} /> : null}
       {sharing ? (
         <ShareTripSheet
           trip={trip}
