@@ -22,6 +22,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 
 import { airportInfo, airportPlace } from '../src/lib/airport-guide';
+import { isShown, withAddedSource } from '../src/lib/data-trust';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
 import { climateFor , CLIMATE, CLIMATE_KEYS, climateName } from '../src/lib/climate-data';
 import { AIRLINE_GUIDE } from '../src/lib/airline-guide-data';
@@ -618,7 +619,17 @@ const airlineRows = () =>
   (guideAirlines ??= AIRLINE_GUIDE.split('\n')
     .map((line) => line.split('|').map((x) => x.trim()))
     .filter(([code]) => !!code)
-    .map(([code, alliance, country, hubs, loyalty, summary]) => ({ code, alliance: alliance || undefined, country: country || undefined, hubs: hubs ? hubs.split(/\s+/) : [], loyalty: loyalty || undefined, summary: summary || undefined })));
+    .map(([code, alliance, country, hubs, loyalty, summary]) => ({
+      code,
+      alliance: alliance || undefined,
+      country: country || undefined,
+      hubs: hubs ? hubs.split(/\s+/) : [],
+      loyalty: loyalty || undefined,
+      // Unverified summaries stay off the site, so Ask AI doesn't repeat them either (data-trust.ts).
+      summary: summary && isShown('airline', code, withAddedSource('airline', code, airlineFull(code)?.site ? 'verified' : 'unverified')) ? summary : undefined,
+    })));
+const brandSummary = (b: { id: string; summary: string }) =>
+  isShown('hotel-brand', b.id, withAddedSource('hotel-brand', b.id, groupFull(b.id) ? 'sourced' : 'unverified')) ? b.summary : '';
 
 function travelBrands(ctx: Ctx, input: Record<string, unknown>): string {
   const q = norm(str(input.query, 60));
@@ -640,8 +651,8 @@ function travelBrands(ctx: Ctx, input: Record<string, unknown>): string {
   if (kind === 'any' || kind === 'hotel') {
     const found = HOTEL_BRANDS.filter((b) => has(b.name, b.id, b.loyalty, ...b.brands)).slice(0, q ? 4 : 8);
     for (const b of found) {
-      const ref = refFor(ctx, 'hb', { kind: 'brand', id: b.id, name: b.name, loyalty: b.loyalty, brands: b.brands.slice(0, 8), summary: b.summary });
-      out.push([`${ref} · ${b.name}`, b.loyalty ? `program ${b.loyalty}` : 'no points program', `brands ${b.brands.slice(0, 10).join(', ')}`, b.summary].join(' · '));
+      const ref = refFor(ctx, 'hb', { kind: 'brand', id: b.id, name: b.name, loyalty: b.loyalty, brands: b.brands.slice(0, 8), summary: brandSummary(b) });
+      out.push([`${ref} · ${b.name}`, b.loyalty ? `program ${b.loyalty}` : 'no points program', `brands ${b.brands.slice(0, 10).join(', ')}`, brandSummary(b)].filter(Boolean).join(' · '));
       if (q && b === found[0]) out.push(hotelGroupDetail(b.id));
     }
   }

@@ -57,6 +57,7 @@ import { selectCurrentUser, selectMyWallet, selectPlaceReviews, selectPlaceRow, 
 import type { Category, Trip } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
 import { HScroll } from '@/components/hscroll';
+import { SomethingWrong } from '@/components/something-wrong';
 
 type ViewRef = React.ComponentRef<typeof View>;
 const selectAllItems = (s: State) => s.items;
@@ -456,6 +457,7 @@ export default function PlaceScreen() {
       {category === 'stay' && city ? <SimilarStays city={city} self={slug} name={name} subtype={subtype} areas={areaList} /> : null}
       {/* Room for the floating bar, so it never covers the end of the page. */}
       {floatBar ? <View style={{ height: 64 }} /> : null}
+      <SomethingWrong record={{ kind: 'place', key: placeKey, label: name }} />
     </Screen>
   );
 }

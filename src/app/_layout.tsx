@@ -13,6 +13,7 @@ import { startSession } from '@/lib/api';
 import { useScheme } from '@/lib/color-scheme';
 import { usePrefsVersion } from '@/lib/prefs';
 import { recordPath } from '@/lib/nav-trail';
+import { loadDataStatus } from '@/lib/data-status';
 import { loadSiteContent, useContentVersion } from '@/lib/site-content';
 import { loadTicketLinks, useTicketLinksVersion } from '@/lib/ticket-links';
 
@@ -22,6 +23,8 @@ export default function RootLayout() {
   useEffect(() => recordPath(pathname), [pathname]);
   useEffect(() => startSession(), []);
   useEffect(() => void loadSiteContent().catch(() => undefined), []);
+  // Records the weekly re-check took down, and travellers' fixes a source confirmed (data-health.sql).
+  useEffect(() => void loadDataStatus().catch(() => undefined), []);
   useEffect(() => void loadTicketLinks().catch(() => undefined), []);
   // Admin-edited content (lounges etc.) lives outside React state, so pages are remounted when it changes.
   const contentVersion = useContentVersion();

@@ -1,5 +1,7 @@
 import type { LearnGuide, Tool } from './rewards-learn';
+import { isShown, withAddedSource } from './data-trust';
 import { PLANE_GUIDES } from './plane-guides';
+import type { Confidence } from './source-tiers';
 import { MORE_COMPARES } from './travel-compare-more';
 import { THIRD_COMPARES } from './travel-compare-third';
 import { MORE_HOWTOS } from './travel-howtos-more';
@@ -1561,7 +1563,19 @@ const FIRST_HOWTOS: TravelHowto[] = [
 ];
 
 /** Every article: the first batch, then the second batch of how-tos and comparisons (December 2026). */
-export const TRAVEL_HOWTOS: TravelHowto[] = [...FIRST_HOWTOS, ...MORE_HOWTOS, ...MORE_COMPARES, ...THIRD_COMPARES, ...PLANE_GUIDES];
+/** Every article, shown or not (data-ledger.ts lists them all for the re-check). */
+export const ALL_HOWTOS: TravelHowto[] = [...FIRST_HOWTOS, ...MORE_HOWTOS, ...MORE_COMPARES, ...THIRD_COMPARES, ...PLANE_GUIDES];
+
+/**
+ * How sure we are of an article (data-trust.ts): none has its sources saved yet, so all start unverified
+ * until the weekly re-check adds an official link (data-sources.ts). How-tos and comparisons are only hidden
+ * when unverified if HIDE_UNVERIFIED says so for their kind.
+ */
+export const howtoKind = (g: Pick<TravelHowto, 'group'>) => (COMPARE_GROUPS.includes(g.group) ? 'compare' : 'howto');
+export const howtoConfidence = (g: Pick<TravelHowto, 'id' | 'group'>): Confidence => withAddedSource(howtoKind(g), g.id, 'unverified');
+
+/** The articles on the site. */
+export const TRAVEL_HOWTOS: TravelHowto[] = ALL_HOWTOS.filter((g) => isShown(howtoKind(g), g.id, howtoConfidence(g)));
 
 export const howtoById = (id: string | undefined | null) => TRAVEL_HOWTOS.find((g) => g.id === id) ?? null;
 export const howtoPath = (g: { id: string }) => `/how-to/${g.id}`;

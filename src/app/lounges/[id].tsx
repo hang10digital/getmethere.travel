@@ -37,6 +37,7 @@ import { allianceMetal, currencyMark, membershipMark, type Mark } from '@/lib/wa
 import { QuietLinks } from '@/components/brand-ui';
 import { rewardsForAirline, rewardsForCards, rewardsHref } from '@/lib/rewards';
 import { usePageMeta } from '@/lib/page-meta';
+import { SomethingWrong } from '@/components/something-wrong';
 
 /** A lounge's own page: photo, whether you're in, hours, what's there, who gets in, Google's reviews and travellers' tips. */
 export default function LoungeScreen() {
@@ -241,6 +242,7 @@ export default function LoungeScreen() {
         </Section>
       )}
 
+      <SomethingWrong record={{ kind: 'lounge', key: lounge.id, label: `${lounge.name}, ${lounge.airport} ${lounge.terminal}` }} />
     </Screen>
   );
 }

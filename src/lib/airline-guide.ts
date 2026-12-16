@@ -9,6 +9,9 @@ import { AIRLINE_PHOTOS } from './airline-photos-data';
 import { commonsThumb } from './city-photos';
 import { hasAirportPage } from './airport-guide';
 import { LOUNGES, type Lounge } from './lounges';
+import { airlineFull } from './airline-guide-full';
+import { isShown, withAddedSource } from './data-trust';
+import type { Confidence } from './source-tiers';
 import { ALLIANCE_NAMES, PROGRAMS, type Alliance, type Program } from './wallet';
 
 export type AirlineInfo = {
@@ -50,6 +53,14 @@ function guideRows(): Map<string, Row> {
 /** Guide airlines in list order. */
 export const airlineGuideCodes = (): string[] => [...guideRows().keys()];
 
+/**
+ * How sure we are of an airline's guide (data-trust.ts). Full guides were checked against the airline's own
+ * pages, saved with them: verified. The short summaries were written without links: unverified, so the
+ * summary hides until the weekly re-check sources it. Alliance, hubs and program stay: other pages rely on them,
+ * and they're first in the re-check queue.
+ */
+export const airlineConfidence = (code: string): Confidence => withAddedSource('airline', code, airlineFull(code)?.site ? 'verified' : 'unverified');
+
 const memo = new Map<string, AirlineInfo | null>();
 
 /** Everything we know about an airline by its two-letter IATA code, or null when we don't know it. */
@@ -68,6 +79,7 @@ export function airlineInfo(raw: string | undefined | null): AirlineInfo | null 
     name: name ?? code,
     hubs: [],
     ...g,
+    summary: g?.summary && isShown('airline', code, airlineConfidence(code)) ? g.summary : undefined,
     program: PROGRAMS.find((p) => p.kind === 'airline' && p.airline === code) ?? (code === 'KL' ? PROGRAMS.find((p) => p.id === 'flying-blue') : undefined),
     inGuide: !!g,
   };

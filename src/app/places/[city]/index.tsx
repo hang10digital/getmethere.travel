@@ -46,6 +46,7 @@ import { CityAirports } from '@/components/city-airports';
 import { CityCarLine } from '@/components/rental-car-ui';
 import { GuideIntro } from '@/components/guide-ui';
 import { HScroll } from '@/components/hscroll';
+import { SomethingWrong } from '@/components/something-wrong';
 
 export default function CityScreen() {
   const { city, loading, error } = useCity();
@@ -248,6 +249,7 @@ export default function CityScreen() {
           ))}
         </TripGrid>
       </CitySection>
+      <SomethingWrong record={{ kind: 'city', key: city.key, label: city.name }} />
     </Screen>
   );
 }
