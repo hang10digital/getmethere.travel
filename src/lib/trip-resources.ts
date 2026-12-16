@@ -16,8 +16,8 @@ import { watchChannel } from './live-channels';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 /** 'trip': someone else's public trip, kept to borrow from (key: its id). */
-export type ResourceKind = Extract<HeartKind, 'city' | 'area' | 'list' | 'day' | 'guide'> | 'flight' | 'trip';
-export const RESOURCE_KINDS: ResourceKind[] = ['flight', 'trip', 'guide', 'list', 'area', 'day', 'city'];
+export type ResourceKind = Extract<HeartKind, 'city' | 'area' | 'list' | 'day' | 'guide' | 'country'> | 'flight' | 'trip';
+export const RESOURCE_KINDS: ResourceKind[] = ['flight', 'trip', 'guide', 'list', 'area', 'day', 'city', 'country'];
 export const isResourceKind = (k: string): k is ResourceKind => (RESOURCE_KINDS as string[]).includes(k);
 
 /**
@@ -46,7 +46,7 @@ export type TripResource = {
 };
 
 /** What a trip save is called on its card. */
-export const RESOURCE_LABEL: Record<ResourceKind, string> = { flight: 'Flight', trip: 'Trip', list: 'Guide', area: 'Neighbourhood', day: 'Sample day', city: 'City', guide: 'Travel guide' };
+export const RESOURCE_LABEL: Record<ResourceKind, string> = { flight: 'Flight', trip: 'Trip', list: 'Guide', area: 'Neighbourhood', day: 'Sample day', city: 'City', guide: 'Travel guide', country: 'Country' };
 
 /** A saved thing's own page. */
 export const resourceHref = (r: Pick<TripResource, 'kind' | 'key'>): string =>
@@ -54,6 +54,7 @@ export const resourceHref = (r: Pick<TripResource, 'kind' | 'key'>): string =>
 
 const NEEDS_GUIDES = 'Saving travel guides to a trip needs a quick database update first: run guide-saves.sql in Supabase.';
 const NEEDS_TRIPS = 'Saving trips to a trip needs a quick database update first: run trip-resource-trips.sql in Supabase.';
+const NEEDS_COUNTRIES = 'Saving countries to a trip needs a quick database update first: run trip-resource-countries.sql in Supabase.';
 const NEEDS_FLIGHTS = 'Saving flights to a trip needs a quick database update first: run trip-resource-flights.sql in Supabase.';
 export const NEEDS_TRIP_RESOURCES = 'Saving to a trip needs a quick database update first: run trip-resources.sql in Supabase.';
 
@@ -177,6 +178,7 @@ export async function addTripResource(tripId: string, thing: TripSaveable & { ki
     put(tripId, before);
     if (resource.kind === 'guide' && /kind_check/i.test(error.message)) throw new Error(NEEDS_GUIDES);
     if (resource.kind === 'trip' && /kind_check/i.test(error.message)) throw new Error(NEEDS_TRIPS);
+    if (resource.kind === 'country' && /kind_check/i.test(error.message)) throw new Error(NEEDS_COUNTRIES);
     if (resource.kind === 'flight' && /details|kind_check|schema cache/i.test(error.message)) throw new Error(NEEDS_FLIGHTS);
     if (/relation|schema cache|does not exist/i.test(error.message)) throw new Error(NEEDS_TRIP_RESOURCES);
     throw new Error(error.message);

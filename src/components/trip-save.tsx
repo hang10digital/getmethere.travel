@@ -45,7 +45,7 @@ export function offerTripSave(thing: TripSaveable) {
 export function pickTripFor(thing: TripSaveable) {
   offer = null;
   emit();
-  const where = thing.kind === 'city' ? thing.name : thing.location;
+  const where = thing.kind === 'city' || thing.kind === 'country' ? thing.name : thing.location;
   if (isResourceKind(thing.kind)) {
     openTripPicker({ name: thing.name, where, resource: { ...thing, kind: thing.kind } });
     return;

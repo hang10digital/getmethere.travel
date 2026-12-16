@@ -11,6 +11,8 @@ import { AREA_SEEDS } from '@/lib/areas-data';
 import { slug } from '@/lib/discover';
 import { contentEdits, useContentVersion } from '@/lib/site-content';
 import { useCityCover } from '@/lib/city-photos';
+import { countryCover } from '@/lib/country-cover';
+import { flag } from '@/lib/countries';
 import { dayStop } from '@/lib/day-stops';
 import { loadList, type ListItem } from '@/lib/lists';
 import { selectItems, selectTrip, useStore } from '@/lib/store';
@@ -41,6 +43,7 @@ const SECTION_TITLE: Record<TripResource['kind'], string> = {
   area: 'Neighbourhoods',
   day: 'Sample days',
   city: 'Cities',
+  country: 'Countries',
 };
 
 /**
@@ -258,6 +261,8 @@ function ResourcePhoto({ resource: r }: { resource: TripResource }) {
       return <FarePhoto id={r.key} city={r.location ?? r.name} />;
     case 'city':
       return <CityPhoto resource={r} />;
+    case 'country':
+      return <Photo id={`country:${r.key}`} url={countryCover(r.key)?.url} icon={flag(r.key)} height={PHOTO_HEIGHT} />;
     case 'area':
       return <AreaResourcePhoto resource={r} />;
     case 'guide':
