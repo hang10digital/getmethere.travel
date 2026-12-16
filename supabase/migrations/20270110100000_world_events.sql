@@ -14,6 +14,13 @@
 --
 -- Needs city-events.sql first. Safe to run more than once. Run events-world.sql after it.
 
+-- Commons file names in non-Latin scripts are long once percent-encoded (a Bengali Durga Puja photo
+-- URL is 658 characters), so photo links get more room.
+alter table public.city_events drop constraint if exists city_events_photo_url_check;
+alter table public.city_events add constraint city_events_photo_url_check check (char_length(photo_url) <= 1200);
+alter table public.city_events drop constraint if exists city_events_photo_link_check;
+alter table public.city_events add constraint city_events_photo_link_check check (char_length(photo_link) <= 800);
+
 alter table public.city_events add column if not exists country text check (country ~ '^[A-Z]{2}$');
 alter table public.city_events add column if not exists city_name text check (char_length(city_name) <= 80);
 alter table public.city_events add column if not exists world boolean not null default false;
