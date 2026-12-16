@@ -2679,6 +2679,7 @@ export async function rebuildExploreIndex(onProgress: (done: number) => void, sh
     done += body.indexed ?? 0;
     onProgress(done);
     const left = body.left ? body.left.queued + body.left.stale + body.left.outdated : 0;
+    if (!body.left) throw new Error('The index job ran but couldn’t read what’s left to build. Try again.');
     if (!left) {
       // Trips that failed stay queued and are tried again later; say why so it doesn't look like it just stopped.
       if (body.left?.failed) {
