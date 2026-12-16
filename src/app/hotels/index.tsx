@@ -1,254 +1,145 @@
-import { Link } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import type { Href } from 'expo-router';
 
-import { QuietLinks } from '@/components/brand-ui';
-import { DealCard } from '@/components/deal-card';
-import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
-import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch, WithToggle } from '@/components/ai-search';
-import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
+import { ToolCards, type ToolLink } from '@/components/article-ui';
+import { CardGuideTiles } from '@/components/card-guide-tiles';
+import { CitySection } from '@/components/city-ui';
+import { HomeSlider, type Slide } from '@/components/home-feed';
+import { BrandTile } from '@/components/hotel-brand-tile';
+import { HotelDealCard } from '@/components/hotel-deal-card';
 import { HotelTabs } from '@/components/hotel-tabs';
-import { CardGrid } from '@/components/place-card';
-import { ThemedText } from '@/components/themed-text';
-import { Chip, Screen } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
-import { townOf, useNextTrip } from '@/lib/hotel-search';
-import { daysUntil } from '@/lib/dates';
-import { openPartner } from '@/lib/affiliate';
-import { stayBooking } from '@/lib/place-booking';
-import { hotelDealItems, hotelStatus, isDream, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
-import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
+import { LearnTiles } from '@/components/learn-tiles';
+import { NewsTiles } from '@/components/news-ui';
+import { Shelf } from '@/components/shelf';
+import { Grid, Screen } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useKnownCities } from '@/hooks/use-cities';
-import { loadPlaceRowLite } from '@/lib/api';
-import type { StoredPlaceInfo } from '@/lib/place-info';
-import { PRICE_LEVELS, priceLabel, priceLevel, STAY_STYLES, stayStyle } from '@/lib/stays';
-import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
-import { hotelProgramOf, programById, type Wallet } from '@/lib/wallet';
+import { CARD_GUIDES, cardGuideHref, cardName } from '@/lib/card-guides';
+import { CARD_OFFERS, currentOffer, shortDate } from '@/lib/card-offers';
+import { isDream, SAMPLE_HOTEL_DEALS } from '@/lib/deals';
+import { cityKeyOf } from '@/lib/discover';
+import { hotelBrands } from '@/lib/hotel-brands';
+import { NEWS } from '@/lib/news-data';
 import { usePageMeta } from '@/lib/page-meta';
-import type { AiField } from '@/lib/discover-ai';
-
-type Sort = 'picked';
-/** The big chains, by loyalty program, plus everything else. */
-const BRANDS: { value: string; label: string }[] = [
-  { value: 'hilton', label: 'Hilton' },
-  { value: 'marriott', label: 'Marriott' },
-  { value: 'hyatt', label: 'Hyatt' },
-  { value: 'ihg', label: 'IHG' },
-  { value: 'accor', label: 'Accor' },
-  { value: 'independent', label: 'Independent' },
-];
-const brandOf = (name: string) => hotelProgramOf(name)?.id ?? 'independent';
-const SORTS: { value: Sort; label: string }[] = [{ value: 'picked', label: 'Our picks' }];
+import { learnCover, LEARN } from '@/lib/rewards-learn';
+import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
+import { CARDS } from '@/lib/wallet';
 
 /**
- * Explore → Hotels: hotels we like, with your loyalty status shown on the chains you belong to.
- * There's no hotel price feed, so no prices here: "See prices" opens the hotel on a booking site through Stay22.
+ * Explore → Hotels → Home, the page Hotels opens on: a slider (hotels we like, a hotel card offer, how
+ * hotel points work), then more hotels, hotel card offers, the big hotel groups, hotel news, points
+ * how-tos for hotels and a door to every Hotels tab.
+ *
+ * One photo, one place: whatever the slider shows is left out of the rows below it.
  */
-export default function HotelsScreen() {
-  usePageMeta({ title: 'Hotels', description: 'Find hotels by city and neighbourhood, compare prices, and see where travellers actually stayed.' });
+
+// Used nowhere else on the site.
+const LOBBY = 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Fireplace_in_the_lobby._Hotel_Brosundet._Alesund._Norway.jpg/1280px-Fireplace_in_the_lobby._Hotel_Brosundet._Alesund._Norway.jpg';
+
+const DOORS: ToolLink[] = [
+  { href: '/hotels/browse', icon: 'bed', title: 'Hotels we like', note: 'Our picks, with your status on the chains you belong to.' },
+  { href: '/hotels/search', icon: 'search', title: 'Search hotels', note: 'Every hotel in a place, with prices for your dates.' },
+  { href: '/hotels/points', icon: 'gift', title: 'Hotels on points', note: 'Free nights where your points go furthest.' },
+  { href: '/hotels/brands', icon: 'tag', title: 'Hotel brands', note: 'Every group, its brands and its program.' },
+  { href: '/rewards/hotels', icon: 'wallet', title: 'Hotel programs', note: 'Free-night rules, status and what points are worth.' },
+  { href: '/rewards/cards', icon: 'banknote', title: 'Hotel credit cards', note: 'Free nights and status from a card.' },
+];
+
+const SLIDE_LEARN = 'hotel-points';
+const MORE_LEARN = ['status-match', 'expiry-pooling', 'buying-points'];
+const GROUPS = ['marriott', 'hilton', 'hyatt', 'ihg', 'accor', 'wyndham'];
+const HOTEL_NEWS = /hotel|hyatt|hilton|marriott|ihg|accor|wyndham/i;
+
+export default function HotelsHomeScreen() {
+  usePageMeta({ title: 'Hotels: picks, offers and hotel points', description: 'Hotels we like, hotel credit card offers, the big hotel groups and how to get free nights with points.' });
   const user = useStore(selectCurrentUser);
   const wallet = useStore(selectMyWallet);
-  const [query, setQuery] = useState('');
-  const [mine, setMine] = useState(false);
-  const [brand, setBrand] = useState<string[]>([]);
-  const [country, setCountry] = useState<string[]>([]);
-  const [stars, setStars] = useState<string[]>([]);
-  const [price, setPrice] = useState<string[]>([]);
-  const [style, setStyle] = useState<string[]>([]);
-  const [sort, setSort] = useState<Sort>('picked');
-
   const dreams = user?.dreamDestinations ?? [];
-  const cityKeys = useKnownCities(SAMPLE_HOTEL_DEALS.map((d) => cityKeyOf(d.city) ?? ''));
-  const q = query.trim().toLowerCase();
-  const hasPrograms = !!wallet?.programs.some((p) => programById(p.id)?.kind === 'hotel');
+  const hotels = [...SAMPLE_HOTEL_DEALS].sort((a, b) => Number(isDream(dreams, b.city, b.country)) - Number(isDream(dreams, a.city, a.country)));
+  // Slider: two hotels in different cities (each slide shows its city's photo, so no city twice).
+  const picked = hotels.filter((d, i) => hotels.findIndex((o) => o.city === d.city) === i).slice(0, 2);
+  const rest = hotels.filter((d) => !picked.includes(d));
+  const cityKeys = useKnownCities(hotels.map((d) => cityKeyOf(d.city) ?? ''));
 
-  // Star class comes from what OpenStreetMap says about each hotel, saved on its place row (the same "Class" its page shows).
-  const rows = useStore((st) => st.placeRows);
-  useEffect(() => {
-    for (const d of SAMPLE_HOTEL_DEALS) void loadPlaceRowLite(placeKeyOf(d.name, d.city));
-  }, []);
-  const starsOf = (d: HotelDeal) => {
-    const n = ((rows?.[placeKeyOf(d.name, d.city)]?.info as StoredPlaceInfo | undefined)?.osm?.stars) ?? 0;
-    return n ? String(n) : '';
-  };
-  const priceOf = (d: HotelDeal) => String(priceLevel({ title: d.name, subtype: 'hotel' }) ?? '');
+  const offers = CARD_GUIDES.filter((g) => g.kind === 'hotel' && currentOffer(g.id)).sort((a, b) => (CARD_OFFERS[a.id]?.ends ?? '9999').localeCompare(CARD_OFFERS[b.id]?.ends ?? '9999'));
+  const lead = offers[0];
+  const leadOffer = lead ? currentOffer(lead.id) : null;
+  const leadCard = lead ? CARDS.find((c) => c.id === lead.id) : undefined;
+  const points = LEARN.find((g) => g.id === SLIDE_LEARN);
+  const more = MORE_LEARN.map((id) => LEARN.find((g) => g.id === id)).filter((g) => !!g);
+  const groups = GROUPS.map((id) => hotelBrands().find((b) => b.id === id)).filter((b) => !!b);
+  const news = NEWS.filter((n) => HOTEL_NEWS.test(`${n.title} ${n.summary}`));
 
-  type F = { q: string; mine: boolean; brand: string[]; country: string[]; stars: string[]; price: string[]; style: string[] };
-  const keep = (f: F) => (d: HotelDeal) =>
-    (!f.q || `${d.name} ${d.city} ${d.country}`.toLowerCase().includes(f.q)) &&
-    (!f.mine || !!hotelStatus(wallet, d.name)?.status) &&
-    (!f.brand.length || f.brand.includes(brandOf(d.name))) &&
-    (!f.country.length || f.country.includes(d.country)) &&
-    (!f.stars.length || f.stars.includes(starsOf(d))) &&
-    (!f.price.length || f.price.includes(priceOf(d))) &&
-    (!f.style.length || f.style.includes(stayStyle({ title: d.name, subtype: 'hotel' })));
-  const results = SAMPLE_HOTEL_DEALS.filter(keep({ q, mine, brand, country, stars, price, style })).sort((a, b) => Number(isDream(dreams, b.city, b.country)) - Number(isDream(dreams, a.city, a.country)));
-  const activeCount = [mine, brand.length, country.length, stars.length, price.length, style.length].filter(Boolean).length;
-  const filtered = !!(q || activeCount);
-  const starOptions = [5, 4, 3, 2, 1]
-    .filter((n) => SAMPLE_HOTEL_DEALS.some((d) => starsOf(d) === String(n)))
-    .map((n) => ({ value: String(n), label: `${'★'.repeat(n)} ${n}-star` }));
-  const priceOptions = PRICE_LEVELS.filter((l) => SAMPLE_HOTEL_DEALS.some((d) => priceOf(d) === String(l.value))).map((l) => ({ value: String(l.value), label: `${priceLabel(l.value)} · ${l.hint}` }));
-  const styleOptions = STAY_STYLES.filter((st) => SAMPLE_HOTEL_DEALS.some((d) => stayStyle({ title: d.name, subtype: 'hotel' }) === st)).map((st) => ({ value: st, label: st }));
-  const countries = [...new Set(SAMPLE_HOTEL_DEALS.map((d) => d.country))].sort();
-  const clear = () => {
-    setQuery('');
-    setMine(false);
-    setBrand([]);
-    setCountry([]);
-    setStars([]);
-    setPrice([]);
-    setStyle([]);
-  };
-
-  // ✨ AI search: the question becomes these same filters, plus a few top hotels from the list.
-  const aiFields: AiField[] = [
-    { key: 'query', label: 'Search', kind: 'text', hint: 'One city, country or hotel name, matched against the list. Empty when other filters say it', get: () => query, set: setQuery },
-    { key: 'brand', label: 'Brand', kind: 'multi', options: BRANDS, get: () => brand, set: setBrand },
-    { key: 'country', label: 'Country', kind: 'multi', options: countries.map((c) => ({ value: c, label: c })), get: () => country, set: setCountry },
-    { key: 'stars', label: 'Class', kind: 'multi', options: starOptions, get: () => stars, set: setStars },
-    { key: 'price', label: 'Price guide', kind: 'multi', options: priceOptions, get: () => price, set: setPrice },
-    { key: 'style', label: 'Style', kind: 'multi', options: styleOptions, get: () => style, set: setStyle },
-    ...(hasPrograms
-      ? [{ key: 'mine', label: 'Status', kind: 'multi' as const, options: [{ value: 'mine', label: 'Where I have status' }], get: () => (mine ? ['mine'] : []), set: (v: string[]) => setMine(v.length > 0) }]
+  const slides: Slide[] = [
+    ...picked.map(
+      (d): Slide => ({
+        key: `hotel-${d.id}`,
+        kicker: `Hotel we like · ${d.city}`,
+        title: d.name,
+        sub: d.note ?? `A stay we like in ${d.city}, ${d.country}.`,
+        cta: 'See hotels we like',
+        href: '/hotels/browse',
+        city: `${d.city}, ${d.country}`,
+      }),
+    ),
+    ...(lead && leadOffer
+      ? [
+          {
+            key: `offer-${lead.id}`,
+            kicker: `Hotel card offer${leadOffer.ends ? ` · ends ${shortDate(leadOffer.ends)}` : ''}`,
+            title: `${leadCard ? cardName(leadCard) : lead.id}: ${leadOffer.upTo ? 'up to ' : ''}${leadOffer.bonus}`,
+            sub: `${leadOffer.spend[0].toUpperCase()}${leadOffer.spend.slice(1)}.`,
+            cta: 'Read the card guide',
+            href: cardGuideHref(lead.id) as Href,
+            photo: LOBBY,
+          },
+        ]
       : []),
+    ...(points ? [{ key: `learn-${points.id}`, kicker: 'Hotel points', title: points.title, sub: points.blurb, cta: 'Read the how-to', href: `/rewards/learn/${points.id}` as Href, photo: learnCover(points, 1280) }] : []),
   ];
-  const ai = useAiSearch<Sort, HotelDeal>({
-    page: 'hotels',
-    fields: aiFields,
-    sorts: SORTS,
-    sort,
-    setSort,
-    judge: {
-      noun: 'hotels',
-      load: async (v) => {
-        const arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
-        const text = typeof v.query === 'string' ? v.query.trim().toLowerCase() : '';
-        return SAMPLE_HOTEL_DEALS.filter(keep({ q: text, mine: arr('mine').length > 0, brand: arr('brand'), country: arr('country'), stars: arr('stars'), price: arr('price'), style: arr('style') }));
-      },
-      id: (d) => d.id,
-      label: (d) => `${d.name}, ${d.city}, ${d.country}${d.note ? `. ${d.note}` : ''}`,
-    },
-  });
-  // Only the hotels that really fit the question, while the AI's answer is showing.
-  const matched = ai.matches ? results.filter((d) => ai.matches!.has(d.id)) : results;
-  const picked = ai.picks
-    .map((p) => ({ deal: matched.find((d) => d.id === p.id), why: p.why }))
-    .filter((x): x is { deal: HotelDeal; why: string } => !!x.deal);
-  const pickedIds = new Set(picked.map((x) => x.deal.id));
 
   return (
     <Screen>
-      <HotelTabs active="deals" intro="" />
-      <NextTripLine />
+      <HotelTabs active="home" intro="Hotels we like, hotel card offers and how to get free nights with points." />
 
-      <AiSearchBar
-        ai={ai}
-        placeholder="Ask: best beach hotels for a honeymoon"
-        ideas={['Best beach hotels for a honeymoon', 'Hyatts in Europe', 'Where can I use my hotel status?']}
-        renderOff={(toggle) => (
-          <WithToggle toggle={toggle}>
-            <SearchBox value={query} onChange={setQuery} placeholder="Search a city, country or hotel" roomRight={110} />
-          </WithToggle>
-        )}
-      />
-      <FilterBar count={matched.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
-        <MultiSelect label="Brand" values={brand} options={BRANDS} onChange={setBrand} />
-        <MultiSelect label="Country" values={country} options={countries.map((c) => ({ value: c, label: c }))} onChange={setCountry} />
-        {starOptions.length > 0 && <MultiSelect label="Class" values={stars} options={starOptions} onChange={setStars} />}
-        <MultiSelect label="Price guide" values={price} options={priceOptions} onChange={setPrice} />
-        <MultiSelect label="Style" values={style} options={styleOptions} onChange={setStyle} />
-        {hasPrograms && <Chip label="Where I have status" selected={mine} onPress={() => setMine(!mine)} />}
-      </FilterBar>
-      <QuietLinks
-        links={[
-          ...brand
-            .map((id) => brandOfProgram(id))
-            .filter((b): b is NonNullable<typeof b> => !!b)
-            .map((b) => ({ href: hotelBrandHref(b.id), label: `About ${b.name}` })),
-        ]}
-      />
+      <HomeSlider slides={slides} />
 
-      <AiAnswer ai={ai} />
-      {picked.length ? (
-        <>
-          <AiPicksHead ai={ai} noun="hotels" />
-          <CardGrid>
-            {picked.map(({ deal: d, why }) => (
-              <View key={d.id} style={{ flex: 1, gap: Spacing.one }}>
-                <PickWhy why={why} />
-                <HotelDealCard deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
-              </View>
-            ))}
-          </CardGrid>
-        </>
+      {rest.length ? (
+        <Shelf title="More hotels we like" hint="Your status shows on the chains you belong to" more={{ href: '/hotels/browse', label: 'All hotels' }}>
+          {rest.slice(0, 12).map((d) => (
+            <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
+          ))}
+        </Shelf>
       ) : null}
-      {matched.length === 0 && <ThemedText themeColor="textSecondary">{ai.matches ? 'Nothing here fits that question. Try asking it another way.' : 'No hotels match. Try fewer filters.'}</ThemedText>}
-      <CardGrid>
-        {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
-          <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
-        ))}
-      </CardGrid>
+
+      {offers.length ? (
+        <CitySection title="Hotel card offers" note="Welcome offers on hotel credit cards. Deadlines first, each with the day we checked it." more={{ href: '/rewards/cards', label: 'All cards' }}>
+          <CardGuideTiles guides={offers.slice(0, 6)} offers />
+        </CitySection>
+      ) : null}
+
+      <CitySection title="The big hotel groups" note="Each group’s brands, its points program and your status in it." more={{ href: '/hotels/brands', label: 'All brands' }}>
+        <Grid minWidth={260} max={3} rowGap={Spacing.three}>
+          {groups.map((b) => (
+            <BrandTile key={b.id} b={b} />
+          ))}
+        </Grid>
+      </CitySection>
+
+      {news.length ? (
+        <CitySection title="Hotel news" note="Program changes and new partners." more={{ href: '/resources?show=news', label: 'All travel news' }}>
+          <NewsTiles posts={news} max={3} />
+        </CitySection>
+      ) : null}
+
+      {more.length ? (
+        <CitySection title="Get more from hotel points" more={{ href: '/rewards/learn', label: 'All points how-tos' }}>
+          <LearnTiles guides={more} />
+        </CitySection>
+      ) : null}
+
+      <CitySection title="Explore hotels" note="Every Hotels tab, in one place.">
+        <ToolCards items={DOORS} max={3} />
+      </CitySection>
     </Screen>
-  );
-}
-
-/** One quiet line for the next trip: "Next trip: Carlsbad in 10 days · Search Carlsbad hotels →". Hidden with no upcoming trip. */
-function NextTripLine() {
-  const next = useNextTrip();
-  const known = useKnownCities(next ? [cityKeyOf(next.city) ?? ''] : []);
-  if (!next) return null;
-  const town = townOf(next.city);
-  const key = cityKeyOf(next.city) ?? '';
-  const days = next.start ? daysUntil(next.start) : null;
-  const when = days === null ? '' : days === 0 ? ' starts today' : days === 1 ? ' tomorrow' : ` in ${days} days`;
-  return (
-    <ThemedText type="small" themeColor="textSecondary">
-      Next trip: {town}{when} ·{' '}
-      <Link href={{ pathname: '/hotels/search', params: { where: next.city } }} style={{ color: Accent }}>
-        Search {town} hotels →
-      </Link>
-      {known.has(key) ? (
-        <>
-          {' · '}
-          <Link href={`/places/${citySlug(key)}/stays`} style={{ color: Accent }}>
-            All {town} stays →
-          </Link>
-        </>
-      ) : null}
-    </ThemedText>
-  );
-}
-
-function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: HotelDeal; wallet: Wallet | null; dream: boolean; hasCityPage: boolean }) {
-  const chain = hotelStatus(wallet, d.name);
-  const booking = stayBooking({ name: d.name, where: `${d.city}, ${d.country}`, placeKey: placeKeyOf(d.name, d.city) });
-  return (
-    <DealCard
-      id={d.id}
-      photoOf={d.name}
-      place={{ title: d.name, location: d.city, category: 'stay', subtype: 'hotel' }}
-      icon="🏨"
-      kicker={`${d.city}, ${d.country}${chain && !chain.status ? ` · ${chain.program.name}` : ''}`}
-      title={d.name}
-      badge={dream ? '★ Dream list' : undefined}
-      facts={d.note}
-      book={booking ? { label: booking.label, onPress: () => openPartner(booking.url, 'hotels') } : undefined}
-      extra={
-        chain?.status ? (
-          <ThemedText type="small" numberOfLines={1} style={{ color: Accent }}>
-            You earn {chain.program.name} points here
-          </ThemedText>
-        ) : null
-      }
-      tripTitle={`${d.city} trip`}
-      items={hotelDealItems(d)}
-      heart={{ kind: 'place', key: placeKeyOf(d.name, d.city), name: d.name, category: 'stay', subtype: 'hotel', location: d.city }}
-      href={{
-        pathname: '/places/[city]/[place]',
-        params: { city: citySlug(cityKeyOf(d.city) ?? d.city), place: placeId(d.name), name: d.name, cat: 'stay', sub: 'hotel', where: d.city },
-      }}
-      more={hasCityPage ? { href: `/places/${citySlug(cityKeyOf(d.city) ?? d.city)}/stays`, label: `All hotels in ${d.city}` } : undefined}
-    />
   );
 }

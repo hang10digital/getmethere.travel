@@ -102,7 +102,7 @@ export function PublicHome() {
       )}
 
       {deals.length > 0 && (
-        <Shelf title="Flight deals" hint={fares.available && fares.deals.length ? undefined : 'Sample fares for now'} more={{ href: '/flights', label: 'All deals' }}>
+        <Shelf title="Flight deals" hint={fares.available && fares.deals.length ? undefined : 'Sample fares for now'} more={{ href: '/flights/deals', label: 'All deals' }}>
           {deals.map((d) => (
             <FlightDealCard key={d.id} deal={d} dream={false} />
           ))}
