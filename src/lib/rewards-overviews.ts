@@ -53,15 +53,15 @@ export function banksInto(program: string): { bank: (typeof BANKS)[number]; rati
 /** Every bank that reaches at least one of the alliance's programs. */
 export const banksForAlliance = (a: AllianceRow) => BANKS.filter((b) => a.programs.some((p) => banksInto(p).some((x) => x.bank === b)));
 
-export type HotelRow = { id: string; worth: string; expiry: string };
+export type HotelRow = { id: string; worth: string; expiry: string; free: string };
 
-/** Extra facts for the hotel comparison; tiers come from rewards-data and free-night rules from hotel-group-guide. */
+/** Extra facts for the hotel comparison; tiers come from rewards-data. `free` is a short free-night rule for the table (the long one is in hotel-group-guide). */
 export const HOTEL_ROWS: HotelRow[] = [
-  { id: 'hyatt', worth: 'High: a published chart and low prices', expiry: 'After 24 months with no activity' },
-  { id: 'marriott', worth: 'Low per point, prices move with demand', expiry: 'After 24 months with no activity' },
-  { id: 'hilton', worth: 'Low per point, prices move with demand', expiry: 'After 24 months with no activity' },
-  { id: 'ihg', worth: 'Low per point, prices move with demand', expiry: 'After 12 months with no activity (not for elites)' },
-  { id: 'accor', worth: 'Fixed: 2,000 points take €40 off', expiry: 'After 12 months with no activity' },
+  { id: 'hyatt', free: 'No 5th night free, but a published chart. The Hyatt card adds a free night', worth: 'High: a published chart and low prices', expiry: 'After 24 months with no activity' },
+  { id: 'marriott', free: '5 award nights for the points of 4. Cards add a yearly free night', worth: 'Low per point, prices move with demand', expiry: 'After 24 months with no activity' },
+  { id: 'hilton', free: '5th night free on standard awards with status. Cards add free nights', worth: 'Low per point, prices move with demand', expiry: 'After 24 months with no activity' },
+  { id: 'ihg', free: '4th night free with an IHG card. Some cards add a yearly free night', worth: 'Low per point, prices move with demand', expiry: 'After 12 months with no activity (not for elites)' },
+  { id: 'accor', free: 'No award nights: 2,000 points take €40 off any stay', worth: 'Fixed: 2,000 points take €40 off', expiry: 'After 12 months with no activity' },
 ];
 
 // ── Transfer chart ────────────────────────────────────────────────────────────────────────────────

@@ -26,7 +26,23 @@ export type SweetSpot = {
   tip?: string;
   /** The catch. */
   watch?: string;
+  /** Points words used on the card, explained under the price (keys of TERMS). */
+  terms?: Term[];
 };
+
+/** Short, plain explanations of the points words the sweet spots use. */
+export const TERMS = {
+  category: 'Category: Hyatt sorts its hotels into categories 1 to 8. The lower the number, the fewer points a night.',
+  fuel: 'Fuel surcharges: extra cash some airlines add to award tickets. Without them you pay only taxes.',
+  zone: 'Zone chart: a set points price from one region to another, whatever the cash fare is.',
+  band: 'Distance band: the points price goes up in steps with how far you fly.',
+  saver: 'Saver: the cheapest award seats. Airlines release only a few on each flight.',
+  avios: 'Avios: the points British Airways, Iberia, Qatar and Aer Lingus all use.',
+  'off-peak': 'Off-peak: quieter dates when the award costs fewer miles.',
+  upper: 'Upper Class: Virgin Atlantic’s business class.',
+  standard: 'Standard award: a free night at the normal points price, not a suite or premium room.',
+} as const;
+export type Term = keyof typeof TERMS;
 
 export const SWEET_SPOTS_CHECKED = 'December 2026';
 
@@ -45,6 +61,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   // ── Asia ──
   {
     id: 'ana-via-virgin',
+    terms: ['zone'],
     kind: 'flight',
     title: 'ANA business class to Japan with Virgin points',
     program: 'virgin-atlantic',
@@ -57,6 +74,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   },
   {
     id: 'ana-round-trip',
+    terms: ['off-peak'],
     kind: 'flight',
     title: 'ANA business class round trip with ANA miles',
     program: 'ana',
@@ -69,6 +87,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   },
   {
     id: 'jal-via-american',
+    terms: ['fuel'],
     kind: 'flight',
     title: 'JAL business class to Japan with AAdvantage',
     program: 'american',
@@ -80,6 +99,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   },
   {
     id: 'cathay-via-atmos',
+    terms: ['band'],
     kind: 'flight',
     title: 'Cathay Pacific business class to Hong Kong with Atmos',
     program: 'alaska',
@@ -92,6 +112,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   // ── Middle East ──
   {
     id: 'qsuites',
+    terms: ['avios'],
     kind: 'flight',
     title: 'Qatar Qsuites to Doha',
     program: 'qatar',
@@ -105,6 +126,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   // ── Europe ──
   {
     id: 'aeroplan-europe',
+    terms: ['band', 'fuel'],
     kind: 'flight',
     title: 'Star Alliance business class to Europe with Aeroplan',
     program: 'aeroplan',
@@ -116,6 +138,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   },
   {
     id: 'iberia-madrid',
+    terms: ['avios', 'off-peak'],
     kind: 'flight',
     title: 'Off-peak business class to Madrid with Iberia',
     program: 'iberia',
@@ -140,6 +163,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   },
   {
     id: 'virgin-london',
+    terms: ['saver', 'upper'],
     kind: 'flight',
     title: 'Virgin Atlantic from London for very few points',
     program: 'virgin-atlantic',
@@ -151,6 +175,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   },
   {
     id: 'lifemiles-star',
+    terms: ['zone', 'fuel'],
     kind: 'flight',
     title: 'Star Alliance business with LifeMiles',
     program: 'lifemiles',
@@ -162,6 +187,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   },
   {
     id: 'united-partners',
+    terms: ['saver', 'fuel'],
     kind: 'flight',
     title: 'Star Alliance saver seats with United miles',
     program: 'united',
@@ -207,6 +233,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   },
   {
     id: 'avios-short',
+    terms: ['avios'],
     kind: 'flight',
     title: 'Short nonstops with Avios',
     program: 'british-airways',
@@ -230,6 +257,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   // ── Other regions ──
   {
     id: 'maldives-qatar-american',
+    terms: ['fuel'],
     kind: 'flight',
     title: 'The Maldives on Qatar with AAdvantage',
     program: 'american',
@@ -241,6 +269,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   },
   {
     id: 'singapore-suites',
+    terms: ['saver'],
     kind: 'flight',
     title: 'Singapore Airlines Suites and business',
     program: 'singapore',
@@ -253,24 +282,26 @@ export const SWEET_SPOTS: SweetSpot[] = [
   // ── Hotels ──
   {
     id: 'hyatt-low',
+    terms: ['category'],
     kind: 'hotel',
     title: 'Hyatt hotels from 3,000 points a night',
     program: 'hyatt',
     regions: ['anywhere'],
     cabin: 'Hotel',
-    price: '3,000 to 25,000 points a night, categories 1 to 4',
-    why: 'Hyatt still publishes a chart. Since May 2026 each category has five price levels, but lower categories stay cheap even when cash rates are high.',
+    price: '3,000 to 25,000 points a night',
+    why: 'Hyatt still publishes a chart, and categories 1 to 4 cost 3,000 to 25,000 points a night. Since May 2026 each category has five price levels, but lower categories stay cheap even when cash rates are high.',
     tip: 'Chase and Bilt points move to Hyatt (Chase at 4:3 from the Preferred).',
   },
   {
     id: 'hyatt-maldives',
+    terms: ['category'],
     kind: 'hotel',
     title: 'Park Hyatt Maldives Hadahaa on points',
     program: 'hyatt',
     regions: ['asia'],
     cabin: 'Hotel',
-    price: '25,000 to 55,000 points a night (category 7)',
-    why: 'A villa resort that often costs over $1,000 a night in cash, at category 7 prices.',
+    price: '25,000 to 55,000 points a night',
+    why: 'A villa resort that often costs over $1,000 a night in cash, at Hyatt’s category 7 points prices.',
     watch: 'Getting there means a domestic flight and a boat, paid in cash.',
   },
   {
@@ -285,6 +316,7 @@ export const SWEET_SPOTS: SweetSpot[] = [
   },
   {
     id: 'hilton-fifth-night',
+    terms: ['standard'],
     kind: 'hotel',
     title: 'Fifth award night free at Hilton',
     program: 'hilton',

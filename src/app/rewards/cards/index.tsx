@@ -56,6 +56,7 @@ export default function CompareCardsScreen() {
   const me = useStore(selectCurrentUser);
   const [kind, setKind] = useState<Kind>('all');
   const [fee, setFee] = useState<Fee>('any');
+  const [issuer, setIssuer] = useState('all');
   const [lounges, setLounges] = useState(false);
   const [sort, setSort] = useState<Sort>('offer');
   const [picked, setPicked] = useState<string[]>([]);
@@ -84,12 +85,18 @@ export default function CompareCardsScreen() {
 
   const shown = useMemo(() => {
     const feeTest = FEES.find((f) => f.value === fee)!.test;
-    const list = rows.filter((r) => (kind === 'all' || r.g.kind === kind) && feeTest(r.fee) && (!lounges || r.lounges));
+    const list = rows.filter((r) => (kind === 'all' || r.g.kind === kind) && (issuer === 'all' || r.card.issuer === issuer) && feeTest(r.fee) && (!lounges || r.lounges));
     const net = (r: Row) => (r.yearValue ?? 0) - r.fee;
     return [...list].sort((a, b) =>
       sort === 'fee' ? a.fee - b.fee || net(b) - net(a) : sort === 'earning' ? net(b) - net(a) : (b.offerWorth ?? (b.offerText ? 1 : 0)) - (a.offerWorth ?? (a.offerText ? 1 : 0)),
     );
-  }, [rows, kind, fee, lounges, sort]);
+  }, [rows, kind, issuer, fee, lounges, sort]);
+
+  const issuers = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const r of rows) count.set(r.card.issuer, (count.get(r.card.issuer) ?? 0) + 1);
+    return [{ value: 'all', label: 'All issuers' }, ...[...count.keys()].sort().map((i) => ({ value: i, label: `${i} (${count.get(i)})` }))];
+  }, [rows]);
 
   const pickedRows = picked.map((id) => rows.find((r) => r.g.id === id)).filter((r): r is Row => !!r);
 
@@ -126,6 +133,7 @@ export default function CompareCardsScreen() {
         <ThemedText type="subtitle">Every card</ThemedText>
         <View style={[styles.toolbar, { backgroundColor: theme.backgroundElement }]}>
           <SelectField<Kind> label="Card type" value={kind} onChange={setKind} options={KINDS} width={170} />
+          <SelectField<string> label="Issuer" value={issuer} onChange={setIssuer} options={issuers} width={240} />
           <SelectField<Fee> label="Yearly fee" value={fee} onChange={setFee} options={FEES.map(({ value, label }) => ({ value, label }))} width={150} />
           <SelectField<Sort>
             label="Sort by"
@@ -201,10 +209,10 @@ function CardRow({ r, wide, held, picked, full, onPick }: { r: Row; wide: boolea
         </Pressable>
       </Link>
       <View style={[styles.facts, wide && styles.factsWide]}>
-        <Fact label="Yearly fee" value={r.fee ? dollars(r.fee) : 'None'} />
-        <Fact label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} />
+        <Fact small label="Yearly fee" value={r.fee ? dollars(r.fee) : 'None'} />
+        <Fact wideCol label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} />
         <Fact label="Earning, less fee" value={r.yearValue !== null ? dollars(r.yearValue - r.fee) : '–'} note="before credits" />
-        <Fact label="Lounges" value={r.lounges ? 'Yes' : 'No'} />
+        <Fact small label="Lounges" value={r.lounges ? 'Yes' : 'No'} />
       </View>
       <View style={[styles.actions, wide && styles.actionsWide]}>
         <Button label="Apply ↗" size="sm" onPress={() => openApply(g.id, g.site)} />
@@ -215,7 +223,7 @@ function CardRow({ r, wide, held, picked, full, onPick }: { r: Row; wide: boolea
             </ThemedText>
           </Pressable>
         </Link>
-        <Pressable onPress={onPick} disabled={full && !picked} accessibilityRole="checkbox" accessibilityState={{ checked: picked, disabled: full && !picked }} style={[styles.check, full && !picked && { opacity: 0.4 }]}>
+        <Pressable onPress={onPick} disabled={full && !picked} accessibilityRole="checkbox" accessibilityState={{ checked: picked, disabled: full && !picked }} style={[styles.check, styles.rowCheck, full && !picked && { opacity: 0.4 }]}>
           <View style={[styles.box, { borderColor: picked ? Accent : theme.textSecondary, backgroundColor: picked ? Accent : 'transparent' }]}>
             {picked ? <ThemedText style={styles.tick}>✓</ThemedText> : null}
           </View>
@@ -226,9 +234,9 @@ function CardRow({ r, wide, held, picked, full, onPick }: { r: Row; wide: boolea
   );
 }
 
-function Fact({ label, value, note, accent }: { label: string; value: string; note?: string; accent?: boolean }) {
+function Fact({ label, value, note, accent, small, wideCol }: { label: string; value: string; note?: string; accent?: boolean; small?: boolean; wideCol?: boolean }) {
   return (
-    <View style={styles.fact}>
+    <View style={[styles.fact, small && styles.factSmall, wideCol && styles.factWide]}>
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
         {label}
       </ThemedText>
@@ -261,6 +269,9 @@ const styles = StyleSheet.create({
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   factsWide: { flex: 1.6, flexWrap: 'nowrap' },
   fact: { minWidth: 96, flex: 1, gap: 1 },
+  factSmall: { minWidth: 64, flex: 0.65 },
+  factWide: { flex: 1.35 },
+  rowCheck: { height: 28 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  actionsWide: { flexDirection: 'column', alignItems: 'flex-end', gap: Spacing.two, minWidth: 120 },
+  actionsWide: { flexDirection: 'column', alignItems: 'center', gap: Spacing.two, minWidth: 120 },
 });

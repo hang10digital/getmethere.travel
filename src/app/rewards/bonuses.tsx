@@ -28,7 +28,7 @@ export default function BonusesScreen() {
   });
   const live = liveBonuses();
   const recent = recentBonuses().slice(0, 10);
-  const ending = CARD_GUIDES.filter((g) => CARD_OFFERS[g.id]?.ends && currentOffer(g.id));
+  const ending = CARD_GUIDES.filter((g) => CARD_OFFERS[g.id]?.ends && currentOffer(g.id)).sort((a, b) => (CARD_OFFERS[a.id]!.ends! < CARD_OFFERS[b.id]!.ends! ? -1 : 1));
 
   return (
     <Screen>
@@ -54,8 +54,8 @@ export default function BonusesScreen() {
       />
 
       {ending.length ? (
-        <CitySection title="Card offers with a deadline" note="Welcome offers that end on a set date." more={{ href: '/rewards/cards', label: 'All card offers' }}>
-          <CardGuideTiles guides={ending} />
+        <CitySection title="Card offers with a deadline" note="Welcome offers the issuer says end on a set date. Soonest first." more={{ href: '/rewards/cards', label: 'All card offers' }}>
+          <CardGuideTiles guides={ending} offers />
         </CitySection>
       ) : null}
 
