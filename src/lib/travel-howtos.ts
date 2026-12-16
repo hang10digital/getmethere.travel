@@ -5,6 +5,9 @@ import type { LearnGuide, Tool } from './rewards-learn';
  * like the points how-tos: visual blocks (cards, steps, tables, tips) over walls of text. Ask AI matches a
  * question against `keywords` and shows the article as a card beside its answer (api/ask.ts).
  *
+ * The 'compare' group (airline comparisons) is the exception to "no prices": comparing fees is the point.
+ * They carry `checked` and are refreshed in the weekly slot (see project memory travel-howtos.md).
+ *
  * Rules: our own words, facts checked against official pages (gov.uk, cbp.gov, tsa.gov,
  * transportation.gov, travel.state.gov, the EU's own sites), "Checked <month>" on each, and no prices:
  * fees and fares go stale. Rules that are mid-change (ETIAS, the EU261 reform) say so plainly.
@@ -12,12 +15,13 @@ import type { LearnGuide, Tool } from './rewards-learn';
  * Text in blocks is plain, with **bold** and [label](/path) links.
  */
 
-export type HowtoGroup = 'before' | 'airport' | 'trip';
+export type HowtoGroup = 'before' | 'airport' | 'trip' | 'compare';
 
 export const HOWTO_GROUPS: { id: HowtoGroup; title: string; note: string }[] = [
   { id: 'before', title: 'Before you go', note: 'Insurance, documents and the paperwork worth sorting early.' },
   { id: 'airport', title: 'At the airport', note: 'Security, bags, and what you’re owed when flights go wrong.' },
   { id: 'trip', title: 'On the trip', note: 'Sleep, phones, money and staying safe while you’re away.' },
+  { id: 'compare', title: 'Compare airlines', note: 'Bag fees, legroom, basic fares, carry-on sizes and Wi-Fi, side by side. Rechecked often.' },
 ];
 
 export type TravelHowto = LearnGuide & {
@@ -1154,6 +1158,284 @@ export const TRAVEL_HOWTOS: TravelHowto[] = [
       },
     ],
     tools: [T.documents, { href: '/how-to/travel-insurance', icon: 'shield', title: 'Travel insurance', note: 'What it covers when things go wrong.' }, T.ask],
+  },
+
+  // ---------------------------------------------------------------- Compare airlines (prices allowed; refreshed weekly)
+  {
+    id: 'checked-bag-fees',
+    group: 'compare',
+    title: 'Checked bag fees by airline',
+    blurb: 'What each US airline charges for a first and second bag, and how to pay nothing.',
+    cover: { file: 'Baggage_carousel_at_Zurich_International_Airport.jpg', path: '5/59', credit: 'Stimpy, CC BY-SA' },
+    keywords: ['bag fee', 'bag fees', 'baggage fee', 'baggage fees', 'checked bag fee', 'checked bag fees', 'how much to check a bag', 'cost to check a bag', 'free checked bag', 'free bags', 'checked bag', 'checked luggage', 'luggage fee', 'cheapest bag fees'],
+    checked: 'December 2026',
+    updated: 'December 2026',
+    glance: [
+      { icon: 'luggage', label: 'Big airlines', value: 'About $45 first bag' },
+      { icon: 'check', label: 'Pay less', value: 'Add it online, early' },
+      { icon: 'wallet', label: 'Pay nothing', value: 'Airline card or status' },
+      { icon: 'clock', label: 'Checked', value: 'December 2026' },
+    ],
+    sections: [
+      {
+        heading: 'Fees side by side',
+        blocks: [
+          { kind: 'p', text: 'Most big US airlines raised bag fees in spring 2026. These are economy fees for one bag, one way, on flights within the US, for travellers without status or an airline card.' },
+          {
+            kind: 'table',
+            head: ['Airline', '1st bag', '2nd bag', 'Good to know'],
+            rows: [
+              ['[American](/airlines/AA)', '$45 online, $50 at the airport', '$55 online, $60 at the airport', 'Basic Economy pays a little more'],
+              ['[United](/airlines/UA)', '$45 online, $50 at the airport', '$55 online, $60 at the airport', 'Prepay at least a day before for the lower price'],
+              ['[Delta](/airlines/DL)', '$45', '$55', 'Same price online or at the airport'],
+              ['[Southwest](/airlines/WN)', '$45', '$55', 'Charges for bags since May 2025'],
+              ['[Alaska](/airlines/AS) and [Hawaiian](/airlines/HA)', '$45', '$55', 'Cheaper on flights between the Hawaiian islands'],
+              ['[JetBlue](/airlines/B6)', '$50–55 online, $60–70 at the airport', '$70–75 online, $75–85 at the airport', 'Higher on peak travel days'],
+              ['[Frontier](/airlines/F9)', 'Varies, roughly $40–100', 'Varies', 'Set by route and how early you add it'],
+              ['Allegiant, Breeze, Sun Country', 'Varies, roughly $30–75', 'Varies', 'Cheapest when added at booking'],
+            ],
+            note: 'Checked December 2026 against the airlines’ fee pages and recent reporting. Fees change often; the airline’s own page and your booking are final. Spirit stopped flying in May 2026.',
+          },
+        ],
+      },
+      {
+        heading: 'How to pay less, or nothing',
+        blocks: [
+          {
+            kind: 'cards',
+            items: [
+              { icon: 'wallet', title: 'An airline credit card', tag: 'Most people', text: 'Most US airline cards give the cardholder a free first bag, and often companions on the same booking too. See [travel cards](/rewards/cards).' },
+              { icon: 'up', title: 'Elite status', tag: 'Frequent flyers', text: 'Even the lowest tier at the big airlines usually includes free checked bags.' },
+              { icon: 'check', title: 'Higher fares', tag: 'Sometimes worth it', text: 'First class and some bundled fares include bags. Compare the price difference with two bag fees.' },
+            ],
+          },
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Add bags online, ahead of time', text: 'Several airlines charge more at the airport, and low-cost airlines charge the most at the gate.' },
+              { title: 'Weigh your bag at home', text: 'Most allow 50 lb (23 kg) in economy; overweight fees can be larger than the bag fee itself.' },
+              { title: 'Go carry-on only', text: 'See our [packing light](/how-to/packing-light) guide and [carry-on sizes by airline](/how-to/carry-on-sizes).' },
+            ],
+          },
+          { kind: 'note', title: 'International flights', text: 'Long-haul economy on the big airlines usually includes one free checked bag, though the cheapest basic fares on some routes don’t.' },
+        ],
+      },
+    ],
+    tools: [T.cards, { href: '/how-to/carry-on-sizes', icon: 'luggage', title: 'Carry-on sizes', note: 'Each airline’s cabin bag limits.' }, T.flights],
+  },
+  {
+    id: 'legroom-by-airline',
+    group: 'compare',
+    title: 'Legroom by airline',
+    blurb: 'Economy seat pitch on each US airline, and what extra-legroom seats get you.',
+    cover: { file: 'Sunset_from_a_plane_(Unsplash).jpg', path: 'c/c1', credit: 'Paul-Vincent Roll, CC0' },
+    keywords: ['legroom', 'leg room', 'seat pitch', 'pitch', 'most legroom', 'extra legroom', 'economy plus', 'comfort plus', 'comfort+', 'delta comfort', 'main cabin extra', 'even more space', 'premium class', 'tall', 'seat size', 'roomiest'],
+    checked: 'December 2026',
+    updated: 'December 2026',
+    glance: [
+      { icon: 'up', label: 'Most legroom', value: 'JetBlue' },
+      { icon: 'down', label: 'Least', value: 'Frontier' },
+      { icon: 'sliders', label: 'Typical', value: '30–31 inches' },
+      { icon: 'check', label: 'Upgrade', value: '33–36 inches' },
+    ],
+    sections: [
+      {
+        heading: 'Economy legroom, ranked',
+        blocks: [
+          { kind: 'p', text: '**Seat pitch** is the distance from a point on one seat to the same point on the seat in front. More pitch usually means more room for your knees. It varies by plane, so these are typical figures.' },
+          {
+            kind: 'table',
+            head: ['Airline', 'Economy pitch', 'Extra-legroom seats'],
+            rows: [
+              ['[JetBlue](/airlines/B6)', '32 in, the most of the big US airlines', 'EvenMore Space, about 35–36 in'],
+              ['[Delta](/airlines/DL)', '31 in on most planes', 'Delta Comfort, about 33–34 in'],
+              ['[Southwest](/airlines/WN)', '31 in', 'Extra-legroom rows since assigned seats began in 2026, about 34 in'],
+              ['[Alaska](/airlines/AS)', 'About 31 in', 'Premium Class, a few inches more'],
+              ['[American](/airlines/AA)', '30 in on most planes (31–32 on some Airbus jets)', 'Main Cabin Extra, a few inches more'],
+              ['[United](/airlines/UA)', '30 in (31 on some 737s)', 'Economy Plus, about 33–36 in'],
+              ['[Hawaiian](/airlines/HA)', 'About 29–31 in', 'Extra Comfort'],
+              ['[Frontier](/airlines/F9)', '28 in', 'Paid extra-legroom seats in the first rows and exit rows'],
+            ],
+            note: 'Typical figures as reported in 2026 (Simple Flying, March 2026; AeroCorner, October 2026). Your exact seat depends on the plane: check the seat map when you book.',
+          },
+        ],
+      },
+      {
+        heading: 'Getting more room without paying much',
+        blocks: [
+          {
+            kind: 'checklist',
+            items: [
+              'Exit rows often have the most legroom in economy, but you must be willing and able to help in an emergency.',
+              'Bulkhead rows have no seat in front, but the armrests don’t lift and bags go overhead.',
+              'Status members often get extra-legroom seats free or at a discount.',
+              'Check the plane type: the same airline can be 2–3 inches apart between aircraft.',
+              'Seat width matters too: on most narrow-body jets it’s about 17–18 in whatever the airline.',
+            ],
+          },
+          { kind: 'tip', title: 'Tall? Book the seat when you buy', text: 'Extra-legroom seats sell out first on busy flights, and basic fares often can’t pick seats at all. See [basic fares compared](/how-to/basic-economy-compared).' },
+        ],
+      },
+    ],
+    tools: [{ href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic fares compared', note: 'What the cheapest fares leave out.' }, T.flights, T.lounges],
+  },
+  {
+    id: 'basic-economy-compared',
+    group: 'compare',
+    title: 'Basic economy compared',
+    blurb: 'What the cheapest fare leaves out on each airline: bags, seats, changes and miles.',
+    cover: { file: 'Departures_board_at_Miami_Airport_in_Florida,_US.jpg', path: 'd/d4', credit: 'Bobby Hidy, CC BY-SA' },
+    keywords: ['basic economy', 'basic fare', 'main basic', 'blue basic', 'is basic economy worth it', 'basic vs main', 'main cabin vs basic', 'cheapest fare', 'saver fare', 'wanna get away', 'fare classes', 'fare types'],
+    checked: 'December 2026',
+    updated: 'December 2026',
+    glance: [
+      { icon: 'luggage', label: 'Strictest', value: 'United (no carry-on)' },
+      { icon: 'x', label: 'Changes', value: 'Usually not allowed' },
+      { icon: 'users', label: 'Seats', value: 'Assigned or paid' },
+      { icon: 'check', label: 'Worth it for', value: 'Solo, short, certain plans' },
+    ],
+    sections: [
+      {
+        heading: 'Side by side',
+        blocks: [
+          {
+            kind: 'table',
+            head: ['Fare', 'Full-size carry-on', 'Pick a seat', 'Changes', 'Miles'],
+            rows: [
+              ['[American](/airlines/AA) Basic Economy', 'Yes', 'For a fee', 'No', 'Reduced'],
+              ['[Delta](/airlines/DL) Main Basic', 'Yes', 'Assigned at check-in', 'No', 'Usually none'],
+              ['[United](/airlines/UA) Basic Economy', '**No**, personal item only on most US routes', 'Assigned at check-in', 'No', 'Usually none'],
+              ['[Alaska](/airlines/AS) Saver', 'Yes', 'Assigned at check-in', 'No', 'Usually none'],
+              ['[JetBlue](/airlines/B6) basic fare', 'Yes', 'For a fee', 'For a fee', 'Reduced'],
+              ['[Southwest](/airlines/WN) Basic', 'Yes', 'For a fee', 'No', 'Reduced'],
+            ],
+            note: 'For regular members on flights within the US and Canada, as of late 2026. Status members and some card holders get some of these back.',
+          },
+          { kind: 'warn', title: 'United’s carry-on rule catches people out', text: 'Bring a full-size cabin bag to the gate on a United Basic Economy ticket and you’ll pay to check it, plus a gate fee.' },
+        ],
+      },
+      {
+        heading: 'Is it worth it?',
+        blocks: [
+          {
+            kind: 'compare',
+            good: { title: 'Good fit', items: ['Solo trips where seats don’t matter', 'Short flights with only a personal item', 'Plans that won’t change', 'When the gap to the next fare is big'] },
+            poor: { title: 'Pay for the next fare up', items: ['Families who must sit together', 'Plans that might change', 'Trips where you’d check bags or pay for a seat anyway', 'Earning status or miles'] },
+          },
+          { kind: 'tip', title: 'Do the sums', text: 'Add a seat fee, a bag fee and the cost of losing the ticket if plans change. The basic fare is often only a little cheaper once you do.' },
+        ],
+      },
+    ],
+    tools: [{ href: '/how-to/checked-bag-fees', icon: 'luggage', title: 'Bag fees by airline', note: 'What each airline charges per bag.' }, { href: '/how-to/legroom-by-airline', icon: 'up', title: 'Legroom by airline', note: 'Economy and extra-legroom seats.' }, T.flights],
+  },
+  {
+    id: 'carry-on-sizes',
+    group: 'compare',
+    title: 'Carry-on sizes by airline',
+    blurb: 'Cabin bag and personal item limits on each US airline, in inches.',
+    cover: { file: 'Hakodate-Airport_Security-check.jpg', path: '7/7f', credit: 'MaedaAkihiko, CC0' },
+    keywords: ['carry on size', 'carry-on size', 'carry on dimensions', 'carry-on dimensions', 'cabin bag size', 'personal item size', 'size limit', 'bag size', 'will my bag fit', 'overhead bin size', '22 x 14 x 9', 'under seat bag'],
+    checked: 'December 2026',
+    updated: 'December 2026',
+    glance: [
+      { icon: 'luggage', label: 'Usual limit', value: '22 × 14 × 9 in' },
+      { icon: 'up', label: 'Most room', value: 'Southwest, Frontier' },
+      { icon: 'x', label: 'Paid carry-on', value: 'Low-cost airlines' },
+      { icon: 'check', label: 'Includes', value: 'Wheels and handles' },
+    ],
+    sections: [
+      {
+        heading: 'Limits side by side',
+        blocks: [
+          {
+            kind: 'table',
+            head: ['Airline', 'Carry-on (in)', 'Personal item (in)', 'Carry-on on cheapest fare'],
+            rows: [
+              ['[American](/airlines/AA)', '22 × 14 × 9', '18 × 14 × 8', 'Included'],
+              ['[Delta](/airlines/DL)', '22 × 14 × 9', 'Fits under the seat', 'Included'],
+              ['[United](/airlines/UA)', '22 × 14 × 9', '17 × 10 × 9', '**Not** on Basic Economy (most US routes)'],
+              ['[Southwest](/airlines/WN)', '24 × 16 × 10', '16.25 × 13.5 × 8', 'Included'],
+              ['[Alaska](/airlines/AS) and [Hawaiian](/airlines/HA)', '22 × 14 × 9', 'Fits under the seat', 'Included'],
+              ['[JetBlue](/airlines/B6)', '22 × 14 × 9', '17 × 13 × 8', 'Check your fare'],
+              ['[Frontier](/airlines/F9)', '24 × 16 × 10', '18 × 14 × 8', 'Paid extra on most fares'],
+              ['Allegiant', '22 × 16 × 10', '16 × 15 × 7', 'Paid extra'],
+              ['Sun Country', '24 × 16 × 11', '17 × 13 × 9', 'Paid extra on most fares'],
+            ],
+            note: 'Checked December 2026. Sizes include wheels and handles. Airlines abroad often add a weight limit too.',
+          },
+        ],
+      },
+      {
+        heading: 'Getting it on board',
+        blocks: [
+          {
+            kind: 'checklist',
+            items: [
+              'A 22 × 14 × 9 in bag fits nearly every US airline; a 24 in bag only a few.',
+              'Soft bags squeeze into sizers; hard cases don’t.',
+              'Late boarding groups may have to gate-check when bins fill. It’s usually free at the gate on the big airlines.',
+              'Low-cost airlines charge the most for a cabin bag at the gate: add it when you book.',
+              'Liquids, batteries and what must go in the cabin: see [carry-on and liquids rules](/how-to/carry-on-rules).',
+            ],
+          },
+        ],
+      },
+    ],
+    tools: [{ href: '/how-to/carry-on-rules', icon: 'luggage', title: 'Carry-on and liquids rules', note: 'The 100 ml rule and batteries.' }, { href: '/how-to/packing-light', icon: 'check', title: 'Packing light', note: 'Carry-on only, without missing anything.' }, { href: '/how-to/checked-bag-fees', icon: 'wallet', title: 'Bag fees by airline', note: 'If it won’t fit.' }],
+  },
+  {
+    id: 'wifi-by-airline',
+    group: 'compare',
+    title: 'Free Wi-Fi by airline',
+    blurb: 'Which airlines have free Wi-Fi now, who gets it, and where there’s none.',
+    cover: { file: 'App-augmented-reality-game-gps-163042.jpg', path: '3/36', credit: 'Pixabay, CC0' },
+    keywords: ['wifi', 'wi-fi', 'free wifi', 'free wi-fi', 'internet on plane', 'starlink', 'inflight wifi', 'in-flight wifi', 'wifi on plane', 'stream on plane', 'work on the plane'],
+    checked: 'December 2026',
+    updated: 'December 2026',
+    glance: [
+      { icon: 'wifi', label: 'Free for all', value: 'JetBlue, Hawaiian' },
+      { icon: 'check', label: 'Free for members', value: 'Delta, United, American…' },
+      { icon: 'x', label: 'None', value: 'Frontier, Allegiant' },
+      { icon: 'lightbulb', label: 'Tip', value: 'Join the free program' },
+    ],
+    sections: [
+      {
+        heading: 'Who has free Wi-Fi',
+        blocks: [
+          { kind: 'p', text: 'Most big US airlines now give free Wi-Fi to members of their loyalty program, which costs nothing to join. Sign up before you fly and log in on board.' },
+          {
+            kind: 'table',
+            head: ['Airline', 'Free Wi-Fi?', 'Good to know'],
+            rows: [
+              ['[JetBlue](/airlines/B6)', 'Free for everyone', 'Fast enough to stream on most flights'],
+              ['[Hawaiian](/airlines/HA)', 'Free for everyone (Starlink)', 'Not on flights between the islands'],
+              ['[Delta](/airlines/DL)', 'Free for SkyMiles members', 'Most mainline and many regional jets'],
+              ['[United](/airlines/UA)', 'Free for MileagePlus members', 'Starlink on a growing share of planes'],
+              ['[American](/airlines/AA)', 'Free for AAdvantage members since January 2026', 'Sponsored by AT&T; most of the fleet'],
+              ['[Alaska](/airlines/AS)', 'Free for Atmos Rewards members on Starlink planes', 'Starlink still being fitted across the mainline fleet'],
+              ['[Southwest](/airlines/WN)', 'Free for Rapid Rewards members', 'Others pay per flight'],
+              ['[Frontier](/airlines/F9), Allegiant', 'None', 'Download what you need first'],
+            ],
+            note: 'Checked December 2026. Coverage depends on the plane; a few older or regional jets still charge or have none.',
+          },
+        ],
+      },
+      {
+        heading: 'Making it work',
+        blocks: [
+          {
+            kind: 'checklist',
+            items: [
+              'Join the airline’s free loyalty program before the flight and have your number handy.',
+              'Download films, maps and work files anyway: Wi-Fi drops over oceans and remote areas.',
+              'Bring a charging cable: most new planes have USB or power at the seat, older ones may not.',
+              'Phones on airplane mode with Wi-Fi on avoid roaming charges on international flights.',
+            ],
+          },
+        ],
+      },
+    ],
+    tools: [{ href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones abroad', note: 'Data when you land.' }, T.flights, T.lounges],
   },
 ];
 

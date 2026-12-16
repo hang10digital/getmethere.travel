@@ -20,6 +20,7 @@ import { POINTS_TOOLS } from '../src/lib/points-tools';
 import { REWARDS } from '../src/lib/rewards-data';
 import { LEARN } from '../src/lib/rewards-learn';
 import { TRAVEL_HOWTOS } from '../src/lib/travel-howtos';
+import { NEWS } from '../src/lib/news-data';
 import { supabaseConfig } from './_profile';
 
 const SITE = 'https://getmethere.travel';
@@ -144,7 +145,8 @@ async function pagesPart(): Promise<string[]> {
   for (const r of REWARDS) urls.push(`/rewards/${r.id}`);
   for (const c of CARD_GUIDES) urls.push(`/rewards/cards/${c.id}`);
   for (const l of LEARN) urls.push(`/rewards/learn/${l.id}`);
-  urls.push('/how-to');
+  urls.push('/resources');
+  for (const n of NEWS) urls.push(`/news/${n.id}`);
   for (const h of TRAVEL_HOWTOS) urls.push(`/how-to/${h.id}`);
   for (const t of POINTS_TOOLS) urls.push(`/rewards/tools/${t.slug}`);
   return urls;

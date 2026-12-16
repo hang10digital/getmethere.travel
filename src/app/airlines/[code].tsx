@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { LinkPill, LoyaltyBox, PillRow, PlainPill, QuietLinks } from '@/components/brand-ui';
-import { ArticleColumns, articleStyles, Callout, Compare, Faq, IconCards, InfoTable, Rich, TextCards, type ArticleSection, type GlanceFact } from '@/components/article-ui';
+import { ArticleColumns, articleStyles, Callout, Compare, Faq, IconCards, InfoTable, Rich, TextCards, ToolCards, type ToolLink, type ArticleSection, type GlanceFact } from '@/components/article-ui';
 import { CitySection } from '@/components/city-ui';
 import { FlightDealCard } from '@/components/flight-deal-card';
 import { BackLink, HeroTop, heroUp } from '@/components/hero-top';
@@ -180,6 +180,25 @@ function glanceFor(a: AirlineInfo, full?: AirlineFull, light?: AirlineLight): Gl
 /** "Basic Economy", from the first fare row's bold name. */
 const firstCell = (f: AirlineFull) => f.fares.rows[0][0].replace(/\*\*/g, '').split(',')[0];
 
+/** Our side-by-side airline comparisons (Discover → Resources → Compare airlines). */
+const COMPARE_LINKS = [
+  { href: '/how-to/checked-bag-fees', icon: 'luggage', title: 'Bag fees compared', note: 'What every US airline charges per bag.' },
+  { href: '/how-to/legroom-by-airline', icon: 'up', title: 'Legroom compared', note: 'Economy and extra-legroom seats, ranked.' },
+  { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic fares compared', note: 'What the cheapest fare leaves out.' },
+  { href: '/how-to/wifi-by-airline', icon: 'wifi', title: 'Wi-Fi compared', note: 'Who has it free, and who has none.' },
+] satisfies ToolLink[];
+
+function CompareLinks() {
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.subhead}>
+        Compare with other airlines
+      </ThemedText>
+      <ToolCards items={COMPARE_LINKS} max={4} />
+    </View>
+  );
+}
+
 // ── Full guides ──────────────────────────────────────────────────────────────────────────────────
 
 function fullSections(a: AirlineInfo, f: AirlineFull): ArticleSection[] {
@@ -191,6 +210,7 @@ function fullSections(a: AirlineInfo, f: AirlineFull): ArticleSection[] {
         <View style={{ gap: Spacing.three }}>
           <Rich text={f.faresIntro} />
           <InfoTable head={f.fares.head} rows={f.fares.rows} note={f.fares.note} />
+          <CompareLinks />
         </View>
       ),
     },
@@ -242,6 +262,7 @@ function lightSections(a: AirlineInfo, l?: AirlineLight): ArticleSection[] {
             }
           />
           <Callout kind="warn" title="Check before you book" text={`Bags, seats and change rules differ by fare and route. The fare details on ${possessive(a.name)} website, or in the booking, say exactly what's included.`} />
+          <CompareLinks />
         </View>
       ),
     });
