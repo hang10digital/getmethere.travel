@@ -19,6 +19,7 @@ import { PlaceMap } from '@/components/place-map';
 import { HeartButton, useThingStats } from '@/components/heart-button';
 import { LineIcon } from '@/components/line-icon';
 import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
+import { PUBLIC_COMMENTS } from '@/lib/features';
 import { PersonRow } from '@/components/person-row';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
@@ -421,11 +422,11 @@ export default function PlaceScreen() {
       <View nativeID="comments" style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
         <View style={styles.panelHead}>
           <ThemedText type="subtitle" style={styles.sectionTitle}>
-            {comments.length ? `Comments (${comments.length})` : 'Comments'}
+            {!PUBLIC_COMMENTS ? 'Votes' : comments.length ? `Comments (${comments.length})` : 'Comments'}
           </ThemedText>
           {save ? <VoteArrows votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} /> : null}
         </View>
-        <Comments votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} />
+        {PUBLIC_COMMENTS ? <Comments votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} /> : null}
       </View>
 
       {daysHere.length > 0 && city ? (

@@ -6,6 +6,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import { AdminEditButton, useAdmin } from '@/components/admin-edit';
 import { Comments, VoteArrows } from '@/components/reviews';
+import { PUBLIC_COMMENTS } from '@/lib/features';
 import { AreaEditor, areaHeart, areaPageHref, useAreaVotes, AreaPhoto, AreaTags, areaHref, areasHref } from '@/components/area-ui';
 import { CityMissing, CitySection, staysHref, ThingCard, useCity } from '@/components/city-ui';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
@@ -211,11 +212,13 @@ export default function AreaScreen() {
         </CitySection>
       )}
 
-      <CitySection title={`What travellers say about ${area.name}`} note="Vote it up or down and leave a tip for the next person.">
+      {PUBLIC_COMMENTS && (
+<CitySection title={`What travellers say about ${area.name}`} note="Vote it up or down and leave a tip for the next person.">
         <View style={{ width: "100%" }}>
           <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="neighbourhood" onSave={votes.save} onRemove={votes.remove} />
         </View>
       </CitySection>
+)}
 
       {others.length > 0 && (
         <CitySection title={`Other parts of ${city.name}`}>

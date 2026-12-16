@@ -7,6 +7,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CityMissing, CitySection, dayHeart, DayPreview, daysHref, StopThumb, useCity } from '@/components/city-ui';
 import { Comments, VoteArrows } from '@/components/reviews';
+import { PUBLIC_COMMENTS } from '@/lib/features';
 import { useContentVotes } from '@/hooks/use-content-votes';
 import { dayHeartKey } from '@/lib/hearts';
 import { DayMap, type DayPin } from '@/components/day-map';
@@ -144,9 +145,11 @@ export default function SampleDayScreen() {
         </>
       )}
 
-      <CitySection title="Was it a good day?" note="Vote it up or down and leave a tip for the next person. The best days rise to the top of Sample days.">
+      {PUBLIC_COMMENTS && (
+<CitySection title="Was it a good day?" note="Vote it up or down and leave a tip for the next person. The best days rise to the top of Sample days.">
         <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="day" onSave={votes.save} onRemove={votes.remove} />
       </CitySection>
+)}
 
       {others.length > 0 && (
         <View style={{ gap: Spacing.three, marginTop: Spacing.two }}>
