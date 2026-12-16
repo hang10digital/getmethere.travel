@@ -48,6 +48,7 @@ import { COUNTRIES, countryByCode, countryByName } from '../src/lib/countries';
 import { countryPath, countryText } from '../src/lib/country-guide';
 import { phraseLanguagesFor, phrasesHref, phrasesText } from '../src/lib/phrases';
 import { COUNTRY_GUIDE_SEEDS } from '../src/lib/country-guides-data';
+import { attributesText } from '../src/lib/country-attributes';
 import { factsFor, monthsLabel } from '../src/lib/country-facts';
 import { countryGuideHref, countryGuideKey } from '../src/lib/country-links';
 import { cleanNationalities, PASSPORT_CODES } from '../src/lib/entry-check';
@@ -772,11 +773,12 @@ async function countryInfo(ctx: Ctx, input: Record<string, unknown>): Promise<st
   const ref = refFor(ctx, 'ht', { kind: 'howto', path: countryPath(c.code), title: `${c.name} travel guide`, blurb: 'When to go, cities to visit, entry rules for your passport, money, language, plugs and holidays.' });
   const facts = factsFor(c.code);
   const about = facts ? ` Capital ${facts.capital || 'n/a'}. Language: ${facts.language}. Best time: ${monthsLabel(facts.best)} (${facts.why}) ${facts.blurb}` : '';
+  const like = attributesText(c.code);
   const guide = COUNTRY_GUIDE_SEEDS[countryGuideKey(c.code)];
   const guideLine = guide ? ` We have a long-form written guide: ${countryGuideHref(c.code)} (${guide.dek})` : '';
   const say = phraseLanguagesFor(c.code)[0];
   const phraseLine = say ? ` Useful ${say.name} phrases: ${phrasesText(say)}. ${say.tip} All phrases: ${phrasesHref(say.id)}.` : '';
-  return `${ref} · ${text}${about}${guideLine}${phraseLine}${whose} ${level} US passports checked by us ${ENTRY_CHECKED}; others from Passport Index data. Visa checker for any passport: /resources/tools/visa. More tools: world clock, jet lag planner, public holidays, delay compensation checker at /resources/tools.`;
+  return `${ref} · ${text}${about}${like ? ` What it's like: ${like}. To browse countries by vibe, budget, language, trip type or flight time: /world/countries.` : ''}${guideLine}${phraseLine}${whose} ${level} US passports checked by us ${ENTRY_CHECKED}; others from Passport Index data. Visa checker for any passport: /resources/tools/visa. More tools: world clock, jet lag planner, public holidays, delay compensation checker at /resources/tools.`;
 }
 
 /** where_to_go: one of our month or collection lists, as text, with a card for its page. */
