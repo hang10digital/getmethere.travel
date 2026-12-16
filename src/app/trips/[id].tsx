@@ -22,6 +22,7 @@ import { ThemedText } from '@/components/themed-text';
 import { HeroTop } from '@/components/hero-top';
 import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
+import { TripCardsCard } from '@/components/trip-cards';
 import { TripFacts, TripOverview } from '@/components/trip-overview';
 import { TripStagePill } from '@/components/trip-stage-pill';
 import { TripAlbumSetting } from '@/components/trip-album-card';
@@ -58,6 +59,7 @@ import {
   PlanLimitError,
   updateItem,
   loadComments,
+  loadWallet,
   setRsvp,
   tripCanInvite,
   updateTrip,
@@ -108,7 +110,7 @@ type Tab = 'itinerary' | 'ideas' | 'resources' | 'chat' | 'files' | 'budget' | '
 type Filter = TypeFilterValue;
 
 export default function TripScreen() {
-  const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
+  const { id, tab: tabParam, item: itemParam } = useLocalSearchParams<{ id: string; tab?: string; item?: string }>();
   const trip = useStore(selectTrip(id), id);
   // The plan the trip assistant (Ask AI panel) last added or changed: ringed and scrolled into view.
   const { itemId: flashedId, n: flashN } = useFlashedPlan(id);
@@ -143,6 +145,12 @@ export default function TripScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   // An item opened from a stay's night or check-out line, in any view.
   const [sheetId, setSheetId] = useState<string | null>(null);
+  // ?item=<id> (a 🔔 about one plan, e.g. a lower price): open that plan once it has loaded.
+  const [itemOpened, setItemOpened] = useState(false);
+  if (itemParam && !itemOpened && items.some((i) => i.id === itemParam)) {
+    setItemOpened(true);
+    setSheetId(itemParam);
+  }
   // Trip check: issues they said are fine. "Fix with assistant" asks the trip assistant in the Ask AI panel.
   const [ignoredIssues, ignoreIssue] = useIgnoredIssues(id);
   const planIssues = useTripCheck(plan);
@@ -178,6 +186,8 @@ export default function TripScreen() {
   useEffect(() => (onTrip ? watchTrip(id, setOnline) : undefined), [id, onTrip]);
   // Trip chat: private to the people on the trip. Loaded up front for the unread count and per-plan counts.
   useLoad(() => (onTrip ? loadComments(id) : Promise.resolve()), `${id}:${onTrip}`);
+  // Your own Wallet, for "Your cards on this trip" and points or cash on plans (private to you).
+  useLoad(() => (user && onTrip ? loadWallet() : Promise.resolve()), `${user?.id ?? ''}:${onTrip}`);
   useEffect(() => (onTrip ? watchComments(id) : undefined), [id, onTrip]);
   const comments = useStore(selectComments(id), id);
   const unread = useStore(selectUnread(id), id);
@@ -1032,6 +1042,9 @@ export default function TripScreen() {
       </TripOverview>
       {compact ? null : todoCard}
       {compact ? null : moneyCard(false)}
+      {user && onTrip ? (
+        <TripCardsCard items={plan} abroad={moneyCurrencies.length > 0} costFor={isPlanner ? costFor : undefined} people={Math.max(1, people.length)} />
+      ) : null}
       {compact ? null : tools(false)}
     </View>
   );
