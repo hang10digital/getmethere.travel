@@ -6,9 +6,19 @@ import { ThemedText } from "@/components/themed-text";
 import { Segmented } from "@/components/ui";
 import { Accent, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { SkinGrid } from "@/components/skin-picker";
-import { ILLUSTRATIONS, isSkin, TRAVEL_PHOTOS } from "@/lib/avatars";
+import { LockDot, SkinGrid } from "@/components/skin-picker";
+import {
+  ILLUSTRATIONS,
+  isSkin,
+  LOCKED_ILLUSTRATIONS,
+  TRAVEL_PHOTOS,
+  unlockMet,
+  unlockNeeds,
+  type Unlock,
+} from "@/lib/avatars";
 import type { BadgeReport } from "@/lib/badges";
+
+type LibraryItem = { id: string; label: string; source?: number };
 
 /**
  * A grid of the built-in profile pictures: traveller skins (unlocked with badges), our travel illustrations
@@ -31,7 +41,15 @@ export function AvatarLibrary({
         ? "art"
         : "skins",
   );
-  const list = tab === "art" ? ILLUSTRATIONS : TRAVEL_PHOTOS;
+  // Earned illustrations come after the free ones: unlocked first, then the ones still to earn.
+  const list: (LibraryItem & { unlock?: Unlock })[] =
+    tab === "art"
+      ? [
+          ...ILLUSTRATIONS,
+          ...LOCKED_ILLUSTRATIONS.filter((a) => unlockMet(a.unlock, report)),
+          ...LOCKED_ILLUSTRATIONS.filter((a) => !unlockMet(a.unlock, report)),
+        ]
+      : TRAVEL_PHOTOS;
   return (
     <View style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.tabs}>
@@ -52,13 +70,19 @@ export function AvatarLibrary({
         <View style={styles.grid}>
           {list.map((a) => {
             const on = a.id === value;
+            const free = !a.unlock || unlockMet(a.unlock, report);
             return (
               <Pressable
                 key={a.id}
-                onPress={() => onPick(a.id)}
+                onPress={free ? () => onPick(a.id) : undefined}
+                disabled={!free}
                 accessibilityRole="button"
-                accessibilityLabel={a.label}
-                accessibilityState={{ selected: on }}
+                accessibilityLabel={
+                  free
+                    ? a.label
+                    : `${a.label}, locked. ${unlockNeeds(a.unlock!, report)}`
+                }
+                accessibilityState={{ selected: on, disabled: !free }}
                 style={styles.cell}
               >
                 <View
@@ -72,10 +96,12 @@ export function AvatarLibrary({
                     style={[
                       styles.thumb,
                       { backgroundColor: theme.backgroundSelected },
+                      free ? null : { opacity: 0.35 },
                     ]}
                     contentFit="cover"
                     transition={150}
                   />
+                  {free ? null : <LockDot />}
                 </View>
                 <ThemedText
                   type="small"
@@ -85,6 +111,16 @@ export function AvatarLibrary({
                 >
                   {a.label}
                 </ThemedText>
+                {a.unlock ? (
+                  <ThemedText
+                    type="small"
+                    themeColor="textSecondary"
+                    numberOfLines={2}
+                    style={styles.need}
+                  >
+                    {free ? "Unlocked" : unlockNeeds(a.unlock, report)}
+                  </ThemedText>
+                ) : null}
               </Pressable>
             );
           })}
@@ -113,4 +149,5 @@ const styles = StyleSheet.create({
   ring: { borderWidth: 3, borderRadius: SIZE, padding: 2 },
   thumb: { width: SIZE, height: SIZE, borderRadius: SIZE / 2 },
   label: { fontSize: 11, textAlign: "center" },
+  need: { fontSize: 10, lineHeight: 13, textAlign: "center" },
 });

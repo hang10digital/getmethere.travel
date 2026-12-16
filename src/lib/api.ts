@@ -49,6 +49,7 @@ type ProfileRow = {
   username?: string | null;
   profile_visibility?: ProfileVisibility | null;
   show_upcoming_trips?: boolean | null;
+  show_rank?: boolean | null;
   first_name?: string | null;
   last_name?: string | null;
   cover_url?: string | null;
@@ -144,6 +145,7 @@ const toUser = (p: ProfileRow, email = ''): User => ({
   profileCoverUrl: p.cover_url === undefined ? undefined : (p.cover_url ?? ''),
   instagram: p.instagram === undefined ? undefined : (p.instagram ?? ''),
   countriesHidden: p.countries_hidden ?? undefined,
+  showRank: p.show_rank ?? undefined,
 });
 
 /** Reads a profile, falling back to the basic columns if profile-details.sql hasn't been run yet. */
@@ -518,6 +520,16 @@ export async function updateProfile(patch: ProfilePatch) {
     throw new Error('Profiles need a database update first: run profile-details.sql in the Supabase SQL Editor.');
   }
   fail(error);
+  // The rank badge switch saves on its own, so the rest still saves before show-rank.sql has run.
+  if (patch.showRank !== undefined) {
+    const r = await db().from('profiles').update({ show_rank: patch.showRank }).eq('id', user.id);
+    if (missingColumn(r.error)) {
+      if (data) store.cacheUsers([toUser(data, user.email)]);
+      throw new Error('Saved, except showing your rank: that needs show-rank.sql run in the Supabase SQL Editor.');
+    }
+    fail(r.error);
+    if (data) data = { ...data, show_rank: patch.showRank };
+  }
   if (data) store.cacheUsers([toUser(data, user.email)]);
   if (hiddenLost) {
     throw new Error('Saved, except the countries you hid: that needs countries-hidden.sql run in the Supabase SQL Editor.');

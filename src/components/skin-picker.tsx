@@ -1,34 +1,43 @@
 import { Image } from "expo-image";
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
-import { Button, ErrorText } from "@/components/ui";
+import { Button, ErrorText, Segmented } from "@/components/ui";
 import { Accent, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { updateProfile } from "@/lib/api";
-import { SKINS, skinUnlocked, type Skin } from "@/lib/avatars";
+import {
+  LOOKS,
+  parseSkin,
+  SKIN_TONES,
+  SKINS,
+  skinUnlocked,
+  skinVariantId,
+  skinVariantSource,
+  unlockNeeds,
+  type Look,
+  type Skin,
+} from "@/lib/avatars";
 import type { BadgeReport } from "@/lib/badges";
-
-/** What it takes to unlock a skin, naming the actual badge level ("Earn Frequent flyer"). */
-function needs(s: Skin, report: BadgeReport | undefined): string {
-  const u = s.unlock;
-  if (!u) return "Free";
-  if ("rank" in u || !report) return u.label;
-  const t = report.tracks.find((x) => x.id === u.track);
-  const b = t?.badges[Math.min(u.level, t.badges.length) - 1];
-  return b ? `Earn ${b.name}` : u.label;
-}
 
 /**
  * Every traveller skin: the ones you've unlocked to pick from, the rest greyed with a lock and the badge or
- * rank that unlocks them, so there's always a next one to go for.
+ * rank that unlocks them, so there's always a next one to go for. A look switch and skin tone swatches above
+ * the grid redraw every traveller in that look and tone (each skin's looks and tones unlock together).
  */
 export function SkinGrid({
   value,
   report,
   onPick,
-  size = 72,
+  size: wanted = 72,
 }: {
   value: string;
   report: BadgeReport | undefined;
@@ -36,29 +45,81 @@ export function SkinGrid({
   size?: number;
 }) {
   const theme = useTheme();
+  // Phones: smaller pictures so three fit a row (47 travellers two to a row is a long scroll).
+  const narrow = useWindowDimensions().width < 440;
+  const size = narrow ? Math.min(wanted, 56) : wanted;
+  const cellWidth = narrow ? size + 26 : size + 34;
+  const worn = parseSkin(value);
+  const wornVariant = worn && value !== worn.skin.id;
+  // "as" and 0 mean each traveller as first drawn.
+  const [look, setLook] = useState<Look | "as">(wornVariant ? worn.look : "as");
+  const [tone, setTone] = useState(wornVariant ? worn.tone : 0);
   const open = SKINS.filter((s) => skinUnlocked(s, report));
   const locked = SKINS.filter((s) => !skinUnlocked(s, report));
+  const variantOf = (s: Skin) => {
+    const l = look === "as" ? s.look : look;
+    const t = tone || s.tone;
+    return { id: skinVariantId(s, l, t), source: skinVariantSource(s, l, t) };
+  };
   return (
     <View style={{ gap: Spacing.two }}>
+      <View style={styles.controls}>
+        <Segmented
+          small
+          accessibilityLabel="Look"
+          options={[{ value: "as" as const, label: "As drawn" }, ...LOOKS]}
+          value={look}
+          onChange={setLook}
+        />
+        <View
+          style={styles.tones}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Skin tone"
+        >
+          {SKIN_TONES.map((c, i) => {
+            const on = tone === i + 1;
+            return (
+              <Pressable
+                key={c}
+                onPress={() => setTone(on ? 0 : i + 1)}
+                hitSlop={4}
+                accessibilityRole="radio"
+                accessibilityLabel={`Skin tone ${i + 1} of ${SKIN_TONES.length}`}
+                accessibilityState={{ checked: on }}
+                style={[
+                  styles.swatchRing,
+                  { borderColor: on ? Accent : "transparent" },
+                ]}
+              >
+                <View style={[styles.swatch, { backgroundColor: c }]} />
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
       <ThemedText type="small" themeColor="textSecondary">
-        {open.length} of {SKINS.length} unlocked. Earn badges and ranks to
-        unlock the rest.
+        {open.length} of {SKINS.length} unlocked, each in {LOOKS.length} looks
+        and {SKIN_TONES.length} skin tones. Earn badges and ranks to unlock the
+        rest.
       </ThemedText>
       <View style={styles.grid}>
         {[...open, ...locked].map((s) => {
-          const on = s.id === value;
+          const v = variantOf(s);
+          const on = v.id === value;
           const free = skinUnlocked(s, report);
           return (
             <Pressable
               key={s.id}
-              onPress={free ? () => onPick(s.id) : undefined}
+              onPress={free ? () => onPick(v.id) : undefined}
               disabled={!free}
               accessibilityRole="button"
               accessibilityLabel={
-                free ? s.label : `${s.label}, locked. ${needs(s, report)}`
+                free
+                  ? s.label
+                  : `${s.label}, locked. ${unlockNeeds(s.unlock, report)}`
               }
               accessibilityState={{ selected: on, disabled: !free }}
-              style={[styles.cell, { width: size + 34 }]}
+              style={[styles.cell, { width: cellWidth }]}
             >
               <View
                 style={[
@@ -70,7 +131,7 @@ export function SkinGrid({
                 ]}
               >
                 <Image
-                  source={s.source}
+                  source={v.source}
                   style={[
                     {
                       width: size,
@@ -82,15 +143,7 @@ export function SkinGrid({
                   ]}
                   contentFit="cover"
                 />
-                {!free ? (
-                  <View
-                    style={[styles.lock, { backgroundColor: theme.background }]}
-                  >
-                    <ThemedText style={{ fontSize: 12, lineHeight: 16 }}>
-                      🔒
-                    </ThemedText>
-                  </View>
-                ) : null}
+                {!free ? <LockDot /> : null}
               </View>
               <ThemedText
                 type="smallBold"
@@ -111,12 +164,22 @@ export function SkinGrid({
                     : s.unlock
                       ? "Unlocked"
                       : "Free"
-                  : needs(s, report)}
+                  : unlockNeeds(s.unlock, report)}
               </ThemedText>
             </Pressable>
           );
         })}
       </View>
+    </View>
+  );
+}
+
+/** The small lock in the corner of a locked picture. */
+export function LockDot() {
+  const theme = useTheme();
+  return (
+    <View style={[styles.lock, { backgroundColor: theme.background }]}>
+      <ThemedText style={{ fontSize: 12, lineHeight: 16 }}>🔒</ThemedText>
     </View>
   );
 }
@@ -206,6 +269,15 @@ export function SkinSheet({
 
 const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  controls: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: Spacing.three,
+  },
+  tones: { flexDirection: "row", alignItems: "center", gap: 4 },
+  swatchRing: { borderWidth: 2, borderRadius: 16, padding: 2 },
+  swatch: { width: 22, height: 22, borderRadius: 11 },
   cell: { alignItems: "center", gap: 2 },
   ring: { borderWidth: 3, padding: 2 },
   lockedImg: { opacity: 0.35 },
