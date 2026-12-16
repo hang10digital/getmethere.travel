@@ -16,7 +16,7 @@ import { TripCard, TripGrid } from '@/components/trip-card';
 import { Button, Card, Chip, ErrorText, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { tripFacts } from '@/lib/explore';
+import { EMPTY_FILTERS, tripFacts } from '@/lib/explore';
 import { useLoad } from '@/hooks/use-load';
 import { loadItemsFor, loadMyTrips, loadUnreadComments, setRsvp, updateTrip } from '@/lib/api';
 import { memberOf, ROLE_LABEL, RSVP_CHOICES, RSVP_LABEL } from '@/lib/group';
@@ -25,6 +25,8 @@ import { selectAuthReady, selectCurrentUser, selectMyTripsAll, selectOwnedTripCo
 import { tripStage, type TripStage } from '@/lib/trip-stage';
 import type { ItineraryItem, Trip } from '@/lib/types';
 import { WelcomeCard } from '@/components/welcome-ui';
+import { useNavMode } from '@/components/main-nav';
+import { useTripSearch } from '@/hooks/use-cities';
 
 const SORTS = {
   trips: [
@@ -94,7 +96,7 @@ function arrange(entries: Entry[], query: string, sort: string) {
 }
 
 /**
- * My travel: one page. Your trips first (invites, upcoming, no dates yet, past), then a Saved section with
+ * My trips (the Trips item in the main navigation): one page. Your trips first (invites, upcoming, no dates yet, past), then a Saved section with
  * everything you've bookmarked, by kind. Each group is one sideways row with ‹ › and "View all"; View all
  * shows the whole group as a grid with a sort. One search box finds trips and saves by name or place.
  */
@@ -105,6 +107,7 @@ export default function MyTravelScreen() {
   const show = params.show ?? '';
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 700;
+  const navMode = useNavMode();
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const allTrips = useStore(selectMyTripsAll);
@@ -265,7 +268,7 @@ export default function MyTravelScreen() {
         // View all: a slim header (back, title, count, hint), the search, then one row of filters, count and sort.
         <View style={{ gap: Spacing.three, zIndex: 5 }}>
           <ThemedText type="small" themeColor="textSecondary" onPress={() => go({})} accessibilityRole="link">
-            ← My travel
+            ← My trips
           </ThemedText>
           <View style={{ gap: 4 }}>
             <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
@@ -294,7 +297,7 @@ export default function MyTravelScreen() {
       <View style={styles.header}>
         <View style={{ gap: 4, flexShrink: 1 }}>
           <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>
-            My travel
+            My trips
           </ThemedText>
           {!current && jumps.length > 0 ? (
             <View style={styles.jumps}>
@@ -317,8 +320,9 @@ export default function MyTravelScreen() {
             </View>
           ) : null}
           <Button label="✨ Plan with AI" variant="secondary" onPress={() => router.push(canCreate ? '/trips/ai' : '/pricing')} />
-          <Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
-            disabled={!canCreate && plan.id !== 'free'} />
+          {/* Wide screens have + New trip in the header, phones the + tab, so the page only repeats it on phones. */}
+          {navMode !== 'tabs' ? null : <Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
+            disabled={!canCreate && plan.id !== 'free'} />}
         </View>
       </View>
       )}
@@ -344,10 +348,11 @@ export default function MyTravelScreen() {
         <>
           {trips.length === 0 && !loading && (
             <Card>
-              <ThemedText>No trips yet. Start one, or copy a trip from Discover.</ThemedText>
+              <ThemedText>No trips yet. Start one, or copy a trip you like from Get inspired below.</ThemedText>
             </Card>
           )}
           {shelves(mineShelves.filter((g) => g.value !== 'archived'))}
+          {searching ? null : <GetInspired />}
 
           {(!searching || total(shownSaved) > 0) && (
             <View nativeID="saved" style={[styles.savedHead, { borderTopColor: theme.backgroundSelected }, !total(mineShelves.filter((g) => g.value !== 'archived')) && !nextTrip && styles.savedHeadAlone]}>
@@ -494,3 +499,18 @@ const styles = StyleSheet.create({
   savedHeadAlone: { borderTopWidth: 0, paddingTop: 0, marginTop: 0 },
   savedHead: { gap: 4, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.four, marginTop: Spacing.two },
 });
+
+/** Other travellers' trips under your own (what Discover → Trips used to be), so planning and inspiration share one home. */
+function GetInspired() {
+  const { trips, facts } = useTripSearch({ filters: EMPTY_FILTERS, sort: 'popular' }, 12);
+  if (!trips.length) return null;
+  return (
+    <View nativeID="inspired">
+      <Shelf title="Get inspired" hint="Trips other travellers love. Copy any and make it yours." more={{ href: '/discover/trips', label: 'All trips' }}>
+        {trips.map((trip) => (
+          <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={facts.get(trip.id)?.places[0] ?? ''} />
+        ))}
+      </Shelf>
+    </View>
+  );
+}

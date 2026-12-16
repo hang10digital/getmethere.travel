@@ -22,7 +22,7 @@ const DOORS: ToolLink[] = [
   { href: '/trips/ai', icon: 'lightbulb', title: 'AI trip planner', note: 'Tell it where and when; get a whole trip in a minute.' },
   { href: '/world', icon: 'globe', title: 'World', note: 'Countries, cities, lists and sample days.' },
   { href: '/world/lists', icon: 'bookmark', title: 'Lists', note: 'Travellers’ favourite spots, now under World.' },
-  { href: '/trips', icon: 'plane', title: 'My travel', note: 'Your own trips, plans and saved places.' },
+  { href: '/trips', icon: 'plane', title: 'My trips', note: 'Your own trips, plans and saved places.' },
 ];
 
 const SHELF = 10;

@@ -21,7 +21,7 @@ export const EXPLORE_PATHS = [...EXPLORE_TABS.map((t) => t.href).filter((h) => h
 
 /** The Trips / World / Flights / Hotels / Rewards / Resources switch at the top of Explore. Each is its own page. */
 export function ExploreTabs({ intro, sub }: { active: ExploreTab; /** A line under the tabs; left out when empty. */ intro?: string; sub?: React.ReactNode }) {
-  // The six sections themselves live in the band under the site header (DiscoverSectionBar), which stays
+  // The six sections themselves live in the main navigation (site header, or the bottom tabs on phones), which stays
   // put on every Discover page, detail pages included. Here: the section's own tabs and its intro line.
   // Pulled up into the page's top padding, so the tabs sit just under the section band.
   return (

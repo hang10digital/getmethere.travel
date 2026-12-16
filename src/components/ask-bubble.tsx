@@ -7,6 +7,7 @@ import { PageAiPanel } from '@/components/ai-search';
 import { AskAi, AskPanelLocked } from '@/components/ask-ai';
 import { TripAssistantPanel, useCanAssistTrip } from '@/components/trip-assistant';
 import { LineIcon } from '@/components/line-icon';
+import { useTabBarSpace } from '@/components/main-nav';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -39,6 +40,8 @@ export function AskBubbleHost() {
   const { width } = useWindowDimensions();
   const phone = width < 760;
   const insets = useSafeAreaInsets();
+  // Above the bottom tabs on phones and tablets.
+  const tabSpace = useTabBarSpace();
   // The panel stays mounted once opened, so closing and reopening carries on the same conversation.
   const mounted = useAskBubbleUsed();
 
@@ -99,7 +102,7 @@ export function AskBubbleHost() {
 
   if (!authReady || blocked) return null;
   const showButton = !open && !hidden && !joinOpen;
-  const bottom = (lifted ? (phone ? 150 : 104) : phone ? 16 : 24) + insets.bottom;
+  const bottom = tabSpace ? (lifted ? 150 : 16) + tabSpace : (lifted ? (phone ? 150 : 104) : phone ? 16 : 24) + insets.bottom;
 
   return (
     <>

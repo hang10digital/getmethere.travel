@@ -20,8 +20,8 @@ export function NotFoundView({ title = "This page took a different flight", mess
         </ThemedText>
         <View style={styles.buttons}>
           <Button label="Home" onPress={() => router.replace('/')} />
-          <Button label="Discover" variant="secondary" onPress={() => router.replace('/discover')} />
-          <Button label="My travel" variant="secondary" onPress={() => router.replace('/trips')} />
+          <Button label="Get inspired" variant="secondary" onPress={() => router.replace('/discover/trips')} />
+          <Button label="My trips" variant="secondary" onPress={() => router.replace('/trips')} />
           <Button label="Search cities" variant="secondary" onPress={() => router.replace('/world')} />
         </View>
       </View>

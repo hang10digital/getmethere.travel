@@ -34,7 +34,7 @@ const EMOJIS = ['✈️', '🏝️', '🏔️', '🗺️', '🏙️', '🚗', '�
 const VISIBILITY: { value: Visibility; label: string }[] = [
   { value: 'private', label: 'Private' },
   { value: 'unlisted', label: 'Anyone with the link' },
-  { value: 'public', label: 'Public in Discover' },
+  { value: 'public', label: 'Public (anyone can find it)' },
 ];
 const selectUsers = (s: State) => s.users;
 

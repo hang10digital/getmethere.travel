@@ -1342,7 +1342,7 @@ export default function TripScreen() {
       <TripPhotosProvider value={photos}>
       <TripCover trip={trip} height={320}>
         <HeroTop
-          links={[isOwner || (!!user && trip.memberIds.includes(user.id)) ? { label: 'My travel', href: '/trips' } : { label: 'Home', href: '/' }]}>
+          links={[isOwner || (!!user && trip.memberIds.includes(user.id)) ? { label: 'My trips', href: '/trips' } : { label: 'Home', href: '/' }]}>
           {isOwner && !trip.coverUrl ? (
             <Pressable onPress={changeCover} style={styles.pill} accessibilityRole="button">
               <ThemedText type="small" style={styles.pillText}>
