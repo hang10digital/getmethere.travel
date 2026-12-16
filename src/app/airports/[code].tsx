@@ -134,11 +134,31 @@ function AirportPage({ a }: { a: AirportInfo }) {
   ];
 
   const links = (
-    <View style={styles.links}>
-      {cityPage ? <Pill href={`/places/${citySlug(cityKey)}`} label={`Explore ${a.city} →`} accent /> : null}
-      {others.map((o) => (
-        <Pill key={o.code} href={airportHref(o.code)} label={`${o.code} · ${o.name}`} />
-      ))}
+    <View style={{ gap: Spacing.three }}>
+      {cityPage ? (
+        <View style={styles.links}>
+          <Pill href={`/places/${citySlug(cityKey)}`} label={`Explore ${a.city} →`} accent />
+        </View>
+      ) : null}
+      {others.length ? (
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontWeight: '700' }}>
+            Other airports near {a.city}
+          </ThemedText>
+          <View style={styles.links}>
+            {others.map((o) => {
+              const airline = o.airlines.length > 0 || !!o.passengers || o.inGuide || o.fullGuide;
+              return (
+                <Pill
+                  key={o.code}
+                  href={airportHref(o.code)}
+                  label={`${o.code} · ${o.name} · ${airline ? 'Airline flights' : 'Private & small planes, no airline flights'}`}
+                />
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 
