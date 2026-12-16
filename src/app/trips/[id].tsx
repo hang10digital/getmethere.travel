@@ -1529,7 +1529,6 @@ export default function TripScreen() {
           onAddTodo={todoPowers.canAdd && user ? (title, due) => addTodo(trip.id, user.id, { title, due, assignee: user.id }) : undefined}
         /> : null}
       {checkShowing ? checkCard(false) : null}
-      {tab === 'itinerary' && !wide && todoList.some((l) => !l.done) ? todoCard : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} today={isTripOngoing(trip) ? tripNow.day : undefined} items={plan.filter(mine)} renderItem={dayPlan} onOpen={(i) => setSheetId(i.id)} />}
       {tab === 'itinerary' && view === 'map' && <TripMap items={markUndecided(plan.filter(mine), items)} openId={openId} onOpen={(i) => toggleOpen(i.id)} renderOpen={(i) => openCard(i)} />}
       {comparing ? (
