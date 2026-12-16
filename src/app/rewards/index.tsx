@@ -134,7 +134,7 @@ export default function RewardsHomeScreen() {
       ) : null}
 
       {news.length > 1 ? (
-        <CitySection title="Points and miles news" note="New partners, program changes and what to do about them." more={{ href: '/resources?show=news', label: 'All travel news' }}>
+        <CitySection title="Points and miles news" note="New partners, program changes and what to do about them." more={{ href: '/resources/news', label: 'All travel news' }}>
           <NewsTiles posts={news.slice(1)} max={3} />
         </CitySection>
       ) : null}

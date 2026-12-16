@@ -25,6 +25,7 @@ import { publicFlightsOn } from '@/lib/api';
 import type { FlightDeal } from '@/lib/deals';
 import { loadFareDeals } from '@/lib/fares';
 import { journey } from '@/lib/flight-times';
+import { planesNamedIn } from '@/lib/plane-guides';
 import { usePageMeta } from '@/lib/page-meta';
 import { rewardsForAirline, rewardsHref } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
@@ -200,6 +201,20 @@ function CompareLinks() {
   );
 }
 
+/** "Know your plane" guides for the planes this airline flies. */
+function FleetLinks({ text }: { text: string }) {
+  const planes = planesNamedIn(text);
+  if (!planes.length) return null;
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.subhead}>
+        Know your plane
+      </ThemedText>
+      <ToolCards items={planes.map((p) => ({ href: `/how-to/${p.id}`, icon: 'plane', title: p.name, note: `${p.layout} economy, about ${p.width} in seats.` }))} max={8} />
+    </View>
+  );
+}
+
 // ── Full guides ──────────────────────────────────────────────────────────────────────────────────
 
 function fullSections(a: AirlineInfo, f: AirlineFull): ArticleSection[] {
@@ -234,7 +249,16 @@ function fullSections(a: AirlineInfo, f: AirlineFull): ArticleSection[] {
         </View>
       ),
     },
-    { id: 'fleet', heading: 'The fleet', body: <Rich text={f.fleet} /> },
+    {
+      id: 'fleet',
+      heading: 'The fleet',
+      body: (
+        <View style={{ gap: Spacing.three }}>
+          <Rich text={f.fleet} />
+          <FleetLinks text={f.fleet} />
+        </View>
+      ),
+    },
     { id: 'where', heading: 'Where it flies', body: <Where a={a} text={f.where} /> },
     { id: 'lounges', heading: 'Lounges', body: <Lounges a={a} text={f.lounges} /> },
     { id: 'loyalty', heading: 'Loyalty', body: <Loyalty a={a} text={f.loyalty} /> },

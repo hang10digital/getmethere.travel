@@ -126,7 +126,7 @@ export default function HotelsHomeScreen() {
       </CitySection>
 
       {news.length ? (
-        <CitySection title="Hotel news" note="Program changes and new partners." more={{ href: '/resources?show=news', label: 'All travel news' }}>
+        <CitySection title="Hotel news" note="Program changes and new partners." more={{ href: '/resources/news', label: 'All travel news' }}>
           <NewsTiles posts={news} max={3} />
         </CitySection>
       ) : null}

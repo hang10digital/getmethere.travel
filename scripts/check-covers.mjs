@@ -2,7 +2,7 @@
 // Rewards home slider. Run: npm run check:covers (also before adding a news post or article).
 import { readFileSync } from 'node:fs';
 
-const FILES = ['src/lib/travel-howtos.ts', 'src/lib/rewards-learn.ts', 'src/lib/news-data.ts', 'src/app/rewards/index.tsx'];
+const FILES = ['src/lib/travel-howtos.ts', 'src/lib/travel-howtos-more.ts', 'src/lib/travel-compare-more.ts', 'src/lib/plane-guides.ts', 'src/lib/travel-compare-third.ts', 'src/lib/rewards-learn.ts', 'src/lib/news-data.ts', 'src/app/rewards/index.tsx'];
 const seen = new Map();
 let bad = 0;
 for (const path of FILES) {

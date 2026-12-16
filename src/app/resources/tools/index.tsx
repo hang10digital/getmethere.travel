@@ -1,0 +1,67 @@
+import { View } from 'react-native';
+
+import { ToolCards, type ToolLink } from '@/components/article-ui';
+import { CitySection } from '@/components/city-ui';
+import { ResourcesTabs } from '@/components/resources-tabs';
+import { Screen } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { usePageMeta } from '@/lib/page-meta';
+
+const GROUPS: { title: string; note: string; items: ToolLink[] }[] = [
+  {
+    title: 'Countries',
+    note: 'Is it safe, do I need a visa, which plug?',
+    items: [
+      { href: '/resources/countries', icon: 'globe', title: 'Travel advisories and visas', note: 'Every country: live US advisory level, entry rules for US passports, plugs, driving side.' },
+      { href: '/resources/tools/holidays', icon: 'calendar', title: 'Public holidays', note: 'When things close and prices jump, for any country.' },
+      { href: '/resources/tools/passport-wait', icon: 'clip', title: 'US passport wait times', note: 'Routine vs expedited, and what to do in a hurry.' },
+    ],
+  },
+  {
+    title: 'Flights',
+    note: 'Before you fly, and when it goes wrong.',
+    items: [
+      { href: '/resources/tools/airport-delays', icon: 'clock', title: 'US airport delays now', note: 'Live FAA ground stops and delay programs.' },
+      { href: '/resources/tools/compensation', icon: 'banknote', title: 'Delay compensation checker', note: 'What you’re owed under EU261, UK and US rules.' },
+      { href: '/resources/tools/flight-distance', icon: 'plane', title: 'Flight distance and CO₂', note: 'Miles, flying time and carbon between any two airports.' },
+    ],
+  },
+  {
+    title: 'Time and place',
+    note: 'Clocks, body clocks and daylight.',
+    items: [
+      { href: '/resources/tools/world-clock', icon: 'globe', title: 'World clock', note: 'The time around the world, and when to call home.' },
+      { href: '/resources/tools/jet-lag', icon: 'moon', title: 'Jet lag planner', note: 'How long it lasts and how to beat it.' },
+      { href: '/resources/tools/sunrise', icon: 'sunrise', title: 'Sunrise and sunset', note: 'For any city and date.' },
+    ],
+  },
+  {
+    title: 'Money and paperwork',
+    note: 'Prices abroad and documents.',
+    items: [
+      { href: '/resources/tools/tipping', icon: 'banknote', title: 'Tipping by country', note: 'What to leave, with a bill splitter.' },
+      { href: '/resources/tools/bag-fees', icon: 'luggage', title: 'Bag fee calculator', note: 'Checked bags for the whole group, both ways.' },
+      { href: '/resources/tools/passport-validity', icon: 'calendar', title: 'Passport validity check', note: 'The 6-month rule, country by country.' },
+      { href: '/how-to/currency', icon: 'shuffle', title: 'Currency converter', note: 'What a price abroad is in your own money.' },
+      { href: '/documents', icon: 'lock', title: 'Travel documents', note: 'Passport expiry and traveller numbers, kept private.' },
+      { href: '/rewards/tools', icon: 'wallet', title: 'Points calculators', note: 'Award value, transfers and status.' },
+    ],
+  },
+];
+
+/** Discover → Resources → Tools: every interactive and live tool, grouped. */
+export default function ResourcesTools() {
+  usePageMeta({ title: 'Travel tools', description: 'Free travel tools: travel advisories and visa rules by country, public holidays, airport delays, delay compensation, flight distance and CO₂, world clock, jet lag and sunrise times.' });
+  return (
+    <Screen>
+      <ResourcesTabs active="tools" intro="Quick, free tools for planning, with live data where it matters." />
+      <View style={{ gap: Spacing.five }}>
+        {GROUPS.map((g) => (
+          <CitySection key={g.title} title={g.title} note={g.note}>
+            <ToolCards items={g.items} />
+          </CitySection>
+        ))}
+      </View>
+    </Screen>
+  );
+}

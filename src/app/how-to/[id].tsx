@@ -13,7 +13,7 @@ import { CitySection } from '@/components/city-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { usePageMeta } from '@/lib/page-meta';
 import { learnCover, learnCoverPage, learnMinutes } from '@/lib/rewards-learn';
-import { howtoById, TRAVEL_HOWTOS } from '@/lib/travel-howtos';
+import { howtoById, howtoTab, TRAVEL_HOWTOS } from '@/lib/travel-howtos';
 
 /**
  * A travel how-to (insurance, passports, delays, money abroad…), laid out exactly like the points how-tos:
@@ -35,6 +35,7 @@ export default function HowtoScreen() {
       </Screen>
     );
   }
+  const tab = howtoTab(g.group);
   const sections = g.sections.map((s) => ({
     id: sectionId(s.heading),
     heading: s.heading,
@@ -51,9 +52,9 @@ export default function HowtoScreen() {
     <Screen>
       <View style={heroUp}>
         <Photo id={`howto-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now />
-        <HeroTop links={[{ label: '← Resources', href: '/resources' }]} title={g.title} />
+        <HeroTop links={[{ label: `← ${tab.label}`, href: tab.href }]} title={g.title} />
         <View style={styles.heroText}>
-          <ThemedText style={styles.kicker}>{g.group === 'compare' ? 'Compare airlines' : 'Travel how-to'}</ThemedText>
+          <ThemedText style={styles.kicker}>{tab.kicker}</ThemedText>
           <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={3}>
             {g.title}
           </ThemedText>
@@ -83,8 +84,8 @@ export default function HowtoScreen() {
         }
       />
 
-      <CitySection title={g.group === 'compare' ? 'More comparisons' : 'More how-tos'} more={{ href: '/resources', label: 'All resources' }}>
-        <LearnTiles base="/how-to" guides={[...TRAVEL_HOWTOS.filter((o) => o.id !== g.id && o.group === g.group), ...TRAVEL_HOWTOS.filter((o) => o.group !== g.group)].slice(0, 6)} />
+      <CitySection title={tab.more} more={{ href: tab.href, label: `All ${tab.label.toLowerCase()}` }}>
+        <LearnTiles base="/how-to" guides={[...TRAVEL_HOWTOS.filter((o) => o.id !== g.id && o.group === g.group), ...TRAVEL_HOWTOS.filter((o) => o.group !== g.group && howtoTab(o.group).href === tab.href)].slice(0, 6)} />
       </CitySection>
     </Screen>
   );

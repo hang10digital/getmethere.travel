@@ -94,19 +94,19 @@ export default function FlightsHomeScreen() {
         </Shelf>
       ) : null}
 
-      <Shelf title="Compare airlines" hint="Bag fees, legroom, basic fares and more, side by side" more={{ href: '/resources?show=compare', label: 'All comparisons' }}>
+      <Shelf title="Compare airlines" hint="Bag fees, legroom, basic fares and more, side by side" more={{ href: '/resources/compare', label: 'All comparisons' }}>
         {compare.map((h) => (
           <HowtoCard key={h.id} howto={h} />
         ))}
       </Shelf>
 
       {news.length > 1 ? (
-        <CitySection title="Airline and airport news" note="Rule changes and airline news, with what to do about them." more={{ href: '/resources?show=news', label: 'All travel news' }}>
+        <CitySection title="Airline and airport news" note="Rule changes and airline news, with what to do about them." more={{ href: '/resources/news', label: 'All travel news' }}>
           <NewsTiles posts={news.slice(1)} max={3} />
         </CitySection>
       ) : null}
 
-      <Shelf title="Before you fly" hint="Carry-on rules, delays, lost bags and jet lag" more={{ href: '/resources?show=howtos', label: 'All how-tos' }}>
+      <Shelf title="Before you fly" hint="Carry-on rules, delays, lost bags and jet lag" more={{ href: '/resources/how-tos', label: 'All how-tos' }}>
         {flying.map((h) => (
           <HowtoCard key={h.id} howto={h} />
         ))}

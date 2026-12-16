@@ -24,7 +24,7 @@ export default function NewsScreen() {
     return (
       <Screen>
         <ThemedText themeColor="textSecondary">We don&apos;t have that story.</ThemedText>
-        <Link href="/resources?show=news">
+        <Link href="/resources/news">
           <ThemedText style={{ color: Accent }}>See all travel news →</ThemedText>
         </Link>
       </Screen>
@@ -35,7 +35,7 @@ export default function NewsScreen() {
     <Screen>
       <View style={heroUp}>
         <Photo id={`news-${n.id}`} url={newsCoverUrl(n, 1280)} icon="📰" height={260} now />
-        <HeroTop links={[{ label: '← Resources', href: '/resources?show=news' }]} title={n.title} />
+        <HeroTop links={[{ label: '← Resources', href: '/resources/news' }]} title={n.title} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>
             Travel news · {n.tags.map((t) => NEWS_TAGS[t]).join(' · ')}
@@ -99,7 +99,7 @@ export default function NewsScreen() {
         rail={<LatestNews skip={n.id} />}
       />
 
-      <CitySection title="More on this topic" more={{ href: '/resources?show=news', label: 'All news' }}>
+      <CitySection title="More on this topic" more={{ href: '/resources/news', label: 'All news' }}>
         <NewsTiles posts={[...NEWS.filter((o) => o.id !== n.id && n.tags.some((t) => o.tags.includes(t))), ...NEWS.filter((o) => o.id !== n.id && !n.tags.some((t) => o.tags.includes(t)))].slice(0, 3)} />
       </CitySection>
     </Screen>
@@ -125,7 +125,7 @@ function LatestNews({ skip }: { skip: string }) {
             </View>
           </Link>
         ))}
-      <Link href="/resources?show=news">
+      <Link href="/resources/news">
         <ThemedText type="small" style={{ color: Accent }}>
           All travel news →
         </ThemedText>
