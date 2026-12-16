@@ -339,7 +339,7 @@ export default function HomeScreen() {
       </View>
 
       {deals.length > 0 && (
-        <Shelf title={dealsFrom ? `Flight deals from ${dealsFrom.split(',')[0]}` : 'Flight deals'} hint={fares.available && fares.deals.length ? undefined : 'Sample fares for now'} more={{ href: '/flights/deals', label: 'All deals' }}>
+        <Shelf title={dealsFrom ? `Flight deals from ${dealsFrom.split(',')[0]}` : 'Flight deals'} more={{ href: '/flights/deals', label: 'All deals' }}>
           {deals.map((d) => (
             <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} />
           ))}

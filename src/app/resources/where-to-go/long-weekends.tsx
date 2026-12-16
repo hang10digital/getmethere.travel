@@ -61,9 +61,10 @@ export default function LongWeekends() {
           <ThemedText style={{ fontSize: 34, lineHeight: 40, fontWeight: '800' }}>Long weekends from your airport</ThemedText>
           <ThemedText themeColor="textSecondary">Cities a short flight away (not a drive), nearest first. Flying times are rough, worked out from the distance.</ThemedText>
         </View>
-        <Row style={{ gap: Spacing.three, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <Row style={{ gap: Spacing.three, flexWrap: 'wrap', alignItems: 'flex-start' }}>
           <AirportField label="Flying from" value={from} onChange={setFrom} placeholder="City or airport" style={{ flexGrow: 0, flexBasis: 'auto', width: 320 }} />
-          <Row style={{ gap: Spacing.two, flexWrap: 'wrap' }}>
+          {/* Level with the input box (under the field's label), not with the airport name below it. */}
+          <Row style={{ gap: Spacing.two, flexWrap: 'wrap', marginTop: 24, minHeight: 38, alignItems: 'center' }}>
             {LIMITS.map((l) => (
               <Chip key={l.minutes} label={l.label} selected={limit === l.minutes} onPress={() => setLimit(l.minutes)} />
             ))}

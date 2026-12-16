@@ -25,6 +25,7 @@ import { rewardsPrograms } from '@/lib/rewards';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import { askToJoin } from '@/lib/join-prompt';
 
+import { LineIcon } from './line-icon';
 import { PlaceField } from './place-field';
 import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Row, Segmented } from './ui';
@@ -45,9 +46,26 @@ function comingMonths(): string[] {
  * "🔔 Create alert": opens the alert sheet filled in from the search on screen. Fare deal alerts work on every
  * plan (Free 1, Traveller 3, Explorer+ 25); points alerts need Jetsetter. Others see the upsell; signed-out people sign in.
  */
-export function CreateAlertButton({ start, label = 'Create alert' }: { start: NewAlert; label?: string }) {
+export function CreateAlertButton({ start, label = 'Create alert', iconOnly }: { start: NewAlert; label?: string; /** Just a round bell (on a filter line, where room is short). */ iconOnly?: boolean }) {
   const user = useStore(selectCurrentUser);
+  const theme = useTheme();
   const [open, setOpen] = useState(false);
+  const press = () => (user ? setOpen(true) : askToJoin({ reason: 'alert', resume: () => setOpen(true) }));
+  const a11y = start.kind === 'points' ? 'Create a points alert for this search' : 'Create a fare alert for this search';
+  if (iconOnly)
+    return (
+      <>
+        <Pressable
+          onPress={press}
+          accessibilityRole="button"
+          accessibilityLabel={a11y}
+          {...({ title: label } as object)}
+          style={[styles.bell, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+          <LineIcon name="bell" color={theme.text} size={16} />
+        </Pressable>
+        {open ? <AlertSheet start={start} onClose={() => setOpen(false)} /> : null}
+      </>
+    );
   return (
     <>
       <Button
@@ -55,8 +73,8 @@ export function CreateAlertButton({ start, label = 'Create alert' }: { start: Ne
         icon="🔔"
         variant="secondary"
         size="sm"
-        onPress={() => (user ? setOpen(true) : askToJoin({ reason: 'alert', resume: () => setOpen(true) }))}
-        accessibilityLabel={start.kind === 'points' ? 'Create a points alert for this search' : 'Create a fare alert for this search'}
+        onPress={press}
+        accessibilityLabel={a11y}
       />
       {open ? <AlertSheet start={start} onClose={() => setOpen(false)} /> : null}
     </>
@@ -336,6 +354,7 @@ export function AlertRow({ alert: a }: { alert: FareAlert }) {
 export { EMPTY_ALERT };
 
 const styles = StyleSheet.create({
+  bell: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   wrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
   sheet: { width: '100%', maxWidth: MaxContentWidth - 140, maxHeight: '92%', flexGrow: 0, borderRadius: 20 },

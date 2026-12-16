@@ -18,6 +18,7 @@ import { nearLimit } from '@/lib/limits';
 import type { User } from '@/lib/types';
 
 import { Avatar } from './avatar';
+import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
@@ -274,7 +275,8 @@ export function Segmented<V extends string>({
   stretch,
   small,
 }: {
-  options: { value: V; label: string; accessibilityLabel?: string }[];
+  /** `icon`: draw just that icon (the label becomes its accessible name and hover hint). */
+  options: { value: V; label: string; accessibilityLabel?: string; icon?: LineIconName }[];
   value: V;
   onChange: (v: V) => void;
   accessibilityLabel?: string;
@@ -299,11 +301,16 @@ export function Segmented<V extends string>({
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={o.accessibilityLabel}
+            accessibilityLabel={o.accessibilityLabel ?? (o.icon ? o.label : undefined)}
+            {...({ title: o.icon ? o.label : undefined } as object)}
             style={[styles.seg, narrow && styles.segNarrow, stretch && styles.segStretch, small && styles.segSmall, on && [styles.segOn, { backgroundColor: theme.background }]]}>
-            <ThemedText type="small" themeColor={on ? 'text' : 'textSecondary'} style={[{ fontWeight: on ? '700' : '500', textAlign: 'center' }, narrow && !small && styles.segNarrowText, small && styles.segSmallText]}>
-              {o.label}
-            </ThemedText>
+            {o.icon ? (
+              <LineIcon name={o.icon} color={on ? theme.text : theme.textSecondary} size={16} />
+            ) : (
+              <ThemedText type="small" themeColor={on ? 'text' : 'textSecondary'} style={[{ fontWeight: on ? '700' : '500', textAlign: 'center' }, narrow && !small && styles.segNarrowText, small && styles.segSmallText]}>
+                {o.label}
+              </ThemedText>
+            )}
           </Pressable>
         );
       })}
