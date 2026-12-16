@@ -2402,6 +2402,41 @@ export async function loadFamousPlaces(city: string, limit = 60): Promise<Famous
   }
 }
 
+/** A well-known place near a drive: how far along it is (0 to 1) and how far off the road (km). */
+export type RoutePlace = FamousPlace & { lat: number; lng: number; along: number; offKm: number };
+
+/**
+ * Catalog sights within `km` of a drive, best known first, from points along the road (roads.ts roadLine).
+ * Quietly empty until places-along-route.sql has been run.
+ */
+export async function loadPlacesAlongRoute(points: [number, number][], km = 12, limit = 60): Promise<RoutePlace[]> {
+  if (!supabase || points.length < 2) return [];
+  try {
+    const { data, error } = await db().rpc('places_along_route', { p_points: points, p_km: km, p_limit: limit });
+    if (error) return [];
+    type Row = {
+      city_key: string; slug: string; name: string; subtype: string | null; location: string | null; photo_url: string | null;
+      description: string | null; fame: number | null; lat: number; lng: number; along: number; off_km: number;
+    };
+    return ((data ?? []) as Row[]).map((r) => ({
+      cityKey: r.city_key,
+      slug: r.slug,
+      name: r.name,
+      subtype: r.subtype ?? 'other',
+      location: r.location ?? r.city_key,
+      photoUrl: r.photo_url ?? undefined,
+      description: r.description ?? undefined,
+      fame: r.fame ?? 0,
+      lat: r.lat,
+      lng: r.lng,
+      along: r.along,
+      offKm: r.off_km,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 // Which cities have a page, asked for in batches so many trip cards cost one request.
 const knownCities = new Map<string, boolean>();
 type AskQueue = { keys: Set<string>; waiters: (() => void)[] };

@@ -21,6 +21,7 @@ import { BookLinks, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
 import { SeatMealReminder } from './travel-docs-ui';
 import { FlightLiveStatus } from './flight-status';
+import { DriveStops, isDrive } from './drive-stops';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon, planLabel } from './item-icon';
@@ -35,6 +36,7 @@ import { Avatar } from './avatar';
 import { WhoFaces } from './who-faces';
 import { ThemedText } from './themed-text';
 import { formatTime } from '@/lib/prefs';
+import type { RoutePlace } from '@/lib/api';
 import { directionsUrl } from '@/lib/directions';
 import { usePlanAddress } from '@/lib/plan-address';
 
@@ -148,8 +150,11 @@ export function ItemRow({
   accent = false,
   hidePhoto = false,
   booking,
+  addDriveStop,
 }: {
   item: ItineraryItem;
+  /** Long drives: adds one of the suggested stops along the way to the drive's day (planners). */
+  addDriveStop?: (place: RoutePlace, time?: string) => void;
   /** The plan's To book line (people on the trip): who's booking it, ✓ Booked, and for planners the controls. */
   booking?: BookingControls;
   /**
@@ -544,6 +549,7 @@ export function ItemRow({
               </ThemedText>
             </Pressable>
           ) : null}
+          {isDrive(item) ? <DriveStops item={item} onAdd={addDriveStop} /> : null}
           {attachments ? <ItemAttachments attachments={attachments} /> : null}
           <FlightLounges item={item} />
           <BookLinks links={itemBookLinks(item)} source="trip" />

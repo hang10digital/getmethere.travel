@@ -222,6 +222,9 @@ export function checkTrip(all: Item[], extra: ExtraCoords = {}): TripIssue[] {
       const leave = mins(t.time);
       // Only plans after this journey sets off (or on the next day for overnight journeys) can clash with its landing.
       if (start === null || start >= arrive || (arriveDay === t.day && leave !== null && start < leave)) continue;
+      // A stop along a drive (Calico on the way to Vegas) happens during it, not after it: only a plan at
+      // the drive's destination can start before you get there.
+      if (t.subtype === 'car' && !samePlace(i.details.location ?? '', t.details.to ?? '')) continue;
       issues.push({
         id: `clash:${t.id}:${i.id}`,
         kind: 'clash',
