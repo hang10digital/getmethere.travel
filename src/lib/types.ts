@@ -199,6 +199,13 @@ export type ItemDetails = {
   freeCancelUntil?: string;
   refundable?: boolean;
   nonRefundable?: boolean;
+  /**
+   * How it was paid when not in cash: 'points' (an award flight, or a stay on points or miles) or
+   * 'free-night' (a hotel's free night certificate). Set with the price; counts toward the points badges.
+   */
+  paidWith?: 'points' | 'free-night';
+  /** Points or miles used, when paid with points (any taxes and fees stay the plan's price). */
+  pointsUsed?: number;
 };
 
 export type ItineraryItem = {

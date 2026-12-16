@@ -15,6 +15,7 @@ import { usePlacePhoto } from '@/lib/place-photos';
 import { countdown, profilePath, tripsByTime } from '@/lib/profile';
 import { followGraph, selectFollowEdges, useStore, type State } from '@/lib/store';
 import { badgeReport, nextUp, socialOf } from '@/lib/badges';
+import { useSocialCounts } from '@/hooks/use-social-counts';
 import { ALL_CONTINENTS, travelSummary, UN_COUNTRIES, type TravelSummary } from '@/lib/travel-stats';
 import type { Trip, User } from '@/lib/types';
 
@@ -63,7 +64,8 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   const now = showUpcoming ? live(byTime.now) : [];
   const summary = travelSummary(user, trips, items, formatShortDistance);
   const { lists: userLists } = useUserLists(user.id);
-  const badges = badgeReport(user, trips, items, formatShortDistance, socialOf(user.id, trips, graph.followers.length, userLists, items));
+  const socialCounts = useSocialCounts(user.id);
+  const badges = badgeReport(user, trips, items, formatShortDistance, socialOf(user.id, trips, socialCounts, userLists, items));
   const countries = summary.unCountries;
   const continents = summary.continents.length;
   const styles_ = user.travelStyles ?? [];

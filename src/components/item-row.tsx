@@ -34,7 +34,7 @@ import { BookingRow, BookingTag, type BookingControls } from './trip-todos';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
 import { hasPlacePage } from './place-card';
-import { AddressEditor, AddressRow, AddressSubline, CancellationEditor, cancelLabel, useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
+import { AddressEditor, AddressRow, AddressSubline, CancellationEditor, cancelLabel, useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, payLabel, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
 
 import { Avatar } from './avatar';
 import { WhoFaces } from './who-faces';
@@ -79,7 +79,9 @@ function detailRows(item: ItineraryItem, flight: boolean, cost?: ItemCost, extra
     pair(multiDay || d.endTime ? 'Starts' : 'When', when(item.day, item.time), 'Ends', multiDay ? when(d.endDay, d.endTime) : formatTime(d.endTime));
   }
   rows.push({ label: 'Confirmation #', value: d.confirmation, key: 'confirmation' });
-  rows.push({ label: 'Price', value: cost ? costLabel(cost) : undefined, key: 'price' });
+  // Paid with points or a free night reads first: "60,000 miles + $5.60", "Free night".
+  const pay = payLabel(item);
+  rows.push({ label: 'Price', value: [pay, cost ? costLabel(cost) : ''].filter(Boolean).join(' + ') || undefined, key: 'price' });
   return rows
     .filter((r) => !!r.value || (!!r.key && keepEmpty.includes(r.key)))
     .map((r) => ({ label: r.label, value: r.value ?? '', key: r.key }));
@@ -321,7 +323,17 @@ export function ItemRow({
       );
     if (key === 'price' && edit.savePrice) {
       const savePrice = edit.savePrice;
-      return <PriceEditor cost={cost} currency={edit.currency} commit={(p) => savePrice(p, p ? 'Price saved' : 'Price taken off')} close={close} />;
+      return (
+        <PriceEditor
+          cost={cost}
+          currency={edit.currency}
+          item={item}
+          commit={(p, pay) =>
+            savePrice(p, pay ? (pay.paidWith ? (pay.paidWith === 'free-night' ? 'Marked as a free night' : 'Points saved') : 'Marked as paid in cash') : p ? 'Price saved' : 'Price taken off', pay)
+          }
+          close={close}
+        />
+      );
     }
     return null;
   };

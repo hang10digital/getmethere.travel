@@ -20,6 +20,7 @@ import { resetAlerts } from './fare-alerts';
 import { resetNotifications } from './notifications';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
+import type { SocialCounts } from './badges';
 import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { watchChannel } from './live-channels';
@@ -2827,4 +2828,18 @@ export async function loadMyVotes(): Promise<MyVote[]> {
       photoUrl: r.photo_url ?? undefined,
       counted: r.counted,
     }));
+}
+
+/**
+ * Friends-and-sharing badge numbers that need other people's rows (social_badge_counts, social-badges SQL):
+ * travel friends, saves of your lists and sample days, home-city votes, date grids, shown journal notes.
+ * Null before that SQL has run or with no database, so those badges just show no progress.
+ */
+export async function loadSocialCounts(userId: string): Promise<SocialCounts | null> {
+  if (!supabase || !userId) return null;
+  const { data, error } = await db().rpc('social_badge_counts', { p_user: userId });
+  if (error || !data) return null;
+  const d = data as Record<string, number>;
+  const num = (k: string) => Number(d[k] ?? 0) || 0;
+  return { crew: num('crew'), saves: num('saves'), homeVotes: num('homeVotes'), grids: num('grids'), stories: num('stories') };
 }
