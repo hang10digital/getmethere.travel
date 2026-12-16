@@ -116,3 +116,53 @@ export async function checkPriceNow(tripId: string, itemId: string): Promise<str
   await load(tripId);
   return body.note ?? 'Checked.';
 }
+
+/** One watched booking on the Alerts page, across every trip you plan. */
+export type MyPriceWatch = PriceWatch & { tripId: string; tripTitle: string; title: string; day: string | null; flight: boolean };
+
+type MyRow = Row & {
+  trip_id: string;
+  trips: { title: string | null } | null;
+  itinerary_items: { title: string | null; day: string | null; subtype: string | null } | null;
+};
+
+/** Demo mode (no database): two made-up watches so the Alerts page shows what the section does. */
+const DEMO_MINE: MyPriceWatch[] = [
+  { itemId: 'demo-pw-1', tripId: 'demo', tripTitle: 'Lisbon in spring', title: 'TAP 236 to Lisbon', day: '2027-04-10', flight: true, off: false, checkedAt: new Date(Date.now() - 5 * 3600_000).toISOString(), now: 512, currency: 'USD', link: null, note: '$64 a person cheaper now: $512 vs $576 you paid.', lowest: 512 },
+  { itemId: 'demo-pw-2', tripId: 'demo', tripTitle: 'Lisbon in spring', title: 'Memmo Alfama', day: '2027-04-11', flight: false, off: false, checkedAt: new Date(Date.now() - 20 * 3600_000).toISOString(), now: 228, currency: 'USD', link: null, note: 'Checked. Still $228 a night, what you paid.', lowest: 228 },
+];
+
+/**
+ * Every booking we're watching on trips you plan, soonest first, past ones left out. Reads price_watches
+ * (planners read, price-watch.sql) with the plan and trip names. A booking only gets a row once the daily
+ * check has looked at it, so a brand-new booking shows up here after its first check.
+ */
+export async function loadMyPriceWatches(): Promise<{ list: MyPriceWatch[]; missingTable: boolean }> {
+  if (!supabase) return { list: DEMO_MINE, missingTable: false };
+  const { data, error } = await supabase
+    .from('price_watches')
+    .select('item_id,trip_id,off,last_checked_at,now_price,now_currency,now_link,note,lowest_price,trips(title),itinerary_items(title,day,subtype)')
+    .limit(200);
+  if (error) return { list: [], missingTable: /price_watches|schema cache|relationship/.test(error.message) };
+  const today = new Date().toISOString().slice(0, 10);
+  const list = (data as unknown as MyRow[])
+    .map((r) => ({
+      ...toWatch(r),
+      tripId: r.trip_id,
+      tripTitle: r.trips?.title ?? 'Trip',
+      title: r.itinerary_items?.title ?? 'Booking',
+      day: r.itinerary_items?.day ?? null,
+      flight: r.itinerary_items?.subtype === 'flight',
+    }))
+    .filter((w) => !w.day || w.day >= today)
+    .sort((a, b) => (a.day ?? '9').localeCompare(b.day ?? '9'));
+  return { list, missingTable: false };
+}
+
+/** Stops or restarts one watch from the Alerts page (same switch as on the opened plan). */
+export async function setMyWatchOff(tripId: string, itemId: string, off: boolean): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from('price_watches').update({ off }).eq('item_id', itemId);
+  if (error) throw new Error(error.message);
+  if (trips.has(tripId)) void load(tripId);
+}

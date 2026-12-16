@@ -190,7 +190,7 @@ export async function checkAlert(svc: Me, r: AlertRow, who: Person | undefined, 
     kind: 'fare_alert',
     title: title.slice(0, 200),
     body: `${route(a)} · ${top.map((f) => `${f.toCity} ${money(f.price)} ${fareDates(f)}`).join(' · ')}`.slice(0, 600),
-    href: '/settings/notifications',
+    href: '/alerts',
     dedupe_key: `alert:${r.id}:${day}:${top.map(fareKey).join(',')}`.slice(0, 200),
     data: { alertId: r.id, route: route(a), fares: top.map((f) => ({ ...f, dates: fareDates(f) })) },
   };
@@ -232,7 +232,7 @@ async function sendTest(svc: Me, r: AlertRow, who: Person | undefined): Promise<
   if (!fares.length && a.kind === 'cash') {
     const d = new Date(Date.now() + 60 * 86400_000).toISOString().slice(0, 10);
     const b = new Date(Date.now() + 67 * 86400_000).toISOString().slice(0, 10);
-    fares = [{ to: 'LIS', toCity: a.to.trim() || 'Lisbon', country: '', airline: 'Example airline', stops: 0, price: a.maxPrice ?? 420, depart: d, return: b, link: `${SITE}/settings/notifications` }];
+    fares = [{ to: 'LIS', toCity: a.to.trim() || 'Lisbon', country: '', airline: 'Example airline', stops: 0, price: a.maxPrice ?? 420, depart: d, return: b, link: `${SITE}/alerts` }];
   }
   const kindWord = a.kind === 'points' ? 'Points alert' : 'Fare alert';
   const title = `Test: ${kindWord} ${route(a)}`;
@@ -247,7 +247,7 @@ async function sendTest(svc: Me, r: AlertRow, who: Person | undefined): Promise<
         ? 'This is how a match will look. Points alerts start sending once live award seat data is switched on.'
         : `This is how a match will look. ${fares.map((f) => `${f.toCity} ${money(f.price)} ${fareDates(f)}`).join(' · ')}`
       ).slice(0, 600),
-      href: '/settings/notifications',
+      href: '/alerts',
       dedupe_key: `test:${r.id}:${now}`,
       data: { alertId: r.id, route: route(a), test: true, fares: fares.map((f) => ({ ...f, dates: fareDates(f) })) },
     },

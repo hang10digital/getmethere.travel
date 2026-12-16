@@ -1,14 +1,14 @@
-import { Redirect } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
+import { Link, Redirect, router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 
-import { AlertsPanel } from '@/components/alerts-panel';
 import { SettingsCard, SettingsShell } from '@/components/settings-shell';
 import { ThemedText } from '@/components/themed-text';
 import { Button, ErrorText } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useCommPrefs } from '@/lib/comm-prefs';
+import { useAlerts } from '@/lib/fare-alerts';
 import { COMM_CATEGORIES, commWants, type CommChannel } from '@/lib/email-templates';
 import { disablePush, enablePush, testPush, usePushState } from '@/lib/flight-alerts';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
@@ -24,6 +24,8 @@ const CHANNELS: { id: CommChannel; label: string }[] = [
  * Settings → Notifications: what each person wants to hear from us, and where. One row per category with Email,
  * Push and 🔔 switches. Account emails (password resets, codes, support replies) always come.
  * Every email's unsubscribe link lands on the same switches (api/email.ts?op=unsubscribe).
+ * The alerts you make yourself (fare deals, points seats, flight day, price watch) live on their own page, /alerts;
+ * a card here points there, and old /settings/notifications#alerts links jump straight to it.
  */
 export default function NotificationsSettingsScreen() {
   const user = useStore(selectCurrentUser);
@@ -35,6 +37,10 @@ export default function NotificationsSettingsScreen() {
 
 function NotificationSettings({ user }: { user: User }) {
   const theme = useTheme();
+  // Alerts used to sit at the bottom of this tab; links and emails sent before the move still say #alerts.
+  useEffect(() => {
+    if (typeof window !== 'undefined' && /^#(alerts|flight-day|share)$/.test(window.location.hash)) router.replace(`/alerts${window.location.hash}` as never);
+  }, []);
   const narrow = useWindowDimensions().width < 560;
   const { prefs, set, missingTable } = useCommPrefs(user.id);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +51,8 @@ function NotificationSettings({ user }: { user: User }) {
   };
 
   return (
-    <SettingsShell tab="notifications" intro={`Choose what you hear from us and where, and manage your fare, points and flight day alerts. Emails go to ${user.email ?? 'your account email'}.`}>
+    <SettingsShell tab="notifications" intro={`Choose what you hear from us and where. Emails go to ${user.email ?? 'your account email'}.`}>
+      <AlertsPointer />
       <SettingsCard title="What we send you">
       {missingTable ? (
         <ThemedText type="small" themeColor="textSecondary">
@@ -114,9 +121,30 @@ function NotificationSettings({ user }: { user: User }) {
         off just that kind.
       </ThemedText>
       </SettingsCard>
-
-      <AlertsPanel user={user} />
     </SettingsShell>
+  );
+}
+
+/** A one-line pointer to /alerts: the alerts you set up are managed there, not with these switches. */
+function AlertsPointer() {
+  const theme = useTheme();
+  const { alerts } = useAlerts(true);
+  const n = alerts?.filter((a) => !a.paused).length ?? 0;
+  return (
+    <Link href="/alerts" asChild>
+      <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.pointer, { backgroundColor: theme.backgroundElement }])}>
+        <ThemedText style={{ fontSize: 22 }}>🏷️</ThemedText>
+        <View style={{ flex: 1, gap: 2, minWidth: 180 }}>
+          <ThemedText type="smallBold">Looking for your fare alerts?</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {`Fare deals, points seats, flight day and price watch have their own page.${alerts ? (n ? ` ${n} alert${n === 1 ? '' : 's'} on.` : '') : ''}`}
+          </ThemedText>
+        </View>
+        <ThemedText type="smallBold" style={{ color: Accent }}>
+          Your alerts →
+        </ThemedText>
+      </Pressable>
+    </Link>
   );
 }
 
@@ -183,5 +211,6 @@ const styles = StyleSheet.create({
   switches: { flexDirection: 'row', gap: Spacing.three },
   cell: { width: 76, alignItems: 'center', textAlign: 'center' },
   cellNarrow: { flex: 1, width: undefined, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
+  pointer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, borderRadius: 16, padding: Spacing.four },
   device: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 16, padding: Spacing.four },
 });

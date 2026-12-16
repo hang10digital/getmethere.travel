@@ -48,10 +48,10 @@ export default function NotificationsScreen() {
               </ThemedText>
             </Pressable>
           ) : null}
-          <Link href="/settings/notifications" asChild>
+          <Link href="/alerts" asChild>
             <Pressable hitSlop={8}>
               <ThemedText type="small" style={{ color: Accent }}>
-                Manage fare alerts
+                Your alerts
               </ThemedText>
             </Pressable>
           </Link>

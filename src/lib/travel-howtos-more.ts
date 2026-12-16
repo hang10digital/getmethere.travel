@@ -15,7 +15,7 @@ const L = {
   entry: { href: '/how-to/entry-permits', icon: 'globe', title: 'ESTA, ETA and ETIAS', note: 'Online permits before you fly.' },
   search: { href: '/flights/search', icon: 'search', title: 'Flight search', note: 'Every flight on a route, with times and stops.' },
   deals: { href: '/flights/deals', icon: 'tag', title: 'Flight deals', note: 'Cheap fares from your airport.' },
-  alerts: { href: '/settings/notifications', icon: 'clock', title: 'Fare alerts', note: 'Hear when a route gets cheaper.' },
+  alerts: { href: '/alerts', icon: 'clock', title: 'Fare alerts', note: 'Hear when a route gets cheaper.' },
   hotels: { href: '/hotels', icon: 'bed', title: 'Hotels', note: 'Stays travellers picked, with prices.' },
   brands: { href: '/hotel-brands', icon: 'bed', title: 'Hotel groups', note: 'Which brands belong to which program.' },
   planner: { href: '/trips/ai', icon: 'lightbulb', title: 'AI trip planner', note: 'A whole trip drafted in a minute.' },

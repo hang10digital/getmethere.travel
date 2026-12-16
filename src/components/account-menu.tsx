@@ -109,6 +109,7 @@ export function AccountMenu({
   const entries: Entry[] = [
     ...(balance !== null ? [{ label: '✨ Travel credits', href: '/credits', value: shortCredits(balance) } as Entry] : []),
     { label: 'People', href: '/people', badge: friendRequests },
+    { label: 'Your alerts', href: '/alerts' },
     // Pro planners: their public profile, branding and trip requests.
     ...(pro ? [{ label: 'Planner profile', href: '/pro', badge: newRequests } as Entry] : []),
     ...(pro ? [{ label: 'Clients', href: '/clients' } as Entry] : []),
