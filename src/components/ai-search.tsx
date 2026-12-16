@@ -1,12 +1,13 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useIsFocused } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
+import { useGrowingInput } from '@/hooks/use-growing-input';
 import { useTheme } from '@/hooks/use-theme';
-import { askInBubble } from '@/lib/ask-bubble';
+import { askInBubble, clearPageAi, closeAskBubble, openPageAi, setPageAi, useAskBubbleOpen, useBubblePageMode, usePageAi } from '@/lib/ask-bubble';
 import { AiPlanError, afterSpend, latestAiCredits, onCreditsChange, shortCredits, type AiCredits } from '@/lib/ai-trip';
 import { AI_JUDGE_MAX, AI_QUESTION_MAX, askDiscoverAi, judgeDiscoverAi, type AiField, type AiJudge, type AiPick, type DiscoverPage } from '@/lib/discover-ai';
 import { askToJoin } from '@/lib/join-prompt';
@@ -38,7 +39,6 @@ export function useAiSearch<S extends string, T = never>({
   setSort: (s: S) => void;
   judge?: AiJudge<T>;
 }) {
-  const [on, setOn] = useState(false);
   const [question, setQuestion] = useState('');
   const [phase, setPhase] = useState<'filters' | 'judging' | null>(null);
   const [checking, setChecking] = useState(0);
@@ -117,8 +117,6 @@ export function useAiSearch<S extends string, T = never>({
   const whys = new Map((verdict?.picks ?? []).map((p) => [p.id, p.why]));
   return {
     page,
-    on,
-    setOn,
     question,
     setQuestion,
     busy: !!phase,
@@ -177,91 +175,116 @@ function useCredits() {
   return c;
 }
 
+/** The panel tab's name on each page. */
+const PAGE_TAB: Record<DiscoverPage, string> = {
+  cities: '🏙 Cities',
+  trips: '🧳 Trips',
+  lists: '📋 Lists',
+  days: '🗓 Sample days',
+  flights: '✈ Flight deals',
+  hotels: '🏨 Hotels',
+  flightpoints: '✈ Award flights',
+  hotelpoints: '🏨 Points hotels',
+  saved: '♥ Your saves',
+};
+
+/** What the Ask AI panel needs from the page's AI search (lib/ask-bubble's page tab). */
+type PageAiHandle = { ai: AiSearch; placeholder: string; ideas: string[] };
+
 /**
- * The search bar with its ✨ AI switch. Off, it shows the page's own search (`renderOff`, given the switch to
- * place inside it); on, a question box. Signed out, the switch shows a lock and asks them to join.
+ * The page's own search (`renderOff`, given the ✨ Ask AI button to place inside it). The button opens the
+ * Ask AI panel on this page's tab, where a question sets the filters here (see PageAiPanel). While the page is
+ * on screen it is offered to the panel. Signed out, the button shows a lock and asks them to join.
  */
 export function AiSearchBar({
   ai,
   renderOff,
   placeholder,
   ideas,
-  extra,
 }: {
   ai: AiSearch;
   renderOff: (toggle: React.ReactNode) => React.ReactNode;
   placeholder: string;
   ideas: string[];
-  /** A button kept beside the question box (Create alert on Flights). */
-  extra?: React.ReactNode;
 }) {
-  const theme = useTheme();
   const signedIn = useStore(selectCurrentUser) != null;
   const locked = useStore(selectAuthReady) && !signedIn;
-  const credits = useCredits();
-  const turnOn = () => {
-    if (locked) return askToJoin({ reason: 'ask', resume: () => ai.setOn(true) });
-    ai.setOn(true);
+  const focused = useIsFocused();
+  const open = useAskBubbleOpen();
+  const pageMode = useBubblePageMode();
+  const [key] = useState(() => Symbol('page-ai'));
+  // Offered to the panel on every change (the search's state lives here), taken back when the page goes.
+  useEffect(() => {
+    if (focused) setPageAi({ key, label: PAGE_TAB[ai.page], handle: { ai, placeholder, ideas } satisfies PageAiHandle });
+    else clearPageAi(key);
+  });
+  useEffect(() => () => clearPageAi(key), [key]);
+
+  const on = open && pageMode;
+  const press = () => {
+    if (locked) return askToJoin({ reason: 'ask', resume: openPageAi });
+    if (on) closeAskBubble();
+    else openPageAi();
   };
-
-  const toggle = <AiToggle on={ai.on} locked={locked} onPress={() => (ai.on ? ai.setOn(false) : turnOn())} />;
-  if (!ai.on) return <>{renderOff(toggle)}</>;
-
-  const send = () => ai.ask(ai.question);
   return (
     <View style={{ gap: Spacing.two }}>
-      <View style={styles.fieldRow}>
-        <View style={[styles.field, { flex: 1, borderColor: Accent, backgroundColor: theme.backgroundElement }]}>
-          <ThemedText style={{ fontSize: 16 }}>✨</ThemedText>
-          <TextInput
-            autoFocus
-            value={ai.question}
-            onChangeText={ai.setQuestion}
-            onSubmitEditing={send}
-            returnKeyType="search"
-            maxLength={AI_QUESTION_MAX}
-            editable={!ai.busy}
-            placeholder={placeholder}
-            placeholderTextColor={theme.textSecondary}
-            style={[styles.input, { color: theme.text }]}
-            accessibilityLabel="Ask AI to search this page"
-          />
-          {ai.busy ? (
-            <View style={styles.send}>
-              <ActivityIndicator color="#ffffff" size="small" />
-            </View>
-          ) : (
-            <Pressable onPress={send} disabled={!ai.question.trim()} accessibilityRole="button" accessibilityLabel="Search with AI" style={[styles.send, { opacity: ai.question.trim() ? 1 : 0.45 }]}>
-              <LineIcon name="arrowUp" color="#ffffff" size={18} />
-            </Pressable>
-          )}
-          {toggle}
-        </View>
-        {extra}
-      </View>
-      {!ai.result && !ai.busy ? (
-        <View style={styles.ideas}>
-          {ideas.map((i) => (
-            <Pressable
-              key={i}
-              onPress={() => ai.ask(i)}
-              accessibilityRole="button"
-              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.idea, { borderColor: hovered ? Accent : theme.backgroundSelected }]}>
-              <ThemedText type="small" numberOfLines={1}>
-                {i}
-              </ThemedText>
-            </Pressable>
-          ))}
-          <ThemedText type="small" themeColor="textSecondary" style={styles.cost}>
-            Free unless it finds something{credits ? ` · ${shortCredits(credits.total)} left` : ''}
-          </ThemedText>
-        </View>
-      ) : null}
-      {ai.busy ? (
+      {renderOff(<AiToggle on={on} locked={locked} onPress={press} />)}
+      {/* The panel may be closed (or cover the page on phones): say what it's doing here too. */}
+      {ai.busy ? <BusyLine ai={ai} /> : null}
+    </View>
+  );
+}
+
+function BusyLine({ ai }: { ai: AiSearch }) {
+  return (
+    <View style={styles.busyRow}>
+      <ActivityIndicator color={Accent} size="small" />
+      <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
+        {ai.phase === 'judging' ? `Checking which ${ai.checking ? `of ${ai.checking} ` : ''}${ai.noun} really fit…` : `Setting the filters for “${ai.question}”…`}
+      </ThemedText>
+    </View>
+  );
+}
+
+/**
+ * The page's tab in the Ask AI panel: a question box, example questions, and the answer with the filters it set
+ * (chips, Undo). The results themselves change on the page. `covers`: the panel is over the page (phone sheet,
+ * large popup), so it offers a button to close and see them.
+ */
+export function PageAiPanel({ covers }: { covers: boolean }) {
+  const theme = useTheme();
+  const info = usePageAi();
+  const credits = useCredits();
+  const [text, setText] = useState('');
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const box = useGrowingInput(input, 44, 160);
+  if (!info) return null;
+  const { ai, placeholder, ideas } = info.handle as PageAiHandle;
+
+  const write = (t: string) => {
+    setText(t.slice(0, AI_QUESTION_MAX));
+    box.grow();
+  };
+  const send = (q = text) => {
+    if (!q.trim() || ai.busy) return;
+    void ai.ask(q);
+    setText('');
+    box.reset();
+  };
+  const r = ai.result;
+  return (
+    <View style={{ gap: Spacing.three }}>
+      {!r && !ai.busy ? (
         <ThemedText type="small" themeColor="textSecondary">
-          {ai.phase === 'judging' ? `Checking which ${ai.checking ? `of ${ai.checking} ` : ''}${ai.noun} really fit…` : `Setting the filters for “${ai.question}”…`}
+          {`Ask in your own words. I'll set this page's filters and pick the best ${ai.noun} for you, right here on the page.`}
         </ThemedText>
       ) : null}
+      {r || ai.busy ? (
+        <View style={[styles.asked, { backgroundColor: theme.backgroundSelected }]}>
+          <ThemedText type="small">{ai.busy ? ai.question : r?.question}</ThemedText>
+        </View>
+      ) : null}
+      {ai.busy ? <BusyLine ai={ai} /> : null}
       {ai.error ? (
         <View style={styles.errorRow}>
           <ThemedText type="small" style={{ color: '#D93F3F', flexShrink: 1 }}>
@@ -270,26 +293,83 @@ export function AiSearchBar({
           {ai.error.upgrade ? <TextLink label="Get Travel credits" onPress={() => router.push('/pricing?show=credits')} /> : null}
         </View>
       ) : null}
+      <AiAnswer ai={ai} />
+      {covers && r && !ai.busy && r.fits ? (
+        <Pressable onPress={closeAskBubble} accessibilityRole="button" style={styles.seeBtn}>
+          <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
+            See the {ai.noun} on the page
+          </ThemedText>
+        </Pressable>
+      ) : null}
+      <View style={[styles.field, styles.panelField, { borderColor: Accent, backgroundColor: theme.backgroundElement }]}>
+        <TextInput
+          ref={input}
+          multiline
+          value={text}
+          onChangeText={write}
+          onContentSizeChange={box.onContentSizeChange}
+          onKeyPress={(e) => {
+            const k = e.nativeEvent as unknown as { key: string; shiftKey?: boolean; preventDefault?: () => void };
+            if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey) {
+              (e as unknown as { preventDefault: () => void }).preventDefault();
+              send();
+            }
+          }}
+          maxLength={AI_QUESTION_MAX}
+          editable={!ai.busy}
+          placeholder={r ? 'Ask another…' : placeholder}
+          placeholderTextColor={theme.textSecondary}
+          style={[styles.input, styles.panelInput, { color: theme.text, height: box.height }]}
+          accessibilityLabel={`Ask AI to search ${info.label.replace(/^\S+\s/, '')}`}
+        />
+        {ai.busy ? (
+          <View style={styles.send}>
+            <ActivityIndicator color="#ffffff" size="small" />
+          </View>
+        ) : (
+          <Pressable onPress={() => send()} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Search with AI" style={[styles.send, { opacity: text.trim() ? 1 : 0.45 }]}>
+            <LineIcon name="arrowUp" color="#ffffff" size={18} />
+          </Pressable>
+        )}
+      </View>
+      {!r && !ai.busy ? (
+        <View style={styles.ideas}>
+          {ideas.map((i) => (
+            <Pressable
+              key={i}
+              onPress={() => send(i)}
+              accessibilityRole="button"
+              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.idea, { borderColor: hovered ? Accent : theme.backgroundSelected }]}>
+              <ThemedText type="small" numberOfLines={1}>
+                {i}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+        Free unless it finds something{credits ? ` · ${shortCredits(credits.total)} left` : ''}. For anything else, switch to Ask anything.
+      </ThemedText>
     </View>
   );
 }
 
-/** The ✨ AI switch: a small pill, green when on. */
+/** The ✨ Ask AI button: a small pill, green while the panel is open on this page's tab. */
 function AiToggle({ on, locked, onPress }: { on: boolean; locked: boolean; onPress: () => void }) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="switch"
-      accessibilityState={{ checked: on }}
-      accessibilityLabel={locked ? 'AI search: sign up free to use it' : on ? 'Turn off AI search' : 'Search with AI'}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: on }}
+      accessibilityLabel={locked ? 'AI search: sign up free to use it' : on ? 'Close AI search' : 'Search with AI'}
       style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.toggle,
         on ? { backgroundColor: Accent, borderColor: Accent } : { backgroundColor: theme.background, borderColor: hovered ? Accent : theme.backgroundSelected },
       ]}>
       {locked ? <LineIcon name="lock" color={theme.textSecondary} size={12} /> : <ThemedText style={{ fontSize: 13 }}>✨</ThemedText>}
       <ThemedText type="smallBold" style={{ color: on ? '#ffffff' : theme.text, fontSize: 13 }}>
-        {on ? 'AI on' : 'Ask AI'}
+        Ask AI
       </ThemedText>
     </Pressable>
   );
@@ -411,7 +491,6 @@ function TextLink({ label, onPress, strong }: { label: string; onPress: () => vo
 }
 
 const styles = StyleSheet.create({
-  fieldRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   field: { minWidth: 260, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1.5, borderRadius: 999, padding: 5, paddingLeft: Spacing.three },
   input: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 8, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   send: { width: 36, height: 36, borderRadius: 18, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
@@ -420,7 +499,11 @@ const styles = StyleSheet.create({
   inside: { position: 'absolute', right: 8, top: 0, bottom: 0, justifyContent: 'center' },
   ideas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   idea: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
-  cost: { fontSize: 12, marginLeft: 'auto' },
+  busyRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  asked: { alignSelf: 'flex-end', maxWidth: '85%', borderRadius: 16, borderBottomRightRadius: 4, paddingHorizontal: 12, paddingVertical: 8 },
+  panelField: { minWidth: 0, alignItems: 'flex-end', borderRadius: 22 },
+  panelInput: { paddingVertical: 10, textAlignVertical: 'top' },
+  seeBtn: { alignSelf: 'flex-start', backgroundColor: Accent, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
   errorRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
   answer: { borderRadius: 14, borderLeftWidth: 3, padding: Spacing.three, gap: Spacing.two },
   answerHead: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },

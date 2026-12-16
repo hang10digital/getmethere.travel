@@ -65,6 +65,8 @@ export const askInBubble = (q: string) => {
   const m = q.trim().slice(0, ASK_MESSAGE_MAX);
   if (!m) return;
   waiting = { q: m, n: ++asks };
+  // It's for the general chat, so on a Discover page the panel shows "Ask anything", not the page's tab.
+  pageMode = false;
   openAskBubble();
 };
 /** Changes each time askInBubble is called (0 before). */
@@ -331,4 +333,35 @@ export const takeTripAssistantAsk = (tripId: string) => {
   const t = tripAsk.text;
   tripAsk = null;
   return t;
+};
+
+/**
+ * A Discover page's ✨ AI search (components/ai-search.tsx), while that page is on screen: the panel then has a
+ * page tab ("✈ Flight deals") beside "Ask anything", where a question sets the page's filters and picks.
+ * `handle` is the page's search; this file doesn't look inside it.
+ */
+export type PageAiInfo = { key: symbol; label: string; handle: unknown };
+let pageAi: PageAiInfo | null = null;
+export const setPageAi = (info: PageAiInfo) => {
+  pageAi = info;
+  emit();
+};
+export const clearPageAi = (key: symbol) => {
+  if (pageAi?.key !== key) return;
+  pageAi = null;
+  emit();
+};
+export const usePageAi = () => useSyncExternalStore(subscribe, () => pageAi, () => null);
+
+/** Which tab shows on a page with AI search: the page's own (true) or "Ask anything". Remembered this visit. */
+let pageMode = true;
+export const setBubblePageMode = (on: boolean) => {
+  pageMode = on;
+  emit();
+};
+export const useBubblePageMode = () => useSyncExternalStore(subscribe, () => pageMode, () => true);
+/** The ✨ Ask AI button by a Discover search bar: opens the panel on the page's tab. */
+export const openPageAi = () => {
+  pageMode = true;
+  openAskBubble();
 };

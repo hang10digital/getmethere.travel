@@ -253,7 +253,6 @@ function FlightPointsScreenBody() {
           ai={ai}
           placeholder="Ask: business class to Europe for two"
           ideas={['Business class to Europe for two', 'Cheap points trips to Asia I can book', 'Nonstop to Hawaii in spring']}
-          extra={alertBits}
           renderOff={(toggle) => (
             <View style={styles.fields}>
               <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" idle={home ? [{ label: home, detail: 'Home' }] : []} />
