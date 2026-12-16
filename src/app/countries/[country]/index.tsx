@@ -10,6 +10,7 @@ import { useCountryPractical } from '@/components/country-practical';
 import { EventCard } from '@/components/event-ui';
 import { GuideTeaser } from '@/components/guide-ui';
 import { HeroFacts } from '@/components/hero-facts';
+import { SaveToTripLink } from '@/components/trip-save';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { ListCard } from '@/components/list-ui';
 import { PhotoCredit } from '@/components/photo-credit';
@@ -140,8 +141,12 @@ function Country({ code }: { code: string }) {
         votes={<VoteArrows votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} onSave={votes.save} onRemove={votes.remove} />}
         trips={entry?.trips ?? 0}
         cities={entry?.cities.length ?? 0}
-        save={{ kind: 'country', key: code, name, location: entry?.continent, photoUrl: cover?.url }}
-      />
+        save={{ kind: 'country', key: code, name, location: entry?.continent, photoUrl: cover?.url }}>
+        {/* The link aligns itself to the top; centre it on the facts row. */}
+        <View style={{ alignSelf: 'center' }}>
+          <SaveToTripLink thing={{ kind: 'country', key: code, name, location: entry?.continent, photoUrl: cover?.url }} label="Add to trip" quiet />
+        </View>
+      </HeroFacts>
 
       {facts ? <ThemedText style={styles.blurb}>{guide?.dek ?? facts.blurb}</ThemedText> : guide ? <ThemedText style={styles.blurb}>{guide.dek}</ThemedText> : null}
       <GuideTeaser guide={guide} href={countryGuideHref(code)} name={name} admin={admin} />

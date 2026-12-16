@@ -10,6 +10,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { addItem, deleteItem, loadTrip } from '@/lib/api';
 import { useAreaPlaces, useCityAreas } from '@/lib/areas';
 import { formatDay } from '@/lib/dates';
+import { factsFor } from '@/lib/country-facts';
+import { useCountry } from '@/lib/country-pages';
 import { useGuide } from '@/lib/guides';
 import { cityKeyFromParam, type Place } from '@/lib/discover';
 import { dayStop } from '@/lib/day-stops';
@@ -24,6 +26,7 @@ import type { ItineraryItem } from '@/lib/types';
 import { DayPicker } from './day-picker';
 import { useGuidePlaces } from './guide-ui';
 import { ItemSheet } from './itinerary-views';
+import { cityHref } from './place-card';
 import { LineIcon } from './line-icon';
 import { photoSubject } from './list-ui';
 import { HoverHint } from './hover-hint';
@@ -232,6 +235,7 @@ export function ResourceSheet({
         {r.kind === 'list' ? <ListEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'area' ? <AreaEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'city' ? <CityEntries resource={r} render={renderEntries} /> : null}
+        {r.kind === 'country' ? <CountryEntries resource={r} /> : null}
         {r.kind === 'guide' ? <GuideEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'trip' ? <TripEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'day' ? <DayEntries resource={r} render={renderEntries} editable={editable} onAddWholeDay={onAddWholeDay} /> : null}
@@ -312,6 +316,7 @@ export function ResourcePreview({ resource: r }: { resource: TripResource }) {
       {r.kind === 'list' ? <ListEntries resource={r} render={render} /> : null}
       {r.kind === 'area' ? <AreaEntries resource={r} render={render} /> : null}
       {r.kind === 'city' ? <CityEntries resource={r} render={render} /> : null}
+      {r.kind === 'country' ? <CountryEntries resource={r} /> : null}
       {r.kind === 'guide' ? <GuideEntries resource={r} render={render} /> : null}
       {r.kind === 'trip' ? <TripEntries resource={r} render={render} preview /> : null}
       {r.kind === 'day' ? <DayEntries resource={r} render={render} editable={false} /> : null}
@@ -434,6 +439,42 @@ function CityEntries({ resource: r, render }: { resource: TripResource; render: 
           </ThemedText>
         </Pressable>
       ) : null}
+    </>
+  );
+}
+
+/**
+ * A country saved to a trip: its short blurb and the cities travellers go to most there, each opening its
+ * city page (where places can be added). A country has no places of its own to add.
+ */
+function CountryEntries({ resource: r }: { resource: TripResource }) {
+  const { entry, loading } = useCountry(r.key);
+  const blurb = factsFor(r.key)?.blurb;
+  const cities = entry?.cities.slice(0, 8) ?? [];
+  return (
+    <>
+      {blurb ? (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={3}>
+          {blurb}
+        </ThemedText>
+      ) : null}
+      <ThemedText type="small" style={{ fontWeight: '700' }}>
+        {loading ? 'Loading cities…' : cities.length ? 'Cities travellers go to most' : `No city guides for ${r.name} yet.`}
+      </ThemedText>
+      <View style={{ gap: Spacing.two }}>
+        {cities.map((c) => (
+          <Link key={c.key} href={cityHref(c)} asChild>
+            <Pressable hitSlop={4} accessibilityRole="link" style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two }}>
+              <ThemedText style={{ fontWeight: '600' }} numberOfLines={1}>
+                {c.name}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {c.tripCount ? `${c.tripCount} ${c.tripCount === 1 ? 'trip' : 'trips'}` : ''} ↗
+              </ThemedText>
+            </Pressable>
+          </Link>
+        ))}
+      </View>
     </>
   );
 }
