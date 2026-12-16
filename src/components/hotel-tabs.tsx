@@ -8,7 +8,7 @@ import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
 export type HotelTab = 'home' | 'deals' | 'search' | 'points' | 'brands';
-const TABS: { value: HotelTab; label: string; href: '/hotels' | '/hotels/browse' | '/hotels/search' | '/hotels/points' | '/hotels/brands' }[] = [
+export const HOTEL_TABS: { value: HotelTab; label: string; href: '/hotels' | '/hotels/browse' | '/hotels/search' | '/hotels/points' | '/hotels/brands' }[] = [
   { value: 'home', label: 'Home', href: '/hotels' },
   { value: 'deals', label: 'Browse', href: '/hotels/browse' },
   { value: 'search', label: 'Search', href: '/hotels/search' },
@@ -29,7 +29,7 @@ export function HotelTabs({ active, intro }: { active: HotelTab; intro?: string 
       intro={intro}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
-          {TABS.map((t) => {
+          {HOTEL_TABS.map((t) => {
             const on = t.value === active;
             return (
               <Link key={t.value} href={t.href} asChild>

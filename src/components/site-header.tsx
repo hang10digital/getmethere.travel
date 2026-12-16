@@ -14,6 +14,7 @@ import { friendLists, selectAllUnreadMentions, selectCurrentUser, selectFriendsh
 
 import { AccountMenu } from './account-menu';
 import { EXPLORE_PATHS } from './explore-ui';
+import { discoverSectionFor } from './section-bar';
 import { NotificationBell } from './notifications-ui';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
@@ -107,7 +108,7 @@ export function SiteHeader() {
               l.href === '/'
                 ? pathname === '/'
                 : l.href === '/discover'
-                ? pathname.startsWith('/discover') || pathname.startsWith('/places') || pathname.startsWith('/lounges') || EXPLORE_PATHS.some((p) => pathname.startsWith(p))
+                ? pathname.startsWith('/discover') || pathname.startsWith('/places') || pathname.startsWith('/lounges') || EXPLORE_PATHS.some((p) => pathname.startsWith(p)) || !!discoverSectionFor(pathname)
                 : l.href === '/trips'
                   ? pathname.startsWith('/trips') && !pathname.startsWith('/trips/ai')
                   : pathname.startsWith(l.href);
