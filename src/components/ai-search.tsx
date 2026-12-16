@@ -294,7 +294,7 @@ export function PageAiPanel({ covers }: { covers: boolean }) {
         </View>
       ) : null}
       <AiAnswer ai={ai} />
-      {covers && r && !ai.busy && r.fits ? (
+      {covers && r && !ai.busy && r.fits && !r.empty && ai.matches?.size !== 0 ? (
         <Pressable onPress={closeAskBubble} accessibilityRole="button" style={styles.seeBtn}>
           <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
             See the {ai.noun} on the page
