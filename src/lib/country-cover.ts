@@ -1,4 +1,5 @@
-import { commonsName, commonsThumb, type CityCover } from './city-photos';
+import { commonsName, commonsThumb } from './commons';
+import type { CityCover } from './city-photos';
 import { COUNTRY_COVERS } from './country-covers-data';
 
 /** A country's own cover photo (country-covers-data.ts), or null: never a city's photo. */

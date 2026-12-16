@@ -1,5 +1,5 @@
 import { airportByCode } from './flight-times';
-import { airportCoords, kmBetweenAirports } from './travel-stats';
+import { airportCoords, kmBetweenAirports } from './airport-coords';
 
 /**
  * Maths for the Resources tools, all offline: flight distance, a rough flight time and CO₂ figure, time

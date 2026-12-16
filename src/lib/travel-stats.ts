@@ -1,6 +1,6 @@
 import { airlineCodeOf } from './airlines';
 import { airlineInfo } from './airline-guide';
-import { AIRPORT_COORDS } from './airport-coords-data';
+import { airportCoords, kmBetweenAirports } from './airport-coords';
 import { COUNTRIES, countryByCode, countryByName } from './countries';
 import { tripFacts } from './explore';
 import { airportByCode, findAirport, itemLegs } from './flight-times';
@@ -26,28 +26,7 @@ export const UN_COUNTRIES = COUNTRIES.filter((c) => !NOT_UN.has(c.code)).length;
 export const ALL_CONTINENTS = 7;
 const EARTH_KM = 40_075;
 
-let coords: Map<string, [number, number]> | null = null;
-export function airportCoords(code: string | undefined): [number, number] | null {
-  if (!code) return null;
-  if (!coords) {
-    coords = new Map();
-    for (const line of AIRPORT_COORDS.split('\n')) {
-      const [c, lat, lng] = line.split(' ');
-      coords.set(c, [Number(lat), Number(lng)]);
-    }
-  }
-  return coords.get(code.toUpperCase()) ?? null;
-}
-
-const toRad = (d: number) => (d * Math.PI) / 180;
-/** Great-circle kilometres between two airports, or null when either is unknown. */
-export function kmBetweenAirports(a: string | undefined, b: string | undefined): number | null {
-  const p = airportCoords(a);
-  const q = airportCoords(b);
-  if (!p || !q) return null;
-  const h = Math.sin(toRad(q[0] - p[0]) / 2) ** 2 + Math.cos(toRad(p[0])) * Math.cos(toRad(q[0])) * Math.sin(toRad(q[1] - p[1]) / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(h));
-}
+export { airportCoords, kmBetweenAirports };
 
 const DAY = 86_400_000;
 const parse = (d: string) => Date.parse(`${d}T00:00:00Z`);

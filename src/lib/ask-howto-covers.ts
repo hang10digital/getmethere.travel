@@ -1,4 +1,4 @@
-import { commonsThumb } from './city-photos';
+import { commonsThumb } from './commons';
 
 /**
  * Cover photos for the Ask AI "Points how-to" / tool cards that point at a page rather than an article
