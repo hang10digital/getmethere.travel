@@ -86,7 +86,7 @@ export function PublicHome() {
       <AskBox />
 
       {cities.length > 0 && (
-        <Shelf title="Popular cities" hint="Where travellers are going" more={{ href: '/cities', label: 'All cities' }}>
+        <Shelf title="Popular cities" hint="Where travellers are going" more={{ href: '/cities/all', label: 'All cities' }}>
           {cities.map((c) => (
             <CityCard key={c.key} city={c} />
           ))}
@@ -94,7 +94,7 @@ export function PublicHome() {
       )}
 
       {trips.length > 0 && (
-        <Shelf title="Trips people love" hint="Copy any trip and make it yours" more={{ href: '/discover', label: 'Discover trips' }}>
+        <Shelf title="Trips people love" hint="Copy any trip and make it yours" more={{ href: '/discover/trips', label: 'Discover trips' }}>
           {trips.map((trip) => (
             <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={facts.get(trip.id)?.places[0] ?? ''} />
           ))}
