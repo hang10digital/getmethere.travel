@@ -7,7 +7,7 @@ import { centsLabel, POINT_VALUES } from '@/lib/points';
 import { fullName, rewardsHref, rewardsPrograms, type RewardsKind } from '@/lib/rewards';
 import type { LearnBlock } from '@/lib/rewards-learn';
 
-import { Callout, Checklist, Compare, IconCards, InfoTable, Rich, Steps, ToolCards } from './article-ui';
+import { Callout, Checklist, Compare, Faq, IconCards, InfoTable, Rich, Steps, ToolCards } from './article-ui';
 import { ThemedText } from './themed-text';
 
 /** One block of a points how-to (see rewards-learn.ts). */
@@ -29,6 +29,8 @@ export function LearnBlockView({ block }: { block: LearnBlock }) {
       return <Compare good={block.good} poor={block.poor} />;
     case 'checklist':
       return <Checklist items={block.items} />;
+    case 'faq':
+      return <Faq items={block.items} />;
     case 'tools':
       return <ToolCards items={block.items} />;
     case 'formula':

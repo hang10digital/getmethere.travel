@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
@@ -9,13 +9,13 @@ import { Photo } from './place-card';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
 
-/** The points how-tos as photo cards: cover, title, one line and the reading time. */
-export function LearnTiles({ guides, max = 3 }: { guides: LearnGuide[]; max?: number }) {
+/** How-tos (points or travel) as photo cards: cover, title, one line and the reading time. */
+export function LearnTiles({ guides, max = 3, base = '/rewards/learn' }: { guides: LearnGuide[]; max?: number; /** Where each guide's page lives: /rewards/learn (points) or /how-to (travel). */ base?: string }) {
   const theme = useTheme();
   return (
     <Grid minWidth={240} max={max} rowGap={Spacing.four}>
       {guides.map((g) => (
-        <Link key={g.id} href={`/rewards/learn/${g.id}`} asChild>
+        <Link key={g.id} href={`${base}/${g.id}` as Href} asChild>
           <Pressable style={styles.tile}>
             <View style={styles.photo}>
               <Photo id={`learn-${g.id}`} url={learnCover(g, 960)} icon="✈️" height={150} now />

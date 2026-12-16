@@ -26,6 +26,8 @@ export type LearnBlock =
   /** Good uses against poor ones. */
   | { kind: 'compare'; good: { title: string; items: string[] }; poor: { title: string; items: string[] } }
   | { kind: 'checklist'; items: string[] }
+  /** Short questions and answers. */
+  | { kind: 'faq'; items: { q: string; a: string }[] }
   /** (cash − fees) ÷ points, worked through once. */
   | { kind: 'formula' }
   /** Our cents-a-point values, live from points.ts, as bars. */

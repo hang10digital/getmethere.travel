@@ -11,7 +11,9 @@ import { curatedCover, useCityCover } from '@/lib/city-photos';
 import { cityKeyOf, slug, type City } from '@/lib/discover';
 import { guideFor, readingMinutes } from '@/lib/guides';
 import { GUIDE_SEEDS } from '@/lib/guides-data';
+import { learnCover, learnMinutes } from '@/lib/rewards-learn';
 import { useStockPhoto } from '@/lib/stock-photos';
+import { HOWTO_GROUPS, howtoPath, type TravelHowto } from '@/lib/travel-howtos';
 import { STAGE_LABEL, type TripStage } from '@/lib/trip-stage';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
@@ -284,6 +286,30 @@ export function GuideCard({ entry }: { entry: GuideEntry }) {
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
           {guide.dek}
+        </ThemedText>
+      </Pressable>
+    </Link>
+  );
+}
+
+/** A travel how-to as a card, same shape as GuideCard: photo, "Before you go · 4 min read", title, blurb. */
+export function HowtoCard({ howto }: { howto: TravelHowto }) {
+  const group = HOWTO_GROUPS.find((g) => g.id === howto.group)?.title ?? 'How-to';
+  return (
+    <Link href={howtoPath(howto) as Href} asChild>
+      <Pressable style={{ gap: Spacing.two }} accessibilityLabel={howto.title}>
+        <View style={styles.guidePhoto}>
+          <LinearGradient colors={['#0f4a44', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <Image source={{ uri: learnCover(howto, 960) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+        </View>
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16, fontWeight: '600' }}>
+          {group} · {learnMinutes(howto)} min read
+        </ThemedText>
+        <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }} numberOfLines={1}>
+          {howto.title}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+          {howto.blurb}
         </ThemedText>
       </Pressable>
     </Link>

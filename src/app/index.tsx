@@ -9,7 +9,7 @@ import { guideHref } from '@/components/guide-ui';
 import { FlightDealCard } from '@/components/flight-deal-card';
 import { IdeaIconRow } from '@/components/home-cards';
 import { AskBox } from '@/components/ask-box';
-import { GuideCard, guideEntries, HomeSlider, QuickDoors, TripStrip, type Slide } from '@/components/home-feed';
+import { GuideCard, guideEntries, HomeSlider, HowtoCard, QuickDoors, TripStrip, type Slide } from '@/components/home-feed';
 import { CityCard, PlacePhoto } from '@/components/place-card';
 import { PublicHome } from '@/components/home-public';
 import { Shelf } from '@/components/shelf';
@@ -52,6 +52,7 @@ import {
 } from '@/lib/store';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
+import { TRAVEL_HOWTOS } from '@/lib/travel-howtos';
 
 const selectAllItems = (s: State) => s.items;
 const selectAllUsers = (s: State) => s.users;
@@ -200,6 +201,7 @@ export default function HomeScreen() {
   const guidePool = guideEntries(eventCityKeys);
   const yours = guidePool.filter((g) => eventCityKeys.includes(g.cityKey));
   const guides = [...shuffled(yours, seed + 0.33), ...shuffled(guidePool.filter((g) => !eventCityKeys.includes(g.cityKey)), seed + 0.44)].slice(0, SHELF_MAX);
+  const howtos = shuffled(TRAVEL_HOWTOS, seed + 0.99).slice(0, SHELF_MAX);
 
   // The slider: one of each kind of thing worth a look, so it reads like a front page and not like My travel.
   // Candidates of each kind; one or two of each are picked fresh on every visit, never the same city twice.
@@ -361,6 +363,12 @@ export default function HomeScreen() {
           ))}
         </Shelf>
       )}
+
+      <Shelf title="Travel how-tos" hint="Insurance, passports, delays, money abroad and more" more={{ href: '/how-to', label: 'All how-tos' }}>
+        {howtos.map((h) => (
+          <HowtoCard key={h.id} howto={h} />
+        ))}
+      </Shelf>
 
       <ErrorText message={followError} />
       {followed.length > 0 && (

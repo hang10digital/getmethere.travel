@@ -111,7 +111,7 @@ export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards
   const head = (
     <View style={[styles.head, { borderBottomColor: theme.backgroundSelected }]}>
       <ThemedText type="smallBold" style={styles.headKicker} numberOfLines={1}>
-        {KICKER[card.kind]}
+        {card.kind === 'howto' && card.travel ? 'Travel how-to' : KICKER[card.kind]}
       </ThemedText>
       {count > 1 ? (
         <View style={styles.nav}>
@@ -339,11 +339,21 @@ function Body({ card }: { card: LookCard }) {
   if (card.kind === 'howto') {
     return (
       <>
-        <Banner colors={['#0f4a44', '#0E9F8B']} icon="💡" />
-        <Title title={card.title} sub="Rewards" />
+        <Banner colors={['#0f4a44', '#0E9F8B']} icon={card.photo ? '' : '💡'} image={card.photo} />
+        <Title title={card.title} sub={card.travel ? 'Travel how-to · checked against official sources' : 'Rewards'} />
         <ThemedText type="small" style={{ lineHeight: 20 }}>
           {card.blurb}
         </ThemedText>
+        {card.sections?.length ? (
+          <View style={{ gap: 6 }}>
+            <ThemedText type="smallBold">In this article</ThemedText>
+            {card.sections.map((s) => (
+              <ThemedText key={s} type="small" themeColor="textSecondary" style={{ lineHeight: 20 }}>
+                · {s}
+              </ThemedText>
+            ))}
+          </View>
+        ) : null}
       </>
     );
   }
