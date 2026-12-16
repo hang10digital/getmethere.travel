@@ -19,7 +19,8 @@
  */
 import { createHash, randomInt } from 'node:crypto';
 
-import { reply, signedInUser } from './_ai';
+import { reply, serviceMe, signedInUser } from './_ai';
+import { sendTemplate } from './_email';
 import { supabaseConfig } from './_profile';
 
 /** A website on a free mail provider's domain (a Google Site, say) can't vouch for anyone's address. */
@@ -119,22 +120,8 @@ export async function POST(request: Request): Promise<Response> {
   });
   if (!saved.ok) return reply({ error: 'Couldn’t start the check. Please try again.' }, 500);
 
-  const sent = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      from,
-      to: [email],
-      subject: `${code} is your code for ${claim.place_name}`.slice(0, 200),
-      text: [
-        `Your getmethere code is ${code}.`,
-        '',
-        `Type it on the claim page to verify that you run ${claim.place_name}. It works for 30 minutes.`,
-        '',
-        'If you didn’t ask for this, you can ignore this email: nothing changes without the code.',
-      ].join('\n'),
-    }),
-  }).catch(() => null);
+  const svc = serviceMe();
+  const sent = svc ? await sendTemplate(svc, 'business_code', email, { code, place: claim.place_name }) : null;
   if (!sent?.ok) return reply({ error: 'The email didn’t send. Check the address and try again.' }, 502);
   return reply({ sent: true, to: email, approves: !!site });
 }

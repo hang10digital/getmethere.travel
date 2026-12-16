@@ -7,12 +7,11 @@
  * forward from). They type the code in the app, which confirms it with account_email_verify (sender-emails.sql);
  * after that, email import (api/email-in.ts) reads mail from that address as theirs.
  *
- * Env: RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY, optional EMAIL_REPLY_FROM / EMAIL_IN_DOMAIN.
+ * Env: RESEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY, optional EMAIL_REPLY_FROM / EMAIL_IN_DOMAIN. Words: Admin → Emails (sender_code).
  */
-import { reply, signedInUser } from './_ai';
+import { reply, serviceMe, signedInUser } from './_ai';
+import { sendTemplate } from './_email';
 import { supabaseConfig } from './_profile';
-
-const DOMAIN = (process.env.EMAIL_IN_DOMAIN || 'in.getmethere.travel').toLowerCase();
 
 export async function POST(request: Request): Promise<Response> {
   const c = supabaseConfig();
@@ -45,16 +44,8 @@ export async function POST(request: Request): Promise<Response> {
   }
   const code = (await res.json()) as string;
 
-  const sent = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      from: process.env.EMAIL_REPLY_FROM || `getmethere.travel <plans@${DOMAIN}>`,
-      to: [email],
-      subject: `${code} is your getmethere.travel code`,
-      text: `Your code is ${code}\n\nType it in getmethere.travel to forward bookings from this address. It works for 30 minutes.\n\nIf you didn't ask for this, you can ignore this email.`,
-    }),
-  });
+  const svc = serviceMe();
+  const sent = svc ? await sendTemplate(svc, 'sender_code', email, { code }) : { ok: false };
   if (!sent.ok) return reply({ error: 'Couldn’t send the code. Try again in a minute.' }, 502);
   return reply({ ok: true });
 }

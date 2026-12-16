@@ -25,7 +25,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { waitUntil } from '@vercel/functions';
 
-import { aiModel, creditsFor, fallbackOptions, ITEM_RULES, ITEM_SCHEMA, linkPlaces, minAskCredits, rest, rpc, runClaude, type DraftItem, type Me } from './_ai';
+import { aiModel, creditsFor, fallbackOptions, ITEM_RULES, ITEM_SCHEMA, linkPlaces, minAskCredits, rest, rpc, runClaude, serviceMe, type DraftItem, type Me } from './_ai';
+import { sendTemplate } from './_email';
 import { supabaseConfig } from './_profile';
 import { BANK_CURRENCIES, PROGRAMS } from '../src/lib/wallet';
 import { EMAIL_OVERDRAFT, GMAIL_CONFIRM_SENDER, looksLikeStatement, senderProgram } from '../src/lib/statement-senders';
@@ -548,7 +549,7 @@ async function handle(emailId: string, to: string[]): Promise<void> {
       const notes = STATEMENT_PLANS.includes(sender.plan) ? await applyStatements(db, userId, parsed.statements) : [];
       if (notes.length) {
         await patch(db, `email_imports?id=eq.${importId}`, { status: 'done', summary: statementSummary(notes), items: notes, credits, updated_at: new Date().toISOString() });
-        if (process.env.EMAIL_REPLY_FROM) await sendReply(from, subject, 'statement', notes.length, 0).catch(() => undefined);
+        if (process.env.RESEND_API_KEY) await sendReply(from, subject, 'statement', notes.length, 0).catch(() => undefined);
         return;
       }
     }
@@ -602,27 +603,24 @@ async function handle(emailId: string, to: string[]): Promise<void> {
       credits,
       updated_at: new Date().toISOString(),
     });
-    if (process.env.EMAIL_REPLY_FROM) await sendReply(from, subject, status, items.length, saved.length).catch(() => undefined);
+    if (process.env.RESEND_API_KEY) await sendReply(from, subject, status, items.length, saved.length).catch(() => undefined);
   } catch (e) {
     console.error('email-in', e);
     await patch(db, `email_imports?id=eq.${importId}`, { status: 'failed', updated_at: new Date().toISOString() });
   }
 }
 
-/** A short "Got it" back to the traveller (only to an already verified account email). */
+/** A short "Got it" back to the traveller (only to an already verified account email). Words: Admin → Emails (import_*). */
 async function sendReply(to: string, subject: string, status: string, plans: number, files: number) {
-  const lines: Record<string, string> = {
-    ready: `We found ${plans} plan${plans === 1 ? '' : 's'}${files ? ` and saved ${files} file${files === 1 ? '' : 's'}` : ''}. Open the trip on getmethere.travel to review and add them.`,
-    not_travel: `We couldn't find a booking in this email${files ? `, but saved ${files} file${files === 1 ? '' : 's'} to the trip` : ''}.`,
-    no_credits: `You're out of Travel credits (we let email reads go a little below zero, and that's used up), so we couldn't read this one${files ? `. We saved ${files} file${files === 1 ? '' : 's'} to the trip` : ''}. Top up and forward it again.`,
-    statement: `We updated ${plans} balance${plans === 1 ? '' : 's'} in your Wallet from this statement.`,
-    needs_plan: `Reading booking emails comes with Explorer and Jetsetter${files ? `. We saved ${files} file${files === 1 ? '' : 's'} to the trip` : ''}.`,
-  };
-  if (!lines[status]) return;
-  await fetch(`${RESEND}/emails`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: process.env.EMAIL_REPLY_FROM, to: [to], subject: `Re: ${subject}`.slice(0, 200), text: lines[status] }),
+  const key = { ready: 'import_ready', not_travel: 'import_not_travel', no_credits: 'import_no_credits', statement: 'import_statement', needs_plan: 'import_needs_plan' }[status];
+  const svc = serviceMe();
+  if (!key || !svc) return;
+  const n = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`;
+  await sendTemplate(svc, key, to, {
+    subject: subject || 'your booking',
+    plans: n(plans, status === 'statement' ? 'balance' : 'plan'),
+    files_line: files ? ` and saved ${n(files, 'file')}` : '',
+    files_saved: files ? (status === 'not_travel' ? `, but saved ${n(files, 'file')} to the trip` : `. We saved ${n(files, 'file')} to the trip`) : '',
   });
 }
 

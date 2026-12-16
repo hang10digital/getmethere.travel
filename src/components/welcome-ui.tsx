@@ -7,7 +7,8 @@ import { Button } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { saveWelcome } from '@/lib/api';
 import { selectCurrentUser, useStore } from '@/lib/store';
-import { stepsFilled, useWelcome, WELCOME_STEPS } from '@/lib/welcome';
+import { requestWelcomeEmail } from '@/lib/email-admin';
+import { isNewAccount, stepsFilled, useWelcome, WELCOME_STEPS } from '@/lib/welcome';
 
 /** Pages a new account lands on after signing up with nothing else to do: the welcome may open over them. */
 const LANDINGS = new Set(['/', '/home', '/trips']);
@@ -22,6 +23,10 @@ export function WelcomeHost() {
   const user = useStore(selectCurrentUser);
   const pathname = usePathname();
   const { autoOpen } = useWelcome();
+  // The welcome email, once (the server checks the account is new and it hasn't gone before).
+  useEffect(() => {
+    if (user && isNewAccount()) requestWelcomeEmail();
+  }, [user]);
   useEffect(() => {
     if (!user || !autoOpen || opened || !LANDINGS.has(pathname)) return;
     // A moment's pause so a resumed action (join-prompt.ts) on this page finishes first.
