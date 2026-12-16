@@ -21,40 +21,112 @@ import { json } from './_travelpayouts';
 
 const UA = { 'User-Agent': 'getmethere.travel (travel tools)', Accept: 'application/json, application/xml, text/xml' };
 
-type Delay = { airport: string; kind: string; reason: string; detail: string };
-
-const REASON_WORDS: Record<string, string> = { WX: 'weather', VOL: 'busy airspace', RWY: 'runway work', EQ: 'equipment', EQUIPMENT: 'equipment', STAFF: 'air traffic staffing', MIT: 'spacing between flights', TM: 'traffic management', 'TM INITIATIVES': 'traffic management' };
 const KIND_WORDS: Record<string, string> = { 'General Arrival/Departure Delay Info': 'Delays', 'Ground Delay Programs': 'Ground delay', 'Ground Stops': 'Ground stop', 'Airport Closures': 'Closed' };
 
-/** FAA codes like "TM Initiatives:MIT:VOL" or "WX:Thunderstorms" → "spacing between flights, busy airspace". */
-function plainReason(raw: string): string {
-  const parts = raw.split(':').map((p) => p.trim()).filter(Boolean);
-  const words = parts.map((p) => REASON_WORDS[p.toUpperCase()] ?? (p === p.toUpperCase() && p.length <= 5 ? '' : p.toLowerCase()));
-  const kept = [...new Set(words.filter(Boolean))].filter((w, i, all) => !(w === 'traffic management' && all.length > 1));
-  return kept.join(', ') || raw;
+type Delay = { airport: string; kind: string; reason: string; detail: string; since?: string; until?: string };
+
+/** FAA reason words → plain English. Keys are upper case; anything not here is lower-cased as is. */
+const REASON_WORDS: Record<string, string> = {
+  WX: 'weather', VOL: 'busy airspace', 'AIRPORT VOLUME': 'busy airport', RWY: 'runway work', 'RUNWAY CONSTRUCTION': 'runway work', EQ: 'equipment', EQUIPMENT: 'equipment', 'EQUIPMENT OUTAGE': 'equipment fault',
+  STAFF: 'air traffic staffing', STAFFING: 'air traffic staffing', MIT: 'spacing between flights', TM: 'traffic management', 'TM INITIATIVES': 'traffic management', 'COMPACTED DEMAND': 'too many flights at once',
+  'LOW CEILINGS': 'low cloud', 'LOW VISIBILITY': 'low visibility', TSTORMS: 'thunderstorms', 'SNOW/ICE': 'snow and ice', 'OTHER': '', 'NON-WEATHER': '',
+};
+/** FAA en-route centres (ARTCCs) named in reasons, like "ZBW / VOL". */
+const CENTERS: Record<string, string> = {
+  ZAB: 'Albuquerque', ZAN: 'Anchorage', ZAU: 'Chicago', ZBW: 'Boston', ZDC: 'Washington', ZDV: 'Denver', ZFW: 'Dallas–Fort Worth', ZHN: 'Honolulu', ZHU: 'Houston', ZID: 'Indianapolis', ZJX: 'Jacksonville', ZKC: 'Kansas City',
+  ZLA: 'Los Angeles', ZLC: 'Salt Lake City', ZMA: 'Miami', ZME: 'Memphis', ZMP: 'Minneapolis', ZNY: 'New York', ZOA: 'Oakland', ZOB: 'Cleveland', ZSE: 'Seattle', ZTL: 'Atlanta', ZSU: 'San Juan',
+};
+
+/** FAA codes like "TM Initiatives:MIT:VOL" or "ZBW / VOL, Compacted Demand" → "busy airspace, too many flights at once (Boston airspace)". */
+export function plainReason(raw: string): string {
+  // Closures quote the NOTAM itself ("!SNA 11/003 SNA AD AP CLSD"), which means nothing to a traveller.
+  if (raw.trim().startsWith('!')) return 'notice to pilots (NOTAM)';
+  const parts = raw.split(/[:/,]/).map((p) => p.trim()).filter(Boolean);
+  const centers = parts.filter((p) => CENTERS[p.toUpperCase()]).map((p) => CENTERS[p.toUpperCase()]);
+  const words = parts
+    .filter((p) => !CENTERS[p.toUpperCase()])
+    .map((p) => REASON_WORDS[p.toUpperCase()] ?? (p === p.toUpperCase() && p.length <= 5 ? '' : p.toLowerCase()));
+  const kept = [...new Set(words.filter(Boolean))].filter((w, i, all) => !((w === 'traffic management' || w === 'weather') && all.length > 1));
+  const text = kept.join(', ') || (centers.length ? 'busy airspace' : raw.toLowerCase());
+  return centers.length ? `${text} (${centers.join(', ')} airspace)` : text;
 }
 
-/** FAA NAS status XML → a flat list of current programs by airport. */
-async function faaDelays(): Promise<Delay[] | null> {
+/** "1 hour and 28 minutes" → "1h 28m"; "45 minutes" → "45m". */
+export function shortSpan(s: string): string {
+  const h = /(\d+)\s*hours?/i.exec(s)?.[1];
+  const m = /(\d+)\s*min/i.exec(s)?.[1];
+  if (!h && !m) return s;
+  return [h && `${h}h`, m && `${m}m`].filter(Boolean).join(' ');
+}
+
+/** "16 minutes" + "30 minutes" → "16–30m"; mixed units keep both. */
+function spanRange(a: string, b: string): string {
+  const x = shortSpan(a);
+  const y = shortSpan(b);
+  return /^\d+m$/.test(x) && /^\d+m$/.test(y) ? `${x.slice(0, -1)}–${y}` : `${x}–${y}`;
+}
+
+/** FAA closure times like "Nov 03 at 07:30 UTC" → ISO, guessing the year nearest now. */
+export function faaUtc(s: string, now = new Date()): string | undefined {
+  const m = /([A-Z][a-z]{2})\s+(\d{1,2})\s+at\s+(\d{1,2}):(\d{2})\s*UTC/.exec(s);
+  if (!m) return undefined;
+  const mon = 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1]) / 3;
+  if (mon < 0 || mon % 1) return undefined;
+  let best: Date | null = null;
+  for (const y of [now.getUTCFullYear() - 1, now.getUTCFullYear(), now.getUTCFullYear() + 1]) {
+    const d = new Date(Date.UTC(y, mon, Number(m[2]), Number(m[3]), Number(m[4])));
+    if (!best || Math.abs(d.getTime() - now.getTime()) < Math.abs(best.getTime() - now.getTime())) best = d;
+  }
+  return best?.toISOString();
+}
+
+const TREND: Record<string, string> = { increasing: 'getting longer', decreasing: 'getting shorter', steady: 'steady' };
+
+/**
+ * FAA NAS status XML → when the FAA last updated it, plus a flat list of current programs by airport. The feed gives
+ * a start time only for closures; ground stops have an end time; delay programs have neither.
+ */
+async function faaDelays(): Promise<{ updated?: string; delays: Delay[] } | null> {
   try {
     const res = await fetch('https://nasstatus.faa.gov/api/airport-status-information', { headers: UA, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return null;
     const xml = await res.text();
     const out: Delay[] = [];
-    const tag = (s: string, name: string) => (new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(s)?.[1] ?? '').trim();
+    const tag = (s: string, name: string) => (new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`).exec(s)?.[1] ?? '').trim();
+    const stamp = Date.parse(tag(xml, 'Update_Time'));
     for (const block of xml.split('<Delay_type>').slice(1)) {
       const kind = tag(block, 'Name');
-      for (const prog of block.split(/<(?:Ground_Stop_Program|Ground_Delay|Airport_Closure|Delay)>/).slice(1)) {
+      // Ground stops come as <Program>, ground delays <Ground_Delay>, arrival/departure delays <Delay>, closures <Airport>.
+      for (const prog of block.split(/<(?:Program|Ground_Stop_Program|Ground_Delay|Airport|Airport_Closure|Delay)>/).slice(1)) {
         const airport = tag(prog, 'ARPT');
         if (!airport) continue;
-        const reason = tag(prog, 'Reason');
-        const detail = [tag(prog, 'Avg') && `average ${tag(prog, 'Avg')}`, tag(prog, 'Max') && `up to ${tag(prog, 'Max')}`, tag(prog, 'End_Time') && `until ${tag(prog, 'End_Time')}`, tag(prog, 'Reopen') && `reopens ${tag(prog, 'Reopen')}`, tag(prog, 'Min') && tag(prog, 'Trend') && `${tag(prog, 'Min')}–${tag(prog, 'Max')}, ${tag(prog, 'Trend')}`]
-          .filter(Boolean)
-          .join(', ');
-        out.push({ airport, kind: KIND_WORDS[kind] ?? (kind || 'Delay'), reason: plainReason(reason), detail });
+        const ad = /<Arrival_Departure[^>]*Type="(\w+)"/.exec(prog)?.[1];
+        const min = tag(prog, 'Min');
+        const max = tag(prog, 'Max');
+        const avg = tag(prog, 'Avg');
+        const trend = tag(prog, 'Trend');
+        const start = tag(prog, 'Start');
+        const reopen = tag(prog, 'Reopen');
+        const end = tag(prog, 'End_Time');
+        const detail = [
+          avg && `Average ${shortSpan(avg)}`,
+          avg && max && `up to ${shortSpan(max)}`,
+          !avg && (min || max) && `${ad ? `${ad === 'Arrival' ? 'Arrivals' : 'Departures'} ` : ''}${min && max ? spanRange(min, max) : shortSpan(max || min)} late`,
+          trend && (TREND[trend.toLowerCase()] ?? trend.toLowerCase()),
+          end && `until ${end}`,
+          reopen && !faaUtc(reopen) && `reopens ${reopen}`,
+        ].filter(Boolean).join(', ');
+        out.push({
+          airport,
+          kind: KIND_WORDS[kind] ?? (kind || 'Delay'),
+          reason: plainReason(tag(prog, 'Reason')),
+          detail: detail ? detail[0].toUpperCase() + detail.slice(1) : '',
+          since: start ? faaUtc(start) : undefined,
+          until: reopen ? faaUtc(reopen) : undefined,
+        });
       }
     }
-    return out;
+    return { updated: Number.isFinite(stamp) ? new Date(stamp).toISOString() : undefined, delays: out };
   } catch {
     return null;
   }
@@ -68,9 +140,9 @@ export async function GET(request: Request): Promise<Response> {
     return json({ source: 'US State Department', fetched: new Date().toISOString(), advisories: list }, 6 * 3600);
   }
   if (kind === 'delays') {
-    const list = await faaDelays();
-    if (!list) return json({ error: 'unavailable' }, 60, 502);
-    return json({ source: 'FAA', fetched: new Date().toISOString(), delays: list }, 300);
+    const feed = await faaDelays();
+    if (!feed) return json({ error: 'unavailable' }, 60, 502);
+    return json({ source: 'FAA', fetched: new Date().toISOString(), updated: feed.updated, delays: feed.delays }, 300);
   }
   if (kind === 'holidays') {
     const cc = (new URL(request.url).searchParams.get('cc') ?? '').toUpperCase();

@@ -47,6 +47,7 @@ export default function VisaChecker() {
     <Screen>
       <ResourcesTabs active="tools" />
       <ToolPage
+        wide
         title="Visa checker"
         intro="Do you need a visa, an online permit or nothing at all? For any passport and any country, on a holiday."
         notes={

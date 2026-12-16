@@ -41,6 +41,7 @@ export default function CarryOnTool() {
     <Screen>
       <ResourcesTabs active="tools" />
       <ToolPage
+        wide
         title="Carry-on size checker"
         intro="Will your bag fit in the cabin? Check it against every big US airline."
         notes={
@@ -52,9 +53,7 @@ export default function CarryOnTool() {
         <Segmented options={[{ value: 'in', label: 'Inches' }, { value: 'cm', label: 'Centimetres' }]} value={unit} onChange={switchUnit} small />
         <Row style={{ gap: Spacing.three, flexWrap: 'wrap' }}>
           {['Height', 'Width', 'Depth'].map((label, i) => (
-            <View key={label} style={{ width: 120 }}>
-              <Field label={`${label} (${unit})`} value={dims[i]} onChangeText={(v) => setDims(dims.map((d, j) => (j === i ? v : d)))} keyboardType="decimal-pad" maxLength={5} />
-            </View>
+            <Field key={label} width={120} label={`${label} (${unit})`} value={dims[i]} onChangeText={(v) => setDims(dims.map((d, j) => (j === i ? v : d)))} keyboardType="decimal-pad" maxLength={5} />
           ))}
         </Row>
         <Row style={{ gap: Spacing.two, flexWrap: 'wrap' }}>

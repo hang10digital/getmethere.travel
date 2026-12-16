@@ -13,6 +13,8 @@ export type LayoverInput = {
   minutes: number;
   terminalChange: boolean;
   separateTickets: boolean;
+  /** The real change between two picked terminals (terminal-transfers.ts); replaces terminalChange when set. */
+  transfer?: { mins: number; step: string };
 };
 
 export type Verdict = 'too-short' | 'tight' | 'ok' | 'comfortable';
@@ -38,7 +40,13 @@ export function layoverNeeds(i: LayoverInput): { bands: [number, number, number]
     bands = [35, 50, 75];
     steps.push('Walk from your arrival gate to the next one: bags are checked through on one ticket.');
   }
-  if (i.terminalChange) {
+  if (i.transfer) {
+    bands = bands.map((b) => b + i.transfer!.mins) as [number, number, number];
+    // Arriving from abroad in the US the transfer step already says where security comes, so it replaces that step.
+    const again = steps.indexOf('Go through security again.');
+    if (again >= 0 && /security again/.test(i.transfer.step)) steps.splice(again, 1);
+    steps.push(i.transfer.step);
+  } else if (i.terminalChange) {
     bands = bands.map((b) => b + 30) as [number, number, number];
     steps.push('Change terminals by train, bus or walkway, and often security again.');
   }

@@ -42,13 +42,14 @@ export default function TippingTool() {
     <Screen>
       <ResourcesTabs active="tools" />
       <ToolPage
+        wide
         title="Tipping by country"
         intro="What to leave, and a calculator that splits the bill."
         notes={
           <>
             <ThemedText type="smallBold">Every country we cover</ThemedText>
             <SearchBox value={q} onChange={setQ} placeholder="Search a country" />
-            <InfoTable head={['Country', 'Usual tip', 'What to know']} rows={shown.map((c) => [`[${flag(c)} ${countryName(c) ?? c}](${countryPath(c)})`, usualTip(c) ? `${usualTip(c)}%` : 'None extra', essentialsFor(c)?.tipping ?? ''])} />
+            <InfoTable head={['Country', 'Usual tip', 'What to know']} flex={[1.2, 0.7, 3]} rows={shown.map((c) => [`[${flag(c)} ${countryName(c) ?? c}](${countryPath(c)})`, usualTip(c) ? `${usualTip(c)}%` : 'None extra', essentialsFor(c)?.tipping ?? ''])} />
             <Callout kind="tip" title="Check the bill first" text="Many countries add a service charge (often 10%). If it’s there, you don’t need to add more. In the US, check for “gratuity included” on group bills." />
           </>
         }>

@@ -5,12 +5,20 @@ import { useEffect, useState } from 'react';
  * (Nager.Date) and US airport delays (FAA). Each hook loads once per mount and reports loading / ok / error.
  */
 export type Holiday = { date: string; name: string; local: string; national: boolean };
-export type AirportDelay = { airport: string; kind: string; reason: string; detail: string };
+/** One FAA program. `since`/`until` (ISO) only come with closures: the FAA gives no start time for delays. */
+export type AirportDelay = { airport: string; kind: string; reason: string; detail: string; since?: string; until?: string };
 
-type Load<T> = { status: 'loading' | 'ok' | 'error'; data: T | null; fetched?: string };
+/** fetched = when our server asked the source; updated = when the source itself last changed, if it says. */
+type Load<T> = { status: 'loading' | 'ok' | 'error'; data: T | null; fetched?: string; updated?: string };
 
-function useLive<T>(url: string | null, pick: (body: Record<string, unknown>) => T | undefined): Load<T> {
+function useLive<T>(url: string | null, pick: (body: Record<string, unknown>) => T | undefined, everyMs?: number): Load<T> {
   const [state, setState] = useState<Load<T> & { url: string | null }>({ status: 'loading', data: null, url });
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (!url || !everyMs) return;
+    const id = setInterval(() => setRound((n) => n + 1), everyMs);
+    return () => clearInterval(id);
+  }, [url, everyMs]);
   useEffect(() => {
     if (!url) return;
     let alive = true;
@@ -19,15 +27,16 @@ function useLive<T>(url: string | null, pick: (body: Record<string, unknown>) =>
         if (!res.ok) throw new Error(String(res.status));
         const body = (await res.json()) as Record<string, unknown>;
         const data = pick(body);
-        if (alive) setState({ status: data ? 'ok' : 'error', data: data ?? null, fetched: String(body.fetched ?? ''), url });
+        if (alive) setState({ status: data ? 'ok' : 'error', data: data ?? null, fetched: String(body.fetched ?? ''), updated: typeof body.updated === 'string' ? body.updated : undefined, url });
       })
-      .catch(() => alive && setState({ status: 'error', data: null, url }));
+      // A failed refresh keeps the last good answer on screen.
+      .catch(() => alive && setState((old) => (old.url === url && old.data ? old : { status: 'error', data: null, url })));
     return () => {
       alive = false;
     };
     // pick is a stable module-level function in every caller
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url]);
+  }, [url, round]);
   return state.url === url ? state : { status: 'loading', data: null };
 }
 
@@ -38,7 +47,7 @@ const pickDelays = (b: Record<string, unknown>) => b.delays as AirportDelay[] | 
 export const useHolidays = (cc: string | null) => useLive(cc ? `/api/live-info?kind=holidays&cc=${cc.toUpperCase()}` : null, pickHolidays);
 
 /** Current FAA ground stops, ground delays and closures at US airports. */
-export const useAirportDelays = () => useLive('/api/live-info?kind=delays', pickDelays);
+export const useAirportDelays = () => useLive('/api/live-info?kind=delays', pickDelays, 5 * 60_000);
 
 /** Holidays from today on. */
 export const upcoming = (list: Holiday[], from = new Date()) => {

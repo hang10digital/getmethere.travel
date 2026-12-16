@@ -78,23 +78,13 @@ export default function PayingAbroadTool() {
           </Row>
         </View>
         <Row style={{ gap: Spacing.three, flexWrap: 'wrap' }}>
-          <View style={{ width: 160 }}>
-            <Field label={`Price (${local})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" maxLength={10} />
-          </View>
-          <View style={{ width: 160 }}>
-            <Field label="Your card’s fee (%)" value={fee} onChangeText={setFee} keyboardType="decimal-pad" maxLength={4} />
-          </View>
-          <View style={{ width: 170 }}>
-            <Field label="Till’s markup (%)" value={dcc} onChangeText={setDcc} keyboardType="decimal-pad" maxLength={4} />
-          </View>
+          <Field width={145} label={`Price (${local})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" maxLength={10} />
+          <Field width={145} label="Your card’s fee (%)" value={fee} onChangeText={setFee} keyboardType="decimal-pad" maxLength={4} />
+          <Field width={145} label="Till’s markup (%)" value={dcc} onChangeText={setDcc} keyboardType="decimal-pad" maxLength={4} />
         </Row>
         <Row style={{ gap: Spacing.three, flexWrap: 'wrap' }}>
-          <View style={{ width: 160 }}>
-            <Field label={`ATM fee (${local})`} value={atmLocal} onChangeText={setAtmLocal} keyboardType="decimal-pad" maxLength={6} />
-          </View>
-          <View style={{ width: 250 }}>
-            <Field label={`Your bank’s ATM fee (${home})`} value={atmHome} onChangeText={setAtmHome} keyboardType="decimal-pad" maxLength={6} />
-          </View>
+          <Field width={145} label={`ATM fee (${local})`} value={atmLocal} onChangeText={setAtmLocal} keyboardType="decimal-pad" maxLength={6} />
+          <Field width={145} label={`Bank’s ATM fee (${home})`} value={atmHome} onChangeText={setAtmHome} keyboardType="decimal-pad" maxLength={6} />
         </Row>
         {rows.length ? (
           <View style={{ gap: Spacing.three }}>

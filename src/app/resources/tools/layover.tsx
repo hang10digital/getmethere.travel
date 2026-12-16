@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Callout, InfoTable, PointList, Steps } from '@/components/article-ui';
+import { Callout, InfoTable, PointList, Rich, Steps } from '@/components/article-ui';
 import { AirportField } from '@/components/airport-field';
 import { ResourcesTabs } from '@/components/resources-tabs';
 import { ThemedText } from '@/components/themed-text';
@@ -14,6 +14,7 @@ import { countryPath, entryLine } from '@/lib/country-guide';
 import { findAirport } from '@/lib/flight-times';
 import { layoverNeeds, layoverVerdict, SCHENGEN_NOTE, timeInTown, TRANSIT_NOTES, VERDICTS, type Leg } from '@/lib/layover';
 import { usePageMeta } from '@/lib/page-meta';
+import { pickableTerminals, terminalTransfer, TRANSFERS_CHECKED } from '@/lib/terminal-transfers';
 
 const SCHENGEN = new Set('AT BE CH CZ DE DK EE ES FI FR GR HR HU IS IT LI LT LU LV MT NL NO PL PT SE SI SK BG RO'.split(' '));
 const LEGS = [
@@ -36,13 +37,20 @@ export default function LayoverTool() {
   const [mins, setMins] = useState('0');
   const [terminalChange, setTerminalChange] = useState(false);
   const [separateTickets, setSeparateTickets] = useState(false);
+  const [termIn, setTermIn] = useState('');
+  const [termOut, setTermOut] = useState('');
   const airport = findAirport(code);
   const info = airport ? airportInfo(airport.code) : null;
   const detail = airport ? airportDetailFor(airport.code) : undefined;
   const country = airport ? (countryByCode(airport.country) ?? countryByName(airport.country)) : undefined;
   const inUS = country?.code === 'US';
   const minutes = Math.max(0, (Number(hours) || 0) * 60 + (Number(mins) || 0));
-  const input = { inUS, arriving, leaving, minutes, terminalChange, separateTickets };
+  // Terminal pickers only where our guide knows how the terminals join; picks reset when the airport changes.
+  const terms = airport && detail ? pickableTerminals(airport.code, detail.terminals.map((t) => t.name)) : [];
+  const tIn = terms.includes(termIn) ? termIn : '';
+  const tOut = terms.includes(termOut) ? termOut : '';
+  const transfer = airport && tIn && tOut ? terminalTransfer(airport.code, tIn, tOut, inUS && arriving === 'international') : null;
+  const input = { inUS, arriving, leaving, minutes, terminalChange: transfer ? false : terminalChange, separateTickets, transfer: transfer ?? undefined };
   const verdict = VERDICTS[layoverVerdict(input)];
   const { bands, steps } = layoverNeeds(input);
   const town = minutes >= 300 ? timeInTown(input) : null;
@@ -65,12 +73,8 @@ export default function LayoverTool() {
         }>
         <Row style={{ gap: Spacing.three, flexWrap: 'wrap', alignItems: 'flex-start' }}>
           <AirportField label="Connecting at" value={code} onChange={setCode} placeholder="City or airport" style={{ flexGrow: 0, flexBasis: 'auto', width: 300 }} />
-          <View style={{ width: 160 }}>
-            <Field label="Hours" value={hours} onChangeText={(t) => setHours(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" />
-          </View>
-          <View style={{ width: 160 }}>
-            <Field label="Minutes" value={mins} onChangeText={(t) => setMins(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" />
-          </View>
+          <Field label="Layover hours" width={130} value={hours} onChangeText={(t) => setHours(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" />
+          <Field label="Minutes" width={110} value={mins} onChangeText={(t) => setMins(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" />
         </Row>
         <Row style={{ gap: Spacing.four, flexWrap: 'wrap' }}>
           <View style={{ gap: Spacing.one }}>
@@ -82,8 +86,32 @@ export default function LayoverTool() {
             <Segmented options={LEGS} value={leaving} onChange={setLeaving} small />
           </View>
         </Row>
+        {terms.length > 1 ? (
+          <View style={{ gap: Spacing.two }}>
+            <ThemedText type="smallBold">
+              Terminals <ThemedText type="small" themeColor="textSecondary">(optional, from your boarding passes)</ThemedText>
+            </ThemedText>
+            <Row style={{ gap: Spacing.four, flexWrap: 'wrap' }}>
+              {[
+                { label: 'Arriving at', value: tIn, set: setTermIn },
+                { label: 'Leaving from', value: tOut, set: setTermOut },
+              ].map((p) => (
+                <View key={p.label} style={{ gap: Spacing.one, flexShrink: 1 }}>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {p.label}
+                  </ThemedText>
+                  <Row style={{ gap: Spacing.one, flexWrap: 'wrap' }}>
+                    {terms.map((t) => (
+                      <Chip key={t} label={t} selected={p.value === t} onPress={() => p.set(p.value === t ? '' : t)} />
+                    ))}
+                  </Row>
+                </View>
+              ))}
+            </Row>
+          </View>
+        ) : null}
         <Row style={{ gap: Spacing.two, flexWrap: 'wrap' }}>
-          <Chip label="Changing terminals" selected={terminalChange} onPress={() => setTerminalChange(!terminalChange)} />
+          {transfer ? null : <Chip label="Changing terminals" selected={terminalChange} onPress={() => setTerminalChange(!terminalChange)} />}
           <Chip label="Separate tickets" selected={separateTickets} onPress={() => setSeparateTickets(!separateTickets)} />
         </Row>
         {airport ? (
@@ -104,6 +132,10 @@ export default function LayoverTool() {
                 title="Long enough to leave the airport"
                 text={`${info?.toTown ? `${info.toTown} ` : ''}${inUS ? '' : entry ? `With a US passport: ${entry}. ` : 'Check entry rules before you go out. '}Keep your boarding pass and be back ${leaving === 'international' ? '3' : '2'} hours before the next flight.`}
               />
+            ) : null}
+            {transfer?.note ? <Callout kind="note" title={`${tIn} → ${tOut}`} text={transfer.note} /> : null}
+            {transfer ? (
+              <Rich small text={`Terminal links ${transfer.source ? `from [${transfer.source.name}](${transfer.source.url}) and ` : 'from '}our ${airport.code} airport guide, checked ${TRANSFERS_CHECKED}. Terminals change: check your boarding pass and the airport signs on the day.`} />
             ) : null}
             {notes.map((n) => (
               <Callout key={n} kind="warn" title="Transit rules" text={n} />

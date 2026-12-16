@@ -190,18 +190,28 @@ export function CharCount({ value, max }: { value: string | undefined; max: numb
   );
 }
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+/** Counters only on fields long enough to run out of room; a date or a 2-digit number never needs one. */
+const COUNT_FROM = 20;
+
+/**
+ * Labelled text input. `width` gives a fixed-size field (dates, times, short numbers) that never grows past or spills
+ * out of its slot; without it the field fills the row (min 160).
+ */
+export function Field({ label, width, ...props }: TextInputProps & { label: string; width?: number }) {
   const theme = useTheme();
+  const showCount = (props.maxLength ?? 0) >= COUNT_FROM;
   return (
-    <View style={styles.field}>
+    <View style={[styles.field, width != null && { width, minWidth: 0, flexGrow: 0, flexShrink: 1 }]}>
       <View style={styles.fieldHead}>
-        <ThemedText type="smallBold">{label}</ThemedText>
-        <CharCount value={props.value} max={props.maxLength} />
+        <ThemedText type="smallBold" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {label}
+        </ThemedText>
+        {showCount ? <CharCount value={props.value} max={props.maxLength} /> : null}
       </View>
       <TextInput
         placeholderTextColor={theme.textSecondary}
         {...props}
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }, width != null && { width: '100%', minWidth: 0 }]}
       />
     </View>
   );
