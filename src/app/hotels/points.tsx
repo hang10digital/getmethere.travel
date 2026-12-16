@@ -5,10 +5,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
 import { IdeaTile, RewardsTile } from '@/components/award-ui';
 import { CitySection } from '@/components/city-ui';
-import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop } from '@/components/explore-ui';
 import { HotelAwardCard, HotelAwardRow, HyattChart, perkFor, PricingTile } from '@/components/hotel-award-card';
 import { HotelTabs } from '@/components/hotel-tabs';
-import { LineIcon } from '@/components/line-icon';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { RewardsPointer } from '@/components/rewards-hub';
@@ -202,25 +201,25 @@ function HotelPointsScreenBody() {
     <Screen>
       <HotelTabs active="points" />
 
-      {/* Row one: search and the view switch. Row two: the filters, count and sort. */}
-      <AiSearchBar
-        ai={ai}
-        placeholder="Ask: all-inclusives worth the points"
-        ideas={['All-inclusives worth the points', 'Cheap Hyatt nights in Europe', 'Luxury stays I can book now']}
-        renderOff={(toggle) => (
-          <View style={styles.searchRow}>
-            <View style={styles.search}>
-              <SearchBox compact value={query} onChange={setQuery} placeholder="Search a city or hotel" />
-              <View style={styles.searchIcon} pointerEvents="none">
-                <LineIcon name="search" color={theme.textSecondary} size={16} />
-              </View>
-            </View>
-            {toggle}
-            {viewSwitch}
-          </View>
-        )}
-      />
-      <FilterBar count={shown.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={sorts} sort={activeSort.value} onSort={setSort}>
+      <FilterBar
+        search={
+          <AiSearchBar
+            ai={ai}
+            placeholder="Ask: all-inclusives worth the points"
+            ideas={['All-inclusives worth the points', 'Cheap Hyatt nights in Europe', 'Luxury stays I can book now']}
+            renderOff={(toggle) => (
+              <>
+                <SearchDrop label="Search" value={query} onClear={() => setQuery('')}>
+                  {(close) => <SearchBox compact autoFocus value={query} onChange={setQuery} placeholder="A city or hotel" onSubmit={close} />}
+                </SearchDrop>
+                {toggle}
+              </>
+            )}
+          />
+        }
+        end={viewSwitch}
+        count={shown.length}
+        noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={sorts} sort={activeSort.value} onSort={setSort}>
         <MultiSelect label="Program" values={programs} options={programOptions} onChange={setPrograms} />
         <MultiSelect label="Points a night" values={band} options={POINT_BANDS.map((b, i) => ({ value: i, label: b.label }))} onChange={setBand} />
         <MultiSelect label="Value" values={value} options={VALUE_OPTIONS} onChange={setValue} />
@@ -298,9 +297,6 @@ function HotelPointsScreenBody() {
 }
 
 const styles = StyleSheet.create({
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap' },
-  search: { flexGrow: 1, flexBasis: 280, maxWidth: 560 },
-  searchIcon: { position: 'absolute', right: 16, top: 0, bottom: 0, justifyContent: 'center' },
   hub: { borderRadius: 14, padding: Spacing.three, gap: 4, height: '100%' },
 });
 

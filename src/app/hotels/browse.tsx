@@ -5,8 +5,8 @@ import { View } from 'react-native';
 import { QuietLinks } from '@/components/brand-ui';
 import { HotelDealCard } from '@/components/hotel-deal-card';
 import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
-import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch, WithToggle } from '@/components/ai-search';
-import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
+import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop } from '@/components/explore-ui';
 import { HotelTabs } from '@/components/hotel-tabs';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
@@ -140,17 +140,23 @@ export default function HotelsScreen() {
       <HotelTabs active="deals" intro="" />
       <NextTripLine />
 
-      <AiSearchBar
-        ai={ai}
-        placeholder="Ask: best beach hotels for a honeymoon"
-        ideas={['Best beach hotels for a honeymoon', 'Hyatts in Europe', 'Where can I use my hotel status?']}
-        renderOff={(toggle) => (
-          <WithToggle toggle={toggle}>
-            <SearchBox value={query} onChange={setQuery} placeholder="Search a city, country or hotel" roomRight={110} />
-          </WithToggle>
-        )}
-      />
-      <FilterBar count={matched.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+      <FilterBar
+        search={
+          <AiSearchBar
+            ai={ai}
+            placeholder="Ask: best beach hotels for a honeymoon"
+            ideas={['Best beach hotels for a honeymoon', 'Hyatts in Europe', 'Where can I use my hotel status?']}
+            renderOff={(toggle) => (
+              <>
+                <SearchDrop label="Search" value={query} onClear={() => setQuery('')}>
+                  {(close) => <SearchBox compact autoFocus value={query} onChange={setQuery} placeholder="A city, country or hotel" onSubmit={close} />}
+                </SearchDrop>
+                {toggle}
+              </>
+            )}
+          />
+        }
+        count={matched.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
         <MultiSelect label="Brand" values={brand} options={BRANDS} onChange={setBrand} />
         <MultiSelect label="Country" values={country} options={countries.map((c) => ({ value: c, label: c }))} onChange={setCountry} />
         {starOptions.length > 0 && <MultiSelect label="Class" values={stars} options={starOptions} onChange={setStars} />}

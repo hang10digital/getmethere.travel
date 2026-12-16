@@ -26,7 +26,18 @@ export function PlaceField({
   known,
   extra = [],
   idle = [],
+  autoFocus,
+  inlineHints,
+  onPick,
+  onSubmit,
 }: {
+  autoFocus?: boolean;
+  /** Suggestions in the flow under the box (inside a SearchDrop), not floating over the page. */
+  inlineHints?: boolean;
+  /** After a suggestion is picked. */
+  onPick?: () => void;
+  /** Enter / the keyboard's Search key. */
+  onSubmit?: () => void;
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -64,6 +75,9 @@ export function PlaceField({
           placeholder={placeholder}
           placeholderTextColor={theme.textSecondary}
           onFocus={() => setFocused(true)}
+          autoFocus={autoFocus}
+          onSubmitEditing={onSubmit}
+          returnKeyType={onSubmit ? 'search' : undefined}
           // Let a tap on a suggestion land before the list goes away.
           onBlur={() => setTimeout(() => setFocused(false), 150)}
           style={[styles.input, { color: theme.text }]}
@@ -77,13 +91,14 @@ export function PlaceField({
       </View>
       {hints.length > 0 && (
         // Wider than the box, so names and details fit on a line (never wider than the screen).
-        <View style={[styles.list, { minWidth: Math.min(440, width - 32), backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+        <View style={[styles.list, inlineHints ? styles.inline : { minWidth: Math.min(440, width - 32) }, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
           {hints.map((h) => (
             <Pressable
               key={h.label}
               onPress={() => {
                 onChange(h.label);
                 setFocused(false);
+                onPick?.();
               }}
               style={({ pressed }) => [styles.option, h.child ? styles.child : null, pressed ? { backgroundColor: theme.backgroundElement } : null]}>
               <LineIcon name={h.kind === 'airport' ? 'plane' : h.kind === 'country' || h.kind === 'continent' || h.kind === 'region' ? 'globe' : 'pin'} color={theme.textSecondary} size={16} />
@@ -120,6 +135,7 @@ const styles = StyleSheet.create({
   label: { minWidth: 36, flexShrink: 0 },
   input: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 2, outlineStyle: 'none' } as object,
   list: { position: 'absolute', top: '100%', left: Spacing.three, marginTop: 4, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.one, zIndex: 20 },
+  inline: { position: 'relative', top: 0, left: 0, marginTop: Spacing.one, borderWidth: 0, paddingVertical: 0 },
   option: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   child: { paddingLeft: Spacing.three + 22 },
   text: { flex: 1, minWidth: 0, gap: 1 },

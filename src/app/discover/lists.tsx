@@ -108,13 +108,16 @@ export default function DiscoverListsScreen() {
   return (
     <Screen>
       <TripTabs active="lists" intro="Travellers' favourite spots, ranked and explained. Find one for where you're going." />
-      <AiSearchBar
-        ai={ai}
-        placeholder="Ask: best taco lists in Mexico"
-        ideas={['Best taco lists in Mexico', 'Rooftop bars in Europe', 'Coffee shops in Tokyo']}
-        renderOff={(toggle) => <WhereField value={to} onChange={setTo} accessory={toggle} />}
-      />
-      <FilterBar count={fit ? fit.length : found.total} noun={['list', 'lists']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+      <FilterBar
+        search={
+          <AiSearchBar
+            ai={ai}
+            placeholder="Ask: best taco lists in Mexico"
+            ideas={['Best taco lists in Mexico', 'Rooftop bars in Europe', 'Coffee shops in Tokyo']}
+            renderOff={(toggle) => <WhereField value={to} onChange={setTo} accessory={toggle} />}
+          />
+        }
+        count={fit ? fit.length : found.total} noun={['list', 'lists']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
         <MultiSelect label="Kind" values={kinds} options={KINDS} onChange={(v) => setKinds(v as ListKind[])} />
         <MultiSelect label="Made by" values={makers} options={MAKERS} onChange={(v) => setMakers(v as ListMaker[])} />
         <MultiSelect label="Type" values={types} options={TYPES} onChange={(v) => setTypes(v as ListType[])} />

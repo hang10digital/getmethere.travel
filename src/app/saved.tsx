@@ -2,8 +2,8 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch, WithToggle } from '@/components/ai-search';
-import { FilterBar, FilterRow, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
+import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
+import { FilterBar, FilterRow, MultiSelect, Pill, SearchBox, SearchDrop, ShowMore, usePaging } from '@/components/explore-ui';
 import { BackLink } from '@/components/hero-top';
 import { NothingSaved, useSavedShelves, type Entry } from '@/components/liked-things';
 import { CardGrid } from '@/components/place-card';
@@ -156,16 +156,6 @@ export default function SavedScreen() {
       ) : (
         <>
           <View style={{ zIndex: 6, gap: Spacing.three }}>
-            <AiSearchBar
-              ai={ai}
-              placeholder="Ask: beach things I saved for Mexico"
-              ideas={['Beach things I saved for Mexico', 'Where should I eat in my saved cities?', 'Saves for a rainy day']}
-              renderOff={(toggle) => (
-                <WithToggle toggle={toggle}>
-                  <SearchBox value={query} onChange={setQuery} placeholder="Search your saves by name or place" roomRight={110} />
-                </WithToggle>
-              )}
-            />
             <FilterRow>
               <Pill label={`All ${all.length}`} selected={!kinds.length} onPress={() => setKinds([])} />
               {groups.map((g) => (
@@ -173,6 +163,21 @@ export default function SavedScreen() {
               ))}
             </FilterRow>
             <FilterBar
+              search={
+                <AiSearchBar
+                  ai={ai}
+                  placeholder="Ask: beach things I saved for Mexico"
+                  ideas={['Beach things I saved for Mexico', 'Where should I eat in my saved cities?', 'Saves for a rainy day']}
+                  renderOff={(toggle) => (
+                    <>
+                      <SearchDrop label="Search" value={query} onClear={() => setQuery('')}>
+                        {(close) => <SearchBox compact autoFocus value={query} onChange={setQuery} placeholder="A name or place" onSubmit={close} />}
+                      </SearchDrop>
+                      {toggle}
+                    </>
+                  )}
+                />
+              }
               count={shown.length}
               noun={['save', 'saves']}
               onClear={filtered ? clear : undefined}

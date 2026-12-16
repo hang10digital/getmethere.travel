@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
-import { AiAnswer, AiPicksHead, AiSearchBar, useAiSearch, WithToggle } from '@/components/ai-search';
+import { AiAnswer, AiPicksHead, AiSearchBar, useAiSearch } from '@/components/ai-search';
 import { CityTabs } from '@/components/city-tabs';
-import { FilterBar, MultiSelect, SearchBox, ShowMore } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore } from '@/components/explore-ui';
 import { CardGrid, CityCard } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
@@ -94,22 +94,31 @@ export default function CitiesScreen() {
     <Screen>
       <CityTabs active="all" intro="Where travellers go and what they do there, ranked by how often it shows up in real trips." />
 
-      <AiSearchBar
-        ai={ai}
-        placeholder="Ask: best cities to surf in August"
-        ideas={['Best cities to surf in August', 'Warm cities in February', 'Food cities in Europe for a long weekend']}
-        renderOff={(toggle) => (
-          <WithToggle toggle={toggle}>
-            <SearchBox
-              value={filters.query}
-              onChange={(query) => setFilters((f) => ({ ...f, query }))}
-              placeholder="Search a city, country or something to do"
-              roomRight={110}
-            />
-          </WithToggle>
-        )}
-      />
       <FilterBar
+        search={
+          <AiSearchBar
+            ai={ai}
+            placeholder="Ask: best cities to surf in August"
+            ideas={['Best cities to surf in August', 'Warm cities in February', 'Food cities in Europe for a long weekend']}
+            renderOff={(toggle) => (
+              <>
+                <SearchDrop label="Search" value={filters.query} onClear={() => setFilters((f) => ({ ...f, query: '' }))}>
+                  {(close) => (
+                    <SearchBox
+                      compact
+                      autoFocus
+                      value={filters.query}
+                      onChange={(query) => setFilters((f) => ({ ...f, query }))}
+                      placeholder="A city, country or something to do"
+                      onSubmit={close}
+                    />
+                  )}
+                </SearchDrop>
+                {toggle}
+              </>
+            )}
+          />
+        }
         count={fit ? fit.length : list.total}
         noun={['city', 'cities']}
         onClear={filtered ? () => setFilters(EMPTY) : undefined}

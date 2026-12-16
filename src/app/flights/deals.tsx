@@ -1,13 +1,13 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
 import { QuietLinks } from '@/components/brand-ui';
 import { SampleNote } from '@/components/deal-card';
 import { airlineHref, airlineInfo, hasAirlinePage } from '@/lib/airline-guide';
 import { FlightDealCard, FlightDealRow, tripNights } from '@/components/flight-deal-card';
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
-import { FilterBar, MultiSelect } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchDrop } from '@/components/explore-ui';
 import { CreateAlertButton } from '@/components/fare-alerts';
 import { FlightTabs } from '@/components/flight-tabs';
 import { CardGrid } from '@/components/place-card';
@@ -265,33 +265,29 @@ export default function FlightsScreen() {
         intro={live ? 'Cheap fares travellers found in the last few days. Book one, or turn it into a trip.' : "Good fares we've found. Tap one to turn it into a trip."}
       />
 
-      {/* Above the filter bar, so the From and To suggestions open over it. */}
-      <View style={{ gap: Spacing.three, zIndex: 20 }}>
-        <AiSearchBar
-          ai={ai}
-          placeholder="Ask: cheap beach getaways in March"
-          ideas={['Cheap beach getaways in March', 'Nonstop weekends away under $300', 'Best fares to Europe this summer']}
-          renderOff={(toggle) => (
-            <View style={styles.fields}>
-              <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" known={fromKnown} idle={homeHint} />
-              <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or continent" continents known={toKnown} />
-              <View style={styles.toggleCell}>{toggle}</View>
-              <View style={styles.toggleCell}>{alert}</View>
-            </View>
-          )}
-        />
-        {/* Both ends are airports: offer the full search for that route. Otherwise the Search tab does it. */}
-        {originCode(from) && originCode(to) ? (
-          <Link href={{ pathname: '/flights/search', params: searchParams(from, to) }} asChild>
-            <Pressable hitSlop={6} style={{ alignSelf: 'flex-start' }}>
-              <ThemedText type="small" style={{ color: Accent }}>
-                {`Search every flight from ${originCode(from)} to ${originCode(to)} →`}
-              </ThemedText>
-            </Pressable>
-          </Link>
-        ) : null}
-      </View>
       <FilterBar
+        search={
+          <AiSearchBar
+            ai={ai}
+            placeholder="Ask: cheap beach getaways in March"
+            ideas={['Cheap beach getaways in March', 'Nonstop weekends away under $300', 'Best fares to Europe this summer']}
+            renderOff={(toggle) => (
+              <>
+                <SearchDrop label="From" value={from} onClear={() => setFrom('')}>
+                  {(close) => (
+                    <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" known={fromKnown} idle={homeHint} autoFocus inlineHints onPick={close} onSubmit={close} />
+                  )}
+                </SearchDrop>
+                <SearchDrop label="To" value={to} onClear={() => setTo('')}>
+                  {(close) => (
+                    <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or continent" continents known={toKnown} autoFocus inlineHints onPick={close} onSubmit={close} />
+                  )}
+                </SearchDrop>
+                {toggle}
+              </>
+            )}
+          />
+        }
         count={matched.length}
         noun={['deal', 'deals']}
         onClear={filtered ? clear : undefined}
@@ -299,15 +295,18 @@ export default function FlightsScreen() {
         sort={by}
         onSort={setSort}
         end={
-          <Segmented
-            accessibilityLabel="View"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: 'cards', label: 'Cards' },
-              { value: 'list', label: 'List' },
-            ]}
-          />
+          <>
+            {alert}
+            <Segmented
+              accessibilityLabel="View"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'cards', label: 'Cards' },
+                { value: 'list', label: 'List' },
+              ]}
+            />
+          </>
         }>
         <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />
         {lengths.length > 1 ? (
@@ -329,6 +328,16 @@ export default function FlightsScreen() {
         <MultiSelect label="Airline" values={airline} options={airlines.map((a) => ({ value: a, label: a }))} onChange={setAirline} />
       </FilterBar>
       <AiAnswer ai={ai} />
+      {/* Both ends are airports: offer the full search for that route. Otherwise the Search tab does it. */}
+      {originCode(from) && originCode(to) ? (
+        <Link href={{ pathname: '/flights/search', params: searchParams(from, to) }} asChild>
+          <Pressable hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+            <ThemedText type="small" style={{ color: Accent }}>
+              {`Search every flight from ${originCode(from)} to ${originCode(to)} →`}
+            </ThemedText>
+          </Pressable>
+        </Link>
+      ) : null}
       {/* Only when an airline filter is on, so no empty row adds space above the cards. */}
       {aboutAirlines.length ? <QuietLinks links={aboutAirlines} /> : null}
 
@@ -392,8 +401,3 @@ function searchParams(from: string, to: string): Record<string, string> {
   const b = originCode(to);
   return { ...(a ? { from: a } : {}), ...(b ? { to: b } : {}) };
 }
-
-const styles = StyleSheet.create({
-  fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, zIndex: 10 },
-  toggleCell: { justifyContent: 'center' },
-});
