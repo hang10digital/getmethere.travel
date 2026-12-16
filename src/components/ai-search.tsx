@@ -298,6 +298,7 @@ const PAGE_TAB: Record<DiscoverPage, string> = {
   flightpoints: '✈ Award flights',
   hotelpoints: '🏨 Points hotels',
   saved: '♥ Your saves',
+  countries: '🌍 Countries',
 };
 
 /** What the Ask AI panel needs from the page's AI search (lib/ask-bubble's page tab). */
