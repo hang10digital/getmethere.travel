@@ -230,13 +230,15 @@ export const MAX_ALERTS = 25;
  * usage_allow() in usage-allowance.sql, which api/flight-lookup.ts and api/flight-search.ts call with these numbers.
  * Keep the pricing page rows (COMPARE) in step.
  */
-export type MeteredUse = 'flight_lookup' | 'flight_search';
+/** flight_watch = live travel-day updates for one flight (about 8 paid status checks), counted once per person per flight. */
+export type MeteredUse = 'flight_lookup' | 'flight_search' | 'flight_watch';
 export const MONTHLY_ALLOWANCE: Record<MeteredUse, Record<PlanId, number>> = {
   flight_lookup: { free: 20, traveller: 50, explorer: 100, jetsetter: 300, planner: 300 },
   flight_search: { free: 30, traveller: 100, explorer: 300, jetsetter: 1000, planner: 1000 },
+  flight_watch: { free: 4, traveller: 12, explorer: 24, jetsetter: 60, planner: 100 },
 };
 /** Travel credits one use costs past the allowance (1 credit = 1/100 of a cent; about twice what the call costs us). */
-export const USE_CREDITS: Record<MeteredUse, number> = { flight_lookup: 50, flight_search: 40 };
+export const USE_CREDITS: Record<MeteredUse, number> = { flight_lookup: 50, flight_search: 40, flight_watch: 400 };
 export const allowanceFor = (use: MeteredUse, plan: string | null | undefined) =>
   MONTHLY_ALLOWANCE[use][(plan && plan in MONTHLY_ALLOWANCE[use] ? plan : 'free') as PlanId];
 

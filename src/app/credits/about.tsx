@@ -122,6 +122,7 @@ export default function CreditsAboutScreen() {
             [
               ['Live flight searches', 'flight_search'],
               ['Flight number lookups', 'flight_lookup'],
+              ['Flights with live updates', 'flight_watch'],
             ] as const
           ).map(([label, k]) => (
             <View key={k} style={[styles.row, { borderTopWidth: 1, borderColor: theme.backgroundElement }]}>

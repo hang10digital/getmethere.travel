@@ -11,6 +11,7 @@ import { formatTime } from '@/lib/prefs';
 import { airportByCode, airportLabel, findAirport, itemLegs } from '@/lib/flight-times';
 import type { ItineraryItem } from '@/lib/types';
 
+import { FlightLiveStatus } from './flight-status';
 import { LineIcon, type LineIconName } from './line-icon';
 import { localToday } from './today-view';
 import { ThemedText } from './themed-text';
@@ -214,6 +215,7 @@ export function TodayCard({
                   </ThemedText>
                 </ThemedText>
               ) : null}
+              {focus.category === 'travel' && focus.subtype === 'flight' ? <FlightLiveStatus item={focus} compact /> : null}
               <WhereLine item={focus} />
               {t.current && t.next ? (
                 <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>

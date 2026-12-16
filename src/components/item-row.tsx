@@ -20,6 +20,7 @@ import { PlaceInfoSheet } from './place-info-sheet';
 import { BookLinks, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
 import { SeatMealReminder } from './travel-docs-ui';
+import { FlightLiveStatus } from './flight-status';
 import { FlightLounges } from './flight-lounges';
 import { ItemAttachments, useAttach } from './item-attachments';
 import { ItemIcon, planLabel } from './item-icon';
@@ -422,6 +423,7 @@ export function ItemRow({
               <FlightTimeline j={j} />
             </View>
           ) : null}
+          {j && item.subtype === 'flight' ? <FlightLiveStatus item={item} rightsLink /> : null}
           {j ? <SeatMealReminder /> : null}
           {edit && showAll ? (
             <EditableRow label="Name" value={item.title} placeholder="Add a name" open={field === 'name'} onOpen={() => setField('name')}>

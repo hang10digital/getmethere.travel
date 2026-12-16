@@ -101,7 +101,7 @@ export function NotificationBell({ userId }: { userId: string }) {
               </Pressable>
               <Pressable onPress={() => go('/alerts')} hitSlop={6}>
                 <ThemedText type="small" themeColor="textSecondary">
-                  Fare alerts
+                  Alerts
                 </ThemedText>
               </Pressable>
             </View>

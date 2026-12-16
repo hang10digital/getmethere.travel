@@ -12,7 +12,7 @@ import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
 const FILTERS: { value: NoteGroup | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'alerts', label: 'Fare alerts' },
+  { value: 'alerts', label: 'Alerts' },
   { value: 'trips', label: 'Trips' },
   { value: 'people', label: 'People' },
 ];

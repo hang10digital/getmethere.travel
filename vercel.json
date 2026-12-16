@@ -93,6 +93,10 @@
     "api/alerts-check.ts": {
       "includeFiles": ".env",
       "maxDuration": 300
+    },
+    "api/flight-watch.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 60
     }
   },
   "crons": [
