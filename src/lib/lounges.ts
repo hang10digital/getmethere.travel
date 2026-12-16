@@ -7,6 +7,7 @@
  * replace LOUNGES without changing callers.
  */
 import { airlineCode } from './airlines';
+import { MORE_AIRPORTS, MORE_LOUNGES, NETWORK_CODES, STATUS_CODES } from './lounges-more-data';
 import { placeInfo } from './places';
 import { onContentEdits, type ContentEdits } from './site-content';
 import type { ItineraryItem } from './types';
@@ -56,6 +57,7 @@ export const AIRPORTS: Airport[] = [
   { code: 'FRA', name: 'Frankfurt Airport', city: 'Frankfurt', country: 'Germany', aliases: ['frankfurt'] },
   { code: 'CDG', name: 'Paris Charles de Gaulle', city: 'Paris', country: 'France', aliases: ['paris', 'charles de gaulle'] },
   { code: 'IST', name: 'Istanbul Airport', city: 'Istanbul', country: 'Türkiye', aliases: ['istanbul'] },
+  ...MORE_AIRPORTS,
 ];
 
 /** A status rule: this alliance level or higher gets in, usually only on international trips. */
@@ -73,6 +75,9 @@ export type Lounge = {
   ticket?: string;
   /** Where it is in the terminal, from public lounge guides (approximate unless an admin confirmed it). */
   where?: string;
+  /** When the access rules were last reviewed (YYYY-MM) and where from. */
+  checked?: string;
+  source?: string;
   /** True when an admin has confirmed the location. */
   whereChecked?: boolean;
   /** What's special about this one, added to the kind's description. */
@@ -352,7 +357,7 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
   // Sydney
   L('SYD', 'The American Express Lounge', 'Terminal 1 (International)', {
     networks: ['centurion'],
-    where: 'International terminal, past passport control, upstairs',
+    where: 'Terminal 1 (International), escalator or lift down to level 1, near gates 50–63',
     highlight: 'Australian wines and a hot menu by local chefs, with views over the airfield.',
   }),
   L('SYD', 'Qantas International Business Lounge', 'Terminal 1 (International)', {
@@ -604,8 +609,7 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
     standout: true,
   }),
   L('FRA', 'Lufthansa Senator Lounge', 'Terminal 1', {
-    status: STAR_GOLD,
-    ticket: 'First class on a Star Alliance flight',
+    ticket: 'Lufthansa Senators and first class passengers; check Lufthansa for the rules',
     where: 'Terminal 1, past security (Schengen and non-Schengen lounges)',
   }),
   // Paris Charles de Gaulle
@@ -629,6 +633,18 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
     highlight: 'Enormous, with live cooking stations serving Turkish dishes, a cinema room and day rooms.',
     standout: true,
   }),
+  ...MORE_LOUNGES.map((m) =>
+    L(m.a, m.n, m.t, {
+      networks: m.net ? m.net.split(' ').map((c) => NETWORK_CODES[c]) : undefined,
+      status: m.st ? STATUS_CODES[m.st] : undefined,
+      ticket: m.tk,
+      where: m.w,
+      highlight: m.h,
+      standout: m.so,
+      checked: '2026-12',
+      source: 'Public lounge guides',
+    }),
+  ),
 ];
 
 /** A lounge with an admin's changes applied. */

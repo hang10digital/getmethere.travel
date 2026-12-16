@@ -166,6 +166,7 @@ export default function LoungeScreen() {
           {lounge.whereChecked
             ? 'Checked by our team.'
             : 'Approximate, from public lounge guides. Gates and entrances move, so check the airport map on the day.'}
+          {lounge.checked ? ` Access rules reviewed ${new Date(`${lounge.checked}-15`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}.` : ''}
         </InfoRow>
         <InfoRow icon="🕘" title={details.hours}>
           {hasOwnHours(lounge) ? 'Opening hours' : 'Typical for this kind of lounge, not confirmed for this one.'}
