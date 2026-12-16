@@ -39,6 +39,11 @@ export const MORE_AIRPORTS: MoreAirport[] = [
   { code: 'DEL', name: 'Delhi Indira Gandhi International', city: 'Delhi', country: 'India', aliases: ['delhi', 'new delhi', 'indira gandhi'] },
   { code: 'JNB', name: 'Johannesburg O. R. Tambo International', city: 'Johannesburg', country: 'South Africa', aliases: ['johannesburg', 'or tambo', 'joburg'] },
   { code: 'MEX', name: 'Mexico City International', city: 'Mexico City', country: 'Mexico', aliases: ['mexico city', 'benito juarez', 'ciudad de mexico'] },
+  { code: 'MCO', name: 'Orlando International', city: 'Orlando', country: 'United States', aliases: ['orlando'] },
+  { code: 'AUS', name: 'Austin-Bergstrom International', city: 'Austin', country: 'United States', aliases: ['austin'] },
+  { code: 'BNA', name: 'Nashville International', city: 'Nashville', country: 'United States', aliases: ['nashville'] },
+  { code: 'TPA', name: 'Tampa International', city: 'Tampa', country: 'United States', aliases: ['tampa'] },
+  { code: 'EWR', name: 'Newark Liberty International', city: 'Newark', country: 'United States', aliases: ['newark', 'new york', 'nyc'] },
 ];
 
 /** Compact access codes. Networks: pp priority-pass, cx centurion, cs chase, co capital-one, uc, sc, ac, al. */
@@ -169,4 +174,14 @@ export const MORE_LOUNGES: MoreLounge[] = [
   { a: 'JNB', n: 'Bidvest Premier Lounge', t: 'Terminal B (domestic)', net: 'pp', w: 'After security, escalators behind the sweet shop down to the lower level' },
   { a: 'MEX', n: 'The Centurion Lounge', t: 'Terminal 1', net: 'cx' },
   { a: 'MEX', n: 'The Centurion Lounge', t: 'Terminal 2', net: 'cx' },
+  { a: 'MCO', n: 'Admirals Club', t: 'Terminal B', net: 'ac', w: 'Terminal B, near gate 55' },
+  { a: 'AUS', n: 'Admirals Club', t: 'Main terminal', net: 'ac', w: 'Inside security, across from gate 22' },
+  { a: 'BNA', n: 'Admirals Club', t: 'Concourse C', net: 'ac', w: 'Concourse C, after security, mezzanine level between gates C14 and C16' },
+  { a: 'TPA', n: 'Admirals Club', t: 'Airside F', net: 'ac', w: 'Airside F, next to gate 85' },
+  { a: 'EWR', n: 'Admirals Club', t: 'Terminal A', net: 'ac', w: 'Terminal A, after security, mezzanine level, across from gate A8' },
+  { a: 'LAX', n: 'Admirals Club', t: 'Tom Bradley International', net: 'ac', w: 'Concourse level, between gates 151 and 153' },
+  { a: 'LAX', n: 'Admirals Club', t: 'Regional Terminal', net: 'ac', w: 'Across from gates 52D and 52E in the Regional Terminal' },
+  { a: 'LAS', n: 'Chase Sapphire Lounge by The Club', t: 'Terminal 1', net: 'cs', w: 'Terminal 1, near gate C23' },
+  { a: 'LAS', n: 'Capital One Lounge', t: 'Concourse D', net: 'co', w: 'Concourse D Atrium, 2nd level, near gate D50' },
+  { a: 'SEA', n: 'Alaska Lounge', t: 'Concourse D', net: 'al', w: 'Just beyond Security Checkpoint 4' },
 ];
