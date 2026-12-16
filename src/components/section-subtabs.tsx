@@ -18,6 +18,7 @@ type Tab = { value: string; label: string; href: Href };
 /** Travel's own row: your trips, what you've saved (and voted on), and what you've asked us to watch. */
 export const TRAVEL_TABS: Tab[] = [
   { value: 'trips', label: 'Trips', href: '/trips' },
+  { value: 'friends', label: 'Friends', href: '/trips/friends' },
   { value: 'saved', label: 'Saved', href: '/saved' },
   { value: 'alerts', label: 'Alerts', href: '/alerts' },
 ];
@@ -33,7 +34,7 @@ export function subTabsFor(pathname: string): { tabs: Tab[]; active: string } | 
   switch (a) {
     case 'trips':
       // Your trips and a trip's own page; the AI planner and import are their own places.
-      return b === 'ai' || b === 'import' ? null : { tabs: TRAVEL_TABS, active: 'trips' };
+      return b === 'ai' || b === 'import' ? null : { tabs: TRAVEL_TABS, active: b === 'friends' ? 'friends' : 'trips' };
     case 'saved':
       return { tabs: TRAVEL_TABS, active: 'saved' };
     case 'alerts':
