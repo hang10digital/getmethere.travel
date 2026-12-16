@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
@@ -5,6 +6,11 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { countryByCode, flag } from '@/lib/countries';
 import { ENTRY_LINKS, essentialsFor } from '@/lib/country-essentials';
+import { bestEntry, type EntryAnswer } from '@/lib/entry-check';
+import { languagesOf, speaksThere } from '@/lib/languages';
+import { usePassports, usePrivateFacts } from '@/lib/nationality';
+
+import { EntryRow } from './entry-notice';
 
 import { TitledSheet } from './compare-sheet';
 import { ThemedText } from './themed-text';
@@ -25,9 +31,18 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 function CountryFacts({ code }: { code: string }) {
   const e = essentialsFor(code);
+  const { facts } = usePrivateFacts();
   if (!e) return null;
+  const langs = languagesOf(code);
+  const shared = speaksThere(facts.languages, code);
   return (
     <View style={{ gap: Spacing.two }}>
+      {langs.length ? (
+        <Fact
+          label="Language"
+          value={`${langs.join(', ')}${shared === true ? ' · you speak it ✓' : shared === false ? ' · download it for offline use in a translator app, and learn hello, please and thank you' : ''}`}
+        />
+      ) : null}
       {e.plugs ? <Fact label="Plugs and power" value={`Type ${e.plugs} · ${e.power}`} /> : null}
       <Fact label="Tipping" value={e.tipping} />
       {e.left ? <Fact label="Driving" value="Traffic drives on the left." /> : null}
@@ -36,22 +51,37 @@ function CountryFacts({ code }: { code: string }) {
   );
 }
 
-function EntryLinks() {
+function EntryLinks({ codes }: { codes: string[] }) {
+  const passports = usePassports();
+  const answers = passports.codes.length ? codes.map((c) => bestEntry(passports.codes, c)).filter((a): a is EntryAnswer => !!a && a.kind !== 'home') : [];
   return (
-    <View style={{ gap: Spacing.one }}>
+    <View style={{ gap: Spacing.two }}>
       <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
-        Entry rules
+        Entry rules{passports.codes.length ? ' for you' : ''}
       </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-        Visa and passport rules depend on your passport and change often. Check an official source before you book.
-      </ThemedText>
-      {ENTRY_LINKS.map((l) => (
-        <Pressable key={l.href} onPress={() => Linking.openURL(l.href)} accessibilityRole="link" hitSlop={4}>
-          <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
-            {l.label} →
-          </ThemedText>
-        </Pressable>
+      {answers.map((a) => (
+        <EntryRow key={a.dest} a={a} showPassport={passports.codes.length > 1} />
       ))}
+      {!passports.codes.length && passports.loaded ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Visa rules depend on your passport.{' '}
+          <Link href="/settings">
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              Add your nationality
+            </ThemedText>
+          </Link>{' '}
+          (private) to see them here, or check an official source:
+        </ThemedText>
+      ) : null}
+      {!answers.length
+        ? ENTRY_LINKS.map((l) => (
+            <Pressable key={l.href} onPress={() => Linking.openURL(l.href)} accessibilityRole="link" hitSlop={4}>
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+                {l.label} →
+              </ThemedText>
+            </Pressable>
+          ))
+        : null}
     </View>
   );
 }
@@ -81,7 +111,7 @@ function Body({ codes }: { codes: string[] }) {
           </View>
         );
       })}
-      <EntryLinks />
+      <EntryLinks codes={codes} />
     </View>
   );
 }

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { SenderEmails } from '@/components/email-import';
+import { LanguagesField, LicenceField, NationalityField } from '@/components/nationality-field';
 import { ThemedText } from '@/components/themed-text';
 import { CardAction } from '@/components/trip-card';
 import { Button, Chip, ErrorText, Row, Screen, Segmented } from '@/components/ui';
@@ -45,6 +46,7 @@ export default function SettingsScreen() {
       <View style={styles.columns}>
         <View style={styles.main}>
           <PrivacySection user={user} />
+          <NationalitySection />
           <TravelDocsSection />
           <PreferencesSection />
         </View>
@@ -154,6 +156,44 @@ function PrivacySection({ user }: { user: User }) {
           </ThemedText>
         ) : null}
       </Row>
+    </Section>
+  );
+}
+
+/** Your citizenship, licence country and languages: private, for visa, driving and language notices (free). */
+function NationalitySection() {
+  return (
+    <Section title="About you, privately" aside="Only you">
+      <ThemedText type="small" themeColor="textSecondary">
+        We use these to warn you about visas, entry permits and driving permits on trips abroad, and so Ask AI can tailor its answers. Never on your
+        profile or shown to anyone.
+      </ThemedText>
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">Nationality</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          The countries you&apos;re a citizen of. Dual citizen? Add both and we&apos;ll show the easiest way in.
+        </ThemedText>
+      </View>
+      <NationalityField />
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">Driving licence from</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          So we can tell you when a trip with a rental car needs an International Driving Permit.
+        </ThemedText>
+      </View>
+      <LicenceField />
+      <View style={{ gap: Spacing.one }}>
+        <ThemedText type="smallBold">Languages you speak</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Trip pages say when you won&apos;t share a language, and Ask AI suggests phrases and English-friendly options.
+        </ThemedText>
+      </View>
+      <LanguagesField />
+      <Link href="/resources/tools/visa">
+        <ThemedText type="small" style={{ color: Accent }}>
+          Visa checker →
+        </ThemedText>
+      </Link>
     </Section>
   );
 }

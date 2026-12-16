@@ -12,7 +12,8 @@ const GROUPS: { title: string; note: string; items: ToolLink[] }[] = [
     title: 'Countries',
     note: 'Is it safe, do I need a visa, which plug?',
     items: [
-      { href: '/resources/countries', icon: 'globe', title: 'Travel advisories and visas', note: 'Every country: live US advisory level, entry rules for US passports, plugs, driving side.' },
+      { href: '/resources/tools/visa', icon: 'clip', title: 'Visa checker', note: 'Do I need a visa? Any passport, any country, and where you can go visa-free.' },
+      { href: '/resources/countries', icon: 'globe', title: 'Travel advisories and visas', note: 'Every country: live US advisory level, entry rules for your passport, plugs, driving side.' },
       { href: '/resources/tools/holidays', icon: 'calendar', title: 'Public holidays', note: 'When things close and prices jump, for any country.' },
       { href: '/resources/tools/passport-wait', icon: 'clip', title: 'US passport wait times', note: 'Routine vs expedited, and what to do in a hurry.' },
     ],

@@ -10,7 +10,10 @@ import { ADVISORY_SOURCE, LEVELS, useAdvisories } from '@/lib/advisories';
 import { countryByCode, flag } from '@/lib/countries';
 import { essentialsFor } from '@/lib/country-essentials';
 import { LEVEL_DOT } from '@/lib/country-guide';
-import { ENTRY_CHECKED, ENTRY_KINDS, ENTRY_SOURCES, entryFor } from '@/lib/entry-rules';
+import { ENTRY_CHECKED, ENTRY_KINDS, ENTRY_SOURCES } from '@/lib/entry-rules';
+import { bestEntry, entryLink, entryRule, entrySource, entryTodo, passportName, type EntryAnswer } from '@/lib/entry-check';
+import { ENTRY_MATRIX_DATE } from '@/lib/entry-matrix';
+import { PassportPicker, usePassportChoice } from '@/components/passport-picker';
 import { holidayDate, upcoming, useHolidays } from '@/lib/live-tools';
 import { usePageMeta } from '@/lib/page-meta';
 
@@ -34,8 +37,9 @@ export default function CountryGuide() {
   const code = (raw ?? '').toUpperCase();
   const c = countryByCode(code);
   const adv = useAdvisories();
+  const choice = usePassportChoice();
   const hol = useHolidays(c ? code : null);
-  usePageMeta(c ? { title: `${c.name}: travel advisory, entry rules, plugs and tipping`, description: `Travelling to ${c.name}: the US travel advisory level, visa and entry rules for US passports, plug types, tipping, emergency numbers and public holidays.` } : null);
+  usePageMeta(c ? { title: `${c.name}: travel advisory, entry rules, plugs and tipping`, description: `Travelling to ${c.name}: the US travel advisory level, visa and entry rules for any passport, plug types, tipping, emergency numbers and public holidays.` } : null);
   if (!c) {
     return (
       <Screen>
@@ -47,13 +51,15 @@ export default function CountryGuide() {
     );
   }
   const a = adv.byCode.get(code);
-  const e = entryFor(code);
+  const answers = choice.codes.map((p) => entryRule(p, code)).filter((x): x is EntryAnswer => !!x);
+  const best = bestEntry(choice.codes, code);
+  const passportLabel = choice.codes.length > 1 ? 'your passports' : `a ${passportName(choice.codes[0])}`;
   const ess = essentialsFor(code);
   const next = hol.data ? upcoming(hol.data).slice(0, 8) : [];
 
   const glance: GlanceFact[] = [
     { icon: 'shield', label: 'US advisory', value: a ? `${LEVEL_DOT[a.level]} Level ${a.level}` : adv.status === 'loading' ? 'Loading…' : 'See State Dept' },
-    { icon: 'clip', label: 'US passport', value: e ? ENTRY_KINDS[e.kind].short : 'Check official sources' },
+    { icon: 'clip', label: choice.codes.length > 1 ? 'Your passports' : `${flag(choice.codes[0])} Passport`, value: best ? (best.kind === 'home' ? 'Your country' : ENTRY_KINDS[best.kind].short) : 'Check official sources' },
     ...(ess?.plugs ? [{ icon: 'sun' as const, label: 'Plugs', value: `Type ${ess.plugs}` }] : []),
     ...(ess?.plugs ? [{ icon: 'car' as const, label: 'Drives on the', value: ess.left ? 'Left' : 'Right' }] : []),
   ];
@@ -80,20 +86,36 @@ export default function CountryGuide() {
     },
     {
       id: 'entry',
-      heading: 'Entry with a US passport',
+      heading: `Entry with ${passportLabel}`,
       body: (
-        <View style={{ gap: Spacing.two }}>
-          {e ? (
-            <>
-              <ThemedText style={{ fontWeight: '700' }}>{ENTRY_KINDS[e.kind].label}</ThemedText>
-              {e.stay ? <ThemedText>Stay: {e.stay}</ThemedText> : null}
-              {e.note ? <ThemedText>{e.note}</ThemedText> : null}
-              {e.link ? <ExtLink label={e.link.label} url={e.link.url} /> : null}
-            </>
+        <View style={{ gap: Spacing.three }}>
+          <PassportPicker codes={choice.codes} onChange={choice.set} yours={choice.yours} />
+          {answers.length ? (
+            (best ? [best, ...answers.filter((x) => x.passport !== best.passport)] : answers).map((x, i) => (
+              <View key={x.passport} style={{ gap: Spacing.one, opacity: i === 0 ? 1 : 0.75 }}>
+                {answers.length > 1 && i === 0 ? (
+                  <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                    Easiest way in
+                  </ThemedText>
+                ) : null}
+                <ThemedText style={{ fontWeight: '700' }}>
+                  {answers.length > 1 ? `${flag(x.passport)} ` : ''}
+                  {x.kind === 'home' ? 'It’s your own country' : ENTRY_KINDS[x.kind].label}
+                </ThemedText>
+                {x.rule?.stay ? <ThemedText>Stay: {x.rule.stay}</ThemedText> : null}
+                {x.kind !== 'home' ? <ThemedText>{x.rule?.note ?? entryTodo(x)}</ThemedText> : null}
+                {x.kind !== 'home' ? <ExtLink label={entryLink(x).label} url={entryLink(x).url} /> : null}
+                {x.kind !== 'home' ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {entrySource(x)}
+                  </ThemedText>
+                ) : null}
+              </View>
+            ))
           ) : (
-            <ThemedText>We haven’t checked {c.name} yet. Use one of the official sources below.</ThemedText>
+            <ThemedText>We don’t have rules for {c.name} on this passport. Use one of the official sources below.</ThemedText>
           )}
-          <Callout kind="note" title="Before you book" text={`Checked ${ENTRY_CHECKED} for US passports on a tourist trip. Many countries want 6 months left on your passport and a blank page. Other passports: check the IATA Travel Centre.`} />
+          <Callout kind="note" title="Before you book" text={`For a tourist trip. US passports are checked by us (${ENTRY_CHECKED}); others come from Passport Index data (${ENTRY_MATRIX_DATE}). Many countries want 6 months left on your passport and a blank page. Rules change: confirm with the official source.`} />
           {ENTRY_SOURCES.map((s) => (
             <ExtLink key={s.url} label={s.label} url={s.url} />
           ))}
