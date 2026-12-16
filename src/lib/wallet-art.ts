@@ -99,7 +99,7 @@ export const cardImage = (c: CardProduct): string | undefined => CARD_IMAGES[c.i
  * A program's or membership's mark: a logo image (with a monogram if it fails to load) or a monogram.
  * `wide` marks are wordmarks (HYATT, Alaska, CLEAR…) that get a wider plate so they stay readable.
  */
-export type Mark = { logo?: string; text: string; color: string; wide?: boolean };
+export type Mark = { logo?: string; text: string; color: string; wide?: boolean; square?: boolean };
 
 const HOTEL_MARKS: Record<string, Omit<Mark, 'logo'>> = {
   marriott: { text: 'M', color: '#2B2B2B' },

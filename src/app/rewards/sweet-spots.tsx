@@ -12,7 +12,7 @@ import { MarkLogo } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageMeta } from '@/lib/page-meta';
-import { fullName, rewardsById, rewardsHref, rewardsMark } from '@/lib/rewards';
+import { fullName, rewardsById, rewardsHref, rewardsIcon, rewardsMark } from '@/lib/rewards';
 import { BANK_SHORT, banksInto } from '@/lib/rewards-overviews';
 import { REGION_LABELS, SWEET_SPOTS, SWEET_SPOTS_CHECKED, TERMS, type Region, type SweetSpot } from '@/lib/sweet-spots';
 
@@ -88,7 +88,7 @@ function SpotCard({ s }: { s: SweetSpot }) {
   return (
     <View style={[styles.card, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.head}>
-        {r ? <MarkLogo mark={rewardsMark(r)} size={40} /> : null}
+        {r ? <MarkLogo mark={rewardsIcon(r)} size={40} /> : null}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }}>
             {s.title}

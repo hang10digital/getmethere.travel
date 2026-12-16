@@ -60,6 +60,7 @@ function AlliancesSection() {
     <CitySection title="The three alliances" note="Fly one airline, book with another’s miles: alliance partners share award seats.">
       <InfoTable
         head={['Alliance', 'Airlines you’ll fly', 'Miles that book it well', 'Bank points that get you there']}
+        flex={[0.55, 1.4, 1.3, 0.9]}
         rows={ALLIANCES.map((a) => [
           `**${a.name}**`,
           a.members.join(', '),
