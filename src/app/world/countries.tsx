@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { CitySection } from '@/components/city-ui';
-import { SearchBox } from '@/components/explore-ui';
+import { SearchBox, SearchDrop } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, ErrorText, Grid, Row, Screen } from '@/components/ui';
 import { WorldTabs } from '@/components/world-tabs';
@@ -41,8 +41,10 @@ export default function CountriesScreen() {
     <Screen>
       <WorldTabs active="countries" intro="Every country travellers go to: when to go, its cities, and what you need before you go." />
       <View style={{ gap: Spacing.three }}>
-        <SearchBox value={query} onChange={setQuery} placeholder="Search a country" compact />
         <Row>
+          <SearchDrop label="Search" value={query} onClear={() => setQuery('')}>
+            {(close) => <SearchBox compact autoFocus value={query} onChange={setQuery} placeholder="Search a country" onSubmit={close} />}
+          </SearchDrop>
           <Chip label="Everywhere" selected={!continent} onPress={() => setContinent(null)} />
           {CONTINENTS.map((c) => (
             <Chip key={c} label={c} selected={continent === c} onPress={() => setContinent(continent === c ? null : c)} />

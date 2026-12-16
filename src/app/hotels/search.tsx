@@ -116,8 +116,6 @@ export default function HotelSearchScreen() {
       <View style={{ gap: Spacing.three, zIndex: 20 }}>
         <View style={[styles.fields, { zIndex: 10 }]}>
           <PlaceField label="Where" value={where} onChange={setWhere} placeholder="City, area or hotel" />
-        </View>
-        <View style={styles.fields}>
           <DateField label="Check in" value={checkin} onChange={setCheckin} />
           <DateField label="Check out" value={checkout} onChange={setCheckout} />
           <View style={{ gap: 6 }}>

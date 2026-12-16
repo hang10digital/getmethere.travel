@@ -2,7 +2,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore, usePaging } from '@/components/explore-ui';
 import { FlightTabs } from '@/components/flight-tabs';
 import { WalletNudge } from '@/components/lounge-explore';
 import { CardGrid } from '@/components/place-card';
@@ -174,8 +174,12 @@ export default function LoungesScreen() {
       {wallet ? null : <WalletNudge signedIn={!!user} />}
 
       <View style={{ gap: Spacing.three, zIndex: 6 }}>
-        <SearchBox value={query} onChange={setQuery} placeholder="Search lounges, airports, airlines or cards" />
         <FilterBar
+          search={
+            <SearchDrop label="Search" value={query} onClear={() => setQuery('')}>
+              {(close) => <SearchBox compact autoFocus value={query} onChange={setQuery} placeholder="Lounges, airports, airlines or cards" onSubmit={close} />}
+            </SearchDrop>
+          }
           count={shown.length}
           noun={['lounge', 'lounges']}
           onClear={filtered ? clear : undefined}
