@@ -7,18 +7,16 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type TripTab = 'home' | 'trips' | 'lists' | 'days';
-const TABS: { value: TripTab; label: string; href: '/discover' | '/discover/trips' | '/discover/lists' | '/discover/days' }[] = [
+export type TripTab = 'home' | 'trips';
+// Lists and Sample days moved to Discover → World (they're about places, not whole trips).
+const TABS: { value: TripTab; label: string; href: '/discover' | '/discover/trips' }[] = [
   { value: 'home', label: 'Home', href: '/discover' },
   { value: 'trips', label: 'Trips', href: '/discover/trips' },
-  { value: 'lists', label: 'Lists', href: '/discover/lists' },
-  { value: 'days', label: 'Sample days', href: '/discover/days' },
 ];
 
 /**
- * Discover → Trips, with the same quiet second row as Flights and Hotels: Home (popular trips, lists and
- * days), Trips (whole itineraries), Lists (travellers' favourite spots) and Sample days (one real day in a place), each from every
- * city. Each is its own page, so every tab has a link.
+ * Discover → Trips, with the same quiet second row as Flights and Hotels: Home (popular trips) and Trips
+ * (search every itinerary). Each is its own page, so every tab has a link.
  */
 export function TripTabs({ active, intro }: { active: TripTab; intro?: string }) {
   const theme = useTheme();

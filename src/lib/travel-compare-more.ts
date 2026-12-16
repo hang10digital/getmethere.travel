@@ -25,7 +25,7 @@ const L = {
   airports: { href: '/airports', icon: 'plane', title: 'Airport guides', note: 'Terminals, lounges and getting into town.' },
   status: { href: '/rewards/tools/status', icon: 'up', title: 'Status calculator', note: 'How far you are from the next tier.' },
   programs: { href: '/rewards/airlines', icon: 'globe', title: 'Program guides', note: 'Earning and spending, program by program.' },
-  cities: { href: '/cities', icon: 'pin', title: 'Cities', note: 'Where travellers go and what they do.' },
+  cities: { href: '/world', icon: 'pin', title: 'Cities', note: 'Where travellers go and what they do.' },
 } satisfies Record<string, Tool>;
 
 export const MORE_COMPARES: TravelHowto[] = [

@@ -86,7 +86,7 @@ export function PublicHome() {
       <AskBox />
 
       {cities.length > 0 && (
-        <Shelf title="Popular cities" hint="Where travellers are going" more={{ href: '/cities/all', label: 'All cities' }}>
+        <Shelf title="Popular cities" hint="Where travellers are going" more={{ href: '/world/cities', label: 'All cities' }}>
           {cities.map((c) => (
             <CityCard key={c.key} city={c} />
           ))}

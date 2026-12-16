@@ -15,6 +15,9 @@ import { allAirportCodes } from '../src/lib/airport-rank';
 import { AREA_SEEDS } from '../src/lib/areas-data';
 import { CARD_GUIDES } from '../src/lib/card-guides';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
+import { COUNTRY_GUIDE_SEEDS } from '../src/lib/country-guides-data';
+import { countryGuideHref, countryHref } from '../src/lib/country-links';
+import { COUNTRIES } from '../src/lib/countries';
 import { HOTEL_BRANDS } from '../src/lib/hotel-brand-data';
 import { POINTS_TOOLS } from '../src/lib/points-tools';
 import { REWARDS } from '../src/lib/rewards-data';
@@ -22,7 +25,6 @@ import { LEARN } from '../src/lib/rewards-learn';
 import { TRAVEL_HOWTOS } from '../src/lib/travel-howtos';
 import { WHERE_LISTS } from '../src/lib/where-to-go';
 import { NEWS } from '../src/lib/news-data';
-import { GUIDE_COUNTRIES } from '../src/lib/country-guide';
 import { supabaseConfig } from './_profile';
 
 const SITE = 'https://getmethere.travel';
@@ -46,8 +48,9 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const FIXED = [
   '/',
   '/discover',
-  '/cities',
-  '/cities/all',
+  '/world',
+  '/world/countries',
+  '/world/cities',
   '/discover/trips',
   '/flights',
   '/flights/deals',
@@ -72,8 +75,8 @@ const FIXED = [
   '/pro',
   '/business',
   '/support',
-  '/discover/lists',
-  '/discover/days',
+  '/world/lists',
+  '/world/days',
 ];
 
 /** A city's main sections, listed only for cities with enough places to fill them (thin pages hurt rankings). */
@@ -154,7 +157,9 @@ async function pagesPart(): Promise<string[]> {
   for (const l of LEARN) urls.push(`/rewards/learn/${l.id}`);
   urls.push('/resources', '/resources/where-to-go', '/resources/where-to-go/long-weekends', '/resources/how-tos', '/resources/compare', '/resources/planes', '/resources/news', '/resources/tools', '/resources/countries');
   for (const t of ['holidays', 'passport-wait', 'airport-delays', 'compensation', 'flight-distance', 'world-clock', 'jet-lag', 'sunrise', 'tipping', 'bag-fees', 'passport-validity']) urls.push(`/resources/tools/${t}`);
-  for (const c of GUIDE_COUNTRIES) urls.push(`/resources/countries/${c.code.toLowerCase()}`);
+  // Every country has a page; ones with a written guide list it too.
+  for (const c of COUNTRIES) if (c.code !== 'AQ') urls.push(countryHref(c.code));
+  for (const key of Object.keys(COUNTRY_GUIDE_SEEDS)) urls.push(countryGuideHref(key.slice(key.indexOf(':') + 1)));
   for (const n of NEWS) urls.push(`/news/${n.id}`);
   for (const h of TRAVEL_HOWTOS) urls.push(`/how-to/${h.id}`);
   for (const w of WHERE_LISTS) urls.push(`/resources/where-to-go/${w.slug}`);

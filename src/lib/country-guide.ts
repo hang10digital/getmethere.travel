@@ -6,7 +6,8 @@ import { ENTRY_KINDS, entryFor } from './entry-rules';
 /** Countries shown in the Resources country table and pages: everywhere except home (US) and Antarctica. */
 export const GUIDE_COUNTRIES = COUNTRIES.filter((c) => c.code !== 'US' && c.code !== 'AQ');
 
-export const countryPath = (code: string) => `/resources/countries/${code.toLowerCase()}`;
+/** A country's page (/countries/<slug>), where its advisory, entry rules and essentials live. */
+export { countryHref as countryPath } from './country-links';
 
 export const LEVEL_DOT: Record<number, string> = { 1: '🟢', 2: '🟡', 3: '🟠', 4: '🔴' };
 

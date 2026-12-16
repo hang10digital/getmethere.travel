@@ -86,7 +86,7 @@ export function CityMissing({ loading, error }: { loading: boolean; error: strin
           <ThemedText type="subtitle">Nothing here yet</ThemedText>
           <ThemedText themeColor="textSecondary">
             No public trips go here yet.{' '}
-            <Link href="/cities">
+            <Link href="/world">
               <ThemedText style={{ color: Accent }}>Explore other cities</ThemedText>
             </Link>
           </ThemedText>
@@ -163,7 +163,7 @@ export type PlanStat = {
  * The city's key facts as a quiet strip (hairline dividers, no tiles or emoji), with when people go as
  * a 12-month bar chart from real trips, then a typical day.
  */
-export function HowPeoplePlan({ city, stats }: { city: City; stats: PlanStat[] }) {
+export function HowPeoplePlan({ city, stats }: { /** Left out on country pages: no typical day. */ city?: City; stats: PlanStat[] }) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const narrow = width < 640;
@@ -207,7 +207,7 @@ export function HowPeoplePlan({ city, stats }: { city: City; stats: PlanStat[] }
           })}
         </View>
       )}
-      <TypicalDay city={city} />
+      {city ? <TypicalDay city={city} /> : null}
     </View>
   );
 }
