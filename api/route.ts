@@ -74,6 +74,13 @@ function sample(line: Pt[], step = 10000): Pt[] {
     .map(([lat, lng]) => [Math.round(lat * 1e4) / 1e4, Math.round(lng * 1e4) / 1e4]);
 }
 
+/** Driving seconds and road metres from a to b (for Ask AI's drive_time), or null when OSRM can't route it. */
+export async function driveBetween(a: Pt, b: Pt): Promise<{ seconds: number; metres: number } | null> {
+  const body = await osrm(`route/v1/driving/${coords([a, b])}?overview=false`);
+  const route = (body?.routes as { duration: number; distance: number }[] | undefined)?.[0];
+  return route ? { seconds: Math.round(route.duration), metres: Math.round(route.distance) } : null;
+}
+
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const kind = url.searchParams.get('kind');

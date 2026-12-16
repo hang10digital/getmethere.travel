@@ -616,3 +616,26 @@ export const CARD_KIND_LABELS: Record<CardKind, string> = { bank: 'Travel points
 
 /** "Chase Sapphire Preferred", "Delta SkyMiles Platinum", "Bilt Mastercard". */
 export const cardName = (card: { name: string; issuer: string }) => (card.name.startsWith(card.issuer) || card.issuer === 'Bilt' ? card.name : `${card.issuer} ${card.name}`);
+
+// ── Which card for this purchase ─────────────────────────────────────────────────────────────────
+
+export const SPEND_LABELS: Record<SpendKind, string> = { dining: 'Dining', groceries: 'Groceries', gas: 'Gas', flights: 'Flights', hotels: 'Hotels', other: 'Everything else' };
+
+export type CardPick = { g: CardGuide; rate: number; cents: number; points: number; value: number; pct: number };
+
+/**
+ * The cards we cover ranked by what they return on one purchase: points a dollar × our value a point. `only`
+ * limits it to some card ids (the reader's wallet). Co-brand flight and hotel rates count only with their own
+ * airline or hotel group, so the caller says which (see SpendKind notes on rates).
+ */
+export function bestCardsFor(kind: SpendKind, amount: number, valueOf: (program: string) => number | undefined, only?: string[]): CardPick[] {
+  return CARD_GUIDES.filter((g) => !only || only.includes(g.id))
+    .map((g) => {
+      const cents = cardCents(g, valueOf(g.program)) ?? 1;
+      const rate = g.rates[kind];
+      const points = Math.round(amount * rate);
+      const value = (points * cents) / 100;
+      return { g, rate, cents, points, value, pct: rate * cents };
+    })
+    .sort((a, b) => b.value - a.value || feeDollars(a.g) - feeDollars(b.g));
+}

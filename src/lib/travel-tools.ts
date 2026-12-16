@@ -10,6 +10,8 @@ export const TOOL_GROUPS: { title: string; note: string; items: ToolLink[] }[] =
       { href: '/resources/countries', icon: 'globe', title: 'Travel advisories and visas', note: 'Every country: live US advisory level, entry rules for your passport, plugs, driving side.' },
       { href: '/resources/tools/holidays', icon: 'calendar', title: 'Public holidays', note: 'When things close and prices jump, for any country.' },
       { href: '/resources/tools/passport-wait', icon: 'clip', title: 'US passport wait times', note: 'Routine vs expedited, and what to do in a hurry.' },
+      { href: '/resources/tools/plugs', icon: 'plug', title: 'Plugs and voltage', note: 'Do I need an adapter or a converter? Home vs where you’re going.' },
+      { href: '/resources/tools/emergency', icon: 'phone', title: 'Emergency numbers', note: 'Police, ambulance and fire in 150+ countries, tap to call.' },
     ],
   },
   {
@@ -20,6 +22,8 @@ export const TOOL_GROUPS: { title: string; note: string; items: ToolLink[] }[] =
       { href: '/resources/tools/layover', icon: 'clock', title: 'Layover checker', note: 'Is your connection long enough?' },
       { href: '/resources/tools/compensation', icon: 'banknote', title: 'Delay compensation checker', note: 'What you’re owed under EU261, UK and US rules.' },
       { href: '/resources/tools/flight-distance', icon: 'plane', title: 'Flight distance and CO₂', note: 'Miles, flying time and carbon between any two airports.' },
+      { href: '/resources/tools/carry-on', icon: 'luggage', title: 'Carry-on size checker', note: 'Will your bag fit? Checked against every big US airline.' },
+      { href: '/resources/tools/landing-time', icon: 'planeLanding', title: 'Landing time', note: 'What time and day you land, in local time.' },
     ],
   },
   {
@@ -30,6 +34,8 @@ export const TOOL_GROUPS: { title: string; note: string; items: ToolLink[] }[] =
       { href: '/resources/tools/jet-lag', icon: 'moon', title: 'Jet lag planner', note: 'How long it lasts and how to beat it.' },
       { href: '/resources/tools/weather', icon: 'sun', title: 'Weather by month', note: 'Highs, lows and rainy days, and the best months to go.' },
       { href: '/resources/tools/sunrise', icon: 'sunrise', title: 'Sunrise and sunset', note: 'For any city and date.' },
+      { href: '/resources/tools/time-zones', icon: 'shuffle', title: 'Time zone converter', note: 'A time on any date, in every city you need.' },
+      { href: '/resources/tools/drive-time', icon: 'car', title: 'Drive time', note: 'How long the drive is between two places, and how far.' },
     ],
   },
   {
@@ -42,6 +48,7 @@ export const TOOL_GROUPS: { title: string; note: string; items: ToolLink[] }[] =
       { href: '/resources/tools/bag-fees', icon: 'luggage', title: 'Bag fee calculator', note: 'Checked bags for the whole group, both ways.' },
       { href: '/resources/tools/passport-validity', icon: 'calendar', title: 'Passport validity check', note: 'The 6-month rule, country by country.' },
       { href: '/how-to/currency', icon: 'shuffle', title: 'Currency converter', note: 'What a price abroad is in your own money.' },
+      { href: '/resources/tools/paying-abroad', icon: 'banknote', title: 'Paying abroad', note: 'Card fees, ATM fees and “pay in dollars?” compared.' },
       { href: '/settings/travel', icon: 'lock', title: 'Travel documents', note: 'Passport expiry and traveller numbers, kept private.' },
       { href: '/rewards/tools', icon: 'wallet', title: 'Points calculators', note: 'Award value, transfers and status.' },
     ],

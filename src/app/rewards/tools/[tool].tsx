@@ -6,7 +6,7 @@ import { ArticleColumns, articleStyles, GlanceBox, PointList, Rich, Steps, Tools
 import { CitySection } from '@/components/city-ui';
 import { LearnTiles } from '@/components/learn-tiles';
 import { LineIcon } from '@/components/line-icon';
-import { StatusTool, TransferTool, ValuesTable, ValueTool, WorthTool } from '@/components/points-tools';
+import { BestCardTool, StatusTool, TransferTool, ValuesTable, ValueTool, WorthTool } from '@/components/points-tools';
 import { ThemedText } from '@/components/themed-text';
 import { ToolRail } from '@/components/tools-rail';
 import { Screen } from '@/components/ui';
@@ -93,6 +93,8 @@ function Calculator({ tool, program }: { tool: PointsTool; program?: string }) {
       return <StatusTool start={start && STATUS_GOALS[start.id] ? start.id : undefined} />;
     case 'point-values':
       return <ValuesTable />;
+    case 'best-card':
+      return <BestCardTool />;
   }
 }
 
