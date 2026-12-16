@@ -271,7 +271,6 @@ export default function FlightsScreen() {
           ai={ai}
           placeholder="Ask: cheap beach getaways in March"
           ideas={['Cheap beach getaways in March', 'Nonstop weekends away under $300', 'Best fares to Europe this summer']}
-          extra={alert}
           renderOff={(toggle) => (
             <View style={styles.fields}>
               <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" known={fromKnown} idle={homeHint} />

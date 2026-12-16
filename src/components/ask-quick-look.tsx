@@ -36,6 +36,7 @@ const SIDE_W = 460;
 const PANEL_W = 420;
 
 const KICKER: Record<LookCard['kind'], string> = {
+  city: 'City',
   trip: 'Trip',
   place: 'Place',
   experience: 'Tickets',
@@ -165,6 +166,24 @@ export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards
 
 /** The card's own look: title and facts, then what's in it. */
 function Body({ card }: { card: LookCard }) {
+  if (card.kind === 'city') {
+    const facts = [card.trips ? `${card.trips} shared ${card.trips === 1 ? 'trip' : 'trips'}` : '', card.things ? `${card.things} things to do` : ''].filter(Boolean);
+    return (
+      <>
+        <Banner colors={['#0B5D73', '#0E9F8B']} icon="🏙️" image={card.photo} />
+        <Title title={card.name} sub={[card.country, ...facts].filter(Boolean).join(' · ')} />
+        {card.styles.length ? <Chips items={card.styles} /> : null}
+        {card.weather ? (
+          <ThemedText type="small" style={{ lineHeight: 20 }}>
+            🌤️ {card.weather} (long-term averages)
+          </ThemedText>
+        ) : null}
+        <ThemedText type="small" themeColor="textSecondary">
+          The full page has things to do, where to eat and stay, neighbourhoods, sample days and trips travellers shared.
+        </ThemedText>
+      </>
+    );
+  }
   if (card.kind === 'place') {
     const item: ItineraryItem = {
       id: `ask-${card.cityKey}/${card.slug}`,
@@ -365,7 +384,11 @@ function Actions({ card, onOpenFull, onClose }: { card: LookCard; onOpenFull?: (
   let add: (() => void) | null = null;
   let save: ReactNode = null;
   let main: ReactNode = null;
-  if (card.kind === 'trip') {
+  if (card.kind === 'city') {
+    const thing = { kind: 'city' as const, key: card.key, name: card.name, location: card.country, photoUrl: card.photo };
+    add = () => pickTripFor(thing);
+    save = <HeartButton thing={thing} look="text" withLabel />;
+  } else if (card.kind === 'trip') {
     add = () => pickTripFor({ kind: 'trip', key: card.id, name: card.title, location: card.destination, photoUrl: card.cover });
     // Same as Copy on Discover trip cards: a private copy of the whole trip (copy_trip checks plan caps).
     copy = async () => {

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PageAiPanel } from '@/components/ai-search';
 import { AskAi, AskPanelLocked } from '@/components/ask-ai';
 import { TripAssistantPanel, useCanAssistTrip } from '@/components/trip-assistant';
 import { LineIcon } from '@/components/line-icon';
@@ -11,7 +12,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ASK_CREDITS, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
-import { askPageFor, closeAskBubble, newPanelChat, setBubbleTripMode, useBubbleTripMode, NO_BUBBLE, openAskBubble, setAskBubbleBig, useAskBubbleBig, usePanelHasChat, pageStarters, pickIdeas, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
+import { askPageFor, closeAskBubble, newPanelChat, setBubblePageMode, setBubbleTripMode, useBubblePageMode, useBubbleTripMode, usePageAi, NO_BUBBLE, openAskBubble, setAskBubbleBig, useAskBubbleBig, usePanelHasChat, pageStarters, pickIdeas, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
 import { currentJoinAsk, subscribeJoin } from '@/lib/join-prompt';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
@@ -85,6 +86,16 @@ export function AskBubbleHost() {
   const canAssist = useCanAssistTrip(tripId, user?.id ?? null);
   const tripMode = useBubbleTripMode();
   const onTrip = canAssist && tripMode;
+  // On a Discover page with AI search, its tab ("✈ Flight deals") sets that page's filters, beside "Ask anything".
+  const pageAi = usePageAi();
+  const pageMode = useBubblePageMode();
+  const hasPage = !!pageAi && !canAssist && !!user;
+  const onPage = hasPage && pageMode;
+  const tabs = canAssist
+    ? { first: '✏️ This trip', on: onTrip, set: setBubbleTripMode, title: 'Trip assistant' }
+    : hasPage
+      ? { first: pageAi.label, on: onPage, set: setBubblePageMode, title: 'Ask AI' }
+      : undefined;
 
   if (!authReady || blocked) return null;
   const showButton = !open && !hidden && !joinOpen;
@@ -98,16 +109,21 @@ export function AskBubbleHost() {
           phone={phone}
           big={big}
           open={open && !hidden}
-          tripSwitch={canAssist ? onTrip : undefined}
-          footer={user ? `About ${ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} credits a question. AI can be wrong, so check details before you book.` : undefined}>
+          tabs={tabs}
+          footer={user && !onPage ? `About ${ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} credits a question. AI can be wrong, so check details before you book.` : undefined}>
           {user && canAssist && tripId ? (
             <View style={onTrip ? undefined : styles.gone}>
               <TripAssistantPanel tripId={tripId} user={user} />
             </View>
           ) : null}
+          {hasPage ? (
+            <View style={onPage ? undefined : styles.gone}>
+              <PageAiPanel covers={phone || big} />
+            </View>
+          ) : null}
           {user ? (
             // Kept mounted under the trip assistant, so its conversation is still there when they switch back.
-            <View style={onTrip ? styles.gone : undefined}>
+            <View style={onTrip || onPage ? styles.gone : undefined}>
               <AskAi key={user.id} user={user} panel={{ page: () => askPageFor(pathname), pageTitle: title, starters }} />
             </View>
           ) : (
@@ -141,7 +157,7 @@ function Panel({
   big,
   open,
   footer,
-  tripSwitch,
+  tabs,
   children,
 }: {
   phone: boolean;
@@ -149,13 +165,16 @@ function Panel({
   big: boolean;
   open: boolean;
   footer?: string;
-  /** On a trip they can edit: whether "This trip" (the trip assistant) is showing. Undefined elsewhere. */
-  tripSwitch?: boolean;
+  /**
+   * Two tabs: the trip assistant ("This trip") on a trip they can edit, or the page's AI search on a Discover
+   * page, then "Ask anything". `on`: the first is showing. Undefined elsewhere.
+   */
+  tabs?: { first: string; on: boolean; set: (on: boolean) => void; title: string };
   children: React.ReactNode;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const hasChat = usePanelHasChat() && tripSwitch !== true;
+  const hasChat = usePanelHasChat() && tabs?.on !== true;
   const head = (
     <View style={[styles.head, { borderBottomColor: theme.backgroundSelected }]}>
       <View style={styles.headTitle}>
@@ -163,7 +182,7 @@ function Panel({
           <ThemedText style={{ fontSize: 14 }}>✨</ThemedText>
         </View>
         <ThemedText type="smallBold" style={{ fontSize: 17 }}>
-          {tripSwitch ? 'Trip assistant' : 'Ask AI'}
+          {tabs?.title ?? 'Ask AI'}
         </ThemedText>
       </View>
       {hasChat ? (
@@ -190,19 +209,19 @@ function Panel({
   );
   const body = (
     <>
-      {tripSwitch !== undefined ? (
+      {tabs ? (
         <View style={[styles.switchRow, { borderBottomColor: theme.backgroundSelected }]}>
           {[
-            { on: true, label: '✏️ This trip' },
+            { on: true, label: tabs.first },
             { on: false, label: '💬 Ask anything' },
           ].map((o) => (
             <Pressable
               key={o.label}
-              onPress={() => setBubbleTripMode(o.on)}
+              onPress={() => tabs.set(o.on)}
               accessibilityRole="tab"
-              accessibilityState={{ selected: tripSwitch === o.on }}
-              style={[styles.switchBtn, tripSwitch === o.on && { backgroundColor: theme.text }]}>
-              <ThemedText type="small" style={{ fontWeight: '700', color: tripSwitch === o.on ? theme.background : theme.textSecondary }}>
+              accessibilityState={{ selected: tabs.on === o.on }}
+              style={[styles.switchBtn, tabs.on === o.on && { backgroundColor: theme.text }]}>
+              <ThemedText type="small" numberOfLines={1} style={{ fontWeight: '700', color: tabs.on === o.on ? theme.background : theme.textSecondary }}>
                 {o.label}
               </ThemedText>
             </Pressable>

@@ -79,6 +79,8 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
   const [messages, setMessages] = useState<AskMessage[]>([]);
   const [loading, setLoading] = useState(!!chat);
   const [recent, setRecent] = useState<AskChat[]>([]);
+  // Mid-conversation: the list of past chats, opened from "Past chats" at the top.
+  const [showRecent, setShowRecent] = useState(false);
   const [credits, setCredits] = useState<AiCredits | null | undefined>(undefined);
   const [text, setText] = useState(q ?? '');
   const [busy, setBusy] = useState(false);
@@ -245,6 +247,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
   }, [bubbleAsk, messages.length, credits === undefined, busy]);
 
   const openChat = (c: AskChat) => {
+    setShowRecent(false);
     if (!panel) return router.setParams({ chat: c.chatId, q: undefined });
     // The panel has no address bar of its own: load it here.
     shown.current = c.chatId;
@@ -388,8 +391,25 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
   })();
   const lastUserId = [...messages].reverse().find((m) => m.role === 'user')?.id;
 
+  const pastChats = recent.some((c) => c.chatId !== chatId) ? (
+    <Pressable
+      onPress={() => {
+        setShowRecent((v) => !v);
+        // The list sits at the top of the conversation, which is usually scrolled past: bring it into view.
+        if (!showRecent && Platform.OS === 'web' && typeof document !== 'undefined')
+          setTimeout(() => document.getElementById('ask-past-chats')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+      }}
+      accessibilityRole="button" accessibilityState={{ expanded: showRecent }} hitSlop={8} style={styles.pastBtn}>
+      <LineIcon name="clock" color={theme.textSecondary} size={15} />
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontWeight: '600' }}>
+        Past chats {showRecent ? '▴' : '▾'}
+      </ThemedText>
+    </Pressable>
+  ) : null;
+
   return (
     <View style={{ gap: Spacing.four, paddingBottom: Spacing.four }}>
+      {panel && pastChats ? <View style={{ alignSelf: 'flex-end' }}>{pastChats}</View> : null}
       {panel ? null : (
         // Stays at the top while the conversation scrolls, so a new question is always one tap away.
         <View style={[styles.topBar, styles.topBarSticky, { backgroundColor: theme.background }]}>
@@ -397,6 +417,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
             <ThemedText style={{ color: Accent, fontWeight: '700' }}>＋ New question</ThemedText>
           </Pressable>
           <View style={styles.topRight}>
+            {pastChats}
             {phone ? null : (
               <Pressable onPress={() => router.push('/trips/ai')} accessibilityRole="link" hitSlop={8}>
                 <ThemedText type="small" themeColor="textSecondary">
@@ -408,6 +429,11 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
         </View>
       )}
 
+      {showRecent ? (
+        <View nativeID="ask-past-chats" style={[styles.pastList, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+          <RecentChats chats={recent.filter((c) => c.chatId !== chatId)} onOpen={openChat} onRemove={removeChat} compact />
+        </View>
+      ) : null}
       {loading ? <ActivityIndicator color={Accent} /> : null}
 
       {messages.map((m) =>
@@ -1065,7 +1091,13 @@ function PhotoCard({ card, onOpen }: { card: LookCard; onOpen: () => void }) {
   let sub = '';
   let image: ReactNode = null;
   let plus: ReactNode = null;
-  if (card.kind === 'trip') {
+  if (card.kind === 'city') {
+    kicker = card.country ? `CITY · ${card.country.toUpperCase()}` : 'CITY';
+    title = card.name;
+    sub = card.weather ?? [card.trips ? `${card.trips} ${card.trips === 1 ? 'trip' : 'trips'}` : '', card.things ? `${card.things} things to do` : '', card.styles.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#0B5D73', '#0E9F8B']} style={StyleSheet.absoluteFill} />;
+    plus = <AddToTripButton thing={{ kind: 'city', key: card.key, name: card.name, location: card.country, photoUrl: card.photo }} />;
+  } else if (card.kind === 'trip') {
     kicker = 'TRIP';
     title = card.title;
     sub = [card.days ? `${card.days} days` : '', card.saves ? `♥ ${card.saves} saves` : '', card.places.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
@@ -1524,6 +1556,8 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   input: { flex: 1, minHeight: INPUT_MIN, maxHeight: INPUT_MAX, fontSize: 16, lineHeight: 22, paddingVertical: 11, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  pastBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pastList: { borderWidth: 1, borderRadius: 16, padding: Spacing.three },
   creditLine: { fontSize: 11, lineHeight: 15, textAlign: 'center' },
   photoCardHover: { opacity: 0.92 },
   photoCard: { borderRadius: 18, overflow: 'hidden', height: 250 },
