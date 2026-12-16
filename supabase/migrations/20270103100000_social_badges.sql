@@ -6,6 +6,13 @@
 --   homeVotes   your 👍/👎 votes on places and neighbourhoods in your home city -> Local expert
 --   grids       trips you made where 2+ others filled in the "when can you go" dates -> Group decider
 --   stories     journal notes you wrote and showed on a trip              -> Storyteller
+--   votesCast   👍/👎 on plans in other people's trips                      -> Your say
+--   chat        messages in trip chats                                     -> Group chat
+--   saved       places, cities, lists and days you saved                  -> Wish list
+--   files       tickets and files added to plans                           -> Paper trail
+--   imports     booking emails read into a trip                            -> Forwarded
+--   todos       trip to-dos you ticked off                                 -> To-dos done
+--   photos      place photos you sent that were accepted                   -> Photo contributor
 --
 -- Counts only: no names, ids or text leave the database, so anyone may ask for anyone's numbers (the badge
 -- levels are on public profiles anyway). Safe to run more than once.
@@ -60,6 +67,20 @@ as $$
     ),
     'stories', (
       select count(*) from public.trip_journal j where j.user_id = p_user and j.shared
+    ),
+    'votesCast', (
+      select count(*) from public.trip_item_votes v
+        join public.trips t on t.id = v.trip_id
+      where v.user_id = p_user and t.owner_id <> p_user
+    ),
+    'chat', (select count(*) from public.trip_comments c where c.user_id = p_user),
+    'saved', (select count(*) from public.hearts h where h.user_id = p_user),
+    'files', (select count(*) from public.item_attachments a where a.created_by = p_user),
+    'imports', (select count(*) from public.email_imports e where e.user_id = p_user and e.status = 'done'),
+    'todos', (select count(*) from public.trip_todos d where d.done_by = p_user and d.done_at is not null),
+    'photos', (
+      select count(*) from public.place_photo_submissions ph
+      where ph.submitted_by = p_user and ph.status = 'approved'
     )
   );
 $$;

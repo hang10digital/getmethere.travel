@@ -2841,5 +2841,18 @@ export async function loadSocialCounts(userId: string): Promise<SocialCounts | n
   if (error || !data) return null;
   const d = data as Record<string, number>;
   const num = (k: string) => Number(d[k] ?? 0) || 0;
-  return { crew: num('crew'), saves: num('saves'), homeVotes: num('homeVotes'), grids: num('grids'), stories: num('stories') };
+  return {
+    crew: num('crew'),
+    saves: num('saves'),
+    homeVotes: num('homeVotes'),
+    grids: num('grids'),
+    stories: num('stories'),
+    votesCast: num('votesCast'),
+    chat: num('chat'),
+    saved: num('saved'),
+    files: num('files'),
+    imports: num('imports'),
+    todos: num('todos'),
+    photos: num('photos'),
+  };
 }

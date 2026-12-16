@@ -83,7 +83,20 @@ export function nightsAway(trips: Trip[]): number {
 
 const codeOfAirport = (code: string | undefined, text: string | undefined) => (airportByCode(code) ?? findAirport(text))?.code;
 
-export type FlightLegStat = { from?: string; to?: string; fromName: string; toName: string; km: number | null; airline: string | null; year: string };
+export type FlightLegStat = {
+  from?: string;
+  to?: string;
+  fromName: string;
+  toName: string;
+  km: number | null;
+  airline: string | null;
+  year: string;
+  /** The airline's alliance, when our airline guide knows it. */
+  alliance?: string;
+  /** Departure day and local time (YYYY-MM-DD, HH:MM), when known. */
+  day?: string;
+  time?: string;
+};
 
 /** Every flight taken on these trips, one per leg of a connecting journey. */
 export function flightsOf(items: ItineraryItem[]): FlightLegStat[] {
@@ -105,6 +118,9 @@ export function flightsOf(items: ItineraryItem[]): FlightLegStat[] {
         km: kmBetweenAirports(from, to),
         airline: airline || null,
         year: (leg.day ?? i.day ?? '').slice(0, 4),
+        alliance: (code ? airlineInfo(code)?.alliance : undefined) ?? undefined,
+        day: leg.day ?? i.day ?? undefined,
+        time: leg.time ?? (single ? (i.time ?? undefined) : undefined),
       });
     }
   }
