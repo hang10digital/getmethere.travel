@@ -19,7 +19,7 @@ const L = {
   hotels: { href: '/hotels', icon: 'bed', title: 'Hotels', note: 'Stays travellers picked, with prices.' },
   brands: { href: '/hotel-brands', icon: 'bed', title: 'Hotel groups', note: 'Which brands belong to which program.' },
   planner: { href: '/trips/ai', icon: 'lightbulb', title: 'AI trip planner', note: 'A whole trip drafted in a minute.' },
-  cities: { href: '/cities', icon: 'pin', title: 'Cities', note: 'Where travellers go and what they do.' },
+  cities: { href: '/world', icon: 'pin', title: 'Cities', note: 'Where travellers go and what they do.' },
   airports: { href: '/airports', icon: 'plane', title: 'Airport guides', note: 'Terminals, lounges and getting into town.' },
   kids: { href: '/how-to/travelling-with-kids', icon: 'users', title: 'Travelling with kids', note: 'Documents, seats and keeping everyone sane.' },
   jetlag: { href: '/how-to/jet-lag', icon: 'moon', title: 'Beating jet lag', note: 'Shift your sleep before you land.' },
@@ -848,5 +848,72 @@ export const MORE_HOWTOS: TravelHowto[] = [
       },
     ],
     tools: [{ href: '/trips', icon: 'share', title: 'Share your trip', note: 'Let family follow your plans.' }, L.safety, L.planner],
+  },
+  {
+    id: 'health-entry-rules',
+    group: 'before',
+    title: 'Vaccines and health rules for entry',
+    blurb: 'Which countries want a yellow fever certificate, where malaria tablets make sense, and when to see a travel clinic.',
+    cover: { file: 'Yellow_fever_vaccine.jpg', path: '8/82', credit: 'Dvortygirl, CC BY-SA' },
+    keywords: ['yellow fever', 'yellow card', 'vaccination certificate', 'vaccine', 'vaccines', 'vaccinations', 'jabs', 'shots for travel', 'travel clinic', 'malaria', 'malaria tablets', 'icvp', 'health entry', 'proof of vaccination', 'do i need vaccines'],
+    checked: 'December 2026',
+    updated: 'December 2026',
+    glance: [
+      { icon: 'shield', label: 'Proof needed by', value: '21 countries' },
+      { icon: 'clock', label: 'Get the jab', value: '10+ days before' },
+      { icon: 'calendar', label: 'See a clinic', value: '4–8 weeks out' },
+      { icon: 'check', label: 'Yellow card lasts', value: 'For life' },
+    ],
+    sections: [
+      {
+        heading: 'Yellow fever: the one vaccine borders check',
+        blocks: [
+          { kind: 'p', text: 'Most vaccines are advice. Yellow fever is the exception: some countries won’t let you in without proof, on the yellow **International Certificate of Vaccination or Prophylaxis** (ICVP). Airlines may check it at check-in too.' },
+          {
+            kind: 'table',
+            head: ['Who has to show it', 'Countries'],
+            rows: [
+              ['**Every arriving traveller**, Africa', 'Angola, Benin, Burkina Faso, Burundi, Cameroon, Central African Republic, Republic of the Congo, Côte d’Ivoire, DR Congo, Gabon, Ghana, Guinea, Guinea-Bissau, Mali, Niger, Sierra Leone, South Sudan, Togo, Uganda'],
+              ['**Every arriving traveller**, the Americas', 'Bolivia, French Guiana'],
+              ['**Only if you arrive from a yellow fever country**', 'Many more, across Asia, Africa, the Caribbean and Latin America. A stop of over 12 hours in an airport in a risk country can count.'],
+            ],
+            note: 'CDC Yellow Book, table 4.21.4 (last reviewed September 2024), checked December 2026. Age limits vary (often 9 months or 1 year and up). Confirm with the embassy before you go.',
+          },
+          {
+            kind: 'steps',
+            items: [
+              { title: 'Get it at least 10 days before you arrive', text: 'The certificate is only valid from 10 days after the jab. One dose now lasts for life under WHO rules.' },
+              { title: 'Find an approved clinic', text: 'Only registered yellow fever centres can give it and stamp the card. In the US, the CDC keeps a list; many travel clinics are on it.' },
+              { title: 'Carry the original', text: 'Keep the yellow card with your passport. A photo on your phone is a good backup but borders want the paper.' },
+              { title: 'Can’t have it?', text: 'If a doctor says you shouldn’t (pregnancy, some allergies or illnesses), ask for a medical waiver letter on the certificate. Some countries accept it; some don’t.' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Malaria',
+        blocks: [
+          { kind: 'p', text: 'There’s no malaria entry rule, but it’s the illness that most often sends travellers home ill. Risk is high across much of sub-Saharan Africa and parts of South and Southeast Asia and South America, and often limited to rural areas. A travel clinic will say whether you need tablets for your exact route, which kind, and when to start them (some start a day or two before, one a week or more).' },
+          { kind: 'tip', title: 'Bites are the real risk', text: 'Repellent with DEET or picaridin, long sleeves at dusk and a net or air-con at night matter as much as the tablets.' },
+        ],
+      },
+      {
+        heading: 'Before any big trip',
+        blocks: [
+          {
+            kind: 'checklist',
+            items: [
+              'See a travel clinic or your doctor 4–8 weeks before you go: some vaccines take more than one dose.',
+              'Check you’re up to date on routine vaccines like measles and tetanus.',
+              'Ask about hepatitis A, typhoid, rabies and Japanese encephalitis for long or rural trips in Asia, Africa and Latin America.',
+              'Pack prescription medicine in its original box, with a copy of the prescription.',
+              'Check your travel insurance covers medical care and evacuation where you’re going.',
+            ],
+          },
+          { kind: 'note', title: 'We flag it on your trips', text: 'If a trip includes a country that wants a yellow fever certificate from everyone, your trip page and Trip check tell you, with an Add to To do button.' },
+        ],
+      },
+    ],
+    tools: [L.insurance, L.documents, L.entry],
   },
 ];

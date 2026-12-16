@@ -31,6 +31,7 @@ import {
 } from '@/lib/ai-trip';
 import type { ItemCost } from '@/lib/budget';
 import { changeCredits, draftCredits, useAiSettings } from '@/lib/ai-settings';
+import { useMyFamily } from '@/lib/family';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { CheckAction, TripCheckCard, useTripCheck } from '@/components/trip-check';
 import { fixAllAsk } from '@/lib/trip-check';
@@ -80,6 +81,7 @@ export default function PlanWithAiScreen() {
   const [openItem, setOpenItem] = useState<ItineraryItem | null>(null);
   const [recent, setRecent] = useState<SavedDraft[]>([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const myFamily = useMyFamily(user?.id);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Trip check issues they said are fine (staying with friends, a night bus...), for this draft.
   const [ignored, setIgnored] = useState<Set<string>>(new Set());
@@ -243,7 +245,8 @@ export default function PlanWithAiScreen() {
     setBusy('saving');
     setError(null);
     try {
-      const id = await saveDraft(draft, coverUrl);
+      const coming = myFamily.list.filter((m) => details.family.includes(m.id));
+      const id = await saveDraft(draft, coverUrl, coming);
       router.replace(`/trips/${id}`);
     } catch (e) {
       if (e instanceof PlanLimitError) router.replace('/pricing');

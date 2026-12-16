@@ -1,12 +1,11 @@
 import { useUserLists } from "@/components/list-ui";
 import { useLoad } from "@/hooks/use-load";
-import { loadFollows, loadItemsFor, loadMyTrips, loadProfile } from "@/lib/api";
+import { useSocialCounts } from "@/hooks/use-social-counts";
+import { loadItemsFor, loadMyTrips, loadProfile } from "@/lib/api";
 import { badgeReport, socialOf, type BadgeReport } from "@/lib/badges";
 import { formatShortDistance, usePrefs } from "@/lib/prefs";
 import {
-  followGraph,
   selectCurrentUser,
-  selectFollowEdges,
   selectMyTripsAll,
   selectUser,
   useStore,
@@ -52,14 +51,12 @@ export function useBadgeReport(id: string | undefined): {
       uid
         ? Promise.all([
             loadProfile(uid),
-            loadFollows(uid),
             self ? loadMyTrips() : null,
           ])
         : Promise.resolve(),
     `${uid}:${self}`,
   );
-  const edges = useStore(selectFollowEdges);
-  const followers = followGraph(edges, uid).followers.length;
+  const counts = useSocialCounts(uid);
   const { lists } = useUserLists(uid);
   useLoad(() => loadItemsFor(trips.map((t) => t.id)), tripIds);
   usePrefs(); // miles or km
@@ -69,7 +66,7 @@ export function useBadgeReport(id: string | undefined): {
     trips,
     items,
     formatShortDistance,
-    socialOf(user.id, trips, followers, lists, items),
+    socialOf(user.id, trips, counts, lists, items),
   );
   return { user, self, report, error, trips, items };
 }

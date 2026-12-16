@@ -20,8 +20,10 @@ import { useTheme } from "@/hooks/use-theme";
 import {
   progressLabel,
   progressOf,
+  MAX_LEVEL,
   RANKS,
-  rankProgress,
+  rankBandProgress,
+  rankSpan,
   showcase,
   type Badge,
   type BadgeIcon,
@@ -860,11 +862,10 @@ function LevelsSheet({
   );
 }
 
-/** Each rank's colours, from first steps (slate) up through blues and purples to Legend gold. */
+/** Each rank's colours (by rank 1 to 10, not level), from first steps (slate) through blues and purples to Legend gold. */
 const RANK_COLORS: [string, string][] = [
   ["#7B8794", "#4B5563"], // Newcomer
   ["#4FB39C", "#2F7A6A"], // Stroller
-  ["#3FB57A", "#22744C"], // Roamer
   ["#3BAFC8", "#1D6F82"], // Rover
   ["#4A90E2", "#24569B"], // Pathfinder
   ["#F29A4A", "#B4511E"], // Trailblazer
@@ -874,12 +875,12 @@ const RANK_COLORS: [string, string][] = [
   ["#3A4256", "#141824"], // Odyssey
   ["#F2C14E", "#B07A12"], // Legend
 ];
-export const rankColors = (level: number) =>
-  RANK_COLORS[Math.max(0, Math.min(RANK_COLORS.length - 1, level - 1))];
+export const rankColors = (tier: number) =>
+  RANK_COLORS[Math.max(0, Math.min(RANK_COLORS.length - 1, tier - 1))];
 
-/** A shield with the rank number on it, drawn in SVG so it looks the same on web and phones. */
-function RankEmblem({ level, size = 44 }: { level: number; size?: number }) {
-  const [a, b] = rankColors(level);
+/** A shield in the rank's colours with the level number on it, drawn in SVG so it looks the same on web and phones. */
+function RankEmblem({ level, tier, size = 44 }: { level: number; tier: number; size?: number }) {
+  const [a, b] = rankColors(tier);
   const uri =
     "data:image/svg+xml;utf8," +
     encodeURIComponent(
@@ -907,7 +908,7 @@ function RankEmblem({ level, size = 44 }: { level: number; size?: number }) {
         style={{
           color: "#fff",
           fontWeight: "800",
-          fontSize: size * 0.4,
+          fontSize: size * (level >= 10 ? 0.34 : 0.4),
           lineHeight: size * 0.48,
           marginTop: -size * 0.06,
         }}
@@ -964,10 +965,9 @@ export function MetalCounts({
   );
 }
 
-/** Eleven steps, one per rank: done ones solid, the current one filling up, the rest faint. */
 /**
- * Eleven steps, one per rank: done ones solid, the current one filling up, the rest faint. Hover a step
- * (or tap it on a phone) to see that rank's name and points.
+ * Ten steps, one per rank: done ones solid, the current one filling up through its five levels, the rest
+ * faint. Hover a step (or tap it on a phone) to see that rank's name, levels and points.
  */
 function RankLadder({
   report,
@@ -979,19 +979,12 @@ function RankLadder({
   onPeek: (i: number | null) => void;
 }) {
   const r = report.rank;
-  const fill = rankProgress(r, report.points);
+  const fill = rankBandProgress(r, report.points);
   return (
     <View style={styles.ladder}>
       {RANKS.map((x, i) => {
-        const lvl = i + 1;
-        const w =
-          lvl < r.level
-            ? 1
-            : lvl === r.level
-              ? r.next
-                ? Math.max(0.08, fill)
-                : 1
-              : 0;
+        const tier = i + 1;
+        const w = tier < r.tier ? 1 : tier === r.tier ? Math.max(0.08, fill) : 0;
         return (
           <Pressable
             key={x.name}
@@ -999,7 +992,7 @@ function RankLadder({
             onHoverOut={() => onPeek(null)}
             onPress={() => onPeek(peek === i ? null : i)}
             accessibilityRole="button"
-            accessibilityLabel={`Rank ${lvl}, ${x.name}, ${x.at.toLocaleString("en-US")} points`}
+            accessibilityLabel={`${x.name}, levels ${rankSpan(tier).from} to ${rankSpan(tier).to}, from ${x.at.toLocaleString("en-US")} points`}
             style={styles.stepHit}
           >
             <View
@@ -1025,17 +1018,18 @@ function RankLadder({
   );
 }
 
-/** "Rank 7 · Navigator · 240 points · 82 to go", for the ladder step being looked at. */
+/** "Navigator · levels 26–30 · 360 points · 82 to go", for the ladder step being looked at. */
 function peekLabel(i: number, report: BadgeReport): string {
   const x = RANKS[i];
-  const lvl = i + 1;
+  const tier = i + 1;
+  const span = rankSpan(tier);
   const status =
-    lvl < report.rank.level
+    tier < report.rank.tier
       ? "reached"
-      : lvl === report.rank.level
+      : tier === report.rank.tier
         ? "you’re here"
         : `${(x.at - report.points).toLocaleString("en-US")} to go`;
-  return `Rank ${lvl} · ${x.name} · ${x.at.toLocaleString("en-US")} points · ${status}`;
+  return `${x.name} · levels ${span.from}–${span.to} · ${x.at.toLocaleString("en-US")} points · ${status}`;
 }
 
 /** Every rank with the points it takes, the ones reached ticked and yours highlighted. */
@@ -1069,11 +1063,13 @@ function RanksSheet({
           <View style={styles.sheetHead}>
             <View style={{ flex: 1 }}>
               <ThemedText type="smallBold" style={styles.cardName}>
-                Traveller ranks
+                Traveller levels
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                {report.points.toLocaleString("en-US")} points so far. Bronze
-                levels are worth 1, silver 2, gold 3, platinum 5, diamond 8.
+                {report.points.toLocaleString("en-US")} points so far: level{" "}
+                {r.level} of {MAX_LEVEL}. Ten ranks of five levels each. Badge
+                levels are worth 1 (bronze), 2 (silver), 3 (gold), 5
+                (platinum) or 8 (diamond).
               </ThemedText>
             </View>
             <Pressable
@@ -1095,9 +1091,10 @@ function RanksSheet({
             contentContainerStyle={{ gap: Spacing.one }}
           >
             {RANKS.map((x, i) => {
-              const lvl = i + 1;
-              const here = lvl === r.level;
-              const reached = lvl <= r.level;
+              const tier = i + 1;
+              const span = rankSpan(tier);
+              const here = tier === r.tier;
+              const reached = tier <= r.tier;
               return (
                 <View
                   key={x.name}
@@ -1107,7 +1104,7 @@ function RanksSheet({
                   ]}
                 >
                   <View style={{ opacity: reached ? 1 : 0.45 }}>
-                    <RankEmblem level={lvl} size={30} />
+                    <RankEmblem level={here ? r.level : span.from} tier={tier} size={30} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <ThemedText
@@ -1121,9 +1118,10 @@ function RanksSheet({
                       themeColor="textSecondary"
                       style={styles.progressText}
                     >
+                      {`Levels ${span.from}–${span.to} · `}
                       {x.at
-                        ? `${x.at.toLocaleString("en-US")} points`
-                        : "Where everyone starts"}
+                        ? `from ${x.at.toLocaleString("en-US")} points`
+                        : "where everyone starts"}
                     </ThemedText>
                   </View>
                   <ThemedText
@@ -1132,7 +1130,7 @@ function RanksSheet({
                     style={styles.progressText}
                   >
                     {here
-                      ? "You’re here"
+                      ? `You’re level ${r.level}`
                       : reached
                         ? "✓ Reached"
                         : `${(x.at - report.points).toLocaleString("en-US")} to go`}
@@ -1148,8 +1146,8 @@ function RanksSheet({
 }
 
 /**
- * The traveller's rank, as a colourful card in the rank's colours: their picture (or traveller skin) with the
- * rank shield, the rank name, a ladder of all eleven ranks, and how far to the next. The full version (the
+ * The traveller's level, as a colourful card in their rank's colours: their picture (or traveller skin) with
+ * the level shield, the rank name, a ladder of all ten ranks, and how far to the next level. The full version (the
  * badges page) also counts medals by finish and, on your own page, lets you change your traveller.
  */
 export function RankCard({
@@ -1172,7 +1170,7 @@ export function RankCard({
   const left = r.next ? r.next.at - report.points : 0;
   return (
     <LinearGradient
-      colors={rankColors(r.level)}
+      colors={rankColors(r.tier)}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
@@ -1200,15 +1198,15 @@ export function RankCard({
                 <Avatar user={user} size={pic} />
               </View>
               <View style={styles.heroShield}>
-                <RankEmblem level={r.level} size={compact ? 26 : 36} />
+                <RankEmblem level={r.level} tier={r.tier} size={compact ? 26 : 36} />
               </View>
             </View>
           ) : (
-            <RankEmblem level={r.level} size={compact ? 44 : 56} />
+            <RankEmblem level={r.level} tier={r.tier} size={compact ? 44 : 56} />
           )}
           <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
             <ThemedText style={styles.heroKicker}>
-              Traveller rank {r.level} of {RANKS.length}
+              {r.next ? `Level ${r.level} of ${MAX_LEVEL}` : `Level ${MAX_LEVEL} · Maxed out`}
             </ThemedText>
             <ThemedText
               style={[
@@ -1268,8 +1266,8 @@ export function RankCard({
             {peek === null ? (
               <ThemedText style={styles.ladderText}>
                 {r.next
-                  ? `${left.toLocaleString("en-US")} points to ${r.next.name}`
-                  : "The top rank. Legendary."}
+                  ? `${left.toLocaleString("en-US")} points to level ${r.next.level}${r.next.name !== r.name ? ` (${r.next.name})` : ""}`
+                  : "Every level reached. Legendary."}
               </ThemedText>
             ) : null}
             <Pressable
@@ -1278,7 +1276,7 @@ export function RankCard({
               accessibilityRole="button"
             >
               <ThemedText style={[styles.ladderText, styles.ladderLink]}>
-                See all ranks ›
+                See all levels ›
               </ThemedText>
             </Pressable>
           </View>

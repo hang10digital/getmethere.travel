@@ -7,6 +7,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Accent, Spacing } from '@/constants/theme';
 import { useKnownCities } from '@/hooks/use-cities';
 import { useTheme } from '@/hooks/use-theme';
+import { countryHref } from '@/lib/country-links';
 import { countryByCode, flag } from '@/lib/countries';
 import { citySlug } from '@/lib/discover';
 import type { CityPin } from '@/lib/travel-stats';
@@ -463,6 +464,12 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
             {noun && stateCount ? (
               <ThemedText type="small" themeColor="textSecondary">{`  ·  ${stateCount} of ${stateTotal} ${noun[1]}`}</ThemedText>
             ) : null}
+            {'  ·  '}
+            <Link href={countryHref(zoomed.code)}>
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                {zoomed.name} guide →
+              </ThemedText>
+            </Link>
           </ThemedText>
           {zoomTrips.length ? (
             <View style={styles.links}>

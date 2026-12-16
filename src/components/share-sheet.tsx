@@ -16,6 +16,8 @@ import { Avatar } from './avatar';
 import { LineIcon } from './line-icon';
 import { PeoplePicker } from './people-picker';
 import { RolePicker } from './role-picker';
+import { TripFamilyPanel } from '@/components/trip-family';
+import type { useTripFamily } from '@/lib/family';
 import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Row } from './ui';
 
@@ -121,12 +123,17 @@ export function ShareSheet({
   online,
   visible,
   onClose,
+  family,
+  familyReminders,
 }: {
   trip: Trip;
   people: User[];
   online: string[];
   visible: boolean;
   onClose: () => void;
+  /** Family members on the trip (lib/family.ts useTripFamily): kids, grown-ups and pets from profiles. */
+  family?: ReturnType<typeof useTripFamily>;
+  familyReminders?: string[];
 }) {
   const theme = useTheme();
   const user = useStore(selectCurrentUser);
@@ -314,6 +321,10 @@ export function ShareSheet({
               </View>
             );
           })}
+
+          {family ? (
+            <TripFamilyPanel tripFamily={family} people={people} me={user ?? null} isOwner={isOwner} reminders={familyReminders} onError={setError} />
+          ) : null}
 
           {toEmail && user ? (
             <View style={[styles.box, { backgroundColor: AccentTint }]}>

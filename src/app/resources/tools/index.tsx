@@ -12,7 +12,8 @@ const GROUPS: { title: string; note: string; items: ToolLink[] }[] = [
     title: 'Countries',
     note: 'Is it safe, do I need a visa, which plug?',
     items: [
-      { href: '/resources/countries', icon: 'globe', title: 'Travel advisories and visas', note: 'Every country: live US advisory level, entry rules for US passports, plugs, driving side.' },
+      { href: '/resources/tools/visa', icon: 'clip', title: 'Visa checker', note: 'Do I need a visa? Any passport, any country, and where you can go visa-free.' },
+      { href: '/resources/countries', icon: 'globe', title: 'Travel advisories and visas', note: 'Every country: live US advisory level, entry rules for your passport, plugs, driving side.' },
       { href: '/resources/tools/holidays', icon: 'calendar', title: 'Public holidays', note: 'When things close and prices jump, for any country.' },
       { href: '/resources/tools/passport-wait', icon: 'clip', title: 'US passport wait times', note: 'Routine vs expedited, and what to do in a hurry.' },
     ],
@@ -42,6 +43,7 @@ const GROUPS: { title: string; note: string; items: ToolLink[] }[] = [
     note: 'Prices abroad and documents.',
     items: [
       { href: '/resources/tools/trip-cost', icon: 'wallet', title: 'Trip cost estimator', note: 'A rough budget for any city or country.' },
+      { href: '/resources/tools/phrases', icon: 'chat', title: 'Phrases to learn', note: 'Hello, thank you and the bill in 18 languages, with how to say them.' },
       { href: '/resources/tools/tipping', icon: 'banknote', title: 'Tipping by country', note: 'What to leave, with a bill splitter.' },
       { href: '/resources/tools/bag-fees', icon: 'luggage', title: 'Bag fee calculator', note: 'Checked bags for the whole group, both ways.' },
       { href: '/resources/tools/passport-validity', icon: 'calendar', title: 'Passport validity check', note: 'The 6-month rule, country by country.' },

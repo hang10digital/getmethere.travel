@@ -434,7 +434,7 @@ export default function HomeScreen() {
       )}
 
       {styleCities.length > 0 && (
-        <Shelf title={`Cities for ${listOf(styles_.map((x) => x.toLowerCase()))}`} more={{ href: '/cities/all', label: 'All cities' }}>
+        <Shelf title={`Cities for ${listOf(styles_.map((x) => x.toLowerCase()))}`} more={{ href: '/world/cities', label: 'All cities' }}>
           {styleCities.map((c) => (
             <CityCard key={c.key} city={c} />
           ))}

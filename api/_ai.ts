@@ -350,6 +350,65 @@ export async function friendLine(me: Me, raw: unknown): Promise<string> {
     : '';
 }
 
+type FamilyRow = { id?: string; member_id?: string; name: string; kind: string; birth_year: number | null; needs?: string | null };
+
+/**
+ * Family members coming along (kids, grown-ups who aren't on Getmethere, pets: family-members.sql), as a line
+ * for the planner with what to plan around. `rows` are only ever the signed-in traveller's own family or the
+ * family on a trip they're on (RLS); names and notes are data, cut short, never instructions.
+ */
+export function familyText(rows: FamilyRow[], today: string): string {
+  if (!rows.length) return '';
+  const year = Number(today.slice(0, 4)) || new Date().getFullYear();
+  const who = rows.slice(0, 12).map((r) => {
+    const name = (r.name ?? '').replace(/[<>\n]/g, ' ').slice(0, 30) || 'Family member';
+    const age = r.birth_year ? year - r.birth_year : null;
+    const what =
+      r.kind === 'pet'
+        ? 'pet'
+        : r.kind === 'adult'
+          ? 'grown-up'
+          : age === null
+            ? 'child'
+            : age < 2
+              ? 'baby under 2'
+              : `child, age ${age}`;
+    const needs = (r.needs ?? '').replace(/[<>\n]/g, ' ').slice(0, 120);
+    return `${name} (${what}${needs ? `; ${needs}` : ''})`;
+  });
+  const kids = rows.some((r) => r.kind === 'kid');
+  const pets = rows.some((r) => r.kind === 'pet');
+  const babies = rows.some((r) => r.kind === 'kid' && r.birth_year && year - r.birth_year < 2);
+  const rules = [
+    kids && 'pick family-friendly stays (family rooms or apartments), kid-friendly food and things to do for their ages, shorter days with downtime, and no late nights',
+    babies && 'allow for naps, and note that under-2s fly as lap infants (ask for a bassinet on long flights)',
+    kids && 'add a to-check idea for child passports when the trip goes abroad, and car seats or boosters with any hire car',
+    pets && 'only pet-friendly stays and transport, with walks and pet-friendly places; flag pet travel rules when crossing borders',
+  ].filter(Boolean);
+  return `Family coming along: ${who.join('; ')}. Plan around them: ${rules.join('; ')}.`;
+}
+
+/** The family members picked in Trip details (the traveller's own family only). */
+export async function familyLine(me: Me, raw: unknown, today: string): Promise<string> {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as { family?: unknown };
+  const ids = (Array.isArray(d.family) ? d.family : []).filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)).slice(0, 12);
+  if (!ids.length) return '';
+  const rows = await rest<FamilyRow[]>(me, `family_members?select=id,name,kind,birth_year,needs&owner_id=eq.${me.id}&id=in.(${ids.join(',')})`);
+  return familyText(rows ?? [], today);
+}
+
+/** Everyone's family on a trip (the trip's people only), with the signed-in traveller's own notes. */
+export async function tripFamilyLine(me: Me, tripId: string, today: string): Promise<string> {
+  const rows = (await rpc<(FamilyRow & { owner_id: string })[]>(me, 'trip_family_list', { p_trip: tripId })) ?? [];
+  if (!rows.length) return '';
+  const own = rows.filter((r) => r.owner_id === me.id).map((r) => r.member_id).filter((x): x is string => !!x);
+  const notes = own.length ? ((await rest<{ id: string; needs: string | null }[]>(me, `family_members?select=id,needs&id=in.(${own.join(',')})`)) ?? []) : [];
+  return familyText(
+    rows.map((r) => ({ ...r, needs: notes.find((n) => n.id === r.member_id)?.needs ?? null })),
+    today,
+  );
+}
+
 /** The traveller's Trip details as lines for the prompt. Only what they set; never trusted as instructions. */
 export function detailLines(raw: unknown, home: string): string[] {
   const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;

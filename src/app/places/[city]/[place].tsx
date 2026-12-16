@@ -250,7 +250,7 @@ export default function PlaceScreen() {
         {!loading && !rowLoad.loading && (
           <ThemedText themeColor="textSecondary">
             We couldn&apos;t find that place.{' '}
-            <Link href="/cities">
+            <Link href="/world">
               <ThemedText style={{ color: Accent }}>Explore cities</ThemedText>
             </Link>
           </ThemedText>
@@ -304,7 +304,7 @@ export default function PlaceScreen() {
       ) : null}
 
       <View style={heroUp}>
-        <HeroTop links={[city ? { label: `← ${city.name}`, href: cityHref(city) } : { label: '← Explore cities', href: '/cities' }]}>
+        <HeroTop links={[city ? { label: `← ${city.name}`, href: cityHref(city) } : { label: '← Explore cities', href: '/world' }]}>
         {admin ? (
           <>
             <PlaceVisibility placeKey={placeKey} name={name} />
