@@ -1224,7 +1224,7 @@ function PhotoCard({ card, onOpen }: { card: LookCard; onOpen: () => void }) {
     kicker = 'AIRPORT';
     title = `${card.name} (${card.code})`;
     sub = card.toTown ?? card.place;
-    image = <LinearGradient colors={['#20304a', '#3b6fa8']} style={StyleSheet.absoluteFill} />;
+    image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={['#20304a', '#3b6fa8']} style={StyleSheet.absoluteFill} />;
   }
   const body = (
     <Pressable

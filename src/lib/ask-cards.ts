@@ -15,7 +15,7 @@ export type AskCard =
   | { kind: 'place'; name: string; cityKey: string; slug: string; category: string; subtype?: string; location?: string; photo?: string; saves?: number }
   | { kind: 'experience'; title: string; url: string; provider: string; label: string; city: string }
   | { kind: 'guide'; cityKey: string; areaKey?: string; title: string; dek: string }
-  | { kind: 'airport'; code: string; name: string; place: string; toTown?: string }
+  | { kind: 'airport'; code: string; name: string; place: string; toTown?: string; photo?: string }
   | { kind: 'list'; id: string; title: string; cityKey: string; places: number; saves: number; intro?: string; photo?: string; ranked?: boolean }
   | { kind: 'day'; cityKey: string; dayId: string; title: string; stops: string[]; photo?: string; month?: string }
   | { kind: 'area'; cityKey: string; areaKey: string; name: string; blurb: string; tags: string[] }
