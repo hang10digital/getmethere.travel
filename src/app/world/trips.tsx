@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
-import { FilterBar, MultiSelect, SearchDrop, ShowMore } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchDrop, ShowMore, SingleSelect } from '@/components/explore-ui';
 import { cityHref } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { FindPlannerLink } from '@/components/planner-ui';
@@ -15,12 +15,12 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useKnownCities, useTripSearch } from '@/hooks/use-cities';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useLoad } from '@/hooks/use-load';
-import { copyTrip, exploreFilterOptions, findCities, PlanLimitError, searchPublicTrips, toggleLike, type ExploreOptions } from '@/lib/api';
+import { copyTrip, exploreFilterOptions, findCities, loadFriends, PlanLimitError, searchPublicTrips, toggleLike, type ExploreOptions } from '@/lib/api';
 import { cityKeyOf } from '@/lib/discover';
 import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
 import { BUDGETS, LENGTHS, STOPS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLE_ICONS, STYLES, type Budget, type Filters, type LengthBucket, type Stops, type Style, type TripFacts } from '@/lib/explore';
 import { resolvePlace } from '@/lib/geo';
-import { selectCurrentUser, selectLiked, selectUser, useStore } from '@/lib/store';
+import { friendLists, selectCurrentUser, selectFriendships, selectLiked, selectUser, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 import { askToJoin } from '@/lib/join-prompt';
 import { usePageMeta } from '@/lib/page-meta';
@@ -42,8 +42,14 @@ const NO_KEYS = new Set<string>();
  */
 export default function TripsExploreScreen() {
   usePageMeta({ title: 'Trip ideas from real travellers', description: 'Browse real trip itineraries by city, length, month and style. Copy any trip and make it your own, free.' });
-  const params = useLocalSearchParams<{ view?: string; to?: string }>();
+  const params = useLocalSearchParams<{ view?: string; to?: string; friends?: string }>();
   const user = useStore(selectCurrentUser);
+  // Friends: only your travel friends' public trips (?friends=1 starts with it on).
+  const friendships = useStore(selectFriendships);
+  const friendIds = friendLists(friendships, user?.id ?? null).friends;
+  useLoad(() => (user ? loadFriends() : Promise.resolve()), user?.id ?? '');
+  const [friendsOnly, setFriendsOnly] = useState(params.friends === '1');
+  const owners = friendsOnly && user ? (friendIds.length ? [...friendIds].sort() : ['00000000-0000-0000-0000-000000000000']) : undefined;
   // ?to=Japan (from a country page) starts with that place in the To box.
   const [filters, setFilters] = useState<Filters>(() => (params.to ? { ...EMPTY, to: params.to } : EMPTY));
   const [sort, setSort] = useState<Sort>('popular');
@@ -55,7 +61,7 @@ export default function TripsExploreScreen() {
     setCityNames(c.cities.map((x) => x.name));
   }, 'options');
   const searched = useDebounced(filters);
-  const found = useTripSearch({ filters: searched, sort });
+  const found = useTripSearch({ filters: searched, sort, owners });
   const { trips: shown, facts, total, widened, loading, error } = found;
 
   // Places that have trips rank first in suggestions.
@@ -79,7 +85,7 @@ export default function TripsExploreScreen() {
 
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
   const moreCount = (['length', 'month', 'style', 'budget', 'stops'] as const).filter((k) => filters[k].length).length;
-  const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim();
+  const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim() || friendsOnly;
   const cityKey = cityKeyOf(query.to?.kind === 'city' ? query.to.name : searched.to.trim() || undefined);
   const known = useKnownCities(cityKey ? [cityKey] : []);
   const city = cityKey && known.has(cityKey) ? { key: cityKey, name: query.to?.kind === 'city' ? query.to.name : searched.to.trim().split(',')[0] } : undefined;
@@ -206,10 +212,18 @@ export default function TripsExploreScreen() {
         }
         count={fit ? fit.length : total}
         noun={['trip', 'trips']}
-        onClear={anyFilter ? () => setFilters(EMPTY) : undefined}
+        onClear={anyFilter ? () => { setFilters(EMPTY); setFriendsOnly(false); } : undefined}
         sorts={SORTS}
         sort={sort}
         onSort={setSort}>
+        {user && friendIds.length ? (
+          <SingleSelect
+            label="Whose trips"
+            value={friendsOnly ? 'friends' : 'all'}
+            options={[{ value: 'all', label: 'Everyone' }, { value: 'friends', label: 'Travel friends' }]}
+            onChange={(v) => setFriendsOnly(v === 'friends')}
+          />
+        ) : null}
         <MultiSelect label="Trip length" values={filters.length} options={more.length} onChange={(v) => set('length', v)} />
         <MultiSelect label="Month" values={filters.month} options={more.month.map((m) => ({ value: m, label: m }))} onChange={(v) => set('month', v)} />
         <MultiSelect label="Style" values={filters.style} options={more.style.map((st) => ({ value: st, label: `${STYLE_ICONS[st]} ${st}` }))} onChange={(v) => set('style', v)} />
@@ -239,7 +253,18 @@ export default function TripsExploreScreen() {
         </View>
       )}
       {!fit && !loading && anyFilter && total === 0 && (
-        <ThemedText themeColor="textSecondary">No trips match yet. Try a wider place, like a country or continent.</ThemedText>
+        <ThemedText themeColor="textSecondary">
+          {friendsOnly ? (
+            <>
+              None of your travel friends&apos; public trips match.{' '}
+              <Link href="/trips/friends">
+                <ThemedText style={{ color: Accent }}>See all your friends&apos; trips →</ThemedText>
+              </Link>
+            </>
+          ) : (
+            'No trips match yet. Try a wider place, like a country or continent.'
+          )}
+        </ThemedText>
       )}
       {fit ? (
         <>
