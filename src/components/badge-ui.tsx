@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { Link } from "expo-router";
+import { Link, router, type Href } from "expo-router";
 import { useRef, useState, type ReactNode } from "react";
 import {
   Modal,
@@ -879,7 +879,15 @@ export const rankColors = (tier: number) =>
   RANK_COLORS[Math.max(0, Math.min(RANK_COLORS.length - 1, tier - 1))];
 
 /** A shield in the rank's colours with the level number on it, drawn in SVG so it looks the same on web and phones. */
-function RankEmblem({ level, tier, size = 44 }: { level: number; tier: number; size?: number }) {
+export function RankEmblem({
+  level,
+  tier,
+  size = 44,
+}: {
+  level: number;
+  tier: number;
+  size?: number;
+}) {
   const [a, b] = rankColors(tier);
   const uri =
     "data:image/svg+xml;utf8," +
@@ -916,6 +924,48 @@ function RankEmblem({ level, tier, size = 44 }: { level: number; tier: number; s
         {level}
       </ThemedText>
     </View>
+  );
+}
+
+/**
+ * The opt-in mini rank badge on a profile (Settings → Profile → Show my rank): the shield with the level on
+ * it and "Nomad · Level 37" in the rank's colour. Taps through to the badges page.
+ */
+export function RankPill({
+  report,
+  href,
+}: {
+  report: BadgeReport;
+  href?: string;
+}) {
+  const r = report.rank;
+  const [a, b] = rankColors(r.tier);
+  const body = (
+    <View
+      style={[styles.rankPill, { borderColor: a, backgroundColor: `${a}1f` }]}
+    >
+      <RankEmblem level={r.level} tier={r.tier} size={20} />
+      <ThemedText
+        type="smallBold"
+        style={{ color: b, fontSize: 13, lineHeight: 18 }}
+      >
+        {r.name} · Level {r.level}
+      </ThemedText>
+    </View>
+  );
+  if (!href) return body;
+  return (
+    <Pressable
+      onPress={() => router.push(href as Href)}
+      accessibilityRole="link"
+      accessibilityLabel={`${r.name}, level ${r.level} of 50. See badges`}
+      style={({ pressed }) => [
+        { alignSelf: "flex-start" },
+        pressed && { opacity: 0.8 },
+      ]}
+    >
+      {body}
+    </Pressable>
   );
 }
 
@@ -984,7 +1034,8 @@ function RankLadder({
     <View style={styles.ladder}>
       {RANKS.map((x, i) => {
         const tier = i + 1;
-        const w = tier < r.tier ? 1 : tier === r.tier ? Math.max(0.08, fill) : 0;
+        const w =
+          tier < r.tier ? 1 : tier === r.tier ? Math.max(0.08, fill) : 0;
         return (
           <Pressable
             key={x.name}
@@ -1068,8 +1119,8 @@ function RanksSheet({
               <ThemedText type="small" themeColor="textSecondary">
                 {report.points.toLocaleString("en-US")} points so far: level{" "}
                 {r.level} of {MAX_LEVEL}. Ten ranks of five levels each. Badge
-                levels are worth 1 (bronze), 2 (silver), 3 (gold), 5
-                (platinum) or 8 (diamond).
+                levels are worth 1 (bronze), 2 (silver), 3 (gold), 5 (platinum)
+                or 8 (diamond).
               </ThemedText>
             </View>
             <Pressable
@@ -1104,7 +1155,11 @@ function RanksSheet({
                   ]}
                 >
                   <View style={{ opacity: reached ? 1 : 0.45 }}>
-                    <RankEmblem level={here ? r.level : span.from} tier={tier} size={30} />
+                    <RankEmblem
+                      level={here ? r.level : span.from}
+                      tier={tier}
+                      size={30}
+                    />
                   </View>
                   <View style={{ flex: 1 }}>
                     <ThemedText
@@ -1198,15 +1253,25 @@ export function RankCard({
                 <Avatar user={user} size={pic} />
               </View>
               <View style={styles.heroShield}>
-                <RankEmblem level={r.level} tier={r.tier} size={compact ? 26 : 36} />
+                <RankEmblem
+                  level={r.level}
+                  tier={r.tier}
+                  size={compact ? 26 : 36}
+                />
               </View>
             </View>
           ) : (
-            <RankEmblem level={r.level} tier={r.tier} size={compact ? 44 : 56} />
+            <RankEmblem
+              level={r.level}
+              tier={r.tier}
+              size={compact ? 44 : 56}
+            />
           )}
           <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
             <ThemedText style={styles.heroKicker}>
-              {r.next ? `Level ${r.level} of ${MAX_LEVEL}` : `Level ${MAX_LEVEL} · Maxed out`}
+              {r.next
+                ? `Level ${r.level} of ${MAX_LEVEL}`
+                : `Level ${MAX_LEVEL} · Maxed out`}
             </ThemedText>
             <ThemedText
               style={[
@@ -1429,6 +1494,17 @@ export function ProfileBadges({
 const CHIP = 112;
 
 const styles = StyleSheet.create({
+  rankPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 2,
+    paddingLeft: 4,
+    paddingRight: 10,
+  },
   rowHead: {
     flexDirection: "row",
     justifyContent: "space-between",

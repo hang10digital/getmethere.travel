@@ -19,6 +19,7 @@ import { beginnerFor } from '@/lib/rewards-beginner';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { statusIn } from '@/lib/wallet';
 import { usePageMeta } from '@/lib/page-meta';
+import { SomethingWrong } from '@/components/something-wrong';
 
 /**
  * A hotel group's page (Marriott, Hilton, Hyatt…), laid out like the airline and city guides: a hero
@@ -171,7 +172,7 @@ function BrandPage({ b }: { b: HotelBrand }) {
       <ArticleColumns
         intro={
           <View style={{ gap: Spacing.three }}>
-            <ThemedText style={articleStyles.dek}>{b.summary}</ThemedText>
+            {b.summary ? <ThemedText style={articleStyles.dek}>{b.summary}</ThemedText> : null}
             {guide.bestFor || beginner?.bestFor ? <Callout kind="tip" label="Best for" title="" text={(guide.bestFor ?? beginner?.bestFor)!} /> : null}
           </View>
         }
@@ -186,6 +187,7 @@ function BrandPage({ b }: { b: HotelBrand }) {
           </>
         }
       />
+      <SomethingWrong record={{ kind: 'hotel-brand', key: b.id, label: b.name }} />
     </Screen>
   );
 }

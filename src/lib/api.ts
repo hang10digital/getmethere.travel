@@ -49,6 +49,7 @@ type ProfileRow = {
   username?: string | null;
   profile_visibility?: ProfileVisibility | null;
   show_upcoming_trips?: boolean | null;
+  show_rank?: boolean | null;
   first_name?: string | null;
   last_name?: string | null;
   cover_url?: string | null;
@@ -144,6 +145,7 @@ const toUser = (p: ProfileRow, email = ''): User => ({
   profileCoverUrl: p.cover_url === undefined ? undefined : (p.cover_url ?? ''),
   instagram: p.instagram === undefined ? undefined : (p.instagram ?? ''),
   countriesHidden: p.countries_hidden ?? undefined,
+  showRank: p.show_rank ?? undefined,
 });
 
 /** Reads a profile, falling back to the basic columns if profile-details.sql hasn't been run yet. */
@@ -286,7 +288,7 @@ export function startSession(): () => void {
     }
     const [profile, { data: likes }, { data: follows }] = await Promise.all([
       fetchProfiles([userId]).then((rows) => rows[0]).catch(() => undefined),
-      // Oldest first, so the newest heart is last (My trips → Liked shows newest first).
+      // Oldest first, so the newest heart is last (My travel → Liked shows newest first).
       db().from('trip_likes').select('trip_id, created_at').eq('user_id', userId).order('created_at'),
       // Empty until follows.sql has been run.
       db().from('follows').select('followee_id').eq('follower_id', userId),
@@ -518,6 +520,16 @@ export async function updateProfile(patch: ProfilePatch) {
     throw new Error('Profiles need a database update first: run profile-details.sql in the Supabase SQL Editor.');
   }
   fail(error);
+  // The rank badge switch saves on its own, so the rest still saves before show-rank.sql has run.
+  if (patch.showRank !== undefined) {
+    const r = await db().from('profiles').update({ show_rank: patch.showRank }).eq('id', user.id);
+    if (missingColumn(r.error)) {
+      if (data) store.cacheUsers([toUser(data, user.email)]);
+      throw new Error('Saved, except showing your rank: that needs show-rank.sql run in the Supabase SQL Editor.');
+    }
+    fail(r.error);
+    if (data) data = { ...data, show_rank: patch.showRank };
+  }
   if (data) store.cacheUsers([toUser(data, user.email)]);
   if (hiddenLost) {
     throw new Error('Saved, except the countries you hid: that needs countries-hidden.sql run in the Supabase SQL Editor.');
@@ -1496,7 +1508,7 @@ export async function toggleLike(tripId: string) {
 
 // ---------- Trips you've hearted ----------
 
-/** Loads the trips you've hearted (ones you can still see), for My trips → Liked. */
+/** Loads the trips you've hearted (ones you can still see), for My travel → Liked. */
 export async function loadLikedTrips() {
   if (!supabase) return;
   const ids = store.getState().likedTripIds;
@@ -1934,7 +1946,7 @@ export async function markCommentsRead(tripId: string) {
   await db().from('trip_comment_reads').upsert({ trip_id: tripId, user_id: me.id, read_at: new Date().toISOString() });
 }
 
-/** Unread chat messages on each of your trips, for My trips. */
+/** Unread chat messages on each of your trips, for My travel. */
 export async function loadUnreadComments() {
   if (!supabase) return;
   const { data, error } = await db().rpc('unread_trip_comments');

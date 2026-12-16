@@ -47,6 +47,7 @@ import { placeOf } from '@/lib/geo';
 import { loungesAt } from '@/lib/lounges';
 import { usePageMeta } from '@/lib/page-meta';
 import { formatTime, usePrefs } from '@/lib/prefs';
+import { SomethingWrong } from '@/components/something-wrong';
 
 /**
  * An airport's own page, laid out like the city guides: a cover photo, At a glance and "In this guide"
@@ -242,6 +243,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
 
       <Fares a={a} />
       <WhereTravellersGo a={a} />
+      <SomethingWrong record={{ kind: 'airport', key: a.code, label: `${a.name} (${a.code})` }} />
     </Screen>
   );
 }

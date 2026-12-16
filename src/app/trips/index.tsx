@@ -96,7 +96,7 @@ function arrange(entries: Entry[], query: string, sort: string) {
 }
 
 /**
- * My trips (the Trips item in the main navigation): one page. Your trips first (invites, upcoming, no dates yet, past), then a Saved section with
+ * My travel (the Trips item in the main navigation): one page. Your trips first (invites, upcoming, no dates yet, past), then a Saved section with
  * everything you've bookmarked, by kind. Each group is one sideways row with ‹ › and "View all"; View all
  * shows the whole group as a grid with a sort. One search box finds trips and saves by name or place.
  */
@@ -268,7 +268,7 @@ export default function MyTravelScreen() {
         // View all: a slim header (back, title, count, hint), the search, then one row of filters, count and sort.
         <View style={{ gap: Spacing.three, zIndex: 5 }}>
           <ThemedText type="small" themeColor="textSecondary" onPress={() => go({})} accessibilityRole="link">
-            ← My trips
+            ← My travel
           </ThemedText>
           <View style={{ gap: 4 }}>
             <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
@@ -297,7 +297,7 @@ export default function MyTravelScreen() {
       <View style={styles.header}>
         <View style={{ gap: 4, flexShrink: 1 }}>
           <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>
-            My trips
+            My travel
           </ThemedText>
           {!current && jumps.length > 0 ? (
             <View style={styles.jumps}>
@@ -506,7 +506,7 @@ function GetInspired() {
   if (!trips.length) return null;
   return (
     <View nativeID="inspired">
-      <Shelf title="Get inspired" hint="Trips other travellers love. Copy any and make it yours." more={{ href: '/discover/trips', label: 'All trips' }}>
+      <Shelf title="Get inspired" hint="Trips other travellers love. Copy any and make it yours." more={{ href: '/world/trips', label: 'All trips' }}>
         {trips.map((trip) => (
           <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={facts.get(trip.id)?.places[0] ?? ''} />
         ))}

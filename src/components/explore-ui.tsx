@@ -11,7 +11,7 @@ import { HScroll } from '@/components/hscroll';
 export type ExploreTab = 'trips' | 'world' | 'flights' | 'hotels' | 'rewards' | 'resources';
 export const EXPLORE_TABS: { value: ExploreTab; label: string; href: '/discover' | '/world' | '/flights' | '/hotels' | '/rewards' | '/resources' }[] = [
   { value: 'trips', label: 'Trips', href: '/discover' },
-  { value: 'world', label: 'World', href: '/world' },
+  { value: 'world', label: 'Explore', href: '/world' },
   { value: 'flights', label: 'Flights', href: '/flights' },
   { value: 'hotels', label: 'Hotels', href: '/hotels' },
   { value: 'rewards', label: 'Rewards', href: '/rewards' },

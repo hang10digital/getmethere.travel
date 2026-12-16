@@ -94,7 +94,7 @@ export function PublicHome() {
       )}
 
       {trips.length > 0 && (
-        <Shelf title="Trips people love" hint="Copy any trip and make it yours" more={{ href: '/discover/trips', label: 'All trips' }}>
+        <Shelf title="Trips people love" hint="Copy any trip and make it yours" more={{ href: '/world/trips', label: 'All trips' }}>
           {trips.map((trip) => (
             <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={facts.get(trip.id)?.places[0] ?? ''} />
           ))}

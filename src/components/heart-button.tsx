@@ -134,7 +134,7 @@ export function HeartButton({
       {count ? <ThemedText style={styles.photoCount}>{count.trim()}</ThemedText> : null}
       {error || hover ? (
         <View style={[styles.photoError, !error && { width: 'max-content' as never }]} pointerEvents="none">
-          <ThemedText style={styles.photoErrorText}>{error ?? (hearted ? 'Saved · tap to remove' : 'Save to My trips')}</ThemedText>
+          <ThemedText style={styles.photoErrorText}>{error ?? (hearted ? 'Saved · tap to remove' : 'Save to My travel')}</ThemedText>
         </View>
       ) : null}
     </Pressable>

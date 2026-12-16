@@ -13,11 +13,19 @@ export function ProfilePrivacyFields({
   onVisibility,
   showUpcoming,
   onShowUpcoming,
+  showRank,
+  onShowRank,
+  rankLabel,
 }: {
   visibility: ProfileVisibility;
   onVisibility: (v: ProfileVisibility) => void;
   showUpcoming: boolean;
   onShowUpcoming: (v: boolean) => void;
+  /** The opt-in rank badge; leave out to hide the switch. */
+  showRank?: boolean;
+  onShowRank?: (v: boolean) => void;
+  /** e.g. "Nomad · Level 37", to say what would show. */
+  rankLabel?: string;
 }) {
   const theme = useTheme();
   return (
@@ -57,6 +65,17 @@ export function ProfilePrivacyFields({
         </View>
         <Switch value={showUpcoming} onValueChange={onShowUpcoming} trackColor={{ true: Accent, false: theme.backgroundSelected }} />
       </View>
+      {onShowRank ? (
+        <View style={styles.toggleRow}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <ThemedText type="smallBold">Show my rank</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              A small rank badge on your picture and under your name{rankLabel ? ` (${rankLabel})` : ''}, for showing off. Off unless you turn it on.
+            </ThemedText>
+          </View>
+          <Switch value={!!showRank} onValueChange={onShowRank} trackColor={{ true: Accent, false: theme.backgroundSelected }} />
+        </View>
+      ) : null}
     </>
   );
 }

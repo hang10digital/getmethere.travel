@@ -21,6 +21,7 @@ import { centsLabel, dollars, pointsLabel, pointValue } from '@/lib/points';
 import { fullName, rewardsById, rewardsHref } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { CARDS, type CardProduct } from '@/lib/wallet';
+import { SomethingWrong } from '@/components/something-wrong';
 
 /**
  * A single card's guide (/rewards/cards/<wallet card id>): the card, its welcome offer and an Apply
@@ -239,6 +240,7 @@ function CardPage({ g, card }: { g: CardGuide; card: CardProduct }) {
         <CardGuideTiles guides={CARD_GUIDES.filter((o) => o.id !== g.id && (o.kind === g.kind || o.program === g.program)).slice(0, 6)} />
       </CitySection>
       {phone ? <View style={{ height: 72 }} /> : null}
+      <SomethingWrong record={{ kind: 'card', key: g.id, label: card.name }} />
     </Screen>
   );
 }
