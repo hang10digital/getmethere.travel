@@ -70,6 +70,10 @@
       "includeFiles": ".env",
       "maxDuration": 120
     },
+    "api/link-read.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 120
+    },
     "api/business-claim.ts": {
       "includeFiles": ".env"
     },

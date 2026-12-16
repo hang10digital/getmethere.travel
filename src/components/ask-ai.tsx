@@ -7,6 +7,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInp
 import { AiFeedbackBar } from '@/components/ai-feedback-bar';
 import { AiModeTabs, useHeroPhoto } from '@/components/ai-planner-home';
 import { LineIcon } from '@/components/line-icon';
+import { linkIn, linkSite } from '@/lib/link-import';
 import { Photo } from '@/components/place-card';
 import { AskQuickLook, type LookCard } from '@/components/ask-quick-look';
 import { AddToTripButton } from '@/components/save-to-trip';
@@ -293,7 +294,29 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
   ) : null;
 
   // Near the limit, a count shows under the box (questions stay short: long ones don't get better answers).
+  // A pasted reel, video, blog or Google Maps list: offer to pull its places into a trip (/trips/import).
+  const pastedLink = outOfCredits ? null : linkIn(text);
   const composer = (big: boolean) =>
+    pastedLink ? (
+      <View style={{ gap: 6 }}>
+        {composerInner(big)}
+        <Pressable
+          onPress={() => router.push(`/trips/import?url=${encodeURIComponent(pastedLink)}`)}
+          accessibilityRole="link"
+          style={({ pressed }) => [styles.linkOffer, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, pressed && { opacity: 0.85 }]}>
+          <LineIcon name="link" color={Accent} size={15} />
+          <ThemedText type="small" style={{ flex: 1, fontWeight: '600' }}>
+            Add the places in this {linkSite(pastedLink)} link to a trip
+          </ThemedText>
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            →
+          </ThemedText>
+        </Pressable>
+      </View>
+    ) : (
+      composerInner(big)
+    );
+  const composerInner = (big: boolean) =>
     !outOfCredits && nearLimit(text.length, ASK_MESSAGE_MAX) ? (
       <View style={{ gap: 4 }}>
         {composerBox(big)}
@@ -1504,6 +1527,7 @@ function DirectionsCard({ card }: { card: Extract<AskCard, { kind: 'directions' 
 }
 
 const styles = StyleSheet.create({
+  linkOffer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#0B5D73' },
   heroInner: { padding: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },

@@ -84,6 +84,7 @@ import { TripMoney } from '@/components/currency-ui';
 import { CheckAction, TripCheckCard, useHiddenCheck, useIgnoredIssues, useTripCheck } from '@/components/trip-check';
 import { hotelSearchUrl } from '@/lib/affiliate';
 import { EmailImports, EmailInboxCard } from '@/components/email-import';
+import { LinkImportForm } from '@/components/link-import';
 import { useEmailImports } from '@/lib/email-import';
 import { CoverPicker } from '@/components/cover-picker';
 import { ClientPanel } from '@/components/client-panel';
@@ -250,6 +251,8 @@ export default function TripScreen() {
     idea: boolean;
     optionOf?: ItineraryItem;
     preset?: ReturnType<typeof carPlanFrom>;
+    /** Opens on "From a link" (ideas from a reel, video, blog or Google Maps list). */
+    link?: boolean;
   }>({ day: null, idea: false });
   const [coverBusy, setCoverBusy] = useState(false);
   // Options the group votes on: the plan being compared with another, the upsell when the trip has no
@@ -1031,6 +1034,24 @@ export default function TripScreen() {
       </ThemedText>
     </Pressable>
   ) : null;
+  // Ideas from a reel, video, blog or Google Maps list (planners; the places wait on Ideas to be added).
+  const linkButton =
+    isPlanner && tab === 'ideas' ? (
+      <Pressable
+        onPress={() => {
+          setAddDefaults({ day: null, idea: true, link: true });
+          setAdding(true);
+        }}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel="Add ideas from a link"
+        style={({ pressed }) => [styles.addButton, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+        <LineIcon name="link" color={theme.text} size={15} />
+        <ThemedText type="small" style={{ fontWeight: '700', color: theme.text }}>
+          From a link
+        </ThemedText>
+      </Pressable>
+    ) : null;
   // Trip check for planners of a trip that isn't over: shown on its own only once the trip is Booked (no
   // nagging while it's still being planned), and any time from Trip tools → Check my trip.
   const upcomingPlanner = editable && !!user && !trip.archived && (trip.endDate ?? '9999') >= today;
@@ -1265,7 +1286,10 @@ export default function TripScreen() {
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
         {(tab === 'itinerary' || tab === 'ideas') && (
           <View style={styles.toolbar}>
-            {addButton}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+              {addButton}
+              {linkButton}
+            </View>
             <View style={styles.toolbarRight}>
               {isGroup && hasSplitPlans && onTrip ? (
                 <Pressable onPress={() => setMineOnly(!mineOnly)} hitSlop={8} accessibilityRole="switch" accessibilityState={{ checked: mineOnly }}>
@@ -1300,7 +1324,8 @@ export default function TripScreen() {
 
       {(tab === 'itinerary' || tab === 'ideas' || tab === 'files') && editable && user ? (
         <EmailImports
-          imports={emailImports.imports}
+          // Places from links wait on Ideas, where they go; bookings show on the itinerary and Files too.
+          imports={tab === 'ideas' ? emailImports.imports : emailImports.imports.filter((i) => i.source !== 'link')}
           user={user}
           existing={items}
           onChange={(next, importId) =>
@@ -1757,7 +1782,21 @@ export default function TripScreen() {
           <View style={styles.sheet}>
             <ItemForm
               sheet
-              key={`${addDefaults.day}-${addDefaults.time}-${addDefaults.idea}-${addDefaults.optionOf?.id ?? ''}-${addDefaults.preset ? 'car' : ''}`}
+              key={`${addDefaults.day}-${addDefaults.time}-${addDefaults.idea}-${addDefaults.optionOf?.id ?? ''}-${addDefaults.preset ? 'car' : ''}-${addDefaults.link ? 'link' : ''}`}
+              startWithLink={addDefaults.link}
+              linkForm={
+                isPlanner && !addDefaults.optionOf && !addDefaults.preset ? (
+                  <LinkImportForm
+                    tripFor={async () => trip.id}
+                    onCancel={() => setAdding(false)}
+                    onDone={() => {
+                      setAdding(false);
+                      setTab('ideas');
+                      void emailImports.reload();
+                    }}
+                  />
+                ) : undefined
+              }
               preset={addDefaults.preset}
               heading={addDefaults.optionOf ? `Another option instead of ${addDefaults.optionOf.title}` : undefined}
               defaultCategory={addDefaults.optionOf?.category}

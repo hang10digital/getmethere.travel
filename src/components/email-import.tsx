@@ -27,6 +27,7 @@ import {
   type SenderEmail,
   type EmailImport,
 } from '@/lib/email-import';
+import { openExternal } from '@/lib/award-ideas';
 import { copyText } from '@/lib/share';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 
@@ -50,7 +51,15 @@ const FILE_NOTICE: Partial<Record<EmailImport['status'], (imp: EmailImport) => s
   needs_plan: () => 'Reading files with AI comes with Explorer and up.',
   failed: () => 'Something went wrong reading this file. Try again from Files.',
 };
-const noticeFor = (i: EmailImport) => (i.source === 'file' ? FILE_NOTICE : NOTICE)[i.status];
+/** Places from a shared link or screenshots (api/link-read.ts). */
+const LINK_NOTICE: Partial<Record<EmailImport['status'], (imp: EmailImport) => string>> = {
+  processing: () => 'Finding the places in this…',
+  not_travel: () => 'No places found in this. Try a screenshot that shows the caption or the place names.',
+  no_credits: () => 'Not read: you’re out of Travel credits.',
+  failed: () => 'Something went wrong reading this. Try again from + Add → From a link.',
+};
+const noticeFor = (i: EmailImport) => (i.source === 'file' ? FILE_NOTICE : i.source === 'link' ? LINK_NOTICE : NOTICE)[i.status];
+const sourceName = (i: EmailImport) => i.subject || (i.source === 'file' ? 'Uploaded file' : i.source === 'link' ? 'Shared link' : 'Forwarded email');
 const fileCount = (i: EmailImport) => `${i.files.length} file${i.files.length === 1 ? '' : 's'}`;
 
 /**
@@ -98,7 +107,7 @@ export function EmailImports({
           return (
             <View key={imp.id} style={[styles.notice, { borderColor: theme.backgroundSelected }]}>
               <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-                <ThemedText type="smallBold">{imp.subject || (imp.source === 'file' ? 'Uploaded file' : 'Forwarded email')}</ThemedText> · {noticeFor(imp)!(imp)}
+                <ThemedText type="smallBold">{sourceName(imp)}</ThemedText> · {noticeFor(imp)!(imp)}
                 {imp.files.some((f) => f.idDocument) ? (
                   <>
                     {' '}
@@ -126,11 +135,23 @@ export function EmailImports({
             <View style={styles.head}>
               <View style={{ flex: 1, gap: 2 }}>
                 <ThemedText type="smallBold">
-                  {imp.source === 'file' ? `From your file: ${imp.subject || 'Uploaded file'}` : `From your email: ${imp.subject || 'Forwarded booking'}`}
+                  {imp.source === 'file'
+                    ? `From your file: ${sourceName(imp)}`
+                    : imp.source === 'link'
+                      ? `From ${imp.fromEmail ? 'your link' : 'your screenshots'}: ${sourceName(imp)}`
+                      : `From your email: ${imp.subject || 'Forwarded booking'}`}
+                  {imp.source === 'link' && /^https?:\/\//.test(imp.fromEmail) ? (
+                    <>
+                      {' '}
+                      <ThemedText type="smallBold" onPress={() => openExternal(imp.fromEmail)} style={{ color: Accent }} accessibilityRole="link">
+                        Open ↗
+                      </ThemedText>
+                    </>
+                  ) : null}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {imp.summary || `${pending.length} plan${pending.length === 1 ? '' : 's'} found`}
-                  {imp.files.length && imp.source === 'email' ? ` · ${fileCount(imp)} saved` : ''}. Check them, then add.
+                  {(imp.summary || `${pending.length} ${imp.source === 'link' ? 'place' : 'plan'}${pending.length === 1 ? '' : 's'} found`).replace(/\.$/, '')}
+                  {imp.files.length && imp.source === 'email' ? ` · ${fileCount(imp)} saved` : ''}. {imp.source === 'link' ? 'Check them, then add the ones you like to Ideas.' : 'Check them, then add.'}
                   {imp.files[0]?.renamedFrom ? ` Renamed from “${imp.files[0].renamedFrom}”.` : ''}
                 </ThemedText>
               </View>
@@ -156,7 +177,7 @@ export function EmailImports({
                   <ItemRow item={item} cost={cost ? { ...cost, perPerson: false, itemId: item.id, tripId: item.tripId } : undefined} />
                   <View style={styles.actions}>
                     <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-                      {item.day ? formatDay(item.day) : 'No date found'}
+                      {imp.source === 'link' ? (item.details.location ? `Goes to Ideas · ${item.details.location}` : 'Goes to Ideas') : item.day ? formatDay(item.day) : 'No date found'}
                       {(e.files ?? []).length ? ` · ${(e.files ?? []).length === 1 ? (imp.source === 'file' ? 'file goes on this plan' : 'ticket attached') : `${e.files.length} files attached`}` : ''}
                       {already ? ' · looks like it’s already on the trip' : ''}
                     </ThemedText>
@@ -185,7 +206,7 @@ export function EmailImports({
             {pending.length > 1 ? (
               <View style={{ alignSelf: 'flex-start' }}>
                 <Button
-                  label={busy === `${imp.id}:all` ? 'Adding…' : `Add all ${pending.length}`}
+                  label={busy === `${imp.id}:all` ? 'Adding…' : `Add all ${pending.length}${imp.source === 'link' ? ' to Ideas' : ''}`}
                   disabled={!!busy}
                   onPress={() => run(`${imp.id}:all`, async () => onChange(await addFromImport(imp, pending), imp.id))}
                 />

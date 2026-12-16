@@ -33,6 +33,8 @@ export type EmailItem = DraftItem & {
   currency: string;
   /** Attachment numbers in the email that belong to this plan. */
   files: number[];
+  /** From a link (api/link-read.ts): a loose idea that doesn't name one place, kept as an idea when added. */
+  keepIdea?: boolean;
 };
 
 export type ImportStatus = 'processing' | 'ready' | 'done' | 'dismissed' | 'not_travel' | 'no_credits' | 'needs_plan' | 'failed' | 'rejected';
@@ -41,8 +43,11 @@ export type ImportFile = { attachmentId: string; name: string; mimeType: string;
 
 export type EmailImport = {
   id: string;
-  /** email: a forwarded email. file: a file on the trip read with AI (api/file-read.ts). */
-  source: 'email' | 'file';
+  /**
+   * email: a forwarded email. file: a file on the trip read with AI (api/file-read.ts). link: places from a
+   * shared link or screenshots (api/link-read.ts), added to Ideas; fromEmail then holds the link.
+   */
+  source: 'email' | 'file' | 'link';
   tripId: string | null;
   fromEmail: string;
   subject: string;
@@ -71,7 +76,7 @@ type Row = {
 
 const toImport = (r: Row): EmailImport => ({
   id: r.id,
-  source: r.email_id?.startsWith('file:') ? 'file' : 'email',
+  source: r.email_id?.startsWith('file:') ? 'file' : /^(link|shot):/.test(r.email_id ?? '') ? 'link' : 'email',
   tripId: r.trip_id,
   fromEmail: r.from_email,
   subject: r.subject,
@@ -226,8 +231,8 @@ export function emailItemInput(e: EmailItem): NewItem {
     flightNumber: e.subtype === 'flight' ? ok(e.flightNumber, LIMITS.flightNumber) : undefined,
     fromCode: e.subtype === 'flight' ? code(e.fromCode) : undefined,
     toCode: e.subtype === 'flight' ? code(e.toCode) : undefined,
-    // A booked plan is never a loose idea, even without a day.
-    idea: undefined,
+    // A booked plan is never a loose idea, even without a day. A loose idea from a link ("Try street tacos") is.
+    idea: e.keepIdea ? true : undefined,
   };
   return { ...base, details: Object.fromEntries(Object.entries(details).filter(([, v]) => v !== undefined)) as NewItem['details'] };
 }

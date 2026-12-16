@@ -84,7 +84,16 @@ export function ItemForm({
   defaultSubtype,
   nearFor,
   todoForm,
+  linkForm,
+  startWithLink,
 }: {
+  /**
+   * New plans on a trip: "From a link" beside Itinerary / Ideas / To do: paste a reel, video, blog or Google
+   * Maps list and the places in it come in as ideas (components/link-import.tsx). Swaps the plan fields too.
+   */
+  linkForm?: ReactNode;
+  /** Open on "From a link" (the Ideas tab's From a link button). */
+  startWithLink?: boolean;
   /**
    * New plans: a third choice beside Itinerary and Ideas, "To do" (a task like travel insurance, not a
    * plan). Picking it swaps the plan fields for this form.
@@ -607,9 +616,11 @@ export function ItemForm({
     </ThemedText>
   );
 
-  const [asTodo, setAsTodo] = useState(false);
+  // Another form instead of the plan fields: a to-do, or ideas from a link.
+  const [swap, setSwap] = useState<'todo' | 'link' | null>(startWithLink && linkForm ? 'link' : null);
+  const asTodo = swap !== null;
   const pickPlace = (idea: boolean) => {
-    setAsTodo(false);
+    setSwap(null);
     setAsIdea(idea);
     setError(null);
     if (idea) {
@@ -646,15 +657,16 @@ export function ItemForm({
     <View style={{ gap: Spacing.two }}>
       <View style={[styles.placeSeg, { borderColor: theme.backgroundSelected }]}>
         {[
-          { idea: false, todo: false, label: 'Itinerary', hint: 'On a day' },
-          { idea: true, todo: false, label: 'Ideas', hint: 'Not decided yet' },
-          ...(todoForm ? [{ idea: false, todo: true, label: 'To do', hint: 'A task' }] : []),
+          { idea: false, swap: null, label: 'Itinerary', hint: 'On a day' },
+          { idea: true, swap: null, label: 'Ideas', hint: 'Not decided yet' },
+          ...(linkForm ? [{ idea: true, swap: 'link' as const, label: 'From link', hint: 'Reel or blog' }] : []),
+          ...(todoForm ? [{ idea: false, swap: 'todo' as const, label: 'To do', hint: 'A task' }] : []),
         ].map((o) => {
-          const on = o.todo ? asTodo : !asTodo && asIdea === o.idea;
+          const on = o.swap ? swap === o.swap : !asTodo && asIdea === o.idea;
           return (
             <Pressable
               key={o.label}
-              onPress={() => (o.todo ? setAsTodo(true) : pickPlace(o.idea))}
+              onPress={() => (o.swap ? setSwap(o.swap) : pickPlace(o.idea))}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
               style={[styles.placeSegItem, on && { backgroundColor: theme.background, borderColor: theme.textSecondary }]}>
@@ -668,7 +680,7 @@ export function ItemForm({
           );
         })}
       </View>
-      {asTodo ? todoForm : null}
+      {swap === 'todo' ? todoForm : swap === 'link' ? linkForm : null}
       {asIdea && !asTodo ? ideaDateFields : null}
       {!asIdea && !asTodo && placement.days.length ? (
         <HScroll contentContainerStyle={{ gap: Spacing.one }}>
