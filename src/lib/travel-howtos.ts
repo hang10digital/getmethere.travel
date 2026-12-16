@@ -1,5 +1,7 @@
 import type { LearnGuide, Tool } from './rewards-learn';
+import { PLANE_GUIDES } from './plane-guides';
 import { MORE_COMPARES } from './travel-compare-more';
+import { THIRD_COMPARES } from './travel-compare-third';
 import { MORE_HOWTOS } from './travel-howtos-more';
 
 /**
@@ -17,7 +19,7 @@ import { MORE_HOWTOS } from './travel-howtos-more';
  * Text in blocks is plain, with **bold** and [label](/path) links.
  */
 
-export type HowtoGroup = 'before' | 'airport' | 'trip' | 'people' | 'compare' | 'services';
+export type HowtoGroup = 'before' | 'airport' | 'trip' | 'people' | 'compare' | 'services' | 'planes';
 
 export const HOWTO_GROUPS: { id: HowtoGroup; title: string; note: string }[] = [
   { id: 'before', title: 'Before you go', note: 'Insurance, documents and the paperwork worth sorting early.' },
@@ -25,11 +27,19 @@ export const HOWTO_GROUPS: { id: HowtoGroup; title: string; note: string }[] = [
   { id: 'trip', title: 'On the trip', note: 'Sleep, phones, money and staying safe while you’re away.' },
   { id: 'people', title: 'Travelling with…', note: 'Pets, babies, a wheelchair, a bump, or just yourself.' },
   { id: 'compare', title: 'Compare airlines', note: 'Fees, seats, pets, babies, status and more, airline by airline. Rechecked often.' },
+  { id: 'planes', title: 'Know your plane', note: 'The 13 jets you’ll fly most: seats, layout and where to sit.' },
   { id: 'services', title: 'Compare travel services', note: 'eSIMs, insurance, booking sites, rental cars, rail passes, lounges and getting into town.' },
 ];
 
 /** Groups shown as comparisons (the Compare tab) rather than how-tos. */
 export const COMPARE_GROUPS: HowtoGroup[] = ['compare', 'services'];
+
+/** Which Resources tab an article belongs to, for back links, kickers and "more" rows. */
+export function howtoTab(group: HowtoGroup): { href: '/resources/compare' | '/resources/how-tos' | '/resources/planes'; label: string; kicker: string; more: string } {
+  if (group === 'planes') return { href: '/resources/planes', label: 'Planes', kicker: 'Know your plane', more: 'More planes' };
+  if (COMPARE_GROUPS.includes(group)) return { href: '/resources/compare', label: 'Compare', kicker: group === 'compare' ? 'Compare airlines' : 'Compare', more: 'More comparisons' };
+  return { href: '/resources/how-tos', label: 'How-tos', kicker: 'Travel how-to', more: 'More how-tos' };
+}
 
 export type TravelHowto = LearnGuide & {
   group: HowtoGroup;
@@ -1551,7 +1561,7 @@ const FIRST_HOWTOS: TravelHowto[] = [
 ];
 
 /** Every article: the first batch, then the second batch of how-tos and comparisons (December 2026). */
-export const TRAVEL_HOWTOS: TravelHowto[] = [...FIRST_HOWTOS, ...MORE_HOWTOS, ...MORE_COMPARES];
+export const TRAVEL_HOWTOS: TravelHowto[] = [...FIRST_HOWTOS, ...MORE_HOWTOS, ...MORE_COMPARES, ...THIRD_COMPARES, ...PLANE_GUIDES];
 
 export const howtoById = (id: string | undefined | null) => TRAVEL_HOWTOS.find((g) => g.id === id) ?? null;
 export const howtoPath = (g: { id: string }) => `/how-to/${g.id}`;
@@ -1579,7 +1589,8 @@ export function matchHowtos(question: string, max = 2): { howto: TravelHowto; sc
   const has = (phrase: string) => q.includes(` ${fold(phrase).replace(/-/g, ' ')} `) || q.includes(` ${fold(phrase).replace(/-/g, ' ')}s `);
   return TRAVEL_HOWTOS.map((howto) => {
     let score = 0;
-    for (const k of howto.keywords) if (has(k)) score += k.includes(' ') || !WEAK.has(k) ? 3 : 2;
+    // Longer phrases are more specific: "737 max" beats "737".
+    for (const k of howto.keywords) if (has(k)) score += k.includes(' ') ? 3 + Math.min(2, k.trim().split(/\s+/).length - 1) : WEAK.has(k) ? 2 : 3;
     if (has(howto.title.replace(/[?,]/g, ''))) score += 4;
     return { howto, score };
   })

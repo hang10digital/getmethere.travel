@@ -12,7 +12,7 @@ import { Spacing } from '@/constants/theme';
 import { NEWS, newsDate, newsPath } from '@/lib/news-data';
 import { usePageMeta } from '@/lib/page-meta';
 import { learnCover } from '@/lib/rewards-learn';
-import { HOWTO_GROUPS, howtoById, howtoPath, TRAVEL_HOWTOS, type HowtoGroup } from '@/lib/travel-howtos';
+import { HOWTO_GROUPS, howtoById, howtoPath, howtoTab, TRAVEL_HOWTOS, type HowtoGroup } from '@/lib/travel-howtos';
 
 const SLIDE_COMPARE = 'airport-to-city';
 const SLIDE_HOWTO = 'travel-insurance';
@@ -44,7 +44,7 @@ export default function ResourcesHome() {
     ...(essential ? [{ key: `guide-${essential.id}`, kicker: 'Before you go', title: essential.title, sub: essential.blurb, cta: 'Read the how-to', href: howtoPath(essential) as Href, photo: learnCover(essential, 1280) }] : []),
   ];
   const some = (group: HowtoGroup) => TRAVEL_HOWTOS.filter((h) => h.group === group && !skip.has(h.id)).slice(-PER_GROUP).reverse();
-  const tabFor = (group: HowtoGroup): Href => (group === 'compare' || group === 'services' ? '/resources/compare' : '/resources/how-tos');
+  const tabFor = (group: HowtoGroup): Href => howtoTab(group).href;
 
   return (
     <Screen>
@@ -54,7 +54,7 @@ export default function ResourcesHome() {
         <CitySection title="Latest news" note="What changed for travellers recently." more={{ href: '/resources/news', label: 'All news' }}>
           <NewsTiles posts={NEWS.slice(1, 4)} />
         </CitySection>
-        {(['compare', 'services', 'before', 'airport', 'people', 'trip'] as HowtoGroup[]).map((id) => {
+        {(['compare', 'services', 'before', 'airport', 'planes', 'people', 'trip'] as HowtoGroup[]).map((id) => {
           const grp = HOWTO_GROUPS.find((g) => g.id === id)!;
           const n = TRAVEL_HOWTOS.filter((h) => h.group === id).length;
           return (
