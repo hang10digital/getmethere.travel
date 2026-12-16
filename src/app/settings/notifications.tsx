@@ -62,16 +62,17 @@ function NotificationSettings({ user }: { user: User }) {
       <ErrorText message={error} />
 
       <View style={[styles.table, { borderColor: theme.backgroundSelected }]}>
-        {!narrow ? (
-          <View style={[styles.row, styles.headRow, { borderColor: theme.backgroundSelected }]}>
-            <View style={{ flex: 1 }} />
+        {/* One header row names the columns on every screen; on phones the switches sit under each row's text, lined up with it. */}
+        <View style={[styles.row, styles.headRow, { borderColor: theme.backgroundSelected }]}>
+          <View style={{ flex: 1 }} />
+          <View style={[styles.switches, narrow && styles.switchesNarrow]}>
             {CHANNELS.map((c) => (
-              <ThemedText key={c.id} type="small" themeColor="textSecondary" style={styles.cell}>
+              <ThemedText key={c.id} type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.cell, narrow && styles.cellNarrow]}>
                 {c.label}
               </ThemedText>
             ))}
           </View>
-        ) : null}
+        </View>
         {COMM_CATEGORIES.map((cat, i) => (
           <View
             key={cat.id}
@@ -82,17 +83,12 @@ function NotificationSettings({ user }: { user: User }) {
                 {cat.text}
               </ThemedText>
             </View>
-            <View style={styles.switches}>
+            <View style={[styles.switches, narrow && styles.switchesNarrow]}>
               {CHANNELS.map((c) => {
                 const offered = cat.channels.includes(c.id);
                 const on = offered && commWants(prefs, cat.id, c.id);
                 return (
                   <View key={c.id} style={[styles.cell, narrow && styles.cellNarrow]}>
-                    {narrow ? (
-                      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                        {c.label}
-                      </ThemedText>
-                    ) : null}
                     {offered ? (
                       <Switch
                         value={on}
@@ -208,9 +204,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
   rowNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two },
   headRow: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: Spacing.two },
-  switches: { flexDirection: 'row', gap: Spacing.three },
+  switches: { flexDirection: 'row', gap: Spacing.three, flexShrink: 0 },
   cell: { width: 76, alignItems: 'center', textAlign: 'center' },
-  cellNarrow: { flex: 1, width: undefined, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
+  cellNarrow: { width: 64 },
+  switchesNarrow: { alignSelf: 'flex-end', gap: Spacing.two },
   pointer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, borderRadius: 16, padding: Spacing.four },
   device: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 16, padding: Spacing.four },
 });
