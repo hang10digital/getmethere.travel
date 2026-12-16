@@ -221,7 +221,7 @@ export function stopMinutes(i: ItineraryItem): number {
  */
 export function timeOfDayFit(i: ItineraryItem): { from: number; to: number; say: string } | null {
   const t = `${i.title} ${i.details.placeName ?? ''}`.toLowerCase();
-  if (/sunset|golden hour/.test(t)) return { from: 15 * 60, to: 21 * 60, say: 'Better near sunset' };
+  if (/sunset|golden hour/.test(t)) return { from: 16 * 60 + 30, to: 21 * 60 + 30, say: 'Better near sunset' };
   if (/sunrise/.test(t)) return { from: 4 * 60, to: 9 * 60, say: 'Better at sunrise' };
   if (/breakfast|brunch/.test(t)) return { from: 6 * 60, to: 12 * 60, say: 'Better in the morning' };
   if (/\blunch\b/.test(t)) return { from: 11 * 60, to: 15 * 60 + 30, say: 'Better at lunchtime' };
