@@ -35,6 +35,8 @@ export type User = {
   profileCoverUrl?: string;
   /** Instagram username, without the @. */
   instagram?: string;
+  /** Show a small rank badge ("Level 45 · Nomad") on the profile. Off unless they turn it on (show-rank.sql). */
+  showRank?: boolean;
 };
 
 /**
@@ -64,6 +66,7 @@ export type ProfilePatch = Partial<
     | 'lastName'
     | 'profileCoverUrl'
     | 'instagram'
+    | 'showRank'
   >
 >;
 

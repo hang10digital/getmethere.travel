@@ -20,7 +20,7 @@ import { ALL_CONTINENTS, travelSummary, UN_COUNTRIES, type TravelSummary } from 
 import type { Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
-import { ProfileBadges } from './badge-ui';
+import { ProfileBadges, RankEmblem, RankPill } from './badge-ui';
 import { ListCard, useUserLists } from './list-ui';
 import { CardGrid } from './place-card';
 import { ThemedText } from './themed-text';
@@ -84,6 +84,13 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
       .filter(Boolean)
       .join(' · ');
 
+  // The opt-in rank shield on the corner of the picture, like a level badge in a game.
+  const rankCorner = user.showRank ? (
+    <View style={styles.rankCorner} pointerEvents="none">
+      <RankEmblem level={badges.rank.level} tier={badges.rank.tier} size={narrow ? 28 : 34} />
+    </View>
+  ) : null;
+
   const nameLines = (
     <>
       <ThemedText type="subtitle" style={styles.name}>
@@ -92,6 +99,11 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
       <ThemedText type="small" themeColor="textSecondary">
         {[user.username ? `@${user.username}` : '', home ? `📍 ${home}` : ''].filter(Boolean).join('   ')}
       </ThemedText>
+      {user.showRank ? (
+        <View style={{ marginTop: Spacing.one }}>
+          <RankPill report={badges} href={`/people/${user.id}/badges`} />
+        </View>
+      ) : null}
       {user.bio ? <ThemedText style={styles.bio}>{user.bio}</ThemedText> : own ? <Prompt text="Add a short bio" /> : null}
       {user.instagram ? (
         <ThemedText
@@ -125,6 +137,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
             <View style={[styles.identity, { marginTop: -avatarSize / 2 }]}>
               <View style={[styles.avatarRing, { borderColor: theme.background, borderRadius: avatarSize }]}>
                 <Avatar user={user} size={avatarSize} />
+                {rankCorner}
               </View>
             </View>
             <View style={styles.nameBlock}>
@@ -138,6 +151,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
           <View style={[styles.identity, { marginTop: -avatarSize / 2 }]}>
             <View style={[styles.avatarRing, { borderColor: theme.background, borderRadius: avatarSize }]}>
               <Avatar user={user} size={avatarSize} />
+              {rankCorner}
             </View>
             <View style={[styles.nameBlock, styles.nameBeside, { paddingTop: avatarSize / 2 + Spacing.two }]}>{nameLines}</View>
             {actions ? <View style={[styles.actions, { paddingTop: avatarSize / 2 + Spacing.three }]}>{actions}</View> : null}
@@ -560,6 +574,7 @@ const styles = StyleSheet.create({
   banner: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#1d2a30' },
   identity: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: Spacing.four },
   avatarRing: { borderWidth: 4, alignSelf: 'flex-start' },
+  rankCorner: { position: 'absolute', right: -2, bottom: -2 },
   actions: { flexDirection: 'row', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.one, flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 1 },
   nameBlock: { gap: Spacing.one, marginTop: Spacing.two, paddingHorizontal: Spacing.two },
   nameBeside: { flex: 1, marginTop: 0, paddingHorizontal: Spacing.four, minWidth: 0 },

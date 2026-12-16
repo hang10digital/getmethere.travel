@@ -1,6 +1,7 @@
 import type { ImageSource } from "expo-image";
 
 import type { BadgeReport } from "./badges";
+import { SKIN_DEFAULTS, SKIN_FILES } from "./skin-files";
 
 /**
  * The built-in library of profile pictures, so every traveller has an image even before they upload one.
@@ -169,130 +170,192 @@ export const TRAVEL_PHOTOS: LibraryAvatar[] = [
 
 /**
  * Traveller skins: cartoon travellers (scripts/avatars/skins.py) a person can wear as their profile picture,
- * like a skin in a game. Three are free; the rest unlock with a badge level (the kit matches the badge: the
- * pilot from flights, the diver from diving) or, for the rarest, a traveller rank. Stored as `lib:skin-<name>`
- * in avatar_url like any library picture, so no extra column. Locks are checked in the app: the picture is
- * only for fun, so nothing on the server needs to stop someone wearing one early.
+ * like a skin in a game. Three are free; most unlock with a badge level (the kit matches the badge: the
+ * pilot from flights, the skier from the slopes) and the rarest with a traveller rank. Stored as
+ * `lib:skin-<name>` in avatar_url like any library picture, so no extra column. Locks are checked in the app:
+ * the picture is only for fun, so nothing on the server needs to stop someone wearing one early.
+ *
+ * Every skin comes in two looks (m, f) and six skin tones (1 light to 6 deep), all unlocked together:
+ * `lib:skin-<name>-<look><tone>`, e.g. `lib:skin-pilot-f5`. The plain `lib:skin-<name>` is the look and tone it
+ * was first drawn in, so pictures people already wear don't change.
  */
-export type SkinUnlock =
+export type Unlock =
   | { track: string; level: number; label: string }
   | { rank: number; label: string }
   | null;
-export type Skin = LibraryAvatar & { unlock: SkinUnlock };
+export type Look = "m" | "f";
+export type Skin = LibraryAvatar & {
+  name: string;
+  look: Look;
+  tone: number;
+  unlock: Unlock;
+};
 
-const skin = (
-  name: string,
-  label: string,
-  source: number,
-  unlock: SkinUnlock,
-): Skin => ({ id: `lib:skin-${name}`, label, source, unlock });
+/** The six skin tones, for the swatches in the picker (same colours as skins.py). */
+export const SKIN_TONES = [
+  "#f6d3b8",
+  "#eebd94",
+  "#d49a6a",
+  "#a86b43",
+  "#7a4a2c",
+  "#53311d",
+];
+export const LOOKS: { value: Look; label: string }[] = [
+  { value: "m", label: "Male" },
+  { value: "f", label: "Female" },
+];
+
+const skin = (name: string, label: string, unlock: Unlock): Skin => {
+  const d = SKIN_DEFAULTS[name];
+  return {
+    id: `lib:skin-${name}`,
+    name,
+    label,
+    look: d[0] as Look,
+    tone: Number(d[1]),
+    source: SKIN_FILES[`${name}-${d}`],
+    unlock,
+  };
+};
+const badge = (track: string, level: number, label: string) => ({
+  track,
+  level,
+  label,
+});
+const rank = (tier: number, name: string) => ({
+  rank: tier,
+  label: `Reach ${name} rank`,
+});
 
 export const SKINS: Skin[] = [
-  skin(
-    "backpacker",
-    "Backpacker",
-    require("@/assets/avatars/skin-backpacker.png"),
-    null,
-  ),
-  skin(
-    "daytripper",
-    "Day tripper",
-    require("@/assets/avatars/skin-daytripper.png"),
-    null,
-  ),
-  skin(
-    "citywalker",
-    "City walker",
-    require("@/assets/avatars/skin-citywalker.png"),
-    null,
-  ),
+  skin("backpacker", "Backpacker", null),
+  skin("daytripper", "Day tripper", null),
+  skin("citywalker", "City walker", null),
   skin(
     "photographer",
     "Photographer",
-    require("@/assets/avatars/skin-photographer.png"),
-    { track: "icons", level: 1, label: "See a world-famous sight" },
+    badge("icons", 1, "See a world-famous sight"),
   ),
-  skin("foodie", "Foodie", require("@/assets/avatars/skin-foodie.png"), {
-    track: "food",
-    level: 2,
-    label: "Food and drink, level 2",
-  }),
-  skin("camper", "Camper", require("@/assets/avatars/skin-camper.png"), {
-    track: "camping",
-    level: 1,
-    label: "Go camping",
-  }),
-  skin("pilot", "Pilot", require("@/assets/avatars/skin-pilot.png"), {
-    track: "flights",
-    level: 3,
-    label: "Flights taken, level 3",
-  }),
+  skin("foodie", "Foodie", badge("food", 2, "Food and drink, level 2")),
+  skin("camper", "Camper", badge("camping", 1, "Go camping")),
+  skin("pilot", "Pilot", badge("flights", 3, "Flights taken, level 3")),
   skin(
     "railrider",
     "Rail rider",
-    require("@/assets/avatars/skin-railrider.png"),
-    { track: "trains", level: 2, label: "Train journeys, level 2" },
+    badge("trains", 2, "Train journeys, level 2"),
   ),
-  skin("captain", "Captain", require("@/assets/avatars/skin-captain.png"), {
-    track: "boats",
-    level: 2,
-    label: "Boats and ferries, level 2",
-  }),
+  skin("captain", "Captain", badge("boats", 2, "Boats and ferries, level 2")),
   skin(
     "roadtripper",
     "Road tripper",
-    require("@/assets/avatars/skin-roadtripper.png"),
-    { track: "road-trips", level: 2, label: "Road trips, level 2" },
+    badge("road-trips", 2, "Road trips, level 2"),
   ),
-  skin("surfer", "Surfer", require("@/assets/avatars/skin-surfer.png"), {
-    track: "beaches",
-    level: 2,
-    label: "Beaches, level 2",
-  }),
-  skin("diver", "Diver", require("@/assets/avatars/skin-diver.png"), {
-    track: "diving",
-    level: 1,
-    label: "Go diving or snorkelling",
-  }),
+  skin("surfer", "Surfer", badge("beaches", 2, "Beaches, level 2")),
+  skin("diver", "Diver", badge("diving", 1, "Go diving or snorkelling")),
   skin(
     "mountaineer",
     "Mountaineer",
-    require("@/assets/avatars/skin-mountaineer.png"),
-    { track: "altitude", level: 2, label: "Highest place, level 2" },
+    badge("altitude", 2, "Highest place, level 2"),
   ),
-  skin("explorer", "Explorer", require("@/assets/avatars/skin-explorer.png"), {
-    track: "continents",
-    level: 3,
-    label: "Continents, level 3",
-  }),
+  skin("explorer", "Explorer", badge("continents", 3, "Continents, level 3")),
   skin(
     "globetrotter",
     "Globetrotter",
-    require("@/assets/avatars/skin-globetrotter.png"),
-    { track: "countries", level: 4, label: "Countries visited, level 4" },
+    badge("countries", 4, "Countries visited, level 4"),
+  ),
+  skin("skier", "Skier", badge("ski", 1, "Hit the slopes")),
+  skin("hiker", "Hiker", badge("hikes", 2, "Hikes and walks, level 2")),
+  skin("cruiser", "Cruiser", badge("cruises", 1, "Go on a cruise")),
+  skin("winetaster", "Wine taster", badge("wineries", 1, "Visit a winery")),
+  skin(
+    "loungelover",
+    "Lounge lover",
+    badge("lounges", 2, "Lounge visits, level 2"),
+  ),
+  skin("redeye", "Red-eye", badge("red-eyes", 1, "Take a red-eye flight")),
+  skin(
+    "islandhopper",
+    "Island hopper",
+    badge("islands", 2, "Island nations, level 2"),
   ),
   skin(
-    "jetsetter",
-    "Jet-setter",
-    require("@/assets/avatars/skin-jetsetter.png"),
-    { rank: 7, label: "Reach Jet-setter rank" },
+    "safari",
+    "Safari guide",
+    badge("wildlife", 1, "Go on a safari or wildlife trip"),
   ),
-  skin("nomad", "Nomad", require("@/assets/avatars/skin-nomad.png"), {
-    rank: 8,
-    label: "Reach Nomad rank",
-  }),
-  skin("legend", "Legend", require("@/assets/avatars/skin-legend.png"), {
-    rank: 10,
-    label: "Reach Legend rank",
-  }),
+  skin("stargazer", "Stargazer", badge("stargazing", 1, "Go stargazing")),
+  skin("cyclist", "Cyclist", badge("cycling", 1, "Go on a bike ride")),
+  skin(
+    "coffeelover",
+    "Coffee lover",
+    badge("coffee", 1, "Stop for coffee or tea somewhere famous"),
+  ),
+  skin(
+    "festivalgoer",
+    "Festival goer",
+    badge("festivals", 1, "Go to a festival"),
+  ),
+  skin("climber", "Climber", badge("climbing", 1, "Go climbing")),
+  skin("kayaker", "Kayaker", badge("paddling", 1, "Go kayaking or rafting")),
+  skin("golfer", "Golfer", badge("golf", 1, "Play a round of golf")),
+  skin("rancher", "Rancher", badge("horses", 1, "Go horse riding")),
+  skin("runner", "Runner", badge("race-day", 1, "Run a race")),
+  skin(
+    "aurorahunter",
+    "Aurora hunter",
+    badge("northern-lights", 1, "See the northern lights"),
+  ),
+  skin("spaday", "Spa day", badge("wellness", 1, "Have a spa or wellness day")),
+  skin(
+    "ghosthunter",
+    "Ghost hunter",
+    badge("ghost-tours", 1, "Go somewhere spooky"),
+  ),
+  skin("artist", "Artist", badge("workshops", 1, "Take a class or workshop")),
+  skin("festive", "Festive", badge("christmas", 1, "Spend Christmas away")),
+  skin(
+    "partystarter",
+    "Party starter",
+    badge("new-year", 1, "See in the New Year away"),
+  ),
+  skin("stroller", "Stroller", rank(2, "Stroller")),
+  skin("rover", "Rover", rank(3, "Rover")),
+  skin("pathfinder", "Pathfinder", rank(4, "Pathfinder")),
+  skin("trailblazer", "Trailblazer", rank(5, "Trailblazer")),
+  skin("navigator", "Navigator", rank(6, "Navigator")),
+  skin("jetsetter", "Jet-setter", rank(7, "Jet-setter")),
+  skin("nomad", "Nomad", rank(8, "Nomad")),
+  skin("odyssey", "Odyssey", rank(9, "Odyssey")),
+  skin("legend", "Legend", rank(10, "Legend")),
 ];
 
-/** Whether a skin is unlocked for a traveller's badges. Without a report (still loading) only free ones are. */
-export function skinUnlocked(
-  s: Skin,
-  report: BadgeReport | undefined,
-): boolean {
-  const u = s.unlock;
+const skinByName = new Map(SKINS.map((s) => [s.name, s]));
+
+/** The id for a skin in a look and tone (the plain id when that's how it was first drawn). */
+export function skinVariantId(s: Skin, look: Look, tone: number): string {
+  return look === s.look && tone === s.tone
+    ? s.id
+    : `lib:skin-${s.name}-${look}${tone}`;
+}
+
+/** The picture for a skin in a look and tone. */
+export const skinVariantSource = (s: Skin, look: Look, tone: number) =>
+  SKIN_FILES[`${s.name}-${look}${tone}`] ?? s.source;
+
+/** Which skin, look and tone a stored `lib:skin-...` id is; undefined for anything else. */
+export function parseSkin(
+  avatarUrl: string | undefined | null,
+): { skin: Skin; look: Look; tone: number } | undefined {
+  const m = avatarUrl?.match(/^lib:skin-([a-z]+)(?:-([mf])([1-6]))?$/);
+  const s = m ? skinByName.get(m[1]) : undefined;
+  if (!s || !m) return undefined;
+  return m[2]
+    ? { skin: s, look: m[2] as Look, tone: Number(m[3]) }
+    : { skin: s, look: s.look, tone: s.tone };
+}
+
+/** Whether an unlock rule is met by a traveller's badges. Without a report (still loading) only free ones are. */
+export function unlockMet(u: Unlock, report: BadgeReport | undefined): boolean {
   if (!u) return true;
   if (!report) return false;
   if ("rank" in u) return report.rank.tier >= u.rank; // the rank (1 to 10), not the level
@@ -302,13 +365,129 @@ export function skinUnlocked(
   return !!b?.earned;
 }
 
+/** Whether a skin is unlocked for a traveller's badges (every look and tone of it unlocks together). */
+export const skinUnlocked = (s: Skin, report: BadgeReport | undefined) =>
+  unlockMet(s.unlock, report);
+
+/** What it takes to unlock something, naming the actual badge level ("Earn Frequent flyer"). */
+export function unlockNeeds(
+  u: Unlock,
+  report: BadgeReport | undefined,
+): string {
+  if (!u) return "Free";
+  if ("rank" in u || !report) return u.label;
+  const t = report.tracks.find((x) => x.id === u.track);
+  const b = t?.badges[Math.min(u.level, t.badges.length) - 1];
+  return b ? `Earn ${b.name}` : u.label;
+}
+
+/**
+ * Illustrations you earn: the same flat style as ILLUSTRATIONS, one for each rank from Stroller up plus a few
+ * for badges. Kept apart from ILLUSTRATIONS so the default picture picked from a user id never changes.
+ */
+export type LockedIllustration = LibraryAvatar & { unlock: Unlock };
+const art = (
+  name: string,
+  label: string,
+  source: number,
+  unlock: Unlock,
+): LockedIllustration => ({ id: `lib:${name}`, label, source, unlock });
+export const LOCKED_ILLUSTRATIONS: LockedIllustration[] = [
+  art(
+    "gondola",
+    "Venice gondola",
+    require("@/assets/avatars/gondola.png"),
+    rank(2, "Stroller"),
+  ),
+  art(
+    "campervan",
+    "Camper van",
+    require("@/assets/avatars/campervan.png"),
+    rank(3, "Rover"),
+  ),
+  art(
+    "treasure",
+    "Treasure map",
+    require("@/assets/avatars/treasure.png"),
+    rank(4, "Pathfinder"),
+  ),
+  art(
+    "pyramids",
+    "Pyramids",
+    require("@/assets/avatars/pyramids.png"),
+    rank(5, "Trailblazer"),
+  ),
+  art(
+    "cruiseship",
+    "Cruise ship",
+    require("@/assets/avatars/cruiseship.png"),
+    rank(6, "Navigator"),
+  ),
+  art(
+    "privatejet",
+    "Private jet",
+    require("@/assets/avatars/privatejet.png"),
+    rank(7, "Jet-setter"),
+  ),
+  art(
+    "caravan",
+    "Desert caravan",
+    require("@/assets/avatars/caravan.png"),
+    rank(8, "Nomad"),
+  ),
+  art(
+    "rocket",
+    "Rocket",
+    require("@/assets/avatars/rocket.png"),
+    rank(9, "Odyssey"),
+  ),
+  art(
+    "trophy",
+    "Golden trophy",
+    require("@/assets/avatars/trophy.png"),
+    rank(10, "Legend"),
+  ),
+  art(
+    "giraffe",
+    "Giraffe",
+    require("@/assets/avatars/giraffe.png"),
+    badge("wildlife", 2, "Wildlife in the wild, level 2"),
+  ),
+  art(
+    "castle",
+    "Fairytale castle",
+    require("@/assets/avatars/castle.png"),
+    badge("castles", 1, "Visit a castle or palace"),
+  ),
+  art(
+    "igloo",
+    "Igloo",
+    require("@/assets/avatars/igloo.png"),
+    badge("snow-days", 1, "Have a snow day"),
+  ),
+];
+
 /** True for a traveller skin. */
 export const isSkin = (avatarUrl: string | undefined | null) =>
   !!avatarUrl?.startsWith("lib:skin-");
 
 const byId = new Map<string, LibraryAvatar>(
-  [...ILLUSTRATIONS, ...SKINS].map((a) => [a.id, a]),
+  [...ILLUSTRATIONS, ...LOCKED_ILLUSTRATIONS, ...SKINS].map((a) => [a.id, a]),
 );
+
+/** The library picture for a stored `lib:` id, including every look and tone of a skin. */
+function libraryPicture(avatarUrl: string): LibraryAvatar | undefined {
+  const hit = byId.get(avatarUrl);
+  if (hit) return hit;
+  const p = parseSkin(avatarUrl);
+  return p
+    ? {
+        id: avatarUrl,
+        label: p.skin.label,
+        source: skinVariantSource(p.skin, p.look, p.tone),
+      }
+    : undefined;
+}
 
 /** The illustration a person gets when they haven't picked or uploaded a picture. */
 export function defaultAvatar(userId: string): LibraryAvatar {
@@ -323,7 +502,7 @@ export function avatarSource(
   userId: string,
 ): ImageSource | number {
   if (avatarUrl?.startsWith("lib:"))
-    return (byId.get(avatarUrl) ?? defaultAvatar(userId)).source!;
+    return (libraryPicture(avatarUrl) ?? defaultAvatar(userId)).source!;
   if (avatarUrl) return { uri: avatarUrl };
   return defaultAvatar(userId).source!;
 }
