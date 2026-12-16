@@ -141,10 +141,19 @@ export const isRemoved = (kind: DataKind, key: string) => !!live.get(recordId(ki
 /** Corrections travellers sent that a trusted source confirmed, until they're folded into the data files. */
 export const fixesFor = (kind: DataKind, key: string): DataFix[] => live.get(recordId(kind, key))?.fixes ?? [];
 
+/**
+ * Kinds whose unverified records stay up only until a date (Mark, 16 Dec 2026: keep how-tos and comparisons
+ * up while the Friday re-check sources them first; any still unsourced after two weeks hides).
+ */
+export const HIDE_UNVERIFIED_FROM: Partial<Record<DataKind, string>> = { howto: '2026-12-31', compare: '2026-12-31' };
+
+const hidesUnverified = (kind: DataKind, now = Date.now()) =>
+  HIDE_UNVERIFIED[kind] || (!!HIDE_UNVERIFIED_FROM[kind] && now >= Date.parse(`${HIDE_UNVERIFIED_FROM[kind]}T00:00:00Z`));
+
 /** Whether a record may be shown: not taken down, and not unverified where that kind hides unverified facts. */
 export function isShown(kind: DataKind, key: string, confidence: Confidence): boolean {
   if (isRemoved(kind, key)) return false;
-  return !(HIDE_UNVERIFIED[kind] && confidence === 'unverified');
+  return !(hidesUnverified(kind) && confidence === 'unverified');
 }
 
 // ---------- Confidence rules shared by the data modules and the ledger ----------

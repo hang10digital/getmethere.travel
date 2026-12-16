@@ -50,6 +50,8 @@ if (url && key) {
 }
 const byId = new Map(rows.map((r) => [`${r.kind}:${r.key}`, r]));
 const rank = { unverified: 0, sourced: 1, verified: 2 };
+// How-tos and comparisons hide on 31 Dec 2026 if still unsourced (data-trust.ts HIDE_UNVERIFIED_FROM): do them first.
+const first = (r) => (r.confidence === 'unverified' && (r.kind === 'howto' || r.kind === 'compare') ? 0 : 1);
 
 const out = ['# Data health: weekly worklist', ''];
 const fixes = live.filter((l) => l.fixes?.length);
@@ -67,7 +69,7 @@ for (const l of removed) {
 const next = rows
   .filter((r) => !onlyKind || r.kind === onlyKind)
   .filter((r) => !removed.some((l) => l.kind === r.kind && l.key === r.key))
-  .sort((a, b) => rank[a.confidence] - rank[b.confidence] || (a.checked ?? '').localeCompare(b.checked ?? ''))
+  .sort((a, b) => first(a) - first(b) || rank[a.confidence] - rank[b.confidence] || (a.checked ?? '').localeCompare(b.checked ?? ''))
   .slice(0, limit);
 out.push('', `## 3. Next ${next.length} to source (least sure, oldest first)`, '');
 for (const r of next) {
