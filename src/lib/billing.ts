@@ -1,5 +1,5 @@
 /**
- * Numbers for Plan & billing (/account/billing) and Travel credits (/credits): this month's free uses, your
+ * Numbers for Plan & billing (/settings/account) and Travel credits (/credits): this month's free uses, your
  * Travel credit balance and how full your trips are. Each read fails soft: the page just leaves that line out.
  * File space needs my-trip-storage.sql; everything else reads functions that already exist.
  */

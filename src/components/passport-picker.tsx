@@ -89,7 +89,7 @@ export function PassportPicker({ codes, onChange, yours }: { codes: string[]; on
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
           {user ? (
             <>
-              <Link href="/settings">
+              <Link href="/settings/travel">
                 <ThemedText type="small" style={{ color: Accent, fontSize: 12 }}>
                   Add your nationality
                 </ThemedText>

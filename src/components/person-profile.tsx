@@ -84,7 +84,7 @@ function SelfViewBar() {
         You&apos;re seeing your profile the way others do.
       </ThemedText>
       <View style={styles.barLinks}>
-        <Link href="/profile/edit" asChild>
+        <Link href="/settings/profile" asChild>
           <Pressable hitSlop={8}>
             <ThemedText type="small" themeColor="textSecondary">
               Edit profile

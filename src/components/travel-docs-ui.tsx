@@ -180,7 +180,7 @@ export function PassportNotice({ end, countries, docs }: { end: string | null; c
           {formatDay(warning.needUntil)}, {warning.needUntil.slice(0, 4)}, 6 months after you leave. Check the entry rules for where you&apos;re going, and renew
           early if you can.
         </ThemedText>
-        <Link href="/documents">
+        <Link href="/settings/travel">
           <ThemedText type="small" style={{ color: Accent }}>
             Travel documents →
           </ThemedText>
@@ -198,7 +198,7 @@ export function SeatMealReminder() {
   return (
     <ThemedText type="small" themeColor="textSecondary">
       Your {[seat ? `seat: ${seat}` : '', docs.meal ? `Meal: ${docs.meal}` : ''].filter(Boolean).join(' · ')}. Only you see this. Ask for it with the airline. (
-      <Link href="/documents">
+      <Link href="/settings/travel">
         <ThemedText type="small" style={{ color: Accent }}>
           Edit
         </ThemedText>

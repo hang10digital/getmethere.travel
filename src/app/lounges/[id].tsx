@@ -153,7 +153,7 @@ export default function LoungeScreen() {
       ) : (
         <Card>
           <ThemedText type="smallBold">{wallet ? 'Not with your current cards or status' : 'Can you get in?'}</ThemedText>
-          <Link href={user ? '/wallet' : '/sign-in'}>
+          <Link href={user ? '/settings/wallet' : '/sign-in'}>
             <ThemedText type="small" style={{ color: Accent }}>
               {wallet ? 'Update your cards and memberships →' : user ? 'Add your cards and memberships to find out →' : 'Sign in and add your cards to find out →'}
             </ThemedText>

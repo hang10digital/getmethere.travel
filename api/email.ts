@@ -307,7 +307,7 @@ async function unsubscribe(request: Request, svc: Me): Promise<Response> {
   const token = params.get('t') ?? '';
   const category = params.get('c') as CommCategory;
   const known = COMM_CATEGORIES.some((c) => c.id === category);
-  if (!/^[0-9a-f-]{36}$/i.test(token) || !known) return page('Link doesn’t work', '<h1>This link doesn’t work</h1><p>Change your emails in <a href="' + SITE + '/account/notifications">your settings</a>.</p>');
+  if (!/^[0-9a-f-]{36}$/i.test(token) || !known) return page('Link doesn’t work', '<h1>This link doesn’t work</h1><p>Change your emails in <a href="' + SITE + '/settings/notifications">your settings</a>.</p>');
   const label = categoryLabel(category).toLowerCase();
   const action = `${SITE}/api/email?op=unsubscribe&t=${token}&c=${category}`;
   if (request.method === 'GET') {
@@ -321,12 +321,12 @@ async function unsubscribe(request: Request, svc: Me): Promise<Response> {
   const ok = await setEmailPref(svc, token, category, undo);
   // One-click from a mail app: it only needs a 200.
   if (/List-Unsubscribe=One-Click/i.test(form)) return new Response(ok ? 'Unsubscribed' : 'Not found', { status: ok ? 200 : 404 });
-  if (!ok) return page('Link doesn’t work', '<h1>This link doesn’t work</h1><p>Change your emails in <a href="' + SITE + '/account/notifications">your settings</a>.</p>');
+  if (!ok) return page('Link doesn’t work', '<h1>This link doesn’t work</h1><p>Change your emails in <a href="' + SITE + '/settings/notifications">your settings</a>.</p>');
   return undo
-    ? page('Subscribed', `<h1>You’re back on</h1><p>We’ll email you about ${escapeHtml(label)} again.</p><p><a href="${SITE}/account/notifications">All email settings</a></p>`)
+    ? page('Subscribed', `<h1>You’re back on</h1><p>We’ll email you about ${escapeHtml(label)} again.</p><p><a href="${SITE}/settings/notifications">All email settings</a></p>`)
     : page(
         'Unsubscribed',
-        `<h1>Done</h1><p>You won’t get ${escapeHtml(label)} emails any more.</p><form method="post" action="${action}"><input type="hidden" name="undo" value="1"/><button type="submit">Undo</button></form><p style="margin-top:16px"><a href="${SITE}/account/notifications">All email settings</a></p>`,
+        `<h1>Done</h1><p>You won’t get ${escapeHtml(label)} emails any more.</p><form method="post" action="${action}"><input type="hidden" name="undo" value="1"/><button type="submit">Undo</button></form><p style="margin-top:16px"><a href="${SITE}/settings/notifications">All email settings</a></p>`,
       );
 }
 

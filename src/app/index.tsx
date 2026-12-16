@@ -446,7 +446,7 @@ export default function HomeScreen() {
       {profileGaps && (
         <ThemedText type="small" themeColor="textSecondary">
           {!home ? 'Add your home city' : !dreams.length ? 'Add your dream destinations' : 'Add your travel styles'} to see more trips picked for you.{' '}
-          <Link href="/profile/edit">
+          <Link href="/settings/profile">
             <ThemedText type="small" style={{ color: Accent }}>
               Edit profile
             </ThemedText>

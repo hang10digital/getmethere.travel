@@ -585,7 +585,7 @@ function Done({ first, dreams, homeAirport, next }: { first: string; dreams: str
       </View>
       <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
         Change any of this later in{' '}
-        <Link href="/profile/edit">
+        <Link href="/settings/profile">
           <ThemedText type="small" style={{ color: Accent }}>
             Edit profile
           </ThemedText>

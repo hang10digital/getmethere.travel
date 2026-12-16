@@ -317,7 +317,7 @@ export function TypicalDay({ city }: { city: City }) {
             {!styles_.length && user ? (
               <>
                 {' · '}
-                <Link href="/profile/edit">
+                <Link href="/settings/profile">
                   <ThemedText type="small" style={{ color: Accent }}>
                     Add your travel styles
                   </ThemedText>

@@ -64,7 +64,7 @@ function ShareSheet({ user, own, onClose }: { user: User; own?: boolean; onClose
   };
   const goSettings = () => {
     onClose();
-    router.push('/settings');
+    router.push('/settings/profile');
   };
 
   return (

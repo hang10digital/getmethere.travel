@@ -234,7 +234,7 @@ export function WorthTool({ start }: { start?: string }) {
       </View>
       {n > 0 ? <Answer big={`About ${dollars(worth(id, n))}`} lines={[`At ${centsLabel(POINT_VALUES[id])} a point.`]} /> : null}
       {!mine.length ? (
-        <Link href="/wallet">
+        <Link href="/settings/wallet">
           <ThemedText type="small" style={{ color: Accent }}>
             Add balances to your wallet to see them here →
           </ThemedText>

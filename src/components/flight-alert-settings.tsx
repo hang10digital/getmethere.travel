@@ -128,7 +128,7 @@ export function FlightDaySection({ user }: { user: User }) {
           <Toggle title="Delays and cancellations" text="With what you may be owed when it’s bad." value={settings.delay} disabled={off} onChange={(v) => set({ delay: v })} />
           <ThemedText type="small" themeColor="textSecondary">
             Email, push and 🔔 for these are in{' '}
-            <Link href="/account/notifications">
+            <Link href="/settings/notifications">
               <ThemedText type="small" style={{ color: Accent }}>
                 Notifications and emails
               </ThemedText>
