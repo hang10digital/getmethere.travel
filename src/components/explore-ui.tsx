@@ -1,5 +1,5 @@
-import { Children, createContext, Fragment, isValidElement, useContext, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Children, type ComponentRef, createContext, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -122,16 +122,68 @@ export function Pill({ label, selected, onPress }: { label: string; selected: bo
   );
 }
 
+/**
+ * Inside the desktop filter line, which scrolls sideways, a dropdown can't hang below its button (the
+ * scrolling box would clip it). There this is a counter that goes up whenever the line scrolls; outside
+ * it's null and dropdowns hang below their button as usual.
+ */
+const BarScroll = createContext<number | null>(null);
+
+type FloatPos = { top: number; left: number; right: number; room: number };
+
+/**
+ * Where a dropdown goes when it has to escape the scrolling filter line: `anchor` is drawn as a 0-high
+ * strip along the bottom of the button's wrapper, and while `open` we measure it and place the menu with
+ * position: fixed. On the web a fixed box inside a transformed ancestor (React Native Web's page
+ * ScrollView) is placed against that ancestor and scrolls with it, so the numbers are worked out against
+ * it. It's measured again whenever the filter line scrolls sideways, so an open menu follows its button.
+ */
+function useFloat(open: boolean) {
+  const tick = useContext(BarScroll);
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const [pos, setPos] = useState<FloatPos | null>(null);
+  const floats = tick !== null && Platform.OS === 'web';
+  useLayoutEffect(() => {
+    if (!open || !floats) return;
+    const el = ref.current as unknown as HTMLElement | null;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    let cb = el.parentElement;
+    while (cb && getComputedStyle(cb).transform === 'none') cb = cb.parentElement;
+    const c = cb ? cb.getBoundingClientRect() : { top: 0, left: 0 };
+    const sx = cb?.scrollLeft ?? 0;
+    const sy = cb?.scrollTop ?? 0;
+    const width = cb ? cb.clientWidth : window.innerWidth;
+    const left = r.left - c.left + sx;
+    setPos({ top: r.bottom - c.top + sy, left, right: width - (r.right - c.left + sx), room: width - left });
+  }, [open, floats, tick]);
+  const anchor = <View ref={ref} pointerEvents="none" style={styles.anchor} />;
+  /** The menu's position: fixed under the button when floating, else null (use the usual absolute place). */
+  const place = (align: 'left' | 'right', width = 260): object | null => {
+    // A position measured for an earlier opening is never reused: the line may have scrolled since.
+    if (!pos || !open || !floats) return null;
+    const side = align === 'right' ? { right: pos.right } : { left: pos.left - Math.max(0, width + 16 - pos.room) };
+    return { position: 'fixed', top: pos.top, ...side };
+  };
+  return { anchor, place, floats };
+}
+
 /** A floating menu under a button; a tap anywhere else closes it. */
 export function Menu({ open, onClose, children, align = 'left' }: { open: boolean; onClose: () => void; children: React.ReactNode; align?: 'left' | 'right' }) {
   const theme = useTheme();
-  if (!open) return null;
+  const { anchor, place, floats } = useFloat(open);
+  const fixed = place(align);
   return (
     <>
-      <Pressable onPress={onClose} style={styles.backdrop} accessibilityLabel="Close menu" />
-      <View style={[styles.menu, align === 'right' ? { right: 0 } : { left: 0 }, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-        <ScrollView style={{ maxHeight: 340 }}>{children}</ScrollView>
-      </View>
+      {anchor}
+      {open && (!floats || fixed) ? (
+        <>
+          <Pressable onPress={onClose} style={styles.backdrop} accessibilityLabel="Close menu" />
+          <View style={[styles.menu, fixed ?? (align === 'right' ? { right: 0 } : { left: 0 }), { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+            <ScrollView style={{ maxHeight: 340 }}>{children}</ScrollView>
+          </View>
+        </>
+      ) : null}
     </>
   );
 }
@@ -147,6 +199,7 @@ export function SearchDrop({ label, value, onClear, align = 'left', children }: 
   const [open, setOpen] = useState(false);
   const [x, setX] = useState(0);
   const close = () => setOpen(false);
+  const { anchor, place, floats } = useFloat(open);
   const v = value.trim();
   const active = !!v;
   // Up to 380 wide; on phones the screen's width, moved left so it never runs off the edge.
@@ -171,10 +224,11 @@ export function SearchDrop({ label, value, onClear, align = 'left', children }: 
           {v ? `${label}: ${v}` : label}
         </ThemedText>
       </Pressable>
-      {open ? (
+      {anchor}
+      {open && (!floats || place(align, room)) ? (
         <>
           <Pressable onPress={close} style={styles.backdrop} accessibilityLabel="Close search" />
-          <View style={[styles.menu, styles.searchMenu, { ...(align === 'right' ? { right: 0 } : { left: -shift }), width: room, backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+          <View style={[styles.menu, styles.searchMenu, place(align, room) ?? (align === 'right' ? { right: 0 } : { left: -shift }), { width: room, backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
             {children(close)}
             {v ? (
               <Pressable onPress={onClear} style={[styles.menuFoot, { borderTopColor: theme.backgroundSelected }]}>
@@ -301,6 +355,7 @@ export function MoreFilters({ sections, onClear }: { sections: MoreSection[]; on
   const { width } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [x, setX] = useState(0);
+  const { anchor, place, floats } = useFloat(open);
   const shown = sections.filter((s) => s.options.length);
   if (!shown.length) return null;
   if (inSheet)
@@ -322,10 +377,11 @@ export function MoreFilters({ sections, onClear }: { sections: MoreSection[]; on
   return (
     <View style={{ zIndex: open ? 50 : 1 }} onLayout={(e) => setX(e.nativeEvent.layout.x)}>
       <DropButton text={count ? `More filters · ${count}` : 'More filters'} active={count > 0} open={open} onPress={() => setOpen(!open)} label="More filters" />
-      {open ? (
+      {anchor}
+      {open && (!floats || place('left', room)) ? (
         <>
           <Pressable onPress={() => setOpen(false)} style={styles.backdrop} accessibilityLabel="Close filters" />
-          <View style={[styles.menu, { left: -shift, width: room, maxWidth: room, backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+          <View style={[styles.menu, place('left', room) ?? { left: -shift }, { width: room, maxWidth: room, backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
             <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ padding: Spacing.three, gap: Spacing.three }}>
               {shown.map((s) => (
                 <View key={s.title} style={{ gap: Spacing.two }}>
@@ -456,36 +512,88 @@ export function FilterBar<S extends string>(props: {
   end?: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  const theme = useTheme();
   const phone = usePhone();
   if (phone) return <PhoneFilterBar {...props} />;
   const { count, noun, onClear, sorts, sort, onSort, action, end, search, children } = props;
   const fields = Children.toArray(children).filter(Boolean);
+  // One line: the search and filters scroll sideways on the left, then a divider, then the count, Clear
+  // all and Sort, always in view on the right. Nothing wraps onto a second line.
   return (
     <View style={styles.filterBar}>
-      <View style={styles.filters}>
+      <FilterScroll>
         {search}
         {fields.map((f, i) => (
-          // Earlier filters sit above later ones, so an open menu covers the next line when the bar wraps.
-          <View key={i} style={{ zIndex: fields.length - i + 2 }}>
-            {f}
-          </View>
+          <View key={i}>{f}</View>
         ))}
-      </View>
+      </FilterScroll>
       <View style={styles.barEnd}>
-        <ThemedText type="small" themeColor="textSecondary">
-          {countLabel(count)} {count === 1 ? noun[0] : noun[1]}
+        <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} />
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {count.toLocaleString('en-US')} {count === 1 ? noun[0] : noun[1]}
         </ThemedText>
         {onClear ? (
           <Pressable onPress={onClear} hitSlop={8}>
-            <ThemedText type="small" style={{ color: Accent }}>
+            <ThemedText type="small" style={{ color: Accent }} numberOfLines={1}>
               Clear all
             </ThemedText>
           </Pressable>
         ) : null}
         {sorts.length > 1 ? <SingleSelect label="Sort" value={sort} options={sorts} onChange={onSort} align="right" /> : null}
         {end}
+        {action}
       </View>
-      {action}
+    </View>
+  );
+}
+
+/**
+ * The sideways-scrolling part of the desktop filter line, with ‹ › buttons on the edges when there's
+ * more. A plain overflow box rather than a ScrollView: React Native Web's ScrollView is transformed, which
+ * would trap the dropdowns' fixed positioning inside it.
+ */
+function FilterScroll({ children }: { children: React.ReactNode }) {
+  const theme = useTheme();
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const [tick, setTick] = useState(0);
+  const [x, setX] = useState(0);
+  const [width, setWidth] = useState(0);
+  const [content, setContent] = useState(0);
+  useEffect(() => {
+    const el = box.current as unknown as HTMLElement | null;
+    if (Platform.OS !== 'web' || !el?.addEventListener) return;
+    const onScroll = () => {
+      setX(el.scrollLeft);
+      setTick((t) => t + 1);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, []);
+  const over = content > width + 4 && width > 0;
+  const page = (dir: 1 | -1) => {
+    const el = box.current as unknown as HTMLElement | null;
+    el?.scrollBy?.({ left: dir * width * 0.7, behavior: 'smooth' });
+  };
+  const arrow = (dir: 1 | -1) => (
+    <Pressable
+      onPress={() => page(dir)}
+      accessibilityRole="button"
+      accessibilityLabel={dir < 0 ? 'Scroll filters left' : 'Scroll filters right'}
+      style={[styles.scrollArrow, dir < 0 ? { left: 0 } : { right: 0 }, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, boxShadow: `${dir < 0 ? 12 : -12}px 0 12px ${theme.background}` } as object]}>
+      <ThemedText style={{ fontSize: 18, lineHeight: 20 }}>{dir < 0 ? '‹' : '›'}</ThemedText>
+    </Pressable>
+  );
+  return (
+    <View style={styles.scrollWrap}>
+      <View ref={box} style={styles.scrollBox} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <BarScroll.Provider value={tick}>
+          <View style={styles.scrollRow} onLayout={(e) => setContent(e.nativeEvent.layout.width)}>
+            {children}
+          </View>
+        </BarScroll.Provider>
+      </View>
+      {over && x > 4 ? arrow(-1) : null}
+      {over && x + width < content - 4 ? arrow(1) : null}
     </View>
   );
 }
@@ -648,9 +756,16 @@ const styles = StyleSheet.create({
   sheetSection: { gap: Spacing.two },
   sheetFoot: { borderTopWidth: 1, padding: Spacing.three },
   showButton: { backgroundColor: Accent, borderRadius: Radius.button, paddingVertical: Spacing.three, alignItems: 'center' },
-  filterBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, zIndex: 5, marginBottom: -12 },
+  filterBar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, zIndex: 5, marginBottom: -12 },
+  scrollWrap: { flex: 1, minWidth: 0, position: 'relative', zIndex: 3 },
+  // Hidden scrollbar; trackpads, shift+wheel and the ‹ › buttons scroll it. Vertical padding keeps focus rings in.
+  scrollBox: { overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', paddingVertical: 2 } as object,
+  scrollRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, alignSelf: 'flex-start' },
+  scrollArrow: { position: 'absolute', top: '50%', marginTop: -16, width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', zIndex: 4 },
+  divider: { width: 1, height: 24 },
+  anchor: { position: 'absolute', left: 0, right: 0, top: '100%', height: 0 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, flexShrink: 1, zIndex: 3 },
-  barEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%', marginLeft: 'auto', zIndex: 2 },
+  barEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexShrink: 0, zIndex: 4 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 3, maxWidth: 240 },
   backdrop: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40, cursor: 'default' } as object,
   menu: { position: 'absolute', top: '100%', marginTop: 6, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 60, minWidth: 240, maxWidth: 380, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' } as object,
