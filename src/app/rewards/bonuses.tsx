@@ -1,5 +1,4 @@
 import { Link } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
 
 import { Callout, InfoTable } from '@/components/article-ui';
 import { CardGuideTiles } from '@/components/card-guide-tiles';
@@ -7,14 +6,14 @@ import { CitySection } from '@/components/city-ui';
 import { RewardsTabs } from '@/components/rewards-tabs';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
-import { Accent, AccentTint, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Accent, Spacing } from '@/constants/theme';
+import { BonusCard } from '@/components/bonus-card';
 import { CARD_GUIDES } from '@/lib/card-guides';
 import { CARD_OFFERS, currentOffer, shortDate } from '@/lib/card-offers';
 import { usePageMeta } from '@/lib/page-meta';
 import { partnerOf } from '@/lib/rewards';
 import { BANK_SHORT } from '@/lib/rewards-overviews';
-import { BONUS_PATTERNS, BONUSES_CHECKED, bonusesStale, daysLeft, liveBonuses, recentBonuses, type TransferBonus } from '@/lib/transfer-bonuses';
+import { BONUS_PATTERNS, BONUSES_CHECKED, bonusesStale, liveBonuses, recentBonuses } from '@/lib/transfer-bonuses';
 
 /**
  * Explore → Rewards → Bonuses: transfer bonuses on now (hidden the day after they end), card welcome
@@ -81,38 +80,3 @@ function partnerLabel(to: string) {
   const p = partnerOf(to);
   return p.href ? `[${p.name}](${p.href})` : p.name;
 }
-
-function BonusCard({ b }: { b: TransferBonus }) {
-  const theme = useTheme();
-  const left = daysLeft(b);
-  const p = partnerOf(b.to);
-  return (
-    <View style={[styles.card, { borderColor: theme.backgroundSelected }]}>
-      <View style={[styles.badge, { backgroundColor: AccentTint }]}>
-        <ThemedText type="smallBold" style={{ color: Accent, fontSize: 22 }}>
-          +{b.bonus}%
-        </ThemedText>
-      </View>
-      <ThemedText type="smallBold" style={{ fontSize: 17 }}>
-        {BANK_SHORT[b.from]} → {p.name}
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        Ends {shortDate(b.ends)} · {left === 0 ? 'last day' : `${left} day${left === 1 ? '' : 's'} left`}
-        {b.usual ? ` · usually ${b.usual}` : ''}
-      </ThemedText>
-      {b.note ? <ThemedText type="small">{b.note}</ThemedText> : null}
-      {p.href ? (
-        <Link href={p.href as never}>
-          <ThemedText type="small" style={{ color: Accent }}>
-            What {p.name} is good for →
-          </ThemedText>
-        </Link>
-      ) : null}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.one, height: '100%' },
-  badge: { alignSelf: 'flex-start', borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, marginBottom: Spacing.one },
-});
