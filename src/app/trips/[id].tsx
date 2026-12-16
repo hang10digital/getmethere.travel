@@ -2219,17 +2219,15 @@ const styles = StyleSheet.create({
   plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   invite: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
   plannersLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1, minWidth: 0 },
-  // Same look as the back pill beside it (hero-top.tsx).
+  // Same quiet look as the back pill beside it (hero-top.tsx).
   reelPill: {
-    backgroundColor: 'rgba(15,15,15,0.74)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
+    backgroundColor: 'rgba(0,0,0,0.32)',
     borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' } as object) : null),
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } as object) : null),
   },
-  reelPillText: { color: '#ffffff', fontWeight: '700' },
+  reelPillText: { color: '#ffffff', fontWeight: '600', fontSize: 12, lineHeight: 16 },
   coverPhone: { marginHorizontal: -Spacing.four, marginTop: -Spacing.four, borderRadius: 0 },
   heroBottomPhone: { padding: Spacing.three },
   heroTitlePhone: { fontSize: 24, lineHeight: 30 },
