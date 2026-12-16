@@ -21,7 +21,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 
-import { airportInfo, airportPlace } from '../src/lib/airport-guide';
+import { airportInfo, airportPhoto, airportPlace, commonsUrl } from '../src/lib/airport-guide';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
 import { climateFor , CLIMATE, CLIMATE_KEYS, climateName } from '../src/lib/climate-data';
 import { AIRLINE_GUIDE } from '../src/lib/airline-guide-data';
@@ -39,6 +39,8 @@ import { groupFull } from '../src/lib/hotel-group-guide-full';
 import { beginnerFor } from '../src/lib/rewards-beginner';
 import { REGION_LABELS, SWEET_SPOTS, SWEET_SPOTS_CHECKED, TERMS } from '../src/lib/sweet-spots';
 import { LEARN, learnCover } from '../src/lib/rewards-learn';
+import { howtoPageCover } from '../src/lib/ask-howto-covers';
+import { countryCover } from '../src/lib/country-cover';
 import { howtoPath, howtoText, matchHowtos, TRAVEL_HOWTOS, type TravelHowto } from '../src/lib/travel-howtos';
 import { estimateTrip, tierFor, tierRoom } from '../src/lib/trip-cost';
 import { COLLECTIONS, whereBySlug, WHERE_LISTS, whereText } from '../src/lib/where-to-go';
@@ -728,7 +730,7 @@ function programDetail(id: string): string {
   ]);
 }
 
-const howtoRef = (ctx: Ctx, path: string, title: string, blurb: string) => refFor(ctx, 'ht', { kind: 'howto', path, title, blurb });
+const howtoRef = (ctx: Ctx, path: string, title: string, blurb: string) => refFor(ctx, 'ht', { kind: 'howto', path, title, blurb, photo: howtoPageCover(path) });
 
 /** A travel how-to as an article card (cover photo, section headings for the quick look); one ref each. */
 function travelHowtoRef(ctx: Ctx, h: TravelHowto): string {
@@ -769,7 +771,7 @@ async function countryInfo(ctx: Ctx, input: Record<string, unknown>): Promise<st
   const list = await fetchAdvisories().catch(() => null);
   const hit = list?.map((a) => ({ a, code: codeForAdvisoryName(a.country) })).filter((x) => x.code === c.code).sort((x, y) => x.a.level - y.a.level)[0];
   if (hit) level = `US travel advisory: Level ${hit.a.level} (${LEVELS[hit.a.level as 1 | 2 | 3 | 4].short}). Regions inside can differ; full advisory: ${hit.a.url}`;
-  const ref = refFor(ctx, 'ht', { kind: 'howto', path: countryPath(c.code), title: `${c.name} travel guide`, blurb: 'When to go, cities to visit, entry rules for your passport, money, language, plugs and holidays.' });
+  const ref = refFor(ctx, 'ht', { kind: 'howto', path: countryPath(c.code), title: `${c.name} travel guide`, photo: countryCover(c.code)?.url, blurb: 'When to go, cities to visit, entry rules for your passport, money, language, plugs and holidays.' });
   const facts = factsFor(c.code);
   const about = facts ? ` Capital ${facts.capital || 'n/a'}. Language: ${facts.language}. Best time: ${monthsLabel(facts.best)} (${facts.why}) ${facts.blurb}` : '';
   const guide = COUNTRY_GUIDE_SEEDS[countryGuideKey(c.code)];
@@ -797,7 +799,7 @@ function weatherByMonth(ctx: Ctx, input: Record<string, unknown>): string {
   if (!key) return `No climate data for that city yet. We have: ${CLIMATE_KEYS.map(climateName).join(', ')}.`;
   const c = CLIMATE[key];
   const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const ref = refFor(ctx, 'wx', { kind: 'howto', path: '/resources/tools/weather', title: `${climateName(key)} weather by month`, blurb: 'Average highs, lows and rainy days, and the best months to go.' });
+  const ref = refFor(ctx, 'wx', { kind: 'howto', path: '/resources/tools/weather', title: `${climateName(key)} weather by month`, photo: howtoPageCover('/resources/tools/weather'), blurb: 'Average highs, lows and rainy days, and the best months to go.' });
   const rows = m.map((name, i) => `${name} ${Math.round(c.highF[i])}/${Math.round(c.lowF[i])}°F, ${Math.round(c.rainDays[i])} rainy days`).join('; ');
   return `${ref} · ${climateName(key)} (${c.source}): ${rows}. Best months: ${c.best.map((b) => m[b - 1]).join(', ')}. Give °C too if they use it.`;
 }
@@ -814,7 +816,7 @@ async function tripCost(ctx: Ctx, input: Record<string, unknown>): Promise<strin
   const real = city ? await stayPrices(city, tierRoom(tier)).catch(() => null) : null;
   const est = estimateTrip({ tier, nights, people, style, realNightly: real?.median ?? null });
   const where = city ? `${city}${c ? `, ${c.name}` : ''}` : (c?.name ?? countryIn);
-  const ref = refFor(ctx, 'tc', { kind: 'howto', path: '/resources/tools/trip-cost', title: 'Trip cost estimator', blurb: 'A rough budget for any city or country.' });
+  const ref = refFor(ctx, 'tc', { kind: 'howto', path: '/resources/tools/trip-cost', title: 'Trip cost estimator', photo: howtoPageCover('/resources/tools/trip-cost'), blurb: 'A rough budget for any city or country.' });
   const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
   const source = est.stayFromBookings ? `Hotels from ${real?.count} real bookings in ${city}; the rest is our estimate.` : 'Our estimate (price levels set December 2026), not a quote.';
   return `${ref} · ${where}, ${nights} nights, ${people} ${people > 1 ? 'people' : 'person'}, ${style}: about ${usd(est.total)} in all (${usd(est.perPerson)} each), flights not included. ${est.lines.map((l) => `${l.label} ${usd(l.total)} (${l.note})`).join('; ')}. ${source} Say it is a rough estimate.`;
@@ -951,7 +953,7 @@ function rewardsInfo(ctx: Ctx, input: Record<string, unknown>): string {
 function airportFacts(ctx: Ctx, input: Record<string, unknown>): string {
   const a = airportInfo(str(input.code, 3));
   if (!a) return 'Not an airport we know. Check the code.';
-  const ref = refFor(ctx, 'a', { kind: 'airport', code: a.code, name: a.name, place: airportPlace(a), toTown: a.toTown });
+  const ref = refFor(ctx, 'a', { kind: 'airport', code: a.code, name: a.name, place: airportPlace(a), toTown: a.toTown, photo: airportPhoto(a.code) ? commonsUrl(airportPhoto(a.code)!, 960) : undefined });
   return [`${ref} · ${a.name} (${a.code}), ${airportPlace(a)}`, a.summary, a.toTown && `Getting into town: ${a.toTown}`, a.airlines.length ? `Home airlines: ${a.airlines.slice(0, 8).join(', ')}` : '']
     .filter(Boolean)
     .join('\n');
