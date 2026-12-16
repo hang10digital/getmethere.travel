@@ -7,7 +7,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { countryByCode, flag } from '@/lib/countries';
 import { ENTRY_LINKS, essentialsFor } from '@/lib/country-essentials';
 import { bestEntry, type EntryAnswer } from '@/lib/entry-check';
-import { usePassports } from '@/lib/nationality';
+import { languagesOf, speaksThere } from '@/lib/languages';
+import { usePassports, usePrivateFacts } from '@/lib/nationality';
 
 import { EntryRow } from './entry-notice';
 
@@ -30,9 +31,18 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 function CountryFacts({ code }: { code: string }) {
   const e = essentialsFor(code);
+  const { facts } = usePrivateFacts();
   if (!e) return null;
+  const langs = languagesOf(code);
+  const shared = speaksThere(facts.languages, code);
   return (
     <View style={{ gap: Spacing.two }}>
+      {langs.length ? (
+        <Fact
+          label="Language"
+          value={`${langs.join(', ')}${shared === true ? ' · you speak it ✓' : shared === false ? ' · download it for offline use in a translator app, and learn hello, please and thank you' : ''}`}
+        />
+      ) : null}
       {e.plugs ? <Fact label="Plugs and power" value={`Type ${e.plugs} · ${e.power}`} /> : null}
       <Fact label="Tipping" value={e.tipping} />
       {e.left ? <Fact label="Driving" value="Traffic drives on the left." /> : null}

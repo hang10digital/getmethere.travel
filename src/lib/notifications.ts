@@ -11,7 +11,10 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { countryByCode } from './countries';
 import { supabase } from './supabase';
+import { TRUSTED_TRAVELLER, type TravelDocs } from './travel-docs';
+import { useTravelDocs } from './travel-docs-api';
 
 export type NotificationKind =
   | 'fare_alert'
@@ -26,6 +29,7 @@ export type NotificationKind =
   | 'flight_share'
   | 'price_drop'
   | 'entry'
+  | 'document'
   | 'test';
 
 export type NoteFare = {
@@ -100,8 +104,8 @@ const toNote = (r: Row): AppNotification => ({
 const LIMIT = 100;
 const REFRESH_MS = 3 * 60_000;
 
-type State = { list: AppNotification[] | null; missingTable: boolean; userId: string | null };
-let state: State = { list: null, missingTable: false, userId: null };
+type State = { list: AppNotification[] | null; missingTable: boolean; userId: string | null; local: AppNotification[] };
+let state: State = { list: null, missingTable: false, userId: null, local: [] };
 let inflight: Promise<void> | null = null;
 let loadedAt = 0;
 const listeners = new Set<() => void>();
@@ -165,7 +169,7 @@ export async function loadNotifications(force = false): Promise<void> {
 /** Forget everything (sign out / another account). */
 export function resetNotifications() {
   loadedAt = 0;
-  put({ list: null, missingTable: false, userId: null });
+  put({ list: null, missingTable: false, userId: null, local: [] });
 }
 
 /** The feed for the signed-in traveller. Pass their id; null/undefined when signed out. */
@@ -181,7 +185,7 @@ export function useNotifications(userId?: string | null): { list: AppNotificatio
   useEffect(() => {
     if (!userId) return;
     if (state.userId !== userId) {
-      state = { list: null, missingTable: false, userId };
+      state = { list: null, missingTable: false, userId, local: [] };
       loadedAt = 0;
     }
     void loadNotifications();
@@ -201,12 +205,35 @@ export function useNotifications(userId?: string | null): { list: AppNotificatio
       off();
     };
   }, [userId]);
-  const list = userId ? s.list : null;
+  // Reminders worked out in this browser from your own (encrypted) travel documents: the server can't read them.
+  const { docs, loaded: docsLoaded } = useTravelDocs();
+  const docSig = docsLoaded ? `${docs.passports.map((p) => `${p.country}:${p.expires ?? ''}`).join(',')}|${docs.ktnKind ?? ''}:${docs.ktnExpires ?? ''}` : '';
+  useEffect(() => {
+    if (!userId || !docsLoaded) return;
+    // Dated the first time this browser saw each one, so a new reminder sits at the top of the feed.
+    const seen = localSeen();
+    const first = { ...seen.first };
+    const now = new Date().toISOString();
+    const notes = docReminders(docs, now.slice(0, 10)).map((n) => ({ ...n, createdAt: (first[n.id] ??= now) }));
+    saveLocalSeen({ ...seen, first });
+    put({ local: notes });
+    // docs is read through docSig.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, docSig, docsLoaded]);
+  const local = s.local.filter((n) => !localSeen().gone.includes(n.id)).map((n) => (localSeen().read.includes(n.id) ? { ...n, readAt: n.readAt ?? n.createdAt } : n));
+  const list = userId ? (s.list ? [...local, ...s.list].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : null) : null;
   return { list, unread: (list ?? []).filter((n) => !n.readAt).length, missingTable: s.missingTable };
 }
 
 /** Marks some (or, with no ids, all) as read. Shows it straight away; puts it back if the server says no. */
 export async function markRead(ids?: string[]): Promise<void> {
+  const localIds = state.local.map((n) => n.id).filter((id) => !ids || ids.includes(id));
+  if (localIds.length) {
+    const seen = localSeen();
+    saveLocalSeen({ ...seen, read: [...new Set([...seen.read, ...localIds])] });
+    put({ local: [...state.local] });
+  }
+  if (ids && ids.every((id) => id.startsWith('local-'))) return;
   const before = state.list;
   if (!before) return;
   const now = new Date().toISOString();
@@ -219,6 +246,12 @@ export async function markRead(ids?: string[]): Promise<void> {
 }
 
 export async function deleteNotification(id: string): Promise<void> {
+  if (id.startsWith('local-')) {
+    const seen = localSeen();
+    saveLocalSeen({ ...seen, gone: [...new Set([...seen.gone, id])] });
+    put({ local: state.local.filter((n) => n.id !== id) });
+    return;
+  }
   const before = state.list;
   if (!before) return;
   put({ list: before.filter((n) => n.id !== id) });
@@ -232,14 +265,14 @@ export async function deleteNotification(id: string): Promise<void> {
 export type NoteGroup = 'alerts' | 'trips' | 'people';
 
 export const groupOf = (k: NotificationKind): NoteGroup =>
-  k === 'fare_alert' || k === 'points_alert' || k === 'test' || k === 'flight'
+  k === 'fare_alert' || k === 'points_alert' || k === 'test' || k === 'flight' || k === 'document'
     ? 'alerts'
     : k === 'friend_request' || k === 'friend_accepted' || k === 'flight_follow' || k === 'flight_share'
       ? 'people'
       : 'trips';
 
 export const iconOf = (k: NotificationKind): string =>
-  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉', entry: '🛂' })[k] ?? '🔔';
+  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉', entry: '🛂', document: '📘' })[k] ?? '🔔';
 
 /** "Just now", "12m", "3h", "Yesterday", "Mar 4". */
 export function ago(iso: string, now = Date.now()): string {
@@ -251,4 +284,64 @@ export function ago(iso: string, now = Date.now()): string {
   if (hours < 48) return 'Yesterday';
   const d = new Date(iso);
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+// ── Reminders from your own travel documents (worked out in the browser) ───────────────────────────────
+
+const LOCAL_KEY = 'gmt-local-notes';
+type LocalSeen = { read: string[]; gone: string[]; first: Record<string, string> };
+function localSeen(): LocalSeen {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(LOCAL_KEY) ?? '{}') as Partial<LocalSeen>;
+    return { read: v.read ?? [], gone: v.gone ?? [], first: v.first ?? {} };
+  } catch {
+    return { read: [], gone: [], first: {} };
+  }
+}
+function saveLocalSeen(v: LocalSeen) {
+  try {
+    globalThis.localStorage?.setItem(LOCAL_KEY, JSON.stringify({ read: v.read.slice(-200), gone: v.gone.slice(-200), first: Object.fromEntries(Object.entries(v.first).slice(-50)) }));
+  } catch {
+    // Not saved: shows as unread again next visit.
+  }
+}
+
+const shiftMonths = (day: string, months: number) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d.toISOString().slice(0, 10);
+};
+const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * 🔔 reminders from your travel documents, with or without a trip: a passport expired or under 9 months left
+ * (many countries want 6), and Global Entry / PreCheck / NEXUS / SENTRI under 6 months left (renewals take
+ * months). The feed dates each one the first time this browser sees it.
+ */
+export function docReminders(docs: TravelDocs, today: string): AppNotification[] {
+  const out: AppNotification[] = [];
+  const base = { href: '/documents', actorId: null, readAt: null, emailedAt: null, data: {} };
+  for (const p of docs.passports) {
+    if (!p.expires) continue;
+    const from = countryByCode(p.country)?.name ?? p.country;
+    if (p.expires < today) {
+      out.push({ ...base, id: `local-passport-${p.country}-${p.expires}-x`, kind: 'document', title: `Your passport from ${from} has expired`, body: `It ran out on ${longDay(p.expires)}. Renew it before you book anything abroad.`, createdAt: `${p.expires}T09:00:00Z` });
+    } else if (p.expires < shiftMonths(today, 9)) {
+      const due = shiftMonths(p.expires, -9);
+      out.push({ ...base, id: `local-passport-${p.country}-${p.expires}`, kind: 'document', title: `Your passport from ${from} expires ${longDay(p.expires)}`, body: 'Many countries want 6 months left when you arrive, and airlines check. Renewing takes weeks, so start now.', createdAt: `${due}T09:00:00Z` });
+    }
+  }
+  if (docs.ktnExpires && docs.ktnExpires < shiftMonths(today, 6)) {
+    const label = TRUSTED_TRAVELLER.find((t) => t.id === docs.ktnKind)?.label ?? 'Known Traveler membership';
+    const gone = docs.ktnExpires < today;
+    out.push({
+      ...base,
+      id: `local-ktn-${docs.ktnExpires}${gone ? '-x' : ''}`,
+      kind: 'document',
+      title: gone ? `Your ${label} has expired` : `Your ${label} expires ${longDay(docs.ktnExpires)}`,
+      body: gone ? 'Renew it to get the short lines back.' : 'Renew up to a year ahead: approval can take months, and you can usually keep using it while a renewal is pending.',
+      createdAt: `${gone ? docs.ktnExpires : shiftMonths(docs.ktnExpires, -6)}T09:00:00Z`,
+    });
+  }
+  return out;
 }

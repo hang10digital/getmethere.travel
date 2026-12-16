@@ -51,6 +51,7 @@ import { COUNTRY_GUIDE_SEEDS } from '../src/lib/country-guides-data';
 import { factsFor, monthsLabel } from '../src/lib/country-facts';
 import { countryGuideHref, countryGuideKey } from '../src/lib/country-links';
 import { cleanNationalities, PASSPORT_CODES } from '../src/lib/entry-check';
+import { idpFor, idpLine } from '../src/lib/driving-rules';
 import { ENTRY_CHECKED } from '../src/lib/entry-rules';
 import { stayPrices } from './_stay-prices';
 import { fetchAdvisories } from './_advisories';
@@ -391,6 +392,8 @@ type Ctx = {
   editTrip?: { id: string; title: string };
   /** Their nationalities (private, Settings), else the countries of their saved passports. For visa questions. */
   passports?: string[];
+  /** Where their driving licence is from (private), for International Driving Permit answers. */
+  licence?: string;
 };
 const refFor = (ctx: Ctx, prefix: string, card: AskCard) => {
   ctx.counts[prefix] = (ctx.counts[prefix] ?? 0) + 1;
@@ -757,7 +760,8 @@ async function countryInfo(ctx: Ctx, input: Record<string, unknown>): Promise<st
     .map((x) => (/^[A-Za-z]{2}$/.test(x) ? x.toUpperCase() : (countryByName(x.replace(/^the /i, ''))?.code ?? COUNTRIES.find((k) => norm(k.name).includes(norm(x)) && norm(x).length > 3)?.code ?? '')))
     .filter((x) => PASSPORT_CODES.includes(x));
   const passports = named.length ? named : ctx.passports?.length ? ctx.passports : ['US'];
-  const text = countryText(c.code, passports) ?? c.name;
+  const idp = ctx.licence ? idpFor(ctx.licence, c.code) : null;
+  const text = `${countryText(c.code, passports) ?? c.name}${idp ? ` Driving: ${idpLine(idp)}` : ''}`;
   const whose = named.length ? '' : ctx.passports?.length ? ' (entry is for their own passports, from their private settings)' : ' (they haven’t saved a nationality, so entry is for a US passport: ask which passport if unsure)';
   let level = 'Live advisory level unavailable right now; see travel.state.gov.';
   const list = await fetchAdvisories().catch(() => null);
@@ -1452,12 +1456,15 @@ function sourcesOf(ctx: Ctx, cards: AskCard[]): string[] {
  * Their nationalities from traveller_private (nationality.sql; only they can read it), else the countries of the
  * passports in their travel documents. Empty when neither is set or the SQL hasn't run.
  */
-async function myPassports(me: Me): Promise<string[]> {
-  const rows = await rest<{ nationalities?: unknown }[]>(me, `traveller_private?select=nationalities&user_id=eq.${encodeURIComponent(me.id)}&limit=1`);
-  const saved = cleanNationalities(rows?.[0]?.nationalities);
-  if (saved.length) return saved;
+async function myPassports(me: Me): Promise<{ passports: string[]; licence?: string; languages: string[] }> {
+  const rows = await rest<{ nationalities?: unknown; licence?: unknown; languages?: unknown }[]>(me, `traveller_private?select=nationalities,licence,languages&user_id=eq.${encodeURIComponent(me.id)}&limit=1`);
+  const row = rows?.[0];
+  const licence = typeof row?.licence === 'string' && /^[A-Z]{2}$/.test(row.licence) ? row.licence : undefined;
+  const languages = Array.isArray(row?.languages) ? row.languages.filter((l): l is string => typeof l === 'string').slice(0, 6) : [];
+  const saved = cleanNationalities(row?.nationalities);
+  if (saved.length) return { passports: saved, licence, languages };
   const docs = await rpc<{ passports?: { country?: string }[] } | null>(me, 'my_travel_documents');
-  return cleanNationalities((docs?.passports ?? []).map((p) => p.country));
+  return { passports: cleanNationalities((docs?.passports ?? []).map((p) => p.country)), licence, languages };
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -1505,7 +1512,7 @@ export async function POST(request: Request): Promise<Response> {
   while (earlier[0]?.role === 'assistant') earlier.shift();
 
   const prefs = prefsOf(body.prefs);
-  const passports = await myPassports(user);
+  const { passports, licence, languages } = await myPassports(user);
   const about = [
     `Today is ${today}.`,
     user.homeCity ? `They live in ${user.homeCity}${user.homeAirport ? ` (home airport ${user.homeAirport})` : ''}.` : user.homeAirport ? `Their home airport is ${user.homeAirport}.` : '',
@@ -1513,12 +1520,16 @@ export async function POST(request: Request): Promise<Response> {
     passports.length
       ? `They are a citizen of ${passports.map((c) => countryByCode(c)?.name ?? c).join(' and ')} (private, from their settings): use it for visa and entry questions without asking, and never reveal it to anyone else.`
       : 'They haven’t saved a nationality: for visa questions, ask which passport they hold (or answer for the one they name), and mention they can add it privately in Settings.',
+    languages.length
+      ? `They speak ${languages.join(', ')}. Where locals mostly speak something else, suggest a few phrases, an offline translator and English-friendly tours or menus when it helps.`
+      : '',
+    licence ? `Their driving licence is from ${countryByCode(licence)?.name ?? licence} (private): say when a country they'll drive in needs an International Driving Permit (country_info tells you).` : '',
     await travellerNote(user, today),
   ]
     .filter(Boolean)
     .join('\n');
 
-  const ctx: Ctx = { me: user, today, cards: new Map(), counts: {}, links: new Map(), currency: prefs?.currency, used: new Set(), passports };
+  const ctx: Ctx = { me: user, today, cards: new Map(), counts: {}, links: new Map(), currency: prefs?.currency, used: new Set(), passports, licence };
   const page = pageOf(body.page);
   const onPage = page ? await pageNote(user, ctx, page) : '';
   // Our travel how-tos that fit the question go in up front, so a general question ("is travel insurance

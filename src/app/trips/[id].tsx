@@ -77,7 +77,7 @@ import {
 } from '@/lib/api';
 import { type SpanMarker, spanMarkers } from '@/lib/essentials';
 import { itemInput, moveToDay, moveWithinDay, nextFreeTime, toIdea, type ItemPatch } from '@/lib/reorder';
-import { itemTime, tripDates, tripTownOn } from '@/lib/item-types';
+import { isCarRental, itemTime, tripDates, tripTownOn } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
 import { attendeesOf, budgetPeople, expenseCost, guestName, expenseItem, formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
@@ -90,9 +90,13 @@ import { TripEvents } from '@/components/trip-events';
 import { CarPrompts } from '@/components/car-prompt';
 import { PassportNotice } from '@/components/travel-docs-ui';
 import { EntryNotice } from '@/components/entry-notice';
-import { tripEntry } from '@/lib/entry-check';
-import { usePassports } from '@/lib/nationality';
-import { entryIssues } from '@/lib/trip-check';
+import { tripEntry, yellowFeverOn } from '@/lib/entry-check';
+import { usePassports, usePrivateFacts } from '@/lib/nationality';
+import { entryIssues, permitIssues } from '@/lib/trip-check';
+import { idpFor, type IdpAnswer } from '@/lib/driving-rules';
+import { countryCodeOf } from '@/lib/place-country';
+import { TRUSTED_TRAVELLER } from '@/lib/travel-docs';
+import { useTravelDocs } from '@/lib/travel-docs-api';
 import { countryPath } from '@/lib/country-guide';
 import { tripCountries, tripDestinations } from '@/lib/trip-stats';
 import { tripCurrencies } from '@/lib/currency';
@@ -215,10 +219,27 @@ export default function TripScreen() {
   const passports = usePassports();
   const passportSig = passports.codes.join(',');
   const entryAnswers = useMemo(() => tripEntry(passportSig ? passportSig.split(',') : [], moneyCountries), [passportSig, moneyCountries]);
+  // Rental cars in countries that want an International Driving Permit on your licence (your private licence
+  // country, else the country of your home city), and countries that want a yellow fever certificate.
+  const { facts: privateFacts } = usePrivateFacts();
+  const licence = privateFacts.licence ?? (user?.homeCity ? countryCodeOf(user.homeCity) : undefined);
+  const permits = useMemo(() => {
+    const carCountries = [...new Set(items.filter((i) => isCarRental(i) && i.details.location).map((i) => countryCodeOf(i.details.location!)).filter((c): c is string => !!c))];
+    return {
+      idp: licence ? carCountries.map((c) => idpFor(licence, c)).filter((a): a is IdpAnswer => !!a) : [],
+      yellowFever: yellowFeverOn(moneyCountries),
+    };
+  }, [items, licence, moneyCountries]);
+  const { docs: myDocs } = useTravelDocs();
+  const ktnNotice =
+    trip?.endDate && myDocs.ktnExpires && myDocs.ktnExpires < trip.endDate
+      ? { label: TRUSTED_TRAVELLER.find((t) => t.id === myDocs.ktnKind)?.label ?? 'trusted traveller membership', expires: myDocs.ktnExpires }
+      : null;
   const tripIssues = [
     ...planIssues,
     ...todoIssues(todoList, { group: people.length > 1, today: localToday() }),
     ...entryIssues(entryAnswers, trip?.startDate ?? localToday()),
+    ...permitIssues(permits, trip?.startDate ?? localToday()),
   ];
   const openIssues = tripIssues.filter((i) => !ignoredIssues.has(i.id));
   // Tickets and files are private to planners: nothing is fetched for anyone else.
@@ -1182,16 +1203,18 @@ export default function TripScreen() {
         onDismiss={(i) => ignoreIssue(i.id)}
         actions={(i) => (
           <>
-            {i.kind === 'entry' && i.link ? act(i.link.label, () => void Linking.openURL(i.link!.url)) : null}
+            {(i.kind === 'entry' || i.kind === 'drive' || i.kind === 'health') && i.link
+              ? act(i.link.label, () => (i.link!.url.startsWith('/') ? router.push(i.link!.url as never) : void Linking.openURL(i.link!.url)))
+              : null}
             {i.kind === 'entry' && i.country ? act('Country guide', () => router.push(countryPath(i.country!) as never)) : null}
             {i.kind === 'todo' ? (i.itemIds.length ? act('Open plan', () => setSheetId(i.itemIds[0])) : null) : null}
             {i.kind === 'stay' ? act('Find a stay', () => void Linking.openURL(hotelSearchUrl(undefined, i.place, i.day, i.endDay))) : null}
-            {i.kind === 'todo' || i.kind === 'entry'
+            {i.kind === 'todo' || i.kind === 'entry' || i.kind === 'drive' || i.kind === 'health'
               ? null
               : i.kind === 'stay' || i.kind === 'gap'
                 ? act(i.kind === 'stay' ? '+ Add a stay' : '+ Add a journey', () => openAdd(i.day))
                 : act('Open plan', () => setSheetId(i.itemIds[i.itemIds.length - 1]))}
-            {i.kind === 'todo' || i.kind === 'entry'
+            {i.kind === 'todo' || i.kind === 'entry' || i.kind === 'drive' || i.kind === 'health'
               ? null
               : act('✨ Fix with assistant', () => askTripAssistant(trip.id, i.ask))}
           </>
@@ -1456,7 +1479,16 @@ export default function TripScreen() {
       {tab === 'itinerary' && onTrip && !trip.archived && trip.endDate && trip.endDate >= today ? (
         <PassportNotice end={trip.endDate} countries={tripCountries(tripDestinations(items))} />
       ) : null}
-      {tab === 'itinerary' && onTrip && !trip.archived && trip.endDate && trip.endDate >= today && !checkShowing ? <EntryNotice tripId={trip.id} answers={entryAnswers} /> : null}
+      {tab === 'itinerary' && onTrip && !trip.archived && trip.endDate && trip.endDate >= today && !checkShowing ? <EntryNotice
+          tripId={trip.id}
+          start={trip.startDate}
+          answers={entryAnswers}
+          idp={permits.idp}
+          yellowFever={permits.yellowFever}
+          ktn={ktnNotice}
+          today={today}
+          onAddTodo={todoPowers.canAdd && user ? (title, due) => addTodo(trip.id, user.id, { title, due, assignee: user.id }) : undefined}
+        /> : null}
       {checkShowing ? checkCard(false) : null}
       {tab === 'itinerary' && !wide && todoList.some((l) => !l.done) ? todoCard : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} today={isTripOngoing(trip) ? tripNow.day : undefined} items={plan.filter(mine)} renderItem={dayPlan} onOpen={(i) => setSheetId(i.id)} />}

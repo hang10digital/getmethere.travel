@@ -7,7 +7,8 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { countryByCode, flag, searchCountries } from '@/lib/countries';
 import { MAX_NATIONALITIES, PASSPORT_CODES } from '@/lib/entry-check';
-import { saveNationalities, useSavedNationalities } from '@/lib/nationality';
+import { LANGUAGE_CHOICES } from '@/lib/languages';
+import { MAX_LANGUAGES, saveNationalities, savePrivateFacts, usePrivateFacts, useSavedNationalities } from '@/lib/nationality';
 import { useTravelDocs } from '@/lib/travel-docs-api';
 
 const PICKABLE = new Set(PASSPORT_CODES);
@@ -102,3 +103,114 @@ export function NationalityField({ compact }: { compact?: boolean }) {
 const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16 },
 });
+
+/** The country your driving licence is from (private), for International Driving Permit notices. */
+export function LicenceField() {
+  const theme = useTheme();
+  const { facts, loaded } = usePrivateFacts();
+  const [query, setQuery] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const save = (licence: string | undefined) => {
+    setError(null);
+    savePrivateFacts({ licence }).catch((e: Error) => setError(e.message));
+  };
+  if (!loaded) return null;
+  const matches = query.trim() ? searchCountries(query, 6) : [];
+  const suggest = facts.nationalities.filter((c) => c !== facts.licence).slice(0, 2);
+  return (
+    <View style={{ gap: Spacing.two }}>
+      {facts.licence ? (
+        <Row style={{ alignItems: 'center' }}>
+          <Chip label={`${flag(facts.licence)} ${countryByCode(facts.licence)?.name ?? facts.licence}  ✕`} selected onPress={() => save(undefined)} />
+        </Row>
+      ) : (
+        <>
+          {suggest.length ? (
+            <Row style={{ alignItems: 'center' }}>
+              {suggest.map((c) => (
+                <Chip key={c} label={`+ ${flag(c)} ${countryByCode(c)?.name ?? c}`} onPress={() => save(c)} />
+              ))}
+            </Row>
+          ) : null}
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Where your driving licence is from"
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="Search for the country your driving licence is from"
+            maxLength={40}
+            style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background, maxWidth: 360 }]}
+          />
+          {matches.length ? (
+            <Row>
+              {matches.map((c) => (
+                <Chip
+                  key={c.code}
+                  label={`${flag(c.code)} ${c.name}`}
+                  onPress={() => {
+                    setQuery('');
+                    save(c.code);
+                  }}
+                />
+              ))}
+            </Row>
+          ) : null}
+        </>
+      )}
+      <ErrorText message={error} />
+    </View>
+  );
+}
+
+/** Languages you speak (private): Ask AI and trip pages say when you won't share one. */
+export function LanguagesField() {
+  const theme = useTheme();
+  const { facts, loaded } = usePrivateFacts();
+  const [query, setQuery] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const save = (languages: string[]) => {
+    setError(null);
+    savePrivateFacts({ languages }).catch((e: Error) => setError(e.message));
+  };
+  if (!loaded) return null;
+  const q = query.trim().toLowerCase();
+  const matches = q ? LANGUAGE_CHOICES.filter((l) => l.toLowerCase().startsWith(q) && !facts.languages.includes(l)).slice(0, 6) : [];
+  const full = facts.languages.length >= MAX_LANGUAGES;
+  return (
+    <View style={{ gap: Spacing.two }}>
+      {facts.languages.length ? (
+        <Row style={{ alignItems: 'center' }}>
+          {facts.languages.map((l) => (
+            <Chip key={l} label={`${l}  ✕`} selected onPress={() => save(facts.languages.filter((x) => x !== l))} />
+          ))}
+        </Row>
+      ) : null}
+      {!full ? (
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={facts.languages.length ? 'Add another language' : 'Search a language, e.g. Spanish'}
+          placeholderTextColor={theme.textSecondary}
+          accessibilityLabel="Search for a language you speak"
+          maxLength={30}
+          style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background, maxWidth: 360 }]}
+        />
+      ) : null}
+      {matches.length ? (
+        <Row>
+          {matches.map((l) => (
+            <Chip
+              key={l}
+              label={l}
+              onPress={() => {
+                setQuery('');
+                save([...facts.languages, l]);
+              }}
+            />
+          ))}
+        </Row>
+      ) : null}
+      <ErrorText message={error} />
+    </View>
+  );
+}

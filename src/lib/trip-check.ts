@@ -1,5 +1,6 @@
 import { countryByCode, flag } from './countries';
 import { daysBetween, formatDay } from './dates';
+import { IDP_LINKS, type IdpAnswer } from './driving-rules';
 import { entryLink, entrySource, entryTodo, needsAction, passportName, type EntryAnswer } from './entry-check';
 import { placeOf } from './geo';
 import { isCarRental } from './item-types';
@@ -23,7 +24,7 @@ import type { ItineraryItem } from './types';
 export type TripIssue = {
   /** Stable for the same problem, so a dismissed one stays dismissed. */
   id: string;
-  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'car' | 'todo' | 'entry';
+  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'car' | 'todo' | 'entry' | 'drive' | 'health';
   /** problem: something will go wrong on the trip. tip: worth a look. */
   level: 'problem' | 'tip';
   title: string;
@@ -346,4 +347,39 @@ export function entryIssues(answers: EntryAnswer[], day: string): TripIssue[] {
         country: a.dest,
       };
     });
+}
+
+/** Driving permits for rental cars and yellow fever certificates, as Trip check issues (per person, like entry). */
+export function permitIssues({ idp, yellowFever }: { idp: IdpAnswer[]; yellowFever: string[] }, day: string): TripIssue[] {
+  const out: TripIssue[] = [];
+  for (const i of idp) {
+    const name = countryByCode(i.dest)?.name ?? i.dest;
+    out.push({
+      id: `drive-${i.dest}-${i.licence}-${i.need}`,
+      kind: 'drive',
+      level: i.need === 'recommended' ? 'tip' : 'problem',
+      title: i.need === 'not-valid' ? `${flag(i.dest)} Your licence isn’t valid in ${name}` : `${flag(i.dest)} ${name}: International Driving Permit ${i.need === 'required' ? 'needed' : 'advised'} for your rental car`,
+      detail: i.note,
+      day,
+      itemIds: [],
+      ask: '',
+      link: i.need === 'not-valid' ? undefined : i.licence === 'GB' ? IDP_LINKS[1] : i.licence === 'US' ? IDP_LINKS[0] : undefined,
+      country: i.dest,
+    });
+  }
+  for (const c of yellowFever) {
+    out.push({
+      id: `health-yf-${c}`,
+      kind: 'health',
+      level: 'problem',
+      title: `${flag(c)} ${countryByCode(c)?.name ?? c} wants a yellow fever certificate`,
+      detail: 'Every arriving traveller must show proof of yellow fever vaccination. Get it at least 10 days before you arrive.',
+      day,
+      itemIds: [],
+      ask: '',
+      link: { label: 'Health entry rules', url: '/how-to/health-entry-rules' },
+      country: c,
+    });
+  }
+  return out;
 }
