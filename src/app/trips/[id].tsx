@@ -291,7 +291,10 @@ export default function TripScreen() {
   // The itinerary's photo pick for a plan (the social cards use the same photos the page shows).
   const photoOf = useCallback((i: ItineraryItem) => photos.get(i.id) ?? null, [photos]);
   // Wide screens get a side column with the trip's figures, route and people.
-  const wide = useWindowDimensions().width >= 1000;
+  const { width: winW } = useWindowDimensions();
+  const wide = winW >= 1000;
+  // Phones: a smaller cover title, so the photo still shows.
+  const phone = winW < 640;
   const theme = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
   // Photos, Cards and List: days fold by a tap on their header (one shared set, so switching views keeps it).
@@ -1349,7 +1352,8 @@ export default function TripScreen() {
         </>
       }>
       <TripPhotosProvider value={photos}>
-      <TripCover trip={trip} height={320}>
+      {/* Phones: the cover runs edge to edge right under the header, about square, so the photo gets the room. */}
+      <TripCover trip={trip} height={phone ? Math.min(winW, 520) : 320} style={phone ? styles.coverPhone : undefined}>
         <HeroTop
           links={[isOwner || (!!user && trip.memberIds.includes(user.id)) ? { label: 'My travel', href: '/trips' } : { label: 'Home', href: '/' }]}>
           {isOwner && !trip.coverUrl ? (
@@ -1359,8 +1363,6 @@ export default function TripScreen() {
               </ThemedText>
             </Pressable>
           ) : null}
-        </HeroTop>
-        <View style={styles.heroBottom}>
           {preview.length >= 3 ? (
             <Pressable
               onPress={() => setPreviewAt(0)}
@@ -1368,14 +1370,18 @@ export default function TripScreen() {
               accessibilityLabel={`Play the trip preview, ${preview.length} photos`}
               style={styles.reelPill}>
               <ThemedText type="small" style={styles.reelPillText}>
-                ▶ Preview trip
+                ▶ Preview
               </ThemedText>
             </Pressable>
           ) : null}
+        </HeroTop>
+        <View style={[styles.heroBottom, phone && styles.heroBottomPhone]}>
           {trip.startDate && trip.endDate ? (
             <ThemedText style={styles.heroDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText>
           ) : null}
-          <ThemedText style={styles.heroTitle}>{trip.title}</ThemedText>
+          <ThemedText style={[styles.heroTitle, phone && styles.heroTitlePhone]} numberOfLines={phone ? 2 : undefined}>
+            {trip.title}
+          </ThemedText>
         </View>
       </TripCover>
       <TripFacts
@@ -2213,8 +2219,20 @@ const styles = StyleSheet.create({
   plannersRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   invite: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three, borderRadius: 16, padding: Spacing.three },
   plannersLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1, minWidth: 0 },
-  reelPill: { alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.45)', borderColor: 'rgba(255,255,255,0.55)', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 1, marginBottom: Spacing.one },
+  // Same look as the back pill beside it (hero-top.tsx).
+  reelPill: {
+    backgroundColor: 'rgba(15,15,15,0.74)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' } as object) : null),
+  },
   reelPillText: { color: '#ffffff', fontWeight: '700' },
+  coverPhone: { marginHorizontal: -Spacing.four, marginTop: -Spacing.four, borderRadius: 0 },
+  heroBottomPhone: { padding: Spacing.three },
+  heroTitlePhone: { fontSize: 24, lineHeight: 30 },
   reelEnd: { alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.four },
   reelEndBig: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', textAlign: 'center' },
   reelEndSub: { color: '#d9e4e1', fontSize: 17, lineHeight: 24, textAlign: 'center' },
