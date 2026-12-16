@@ -18,6 +18,7 @@ export function HeroFacts({
   save,
   trips = 0,
   things,
+  cities,
   time,
   aside,
   children,
@@ -30,6 +31,8 @@ export function HeroFacts({
   save?: Heartable;
   trips?: number;
   things?: number;
+  /** A country's cities with guides. */
+  cities?: number;
   time?: TimeOfDay;
   children?: React.ReactNode;
 }) {
@@ -43,7 +46,7 @@ export function HeroFacts({
           </ThemedText>
         ) : null}
         {votes}
-        <CardStats stats={{ trips }} things={things} time={time} save={save} votable={false} />
+        <CardStats stats={{ trips }} things={things} cities={cities} time={time} save={save} votable={false} />
         {children}
         {/* Pinned right (margin auto), so votes changing the row's width never push it around. */}
         {aside ? <View style={styles.aside}>{aside}</View> : null}

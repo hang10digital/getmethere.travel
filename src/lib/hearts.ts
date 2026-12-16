@@ -4,11 +4,12 @@
  * hearted what is private; the totals are public, and every heart feeds the site's popularity signal
  * (content_signals / popular_things() in hearts-everywhere.sql).
  */
+import { countryHref } from './country-links';
 import { citySlug, slug } from './discover';
 import type { Category } from './types';
 
-export type HeartKind = 'place' | 'lounge' | 'city' | 'area' | 'list' | 'day' | 'experience' | 'guide' | 'event';
-export const HEART_KINDS: HeartKind[] = ['place', 'lounge', 'city', 'area', 'list', 'day', 'experience', 'guide', 'event'];
+export type HeartKind = 'place' | 'lounge' | 'city' | 'area' | 'list' | 'day' | 'experience' | 'guide' | 'event' | 'country';
+export const HEART_KINDS: HeartKind[] = ['place', 'lounge', 'city', 'area', 'list', 'day', 'experience', 'guide', 'event', 'country'];
 
 /** The keys of the newer kinds. Areas and days carry their city so a heart can link back. */
 export const cityHeartKey = (cityKey: string) => cityKey;
@@ -37,6 +38,8 @@ export function heartHref(h: Pick<Heart, 'kind' | 'key'>): string {
       return h.key.includes('|') ? `/places/${citySlug(city)}/areas/${rest}/guide` : `/places/${citySlug(h.key)}/guide`;
     case 'event':
       return `/places/${citySlug(city)}/events/${rest}`;
+    case 'country':
+      return countryHref(h.key);
     case 'list':
       return `/lists/${h.key}`;
     case 'lounge':

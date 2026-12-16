@@ -9,15 +9,18 @@ import { CitySection, DayPreview, HowPeoplePlan, MONTH_LETTERS, type PlanStat } 
 import { useCountryPractical } from '@/components/country-practical';
 import { EventCard } from '@/components/event-ui';
 import { GuideTeaser } from '@/components/guide-ui';
+import { HeroFacts } from '@/components/hero-facts';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { ListCard } from '@/components/list-ui';
 import { PhotoCredit } from '@/components/photo-credit';
 import { CardGrid, CityCard, Photo } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
+import { Comments, VoteArrows } from '@/components/reviews';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useContentVotes } from '@/hooks/use-content-votes';
 import { useLoad } from '@/hooks/use-load';
 import { searchPublicTrips } from '@/lib/api';
 import { upcoming, useEventsFor } from '@/lib/city-events';
@@ -68,6 +71,7 @@ function Country({ code }: { code: string }) {
   const cover = countryCover(code);
   const guide = useGuide(countryGuideKey(code), name, { includeHidden: admin });
   const practical = useCountryPractical(code);
+  const votes = useContentVotes('country', code);
   usePageTitle(name);
   usePageMeta({
     title: `${name} travel guide`,
@@ -131,6 +135,12 @@ function Country({ code }: { code: string }) {
         </View>
         {cover ? <PhotoCredit credit={cover.credit} link={cover.link} /> : null}
       </View>
+      <HeroFacts
+        votes={<VoteArrows votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} onSave={votes.save} onRemove={votes.remove} />}
+        trips={entry?.trips ?? 0}
+        cities={entry?.cities.length ?? 0}
+        save={{ kind: 'country', key: code, name, location: entry?.continent, photoUrl: cover?.url }}
+      />
 
       {facts ? <ThemedText style={styles.blurb}>{guide?.dek ?? facts.blurb}</ThemedText> : guide ? <ThemedText style={styles.blurb}>{guide.dek}</ThemedText> : null}
       <GuideTeaser guide={guide} href={countryGuideHref(code)} name={name} admin={admin} />
@@ -206,6 +216,12 @@ function Country({ code }: { code: string }) {
           </TripGrid>
         </CitySection>
       )}
+      <CitySection title={`What travellers say about ${name}`} note="Vote it up or down and leave a tip for the next person.">
+        <View style={{ width: '100%' }}>
+          <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="country" onSave={votes.save} onRemove={votes.remove} />
+        </View>
+      </CitySection>
+
       <SomethingWrong record={{ kind: 'country', key: code, label: name }} />
     </Screen>
   );

@@ -3,11 +3,11 @@ import { useMemo, useState } from 'react';
 import { AiAnswer, AiPicksHead, AiSearchBar, useAiSearch } from '@/components/ai-search';
 import { CitySection } from '@/components/city-ui';
 import { CountryTile } from '@/components/country-tile';
+import { CardGrid } from '@/components/place-card';
 import { FilterBar, MoreFilters, MultiSelect, SearchBox, SearchDrop } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
-import { ErrorText, Grid, Screen } from '@/components/ui';
+import { ErrorText, Screen } from '@/components/ui';
 import { WorldTabs } from '@/components/world-tabs';
-import { Spacing } from '@/constants/theme';
 import { COUNTRIES } from '@/lib/countries';
 import {
   attributesFor,
@@ -257,9 +257,9 @@ export default function CountriesScreen() {
       {fit ? (
         <>
           <AiPicksHead ai={ai} noun="countries" />
-          <Grid minWidth={240} max={4} rowGap={Spacing.three}>
+          <CardGrid>
             {fit.map((c) => tile(c, ai.whyOf(c.code) ? `✨ ${ai.whyOf(c.code)}` : undefined))}
-          </Grid>
+          </CardGrid>
           {!fit.length ? <ThemedText themeColor="textSecondary">No country fits that question. Try asking it another way.</ThemedText> : null}
         </>
       ) : (
@@ -269,9 +269,9 @@ export default function CountriesScreen() {
           ) : null}
           {groups.map((g) => (
             <CitySection key={g.title} title={g.title}>
-              <Grid minWidth={240} max={4} rowGap={Spacing.three}>
+              <CardGrid>
                 {g.list.map((c) => tile(c))}
-              </Grid>
+              </CardGrid>
             </CitySection>
           ))}
         </>

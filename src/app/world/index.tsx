@@ -95,7 +95,7 @@ export default function CitiesHomeScreen() {
       <HomeSlider slides={slides} />
 
       {countries.length > 0 && (
-        <Shelf title="Popular countries" hint="Where travellers go most" more={{ href: '/world/countries', label: 'All countries' }} itemWidth={220}>
+        <Shelf title="Popular countries" hint="Where travellers go most" more={{ href: '/world/countries', label: 'All countries' }}>
           {countries.slice(0, 12).map((c) => (
             <CountryTile key={c.code} country={c} />
           ))}
