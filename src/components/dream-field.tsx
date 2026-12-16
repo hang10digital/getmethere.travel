@@ -13,7 +13,7 @@ import { ThemedText } from './themed-text';
  * one to add it, so "Kyoto" or "Iceland" match the same places everywhere else. Enter adds the top match.
  * Places the list doesn't know (Patagonia, the Northern lights) can still be added as typed.
  */
-export function DreamField({ taken, onAdd, disabled }: { taken: string[]; onAdd: (label: string) => void; disabled?: boolean }) {
+export function DreamField({ taken, onAdd, disabled, placeholder }: { taken: string[]; onAdd: (label: string) => void; disabled?: boolean; placeholder?: string }) {
   const theme = useTheme();
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
@@ -38,7 +38,7 @@ export function DreamField({ taken, onAdd, disabled }: { taken: string[]; onAdd:
         onSubmitEditing={() => (hints[0] ? add(hints[0].label) : undefined)}
         editable={!disabled}
         maxLength={LIMITS.dream}
-        placeholder={disabled ? 'That’s the most you can add' : 'Search a city, region or country'}
+        placeholder={disabled ? 'That’s the most you can add' : (placeholder ?? 'Search a city, region or country')}
         placeholderTextColor={theme.textSecondary}
         autoCorrect={false}
         autoComplete="off"

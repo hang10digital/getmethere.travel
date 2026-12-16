@@ -1,4 +1,4 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
@@ -55,7 +55,9 @@ export default function PlanWithAiScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const theme = useTheme();
-  const [prompt, setPrompt] = useState('');
+  // ?q= fills the box (the first-run welcome's "Plan Kyoto with AI"); nothing is drafted until they tap.
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const [prompt, setPrompt] = useState(() => (q ?? '').slice(0, 500));
   const [draft, setDraft] = useState<TripDraft | null>(null);
   const [busy, setBusy] = useState<'drafting' | 'refining' | 'saving' | null>(null);
   // What the last change by chat added, moved or edited (ringed) and removed (named), kept until the next change.

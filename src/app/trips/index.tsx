@@ -24,6 +24,7 @@ import { canCreateTrip, planById } from '@/lib/plans';
 import { selectAuthReady, selectCurrentUser, selectMyTripsAll, selectOwnedTripCount, selectUnread, selectUnreadMentions, useStore } from '@/lib/store';
 import { tripStage, type TripStage } from '@/lib/trip-stage';
 import type { ItineraryItem, Trip } from '@/lib/types';
+import { WelcomeCard } from '@/components/welcome-ui';
 
 const SORTS = {
   trips: [
@@ -329,6 +330,7 @@ export default function MyTravelScreen() {
       )}
       <ErrorText message={error} />
 
+      {current ? null : <WelcomeCard />}
       {current ? null : nextTrip ? (
         <NextTrip trip={nextTrip} stage={stages.get(nextTrip.id)} today={today} items={allItems.filter((i) => i.tripId === nextTrip.id)} />
       ) : null}
