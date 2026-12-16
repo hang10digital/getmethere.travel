@@ -7,6 +7,7 @@ import { ErrorScreen, isChunkLoadError, PageErrorBoundary, reloadForNewVersion }
 import { SiteHeader } from '@/components/site-header';
 import { ThemedView } from '@/components/themed-view';
 import { TripSaveHost } from '@/components/trip-save';
+import { WelcomeHost } from '@/components/welcome-ui';
 import { startSession } from '@/lib/api';
 import { useScheme } from '@/lib/color-scheme';
 import { usePrefsVersion } from '@/lib/prefs';
@@ -43,6 +44,8 @@ export default function RootLayout() {
         <JoinSheetHost />
         {/* The floating Ask AI bubble, bottom right (hidden on /ask and where a page says so). */}
         <AskBubbleHost />
+        {/* New accounts: opens the first-run welcome once (src/app/welcome.tsx). */}
+        <WelcomeHost />
       </ThemedView>
     </ThemeProvider>
   );

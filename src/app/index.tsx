@@ -16,6 +16,7 @@ import { BonusCard } from '@/components/bonus-card';
 import { Shelf } from '@/components/shelf';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
+import { WelcomeCard } from '@/components/welcome-ui';
 import { localToday } from '@/components/today-view';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -301,6 +302,8 @@ export default function HomeScreen() {
           {todayLabel(today)}
         </ThemedText>
       </View>
+
+      <WelcomeCard />
 
       <HomeSlider slides={slides} />
 

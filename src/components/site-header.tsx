@@ -59,6 +59,8 @@ export function SiteHeader() {
 
   // A pro planner's client link (/c/<code>) carries the planner's branding, not ours.
   if (pathname.startsWith('/c/')) return null;
+  // The first-run welcome is a focused flow with its own top bar (Back, progress, Skip).
+  if (pathname === '/welcome') return null;
 
   return (
     <ThemedView type="backgroundElement" style={styles.bar}>
