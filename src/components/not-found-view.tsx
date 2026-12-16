@@ -22,7 +22,7 @@ export function NotFoundView({ title = "This page took a different flight", mess
           <Button label="Home" onPress={() => router.replace('/')} />
           <Button label="Discover" variant="secondary" onPress={() => router.replace('/discover')} />
           <Button label="My travel" variant="secondary" onPress={() => router.replace('/trips')} />
-          <Button label="Search cities" variant="secondary" onPress={() => router.replace('/cities')} />
+          <Button label="Search cities" variant="secondary" onPress={() => router.replace('/world')} />
         </View>
       </View>
     </Screen>

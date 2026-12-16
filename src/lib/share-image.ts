@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { worldSvg } from '@/components/world-map';
 import { Accent } from '@/constants/theme';
 
+import { CARD_STYLES, type CardStyle } from './card-styles';
 import type { CityPin } from './travel-stats';
 import { WORLD_HEIGHT, WORLD_WIDTH } from './world-map-data';
 
@@ -106,35 +107,36 @@ function mosaic(photos: string[], w: number, h: number): string {
 }
 
 /** The card as an SVG string (photos already as data: URLs). */
-export function shareCardSvg(input: ShareCardInput, format: ShareFormat, photos: string[]): string {
+export function shareCardSvg(input: ShareCardInput, format: ShareFormat, photos: string[], st: CardStyle = CARD_STYLES.classic): string {
+  const T = (t: string) => (st.upper ? t.toUpperCase() : t);
   const { width: W, height: H } = SHARE_SIZES[format];
   const tall = format === 'story';
   const pad = 80;
   const photoH = tall ? 820 : 520;
-  const fade = `<defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity="0"/><stop offset="1" stop-color="${INK}"/></linearGradient></defs>`;
+  const fade = `<defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${st.bg}" stop-opacity="0"/><stop offset="1" stop-color="${st.bg}"/></linearGradient></defs>`;
   let y = photoH - 40;
   const parts: string[] = [];
-  parts.push(`<rect width="${W}" height="${H}" fill="${INK}"/>`);
+  parts.push(`<rect width="${W}" height="${H}" fill="${st.bg}"/>`);
   parts.push(mosaic(photos, W, photoH));
   parts.push(fade, `<rect x="0" y="${photoH - 260}" width="${W}" height="260" fill="url(#fade)"/>`);
   // Brand, top left over the photos.
   parts.push(
-    `<rect x="${pad - 24}" y="56" width="${tall ? 380 : 360}" height="72" rx="36" fill="${INK}" fill-opacity="0.72"/>`,
-    `<text x="${pad}" y="104" font-size="34" font-weight="800" fill="#fff">getmethere<tspan fill="${Accent}">.travel</tspan></text>`,
+    `<rect x="${pad - 24}" y="56" width="${tall ? 380 : 360}" height="72" rx="${36 * Math.min(1, st.round)}" fill="${st.bg}" fill-opacity="0.72"/>`,
+    `<text x="${pad}" y="104" font-size="34" font-weight="800" fill="${st.ink}">getmethere<tspan fill="${st.accent}">.travel</tspan></text>`,
   );
 
   y += 20;
-  parts.push(`<text x="${pad}" y="${y}" font-size="30" font-weight="800" fill="${Accent}" letter-spacing="4">${esc(input.kicker.toUpperCase())}</text>`);
-  const titleLines = lines(input.title, tall ? 20 : 22, 2);
+  parts.push(`<text x="${pad}" y="${y}" font-size="30" font-weight="800" fill="${st.accent}" letter-spacing="4">${esc(input.kicker.toUpperCase())}</text>`);
+  const titleLines = lines(T(input.title), tall ? 20 : 22, 2);
   const titleSize = tall ? 88 : 76;
   for (const l of titleLines) {
     y += titleSize * 1.1;
-    parts.push(`<text x="${pad}" y="${y}" font-size="${titleSize}" font-weight="800" fill="#fff">${esc(l)}</text>`);
+    parts.push(`<text x="${pad}" y="${y}" font-size="${titleSize}" font-weight="${st.titleWeight}" fill="${st.ink}">${esc(l)}</text>`);
   }
   if (input.subtitle) {
     for (const l of lines(input.subtitle, tall ? 44 : 50, 2)) {
       y += 50;
-      parts.push(`<text x="${pad}" y="${y}" font-size="36" fill="${SOFT}">${esc(l)}</text>`);
+      parts.push(`<text x="${pad}" y="${y}" font-size="36" fill="${st.sub}">${esc(l)}</text>`);
     }
   }
 
@@ -150,8 +152,8 @@ export function shareCardSvg(input: ShareCardInput, format: ShareFormat, photos:
     const top = y + row * (numSize + 90);
     const size = s.value.length > 6 ? numSize * 0.7 : numSize;
     parts.push(
-      `<text x="${cx}" y="${top + numSize}" font-size="${size}" font-weight="800" fill="#fff">${esc(s.value)}</text>`,
-      `<text x="${cx}" y="${top + numSize + 46}" font-size="26" fill="${SOFT}" letter-spacing="2">${esc(s.label.toUpperCase())}</text>`,
+      `<text x="${cx}" y="${top + numSize}" font-size="${size}" font-weight="${st.titleWeight}" fill="${st.ink}">${esc(s.value)}</text>`,
+      `<text x="${cx}" y="${top + numSize + 46}" font-size="26" fill="${st.sub}" letter-spacing="2">${esc(s.label.toUpperCase())}</text>`,
     );
   });
   y += Math.ceil(stats.length / cols) * (numSize + 90);
@@ -164,7 +166,7 @@ export function shareCardSvg(input: ShareCardInput, format: ShareFormat, photos:
     if (room > mapH * 0.6) {
       const h = Math.min(mapH, room);
       const w = Math.round((h * WORLD_WIDTH) / WORLD_HEIGHT);
-      const svg = worldSvg(new Set(input.map.visited.map((c) => c.toUpperCase())), input.map.pins, '#2a3a3e', Accent, INK, '#ffffff')
+      const svg = worldSvg(new Set(input.map.visited.map((c) => c.toUpperCase())), input.map.pins, st.map.land, st.accent, st.bg, st.ink)
         .replace('width="100%" height="100%" style="display:block"', `x="${(W - w) / 2}" y="${y + 10}" width="${w}" height="${h}"`)
         .replace(/<title>[^<]*<\/title>/g, '');
       parts.push(svg);
@@ -175,25 +177,25 @@ export function shareCardSvg(input: ShareCardInput, format: ShareFormat, photos:
     for (const l of lines(input.note, tall ? 46 : 52, 2)) {
       y += 46;
       if (y > footerY - 90) break;
-      parts.push(`<text x="${pad}" y="${y}" font-size="32" fill="#e4ecea">${esc(l)}</text>`);
+      parts.push(`<text x="${pad}" y="${y}" font-size="32" fill="${st.ink}">${esc(l)}</text>`);
     }
   }
   // The link, as a pill at the bottom.
   const footer = input.footer.length > 44 ? `${input.footer.slice(0, 43)}…` : input.footer;
   const pillW = Math.min(W - pad * 2, footer.length * 19 + 90);
   parts.push(
-    `<rect x="${(W - pillW) / 2}" y="${footerY - 56}" width="${pillW}" height="84" rx="42" fill="${Accent}"/>`,
-    `<text x="${W / 2}" y="${footerY}" font-size="34" font-weight="800" fill="#fff" text-anchor="middle">${esc(footer)}</text>`,
+    `<rect x="${(W - pillW) / 2}" y="${footerY - 56}" width="${pillW}" height="84" rx="${42 * Math.min(1, st.round)}" fill="${st.accent}"/>`,
+    `<text x="${W / 2}" y="${footerY}" font-size="34" font-weight="800" fill="${st.onAccent}" text-anchor="middle">${esc(footer)}</text>`,
   );
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}">${parts.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${st.font}">${parts.join('')}</svg>`;
 }
 
 /** Draws the card and returns it as a PNG blob (web only). */
-export async function makeShareImage(input: ShareCardInput, format: ShareFormat): Promise<Blob> {
+export async function makeShareImage(input: ShareCardInput, format: ShareFormat, style?: CardStyle): Promise<Blob> {
   if (!canMakeShareImage()) throw new Error('Saving a picture works on the website for now.');
   const photos = (await Promise.all(input.photos.slice(0, 4).map(dataUrl))).filter((p): p is string => !!p);
   const { width, height } = SHARE_SIZES[format];
-  return svgToPng(shareCardSvg(input, format, photos), width, height);
+  return svgToPng(shareCardSvg(input, format, photos, style), width, height);
 }
 
 /** An SVG string loaded as an image (photos inside must already be data: URLs). */
@@ -234,14 +236,20 @@ export async function svgToPng(svg: string, width: number, height: number): Prom
  * The small "getmethere.travel" tag every card carries, as SVG: a dark pill with the name, the ".travel" in
  * the accent colour. `x`/`y` is its top left; `align: 'right'` puts its right edge at x.
  */
-export function brandTag(x: number, y: number, opts: { size?: number; align?: 'left' | 'right' | 'center' } = {}): string {
+export function brandTag(
+  x: number,
+  y: number,
+  opts: { size?: number; align?: 'left' | 'right' | 'center'; style?: Pick<CardStyle, 'bg' | 'ink' | 'accent' | 'font'> } = {},
+): string {
   const size = opts.size ?? 30;
-  const w = Math.round(size * 9.6);
+  const st = opts.style ?? CARD_STYLES.classic;
+  // Monospace and heavy faces run wider than the default.
+  const w = Math.round(size * (st.font.includes('Courier') ? 11.2 : st.font.includes('Arial Black') ? 11 : 9.6));
   const h = Math.round(size * 1.9);
   const left = opts.align === 'right' ? x - w : opts.align === 'center' ? x - w / 2 : x;
   return (
-    `<rect x="${left}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${INK}" fill-opacity="0.72"/>` +
-    `<text x="${left + w / 2}" y="${y + h / 2 + size * 0.36}" font-size="${size}" font-weight="800" fill="#fff" text-anchor="middle">getmethere<tspan fill="${Accent}">.travel</tspan></text>`
+    `<rect x="${left}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${st.bg}" fill-opacity="0.78"/>` +
+    `<text x="${left + w / 2}" y="${y + h / 2 + size * 0.36}" font-size="${size}" font-weight="800" fill="${st.ink}" text-anchor="middle" font-family="${st.font}">getmethere<tspan fill="${st.accent}">.travel</tspan></text>`
   );
 }
 

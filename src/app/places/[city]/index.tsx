@@ -40,6 +40,7 @@ import { Comments, VoteArrows } from '@/components/reviews';
 import { useContentVotes } from '@/hooks/use-content-votes';
 import { cityHeartKey } from '@/lib/hearts';
 import { countryByName, flag } from '@/lib/countries';
+import { countryHref } from '@/lib/country-links';
 import { usePageMeta } from '@/lib/page-meta';
 import { CityAirports } from '@/components/city-airports';
 import { CityCarLine } from '@/components/rental-car-ui';
@@ -91,7 +92,7 @@ export default function CityScreen() {
 
       <View style={heroUp}>
         <Photo id={city.key} url={cover?.url} icon="📍" height={300} />
-        <HeroTop links={[{ label: '← All cities', href: '/cities' }]}>
+        <HeroTop links={[{ label: '← All cities', href: '/world' }]}>
           <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} />
         </HeroTop>
         <View style={styles.heroText}>
@@ -99,10 +100,18 @@ export default function CityScreen() {
             {city.name}
           </ThemedText>
           {city.country ? (
-            <ThemedText style={styles.kicker} numberOfLines={1}>
-              {countryByName(city.country) ? `${flag(countryByName(city.country)!.code)}  ` : ''}
-              {city.country}
-            </ThemedText>
+            countryByName(city.country) ? (
+              // The country opens its country page: when to go, its other cities, entry rules.
+              <Link href={countryHref(countryByName(city.country)!.code)}>
+                <ThemedText style={[styles.kicker, styles.kickerLink]} numberOfLines={1}>
+                  {`${flag(countryByName(city.country)!.code)}  ${city.country} ›`}
+                </ThemedText>
+              </Link>
+            ) : (
+              <ThemedText style={styles.kicker} numberOfLines={1}>
+                {city.country}
+              </ThemedText>
+            )
           ) : null}
         </View>
         <PhotoCredit credit={cover?.credit} link={cover?.link} />
@@ -268,6 +277,7 @@ const styles = StyleSheet.create({
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
   heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
   kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
+  kickerLink: { textDecorationLine: 'underline', textDecorationColor: 'rgba(255,255,255,0.5)' },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
   chips: { flexDirection: 'row', flexWrap: 'nowrap', gap: Spacing.two },
 });

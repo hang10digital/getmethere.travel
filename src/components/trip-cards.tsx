@@ -50,7 +50,7 @@ export function PlanPointsOrCash({ item, cost, people = 1 }: { item: ItineraryIt
   const theme = useTheme();
   const wallet = useStore(selectMyWallet);
   const usd = useUsd(cost);
-  if (!wallet || !walletSize(wallet) || isBooked(item)) return null;
+  if (!wallet || !walletSize(wallet) || isBooked(item) || item.details.paidWith) return null;
   const r = pointsOrCash(item, cost, usd, wallet, people);
   if (!r) return null;
   const t = pointsOrCashText(r);

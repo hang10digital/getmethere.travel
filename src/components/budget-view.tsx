@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimension
 
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { FamilyFace } from '@/components/family-face';
 import { usePayHandles } from '@/lib/pay-links';
 import { ReceiptError, scanReceipt } from '@/lib/receipt-scan';
 import {
@@ -164,7 +165,8 @@ export function BudgetView({
       saveTripBudget({
         tripId: trip.id,
         currency,
-        travellers: people.travellers,
+        // Family members come from profiles, not the budget: the saved traveller count leaves them out.
+        travellers: people.travellers - people.family,
         target,
         guestHosts: budget?.guestHosts ?? null,
         guestIds: budget?.guestIds ?? null,
@@ -182,7 +184,7 @@ export function BudgetView({
       guestPicked: list.map((g) => !!g.picked),
       travellers: people.named.length + list.length,
     });
-  const guestDrafts: GuestDraft[] = people.guestList.map((g) => ({ id: g.id, host: g.host, name: g.name, picked: g.picked }));
+  const guestDrafts: GuestDraft[] = people.guestList.filter((g) => !g.family).map((g) => ({ id: g.id, host: g.host, name: g.name, picked: g.picked }));
 
   const pricedById = new Map([...sum.plans, ...sum.ideas].map((p) => [p.item.id, p]));
   const ordered = [...items].sort((a, b) => `${a.day ?? '9999'}${itemTime(a)}`.localeCompare(`${b.day ?? '9999'}${itemTime(b)}`));
@@ -638,6 +640,12 @@ export function BudgetView({
                   onPress={() => people.travellers < 50 && setGuests([...guestDrafts, { id: newGuestId(), host: trip.ownerId, name: null }])}
                 />
                 <ThemedText type="small" themeColor="textSecondary">
+                  {people.family
+                    ? `Includes your family on this trip: ${people.guestList
+                        .filter((g) => g.family)
+                        .map((g) => g.name)
+                        .join(', ')}. `
+                    : ''}
                   Per-person prices count once for each. Invite people to the trip to split plans between them.
                 </ThemedText>
               </>
@@ -1187,7 +1195,7 @@ function GuestList({
 }) {
   const theme = useTheme();
   const adder = userId && people.named.includes(userId) ? userId : people.named[0];
-  const list: GuestDraft[] = people.guestList.map((g) => ({ id: g.id, host: g.host, name: g.name, picked: g.picked }));
+  const list: GuestDraft[] = people.guestList.filter((g) => !g.family).map((g) => ({ id: g.id, host: g.host, name: g.name, picked: g.picked }));
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const saveName = (id: string) => {
     const text = drafts[id];
@@ -1201,9 +1209,21 @@ function GuestList({
       <ThemedText type="small" themeColor="textSecondary">
         Guests aren’t on Getmethere; their person covers their share. Pick which plans they join in each plan’s Who’s going. {people.named.length} on the trip
         {people.maybes.size ? ` (${people.maybes.size} maybe)` : ''}
-        {people.guests ? ` + ${people.guests} ${people.guests === 1 ? 'guest' : 'guests'}` : ''} = {people.travellers} travellers.
+        {people.guests ? ` + ${people.guests} ${people.guests === 1 ? 'guest' : 'guests'}` : ''}
+        {people.family ? ` + ${people.family} family` : ''} = {people.travellers} travellers.
       </ThemedText>
-      {people.guestList.map((g) => (
+      {people.guestList.filter((g) => g.family).map((g) => (
+        <View key={g.id} style={[styles.guestRow, { borderColor: theme.backgroundSelected }]}>
+          <FamilyFace member={{ ...g.family!, name: g.name ?? '' }} size={26} />
+          <ThemedText type="small" style={{ fontWeight: '600', minWidth: 120 }}>
+            {g.name}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+            {g.host === userId ? 'Your family' : `${nameOf(g.host)}’s family`} · on the trip from {g.host === userId ? 'your' : 'their'} profile. Pick their plans in each plan’s Who’s going.
+          </ThemedText>
+        </View>
+      ))}
+      {people.guestList.filter((g) => !g.family).map((g) => (
         <View key={g.id} style={[styles.guestRow, { borderColor: theme.backgroundSelected }]}>
           <GuestBadge name={guestName(g, nameOf(g.host))} size={26} />
           {canName ? (

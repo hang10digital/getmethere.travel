@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { CITY_COVERS } from './city-covers-data';
+import { COUNTRY_COVERS } from './country-covers-data';
 import { contentEdits, useContentVersion } from './site-content';
 import { stockPhotos, type StockPhoto } from './stock-photos';
 
@@ -29,7 +30,7 @@ type City = { key: string; name: string; country?: string; photoUrl?: string };
 /** The Commons thumbnail width to load; one of Wikimedia's standard sizes, so it's cached on their side. */
 const WIDTH = 1280;
 
-const commonsName = (file: string) => encodeURIComponent(file.replace(/ /g, '_'));
+export const commonsName = (file: string) => encodeURIComponent(file.replace(/ /g, '_'));
 
 /** A Commons file's thumbnail. PNGs and JPEGs keep their type; anything else is served as a JPEG. */
 export const commonsThumb = (file: string, path: string, width = WIDTH) => {
@@ -60,7 +61,8 @@ export function adminCover(key: string): CityCover | null {
 
 /** Found and borrowed photos, by URL, to the city showing each. */
 const shownBy = new Map<string, string>();
-const curatedUrls = new Set(Object.keys(CITY_COVERS).map((k) => curatedCover(k)!.url));
+// Country covers count too: a country's photo never turns up as one of its cities' covers.
+const curatedUrls = new Set([...Object.values(CITY_COVERS), ...Object.values(COUNTRY_COVERS)].map((c) => commonsThumb(c.file, c.path)));
 
 /** Claims a photo for a city. False when it's a hand-picked photo of another city, or another city got it first. */
 function claim(url: string, key: string): boolean {

@@ -21,6 +21,25 @@ export const useNarrow = () => useWindowDimensions().width < 560;
 /** A new price for a plan, or null to take it off. */
 export type PriceDraft = { amount: number; currency: string; perPerson: boolean } | null;
 
+/** How a flight or stay was paid when not in cash (saved on the plan, not with the private price). */
+export type PayDraft = Pick<ItineraryItem['details'], 'paidWith' | 'pointsUsed'>;
+
+/** The ways a plan can be paid besides cash: miles for flights; points or a free night for stays. */
+export function payChoices(item: Pick<ItineraryItem, 'category' | 'subtype'>): { label: string; value: '' | 'points' | 'free-night' }[] {
+  if (item.category === 'travel' && item.subtype === 'flight') return [{ label: 'Cash', value: '' }, { label: 'Miles', value: 'points' }];
+  if (item.category === 'stay') return [{ label: 'Cash', value: '' }, { label: 'Points', value: 'points' }, { label: 'Free night', value: 'free-night' }];
+  return [];
+}
+
+/** "60,000 miles", "Points", "Free night", or undefined for cash. */
+export function payLabel(item: Pick<ItineraryItem, 'category' | 'subtype' | 'details'>): string | undefined {
+  const d = item.details;
+  if (d.paidWith === 'free-night') return 'Free night';
+  if (d.paidWith !== 'points') return undefined;
+  const word = item.category === 'travel' ? 'miles' : 'points';
+  return d.pointsUsed ? `${d.pointsUsed.toLocaleString('en-US')} ${word}` : `Paid with ${word}`;
+}
+
 /**
  * What an opened plan can change in place, without the Edit pop-up. Left out for people who can't
  * change the plan (viewers, and contributors on anything but their own ideas). Each change saves
@@ -29,8 +48,11 @@ export type PriceDraft = { amount: number; currency: string; perPerson: boolean 
 export type InlineEdit = {
   /** Saves the plan with these fields changed. `what` names the change for the Undo toast. */
   save: (input: NewItem, what: string) => void;
-  /** Saves or clears the price (planners only: prices are private to them). */
-  savePrice?: (price: PriceDraft, what: string) => void;
+  /**
+   * Saves or clears the price (planners only: prices are private to them). `price` undefined leaves it as
+   * it is; `pay` (paid with points or a free night) saves on the plan in the same change, for one Undo.
+   */
+  savePrice?: (price: PriceDraft | undefined, what: string, pay?: PayDraft) => void;
   /** Currency for a new price. */
   currency: string;
   /** Everyone on the trip, for "Who's doing this" (planners only, and only with 2+ people). */
@@ -932,40 +954,106 @@ export function AddressSubline({
   );
 }
 
-/** Amount, and whether it's the total or each person's. An empty amount takes the price off. */
+/**
+ * Amount, and whether it's the total or each person's. An empty amount takes the price off. Flights and
+ * stays also say how they were paid: cash, miles/points (with how many, the amount then being taxes and
+ * fees) or a free night certificate.
+ */
 export function PriceEditor({
   cost,
   currency,
+  item,
   commit,
   close,
 }: {
   cost?: ItemCost;
   currency: string;
-  commit: (price: PriceDraft) => void;
+  /** The plan, for its "Paid with" choices; left out, only the price shows. */
+  item?: Pick<ItineraryItem, 'category' | 'subtype' | 'details'>;
+  /** The new price (undefined: unchanged) and how it was paid (undefined: unchanged). */
+  commit: (price: PriceDraft | undefined, pay?: PayDraft) => void;
   close: () => void;
 }) {
   const theme = useTheme();
   const cur = cost?.currency ?? currency;
+  const choices = item ? payChoices(item) : [];
+  const startPay = item?.details.paidWith ?? '';
+  const startPoints = item?.details.pointsUsed ? String(item.details.pointsUsed) : '';
+  const startAmount = cost ? String(cost.amount) : '';
+  const startPer = cost?.perPerson ?? false;
   const { draft, setDraft, finish, error } = useDraft(
-    { amount: cost ? String(cost.amount) : '', perPerson: cost?.perPerson ?? false },
+    { amount: startAmount, perPerson: startPer, paidWith: startPay as '' | 'points' | 'free-night', points: startPoints },
     (v) => {
       const text = v.amount.replace(/[,\s]/g, '');
-      if (!text) return commit(null);
       const n = Number(text);
-      if (!Number.isFinite(n) || n < 0) return 'Type a number, like 120.';
-      commit({ amount: n, currency: cur, perPerson: v.perPerson });
+      if (text && (!Number.isFinite(n) || n < 0)) return 'Type a number, like 120.';
+      const pts = v.paidWith === 'points' ? v.points.replace(/[,\s]/g, '') : '';
+      const p = Number(pts);
+      if (pts && (!Number.isInteger(p) || p < 0 || p > 100_000_000)) return 'Type the points as a whole number, like 60000.';
+      const priceChanged = text !== startAmount.replace(/[,\s]/g, '') || (!!text && v.perPerson !== startPer);
+      const price: PriceDraft | undefined = !priceChanged ? undefined : text ? { amount: n, currency: cur, perPerson: v.perPerson } : null;
+      const nextPoints = pts ? p : undefined;
+      const payChanged = !!choices.length && (v.paidWith !== startPay || (nextPoints ?? 0) !== (item?.details.pointsUsed ?? 0));
+      const pay: PayDraft | undefined = payChanged ? { paidWith: v.paidWith || undefined, pointsUsed: nextPoints } : undefined;
+      if (price === undefined && !pay) return;
+      commit(price, pay);
     },
     close,
   );
+  const word = item?.category === 'travel' ? 'miles' : 'points';
   return (
     <View style={{ gap: Spacing.two }}>
+      {choices.length ? (
+        <View style={{ gap: Spacing.one }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Paid with
+          </ThemedText>
+          <View style={[styles.segment, { borderColor: theme.backgroundSelected, alignSelf: 'flex-start' }]} accessibilityRole="radiogroup">
+            {choices.map((o) => (
+              <Pressable
+                key={o.label}
+                onPress={() => setDraft({ ...draft, paidWith: o.value })}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: draft.paidWith === o.value }}
+                style={[styles.segmentOption, draft.paidWith === o.value && { backgroundColor: theme.backgroundSelected }]}>
+                <ThemedText type="small" style={{ fontWeight: draft.paidWith === o.value ? '700' : '400' }}>
+                  {o.label}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {draft.paidWith === 'points' ? (
+        <View style={[styles.money, { borderColor: theme.backgroundSelected, backgroundColor: theme.background, flexGrow: 0, flexBasis: 'auto', maxWidth: 320 }]}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {word === 'miles' ? 'Miles' : 'Points'}
+          </ThemedText>
+          <TextInput
+            value={draft.points}
+            onChangeText={(t) => setDraft({ ...draft, points: t })}
+            keyboardType="number-pad"
+            placeholder="60,000"
+            placeholderTextColor={theme.textSecondary}
+            onSubmitEditing={() => finish(true)}
+            accessibilityLabel={`How many ${word}`}
+            {...keys(finish)}
+            style={[styles.moneyInput, { color: theme.text }]}
+          />
+        </View>
+      ) : null}
+      {draft.paidWith ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {draft.paidWith === 'points' ? `Any taxes and fees go in the price below.` : 'Any resort fees or taxes go in the price below.'}
+        </ThemedText>
+      ) : null}
       <View style={styles.pair}>
         <View style={[styles.money, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
           <ThemedText type="small" themeColor="textSecondary">
             {cur}
           </ThemedText>
           <TextInput
-            autoFocus
+            autoFocus={!choices.length}
             value={draft.amount}
             onChangeText={(t) => setDraft({ ...draft, amount: t })}
             keyboardType="decimal-pad"

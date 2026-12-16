@@ -7,21 +7,25 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type CityTab = 'home' | 'all';
-const TABS: { value: CityTab; label: string; href: '/cities' | '/cities/all' }[] = [
-  { value: 'home', label: 'Home', href: '/cities' },
-  { value: 'all', label: 'All cities', href: '/cities/all' },
+export type WorldTab = 'home' | 'countries' | 'cities' | 'lists' | 'days';
+const TABS: { value: WorldTab; label: string; href: '/world' | '/world/countries' | '/world/cities' | '/world/lists' | '/world/days' }[] = [
+  { value: 'home', label: 'Home', href: '/world' },
+  { value: 'countries', label: 'Countries', href: '/world/countries' },
+  { value: 'cities', label: 'Cities', href: '/world/cities' },
+  { value: 'lists', label: 'Lists', href: '/world/lists' },
+  { value: 'days', label: 'Sample days', href: '/world/days' },
 ];
 
 /**
- * Discover → Cities, with the same quiet second row as the other tabs: Home (popular cities, cities by
- * what they're good for, events and guides) and All cities (search and filters).
+ * Discover → World, with the same quiet second row as the other tabs: Home (popular countries and cities,
+ * events and guides), Countries, Cities (search and filters), Lists (travellers' favourite spots) and
+ * Sample days (one real day in a place). Each is its own page, so every tab has a link.
  */
-export function CityTabs({ active, intro }: { active: CityTab; intro?: string }) {
+export function WorldTabs({ active, intro }: { active: WorldTab; intro?: string }) {
   const theme = useTheme();
   return (
     <ExploreTabs
-      active="cities"
+      active="world"
       intro={intro}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">

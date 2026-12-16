@@ -1,4 +1,7 @@
+import { countryByCode, flag } from './countries';
 import { daysBetween, formatDay } from './dates';
+import { IDP_LINKS, type IdpAnswer } from './driving-rules';
+import { entryLink, entrySource, entryTodo, needsAction, passportName, type EntryAnswer } from './entry-check';
 import { placeOf } from './geo';
 import { isCarRental } from './item-types';
 import { formatTime } from './prefs';
@@ -21,7 +24,7 @@ import type { ItineraryItem } from './types';
 export type TripIssue = {
   /** Stable for the same problem, so a dismissed one stays dismissed. */
   id: string;
-  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'car' | 'todo';
+  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'car' | 'todo' | 'entry' | 'drive' | 'health';
   /** problem: something will go wrong on the trip. tip: worth a look. */
   level: 'problem' | 'tip';
   title: string;
@@ -36,6 +39,9 @@ export type TripIssue = {
   itemIds: string[];
   /** What to tell the AI to fix it. */
   ask: string;
+  /** Entry issues: the official page to act on, and our country page. */
+  link?: { label: string; url: string };
+  country?: string;
 };
 
 type Item = Pick<ItineraryItem, 'id' | 'category' | 'subtype' | 'title' | 'day' | 'time' | 'details'>;
@@ -316,4 +322,64 @@ export function checkTrip(all: Item[], extra: ExtraCoords = {}): TripIssue[] {
 /** One message asking the AI to fix several issues at once. */
 export function fixAllAsk(issues: TripIssue[]) {
   return `Please fix these problems with the plan, changing as little else as possible:\n${issues.map((i, n) => `${n + 1}. ${i.ask}`).join('\n')}`;
+}
+
+/**
+ * Visa and entry: one issue per country on the trip that needs something before you fly (an online permit,
+ * e-visa or visa) on your easiest passport. Per person: built from the viewer's own private nationality.
+ */
+export function entryIssues(answers: EntryAnswer[], day: string): TripIssue[] {
+  return answers
+    .filter((a) => needsAction(a.kind))
+    .map((a) => {
+      const name = countryByCode(a.dest)?.name ?? a.dest;
+      const what = a.kind === 'eta' ? 'needs an online travel permit' : a.kind === 'evisa' ? 'needs an e-visa' : a.kind === 'visa' ? 'needs a visa' : 'isn’t letting visitors in';
+      return {
+        id: `entry-${a.dest}-${a.passport}-${a.kind}`,
+        kind: 'entry' as const,
+        level: a.kind === 'eta' ? ('tip' as const) : ('problem' as const),
+        title: `${flag(a.dest)} ${name} ${what} on your ${passportName(a.passport)}`,
+        detail: `${entryTodo(a)} (${entrySource(a)}: confirm before you go.)`,
+        day,
+        itemIds: [],
+        ask: '',
+        link: entryLink(a),
+        country: a.dest,
+      };
+    });
+}
+
+/** Driving permits for rental cars and yellow fever certificates, as Trip check issues (per person, like entry). */
+export function permitIssues({ idp, yellowFever }: { idp: IdpAnswer[]; yellowFever: string[] }, day: string): TripIssue[] {
+  const out: TripIssue[] = [];
+  for (const i of idp) {
+    const name = countryByCode(i.dest)?.name ?? i.dest;
+    out.push({
+      id: `drive-${i.dest}-${i.licence}-${i.need}`,
+      kind: 'drive',
+      level: i.need === 'recommended' ? 'tip' : 'problem',
+      title: i.need === 'not-valid' ? `${flag(i.dest)} Your licence isn’t valid in ${name}` : `${flag(i.dest)} ${name}: International Driving Permit ${i.need === 'required' ? 'needed' : 'advised'} for your rental car`,
+      detail: i.note,
+      day,
+      itemIds: [],
+      ask: '',
+      link: i.need === 'not-valid' ? undefined : i.licence === 'GB' ? IDP_LINKS[1] : i.licence === 'US' ? IDP_LINKS[0] : undefined,
+      country: i.dest,
+    });
+  }
+  for (const c of yellowFever) {
+    out.push({
+      id: `health-yf-${c}`,
+      kind: 'health',
+      level: 'problem',
+      title: `${flag(c)} ${countryByCode(c)?.name ?? c} wants a yellow fever certificate`,
+      detail: 'Every arriving traveller must show proof of yellow fever vaccination. Get it at least 10 days before you arrive.',
+      day,
+      itemIds: [],
+      ask: '',
+      link: { label: 'Health entry rules', url: '/how-to/health-entry-rules' },
+      country: c,
+    });
+  }
+  return out;
 }

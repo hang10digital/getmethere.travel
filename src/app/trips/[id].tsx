@@ -8,13 +8,14 @@ import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow, type PlanVotes } from '@/components/item-row';
 import { PlanExtrasContext } from '@/components/plan-line';
-import { withChanges, type InlineEdit, type PlanGuest, type PriceDraft } from '@/components/plan-inline-edit';
+import { withChanges, type InlineEdit, type PayDraft, type PlanGuest, type PriceDraft } from '@/components/plan-inline-edit';
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
 import { JustChanged, useFlashedPlan, useScrollToFlashed } from '@/components/just-changed';
 import { CompactRow, DayHeader, dayPlaces, Expander, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type ItineraryView, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet, VisibilityPicker } from '@/components/share-sheet';
+import { FamilyFaces } from '@/components/trip-family';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
 import { JumpToToday, TodayCard, useTripNow } from '@/components/today-card';
@@ -36,6 +37,7 @@ import { CountryEssentials } from '@/components/country-essentials';
 import { TripDatesGrid } from '@/components/trip-dates-grid';
 import { TripPackingSheet } from '@/components/trip-packing';
 import { useTripAlbum } from '@/lib/trip-album';
+import { familyReminders, familySummary, useMyFamily, useTripFamily } from '@/lib/family';
 import { TripMap } from '@/components/trip-map';
 import { TripFiles } from '@/components/trip-files';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
@@ -77,7 +79,7 @@ import {
 } from '@/lib/api';
 import { type SpanMarker, spanMarkers } from '@/lib/essentials';
 import { itemInput, moveToDay, moveWithinDay, nextFreeTime, toIdea, type ItemPatch } from '@/lib/reorder';
-import { itemTime, tripDates, tripTownOn } from '@/lib/item-types';
+import { isCarRental, itemTime, tripDates, tripTownOn } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
 import { attendeesOf, budgetPeople, expenseCost, guestName, expenseItem, formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
@@ -89,6 +91,15 @@ import { TripChat } from '@/components/trip-chat';
 import { TripEvents } from '@/components/trip-events';
 import { CarPrompts } from '@/components/car-prompt';
 import { PassportNotice } from '@/components/travel-docs-ui';
+import { EntryNotice } from '@/components/entry-notice';
+import { tripEntry, yellowFeverOn } from '@/lib/entry-check';
+import { usePassports, usePrivateFacts } from '@/lib/nationality';
+import { entryIssues, permitIssues } from '@/lib/trip-check';
+import { idpFor, type IdpAnswer } from '@/lib/driving-rules';
+import { countryCodeOf } from '@/lib/place-country';
+import { TRUSTED_TRAVELLER } from '@/lib/travel-docs';
+import { useTravelDocs } from '@/lib/travel-docs-api';
+import { countryPath } from '@/lib/country-guide';
 import { tripCountries, tripDestinations } from '@/lib/trip-stats';
 import { tripCurrencies } from '@/lib/currency';
 import { TripMoney } from '@/components/currency-ui';
@@ -169,6 +180,9 @@ export default function TripScreen() {
   // To-dos: plans marked To book plus loose ones (insurance...), for the people on the trip.
   const todos = useTripTodos(id, !!trip && isOnTrip(trip, user?.id));
   const album = useTripAlbum(id, !!trip && !!user && isOnTrip(trip, user.id));
+  // Kids, grown-ups and pets from people's profiles (family-members.sql): on the trip without being invited.
+  const family = useTripFamily(id, !!trip && !!user && isOnTrip(trip, user.id));
+  const myFamily = useMyFamily(user?.id);
   const todoList = useMemo(() => todoLines(plan, todos.todos), [plan, todos.todos]);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
@@ -205,7 +219,33 @@ export default function TripScreen() {
   const tripVotes = useTripVotes(id, onTrip);
   const usersById = useStore((s) => s.users);
   // Trip check also lists to-dos that are overdue, or that nobody has taken on a group trip.
-  const tripIssues = [...planIssues, ...todoIssues(todoList, { group: people.length > 1, today: localToday() })];
+  // Visa and entry for you (your private nationality, or your saved passports): countries on the trip that need
+  // a permit or visa show in Trip check and, for anyone on the trip, as a notice on the itinerary.
+  const passports = usePassports();
+  const passportSig = passports.codes.join(',');
+  const entryAnswers = useMemo(() => tripEntry(passportSig ? passportSig.split(',') : [], moneyCountries), [passportSig, moneyCountries]);
+  // Rental cars in countries that want an International Driving Permit on your licence (your private licence
+  // country, else the country of your home city), and countries that want a yellow fever certificate.
+  const { facts: privateFacts } = usePrivateFacts();
+  const licence = privateFacts.licence ?? (user?.homeCity ? countryCodeOf(user.homeCity) : undefined);
+  const permits = useMemo(() => {
+    const carCountries = [...new Set(items.filter((i) => isCarRental(i) && i.details.location).map((i) => countryCodeOf(i.details.location!)).filter((c): c is string => !!c))];
+    return {
+      idp: licence ? carCountries.map((c) => idpFor(licence, c)).filter((a): a is IdpAnswer => !!a) : [],
+      yellowFever: yellowFeverOn(moneyCountries),
+    };
+  }, [items, licence, moneyCountries]);
+  const { docs: myDocs } = useTravelDocs();
+  const ktnNotice =
+    trip?.endDate && myDocs.ktnExpires && myDocs.ktnExpires < trip.endDate
+      ? { label: TRUSTED_TRAVELLER.find((t) => t.id === myDocs.ktnKind)?.label ?? 'trusted traveller membership', expires: myDocs.ktnExpires }
+      : null;
+  const tripIssues = [
+    ...planIssues,
+    ...todoIssues(todoList, { group: people.length > 1, today: localToday() }),
+    ...entryIssues(entryAnswers, trip?.startDate ?? localToday()),
+    ...permitIssues(permits, trip?.startDate ?? localToday()),
+  ];
   const openIssues = tripIssues.filter((i) => !ignoredIssues.has(i.id));
   // Tickets and files are private to planners: nothing is fetched for anyone else.
   const attachments = useTripAttachments(id, isPlanner);
@@ -243,7 +283,7 @@ export default function TripScreen() {
     return setItemCost(id, itemId, cost);
   };
   // Costs split across everyone going (and maybes), plus any guests the budget adds.
-  const splitPeople = trip ? budgetPeople(trip, money.budget) : null;
+  const splitPeople = trip ? budgetPeople(trip, money.budget, family.list) : null;
   const rates = useRates(currency, isPlanner && [...money.costs, ...money.expenses].some((c) => c.currency !== currency));
   // One photo per stay and activity across the trip: nothing repeats, and the cover counts.
   const photos = useTripPhotos(items, trip?.coverUrl);
@@ -505,12 +545,21 @@ export default function TripScreen() {
     setMoved({ before: prev?.before ?? [item], costs: prev?.costs, what, inline: item.id });
     run(() => updateItem(trip.id, item.id, input));
   };
-  const savePriceInline = (item: ItineraryItem, price: PriceDraft, what: string) => {
+  // A price and how it was paid (points, a free night) save as one change, so one Undo takes both back.
+  const savePriceInline = (item: ItineraryItem, price: PriceDraft | undefined, what: string, pay?: PayDraft) => {
     const prev = lastInline(item.id);
-    const costs = prev?.costs?.some((c) => c.itemId === item.id) ? prev.costs : [...(prev?.costs ?? []), { itemId: item.id, cost: priceBefore(item.id) }];
+    const costs =
+      price === undefined || prev?.costs?.some((c) => c.itemId === item.id)
+        ? prev?.costs
+        : [...(prev?.costs ?? []), { itemId: item.id, cost: priceBefore(item.id) }];
+    const input = pay ? withChanges(item, {}, pay) : null;
+    if (input) showItemNow(item.id, input);
     setCopied(null);
-    setMoved({ before: prev?.before ?? [], costs, what, inline: item.id });
-    run(() => setItemCost(trip.id, item.id, price));
+    setMoved({ before: input && !prev?.before?.length ? [item] : (prev?.before ?? []), costs, what, inline: item.id });
+    run(async () => {
+      if (input) await updateItem(trip.id, item.id, input);
+      if (price !== undefined) await setItemCost(trip.id, item.id, price);
+    });
   };
   // What someone can change right on an opened plan: planners everything; contributors the notes and
   // confirmation # of their own ideas; viewers nothing.
@@ -1009,6 +1058,15 @@ export default function TripScreen() {
     }
   };
 
+  // Reminders for the family on this trip (child passports abroad, car seats, lap infants, pet-friendly stays).
+  const familyTips = family.list.length
+    ? familyReminders(family.list, {
+        abroad: moneyCurrencies.length > 0,
+        flights: plan.some((i) => i.category === 'travel' && i.subtype === 'flight'),
+        car: plan.some((i) => (i.category === 'other' && i.subtype === 'car-rental') || (i.category === 'travel' && i.subtype === 'car')),
+        stays: plan.some((i) => i.category === 'stay'),
+      })
+    : [];
   const peopleRow = (
     <>
       {!onTrip ? <TripAuthorBar trip={trip} owner={owner} onError={setError} onCopy={onCopy} /> : null}
@@ -1017,11 +1075,21 @@ export default function TripScreen() {
         <View style={styles.plannersRow}>
           <Pressable onPress={() => setSharing(true)} style={styles.plannersLeft} accessibilityRole="button">
             <PlannerAvatars people={people} online={online} size={26} max={4} />
+            <FamilyFaces family={family.list} size={22} max={4} />
             <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
-              {groupSummary(trip)}
+              {family.list.length
+                ? `${groupSummary(trip).replace(/^Just you so far$/, 'You')} + ${familySummary(family.list)}`
+                : groupSummary(trip)}
               {online.length ? ` · ${online.join(', ')} here now` : ''}
             </ThemedText>
           </Pressable>
+          {myFamily.list.length && !myFamily.list.some((m) => family.list.some((f) => f.id === m.id)) ? (
+            <Pressable onPress={() => setSharing(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Bring your family on this trip">
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+                + Family
+              </ThemedText>
+            </Pressable>
+          ) : null}
           <Pressable onPress={() => setSharing(true)} hitSlop={8} accessibilityRole="button">
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
               {editable ? 'Invite' : "Who's going"}
@@ -1147,6 +1215,8 @@ export default function TripScreen() {
   // nagging while it's still being planned), and any time from Trip tools → Check my trip.
   const upcomingPlanner = editable && !!user && !trip.archived && (trip.endDate ?? '9999') >= today;
   // `inSheet`: opened from Check my trip, so each fix closes the sheet first and an all-clear line shows.
+  // The check card shows on the itinerary by itself once the trip is Booked (it then carries entry issues too).
+  const checkShowing = tab === 'itinerary' && upcomingPlanner && tripStage(trip, items, today) === 'booked' && openIssues.some((i) => !hiddenCheck.has(i.id));
   const checkCard = (inSheet: boolean) => {
     const act = (label: string, onPress: () => void) => (
       <CheckAction
@@ -1166,14 +1236,18 @@ export default function TripScreen() {
         onDismiss={(i) => ignoreIssue(i.id)}
         actions={(i) => (
           <>
+            {(i.kind === 'entry' || i.kind === 'drive' || i.kind === 'health') && i.link
+              ? act(i.link.label, () => (i.link!.url.startsWith('/') ? router.push(i.link!.url as never) : void Linking.openURL(i.link!.url)))
+              : null}
+            {i.kind === 'entry' && i.country ? act('Country guide', () => router.push(countryPath(i.country!) as never)) : null}
             {i.kind === 'todo' ? (i.itemIds.length ? act('Open plan', () => setSheetId(i.itemIds[0])) : null) : null}
             {i.kind === 'stay' ? act('Find a stay', () => void Linking.openURL(hotelSearchUrl(undefined, i.place, i.day, i.endDay))) : null}
-            {i.kind === 'todo'
+            {i.kind === 'todo' || i.kind === 'entry' || i.kind === 'drive' || i.kind === 'health'
               ? null
               : i.kind === 'stay' || i.kind === 'gap'
                 ? act(i.kind === 'stay' ? '+ Add a stay' : '+ Add a journey', () => openAdd(i.day))
                 : act('Open plan', () => setSheetId(i.itemIds[i.itemIds.length - 1]))}
-            {i.kind === 'todo'
+            {i.kind === 'todo' || i.kind === 'entry' || i.kind === 'drive' || i.kind === 'health'
               ? null
               : act('✨ Fix with assistant', () => askTripAssistant(trip.id, i.ask))}
           </>
@@ -1308,7 +1382,17 @@ export default function TripScreen() {
         {wide ? null : todayCard}
         {wide ? null : overview(true)}
         <View style={wide ? styles.mainCol : { gap: Spacing.four }}>
-      {onTrip && <ShareSheet trip={trip} people={people} online={online} visible={sharing} onClose={() => setSharing(false)} />}
+      {onTrip && (
+        <ShareSheet
+          trip={trip}
+          people={people}
+          online={online}
+          visible={sharing}
+          onClose={() => setSharing(false)}
+          family={family}
+          familyReminders={familyTips}
+        />
+      )}
 
       {myMembership && myMembership.rsvp === 'invited' ? (
         <View style={[styles.invite, { backgroundColor: theme.backgroundElement }]}>
@@ -1438,9 +1522,17 @@ export default function TripScreen() {
       {tab === 'itinerary' && onTrip && !trip.archived && trip.endDate && trip.endDate >= today ? (
         <PassportNotice end={trip.endDate} countries={tripCountries(tripDestinations(items))} />
       ) : null}
-      {tab === 'itinerary' && upcomingPlanner && tripStage(trip, items, today) === 'booked' && openIssues.some((i) => !hiddenCheck.has(i.id))
-        ? checkCard(false)
-        : null}
+      {tab === 'itinerary' && onTrip && !trip.archived && trip.endDate && trip.endDate >= today && !checkShowing ? <EntryNotice
+          tripId={trip.id}
+          start={trip.startDate}
+          answers={entryAnswers}
+          idp={permits.idp}
+          yellowFever={permits.yellowFever}
+          ktn={ktnNotice}
+          today={today}
+          onAddTodo={todoPowers.canAdd && user ? (title, due) => addTodo(trip.id, user.id, { title, due, assignee: user.id }) : undefined}
+        /> : null}
+      {checkShowing ? checkCard(false) : null}
       {tab === 'itinerary' && !wide && todoList.some((l) => !l.done) ? todoCard : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} today={isTripOngoing(trip) ? tripNow.day : undefined} items={plan.filter(mine)} renderItem={dayPlan} onOpen={(i) => setSheetId(i.id)} />}
       {tab === 'itinerary' && view === 'map' && <TripMap items={markUndecided(plan.filter(mine), items)} openId={openId} onOpen={(i) => toggleOpen(i.id)} renderOpen={(i) => openCard(i)} />}
@@ -1799,7 +1891,7 @@ export default function TripScreen() {
           missingExpenses={money.missingExpenses}
           budget={money.budget}
           payments={money.payments}
-          people={budgetPeople(trip, money.budget)}
+          people={splitPeople ?? budgetPeople(trip, money.budget, family.list)}
           group={people}
           userId={user?.id ?? null}
           missingTables={money.missingTables}

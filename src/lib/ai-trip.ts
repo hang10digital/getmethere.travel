@@ -2,6 +2,7 @@ import { addItem, createTrip } from './api';
 import { clip, LIMITS } from './limits';
 import { aiSettings, draftCredits, type AiSettings } from './ai-settings';
 import { setItemCost, type ItemCost } from './budget';
+import { addFamilyToTrip, type FamilyMember } from './family';
 import { supabase } from './supabase';
 import type { Category, FlightLeg, ItemDetails, ItineraryItem, PlanId } from './types';
 
@@ -32,6 +33,8 @@ export type TripDetails = {
   mustDo: string[];
   /** Travel friends coming along (user ids): the planner takes their travel styles into account. */
   friends: string[];
+  /** Family members coming (ids from the traveller's own family, lib/family.ts): ages, pets and needs shape the plan. Added to the trip when it's saved. */
+  family: string[];
   /** Flight preferences: '' = any. */
   stops: '' | 'nonstop' | 'one';
   cabin: '' | 'economy' | 'premium' | 'business' | 'first';
@@ -99,7 +102,7 @@ export function nextMonths(from = new Date()): { value: string; label: string }[
 
 /** Details saved before When and How long existed (a start date and days only) in today's shape. */
 export function withDetails(base: TripDetails, saved: Partial<TripDetails>): TripDetails {
-  const d = { ...base, ...saved, friends: Array.isArray(saved.friends) ? saved.friends : [] };
+  const d = { ...base, ...saved, friends: Array.isArray(saved.friends) ? saved.friends : [], family: Array.isArray(saved.family) ? saved.family : [] };
   if (!('when' in saved)) d.when = saved.startDate ? 'date' : base.when;
   if (!('length' in saved)) d.length = saved.days ? 'exact' : base.length;
   return d;
@@ -151,6 +154,7 @@ export function profileDetails(profile: { homeAirport?: string; travelStyles?: s
     destinations: [],
     mustDo: [],
     friends: [],
+    family: [],
     stops: '',
     cabin: '',
     airline: '',
@@ -382,7 +386,7 @@ export function mainPlace(draft: TripDraft): string | undefined {
 }
 
 /** Saves a draft as a normal private trip the traveller can edit. Returns the new trip's id. */
-export async function saveDraft(draft: TripDraft, coverUrl?: string): Promise<string> {
+export async function saveDraft(draft: TripDraft, coverUrl?: string, family: Pick<FamilyMember, 'id' | 'ownerId'>[] = []): Promise<string> {
   const trip = await createTrip({ title: clip(draft.title, LIMITS.tripTitle), visibility: 'private', coverEmoji: '✨', coverUrl, destination: mainPlace(draft) });
   for (const d of draft.items) {
     if (!d.title.trim()) continue;
@@ -390,6 +394,8 @@ export async function saveDraft(draft: TripDraft, coverUrl?: string): Promise<st
     // A real flight's fare goes in the trip budget, like + Add to trip from Flights → Search.
     if (d.flight && id) await setItemCost(trip.id, id, { amount: d.flight.price, currency: d.flight.currency, perPerson: false }).catch(() => undefined);
   }
+  // The family members picked in Trip details come along on the new trip.
+  await addFamilyToTrip(trip.id, family);
   // Mark it as made with AI (Trips you made with AI) and take the draft out of the drafts in progress.
   // Both need ai-trips.sql; before it's run they quietly do nothing.
   if (supabase) {

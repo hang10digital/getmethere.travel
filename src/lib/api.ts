@@ -20,11 +20,13 @@ import { resetAlerts } from './fare-alerts';
 import { resetNotifications } from './notifications';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
+import type { SocialCounts } from './badges';
 import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { watchChannel } from './live-channels';
 import { checkHeldVoters, noteAccount } from './vote-trust';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
+import { adoptWelcome, noteJustJoined, setWelcomeLocal, welcomeForProfile, type WelcomeStatus } from './welcome';
 import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, ProfileVisibility, Rsvp, Trip, TripComment, TripRole, User, Visibility } from './types';
 
 export { PlanLimitError } from './store';
@@ -276,9 +278,12 @@ export async function myAiTrips(offset = 0, limit = 6): Promise<{ trips: Trip[];
 /** Loads the signed-in user (if any) and keeps the cache in sync with sign-in and sign-out. */
 export function startSession(): () => void {
   if (!supabase) return () => {};
-  const load = async (userId: string | null, email: string) => {
+  const load = async (userId: string | null, email: string, joined?: string) => {
     markActive(userId);
-    if (!userId) return store.cacheSession(null);
+    if (!userId) {
+      adoptWelcome(null, null);
+      return store.cacheSession(null);
+    }
     const [profile, { data: likes }, { data: follows }] = await Promise.all([
       fetchProfiles([userId]).then((rows) => rows[0]).catch(() => undefined),
       // Oldest first, so the newest heart is last (My trips → Liked shows newest first).
@@ -292,11 +297,15 @@ export function startSession(): () => void {
       : { id: userId, name: email.split('@')[0], email, plan: 'free' as PlanId };
     // Display preferences saved on the profile (empty until preferences.sql has been run).
     // Own preferences come back from profiles_for() (the column isn't readable directly since scraper-lockdown.sql).
-    if (profile && 'preferences' in profile) adoptProfilePrefs((profile as { preferences?: unknown }).preferences);
+    let savedPrefs: unknown;
+    if (profile && 'preferences' in profile) savedPrefs = (profile as { preferences?: unknown }).preferences;
     else {
       const prefs = await db().from('profiles').select('preferences').eq('id', userId).maybeSingle();
-      if (!prefs.error) adoptProfilePrefs(prefs.data?.preferences);
+      if (!prefs.error) savedPrefs = prefs.data?.preferences;
     }
+    adoptProfilePrefs(savedPrefs);
+    // First-run welcome: new accounts (made in the last two weeks) that haven't finished or skipped it.
+    adoptWelcome(userId, joined, (savedPrefs as { welcome?: unknown } | null | undefined)?.welcome);
     store.cacheSession(
       user,
       (likes ?? []).map((l) => l.trip_id as string),
@@ -321,10 +330,10 @@ export function startSession(): () => void {
       .then(() => loadFriends())
       .then(undefined, () => undefined);
   };
-  supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null, data.session?.user.email ?? ''));
+  supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null, data.session?.user.email ?? '', data.session?.user.created_at));
   const { data } = supabase.auth.onAuthStateChange((_event, session) => {
     // Defer so we don't call Supabase from inside its own auth callback.
-    setTimeout(() => load(session?.user.id ?? null, session?.user.email ?? ''), 0);
+    setTimeout(() => load(session?.user.id ?? null, session?.user.email ?? '', session?.user.created_at), 0);
   });
   return () => data.subscription.unsubscribe();
 }
@@ -366,7 +375,9 @@ async function emailInUse(email: string) {
  */
 export async function signUp(name: string, email: string, password: string, next?: string, captchaToken?: string): Promise<'signed-in' | 'confirm-email'> {
   if (!supabase) {
-    store.signIn(name, email);
+    const before = storeSnapshot().users.length;
+    const u = store.signIn(name, email);
+    if (storeSnapshot().users.length > before) noteJustJoined(u.id);
     return 'signed-in';
   }
   // Throwaway email services are turned away (blocked-email-domains.sql). Before that's run, anyone can join.
@@ -426,11 +437,29 @@ export async function savePreferences(next: Partial<Prefs>) {
   if (!supabase) return;
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) return;
-  const { error } = await db().from('profiles').update({ preferences: getChosenPrefs() }).eq('id', user.id);
+  const { error } = await db().from('profiles').update({ preferences: preferencesRow() }).eq('id', user.id);
   if (error && /column|schema cache/i.test(error.message)) {
     throw new Error('Saved on this device. To keep them on your account, run preferences.sql in the Supabase SQL Editor.');
   }
   fail(error);
+}
+
+/** Everything kept in profiles.preferences: display choices plus where the first-run welcome got to. */
+const preferencesRow = () => {
+  const welcome = welcomeForProfile();
+  return welcome ? { ...getChosenPrefs(), welcome } : getChosenPrefs();
+};
+
+/**
+ * Finished, skipped or hid the first-run welcome (src/lib/welcome.ts). Kept on the profile so it shows once
+ * per account; this device remembers it too, so a failed save never brings it back here.
+ */
+export async function saveWelcome(status: WelcomeStatus) {
+  setWelcomeLocal(status);
+  if (!supabase) return;
+  const user = store.selectCurrentUser(storeSnapshot());
+  if (!user) return;
+  await db().from('profiles').update({ preferences: preferencesRow() }).eq('id', user.id).then(undefined, () => undefined);
 }
 
 export async function updateProfile(patch: ProfilePatch) {
@@ -2827,4 +2856,31 @@ export async function loadMyVotes(): Promise<MyVote[]> {
       photoUrl: r.photo_url ?? undefined,
       counted: r.counted,
     }));
+}
+
+/**
+ * Friends-and-sharing badge numbers that need other people's rows (social_badge_counts, social-badges SQL):
+ * travel friends, saves of your lists and sample days, home-city votes, date grids, shown journal notes.
+ * Null before that SQL has run or with no database, so those badges just show no progress.
+ */
+export async function loadSocialCounts(userId: string): Promise<SocialCounts | null> {
+  if (!supabase || !userId) return null;
+  const { data, error } = await db().rpc('social_badge_counts', { p_user: userId });
+  if (error || !data) return null;
+  const d = data as Record<string, number>;
+  const num = (k: string) => Number(d[k] ?? 0) || 0;
+  return {
+    crew: num('crew'),
+    saves: num('saves'),
+    homeVotes: num('homeVotes'),
+    grids: num('grids'),
+    stories: num('stories'),
+    votesCast: num('votesCast'),
+    chat: num('chat'),
+    saved: num('saved'),
+    files: num('files'),
+    imports: num('imports'),
+    todos: num('todos'),
+    photos: num('photos'),
+  };
 }

@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 
-import { countryByName, flag } from './countries';
+import { flag } from './countries';
 import { findAirport } from './flight-times';
 import { formatDistanceValue } from './prefs';
-import { placeOf } from './geo';
+import { countryCodeOf } from './place-country';
 import { airportLatLng, geocode, type LatLng } from './geocode';
 import { itemTime, tripPlaces } from './item-types';
-import { placeInfo } from './places';
 import { tripStops } from './trip-route';
 import type { ItineraryItem } from './types';
 
@@ -26,21 +25,8 @@ export function tripDestinations(items: ItineraryItem[]): string[] {
   return out.length ? out : tripPlaces(items);
 }
 
-/** The ISO code of the country a typed place is in, if we know it. */
-export function countryCodeOf(place: string): string | undefined {
-  const name = placeOf(place)?.country ?? placeInfo(place).country;
-  return name ? countryByName(name)?.code : undefined;
-}
-
-/** The countries those places are in, as ISO codes, in trip order. */
-export function tripCountries(places: string[]): string[] {
-  const codes: string[] = [];
-  for (const p of places) {
-    const code = countryCodeOf(p);
-    if (code && !codes.includes(code)) codes.push(code);
-  }
-  return codes;
-}
+// countryCodeOf / tripCountries live in place-country.ts (no React) so the API can use them too.
+export { countryCodeOf, tripCountries } from './place-country';
 
 /** A stop on the trip's route: home at either end, destinations in between with their nights. */
 export type RouteStop = { name: string; code?: string; day?: string; nights: number; home?: boolean };

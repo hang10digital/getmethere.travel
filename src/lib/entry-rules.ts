@@ -8,7 +8,7 @@
 export const ENTRY_CHECKED = 'December 2026';
 export const ENTRY_PASSPORT = 'US';
 
-export type EntryKind = 'free' | 'eta' | 'evisa' | 'arrival' | 'visa';
+export type EntryKind = 'free' | 'eta' | 'evisa' | 'arrival' | 'visa' | 'closed';
 
 export const ENTRY_KINDS: Record<EntryKind, { label: string; short: string; tone: 'good' | 'ok' | 'warn' }> = {
   free: { label: 'No visa needed', short: 'Visa-free', tone: 'good' },
@@ -16,6 +16,7 @@ export const ENTRY_KINDS: Record<EntryKind, { label: string; short: string; tone
   evisa: { label: 'E-visa online before you fly', short: 'E-visa', tone: 'ok' },
   arrival: { label: 'Visa on arrival (or e-visa ahead)', short: 'On arrival', tone: 'ok' },
   visa: { label: 'Visa from an embassy needed', short: 'Visa needed', tone: 'warn' },
+  closed: { label: 'Not letting visitors in on this passport right now', short: 'No entry', tone: 'warn' },
 };
 
 export type EntryRule = {

@@ -35,7 +35,8 @@ BY_NAME.set('usa', BY_CODE.get('US')!);
 BY_NAME.set('uk', BY_CODE.get('GB')!);
 
 export const countryByCode = (code: string) => BY_CODE.get(code.toUpperCase());
-export const countryByName = (name: string) => BY_NAME.get(name.trim().toLowerCase());
+// Straight apostrophes ("Côte d'Ivoire", as the city index has it) find the curly-quoted name.
+export const countryByName = (name: string) => BY_NAME.get(name.trim().toLowerCase().replace(/'/g, '’'));
 
 /** "JP" → 🇯🇵 */
 export function flag(code: string): string {

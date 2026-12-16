@@ -275,14 +275,14 @@ export const SKINS: Skin[] = [
     "jetsetter",
     "Jet-setter",
     require("@/assets/avatars/skin-jetsetter.png"),
-    { rank: 8, label: "Reach Jet-setter rank" },
+    { rank: 7, label: "Reach Jet-setter rank" },
   ),
   skin("nomad", "Nomad", require("@/assets/avatars/skin-nomad.png"), {
-    rank: 9,
+    rank: 8,
     label: "Reach Nomad rank",
   }),
   skin("legend", "Legend", require("@/assets/avatars/skin-legend.png"), {
-    rank: 11,
+    rank: 10,
     label: "Reach Legend rank",
   }),
 ];
@@ -295,7 +295,7 @@ export function skinUnlocked(
   const u = s.unlock;
   if (!u) return true;
   if (!report) return false;
-  if ("rank" in u) return report.rank.level >= u.rank;
+  if ("rank" in u) return report.rank.tier >= u.rank; // the rank (1 to 10), not the level
   const t = report.tracks.find((x) => x.id === u.track);
   if (!t) return false;
   const b = t.badges[Math.min(u.level, t.badges.length) - 1];

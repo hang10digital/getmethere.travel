@@ -40,6 +40,7 @@ export default function AccountScreen() {
             </Link>
             <ShareProfile user={user} own />
             <QuietLink href={profilePath(user)} label="View as others see it" muted />
+            <QuietLink href="/family" label="Your family" muted />
             <QuietLink href="/settings" label="Settings" muted />
           </>
         }

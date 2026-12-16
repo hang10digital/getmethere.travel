@@ -1,9 +1,8 @@
-import { Accent } from '@/constants/theme';
-
 import { flag } from './countries';
 import { daysUntil, formatRange, monthLabel } from './dates';
 import { shortName } from './profile';
-import { brandTag, dataUrl, esc, FONT, INK, lines, SOFT, type ShareStat } from './share-image';
+import { CARD_STYLES, photoStyle, type CardStyle } from './card-styles';
+import { brandTag, dataUrl, esc, lines, type ShareStat } from './share-image';
 import { tripRecap } from './trip-recap';
 import type { RouteStop } from './trip-stats';
 import { tripRoute } from './trip-stats';
@@ -139,45 +138,59 @@ export async function loadPhotos(urls: (string | null | undefined)[]): Promise<M
   return out;
 }
 
+/** The style being drawn: each exported card sets it first (the helpers below read it). */
+let S: CardStyle = CARD_STYLES.classic;
+const R = (r: number) => Math.round(r * S.round);
+const T = (t: string) => (S.upper ? t.toUpperCase() : t);
+
 let clipN = 0;
 /** A photo filling a box (cropped), with rounded corners. */
-function photo(src: string | undefined, x: number, y: number, w: number, h: number, r = 0, fallback = '#22363b'): string {
+function photo(src: string | undefined, x: number, y: number, w: number, h: number, r = 0, framed = false): string {
   const id = `c${++clipN}`;
-  if (!src) return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fallback}"/>`;
-  return `<defs><clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath></defs><image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`;
+  r = R(r);
+  // Film: a paper border around photos that aren't full-bleed.
+  const pad = framed && S.frame ? 14 : 0;
+  const frame = pad ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${S.frame}"/>` : '';
+  x += pad;
+  y += pad;
+  w -= pad * 2;
+  h -= pad * 2;
+  if (!src) return `${frame}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${S.panel}"/>`;
+  return `${frame}<defs><clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath></defs><image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`;
 }
 
 /** A dark fade over part of a photo so white words read on it. */
 function shade(x: number, y: number, w: number, h: number, from: number, to: number, id = `s${++clipN}`): string {
-  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity="${from}"/><stop offset="1" stop-color="${INK}" stop-opacity="${to}"/></linearGradient></defs><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${id})"/>`;
+  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S.bg}" stop-opacity="${from * S.fade}"/><stop offset="1" stop-color="${S.bg}" stop-opacity="${to * S.fade}"/></linearGradient></defs><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${id})"/>`;
 }
 
 const text = (x: number, y: number, size: number, body: string, opts: { weight?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; spacing?: number } = {}) =>
-  `<text x="${x}" y="${y}" font-size="${size}" font-weight="${opts.weight ?? 400}" fill="${opts.fill ?? '#fff'}"${opts.anchor ? ` text-anchor="${opts.anchor}"` : ''}${opts.spacing ? ` letter-spacing="${opts.spacing}"` : ''}>${esc(body)}</text>`;
+  `<text x="${x}" y="${y}" font-size="${size}" font-weight="${opts.weight ?? 400}" fill="${opts.fill ?? S.ink}"${opts.anchor ? ` text-anchor="${opts.anchor}"` : ''}${opts.spacing ? ` letter-spacing="${opts.spacing}"` : ''}>${esc(body)}</text>`;
 
 const svg = (size: CardSize, body: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}" font-family="${FONT}"><rect width="${size.width}" height="${size.height}" fill="${INK}"/>${body}</svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}" font-family="${S.font}"><rect width="${size.width}" height="${size.height}" fill="${S.bg}"/>${body}</svg>`;
 
 /** Slide dots ("2 of 5") at the top right of a carousel slide. */
 function dots(i: number, n: number, W: number): string {
   let out = '';
-  for (let k = 0; k < n; k++) out += `<circle cx="${W - 80 - (n - 1 - k) * 26}" cy="92" r="${k === i ? 8 : 6}" fill="#fff" fill-opacity="${k === i ? 1 : 0.45}"/>`;
+  for (let k = 0; k < n; k++) out += `<circle cx="${W - 80 - (n - 1 - k) * 26}" cy="92" r="${k === i ? 8 : 6}" fill="${S.ink}" fill-opacity="${k === i ? 1 : 0.45}"/>`;
   return out;
 }
 
 /** The title in big words, wrapped to at most `max` lines, bottom-up from `bottom`. Returns the SVG and the top y. */
 function titleBlock(title: string, x: number, bottom: number, size: number, chars: number, max = 2): { svg: string; top: number } {
-  const ls = lines(title, chars, max);
+  const ls = lines(title, S.upper ? Math.round(chars * 0.8) : chars, max);
   let out = '';
   ls.forEach((l, i) => {
-    out += text(x, bottom - (ls.length - 1 - i) * size * 1.08, size, l, { weight: 800 });
+    out += text(x, bottom - (ls.length - 1 - i) * size * 1.08, size, T(l), { weight: S.titleWeight });
   });
   return { svg: out, top: bottom - ls.length * size * 1.08 };
 }
 
 // ----- Carousel slides (post size, 4:5) -----
 
-export function coverSlide(d: TripShareData, p: Map<string, string>, n = 5): string {
+export function coverSlide(d: TripShareData, p: Map<string, string>, n = 5, st: CardStyle = CARD_STYLES.classic): string {
+  S = photoStyle(st);
   const { width: W, height: H } = POST;
   const kicker = [d.days ? `${d.days} days` : '', d.flags].filter(Boolean).join('  ');
   const t = titleBlock(d.title, 72, H - 250, 96, 18);
@@ -186,16 +199,17 @@ export function coverSlide(d: TripShareData, p: Map<string, string>, n = 5): str
     photo(d.cover ? p.get(d.cover) : undefined, 0, 0, W, H) +
       shade(0, H * 0.35, W, H * 0.65, 0, 0.92) +
       shade(0, 0, W, 220, 0.55, 0) +
-      brandTag(56, 56) +
+      brandTag(56, 56, { style: S }) +
       dots(0, n, W) +
-      text(72, t.top - 10, 32, kicker.toUpperCase(), { weight: 800, fill: Accent, spacing: 4 }) +
+      text(72, t.top - 10, 32, kicker.toUpperCase(), { weight: 800, fill: S.accent, spacing: 4 }) +
       t.svg +
-      (d.when ? text(72, H - 180, 38, d.when, { fill: SOFT }) : '') +
+      (d.when ? text(72, H - 180, 38, d.when, { fill: S.sub }) : '') +
       (d.cities.length ? text(72, H - 110, 38, routeLine(d.cities), { weight: 700 }) : ''),
   );
 }
 
-export function momentsSlide(d: TripShareData, p: Map<string, string>, i = 2, n = 5): string {
+export function momentsSlide(d: TripShareData, p: Map<string, string>, i = 2, n = 5, st: CardStyle = CARD_STYLES.classic): string {
+  S = st;
   const { width: W, height: H } = POST;
   const picks = d.moments.slice(0, 6);
   const cols = picks.length <= 2 ? 1 : 2;
@@ -210,20 +224,21 @@ export function momentsSlide(d: TripShareData, p: Map<string, string>, i = 2, n 
     const x = pad + (k % cols) * (cw + gap);
     const y = top + Math.floor(k / cols) * (ch + gap);
     tiles +=
-      photo(p.get(m.photo), x, y, cw, ch, 22) +
+      photo(p.get(m.photo), x, y, cw, ch, 22, true) +
       shade(x, y + ch * 0.45, cw, ch * 0.55, 0, 0.85) +
-      text(x + 26, y + ch - 70, 24, `DAY ${m.day}${m.town ? ` · ${m.town.toUpperCase()}` : ''}`, { weight: 800, fill: Accent, spacing: 2 }) +
+      text(x + 26, y + ch - 70, 24, `DAY ${m.day}${m.town ? ` · ${m.town.toUpperCase()}` : ''}`, { weight: 800, fill: S.accent, spacing: 2 }) +
       lines(m.title, cols === 1 ? 34 : 18, 1)
         .map((l) => text(x + 26, y + ch - 28, cols === 1 ? 40 : 32, l, { weight: 800 }))
         .join('');
   });
   return svg(
     POST,
-    text(pad, 118, 54, 'Best moments', { weight: 800 }) + dots(i, n, W) + tiles + brandTag(W / 2, H - 86, { size: 26, align: 'center' }),
+    text(pad, 118, 54, T('Best moments'), { weight: S.titleWeight }) + dots(i, n, W) + tiles + brandTag(W / 2, H - 86, { size: 26, align: 'center', style: S }),
   );
 }
 
-export function staysSlide(d: TripShareData, p: Map<string, string>, i = 3, n = 5): string {
+export function staysSlide(d: TripShareData, p: Map<string, string>, i = 3, n = 5, st: CardStyle = CARD_STYLES.classic): string {
+  S = st;
   const { width: W, height: H } = POST;
   const list = d.stays.slice(0, 4);
   const pad = 56;
@@ -234,18 +249,19 @@ export function staysSlide(d: TripShareData, p: Map<string, string>, i = 3, n = 
     const y = top + k * rowH;
     const ph = rowH - 28;
     rows +=
-      photo(s.photo ? p.get(s.photo) : undefined, pad, y, ph * 1.3, ph, 20) +
+      photo(s.photo ? p.get(s.photo) : undefined, pad, y, ph * 1.3, ph, 20, true) +
       lines(s.name, 24, 2)
         .map((l, j) => text(pad + ph * 1.3 + 36, y + 56 + j * 50, 42, l, { weight: 800 }))
         .join('') +
       text(pad + ph * 1.3 + 36, y + ph - 22, 30, [s.town, s.nights ? `${s.nights} ${s.nights === 1 ? 'night' : 'nights'}` : ''].filter(Boolean).join(' · '), {
-        fill: SOFT,
+        fill: S.sub,
       });
   });
-  return svg(POST, text(pad, 118, 54, 'Where we stayed', { weight: 800 }) + dots(i, n, W) + rows + brandTag(W / 2, H - 86, { size: 26, align: 'center' }));
+  return svg(POST, text(pad, 118, 54, T('Where we stayed'), { weight: S.titleWeight }) + dots(i, n, W) + rows + brandTag(W / 2, H - 86, { size: 26, align: 'center', style: S }));
 }
 
-export function statsSlide(d: TripShareData, p: Map<string, string>, i = 4, n = 5): string {
+export function statsSlide(d: TripShareData, p: Map<string, string>, i = 4, n = 5, st: CardStyle = CARD_STYLES.classic): string {
+  S = photoStyle(st);
   const { width: W, height: H } = POST;
   const pad = 72;
   const stats = d.stats.slice(0, 6);
@@ -253,26 +269,27 @@ export function statsSlide(d: TripShareData, p: Map<string, string>, i = 4, n = 
   stats.forEach((s, k) => {
     const x = pad + (k % 2) * ((W - pad * 2) / 2);
     const y = 330 + Math.floor(k / 2) * 230;
-    grid += text(x, y, 128, s.value, { weight: 800 }) + text(x + 4, y + 56, 30, s.label.toUpperCase(), { fill: Accent, weight: 800, spacing: 3 });
+    grid += text(x, y, 128, s.value, { weight: 800 }) + text(x + 4, y + 56, 30, s.label.toUpperCase(), { fill: S.accent, weight: 800, spacing: 3 });
   });
   const bg = d.cover ? p.get(d.cover) : undefined;
   return svg(
     POST,
-    (bg ? photo(bg, 0, 0, W, H) + `<rect width="${W}" height="${H}" fill="${INK}" fill-opacity="0.86"/>` : '') +
-      text(pad, 150, 54, 'The trip in numbers', { weight: 800 }) +
+    (bg ? photo(bg, 0, 0, W, H) + `<rect width="${W}" height="${H}" fill="${S.bg}" fill-opacity="0.86"/>` : '') +
+      text(pad, 150, 54, T('The trip in numbers'), { weight: S.titleWeight }) +
       dots(i, n, W) +
       grid +
       (d.flags ? text(pad, H - 290, 64, d.flags) : '') +
-      text(pad, H - 190, 36, d.open ? 'See every day of it, or copy it:' : 'Plan your own trip like this on', { fill: SOFT }) +
+      text(pad, H - 190, 36, d.open ? 'See every day of it, or copy it:' : 'Plan your own trip like this on', { fill: S.sub }) +
       text(pad, H - 132, 40, d.link, { weight: 800 }) +
-      brandTag(W / 2, H - 86, { size: 26, align: 'center' }),
+      brandTag(W / 2, H - 86, { size: 26, align: 'center', style: S }),
   );
 }
 
 // ----- Story cards (9:16) -----
 
 /** "We're going to Lisbon!" with the cover, dates and the faces of everyone going. */
-export function goingCard(d: TripShareData, where: string, p: Map<string, string>): string {
+export function goingCard(d: TripShareData, where: string, p: Map<string, string>, st: CardStyle = CARD_STYLES.classic): string {
+  S = photoStyle(st);
   const { width: W, height: H } = STORY;
   const pad = 80;
   const big = lines(`${where}!`, 12, 2);
@@ -283,11 +300,11 @@ export function goingCard(d: TripShareData, where: string, p: Map<string, string
   const facesY = H - 330;
   const dateY = faces.length ? facesY - r - 60 : H - 260;
   const bigBottom = d.when ? dateY - 96 : dateY;
-  let words = text(pad, bigBottom - (big.length - 1) * size * 1.02 - size - 20, 46, "WE'RE GOING TO", { weight: 800, fill: Accent, spacing: 6 });
+  let words = text(pad, bigBottom - (big.length - 1) * size * 1.02 - size - 20, 46, "WE'RE GOING TO", { weight: 800, fill: S.accent, spacing: 6 });
   big.forEach((l, k) => {
-    words += text(pad, bigBottom - (big.length - 1 - k) * size * 1.02, size, l, { weight: 800 });
+    words += text(pad, bigBottom - (big.length - 1 - k) * size * 1.02, size, T(l), { weight: S.titleWeight });
   });
-  if (d.when) words += text(pad, dateY, 44, d.when, { fill: SOFT });
+  if (d.when) words += text(pad, dateY, 44, d.when, { fill: S.sub });
   // Faces in a row, overlapping a little.
   let row = '';
   faces.forEach((f, k) => {
@@ -295,10 +312,10 @@ export function goingCard(d: TripShareData, where: string, p: Map<string, string
     const cy = facesY;
     const id = `face${k}`;
     const src = f.photo ? p.get(f.photo) : undefined;
-    row += `<circle cx="${cx}" cy="${cy}" r="${r + 6}" fill="${INK}"/>`;
+    row += `<circle cx="${cx}" cy="${cy}" r="${r + 6}" fill="${S.bg}"/>`;
     row += src
       ? `<defs><clipPath id="${id}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath></defs><image href="${src}" x="${cx - r}" y="${cy - r}" width="${r * 2}" height="${r * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
-      : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${Accent}"/>` + text(cx, cy + 22, 60, f.name.charAt(0).toUpperCase(), { weight: 800, anchor: 'middle' });
+      : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${S.accent}"/>` + text(cx, cy + 22, 60, f.name.charAt(0).toUpperCase(), { weight: 800, anchor: 'middle', fill: S.onAccent });
   });
   const names = faces.length > 1 ? `${faces.slice(0, -1).map((f) => f.name.split(' ')[0]).join(', ')} & ${faces[faces.length - 1].name.split(' ')[0]}` : '';
   return svg(
@@ -306,16 +323,17 @@ export function goingCard(d: TripShareData, where: string, p: Map<string, string
     photo(d.cover ? p.get(d.cover) : undefined, 0, 0, W, H) +
       shade(0, H * 0.4, W, H * 0.6, 0, 0.95) +
       shade(0, 0, W, 300, 0.5, 0) +
-      brandTag(pad - 16, 90) +
+      brandTag(pad - 16, 90, { style: S }) +
       words +
       row +
       (names ? text(pad, H - 200, 40, names, { weight: 700 }) : '') +
-      text(pad, H - 120, 34, d.days ? `${d.days} days · ${routeLine(d.cities, 3)}` : routeLine(d.cities, 3), { fill: SOFT }),
+      text(pad, H - 120, 34, d.days ? `${d.days} days · ${routeLine(d.cities, 3)}` : routeLine(d.cities, 3), { fill: S.sub }),
   );
 }
 
 /** A big countdown: "12 days until Lisbon". */
-export function countdownCard(d: TripShareData, where: string, left: number, p: Map<string, string>): string {
+export function countdownCard(d: TripShareData, where: string, left: number, p: Map<string, string>, st: CardStyle = CARD_STYLES.classic): string {
+  S = photoStyle(st);
   const { width: W, height: H } = STORY;
   const pad = 80;
   const num = left === 0 ? 'Today' : String(left);
@@ -323,23 +341,24 @@ export function countdownCard(d: TripShareData, where: string, left: number, p: 
   return svg(
     STORY,
     photo(d.cover ? p.get(d.cover) : undefined, 0, 0, W, H) +
-      `<rect width="${W}" height="${H}" fill="${INK}" fill-opacity="0.55"/>` +
+      `<rect width="${W}" height="${H}" fill="${S.bg}" fill-opacity="0.55"/>` +
       shade(0, H * 0.5, W, H * 0.5, 0, 0.9) +
-      brandTag(pad - 16, 90) +
+      brandTag(pad - 16, 90, { style: S }) +
       text(W / 2, 760, numSize, num, { weight: 800, anchor: 'middle' }) +
-      text(W / 2, 860, 52, left === 0 ? "WE'RE OFF" : left === 1 ? 'DAY TO GO' : 'DAYS TO GO', { weight: 800, fill: Accent, anchor: 'middle', spacing: 8 }) +
+      text(W / 2, 860, 52, left === 0 ? "WE'RE OFF" : left === 1 ? 'DAY TO GO' : 'DAYS TO GO', { weight: 800, fill: S.accent, anchor: 'middle', spacing: 8 }) +
       lines(`until ${where}`, 20, 2)
-        .map((l, k) => text(W / 2, 1010 + k * 84, 76, l, { weight: 800, anchor: 'middle' }))
+        .map((l, k) => text(W / 2, 1010 + k * 84, 76, T(l), { weight: S.titleWeight, anchor: 'middle' }))
         .join('') +
-      (d.when ? text(W / 2, 1220, 42, d.when, { fill: SOFT, anchor: 'middle' }) : '') +
-      text(W / 2, H - 140, 34, routeLine(d.cities, 4), { fill: '#e4ecea', anchor: 'middle' }),
+      (d.when ? text(W / 2, 1220, 42, d.when, { fill: S.sub, anchor: 'middle' }) : '') +
+      text(W / 2, H - 140, 34, routeLine(d.cities, 4), { fill: S.sub, anchor: 'middle' }),
   );
 }
 
 export type PollOptionCard = { title: string; sub?: string; photo?: string };
 
 /** "Help us pick": two (up to four) options side by side or stacked, and where to vote. */
-export function pollCard(question: string, options: PollOptionCard[], voteAt: string, p: Map<string, string>): string {
+export function pollCard(question: string, options: PollOptionCard[], voteAt: string, p: Map<string, string>, st: CardStyle = CARD_STYLES.classic): string {
+  S = st;
   const { width: W, height: H } = STORY;
   const pad = 64;
   const opts = options.slice(0, 4);
@@ -352,24 +371,24 @@ export function pollCard(question: string, options: PollOptionCard[], voteAt: st
   opts.forEach((o, k) => {
     const y = top + k * (h + gap);
     tiles +=
-      photo(o.photo ? p.get(o.photo) : undefined, pad, y, W - pad * 2, h, 28) +
+      photo(o.photo ? p.get(o.photo) : undefined, pad, y, W - pad * 2, h, 28, true) +
       shade(pad, y + h * 0.35, W - pad * 2, h * 0.65, 0, 0.88) +
-      `<circle cx="${pad + 70}" cy="${y + 70}" r="44" fill="${Accent}"/>` +
-      text(pad + 70, y + 86, 46, letters[k], { weight: 800, anchor: 'middle' }) +
+      `<circle cx="${pad + 70}" cy="${y + 70}" r="44" fill="${S.accent}"/>` +
+      text(pad + 70, y + 86, 46, letters[k], { weight: 800, anchor: 'middle', fill: S.onAccent }) +
       lines(o.title, 26, 2)
         .map((l, j, all) => text(pad + 36, y + h - 40 - (o.sub ? 48 : 0) - (all.length - 1 - j) * 56, 50, l, { weight: 800 }))
         .join('') +
-      (o.sub ? text(pad + 36, y + h - 36, 32, o.sub, { fill: SOFT }) : '');
+      (o.sub ? text(pad + 36, y + h - 36, 32, o.sub, { fill: S.sub }) : '');
   });
   const q = lines(question, 24, 2);
   return svg(
     STORY,
-    brandTag(pad - 8, 90) +
-      text(pad, 270, 40, 'HELP US PICK', { weight: 800, fill: Accent, spacing: 6 }) +
+    brandTag(pad - 8, 90, { style: S }) +
+      text(pad, 270, 40, 'HELP US PICK', { weight: 800, fill: S.accent, spacing: 6 }) +
       q.map((l, k) => text(pad, 350 + k * 76, 68, l, { weight: 800 })).join('') +
       tiles +
-      `<rect x="${pad}" y="${H - 230}" width="${W - pad * 2}" height="120" rx="60" fill="${Accent}"/>` +
-      text(W / 2, H - 186, 30, 'VOTE AT', { weight: 800, anchor: 'middle', spacing: 4, fill: '#dff5f1' }) +
-      text(W / 2, H - 138, 40, voteAt, { weight: 800, anchor: 'middle' }),
+      `<rect x="${pad}" y="${H - 230}" width="${W - pad * 2}" height="120" rx="60" fill="${S.accent}"/>` +
+      text(W / 2, H - 186, 30, 'VOTE AT', { weight: 800, anchor: 'middle', spacing: 4, fill: S.onAccent }) +
+      text(W / 2, H - 138, 40, voteAt, { weight: 800, anchor: 'middle', fill: S.onAccent }),
   );
 }

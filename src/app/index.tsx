@@ -16,6 +16,7 @@ import { BonusCard } from '@/components/bonus-card';
 import { Shelf } from '@/components/shelf';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
+import { WelcomeCard } from '@/components/welcome-ui';
 import { localToday } from '@/components/today-view';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -302,6 +303,8 @@ export default function HomeScreen() {
         </ThemedText>
       </View>
 
+      <WelcomeCard />
+
       <HomeSlider slides={slides} />
 
       <QuickDoors />
@@ -431,7 +434,7 @@ export default function HomeScreen() {
       )}
 
       {styleCities.length > 0 && (
-        <Shelf title={`Cities for ${listOf(styles_.map((x) => x.toLowerCase()))}`} more={{ href: '/cities/all', label: 'All cities' }}>
+        <Shelf title={`Cities for ${listOf(styles_.map((x) => x.toLowerCase()))}`} more={{ href: '/world/cities', label: 'All cities' }}>
           {styleCities.map((c) => (
             <CityCard key={c.key} city={c} />
           ))}

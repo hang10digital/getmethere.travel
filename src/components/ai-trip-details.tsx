@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'rea
 
 import { AirportField } from '@/components/airport-field';
 import { DateField } from '@/components/date-field';
+import { FamilyFace } from '@/components/family-face';
 import { SelectField } from '@/components/select-field';
 import { DreamField } from '@/components/dream-field';
 import { ThemedText } from '@/components/themed-text';
@@ -11,6 +12,7 @@ import { Chip, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { BUDGETS, CABINS, LENGTHS, STOPS, nextMonths, PACES, SEASONS, TRIP_TYPES, WHENS, whenSummary, type TripDetails } from '@/lib/ai-trip';
+import { familyLabel, useMyFamily, type FamilyMember } from '@/lib/family';
 import { MAX_STYLES, shortName, TRAVEL_STYLES } from '@/lib/profile';
 import { loadFriends, searchCatalog, type CatalogPlace } from '@/lib/api';
 import { friendLists, selectCurrentUser, selectFriendships, selectUsers, useStore } from '@/lib/store';
@@ -23,6 +25,7 @@ export function detailsSummary(d: TripDetails) {
     d.mustDo.length ? `${d.mustDo.length} must-do${d.mustDo.length === 1 ? '' : 's'}` : '',
     d.from && `from ${d.from}`,
     d.friends?.length ? `with ${d.friends.length} friend${d.friends.length === 1 ? '' : 's'}` : '',
+    d.family?.length ? `${d.family.length} from your family` : '',
     people > 1 || d.kids ? `${d.adults} adult${d.adults === 1 ? '' : 's'}${d.kids ? ` + ${d.kids} kid${d.kids === 1 ? '' : 's'}` : ''}` : '',
     TRIP_TYPES.find((t) => t.value === d.tripType)?.label,
     BUDGETS.find((b) => b.value === d.budget)?.label,
@@ -59,6 +62,20 @@ export function AiTripDetails({ value, onChange }: { value: TripDetails; onChang
     const on = value.friends.includes(id);
     const friends = on ? value.friends.filter((x) => x !== id) : [...value.friends, id].slice(0, 8);
     onChange({ ...value, friends, adults: on ? Math.max(1, value.adults - 1) : Math.max(value.adults + 1, 1 + friends.length) });
+  };
+  // Family members coming along: a kid adds to Kids, a grown-up to Adults (pets to neither).
+  const family = useMyFamily(me?.id);
+  const toggleFamily = (m: FamilyMember) => {
+    const on = value.family.includes(m.id);
+    const next = on ? value.family.filter((x) => x !== m.id) : [...value.family, m.id];
+    const step = on ? -1 : 1;
+    onChange({
+      ...value,
+      family: next,
+      kids: m.kind === 'kid' ? Math.max(0, value.kids + step) : value.kids,
+      adults: m.kind === 'adult' ? Math.max(1, value.adults + step) : value.adults,
+      tripType: !on && m.kind === 'kid' && !value.tripType ? 'family' : value.tripType,
+    });
   };
   const [months] = useState(() => nextMonths());
   const line = (label: string, hint: string | undefined, body: React.ReactNode, last = false) => (
@@ -165,6 +182,27 @@ export function AiTripDetails({ value, onChange }: { value: TripDetails; onChang
         ) : (
           <ThemedText type="small" themeColor="textSecondary">
             Add <Link href="/people?tab=friends" style={{ color: Accent }}>travel friends</Link> and you can plan with what they love too.
+          </ThemedText>
+        ),
+      )}
+      {line(
+        'Your family',
+        wide ? 'Ages, pets and needs shape the plan' : undefined,
+        family.list.length ? (
+          <Row>
+            {family.list.map((m) => (
+              <Chip
+                key={m.id}
+                label={familyLabel(m)}
+                selected={value.family.includes(m.id)}
+                leading={<FamilyFace member={m} size={20} />}
+                onPress={() => toggleFamily(m)}
+              />
+            ))}
+          </Row>
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            Travelling with kids or a pet? <Link href="/family" style={{ color: Accent }}>Add your family</Link> once and the planner plans around them.
           </ThemedText>
         ),
       )}
