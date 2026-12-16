@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
 import { Callout, PointList } from '@/components/article-ui';
 import { AirportField } from '@/components/airport-field';
@@ -12,6 +12,7 @@ import { formatDuration } from '@/lib/flight-times';
 import { airportCity } from '@/lib/geo-tools';
 import { usePageMeta } from '@/lib/page-meta';
 import { usePrefs } from '@/lib/prefs';
+import { useTheme } from '@/hooks/use-theme';
 import { dayShiftLabel, landingTime, placeAirport, todayIn } from '@/lib/time-tools';
 
 const num = (s: string) => Math.max(0, Math.round(Number(s.replace(/[^\d]/g, '')) || 0));
@@ -23,6 +24,8 @@ const num = (s: string) => Math.max(0, Math.round(Number(s.replace(/[^\d]/g, '')
 export default function LandingTimeTool() {
   usePageMeta({ title: 'What time will I land? Arrival time calculator', description: 'Put in where you leave from, when you take off and how long the flight is, and see the local time and date you land, across time zones and the date line.' });
   const hour12 = usePrefs().timeFormat !== '24h';
+  const theme = useTheme();
+  const box = { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16, textAlign: 'center' as const, color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background };
   const [from, setFrom] = useState('LAX');
   const [to, setTo] = useState('NRT');
   const a = placeAirport(from);
@@ -51,22 +54,23 @@ export default function LandingTimeTool() {
           <AirportField label="From" value={from} onChange={setFrom} placeholder="City or airport" style={{ flex: 1, minWidth: 220 }} />
           <AirportField label="To" value={to} onChange={setTo} placeholder="City or airport" style={{ flex: 1, minWidth: 220 }} />
         </Row>
-        <Row style={{ gap: Spacing.three, flexWrap: 'wrap' }}>
-          <View style={{ width: 160 }}>
-            <Field label="Take-off date" value={day} onChangeText={setDay} placeholder="2026-12-20" maxLength={10} />
-          </View>
-          <View style={{ width: 120 }}>
-            <Field label="Local time" value={time} onChangeText={setTime} placeholder="11:30" maxLength={5} />
-          </View>
-          <View style={{ width: 100 }}>
-            <Field label="Hours" value={hrs} onChangeText={setHrs} placeholder="11" keyboardType="number-pad" maxLength={2} />
-          </View>
-          <View style={{ width: 100 }}>
-            <Field label="Minutes" value={mins} onChangeText={setMins} placeholder="30" keyboardType="number-pad" maxLength={2} />
+        <Row style={{ gap: Spacing.three, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <Field label="Take-off date" width={150} value={day} onChangeText={setDay} placeholder="2026-12-20" maxLength={10} />
+          <Field label="Take-off time" width={120} value={time} onChangeText={setTime} placeholder="11:30" maxLength={5} />
+          <View style={{ gap: Spacing.one }}>
+            <ThemedText type="smallBold">
+              Flight length <ThemedText type="small" themeColor="textSecondary">(optional)</ThemedText>
+            </ThemedText>
+            <Row style={{ gap: Spacing.two, alignItems: 'center' }}>
+              <TextInput value={hrs} onChangeText={setHrs} placeholder="11" keyboardType="number-pad" maxLength={2} accessibilityLabel="Flight length, hours" placeholderTextColor={theme.textSecondary} style={[box, { width: 64 }]} />
+              <ThemedText themeColor="textSecondary">h</ThemedText>
+              <TextInput value={mins} onChangeText={setMins} placeholder="30" keyboardType="number-pad" maxLength={2} accessibilityLabel="Flight length, minutes" placeholderTextColor={theme.textSecondary} style={[box, { width: 64 }]} />
+              <ThemedText themeColor="textSecondary">m</ThemedText>
+            </Row>
           </View>
         </Row>
         <ThemedText type="small" themeColor="textSecondary">
-          Times as 24-hour, like 18:45. Flight length is optional.
+          Take-off time is local to where you leave from, as 24-hour (18:45). Add the flight length from your booking for an exact answer; leave it empty for our estimate.
         </ThemedText>
         {land && a && b ? (
           <View style={{ gap: Spacing.two }}>

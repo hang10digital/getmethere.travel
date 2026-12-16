@@ -48,7 +48,7 @@ export default function WorldClockTool() {
   return (
     <Screen>
       <ResourcesTabs active="tools" />
-      <ToolPage title="World clock" intro="The time now around the world, and the best times to call home.">
+      <ToolPage wide title="World clock" intro="The time now around the world, and the best times to call home.">
         <InfoTable
           head={['Place', 'Now', 'Difference']}
           rows={places.map((a, i) => [`**${a.city}**`, `${timeIn(a.tz, now)} · ${dayIn(a.tz, now)}`, i === 0 ? 'First place' : hoursLabel(tzOffset(a.tz, now) - tzOffset(places[0].tz, now))])}

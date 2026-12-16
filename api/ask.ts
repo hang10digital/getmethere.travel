@@ -22,6 +22,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 
 import { airportInfo, airportPhoto, airportPlace, commonsUrl } from '../src/lib/airport-guide';
+import { TERMINAL_TRANSFERS, TRANSFERS_CHECKED } from '../src/lib/terminal-transfers';
 import { isShown, withAddedSource } from '../src/lib/data-trust';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
 import { climateFor , CLIMATE, CLIMATE_KEYS, climateName } from '../src/lib/climate-data';
@@ -249,7 +250,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: 'airport_info',
-    description: 'Facts about an airport by IATA code: name, city, how to get into town, home airlines. Returns a ref (a1) for a card.',
+    description: 'Facts about an airport by IATA code: name, city, how to get into town, home airlines, and for big US hubs which terminals are joined inside security (connections, "do I need to clear security again"). Returns a ref (a1) for a card.',
     input_schema: obj({ code: s('IATA code, e.g. "SAN".') }, ['code']),
   },
   {
@@ -1021,7 +1022,12 @@ function airportFacts(ctx: Ctx, input: Record<string, unknown>): string {
   const a = airportInfo(str(input.code, 3));
   if (!a) return 'Not an airport we know. Check the code.';
   const ref = refFor(ctx, 'a', { kind: 'airport', code: a.code, name: a.name, place: airportPlace(a), toTown: a.toTown, photo: airportPhoto(a.code) ? commonsUrl(airportPhoto(a.code)!, 960) : undefined });
-  return [`${ref} · ${a.name} (${a.code}), ${airportPlace(a)}`, a.summary, a.toTown && `Getting into town: ${a.toTown}`, a.airlines.length ? `Home airlines: ${a.airlines.slice(0, 8).join(', ')}` : '']
+  const tt = TERMINAL_TRANSFERS[a.code];
+  // Which terminals are joined inside security, for "do I need to go through security again at X".
+  const terminals = tt
+    ? `Changing terminals (checked ${TRANSFERS_CHECKED}): ${tt.airside.length ? `joined inside security: ${tt.airside.map((g) => g.join(', ')).join('; ')}${tt.inside ? ` (by ${tt.inside})` : ''}. ` : 'no terminals are joined inside security. '}${tt.outside ? `Otherwise leave security, take ${tt.outside} and go through security again. ` : ''}${Object.values(tt.pairNotes ?? {}).join(' ')} Our layover checker works out the time: /resources/tools/layover`
+    : '';
+  return [`${ref} · ${a.name} (${a.code}), ${airportPlace(a)}`, a.summary, a.toTown && `Getting into town: ${a.toTown}`, a.airlines.length ? `Home airlines: ${a.airlines.slice(0, 8).join(', ')}` : '', terminals]
     .filter(Boolean)
     .join('\n');
 }

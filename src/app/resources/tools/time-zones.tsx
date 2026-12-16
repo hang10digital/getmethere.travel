@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { Callout, InfoTable, PointList } from '@/components/article-ui';
 import { AirportField } from '@/components/airport-field';
@@ -55,12 +55,8 @@ export default function TimeZonesTool() {
         }>
         <Row style={{ gap: Spacing.three, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <AirportField label="When it’s… in" value={from} onChange={setFrom} placeholder="City or airport" style={{ flex: 1, minWidth: 220 }} />
-          <View style={{ width: 160 }}>
-            <Field label="Date" value={day} onChangeText={setDay} placeholder="2026-12-20" maxLength={10} />
-          </View>
-          <View style={{ width: 120 }}>
-            <Field label="Time (24-hour)" value={time} onChangeText={setTime} placeholder="09:00" maxLength={5} />
-          </View>
+          <Field width={160} label="Date" value={day} onChangeText={setDay} placeholder="2026-12-20" maxLength={10} />
+          <Field width={120} label="Time (24-hour)" value={time} onChangeText={setTime} placeholder="09:00" maxLength={5} />
         </Row>
         <Row style={{ gap: Spacing.two, flexWrap: 'wrap' }}>
           {TIMES.map((t) => (
