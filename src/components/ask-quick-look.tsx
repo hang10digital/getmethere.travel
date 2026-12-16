@@ -111,7 +111,7 @@ export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards
   const head = (
     <View style={[styles.head, { borderBottomColor: theme.backgroundSelected }]}>
       <ThemedText type="smallBold" style={styles.headKicker} numberOfLines={1}>
-        {card.kind === 'howto' && card.travel ? 'Travel how-to' : KICKER[card.kind]}
+        {card.kind === 'howto' && card.path.startsWith('/how-to') ? (card.path.startsWith('/how-to/currency') ? 'Travel tool' : 'Travel how-to') : KICKER[card.kind]}
       </ThemedText>
       {count > 1 ? (
         <View style={styles.nav}>
@@ -339,8 +339,8 @@ function Body({ card }: { card: LookCard }) {
   if (card.kind === 'howto') {
     return (
       <>
-        <Banner colors={['#0f4a44', '#0E9F8B']} icon={card.photo ? '' : '💡'} image={card.photo} />
-        <Title title={card.title} sub={card.travel ? 'Travel how-to · checked against official sources' : 'Rewards'} />
+        <Banner colors={['#0f4a44', '#0E9F8B']} icon={card.photo ? '' : card.path.startsWith('/how-to/currency') ? '💱' : '💡'} image={card.photo} />
+        <Title title={card.title} sub={card.travel ? 'Travel how-to · checked against official sources' : card.path.startsWith('/how-to') ? 'Travel how-to' : 'Rewards'} />
         <ThemedText type="small" style={{ lineHeight: 20 }}>
           {card.blurb}
         </ThemedText>
