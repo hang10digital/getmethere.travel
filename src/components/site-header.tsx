@@ -14,15 +14,17 @@ import { friendLists, selectAllUnreadMentions, selectCurrentUser, selectFriendsh
 
 import { AccountMenu } from './account-menu';
 import { EXPLORE_PATHS } from './explore-ui';
+import { discoverSectionFor } from './section-bar';
 import { NotificationBell } from './notifications-ui';
+import { SiteSearchButton } from './site-search';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
+// No Home link: the logo goes home.
 const LINKS = [
-  { href: '/', label: 'Home', signedIn: true },
-  { href: '/discover', label: 'Discover', signedIn: false },
-  { href: '/trips', label: 'My travel', signedIn: false },
-  { href: '/trips/ai', label: '✨ AI', signedIn: false },
+  { href: '/discover', label: 'Discover' },
+  { href: '/trips', label: 'My travel' },
+  { href: '/trips/ai', label: '✨ AI' },
 ] as const;
 
 /** The signed-in traveller's Travel credits, kept fresh as AI features spend them. Null when signed out or unreadable. */
@@ -68,6 +70,7 @@ export function SiteHeader() {
   // The bell, light/dark switch and account menu: on the links row on wide screens, beside the brand on phones.
   const tools = (
     <>
+      <SiteSearchButton />
       {user ? <NotificationBell userId={user.id} /> : null}
       <Pressable
         accessibilityRole="button"
@@ -102,12 +105,10 @@ export function SiteHeader() {
         </Link>
         {phone ? <View style={styles.tools}>{tools}</View> : null}
         <View style={phone ? styles.phoneLinks : styles.links}>
-          {LINKS.filter((l) => user || !l.signedIn).map((l) => {
+          {LINKS.map((l) => {
             const active =
-              l.href === '/'
-                ? pathname === '/'
-                : l.href === '/discover'
-                ? pathname.startsWith('/discover') || pathname.startsWith('/places') || pathname.startsWith('/lounges') || EXPLORE_PATHS.some((p) => pathname.startsWith(p))
+              l.href === '/discover'
+                ? pathname.startsWith('/discover') || pathname.startsWith('/places') || pathname.startsWith('/lounges') || EXPLORE_PATHS.some((p) => pathname.startsWith(p)) || !!discoverSectionFor(pathname)
                 : l.href === '/trips'
                   ? pathname.startsWith('/trips') && !pathname.startsWith('/trips/ai')
                   : pathname.startsWith(l.href);

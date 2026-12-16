@@ -9,7 +9,7 @@ import { ThemedText } from './themed-text';
 
 export type TripTab = 'home' | 'trips';
 // Lists and Sample days moved to Discover → World (they're about places, not whole trips).
-const TABS: { value: TripTab; label: string; href: '/discover' | '/discover/trips' }[] = [
+export const TRIP_TABS: { value: TripTab; label: string; href: '/discover' | '/discover/trips' }[] = [
   { value: 'home', label: 'Home', href: '/discover' },
   { value: 'trips', label: 'Trips', href: '/discover/trips' },
 ];
@@ -26,7 +26,7 @@ export function TripTabs({ active, intro }: { active: TripTab; intro?: string })
       intro={intro}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
-          {TABS.map((t) => {
+          {TRIP_TABS.map((t) => {
             const on = t.value === active;
             return (
               <Link key={t.value} href={t.href} asChild>

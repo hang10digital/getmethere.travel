@@ -8,7 +8,7 @@ import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
 export type RewardsTab = 'home' | 'airlines' | 'hotels' | 'cards' | 'transfers' | 'bonuses' | 'sweet-spots' | 'how-tos' | 'tools';
-const TABS: { value: RewardsTab; label: string; href: Href }[] = [
+export const REWARDS_TABS: { value: RewardsTab; label: string; href: Href }[] = [
   { value: 'home', label: 'Home', href: '/rewards' },
   { value: 'airlines', label: 'Airlines', href: '/rewards/airlines' },
   { value: 'hotels', label: 'Hotels', href: '/rewards/hotels' },
@@ -35,7 +35,7 @@ export function RewardsTabs({ active, intro }: { active: RewardsTab; intro?: str
       intro={intro}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
-          {TABS.map((t) => {
+          {REWARDS_TABS.map((t) => {
             const on = t.value === active;
             return (
               <Link key={t.value} href={t.href} asChild>
