@@ -2,6 +2,7 @@ import { Link, Redirect, router } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { SignInCard, YourDataCard } from '@/components/account-basics';
 import { SenderEmails } from '@/components/email-import';
 import { Check, Tag, tint } from '@/components/pricing-ui';
 import { SettingsShell } from '@/components/settings-shell';
@@ -46,11 +47,8 @@ function Billing({ user }: { user: User }) {
 
 
   return (
-    <SettingsShell tab="account" intro="How you sign in, your plan, Travel credits and what you've used this month.">
+    <SettingsShell tab="account" intro="How you sign in, your plan and Travel credits, what you've used this month, and your data.">
       <View style={styles.signedIn}>
-        <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
-          Signed in as <ThemedText type="smallBold">{user.email || '—'}</ThemedText>
-        </ThemedText>
         <Row style={{ alignItems: 'center', flexWrap: 'wrap', flexShrink: 1 }}>
           <Link href="/pricing">
             <ThemedText type="small" style={{ color: Accent }}>
@@ -85,8 +83,10 @@ function Billing({ user }: { user: User }) {
           <PlanSection user={user} />
           <CreditsSection user={user} />
           <AllowanceSection plan={user.plan} />
+          <YourDataCard user={user} />
         </View>
         <View style={narrow ? styles.full : styles.side}>
+          <SignInCard user={user} />
           <LimitsSection plan={user.plan} ownedCount={owned.length} owned={owned} />
           <HistorySection />
           <PaymentsSection free={plan.pricePerYear === 0} />
@@ -544,7 +544,7 @@ function TextLink({ label, href }: { label: string; href: string }) {
 }
 
 const styles = StyleSheet.create({
-  signedIn: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  signedIn: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: Spacing.two },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: Spacing.two },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four, alignItems: 'flex-start', marginTop: Spacing.three },
   main: { flexGrow: 2, flexShrink: 1, flexBasis: 480, gap: Spacing.four, minWidth: 280 },
