@@ -73,7 +73,7 @@ export function AskBox({ place }: { place?: string }) {
             }
           }}
           maxLength={ASK_MESSAGE_MAX}
-          placeholder={phone ? (place ? `Ask about ${place}…` : 'Where to go, how to get there…') : place ? `Where to eat, stay, how to get around ${place}…` : 'Where to go, how to get there, what people love…'}
+          placeholder={phone ? (place ? `Ask about ${place}…` : 'Where to go, what to see…') : place ? `Where to eat, stay, how to get around ${place}…` : 'Where to go, how to get there, what people love…'}
           placeholderTextColor={theme.textSecondary}
           style={[styles.input, { color: theme.text, height: box.height }]}
           accessibilityLabel={place ? `Ask AI about ${place}` : 'Ask AI a travel question'}

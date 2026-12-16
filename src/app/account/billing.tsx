@@ -356,6 +356,8 @@ const shortDate = (iso: string) => {
 /** Every payment: plans, credit packs and business listings, each with a receipt. */
 function HistorySection() {
   const theme = useTheme();
+  // Phones: the whole row opens the receipt, so a small arrow replaces the word and the description gets the room.
+  const phone = useWindowDimensions().width < 500;
   const [rows, setRows] = useState<Payment[] | null | undefined>(undefined);
   const [all, setAll] = useState(false);
   useEffect(() => {
@@ -405,7 +407,7 @@ function HistorySection() {
               </View>
               <ThemedText type="smallBold">{formatMoney(p.amount_cents, p.currency)}</ThemedText>
               <ThemedText type="small" style={{ color: Accent }}>
-                Receipt
+                {phone ? '›' : 'Receipt'}
               </ThemedText>
             </Pressable>
           ))}
