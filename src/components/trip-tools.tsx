@@ -62,6 +62,7 @@ export function TripTools({
   onPolls,
   pollCount,
   voteCount,
+  extra,
 }: {
   trip: Trip;
   items: ItineraryItem[];
@@ -86,6 +87,8 @@ export function TripTools({
   pollCount?: number;
   /** Polls you haven't voted on: the badge beside "Needs your vote". */
   voteCount?: number;
+  /** More rows at the end (phones: the local money line). */
+  extra?: ReactNode;
 }) {
   const [sharing, setSharing] = useState(false);
   const dated = items.some((i) => i.day);
@@ -122,6 +125,7 @@ export function TripTools({
       <ToolLink icon="share" label="Share trip" onPress={() => setSharing(true)} />
       {dated && Platform.OS === 'web' ? <ToolLink icon="calendarPlus" label="Add to calendar" hint="Downloads a calendar file with every plan" onPress={addToCalendar} /> : null}
       {planner && onDuplicate ? <ToolLink icon="copyPlus" label="Duplicate trip" hint="Makes a private copy you can change" onPress={onDuplicate} /> : null}
+      {extra}
     </>
   );
 

@@ -320,8 +320,8 @@ function Body({ card }: { card: LookCard }) {
   if (card.kind === 'howto') {
     return (
       <>
-        <Banner colors={['#0f4a44', '#0E9F8B']} icon="💡" />
-        <Title title={card.title} sub="Rewards" />
+        <Banner colors={['#0f4a44', '#0E9F8B']} icon={card.path.startsWith('/how-to/currency') ? '💱' : '💡'} />
+        <Title title={card.title} sub={card.path.startsWith('/how-to') ? 'Travel how-to' : 'Rewards'} />
         <ThemedText type="small" style={{ lineHeight: 20 }}>
           {card.blurb}
         </ThemedText>

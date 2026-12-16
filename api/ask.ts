@@ -41,6 +41,7 @@ import { LEARN } from '../src/lib/rewards-learn';
 import { askCardPath, askCityPath, linkSlug, PHOTO_CARD_KINDS, type AskCard } from '../src/lib/ask-cards';
 import { KIND_LABEL, ticketsInCity } from '../src/lib/ticket-catalog';
 import { fetchFares, IATA } from './_fares';
+import { convertWith, fetchRates } from './_rates';
 import { cardById, cleanWallet, membershipById, programById } from '../src/lib/wallet';
 import { aiBegin, aiClient, aiFinish, aiModel, fallbackOptions, minAskCredits, reply, rest, rpc, runClaude, SCOPE_RULES, signedInUser, type Me } from './_ai';
 
@@ -169,6 +170,19 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
     input_schema: obj({ code: s('IATA code, e.g. "SAN".') }, ['code']),
   },
   {
+    name: 'convert_currency',
+    description:
+      'Today’s exchange rate between two currencies (mid-market: ECB reference rates, others from ExchangeRate-API), with the date of the rates, and a card that opens our currency converter. Use for "how much is 50 euros in dollars", "what is the exchange rate in Japan", "is 3,000 baht a lot", and to convert a price into their own currency. Quote the result as approximate and say which day the rate is from.',
+    input_schema: obj(
+      {
+        amount: { type: 'number', description: 'The amount to convert. 1 for just the rate.' },
+        from: s('Three-letter currency code to convert from, e.g. "EUR".'),
+        to: s('Three-letter currency code to convert to. Their own currency (from <about_them>) if they gave none.'),
+      },
+      ['amount', 'from', 'to'],
+    ),
+  },
+  {
     name: 'fare_deals',
     description:
       'Real cheapest round-trip fares found recently from an airport (to one airport, or to anywhere), with dates, airline and stops. Use for "how much to fly to…", "cheapest place to fly", "is $X a good price". Quote only these prices.',
@@ -256,7 +270,7 @@ What you return (JSON):
 
 Who they are (<about_them>):
 - It may hold their home city and airport, upcoming trips, the cards, airline/hotel status and points in their wallet, places they saved, preferences they told Ask AI before, and the units and currency they use. Use it to make answers personal without being asked: flights from their home airport, ideas that fit their upcoming trips and saved places, lounges and points they can actually use, and their remembered preferences. Mention it lightly ("from San Diego", "your Sapphire Reserve gets you into…"), never list it back to them.
-- Write distances, temperatures, times and money the way <about_them> says (miles or km, °F or °C, 12 or 24 hour, their currency). Only convert prices a tool returned when you say it's approximate.
+- Write distances, temperatures, times and money the way <about_them> says (miles or km, °F or °C, 12 or 24 hour, their currency). Only convert prices a tool returned when you say it's approximate. For exchange rates and money conversions use convert_currency (real daily rates) rather than rates from memory.
 
 Links in the reply:
 - When you name a trip, place, list, sample day, neighbourhood, guide, airport, airline, hotel group, rewards program or city that a tool gave you a ref for, you can link it in the reply as [its name](ref), e.g. [La Jolla Cove](p2) or [San Diego](c1). The app turns these into links to its pages. Link each thing once, only with refs you got back. Never write web addresses.
@@ -866,6 +880,20 @@ function showDirections(ctx: Ctx, input: Record<string, unknown>): string {
   return `${refFor(ctx, 'd', { kind: 'directions', from, to, mode })}: a directions button from ${from} to ${to}. Include it in cards.`;
 }
 
+async function convertCurrency(ctx: Ctx, input: Record<string, unknown>): Promise<string> {
+  const from = str(input.from, 3).toUpperCase();
+  const to = (str(input.to, 3) || ctx.currency || 'USD').toUpperCase();
+  const amount = typeof input.amount === 'number' && Number.isFinite(input.amount) && input.amount > 0 ? input.amount : 1;
+  const rates = await fetchRates();
+  if (!rates) return 'Exchange rates are unavailable right now. Give a rough rate from your own knowledge and say it may be out of date.';
+  const out = convertWith(rates, amount, from, to);
+  const back = convertWith(rates, 1, to, from);
+  if (out === null || back === null) return `No rate for ${from} or ${to}. Use three-letter ISO codes (EUR, JPY, THB).`;
+  const n = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: x >= 100 ? 0 : x >= 1 ? 2 : 4 });
+  const ref = howtoRef(ctx, `/how-to/currency?from=${from}&to=${to}&amount=${amount}`, 'Currency converter', `${n(amount)} ${from} = ${n(out)} ${to} · rates from ${rates.date}`);
+  return `${n(amount)} ${from} = about ${n(out)} ${to} (1 ${from} = ${n(out / amount)} ${to}; 1 ${to} = ${n(back)} ${from}). Mid-market rates from ${rates.date}; banks and cards usually charge 0-3% more, exchange desks more. ${ref}: our currency converter, with a cheat sheet of everyday amounts. Include it in cards.`;
+}
+
 async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): Promise<string> {
   ctx.used?.add(name);
   switch (name) {
@@ -893,6 +921,8 @@ async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): 
       return myTrips(ctx, input);
     case 'fare_deals':
       return fareDeals(ctx, input);
+    case 'convert_currency':
+      return convertCurrency(ctx, input);
     case 'show_flights':
       return showFlights(ctx, input);
     case 'show_hotels':
