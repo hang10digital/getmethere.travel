@@ -71,15 +71,13 @@ const styles = StyleSheet.create({
   bar: { position: 'absolute', top: 0, left: 0, right: 0, padding: Spacing.three, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: Spacing.two },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, flexShrink: 1 },
   right: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, justifyContent: 'flex-end', flexShrink: 1 },
-  // Solid enough to read on a bright sky or a snowy photo, with a blur on the web.
+  // Quiet: a small see-through pill that reads on any photo without covering it (blur on the web).
   pill: {
-    backgroundColor: 'rgba(15,15,15,0.74)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
+    backgroundColor: 'rgba(0,0,0,0.32)',
     borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' } as object) : null),
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } as object) : null),
   },
-  label: { color: '#ffffff', fontWeight: '700' },
+  label: { color: '#ffffff', fontWeight: '600', fontSize: 12, lineHeight: 16 },
 });

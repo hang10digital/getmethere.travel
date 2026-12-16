@@ -6,10 +6,13 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { CARD_STYLE_LIST, CARD_STYLES, saveCardStyle, savedCardStyle, type CardStyle, type CardStyleId } from '@/lib/card-styles';
 import { leadOf, pollName } from '@/lib/options';
-import { buildRouteScene, canRecordVideo, drawRouteFrame, recordRouteVideo, recordsMp4, routeStill, VIDEO_SECONDS, type RouteScene } from '@/lib/route-video';
+import { localToday } from '@/lib/ai-trip';
+import { buildReelScene, drawReelFrame, REEL_MAX, type ReelScene } from '@/lib/reel-video';
+import { buildRouteScene, canRecordVideo, drawRouteFrame, recordCanvasVideo, recordRouteVideo, recordsMp4, routeStill, VIDEO_SECONDS, type RouteScene } from '@/lib/route-video';
 import { canNativeShare, copyText, siteUrl } from '@/lib/share';
 import { canMakeShareImage, makeShareImage, saveOrShareFiles, svgToPng } from '@/lib/share-image';
 import { makeSharePoll, pickLabel, pickUrl, sharePollInput } from '@/lib/share-polls';
+import { tripEnded, tripReel, type ReelSlide } from '@/lib/trip-recap';
 import {
   countdownCard,
   coverSlide,
@@ -33,13 +36,14 @@ import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Segmented } from './ui';
 
 /**
- * Share a trip on social: a 10-second route video (Reels, TikTok), a five-picture Instagram carousel, and
+ * Share a trip on social: a 10-second route video (Reels, TikTok), a photo reel video (the plans' photos one
+ * after another: a countdown before the trip, the recap after), a five-picture Instagram carousel, and
  * Story cards (the trip, "We're going!", a countdown, "Help us pick"). Everything is drawn on this device
  * from what the trip page already shows and nothing is stored; the only thing saved is a poll's options
  * when someone shares it for friends to vote on (share-polls.sql).
  */
 
-export type ShareMode = 'video' | 'post' | 'story';
+export type ShareMode = 'video' | 'reel' | 'post' | 'story';
 export type StoryKind = 'trip' | 'going' | 'countdown' | 'poll';
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'trip';
@@ -79,6 +83,9 @@ export function TripShareSheet({
   const canDraw = canMakeShareImage();
   const data = useMemo(() => tripShareData(trip, items, photoOf, people), [trip, items, photoOf, people]);
   const left = daysToGo(data);
+  const today = localToday();
+  const ended = tripEnded(trip, today);
+  const reel = useMemo(() => tripReel(trip, items, photoOf, today), [trip, items, photoOf, today]);
   const storyKinds: { value: StoryKind; label: string }[] = [
     { value: 'trip', label: 'Our trip' },
     ...(onTrip && left !== null ? [{ value: 'going' as StoryKind, label: "We're going!" }] : []),
@@ -146,6 +153,7 @@ export function TripShareSheet({
                 <Segmented
                   options={[
                     { value: 'video' as ShareMode, label: 'Route video' },
+                    ...(reel.length >= 2 ? [{ value: 'reel' as ShareMode, label: 'Photo reel' }] : []),
                     { value: 'post' as ShareMode, label: 'Carousel' },
                     { value: 'story' as ShareMode, label: 'Story' },
                   ]}
@@ -178,6 +186,9 @@ export function TripShareSheet({
                   </ThemedText>
                 </View>
                 {mode === 'video' ? <VideoMaker key={styleId} data={data} look={look} file={file} onDone={finish} onError={setError} /> : null}
+                {mode === 'reel' ? (
+                  <ReelMaker key={styleId} slides={reel} data={data} left={ended ? null : left} look={look} file={file} onDone={finish} onError={setError} />
+                ) : null}
                 {mode === 'post' ? <CarouselMaker data={data} look={look} photos={photos} file={file} onDone={finish} onError={setError} /> : null}
                 {mode === 'story' ? (
                   <>
@@ -268,15 +279,25 @@ export function TripShareSheet({
 
 type Done = (how: 'shared' | 'saved' | 'cancelled', what: string) => void;
 
-/** A canvas on the page (web): the route video plays here in a loop before it's recorded. */
-function LiveCanvas({ scene, height }: { scene: RouteScene | null; height: number }) {
+/** A canvas on the page (web): a video (route or photo reel) plays here in a loop before it's recorded. */
+function LiveCanvas({
+  size,
+  seconds,
+  draw,
+  height,
+}: {
+  size: { width: number; height: number } | null;
+  seconds: number;
+  draw: ((ctx: CanvasRenderingContext2D, t: number) => void) | null;
+  height: number;
+}) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   useEffect(() => {
     const el = host.current as unknown as HTMLElement | null;
-    if (!el || !scene || Platform.OS !== 'web') return;
+    if (!el || !size || !draw || Platform.OS !== 'web') return;
     const c = document.createElement('canvas');
-    c.width = scene.size.width;
-    c.height = scene.size.height;
+    c.width = size.width;
+    c.height = size.height;
     c.style.width = '100%';
     c.style.height = '100%';
     c.style.display = 'block';
@@ -286,8 +307,8 @@ function LiveCanvas({ scene, height }: { scene: RouteScene | null; height: numbe
     let raf = 0;
     const tick = () => {
       // Loop with a short pause on the end card.
-      const t = ((performance.now() - t0) / 1000) % (VIDEO_SECONDS + 1.2);
-      drawRouteFrame(ctx, scene, Math.min(t, VIDEO_SECONDS));
+      const t = ((performance.now() - t0) / 1000) % (seconds + 1.2);
+      draw(ctx, Math.min(t, seconds));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -295,10 +316,10 @@ function LiveCanvas({ scene, height }: { scene: RouteScene | null; height: numbe
       cancelAnimationFrame(raf);
       c.remove();
     };
-  }, [scene]);
+  }, [size, seconds, draw]);
   return (
     <View ref={host} style={[styles.preview, { height, aspectRatio: 9 / 16 }]}>
-      {scene ? null : <ActivityIndicator color={Accent} />}
+      {draw ? null : <ActivityIndicator color={Accent} />}
     </View>
   );
 }
@@ -310,6 +331,7 @@ function VideoMaker({ data, look, file, onDone, onError }: { data: TripShareData
   const [progress, setProgress] = useState<number | null>(null);
   const [video, setVideo] = useState<{ blob: Blob; ext: string } | null>(null);
   const canRecord = canRecordVideo();
+  const routeDraw = useMemo(() => (scene ? (ctx: CanvasRenderingContext2D, t: number) => drawRouteFrame(ctx, scene, t) : null), [scene]);
   useEffect(() => {
     let live = true;
     buildRouteScene(data, STORY, look)
@@ -339,7 +361,7 @@ function VideoMaker({ data, look, file, onDone, onError }: { data: TripShareData
   };
   return (
     <>
-      <LiveCanvas scene={scene} height={previewHeight()} />
+      <LiveCanvas size={scene?.size ?? null} seconds={VIDEO_SECONDS} draw={routeDraw} height={previewHeight()} />
       {!canRecord ? (
         <ThemedText type="small" themeColor="textSecondary">
           This browser can’t record video. Open the trip in Chrome or Safari to make it.
@@ -360,6 +382,98 @@ function VideoMaker({ data, look, file, onDone, onError }: { data: TripShareData
       )}
       <ThemedText type="small" themeColor="textSecondary">
         A 10-second vertical video of your route for Reels, TikTok and Stories.
+        {canRecord && !recordsMp4() ? ' This browser saves it as WebM; Safari or Chrome make an MP4 that Instagram takes directly.' : ''}
+      </ThemedText>
+    </>
+  );
+}
+
+/** The photo reel as a video: a countdown before the trip, the recap after (lib/reel-video.ts). */
+function ReelMaker({
+  slides,
+  data,
+  left,
+  look,
+  file,
+  onDone,
+  onError,
+}: {
+  slides: ReelSlide[];
+  data: TripShareData;
+  /** Days until the trip (null once it's over or undated). */
+  left: number | null;
+  look: CardStyle;
+  file: string;
+  onDone: Done;
+  onError: (m: string | null) => void;
+}) {
+  const { height: winH } = useWindowDimensions();
+  const [scene, setScene] = useState<ReelScene | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [video, setVideo] = useState<{ blob: Blob; ext: string } | null>(null);
+  const canRecord = canRecordVideo();
+  const upcoming = left !== null && left >= 0;
+  useEffect(() => {
+    let live = true;
+    const kicker = upcoming ? (left === 0 ? 'Today!' : left === 1 ? 'Tomorrow!' : `${left} days to go`) : data.start ? 'Trip recap' : 'Dream trip';
+    const endLine = upcoming
+      ? left! <= 1
+        ? 'Here we go!'
+        : `See you in ${left} days`
+      : data.start
+        ? 'What a trip.'
+        : 'One day soon.';
+    buildReelScene(slides, { title: data.title, kicker, when: data.when, endLine }, STORY, look)
+      .then((s) => live && setScene(s))
+      .catch((e: Error) => live && onError(e.message));
+    return () => {
+      live = false;
+    };
+    // Built once per open tab and style (the parent remounts this on a new style).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const draw = useMemo(() => (scene ? (ctx: CanvasRenderingContext2D, t: number) => drawReelFrame(ctx, scene, t) : null), [scene]);
+  const seconds = scene?.seconds ?? 0;
+  const make = async () => {
+    if (!scene) return;
+    onError(null);
+    setProgress(0);
+    try {
+      setVideo(await recordCanvasVideo(scene.size, scene.seconds, (ctx, t) => drawReelFrame(ctx, scene, t), setProgress));
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setProgress(null);
+    }
+  };
+  const save = async () => {
+    if (!video) return;
+    onDone(await saveOrShareFiles([{ blob: video.blob, name: `${file}-reel-${look.id}.${video.ext}` }], data.title), 'video');
+  };
+  return (
+    <>
+      <LiveCanvas size={scene?.size ?? null} seconds={seconds} draw={draw} height={Math.min(460, Math.round(winH * 0.42))} />
+      {!canRecord ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          This browser can’t record video. Open the trip in Chrome or Safari to make it.
+        </ThemedText>
+      ) : video ? (
+        <View style={styles.buttons}>
+          <Button label={canNativeShare() ? 'Save or share video' : 'Save video'} onPress={save} />
+          <Button label="Make it again" variant="secondary" onPress={make} />
+        </View>
+      ) : (
+        <View style={styles.buttons}>
+          <Button
+            label={progress !== null ? `Recording… ${Math.ceil(seconds * (1 - progress))}s` : 'Make the video'}
+            onPress={make}
+            disabled={!scene || progress !== null}
+          />
+        </View>
+      )}
+      <ThemedText type="small" themeColor="textSecondary">
+        {upcoming ? 'A countdown reel of what’s ahead, made from the photos on your plans' : 'Your trip’s photo reel'}, about {Math.round(seconds) || 20} seconds
+        for Reels, TikTok and Stories.{slides.length > REEL_MAX + 1 ? ` It uses the first ${REEL_MAX} photos.` : ''}
         {canRecord && !recordsMp4() ? ' This browser saves it as WebM; Safari or Chrome make an MP4 that Instagram takes directly.' : ''}
       </ThemedText>
     </>
