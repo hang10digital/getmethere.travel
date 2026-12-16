@@ -246,6 +246,7 @@ export default function FlightsScreen() {
   // On the search row (as on the Points tab), so the filter bar stays one line.
   const alert = (
     <CreateAlertButton
+      iconOnly
       start={{
         ...EMPTY_ALERT('cash'),
         from: from.trim(),
@@ -302,8 +303,8 @@ export default function FlightsScreen() {
               value={view}
               onChange={setView}
               options={[
-                { value: 'cards', label: 'Cards' },
-                { value: 'list', label: 'List' },
+                { value: 'cards', label: 'Cards', icon: 'grid' },
+                { value: 'list', label: 'List', icon: 'list' },
               ]}
             />
           </>
@@ -341,9 +342,8 @@ export default function FlightsScreen() {
       {/* Only when an airline filter is on, so no empty row adds space above the cards. */}
       {aboutAirlines.length ? <QuietLinks links={aboutAirlines} /> : null}
 
-      {!live ? (
-        <SampleNote what="fares" />
-      ) : fares.loading ? (
+      {/* No "sample fares" note: Mark knows they're samples until live fares are switched on. */}
+      {!live ? null : fares.loading ? (
         <SampleNote>Finding fares{fares.originCity ? ` from ${fares.originCity}` : ''}…</SampleNote>
       ) : fares.origin ? null : (
         <SampleNote>{"Type where you're flying from to see fares."}</SampleNote>

@@ -87,7 +87,7 @@ export default function FlightsHomeScreen() {
       <HomeSlider slides={slides} />
 
       {rest.length ? (
-        <Shelf title={from ? `More deals from ${from}` : 'More flight deals'} hint={live ? undefined : 'Sample fares for now'} more={{ href: '/flights/deals', label: 'All deals' }}>
+        <Shelf title={from ? `More deals from ${from}` : 'More flight deals'} more={{ href: '/flights/deals', label: 'All deals' }}>
           {rest.map((d) => (
             <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} />
           ))}
