@@ -8,7 +8,7 @@ import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
 export type WorldTab = 'home' | 'countries' | 'cities' | 'lists' | 'days';
-const TABS: { value: WorldTab; label: string; href: '/world' | '/world/countries' | '/world/cities' | '/world/lists' | '/world/days' }[] = [
+export const WORLD_TABS: { value: WorldTab; label: string; href: '/world' | '/world/countries' | '/world/cities' | '/world/lists' | '/world/days' }[] = [
   { value: 'home', label: 'Home', href: '/world' },
   { value: 'countries', label: 'Countries', href: '/world/countries' },
   { value: 'cities', label: 'Cities', href: '/world/cities' },
@@ -29,7 +29,7 @@ export function WorldTabs({ active, intro }: { active: WorldTab; intro?: string 
       intro={intro}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
-          {TABS.map((t) => {
+          {WORLD_TABS.map((t) => {
             const on = t.value === active;
             return (
               <Link key={t.value} href={t.href} asChild>

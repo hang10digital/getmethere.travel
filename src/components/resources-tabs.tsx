@@ -8,7 +8,7 @@ import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
 export type ResourcesTab = 'home' | 'where' | 'how-tos' | 'compare' | 'planes' | 'tools' | 'news';
-const TABS: { value: ResourcesTab; label: string; href: Href }[] = [
+export const RESOURCES_TABS: { value: ResourcesTab; label: string; href: Href }[] = [
   { value: 'home', label: 'Home', href: '/resources' },
   { value: 'where', label: 'Where to go', href: '/resources/where-to-go' },
   { value: 'how-tos', label: 'How-tos', href: '/resources/how-tos' },
@@ -31,7 +31,7 @@ export function ResourcesTabs({ active, intro }: { active: ResourcesTab; intro?:
       intro={intro}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
-          {TABS.map((t) => {
+          {RESOURCES_TABS.map((t) => {
             const on = t.value === active;
             return (
               <Link key={t.value} href={t.href} asChild>

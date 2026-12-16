@@ -1,4 +1,3 @@
-import { Link } from 'expo-router';
 import { Children, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
@@ -10,7 +9,7 @@ import { ThemedText } from './themed-text';
 import { HScroll } from '@/components/hscroll';
 
 export type ExploreTab = 'trips' | 'world' | 'flights' | 'hotels' | 'rewards' | 'resources';
-const TABS: { value: ExploreTab; label: string; href: '/discover' | '/world' | '/flights' | '/hotels' | '/rewards' | '/resources' }[] = [
+export const EXPLORE_TABS: { value: ExploreTab; label: string; href: '/discover' | '/world' | '/flights' | '/hotels' | '/rewards' | '/resources' }[] = [
   { value: 'trips', label: 'Trips', href: '/discover' },
   { value: 'world', label: 'World', href: '/world' },
   { value: 'flights', label: 'Flights', href: '/flights' },
@@ -18,36 +17,14 @@ const TABS: { value: ExploreTab; label: string; href: '/discover' | '/world' | '
   { value: 'rewards', label: 'Rewards', href: '/rewards' },
   { value: 'resources', label: 'Resources', href: '/resources' },
 ];
-export const EXPLORE_PATHS = [...TABS.map((t) => t.href).filter((h) => h !== '/discover'), '/how-to', '/news'];
+export const EXPLORE_PATHS = [...EXPLORE_TABS.map((t) => t.href).filter((h) => h !== '/discover'), '/how-to', '/news'];
 
 /** The Trips / World / Flights / Hotels / Rewards / Resources switch at the top of Explore. Each is its own page. */
-export function ExploreTabs({ active, intro, sub }: { active: ExploreTab; /** A line under the tabs; left out when empty. */ intro?: string; sub?: React.ReactNode }) {
-  const { width } = useWindowDimensions();
-  const small = width < 600 ? styles.smallTab : undefined;
-  const phone = width < 600;
-  const row = (
-    <View style={[styles.tabs, phone && styles.tabsPhone]} accessibilityRole="tablist">
-      {TABS.map((t) => (
-        <Link key={t.value} href={t.href} asChild>
-          <Pressable accessibilityRole="tab" accessibilityState={{ selected: active === t.value }}>
-            <ThemedText type="subtitle" themeColor={active === t.value ? 'text' : 'textSecondary'} style={StyleSheet.flatten([small, active === t.value ? undefined : styles.off])}>
-              {t.label}
-            </ThemedText>
-          </Pressable>
-        </Link>
-      ))}
-    </View>
-  );
+export function ExploreTabs({ intro, sub }: { active: ExploreTab; /** A line under the tabs; left out when empty. */ intro?: string; sub?: React.ReactNode }) {
+  // The six sections themselves live in the band under the site header (DiscoverSectionBar), which stays
+  // put on every Discover page, detail pages included. Here: the section's own tabs and its intro line.
   return (
     <View style={{ gap: Spacing.one }}>
-      {/* Phones: one line that slides sideways, instead of wrapping Resources onto a second row. */}
-      {phone ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll}>
-          {row}
-        </ScrollView>
-      ) : (
-        row
-      )}
       {sub}
       {intro ? <ThemedText themeColor="textSecondary">{intro}</ThemedText> : null}
     </View>
@@ -414,11 +391,6 @@ const styles = StyleSheet.create({
   menuFoot: { borderTopWidth: 1, marginTop: Spacing.one, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.one },
   more: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   moreButton: { borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one, alignItems: 'baseline' },
-  smallTab: { fontSize: 17, lineHeight: 24 },
-  tabsPhone: { flexWrap: 'nowrap', columnGap: Spacing.two + 6, paddingRight: Spacing.four },
-  tabsScroll: { flexGrow: 0, marginRight: -Spacing.four },
-  off: { opacity: 0.55 },
   searchMenu: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.two, gap: Spacing.one },
   searchCompact: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, fontSize: 15 },
   search: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 4, fontSize: 16 },

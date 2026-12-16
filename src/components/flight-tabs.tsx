@@ -8,7 +8,7 @@ import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
 export type FlightTab = 'home' | 'deals' | 'search' | 'points' | 'lounges' | 'airports' | 'airlines';
-const TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/deals' | '/flights/search' | '/flights/points' | '/flights/lounges' | '/flights/airports' | '/flights/airlines' }[] = [
+export const FLIGHT_TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/deals' | '/flights/search' | '/flights/points' | '/flights/lounges' | '/flights/airports' | '/flights/airlines' }[] = [
   { value: 'home', label: 'Home', href: '/flights' },
   { value: 'deals', label: 'Deals', href: '/flights/deals' },
   { value: 'search', label: 'Search', href: '/flights/search' },
@@ -31,7 +31,7 @@ export function FlightTabs({ active, intro }: { active: FlightTab; intro?: strin
       intro={intro}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
-          {TABS.map((t) => {
+          {FLIGHT_TABS.map((t) => {
             const on = t.value === active;
             return (
               <Link key={t.value} href={t.href} asChild>
