@@ -29,6 +29,7 @@ import { formatDay } from '@/lib/dates';
 import { money } from '@/lib/deals';
 import { directionsUrl } from '@/lib/directions';
 import { cityOf, legItem, tripDates, tripTitle, useFlightSearch, type Cabin, type SearchFlight } from '@/lib/flight-search';
+import { pickFlights } from '@/lib/flight-picks';
 import { formatDuration } from '@/lib/flight-times';
 import { useHotelSearch } from '@/lib/hotel-search';
 import { askToJoin } from '@/lib/join-prompt';
@@ -1369,7 +1370,7 @@ function CompareCard({ card, narrow }: { card: Extract<AskCard, { kind: 'compare
 function FlightsCard({ card }: { card: Extract<AskCard, { kind: 'flights' }> }) {
   const theme = useTheme();
   const { loading, answer } = useFlightSearch({ from: card.from, to: card.to, depart: card.depart, ret: card.return, adults: card.adults, cabin: card.cabin as Cabin | undefined });
-  const flights = [...(answer?.flights ?? [])].sort((a, b) => a.price - b.price).slice(0, 3);
+  const flights = pickFlights(answer?.flights ?? []);
   const q = new URLSearchParams({ from: card.from, to: card.to, depart: card.depart, ...(card.return ? { return: card.return } : {}), ...(card.adults ? { adults: String(card.adults) } : {}) });
   const party = card.adults ?? 1;
   return (
@@ -1386,7 +1387,7 @@ function FlightsCard({ card }: { card: Extract<AskCard, { kind: 'flights' }> }) 
           </ThemedText>
         </View>
       ) : flights.length ? (
-        flights.map((f) => <FlightRow key={f.id} f={f} party={party} border={theme.backgroundSelected} />)
+        flights.map(({ f, tag }) => <FlightRow key={f.id} f={f} tag={tag} party={party} border={theme.backgroundSelected} />)
       ) : (
         <ThemedText type="small" themeColor="textSecondary">
           {answer?.error === 'slow-down'
@@ -1400,7 +1401,7 @@ function FlightsCard({ card }: { card: Extract<AskCard, { kind: 'flights' }> }) 
   );
 }
 
-function FlightRow({ f, party, border }: { f: SearchFlight; party: number; border: string }) {
+function FlightRow({ f, tag, party, border }: { f: SearchFlight; tag?: string; party: number; border: string }) {
   const theme = useTheme();
   const t = (iso?: string) => (iso ? formatTime(iso.slice(11, 16)) : '');
   const add = () =>
@@ -1419,6 +1420,11 @@ function FlightRow({ f, party, border }: { f: SearchFlight; party: number; borde
         <ThemedText type="smallBold">
           {t(f.out.depart)}
           {f.out.arrive ? ` – ${t(f.out.arrive)}` : ''}
+          {tag ? (
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+              {`  ${tag}`}
+            </ThemedText>
+          ) : null}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {[f.airline, f.out.minutes ? formatDuration(f.out.minutes) : '', f.out.stops ? `${f.out.stops} stop${f.out.stops > 1 ? 's' : ''}` : 'Nonstop'].filter(Boolean).join(' · ')}
