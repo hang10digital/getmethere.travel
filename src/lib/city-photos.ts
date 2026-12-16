@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { CITY_COVERS } from './city-covers-data';
+import { commonsName, commonsThumb } from './commons';
 import { COUNTRY_COVERS } from './country-covers-data';
 import { contentEdits, useContentVersion } from './site-content';
 import { stockPhotos, type StockPhoto } from './stock-photos';
@@ -30,14 +31,7 @@ type City = { key: string; name: string; country?: string; photoUrl?: string };
 /** The Commons thumbnail width to load; one of Wikimedia's standard sizes, so it's cached on their side. */
 const WIDTH = 1280;
 
-export const commonsName = (file: string) => encodeURIComponent(file.replace(/ /g, '_'));
-
-/** A Commons file's thumbnail. PNGs and JPEGs keep their type; anything else is served as a JPEG. */
-export const commonsThumb = (file: string, path: string, width = WIDTH) => {
-  const f = commonsName(file);
-  const ext = /\.(jpe?g|png)$/i.test(file) ? '' : '.jpg';
-  return `https://upload.wikimedia.org/wikipedia/commons/thumb/${path}/${f}/${width}px-${f}${ext}`;
-};
+export { commonsName, commonsThumb };
 
 /** The hand-picked photo for a city, if it has one. */
 export function curatedCover(key: string): CityCover | null {

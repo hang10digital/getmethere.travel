@@ -6,7 +6,7 @@
 import { AIRLINE_GUIDE } from './airline-guide-data';
 import { AIRLINE_NAMES } from './airport-guide-data';
 import { AIRLINE_PHOTOS } from './airline-photos-data';
-import { commonsThumb } from './city-photos';
+import { commonsThumb } from './commons';
 import { hasAirportPage } from './airport-guide';
 import { LOUNGES, type Lounge } from './lounges';
 import { airlineFull } from './airline-guide-full';

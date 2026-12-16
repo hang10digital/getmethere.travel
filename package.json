@@ -56,7 +56,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "check:covers": "node scripts/check-covers.mjs",
-    "check:badges": "node scripts/check-badges.mjs"
+    "check:badges": "node scripts/check-badges.mjs",
+    "check:api": "node scripts/check-api-imports.mjs"
   },
   "private": true
 }
