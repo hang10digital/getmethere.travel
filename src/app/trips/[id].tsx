@@ -15,6 +15,7 @@ import { PlanManage, PlanMoves } from '@/components/plan-actions';
 import { JustChanged, useFlashedPlan, useScrollToFlashed } from '@/components/just-changed';
 import { CompactRow, DayHeader, dayPlaces, Expander, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type ItineraryView, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
 import { PlannerAvatars, ShareSheet, VisibilityPicker } from '@/components/share-sheet';
+import { FamilyFaces } from '@/components/trip-family';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
 import { JumpToToday, TodayCard, useTripNow } from '@/components/today-card';
@@ -36,6 +37,7 @@ import { CountryEssentials } from '@/components/country-essentials';
 import { TripDatesGrid } from '@/components/trip-dates-grid';
 import { TripPackingSheet } from '@/components/trip-packing';
 import { useTripAlbum } from '@/lib/trip-album';
+import { familyReminders, familySummary, useMyFamily, useTripFamily } from '@/lib/family';
 import { TripMap } from '@/components/trip-map';
 import { TripFiles } from '@/components/trip-files';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
@@ -178,6 +180,9 @@ export default function TripScreen() {
   // To-dos: plans marked To book plus loose ones (insurance...), for the people on the trip.
   const todos = useTripTodos(id, !!trip && isOnTrip(trip, user?.id));
   const album = useTripAlbum(id, !!trip && !!user && isOnTrip(trip, user.id));
+  // Kids, grown-ups and pets from people's profiles (family-members.sql): on the trip without being invited.
+  const family = useTripFamily(id, !!trip && !!user && isOnTrip(trip, user.id));
+  const myFamily = useMyFamily(user?.id);
   const todoList = useMemo(() => todoLines(plan, todos.todos), [plan, todos.todos]);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
@@ -278,7 +283,7 @@ export default function TripScreen() {
     return setItemCost(id, itemId, cost);
   };
   // Costs split across everyone going (and maybes), plus any guests the budget adds.
-  const splitPeople = trip ? budgetPeople(trip, money.budget) : null;
+  const splitPeople = trip ? budgetPeople(trip, money.budget, family.list) : null;
   const rates = useRates(currency, isPlanner && [...money.costs, ...money.expenses].some((c) => c.currency !== currency));
   // One photo per stay and activity across the trip: nothing repeats, and the cover counts.
   const photos = useTripPhotos(items, trip?.coverUrl);
@@ -1053,6 +1058,15 @@ export default function TripScreen() {
     }
   };
 
+  // Reminders for the family on this trip (child passports abroad, car seats, lap infants, pet-friendly stays).
+  const familyTips = family.list.length
+    ? familyReminders(family.list, {
+        abroad: moneyCurrencies.length > 0,
+        flights: plan.some((i) => i.category === 'travel' && i.subtype === 'flight'),
+        car: plan.some((i) => (i.category === 'other' && i.subtype === 'car-rental') || (i.category === 'travel' && i.subtype === 'car')),
+        stays: plan.some((i) => i.category === 'stay'),
+      })
+    : [];
   const peopleRow = (
     <>
       {!onTrip ? <TripAuthorBar trip={trip} owner={owner} onError={setError} onCopy={onCopy} /> : null}
@@ -1061,11 +1075,21 @@ export default function TripScreen() {
         <View style={styles.plannersRow}>
           <Pressable onPress={() => setSharing(true)} style={styles.plannersLeft} accessibilityRole="button">
             <PlannerAvatars people={people} online={online} size={26} max={4} />
+            <FamilyFaces family={family.list} size={22} max={4} />
             <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
-              {groupSummary(trip)}
+              {family.list.length
+                ? `${groupSummary(trip).replace(/^Just you so far$/, 'You')} + ${familySummary(family.list)}`
+                : groupSummary(trip)}
               {online.length ? ` · ${online.join(', ')} here now` : ''}
             </ThemedText>
           </Pressable>
+          {myFamily.list.length && !myFamily.list.some((m) => family.list.some((f) => f.id === m.id)) ? (
+            <Pressable onPress={() => setSharing(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Bring your family on this trip">
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+                + Family
+              </ThemedText>
+            </Pressable>
+          ) : null}
           <Pressable onPress={() => setSharing(true)} hitSlop={8} accessibilityRole="button">
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
               {editable ? 'Invite' : "Who's going"}
@@ -1358,7 +1382,17 @@ export default function TripScreen() {
         {wide ? null : todayCard}
         {wide ? null : overview(true)}
         <View style={wide ? styles.mainCol : { gap: Spacing.four }}>
-      {onTrip && <ShareSheet trip={trip} people={people} online={online} visible={sharing} onClose={() => setSharing(false)} />}
+      {onTrip && (
+        <ShareSheet
+          trip={trip}
+          people={people}
+          online={online}
+          visible={sharing}
+          onClose={() => setSharing(false)}
+          family={family}
+          familyReminders={familyTips}
+        />
+      )}
 
       {myMembership && myMembership.rsvp === 'invited' ? (
         <View style={[styles.invite, { backgroundColor: theme.backgroundElement }]}>
@@ -1857,7 +1891,7 @@ export default function TripScreen() {
           missingExpenses={money.missingExpenses}
           budget={money.budget}
           payments={money.payments}
-          people={budgetPeople(trip, money.budget)}
+          people={splitPeople ?? budgetPeople(trip, money.budget, family.list)}
           group={people}
           userId={user?.id ?? null}
           missingTables={money.missingTables}

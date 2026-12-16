@@ -217,11 +217,14 @@ export function Chip({
   selected,
   onPress,
   user,
+  leading,
 }: {
   label: string;
   selected?: boolean;
   onPress?: () => void;
   user?: Pick<User, 'id' | 'name' | 'avatarUrl'>;
+  /** A small picture before the label (a family member's face), drawn like `user`'s avatar. */
+  leading?: ReactNode;
 }) {
   const look = useChipStyle(!!selected);
   return (
@@ -229,8 +232,8 @@ export function Chip({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
-      style={({ pressed }) => [look.container, user && styles.personChip, pressed && { opacity: 0.8 }]}>
-      {user ? <Avatar user={user} size={20} /> : null}
+      style={({ pressed }) => [look.container, (user || leading) ? styles.personChip : null, pressed && { opacity: 0.8 }]}>
+      {user ? <Avatar user={user} size={20} /> : leading}
       <ThemedText type="small" style={{ color: look.text, fontWeight: selected ? '600' : '400' }}>
         {label}
       </ThemedText>

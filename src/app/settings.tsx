@@ -58,6 +58,7 @@ export default function SettingsScreen() {
           <Section title="More">
             <View style={{ gap: Spacing.two }}>
               <CardAction label="Edit profile (name, username, home, photos)" onPress={() => router.push('/profile/edit')} />
+              <CardAction label="Your family (kids, pets)" onPress={() => router.push('/family')} />
               <CardAction label="Cards & memberships" onPress={() => router.push('/wallet')} />
               <CardAction label="Fare and points alerts" onPress={() => router.push('/alerts')} />
               <CardAction label="People (travel friends, following, find travellers)" onPress={() => router.push('/people')} />

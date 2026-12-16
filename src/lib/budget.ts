@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
+import { familyGuestId, type FamilyMember } from './family';
 import { membersOf } from './group';
 import { itemTime } from './item-types';
 import type { Category, ItineraryItem, Trip } from './types';
@@ -124,6 +125,8 @@ export type Guest = {
   /** 1, 2... among their person's guests, and how many guests that person has. */
   number: number;
   ofHost: number;
+  /** A family member from their person's profile (family-members.sql), not a budget guest: shown, never edited, in the budget's guest list. */
+  family?: Pick<FamilyMember, 'id' | 'kind' | 'birthYear' | 'avatar'>;
 };
 
 /** Currencies offered first. Any other three-letter code can be typed. */
@@ -549,7 +552,9 @@ export type BudgetPeople = {
   guestHosts: string[];
   /** The guests, with their ids and names, in the same order. */
   guestList: Guest[];
-  /** Named people + guests. */
+  /** Family members on the trip who share costs (kids and grown-ups; pets don't): in guestList, after the budget guests. */
+  family: number;
+  /** Named people + guests + family. */
   travellers: number;
   /** Everyone on the trip who isn't coming ("Can't make it"): left out of shared plans. */
   out: Set<string>;
@@ -558,6 +563,7 @@ export type BudgetPeople = {
 export function budgetPeople(
   trip: Pick<Trip, 'ownerId' | 'memberIds' | 'members'>,
   budget: Pick<TripBudget, 'travellers' | 'guestHosts' | 'guestIds' | 'guestNames' | 'guestPicked'> | null,
+  family: FamilyMember[] = [],
 ): BudgetPeople {
   const members = membersOf(trip);
   const coming = members.filter((m) => m.rsvp === 'going' || m.rsvp === 'maybe');
@@ -574,13 +580,28 @@ export function budgetPeople(
     return { id: ids[i], host, name: budget?.guestNames?.[i]?.trim() || null, picked: !!budget?.guestPicked?.[i], number: count.get(host)!, ofHost: 0 };
   });
   for (const g of guestList) g.ofHost = count.get(g.host) ?? 1;
+  // Family members ride along with their person like guests (their part rolls up to them). Pets come
+  // too but never take a share; family whose person isn't coming (or has left) drop out.
+  const kin: Guest[] = family
+    .filter((f) => f.kind !== 'pet' && named.includes(f.ownerId))
+    .map((f) => ({
+      id: familyGuestId(f.id),
+      host: f.ownerId,
+      name: f.name,
+      picked: false,
+      number: 1,
+      ofHost: 1,
+      family: { id: f.id, kind: f.kind, birthYear: f.birthYear, avatar: f.avatar },
+    }));
+  guestList.push(...kin);
   return {
     named,
     maybes: new Set(coming.filter((m) => m.rsvp === 'maybe').map((m) => m.userId)),
     guests: guestHosts.length,
     guestHosts,
     guestList,
-    travellers: named.length + guestHosts.length,
+    family: kin.length,
+    travellers: named.length + guestHosts.length + kin.length,
     out: new Set(members.filter((m) => m.rsvp === 'no').map((m) => m.userId)),
   };
 }

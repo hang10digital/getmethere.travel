@@ -17,7 +17,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 
 import { fillFlights, flightPrefs, groundProblems, MAX_DRAFT_SEARCHES, type FillResult } from './_draft-flights';
-import { aiBegin, aiClient, aiFinish, aiModel, creditsFor, friendLine, runClaude, communityPicks, fallbackOptions, detailLines, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, recordCandidates, minDraftCredits, placesIn, reply, rest, SCOPE_RULES, signedInUser, type AiRun, type ChatTurn, type DraftItem, type Me, type TripDraft } from './_ai';
+import { aiBegin, aiClient, aiFinish, aiModel, creditsFor, friendLine, runClaude, communityPicks, fallbackOptions, detailLines, familyLine, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, recordCandidates, minDraftCredits, placesIn, reply, rest, SCOPE_RULES, signedInUser, type AiRun, type ChatTurn, type DraftItem, type Me, type TripDraft } from './_ai';
 
 const SCHEMA = {
   type: 'object',
@@ -135,6 +135,8 @@ async function draftTrip(user: Me, run: AiRun, model: string, prompt: string, bo
   const details = detailLines(body.details, home);
   const friends = await friendLine(user, body.details).catch(() => '');
   if (friends) details.push(friends);
+  const family = await familyLine(user, body.details, today).catch(() => '');
+  if (family) details.push(family);
   const set = body.details && typeof body.details === 'object' ? (body.details as { destinations?: unknown }).destinations : undefined;
   const wanted = Array.isArray(set) && set.length ? set.filter((x): x is string => typeof x === 'string') : placesIn(prompt);
   const [picks, been] = await Promise.all([communityPicks(user, wanted), pastPlaces(user, today)]);
