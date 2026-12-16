@@ -15,6 +15,7 @@ import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, pla
 import { catalogPlaceOf, itemPlaceName } from './plan-kind';
 import { compile, EMPTY_FILTERS, matches, norm, tripFacts, type Filters, type TripFacts } from './explore';
 import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
+import { ITEM_SELECT, itemFromRow, tripFromRow, type ItemRow } from './trip-rows';
 import { searchParams } from './explore-search-params';
 import { resetAlerts } from './fare-alerts';
 import { resetNotifications } from './notifications';
@@ -107,19 +108,6 @@ type TripRow = {
   destination?: string | null;
   owner?: ProfileRow | null;
 };
-type ItemRow = {
-  id: string;
-  trip_id: string;
-  category: Category;
-  subtype: string;
-  day: string | null;
-  sort_time: string | null; // HH:MM:SS
-  title: string;
-  details: ItemDetails;
-  created_by: string | null;
-  created_at?: string;
-};
-const ITEM_SELECT = 'id, trip_id, category, subtype, day, sort_time, title, details, created_by, created_at';
 
 // trip_members(*): role and rsvp come with travel-friends.sql; before that only user_id exists.
 const TRIP_SELECT = `*, trip_members(*), owner:profiles!trips_owner_id_fkey(${PROFILE_BASIC})`;
@@ -187,49 +175,8 @@ async function fetchProfiles(ids: string[]): Promise<ProfileRow[]> {
   return (basic.data ?? []) as ProfileRow[];
 }
 
-const toTrip = (r: TripRow): Trip => ({
-  id: r.id,
-  ownerId: r.owner_id,
-  title: r.title,
-  startDate: r.start_date,
-  endDate: r.end_date,
-  coverEmoji: r.cover_emoji,
-  coverUrl: r.cover_url ?? undefined,
-  visibility: r.visibility,
-  memberIds: (r.trip_members ?? []).map((m) => m.user_id),
-  members: (r.trip_members ?? []).map((m) => ({
-    userId: m.user_id,
-    role: m.role ?? 'planner',
-    rsvp: m.rsvp ?? 'going',
-    invitedBy: m.invited_by ?? undefined,
-  })),
-  destination: r.destination ?? undefined,
-  copiedFromId: r.copied_from_id ?? undefined,
-  likes: r.like_count,
-  copies: r.copy_count,
-  createdAt: r.created_at,
-  featured: !!r.featured_at,
-  isTemplate: !!r.is_template,
-  archived: !!r.archived_at,
-  stage: r.stage ?? undefined,
-  plannedStart: r.planned_start ?? undefined,
-  plannedEnd: r.planned_end ?? undefined,
-  roughMonth: r.rough_month ?? undefined,
-  clientId: r.client_id ?? undefined,
-});
-
-const toItem = (r: ItemRow): ItineraryItem => ({
-  id: r.id,
-  tripId: r.trip_id,
-  category: r.category,
-  subtype: r.subtype,
-  day: r.day,
-  time: r.sort_time ? r.sort_time.slice(0, 5) : null,
-  title: r.title,
-  details: r.details ?? {},
-  createdBy: r.created_by ?? '',
-  createdAt: r.created_at,
-});
+const toTrip = (r: TripRow): Trip => tripFromRow(r);
+const toItem = itemFromRow;
 
 function db() {
   if (!supabase) throw new Error('Supabase is not configured.');
@@ -942,7 +889,28 @@ export async function searchCatalog(typed: string, opts: { category?: 'stay' | '
   }
 }
 
-/** Loads every stored place photo (places.photo_url). Quietly empty until place-photos.sql has been run. */
+/**
+ * Stored photos of these places (place_photos_for in scale-page-reads.sql), into the store. Before that SQL
+ * has run, falls back to loading every stored photo once.
+ */
+let allPhotosFallback: Promise<void> | null = null;
+export async function loadPlacePhotosFor(keys: string[]) {
+  if (!supabase || !keys.length) return;
+  const out: Record<string, store.PlacePhoto> = {};
+  for (let i = 0; i < keys.length; i += 300) {
+    const { data, error } = await db().rpc('place_photos_for', { p_keys: keys.slice(i, i + 300) });
+    if (error) {
+      if (/function|schema cache|does not exist/i.test(error.message)) return (allPhotosFallback ??= loadPlacePhotos());
+      throw new Error(error.message);
+    }
+    for (const r of (data ?? []) as { city_key: string; slug: string; photo_url: string; photo_credit: string | null; photo_link: string | null }[]) {
+      out[`${r.city_key}/${r.slug}`] = { url: r.photo_url, credit: r.photo_credit ?? undefined, link: r.photo_link ?? undefined };
+    }
+  }
+  store.cachePlacePhotos(out, false);
+}
+
+/** Loads every stored place photo (places.photo_url): admin photo tools only. Quietly empty until place-photos.sql has been run. */
 export async function loadPlacePhotos() {
   const out: Record<string, store.PlacePhoto> = {};
   if (supabase) {
@@ -1268,24 +1236,27 @@ export async function loadFollows(userId: string) {
   if (ids.length) store.cacheUsers((await fetchProfiles(ids)).map((r) => toUser(r)));
 }
 
-/** Everyone's follows, for follower counts and "followed by" lines on the people page. Empty until follows.sql has run. */
-export async function loadAllFollows() {
+/**
+ * Follows for the people page: follower and following counts for these people, which of them the people you
+ * follow follow ("followed by"), and your own followers and following (scale-rollups.sql). Never the whole graph.
+ */
+export async function loadPeopleFollows(ids: string[]) {
   if (!supabase) return;
-  const edges: { follower: string; followee: string }[] = [];
-  const PAGE = 1000;
-  for (let from = 0; from < 20000; from += PAGE) {
-    const { data, error } = await db()
-      .from('follows')
-      .select('follower_id, followee_id')
-      .order('follower_id')
-      .order('followee_id')
-      .range(from, from + PAGE - 1);
-    if (error) return;
-    const rows = data ?? [];
-    edges.push(...rows.map((r) => ({ follower: r.follower_id as string, followee: r.followee_id as string })));
-    if (rows.length < PAGE) break;
+  const want = [...new Set(ids)].slice(0, 500);
+  const me = store.selectCurrentUser(storeSnapshot());
+  const [counts, edges] = await Promise.all([
+    want.length ? db().rpc('follow_counts', { p_ids: want }) : Promise.resolve({ data: [], error: null }),
+    me && want.length ? db().rpc('followed_by_my_follows', { p_ids: want }) : Promise.resolve({ data: [], error: null }),
+    me ? loadFollows(me.id) : undefined,
+  ]);
+  if (!counts.error) {
+    const out: Record<string, { followers: number; following: number }> = {};
+    for (const r of (counts.data ?? []) as { user_id: string; followers: number; following: number }[]) out[r.user_id] = { followers: r.followers, following: r.following };
+    store.cacheFollowCounts(out);
   }
-  store.cacheAllFollows(edges);
+  if (!edges.error) {
+    store.cacheFollowEdges(((edges.data ?? []) as { follower_id: string; followee_id: string }[]).map((r) => ({ follower: r.follower_id, followee: r.followee_id })));
+  }
 }
 
 /** Travellers to browse on the people page: everyone with a profile, most recent first. */
@@ -2573,35 +2544,25 @@ export async function exploreIndexStatus(): Promise<ExploreIndexStatus | null> {
 }
 
 /**
- * Admins: (re)builds the index for every trip that's missing, changed or built by older code, in this
- * browser, a batch at a time. Calls onProgress after each trip; stops early when shouldStop() says so.
+ * Admins: (re)builds the index for every trip that's missing, changed or built by older code. The server does
+ * the work (api/explore-index.ts, explore-index-job.sql), about 20 seconds a call; this keeps calling it until
+ * nothing is left. Calls onProgress with the trips done so far; stops early when shouldStop() says so.
  */
 export async function rebuildExploreIndex(onProgress: (done: number) => void, shouldStop: () => boolean) {
   let done = 0;
-  for (;;) {
-    if (shouldStop()) return done;
-    const { data, error } = await db().rpc('explore_index_todo', { p_version: FACTS_VERSION, p_limit: 60 });
-    fail(error);
-    const ids = (data ?? []) as string[];
-    if (!ids.length) break;
-    const { data: tripRows, error: tripError } = await db().from('trips').select(TRIP_SELECT).in('id', ids);
-    fail(tripError);
-    const trips = ((tripRows ?? []) as TripRow[]).map(toTrip);
-    if (!trips.length) break; // nothing this browser can read: don't ask for the same ones again
-    // A few trips per request, so no answer hits Supabase's 1,000-row cap.
-    const items: ItineraryItem[] = [];
-    for (let i = 0; i < ids.length; i += 10) {
-      const { data: itemRows, error: itemError } = await db().from('itinerary_items').select(ITEM_SELECT).in('trip_id', ids.slice(i, i + 10));
-      fail(itemError);
-      items.push(...((itemRows ?? []) as ItemRow[]).map(toItem));
-    }
-    for (const trip of trips) {
-      if (shouldStop()) return done;
-      const rows = exploreRows(trip, items.filter((i) => i.tripId === trip.id));
-      const { error: saveError } = await db().rpc('save_explore_facts', { p_trip: trip.id, p_version: FACTS_VERSION, p_facts: rows.facts, p_cities: rows.cities });
-      fail(saveError);
-      onProgress(++done);
-    }
+  let idle = 0;
+  while (!shouldStop()) {
+    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    const res = await fetch('/api/explore-index', { method: 'POST', headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
+    const body = (await res.json().catch(() => ({}))) as { error?: string; indexed?: number; left?: { queued: number; stale: number; outdated: number } | null };
+    if (!res.ok) throw new Error(body.error ?? 'The index job didn’t run. Try again.');
+    done += body.indexed ?? 0;
+    onProgress(done);
+    const left = body.left ? body.left.queued + body.left.stale + body.left.outdated : 0;
+    if (!left) break;
+    // Nothing moved twice in a row: the rest can't be built (the job skips those), so stop asking.
+    idle = body.indexed ? 0 : idle + 1;
+    if (idle >= 2) break;
   }
   optionsLoad = null; // the filters may offer more now
   return done;
@@ -2784,8 +2745,6 @@ export async function deleteContentVote(kind: VoteKind, key: string) {
 /** Public trips by id, in that order (cached or fetched). */
 export const tripsByIds = (ids: string[]): Promise<Trip[]> => loadTripsById(ids);
 
-/** Quotes a value for a PostgREST or() filter. */
-const orValue = (s: string) => `"${s.replace(/["\\]/g, '')}"`;
 
 /**
  * Flight items in public trips that look like they're on this airline: the flight number starts with
@@ -2794,14 +2753,8 @@ const orValue = (s: string) => `"${s.replace(/["\\]/g, '')}"`;
 export async function publicFlightsOn(code: string, name: string): Promise<ItineraryItem[]> {
   if (!isSupabaseConfigured) return [];
   const first = name.split(/\s+/)[0] ?? code;
-  const { data, error } = await db()
-    .from('itinerary_items')
-    .select(`${ITEM_SELECT}, trips!inner(visibility)`)
-    .eq('category', 'travel')
-    .eq('subtype', 'flight')
-    .eq('trips.visibility', 'public')
-    .or(`details->>flightNumber.ilike.${orValue(`${code}%`)},details->>airline.ilike.${orValue(`${first}%`)}`)
-    .limit(1000);
+  // An indexed lookup in the database (scale-rollups.sql): a text search through the plans table checks every row.
+  const { data, error } = await db().rpc('public_flights_on', { p_code: code, p_first_word: first, p_limit: 1000 });
   fail(error);
   return ((data ?? []) as ItemRow[]).map(toItem);
 }
@@ -2809,13 +2762,7 @@ export async function publicFlightsOn(code: string, name: string): Promise<Itine
 /** Stay items in public trips whose name has one of these words. Callers check each one properly. */
 export async function publicStaysNamed(words: string[]): Promise<ItineraryItem[]> {
   if (!isSupabaseConfigured || !words.length) return [];
-  const { data, error } = await db()
-    .from('itinerary_items')
-    .select(`${ITEM_SELECT}, trips!inner(visibility)`)
-    .eq('category', 'stay')
-    .eq('trips.visibility', 'public')
-    .or(words.map((w) => `title.ilike.${orValue(`%${w}%`)}`).join(','))
-    .limit(1000);
+  const { data, error } = await db().rpc('public_stays_named', { p_words: words, p_limit: 1000 });
   fail(error);
   return ((data ?? []) as ItemRow[]).map(toItem);
 }

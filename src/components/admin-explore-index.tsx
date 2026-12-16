@@ -11,7 +11,8 @@ import { Button, Card, ErrorText } from './ui';
 
 /**
  * Explore's search index (explore_index.sql): how much of it is built, and a button that builds what's
- * missing or out of date, in this browser. Planners' changes keep it up to date after that.
+ * missing or out of date on the server (api/explore-index.ts). A scheduled job does the same every few
+ * minutes when there is work, and planners' changes keep their own trips up to date.
  */
 export function ExploreIndexTool() {
   const theme = useTheme();
@@ -51,8 +52,8 @@ export function ExploreIndexTool() {
           {status === undefined
             ? 'Checking…'
             : `${status.indexed} of ${status.trips} trips indexed · ${status.stale} changed since · ${status.outdated} built by older code.`}{' '}
-          Explore, Cities and Home search this index, a page at a time. Planners keep their own trips up to date as they edit; this
-          builds the rest.
+          Explore, Cities and Home search this index, a page at a time. Planners keep their own trips up to date as they edit, and
+          the server builds the rest every few minutes by itself; this button just does it now.
         </ThemedText>
       )}
       {run ? (

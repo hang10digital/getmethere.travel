@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { loadPlacePhotos, savePlacePhoto } from './api';
+import { loadPlacePhotos, loadPlacePhotosFor, savePlacePhoto } from './api';
 import { cityKeyOf, placeKeyOf } from './discover';
 import { geocode, type LatLng } from './geocode';
 import { googleFirst, googlePhotoFor } from './google-places';
@@ -509,16 +509,44 @@ export function findPlacePhoto(name: string, town?: string, category?: Category)
   return job;
 }
 
-let loaded: Promise<void> | null = null;
-/** Loads the stored place photos once per visit. */
+let loadedAll: Promise<void> | null = null;
+/**
+ * Every stored place photo (admin photo tools only: it pages through the whole table). Pages ask for
+ * the photos of the places they show with placePhotosFor instead.
+ */
 export function ensurePlacePhotos() {
-  return loadOnce();
-}
-function loadOnce() {
-  loaded ??= loadPlacePhotos().catch(() => {
-    loaded = null;
+  loadedAll ??= loadPlacePhotos().catch(() => {
+    loadedAll = null;
   });
-  return loaded;
+  return loadedAll;
+}
+
+// Stored photos asked for by place key, batched: every card on a page costs one request between them.
+const askedPhotos = new Map<string, Promise<void>>();
+let photoQueue: { keys: Set<string>; done: Promise<void> } | null = null;
+
+/** Loads the stored photos of these places (once per visit per place). Resolves when they're in the store. */
+export function placePhotosFor(keys: string[]): Promise<void> {
+  const want = keys.filter((k) => k && !askedPhotos.has(k));
+  if (want.length) {
+    if (!photoQueue) {
+      const queue = { keys: new Set<string>(), done: Promise.resolve() };
+      queue.done = new Promise<void>((resolve) =>
+        setTimeout(() => {
+          photoQueue = null;
+          loadPlacePhotosFor([...queue.keys])
+            .catch(() => [...queue.keys].forEach((k) => askedPhotos.delete(k)))
+            .finally(resolve);
+        }, 30),
+      );
+      photoQueue = queue;
+    }
+    for (const k of want) {
+      photoQueue.keys.add(k);
+      askedPhotos.set(k, photoQueue.done);
+    }
+  }
+  return Promise.all(keys.map((k) => askedPhotos.get(k))).then(() => undefined);
 }
 
 /** A photo an admin picked by hand (anything not from Wikimedia). It always wins. */
@@ -540,7 +568,9 @@ export function usePlacePhotoFor(p: PhotoSubject | null | undefined): FoundPhoto
 export function usePlacePhotoLookup(p: PhotoSubject | null | undefined): { photo: FoundPhoto | null; settled: boolean } {
   const key = p ? placeKeyOf(p.title, p.location) : '';
   const stored = useStore(selectPlacePhoto(key), key);
-  const ready = useStore((s) => s.placePhotosLoaded ?? false);
+  // Which place's stored photo has been asked for (so a card doesn't look further before the answer is in).
+  const [readyKey, setReadyKey] = useState<string | null>(null);
+  const ready = !!key && readyKey === key;
   const [result, setResult] = useState<{ key: string; photo: FoundPhoto | null } | null>(null);
   const own = p?.photoUrl;
   const town = p?.location?.split(',')[0].trim();
@@ -548,8 +578,13 @@ export function usePlacePhotoLookup(p: PhotoSubject | null | undefined): { photo
   const google = googleFirst(p?.category);
 
   useEffect(() => {
-    void loadOnce();
-  }, []);
+    if (!key) return;
+    let live = true;
+    void placePhotosFor([key]).then(() => live && setReadyKey(key));
+    return () => {
+      live = false;
+    };
+  }, [key]);
 
   useEffect(() => {
     if (!p || own || picked || !ready) return;

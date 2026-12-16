@@ -7,7 +7,8 @@
  * - pages: fixed pages plus everything built from the app's own data files (guides, every airport, airlines,
  *   rewards, hotel brands, neighbourhoods) and every city that has places.
  * - places-<n>: every place page, 40,000 a file (a sitemap may hold 50,000).
- * - trips, lists: public ones only (read with the publishable key, so only what a signed-out visitor sees).
+ * - trips-<n>, lists: public ones only (read with the publishable key, so only what a signed-out visitor sees),
+ *   trips 40,000 a file like places.
  * Cached on Vercel's CDN for 6 hours.
  */
 import { PHRASE_LANGUAGES } from '../src/lib/phrases';
@@ -108,11 +109,11 @@ async function rows(table: string, select: string, filter = '', max = PER_FILE, 
 }
 
 /** How many rows a table has (for splitting places into files). */
-async function count(table: string, filter = ''): Promise<number> {
+async function count(table: string, filter = '', column = 'slug'): Promise<number> {
   const c = supabaseConfig();
   if (!c) return 0;
   try {
-    const res = await fetch(`${c.url}/rest/v1/${table}?select=slug${filter}&limit=1`, {
+    const res = await fetch(`${c.url}/rest/v1/${table}?select=${column}${filter}&limit=1`, {
       headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, Prefer: 'count=exact' },
     });
     const total = Number(res.headers.get('content-range')?.split('/')[1]);
@@ -122,11 +123,28 @@ async function count(table: string, filter = ''): Promise<number> {
   }
 }
 
-/** Every city that has places in the catalog, with how many. */
+/** Every city that has places in the catalog, with how many (one answer from sitemap_cities, scale-page-reads.sql). */
 async function cityCounts(): Promise<Map<string, number>> {
-  const all = await rows('places', 'city_key', '', 200_000);
   const counts = new Map<string, number>();
-  for (const r of all) if (r.city_key && r.city_key !== 'anywhere') counts.set(r.city_key, (counts.get(r.city_key) ?? 0) + 1);
+  const c = supabaseConfig();
+  let ok = false;
+  if (c) {
+    try {
+      const res = await fetch(`${c.url}/rest/v1/rpc/sitemap_cities`, {
+        method: 'POST',
+        headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'content-type': 'application/json' },
+        body: '{}',
+      });
+      if (res.ok) {
+        for (const r of (await res.json()) as { city_key: string; places: number }[]) counts.set(r.city_key, r.places);
+        ok = true;
+      }
+    } catch {
+      // Falls back to reading places below.
+    }
+  }
+  // Before that SQL has run: count them from the places themselves.
+  if (!ok) for (const r of await rows('places', 'city_key', '', 200_000)) if (r.city_key && r.city_key !== 'anywhere') counts.set(r.city_key, (counts.get(r.city_key) ?? 0) + 1);
   for (const k of Object.keys(GUIDE_SEEDS)) counts.set(k, Math.max(counts.get(k) ?? 0, SECTIONS_FROM));
   return counts;
 }
@@ -182,8 +200,15 @@ export async function GET(request: Request): Promise<Response> {
   const part = new URL(request.url).searchParams.get('part') ?? 'index';
   let body: string;
   if (part === 'index') {
-    const places = Math.max(1, Math.ceil((await count('places')) / PER_FILE));
-    const parts = ['pages', ...Array.from({ length: places }, (_, i) => `places-${i + 1}`), 'trips', 'lists'];
+    const [placeCount, tripCount] = await Promise.all([count('places'), count('trips', '&visibility=eq.public', 'id')]);
+    const places = Math.max(1, Math.ceil(placeCount / PER_FILE));
+    const trips = Math.max(1, Math.ceil(tripCount / PER_FILE));
+    const parts = [
+      'pages',
+      ...Array.from({ length: places }, (_, i) => `places-${i + 1}`),
+      ...Array.from({ length: trips }, (_, i) => `trips-${i + 1}`),
+      'lists',
+    ];
     body = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${parts
       .map((p) => `  <sitemap><loc>${SITE}/sitemap-${p}.xml</loc></sitemap>`)
       .join('\n')}\n</sitemapindex>\n`;
@@ -191,8 +216,10 @@ export async function GET(request: Request): Promise<Response> {
     body = urlset(await pagesPart());
   } else if (/^places-\d+$/.test(part)) {
     body = urlset(await placesPart(Number(part.split('-')[1]) - 1));
-  } else if (part === 'trips') {
-    body = urlset((await rows('trips', 'id', '&visibility=eq.public')).map((r) => `/trips/${r.id}`));
+  } else if (/^trips(-\d+)?$/.test(part)) {
+    // "trips" (older index files) is the first part.
+    const page = part === 'trips' ? 0 : Number(part.split('-')[1]) - 1;
+    body = urlset((await rows('trips', 'id', '&visibility=eq.public', PER_FILE, page * PER_FILE)).map((r) => `/trips/${r.id}`));
   } else if (part === 'lists') {
     body = urlset((await rows('lists', 'id', '&visibility=eq.public')).map((r) => `/lists/${r.id}`));
   } else {

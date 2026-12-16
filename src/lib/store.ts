@@ -35,6 +35,8 @@ export type State = {
   followingIds?: string[];
   /** Who follows whom, for the people we've looked at. Demo mode keeps the whole graph here. */
   followEdges?: FollowEdge[];
+  /** Follower and following counts by user id, from the database (people page), so it needn't load every follow. */
+  followCounts?: Record<string, { followers: number; following: number }>;
   /** Travel cards, loyalty programs and memberships, by user id. Only ever the signed-in person's in Supabase mode. */
   wallets?: Record<string, Wallet>;
   /** Lounge ratings we've loaded (demo mode: all of them), by lounge id. */
@@ -246,8 +248,9 @@ export function removePlaceReview(placeKey: string, userId: string) {
   setState({ ...state, placeReviews: { ...(state.placeReviews ?? {}), [placeKey]: list } });
 }
 
-export function cachePlacePhotos(photos: Record<string, PlacePhoto>) {
-  setState({ ...state, placePhotos: { ...(state.placePhotos ?? {}), ...photos }, placePhotosLoaded: true });
+/** `all`: these are every stored photo (admin tools wait for that), not just some places' photos. */
+export function cachePlacePhotos(photos: Record<string, PlacePhoto>, all = true) {
+  setState({ ...state, placePhotos: { ...(state.placePhotos ?? {}), ...photos }, placePhotosLoaded: all || state.placePhotosLoaded });
 }
 
 /** Sets or forgets one place's stored photo (an admin's change). */
@@ -545,10 +548,20 @@ export function cacheFollows(userId: string, followers: string[], following: str
   setState({ ...state, followEdges: withMyFollows(edges, state.currentUserId, state.followingIds ?? []) });
 }
 
-/** Supabase mode: the whole follow graph (people page counts). */
-export function cacheAllFollows(edges: FollowEdge[]) {
-  setState({ ...state, followEdges: withMyFollows(edges, state.currentUserId, state.followingIds ?? []) });
+/** Supabase mode: more follows we now know about (added to the ones we have). */
+export function cacheFollowEdges(edges: FollowEdge[]) {
+  const have = new Set((state.followEdges ?? []).map((e) => `${e.follower}>${e.followee}`));
+  const add = edges.filter((e) => !have.has(`${e.follower}>${e.followee}`));
+  if (!add.length) return;
+  setState({ ...state, followEdges: withMyFollows([...(state.followEdges ?? []), ...add], state.currentUserId, state.followingIds ?? []) });
 }
+
+/** Supabase mode: follower / following counts for these people. */
+export function cacheFollowCounts(counts: Record<string, { followers: number; following: number }>) {
+  setState({ ...state, followCounts: { ...(state.followCounts ?? {}), ...counts } });
+}
+export const selectFollowCounts = (s: State) => s.followCounts ?? NO_COUNTS;
+const NO_COUNTS: Record<string, { followers: number; following: number }> = {};
 
 // ---------- Co-planners ----------
 

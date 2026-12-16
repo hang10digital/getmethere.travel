@@ -397,7 +397,7 @@ export function FilterBar<S extends string>({
       </View>
       <View style={styles.barEnd}>
         <ThemedText type="small" themeColor="textSecondary">
-          {count.toLocaleString('en-US')} {count === 1 ? noun[0] : noun[1]}
+          {countLabel(count)} {count === 1 ? noun[0] : noun[1]}
         </ThemedText>
         {onClear ? (
           <Pressable onPress={onClear} hitSlop={8}>
@@ -430,13 +430,20 @@ export function usePaging<T>(items: T[], resetKey: string, pageSize = 24) {
 }
 
 /** "Showing 24 of 450" and a quiet button for the next page. Hidden once everything is shown. */
+/**
+ * A result count. Trip search stops counting just past 1,000 (search_trips in scale-rollups.sql) and
+ * says so with one more than it counted, so anything over 1,000 reads "1,000+".
+ */
+export const COUNT_CAP = 1000;
+export const countLabel = (n: number) => (n > COUNT_CAP ? `${COUNT_CAP.toLocaleString('en-US')}+` : n.toLocaleString('en-US'));
+
 export function ShowMore({ shown, total, noun, onPress }: { shown: number; total: number; noun: string; onPress: () => void }) {
   const theme = useTheme();
   if (shown >= total) return null;
   return (
     <View style={styles.more}>
       <ThemedText type="small" themeColor="textSecondary">
-        Showing {shown} of {total} {noun}
+        Showing {shown.toLocaleString('en-US')} of {countLabel(total)} {noun}
       </ThemedText>
       <Pressable onPress={onPress} accessibilityRole="button" style={[styles.moreButton, { borderColor: theme.backgroundSelected }]}>
         <ThemedText type="smallBold">Show more</ThemedText>

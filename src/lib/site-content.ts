@@ -16,18 +16,20 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { supabase } from './supabase';
 
-export type ContentKind = 'lounge' | 'place-booking' | 'area' | 'place' | 'city' | 'guide' | 'setting';
-export type ContentEdits = Record<string, Record<string, unknown>>;
+import { allContentEdits, editsFromRows, setContentEdits, type AllContentEdits, type ContentEdits, type ContentKind } from './content-edits';
+
+export { contentEdits, type ContentEdits, type ContentKind } from './content-edits';
 
 const CACHE_KEY = 'gmt-site-content-v1';
 const BUCKET = 'site-content';
 
-let edits: Partial<Record<ContentKind, ContentEdits>> = readCache();
+setContentEdits(readCache());
+const edits = () => allContentEdits();
 let version = 0;
 const listeners = new Set<() => void>();
 const appliers: Partial<Record<ContentKind, (e: ContentEdits) => void>> = {};
 
-function readCache(): Partial<Record<ContentKind, ContentEdits>> {
+function readCache(): AllContentEdits {
   try {
     if (typeof localStorage !== 'undefined') return JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}');
   } catch {
@@ -36,16 +38,16 @@ function readCache(): Partial<Record<ContentKind, ContentEdits>> {
   return {};
 }
 
-function changed(next: Partial<Record<ContentKind, ContentEdits>>) {
-  const same = JSON.stringify(next) === JSON.stringify(edits);
-  edits = next;
+function changed(next: AllContentEdits) {
+  const same = JSON.stringify(next) === JSON.stringify(edits());
+  setContentEdits(next);
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(CACHE_KEY, JSON.stringify(edits));
+    if (typeof localStorage !== 'undefined') localStorage.setItem(CACHE_KEY, JSON.stringify(next));
   } catch {
     // Storage full: the edits still apply for this visit.
   }
   if (same) return;
-  for (const [kind, apply] of Object.entries(appliers)) apply(edits[kind as ContentKind] ?? {});
+  for (const [kind, apply] of Object.entries(appliers)) apply(next[kind as ContentKind] ?? {});
   version++;
   listeners.forEach((l) => l());
 }
@@ -53,7 +55,7 @@ function changed(next: Partial<Record<ContentKind, ContentEdits>>) {
 /** Lets a content module (e.g. lounges.ts) re-apply edits to its lists. Runs once straight away. */
 export function onContentEdits(kind: ContentKind, apply: (e: ContentEdits) => void) {
   appliers[kind] = apply;
-  apply(edits[kind] ?? {});
+  apply(edits()[kind] ?? {});
 }
 
 /**
@@ -61,24 +63,17 @@ export function onContentEdits(kind: ContentKind, apply: (e: ContentEdits) => vo
  * records taken down by the re-check (or a confirmed correction) arrives, so lists drop them at once.
  */
 export function reapplyContent() {
-  for (const [kind, apply] of Object.entries(appliers)) apply(edits[kind as ContentKind] ?? {});
+  for (const [kind, apply] of Object.entries(appliers)) apply(edits()[kind as ContentKind] ?? {});
   version++;
   listeners.forEach((l) => l());
 }
-
-/** The current edits of one kind, keyed by the thing's id. */
-export const contentEdits = (kind: ContentKind): ContentEdits => edits[kind] ?? {};
 
 /** Fetches the latest edits. Quietly keeps the cached ones if site_content.sql hasn't been run. */
 export async function loadSiteContent() {
   if (!supabase) return;
   const { data, error } = await supabase.from('site_content').select('kind, key, data');
   if (error) return;
-  const next: Partial<Record<ContentKind, ContentEdits>> = {};
-  for (const r of (data ?? []) as { kind: ContentKind; key: string; data: Record<string, unknown> }[]) {
-    (next[r.kind] ??= {})[r.key] = r.data;
-  }
-  changed(next);
+  changed(editsFromRows((data ?? []) as { kind: ContentKind; key: string; data: Record<string, unknown> }[]));
 }
 
 /** Saves an admin's change. `data` replaces the thing's earlier edits (pass every changed field). */
@@ -87,7 +82,8 @@ export async function saveContent(kind: ContentKind, key: string, data: Record<s
     const { error } = await supabase.rpc('admin_save_content', { p_kind: kind, p_key: key, p_data: data, p_label: label });
     if (error) throw new Error(/admin_save_content|site_content/.test(error.message) ? 'Run site-content.sql in Supabase first.' : error.message);
   }
-  changed({ ...edits, [kind]: { ...(edits[kind] ?? {}), [key]: data } });
+  const now = edits();
+  changed({ ...now, [kind]: { ...(now[kind] ?? {}), [key]: data } });
 }
 
 /** Removes an admin's changes, so the thing goes back to the built-in version (or away, if it was added). */
@@ -96,9 +92,9 @@ export async function resetContent(kind: ContentKind, key: string, label: string
     const { error } = await supabase.rpc('admin_delete_content', { p_kind: kind, p_key: key, p_label: label });
     if (error) throw new Error(error.message);
   }
-  const rest = { ...(edits[kind] ?? {}) };
+  const rest = { ...(edits()[kind] ?? {}) };
   delete rest[key];
-  changed({ ...edits, [kind]: rest });
+  changed({ ...edits(), [kind]: rest });
 }
 
 const subscribe = (l: () => void) => {
