@@ -27,6 +27,7 @@ import { TripCard, TripGrid } from './trip-card';
 import { TripCover } from './trip-cover';
 import { Grid } from './ui';
 import { WorldMap } from './world-map';
+import { defaultYear, yearInTravelSeason } from '@/lib/year-in-travel';
 
 const VISIBILITY: Record<Trip['visibility'], string> = { public: 'Public', unlisted: 'Link only', private: 'Private' };
 /** Trips shown in each row before "View all": one row of cards on a computer. */
@@ -153,7 +154,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
         <NowCard key={t.id} trip={t} who={own ? 'You’re' : `${first}’s`} />
       ))}
 
-      <TravelSection summary={summary} own={own} first={first} />
+      <TravelSection summary={summary} own={own} first={first} userId={user.id} trips={trips} />
 
       {badges.earned.length || own ? (
         <Section title={own ? 'Your badges' : `${first}’s badges`}>
@@ -355,7 +356,7 @@ function Stat({ n, label, sub, href }: { n: number; label: string; sub?: string;
  * of the UN's 195, continents, distance flown, flights, nights away, trips, cities, places) and a few fun
  * facts. Only trips that have ended count. Others see numbers from public trips only.
  */
-function TravelSection({ summary, own, first }: { summary: TravelSummary; own?: boolean; first: string }) {
+function TravelSection({ summary, own, first, userId, trips }: { summary: TravelSummary; own?: boolean; first: string; userId: string; trips: Trip[] }) {
   const theme = useTheme();
   const s = summary;
   if (!s.countries.length && !s.past.length) {
@@ -402,6 +403,7 @@ function TravelSection({ summary, own, first }: { summary: TravelSummary; own?: 
           </View>
         ))}
       </Grid>
+      {s.past.length ? <YearLink year={defaultYear(trips)} own={own} first={first} userId={userId} /> : null}
       {s.facts.length ? (
         <Grid minWidth={240} max={3} gap={Spacing.three} rowGap={Spacing.three}>
           {s.facts.map((f) => {
@@ -480,6 +482,32 @@ function UserLists({ userId, own }: { userId: string; own?: boolean }) {
   );
 }
 
+/** "Your 2026 in travel": the year's trips, map and a picture to share (bolder in December and January). */
+function YearLink({ year, own, first, userId }: { year: string; own?: boolean; first: string; userId: string }) {
+  const theme = useTheme();
+  const season = yearInTravelSeason();
+  return (
+    <Link href={own ? `/year/${year}?play=1` : `/year/${year}?who=${userId}&play=1`} asChild>
+      <Pressable
+        accessibilityRole="link"
+        style={[styles.yearLink, { backgroundColor: season ? '#0f1a1d' : theme.backgroundElement }]}>
+        <ThemedText style={{ fontSize: 22 }}>✨</ThemedText>
+        <View style={{ flex: 1 }}>
+          <ThemedText type="smallBold" style={season ? { color: '#fff' } : undefined}>
+            {own ? `Your ${year} in travel` : `${first}’s ${year} in travel`}
+          </ThemedText>
+          <ThemedText type="small" style={{ color: season ? '#b9c8c4' : theme.textSecondary }}>
+            {own ? 'Trips, countries and miles of the year, and a picture to share' : 'Trips, countries and miles of the year'}
+          </ThemedText>
+        </View>
+        <ThemedText type="smallBold" style={{ color: Accent }}>
+          →
+        </ThemedText>
+      </Pressable>
+    </Link>
+  );
+}
+
 type More = { label: string; href: '/people?tab=friends' | '/profile/edit' } | { label: string; onPress: () => void };
 
 function Section({ title, children, more }: { title: string; children: ReactNode; more?: More }) {
@@ -524,6 +552,7 @@ function Prompt({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
+  yearLink: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 14, padding: Spacing.three },
   page: { gap: Spacing.five },
   banner: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#1d2a30' },
   identity: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: Spacing.four },
