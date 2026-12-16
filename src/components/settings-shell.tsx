@@ -17,7 +17,7 @@ export const SETTINGS_TABS: { value: SettingsTab; label: string; short: string; 
   { value: 'profile', label: 'Profile', short: 'Profile', icon: 'user', href: '/settings/profile' },
   { value: 'travel', label: 'Travel info', short: 'Travel', icon: 'luggage', href: '/settings/travel' },
   { value: 'wallet', label: 'Wallet', short: 'Wallet', icon: 'wallet', href: '/settings/wallet' },
-  { value: 'notifications', label: 'Notifications', short: 'Alerts', icon: 'bell', href: '/settings/notifications' },
+  { value: 'notifications', label: 'Notifications', short: 'Notify', icon: 'bell', href: '/settings/notifications' },
   { value: 'preferences', label: 'Preferences', short: 'Display', icon: 'sliders', href: '/settings/preferences' },
   { value: 'account', label: 'Account', short: 'Account', icon: 'lock', href: '/settings/account' },
 ];

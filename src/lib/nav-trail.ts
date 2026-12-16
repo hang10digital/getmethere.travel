@@ -74,6 +74,7 @@ const STATIC: Record<string, string> = {
   '/settings/travel': 'Travel info',
   '/settings/wallet': 'Wallet',
   '/settings/notifications': 'Notifications',
+  '/alerts': 'Your alerts',
   '/settings/preferences': 'Preferences',
   '/settings/account': 'Account settings',
   '/account': 'Account',

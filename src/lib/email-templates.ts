@@ -22,8 +22,8 @@ export type CommPrefs = Partial<Record<CommCategory, Partial<Record<CommChannel,
 export const COMM_CATEGORIES: { id: CommCategory; label: string; text: string; channels: CommChannel[] }[] = [
   { id: 'trips', label: 'Trip activity', text: 'Trip invites, replies to you in trip chat and to-dos given to you.', channels: ['email', 'push', 'bell'] },
   { id: 'friends', label: 'Travel friends', text: 'Friend requests, and friends who share their flights with you.', channels: ['email', 'push', 'bell'] },
-  { id: 'flight_day', label: 'Flight day', text: 'Check-in reminders, time to leave, gate changes, delays and landings. Pick which ones under Your alerts below.', channels: ['email', 'push', 'bell'] },
-  { id: 'fare_deals', label: 'Fare deals', text: 'Matches for your fare and points alerts. Set up the alerts themselves under Your alerts below.', channels: ['email', 'push', 'bell'] },
+  { id: 'flight_day', label: 'Flight day', text: 'Check-in reminders, time to leave, gate changes, delays and landings. Pick which ones on Your alerts.', channels: ['email', 'push', 'bell'] },
+  { id: 'fare_deals', label: 'Fare deals', text: 'Matches for your fare and points alerts. Set up the alerts themselves on Your alerts.', channels: ['email', 'push', 'bell'] },
   { id: 'price_drops', label: 'Price drops', text: 'When a flight or stay you booked gets cheaper.', channels: ['email', 'push', 'bell'] },
   { id: 'travel_docs', label: 'Visa and passport reminders', text: 'Entry rules and passport dates for your upcoming trips.', channels: ['email', 'push', 'bell'] },
   { id: 'news', label: 'News and tips', text: 'New features and the odd travel tip. Never more than a couple a month.', channels: ['email', 'bell'] },
@@ -420,7 +420,7 @@ New fares for your alert {{route}}.
 
 Fares are the lowest travellers found in the last few days, so check the price before you book.
 
-[Change or pause this alert]({{site}}/settings/notifications)`,
+[Change or pause this alert]({{site}}/alerts)`,
     vars: [
       { name: 'headline', sample: '3 fares to Lisbon from $412', about: 'The subject line we build' },
       { name: 'route', sample: 'SAN → Lisbon', about: 'The alert’s route' },
@@ -444,7 +444,7 @@ Fares are the lowest travellers found in the last few days, so check the price b
 
 This is a test. Real matches look just like this.
 
-[Change or pause this alert]({{site}}/settings/notifications)`,
+[Change or pause this alert]({{site}}/alerts)`,
     vars: [
       { name: 'headline', sample: 'fare alert SAN → Lisbon', about: 'What the alert is' },
       { name: 'intro', sample: 'A test of your fare alert SAN → Lisbon, with fares from today.', about: 'The first line' },
@@ -466,7 +466,7 @@ This is a test. Real matches look just like this.
 
 [Open your trip]({{link}})
 
-Change which flight alerts you get on your [Alerts page]({{site}}/settings/notifications).`,
+Change which flight alerts you get on your [Alerts page]({{site}}/alerts).`,
     vars: [
       { name: 'headline', sample: 'UA 1234 to Denver is delayed 1h 15m', about: 'What happened' },
       { name: 'detail', sample: 'Now leaves 9:45 AM from gate C12.', about: 'The details' },

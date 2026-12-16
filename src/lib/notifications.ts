@@ -125,7 +125,7 @@ function demoNotes(): AppNotification[] {
   const fare = (to: string, toCity: string, price: number, usual: number | undefined, d: number, n: number, dates: string, stops = 1, airline = 'TAP Air Portugal'): NoteFare => ({
     to, toCity, airline, stops, price, usual, depart: day(d), return: day(d + n), dates, link: 'https://www.aviasales.com/',
   });
-  const base = { href: '/settings/notifications', actorId: null, emailedAt: null };
+  const base = { href: '/alerts', actorId: null, emailedAt: null };
   return [
     {
       ...base, id: 'demo-n1', kind: 'fare_alert', title: '3 fares to Europe from $412', body: null, readAt: null, createdAt: at(14),

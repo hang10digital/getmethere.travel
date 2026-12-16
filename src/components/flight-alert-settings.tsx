@@ -1,5 +1,5 @@
 /**
- * Alerts page sections for travel day: "Flight day" (your switches, push on this device, how long to the airport) and
+ * Alerts page sections for travel day: "Flight day" (which travel-day alerts you want, how long to the airport) and
  * "Share my flights" (travel friends in the app, family by email) plus who's sharing with you. See flight-alerts.ts.
  */
 import { Link } from 'expo-router';
@@ -10,17 +10,13 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { loadFriends } from '@/lib/api';
 import {
-  disablePush,
-  enablePush,
   MAX_FOLLOWERS,
   removeFollower,
   resendInvite,
   shareByEmail,
   shareWithFriend,
-  testPush,
   useFlightSettings,
   useFollowers,
-  usePushState,
   type FlightAlertSettings,
   type Follower,
 } from '@/lib/flight-alerts';
@@ -51,52 +47,23 @@ function Toggle({ title, text, value, onChange, disabled }: { title: string; tex
   );
 }
 
-export function FlightDaySection({ user }: { user: User }) {
+/** `titled={false}` when a card around it already says "Flight day". */
+export function FlightDaySection({ user, titled = true }: { user: User; titled?: boolean }) {
   const theme = useTheme();
   const { settings, save, missingTable } = useFlightSettings(user.id);
-  const [push, recheck] = usePushState();
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
   const plan = (user.plan ?? 'free') as PlanId;
   const free = MONTHLY_ALLOWANCE.flight_watch[plan] ?? MONTHLY_ALLOWANCE.flight_watch.free;
   const set = (patch: Partial<FlightAlertSettings>) => save(patch).catch((e: Error) => setError(e.message));
   const off = !settings?.enabled;
 
-  const togglePush = async () => {
-    setBusy(true);
-    setError(null);
-    setNote(null);
-    try {
-      if (push === 'on') await disablePush();
-      else {
-        await enablePush(user.id);
-        await testPush()
-          .then((r) => setNote(r.sent ? 'Sent a test notification to this device.' : null))
-          .catch(() => undefined);
-      }
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-      recheck();
-    }
-  };
-
-  const pushText: Record<string, string> = {
-    on: 'On for this device. Turn it on on your phone too.',
-    off: 'Gate changes and delays pop up on this device, even with the site closed.',
-    denied: 'Blocked for this site. Allow notifications in your browser settings, then come back.',
-    'ios-home-screen': 'On iPhone, add getmethere.travel to your Home Screen first (Share → Add to Home Screen), then open it from there to turn this on.',
-    'not-configured': 'Coming very soon: notifications to your phone or computer.',
-    unsupported: 'This browser can’t show notifications. Email and the 🔔 still work.',
-  };
-
   return (
     <View style={{ gap: Spacing.two }} nativeID="flight-day">
-      <ThemedText type="smallBold" style={{ fontSize: 17 }}>
-        Flight day
-      </ThemedText>
+      {titled ? (
+        <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+          Flight day
+        </ThemedText>
+      ) : null}
       <ThemedText type="small" themeColor="textSecondary">
         For flights on your trips with a flight number. A check-in reminder a day before and a nudge when it’s time to leave, then live gate,
         delay and landing updates through the day ({free} flight{free === 1 ? '' : 's'} a month on your plan, then {USE_CREDITS.flight_watch} Travel credits
@@ -127,30 +94,14 @@ export function FlightDaySection({ user }: { user: User }) {
           <Toggle title="Gate changes" value={settings.gate} disabled={off} onChange={(v) => set({ gate: v })} />
           <Toggle title="Delays and cancellations" text="With what you may be owed when it’s bad." value={settings.delay} disabled={off} onChange={(v) => set({ delay: v })} />
           <ThemedText type="small" themeColor="textSecondary">
-            Email, push and 🔔 for these are in{' '}
+            Whether these come by email, push or just the 🔔 is in{' '}
             <Link href="/settings/notifications">
               <ThemedText type="small" style={{ color: Accent }}>
-                Notifications and emails
+                Settings → Notifications
               </ThemedText>
             </Link>
-            .
+            , with push for this device.
           </ThemedText>
-          <View style={styles.toggleRow}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <ThemedText type="smallBold">Notifications on this device</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {push ? pushText[push] : 'Checking…'}
-              </ThemedText>
-            </View>
-            {push === 'on' || push === 'off' ? (
-              <Button label={busy ? '…' : push === 'on' ? 'Turn off' : 'Turn on'} variant={push === 'on' ? 'secondary' : 'primary'} size="sm" onPress={togglePush} disabled={busy || off} />
-            ) : null}
-          </View>
-          {note ? (
-            <ThemedText type="small" style={{ color: Accent }}>
-              {note}
-            </ThemedText>
-          ) : null}
           <ErrorText message={error} />
         </View>
       ) : (
@@ -162,7 +113,7 @@ export function FlightDaySection({ user }: { user: User }) {
   );
 }
 
-export function ShareFlightsSection({ user }: { user: User }) {
+export function ShareFlightsSection({ user, titled = true }: { user: User; titled?: boolean }) {
   const theme = useTheme();
   const { mine, following, loaded, missingTable, reload } = useFollowers(user.id);
   const friendships = useStore(selectFriendships);
@@ -200,9 +151,11 @@ export function ShareFlightsSection({ user }: { user: User }) {
 
   return (
     <View style={{ gap: Spacing.two }} nativeID="share">
-      <ThemedText type="smallBold" style={{ fontSize: 17 }}>
-        Share my flights
-      </ThemedText>
+      {titled ? (
+        <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+          Share my flights
+        </ThemedText>
+      ) : null}
       <ThemedText type="small" themeColor="textSecondary">
         Family and friends hear when your flights take off and land, and if one is delayed or cancelled. They see your flights only, never
         your trips or where you stay. Up to {MAX_FOLLOWERS} people.
