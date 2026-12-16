@@ -157,7 +157,7 @@ export function DayOrderSheet({
       const before = p.run.stops.filter((s) => at[s.id]);
       return reorderPatches(before, p.best);
     });
-    onApply(patches, `Put in the quickest order, saves about ${durationText(saves)} on`);
+    onApply(patches, `Quickest order (saves ${durationText(saves)}) on`);
   };
 
   return (

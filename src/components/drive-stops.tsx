@@ -35,9 +35,15 @@ export function spreadPicks(places: RoutePlace[], picks = PICKS): RoutePlace[] {
   const byBand: RoutePlace[][] = Array.from({ length: bands }, () => []);
   for (const p of middle) byBand[Math.min(bands - 1, Math.floor(((p.along - 0.08) / 0.84) * bands))].push(p);
   for (const b of byBand) b.sort((x, y) => y.fame - x.fame || x.offKm - y.offKm);
+  // Round by round, each band gives its next best; one per town first, a second from a town only if
+  // there aren't enough others.
   const out: RoutePlace[] = [];
-  for (let round = 0; out.length < picks && round < picks; round++)
-    for (const b of byBand) if (b[round] && out.length < picks) out.push(b[round]);
+  for (const oneTown of [true, false])
+    for (let round = 0; out.length < picks && round < middle.length; round++)
+      for (const b of byBand) {
+        const p = b.filter((x) => !out.includes(x) && (!oneTown || !out.some((o) => o.location === x.location)))[0];
+        if (p && out.length < picks) out.push(p);
+      }
   return out.sort((a, b) => a.along - b.along);
 }
 
