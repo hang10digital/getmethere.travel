@@ -40,6 +40,7 @@ const GROUPS: { title: string; note: string; items: ToolLink[] }[] = [
     title: 'Money and paperwork',
     note: 'Prices abroad and documents.',
     items: [
+      { href: '/resources/tools/phrases', icon: 'chat', title: 'Phrases to learn', note: 'Hello, thank you and the bill in 18 languages, with how to say them.' },
       { href: '/resources/tools/tipping', icon: 'banknote', title: 'Tipping by country', note: 'What to leave, with a bill splitter.' },
       { href: '/resources/tools/bag-fees', icon: 'luggage', title: 'Bag fee calculator', note: 'Checked bags for the whole group, both ways.' },
       { href: '/resources/tools/passport-validity', icon: 'calendar', title: 'Passport validity check', note: 'The 6-month rule, country by country.' },

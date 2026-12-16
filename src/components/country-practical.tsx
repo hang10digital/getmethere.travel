@@ -14,6 +14,7 @@ import { bestEntry, entryLink, entryRule, entrySource, entryTodo, passportName, 
 import { ENTRY_MATRIX_DATE } from '@/lib/entry-matrix';
 import { ENTRY_CHECKED, ENTRY_KINDS, ENTRY_SOURCES } from '@/lib/entry-rules';
 import { holidayDate, upcoming, useHolidays } from '@/lib/live-tools';
+import { PHRASE_ORDER, phraseLanguagesFor, phrasesHref, SHORT_LIST } from '@/lib/phrases';
 
 export function ExtLink({ label, url }: { label: string; url: string }) {
   return (
@@ -45,6 +46,7 @@ export function useCountryPractical(code: string): { glance: GlanceFact[]; secti
   const next = hol.data ? upcoming(hol.data).slice(0, 8) : [];
 
   const facts = factsFor(code);
+  const langs = phraseLanguagesFor(code);
   const money = currencyOfCountry(code);
   const glance: GlanceFact[] = [
     ...(facts?.capital ? [{ icon: 'pin' as const, label: 'Capital', value: facts.capital.replace(/ \(.*\)$/, '') }] : []),
@@ -132,6 +134,29 @@ export function useCountryPractical(code: string): { glance: GlanceFact[]; secti
         />
       ),
     },
+    ...(langs.length
+      ? [
+          {
+            id: 'phrases',
+            heading: `Say it in ${langs[0].name}`,
+            body: (
+              <View style={{ gap: Spacing.two }}>
+                <InfoTable
+                  head={['English', langs[0].name, 'Sounds like']}
+                  rows={SHORT_LIST.map((k) => {
+                    const ph = langs[0].phrases[k];
+                    return ph ? [`**${PHRASE_ORDER.find((x) => x.key === k)?.en}**`, `${ph.say}${ph.script && ph.script !== ph.say ? ` · ${ph.script}` : ''}`, ph.sounds] : null;
+                  }).filter((r): r is string[] => !!r)}
+                />
+                <ThemedText type="small" themeColor="textSecondary">
+                  {langs[0].tip}
+                </ThemedText>
+                <PointList items={langs.map((l) => `[All ${l.name} phrases](${phrasesHref(l.id)}): ${PHRASE_ORDER.length} to learn before you go.`)} />
+              </View>
+            ),
+          },
+        ]
+      : []),
     {
       id: 'holidays',
       heading: 'Public holidays coming up',
