@@ -20,7 +20,7 @@ import { PlaceInfoSheet } from './place-info-sheet';
 import { PriceWatchRow } from './price-watch';
 import { watchStatus } from '@/lib/price-watch-rules';
 import { localToday } from '@/lib/ai-trip';
-import { BookLinks, itemBookLinks } from './book-links';
+import { BookLinks, BookNudge, itemBookLinks } from './book-links';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
 import { SeatMealReminder } from './travel-docs-ui';
 import { FlightLiveStatus } from './flight-status';
@@ -371,6 +371,7 @@ export function ItemRow({
                 <FlightLabel j={j} />
               </ThemedText>
               {statusTag}
+              {open ? null : <BookNudge item={item} />}
             </View>
           ) : (
             // Type-led: a quiet label with the kind's icon (🏨 a stay, 🚗 a drive, 🍽️ dinner), as flights have,
@@ -381,6 +382,7 @@ export function ItemRow({
                 {lounge ? 'Lounge' : planLabel(item)}
               </ThemedText>
               {statusTag}
+              {open ? null : <BookNudge item={item} />}
             </View>
           )}
           {!j || customTitle(item.title, j) ? (

@@ -126,6 +126,10 @@
     "api/price-watch.ts": {
       "includeFiles": ".env",
       "maxDuration": 300
+    },
+    "api/tiqets-match.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 300
     }
   },
   "crons": [
@@ -140,6 +144,10 @@
     {
       "path": "/api/price-watch",
       "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/tiqets-match",
+      "schedule": "0 11 * * *"
     }
   ]
 }

@@ -17,6 +17,7 @@ import { ItemIcon, itemEmoji, planLabel } from './item-icon';
 import { customTitle, FlightLabel, planExtraFacts, planFacts, toBookLabel, usePlanExtras } from './plan-line';
 import { MoveToItinerary } from './move-to-itinerary';
 import { BookingTag } from './trip-todos';
+import { BookNudge, bookNudge } from './book-links';
 import { WhoFaces } from './who-faces';
 import { JustChanged } from '@/components/just-changed';
 import { ThemedText } from './themed-text';
@@ -330,6 +331,12 @@ function PhotoTileView({
         <View style={{ flex: 1 }} />
         {/* Ideas have Move to itinerary top left, so the credit goes top right. */}
         {stockTag && moveButton ? stockTag : null}
+        {/* Not booked yet: one quiet booking link ("Get tickets ↗") in the same glass tag. */}
+        {!isBooked(item) && bookNudge(item) ? (
+          <View style={styles.tag}>
+            <BookNudge item={item} light />
+          </View>
+        ) : null}
         {isBooked(item) || toBookLabel(item, extras) ? (
           <View style={styles.tag}>
             <ThemedText type="small" style={styles.tagText} numberOfLines={1}>
@@ -418,6 +425,7 @@ export function TypeLine({ item, label }: { item: ItineraryItem; label?: ReactNo
         {label ?? planLabel(item)}
       </ThemedText>
       <BookingTag item={item} toBook={toBook} />
+      <BookNudge item={item} />
     </View>
   );
 }

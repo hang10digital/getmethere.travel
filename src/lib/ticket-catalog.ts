@@ -286,6 +286,12 @@ function catalogFor(cityKey: string): TicketProduct[] {
   return [];
 }
 
+/** The towns filed with a city in the catalog ("la jolla" → every San Diego key), or just the town itself. */
+export function cityGroup(cityKey: string): string[] {
+  for (const c of Object.values(CATALOG)) if (c.cityKeys.includes(cityKey)) return c.cityKeys;
+  return [cityKey];
+}
+
 /** "birch-aquarium-in-la-jolla" → "birch-aquarium", as trips often add the neighbourhood. */
 const bare = (slug: string) => slug.replace(/-in-[a-z0-9-]+$/, '');
 

@@ -8,7 +8,7 @@ import { useIsAdmin } from '@/lib/admin';
 import { adminSetPlacePhoto, type PlaceToRemember } from '@/lib/api';
 import { AIRPORTS, BUILT_IN_LOUNGES, loungeDetails, newLoungeId, type Lounge, type LoungeEdit } from '@/lib/lounges';
 import { contentEdits, pickSitePhoto, resetContent, saveContent } from '@/lib/site-content';
-import { ticketsUrl } from '@/lib/affiliate';
+import { exactHotelUrl, isBookingHotelUrl, ticketsUrl } from '@/lib/affiliate';
 import { isTiqetsUrl, stayBooking, stayBookingEdit } from '@/lib/place-booking';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import { adminHidden, checkTravelPlace } from '@/lib/travel-place';
@@ -355,6 +355,7 @@ export function PlaceBookingEditor({
   const stay = kind === 'stay';
   const saved = stayBookingEdit(placeKey);
   const [bookAs, setBookAs] = useState(saved.bookAs ?? '');
+  const [hotelPage, setHotelPage] = useState(saved.bookingUrl ?? '');
   const [page, setPage] = useState(saved.ticketsUrl ?? '');
   const [off, setOff] = useState(!!saved.off);
   const [busy, setBusy] = useState(false);
@@ -373,10 +374,14 @@ export function PlaceBookingEditor({
   };
   const save = () => {
     if (!stay && !off && page.trim() && !isTiqetsUrl(page)) return setError('Paste a Tiqets page link, starting https://www.tiqets.com/');
+    if (stay && !off && hotelPage.trim() && !isBookingHotelUrl(hotelPage)) return setError('Paste the hotel’s Booking.com page, like https://www.booking.com/hotel/us/….html');
     return run(async () => {
       const data: Record<string, unknown> = {};
       if (off) data.off = true;
-      else if (stay && bookAs.trim() && bookAs.trim() !== name) data.bookAs = bookAs.trim();
+      else if (stay) {
+        if (hotelPage.trim()) data.bookingUrl = hotelPage.trim().split('?')[0];
+        if (bookAs.trim() && bookAs.trim() !== name) data.bookAs = bookAs.trim();
+      }
       else if (!stay && page.trim()) data.ticketsUrl = page.trim();
       if (Object.keys(data).length) await saveContent('place-booking', placeKey, data, label);
       else if (Object.keys(saved).length) await resetContent('place-booking', placeKey, label);
@@ -384,7 +389,9 @@ export function PlaceBookingEditor({
   };
   // What the button would open with what's typed here, to check before saving.
   const test = stay
-    ? stayBooking({ name: bookAs.trim() || name, where: town, placeKey: '' })?.url
+    ? isBookingHotelUrl(hotelPage)
+      ? exactHotelUrl(hotelPage)
+      : stayBooking({ name: bookAs.trim() || name, where: town, placeKey: '' })?.url
     : isTiqetsUrl(page)
       ? page.trim()
       : ticketsUrl([name, town].filter(Boolean).join(' '));
@@ -393,12 +400,22 @@ export function PlaceBookingEditor({
       title={label}
       note={
         stay
-          ? 'See prices asks Stay22 to find this hotel by name on Booking.com, Expedia, Hotels.com and Agoda. If the hotel was renamed, or booking sites list it under another name, it can open the wrong hotel. Fix it here; it applies everywhere this hotel has a See prices link.'
+          ? 'See prices asks Stay22 to find this hotel by name, which can land on a search list or, for a few names, the wrong place. Paste the hotel’s Booking.com page to open exactly that hotel (we still earn through Stay22). It applies everywhere this hotel has a See prices link.'
           : 'A tickets button only shows when this place has a real ticket page: one we matched from Tiqets, or one you paste here. Paste the exact Tiqets ticket page to add or replace it (we still earn the commission). It applies everywhere this place shows.'
       }
       onClose={onClose}>
       {stay ? (
-        <Field label="Name on booking sites (optional)" value={bookAs} onChangeText={setBookAs} placeholder={name} editable={!off} />
+        <>
+          <Field
+            label="Booking.com hotel page (best: opens exactly this hotel)"
+            value={hotelPage}
+            onChangeText={setHotelPage}
+            placeholder="https://www.booking.com/hotel/us/….html"
+            autoCapitalize="none"
+            editable={!off}
+          />
+          <Field label="Or the name on booking sites (optional)" value={bookAs} onChangeText={setBookAs} placeholder={name} editable={!off && !hotelPage.trim()} />
+        </>
       ) : (
         <Field
           label="Tiqets ticket page (optional)"
