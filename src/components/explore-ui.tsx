@@ -24,19 +24,30 @@ export const EXPLORE_PATHS = [...TABS.map((t) => t.href).filter((h) => h !== '/d
 export function ExploreTabs({ active, intro, sub }: { active: ExploreTab; /** A line under the tabs; left out when empty. */ intro?: string; sub?: React.ReactNode }) {
   const { width } = useWindowDimensions();
   const small = width < 600 ? styles.smallTab : undefined;
+  const phone = width < 600;
+  const row = (
+    <View style={[styles.tabs, phone && styles.tabsPhone]} accessibilityRole="tablist">
+      {TABS.map((t) => (
+        <Link key={t.value} href={t.href} asChild>
+          <Pressable accessibilityRole="tab" accessibilityState={{ selected: active === t.value }}>
+            <ThemedText type="subtitle" themeColor={active === t.value ? 'text' : 'textSecondary'} style={StyleSheet.flatten([small, active === t.value ? undefined : styles.off])}>
+              {t.label}
+            </ThemedText>
+          </Pressable>
+        </Link>
+      ))}
+    </View>
+  );
   return (
     <View style={{ gap: Spacing.one }}>
-      <View style={[styles.tabs, width < 600 && { columnGap: Spacing.two + 4 }]} accessibilityRole="tablist">
-        {TABS.map((t) => (
-          <Link key={t.value} href={t.href} asChild>
-            <Pressable accessibilityRole="tab" accessibilityState={{ selected: active === t.value }}>
-              <ThemedText type="subtitle" themeColor={active === t.value ? 'text' : 'textSecondary'} style={StyleSheet.flatten([small, active === t.value ? undefined : styles.off])}>
-                {t.label}
-              </ThemedText>
-            </Pressable>
-          </Link>
-        ))}
-      </View>
+      {/* Phones: one line that slides sideways, instead of wrapping Resources onto a second row. */}
+      {phone ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll}>
+          {row}
+        </ScrollView>
+      ) : (
+        row
+      )}
       {sub}
       {intro ? <ThemedText themeColor="textSecondary">{intro}</ThemedText> : null}
     </View>
@@ -405,6 +416,8 @@ const styles = StyleSheet.create({
   moreButton: { borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one, alignItems: 'baseline' },
   smallTab: { fontSize: 17, lineHeight: 24 },
+  tabsPhone: { flexWrap: 'nowrap', columnGap: Spacing.two + 6, paddingRight: Spacing.four },
+  tabsScroll: { flexGrow: 0, marginRight: -Spacing.four },
   off: { opacity: 0.55 },
   searchMenu: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.two, gap: Spacing.one },
   searchCompact: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, fontSize: 15 },

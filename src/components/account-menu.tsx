@@ -19,7 +19,20 @@ type Entry = { label: string; href?: string; badge?: number; onPress?: () => voi
  * It sits in a transparent Modal so it draws above every page; a tap outside or Esc closes it.
  * On phones it slides up as a sheet from the bottom, on wider screens it hangs under the avatar.
  */
-export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }: { user: User; isAdmin: boolean; supportUnread: number; friendRequests?: number }) {
+/** `compact` (phone header) shows just the photo, no first name or arrow. */
+export function AccountMenu({
+  user,
+  isAdmin,
+  supportUnread,
+  friendRequests = 0,
+  compact,
+}: {
+  user: User;
+  isAdmin: boolean;
+  supportUnread: number;
+  friendRequests?: number;
+  compact?: boolean;
+}) {
   const router = useRouter();
   const theme = useTheme();
   const { width } = useWindowDimensions();
@@ -98,10 +111,14 @@ export function AccountMenu({ user, isAdmin, supportUnread, friendRequests = 0 }
           <Avatar user={user} size={28} />
           {supportUnread || friendRequests ? <View style={[styles.dot, { borderColor: theme.backgroundElement }]} /> : null}
         </View>
-        <ThemedText type="smallBold">{user.name.split(' ')[0]}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          ▾
-        </ThemedText>
+        {compact ? null : (
+          <>
+            <ThemedText type="smallBold">{user.name.split(' ')[0]}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              ▾
+            </ThemedText>
+          </>
+        )}
       </Pressable>
       <Modal visible={open} transparent animationType={phone ? 'slide' : 'fade'} onRequestClose={() => setOpen(false)}>
         <Pressable style={[styles.backdrop, phone && styles.backdropPhone]} onPress={() => setOpen(false)} accessibilityLabel="Close menu">

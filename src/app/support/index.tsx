@@ -201,7 +201,7 @@ export default function SupportScreen() {
 
 const styles = StyleSheet.create({
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.five, alignItems: 'flex-start' },
-  main: { flexGrow: 3, flexBasis: 420, gap: Spacing.three },
+  main: { flexGrow: 3, flexShrink: 1, flexBasis: 420, gap: Spacing.three },
   side: { flexGrow: 2, flexBasis: 280 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

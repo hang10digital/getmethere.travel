@@ -63,18 +63,23 @@ export function TripFacts({
           </ThemedText>
         </View>
       ) : null}
-      {parts.map((p, i) => (
-        <View key={p.label} style={styles.when}>
-          {when || i > 0 ? (
-            <ThemedText type="small" style={{ color: theme.backgroundSelected }}>
-              |
-            </ThemedText>
-          ) : null}
-          <ThemedText type="small" themeColor="textSecondary">
-            <ThemedText type="smallBold">{p.value}</ThemedText> {p.label}
-          </ThemedText>
+      {/* Days and nights stay together, so a narrow phone never starts a line with a lone divider. */}
+      {parts.length ? (
+        <View style={styles.when}>
+          {parts.map((p, i) => (
+            <View key={p.label} style={styles.when}>
+              {when || i > 0 ? (
+                <ThemedText type="small" style={{ color: theme.backgroundSelected }}>
+                  |
+                </ThemedText>
+              ) : null}
+              <ThemedText type="small" themeColor="textSecondary">
+                <ThemedText type="smallBold">{p.value}</ThemedText> {p.label}
+              </ThemedText>
+            </View>
+          ))}
         </View>
-      ))}
+      ) : null}
     </View>
   );
 }

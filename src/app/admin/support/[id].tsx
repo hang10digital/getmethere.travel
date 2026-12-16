@@ -116,7 +116,7 @@ export default function AdminSupportTicket() {
 
 const styles = StyleSheet.create({
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four, alignItems: 'flex-start' },
-  main: { flexGrow: 3, flexBasis: 440, gap: Spacing.four },
+  main: { flexGrow: 3, flexShrink: 1, flexBasis: 440, gap: Spacing.four },
   side: { flexGrow: 1, flexBasis: 240, gap: Spacing.three },
   actions: { flexDirection: 'row', gap: Spacing.four },
 });
