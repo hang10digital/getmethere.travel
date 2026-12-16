@@ -1,3 +1,4 @@
+import { navMock } from './nav-mock';
 import { usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -98,8 +99,8 @@ export function AskBubbleHost() {
       : undefined;
 
   if (!authReady || blocked) return null;
-  const showButton = !open && !hidden && !joinOpen;
-  const bottom = (lifted ? (phone ? 150 : 104) : phone ? 16 : 24) + insets.bottom;
+  const showButton = !open && !hidden && !joinOpen && !(phone && navMock() === 'c');
+  const bottom = (lifted ? (phone ? 150 : 104) : phone ? 16 : 24) + insets.bottom + (phone && navMock() ? 72 : 0);
 
   return (
     <>

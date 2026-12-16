@@ -16,6 +16,7 @@ import { AccountMenu } from './account-menu';
 import { EXPLORE_PATHS } from './explore-ui';
 import { discoverSectionFor } from './section-bar';
 import { NotificationBell } from './notifications-ui';
+import { MockHeader, navMock } from './nav-mock';
 import { SiteSearchButton } from './site-search';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
@@ -66,6 +67,8 @@ export function SiteHeader() {
   if (pathname.startsWith('/c/')) return null;
   // The first-run welcome is a focused flow with its own top bar (Back, progress, Skip).
   if (pathname === '/welcome') return null;
+  const mock = navMock();
+  if (mock) return <MockHeader v={mock} />;
 
   // The bell, light/dark switch and account menu: on the links row on wide screens, beside the brand on phones.
   const tools = (
