@@ -1,4 +1,5 @@
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
+import { onPhotoText } from '@/components/photo-scrim';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { useEffect, useMemo, useState } from 'react';
@@ -259,9 +260,9 @@ const PREVIEW = 6;
 const ROW = 3;
 
 const styles = StyleSheet.create({
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
-  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
-  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 2 },
+  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', ...onPhotoText },
+  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', ...onPhotoText },
   summary: { fontSize: 18, lineHeight: 28 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: { borderWidth: 1, borderColor: 'rgba(127,127,127,0.35)', borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },

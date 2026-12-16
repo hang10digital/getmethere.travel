@@ -20,6 +20,7 @@ import { useThingStats } from './heart-button';
 import { cityHeartKey, voteBadge } from '@/lib/hearts';
 import { CardStats, type CardNumbers } from './card-stats';
 import { FeaturedBadge, useFeaturedView } from './featured';
+import { PhotoScrim } from './photo-scrim';
 import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -32,7 +33,7 @@ import { Grid } from './ui';
 /** Cards with a badge over the photo's top-left corner (Your votes) push the stock photo credit below it. */
 export const PhotoTagBelowBadge = createContext(false);
 
-export function Photo({ id, url, icon, height, standIn, now, tag = true }: { id: string; url?: string; icon: string; height: number; standIn?: string; now?: boolean; /** Off for small thumbnails, where the stock photo credit can't fit. */ tag?: boolean }) {
+export function Photo({ id, url, icon, height, standIn, now, tag = true, hero = false }: { id: string; url?: string; icon: string; height: number; standIn?: string; now?: boolean; /** Off for small thumbnails, where the stock photo credit can't fit. */ tag?: boolean; /** A page cover with the title over it: the stronger shared shade (PhotoScrim). */ hero?: boolean }) {
   // `now`: nothing else is looking for a photo (an experience, not a place), so don't wait for one.
   const [waited, setWaited] = useState(!!now);
   // Give the place's own photo a moment to be found before showing a stand-in.
@@ -52,12 +53,16 @@ export function Photo({ id, url, icon, height, standIn, now, tag = true }: { id:
         {!shown && <ThemedText style={{ fontSize: height * 0.28, lineHeight: height * 0.36 }}>{icon}</ThemedText>}
       </LinearGradient>
       {shown ? <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
-      <LinearGradient
-        colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0.6)']}
-        locations={[0, 0.5, 1]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
+      {hero ? (
+        <PhotoScrim />
+      ) : (
+        <LinearGradient
+          colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0.6)']}
+          locations={[0, 0.5, 1]}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+      )}
       {stock && tag ? (
         <View style={[styles.stockTag, belowBadge && { top: 44 }]} pointerEvents="none">
           <ThemedText style={styles.stockText} numberOfLines={1}>

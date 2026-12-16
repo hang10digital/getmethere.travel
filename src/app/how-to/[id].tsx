@@ -1,6 +1,7 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { onPhotoText } from '@/components/photo-scrim';
 import { ArticleColumns, articleStyles, sectionId, ToolsEnd } from '@/components/article-ui';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { LearnBlockView } from '@/components/learn-ui';
@@ -52,7 +53,7 @@ export default function HowtoScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={`howto-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now />
+        <Photo id={`howto-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now hero />
         <HeroTop links={[{ label: `← ${tab.label}`, href: tab.href }]} title={g.title} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>{tab.kicker}</ThemedText>
@@ -94,8 +95,8 @@ export default function HowtoScreen() {
 }
 
 const styles = StyleSheet.create({
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
-  kicker: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', opacity: 0.9 },
-  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 4 },
+  kicker: { color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', ...onPhotoText },
+  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', ...onPhotoText },
   heroTitleSmall: { fontSize: 30, lineHeight: 36 },
 });

@@ -2,6 +2,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { onPhotoText } from '@/components/photo-scrim';
 import { AdminEditButton, useAdmin } from '@/components/admin-edit';
 import { CityMissing, useCity } from '@/components/city-ui';
 import { CardStats } from '@/components/card-stats';
@@ -44,7 +45,7 @@ export default function CityGuideScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={city.key} url={cover?.url} icon="📍" height={340} />
+        <Photo id={city.key} url={cover?.url} icon="📍" height={340} hero />
         <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }]}>
           <AdminEditButton label={guide ? 'Edit guide' : 'Write guide'} onPress={() => setEditing(true)} />
         </HeroTop>
@@ -97,7 +98,7 @@ export default function CityGuideScreen() {
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
-  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 2 },
+  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', ...onPhotoText },
   facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two, marginTop: -Spacing.two },
 });

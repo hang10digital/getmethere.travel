@@ -2,6 +2,7 @@ import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { onPhotoText } from '@/components/photo-scrim';
 import { AdminEditButton, useAdmin } from '@/components/admin-edit';
 import { ArticleColumns, Rich, type ArticleSection, type GlanceFact } from '@/components/article-ui';
 import { GuideEditor, guideMeta } from '@/components/guide-ui';
@@ -98,7 +99,7 @@ function CountryGuide({ code }: { code: string }) {
     <Screen>
       <View style={heroUp}>
         {cover ? (
-          <Photo id={`country:${code}`} url={cover.url} icon="🌍" height={340} />
+          <Photo id={`country:${code}`} url={cover.url} icon="🌍" height={340} hero />
         ) : (
           <View style={[styles.flagBand, { backgroundColor: theme.backgroundElement }]}>
             <ThemedText style={styles.bigFlag}>{flag(code)}</ThemedText>
@@ -218,8 +219,8 @@ function iconFor(label: string): LineIconName {
 
 const styles = StyleSheet.create({
   endCard: { borderRadius: 16, padding: Spacing.four, gap: Spacing.two, marginTop: Spacing.four },
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
-  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 2 },
+  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', ...onPhotoText },
   facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two, marginTop: -Spacing.two },
   flagBand: { height: 180, alignItems: 'center', justifyContent: 'center' },
   bigFlag: { fontSize: 96, lineHeight: 110 },

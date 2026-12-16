@@ -1,6 +1,7 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { onPhotoText } from '@/components/photo-scrim';
 import { CityMissing, useCity } from '@/components/city-ui';
 import { CardStats } from '@/components/card-stats';
 import { areaHref } from '@/components/area-ui';
@@ -84,7 +85,7 @@ export default function EventScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={340} now />
+        <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={340} now hero />
         <HeroTop
           links={[
             city ? { label: `← ${city.name}`, href: cityHref(city) } : { label: '← Events', href: '/world/events' },
@@ -207,9 +208,9 @@ export default function EventScreen() {
 }
 
 const styles = StyleSheet.create({
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
-  heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800' },
-  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 2 },
+  heroTitle: { color: '#ffffff', fontSize: 36, lineHeight: 42, fontWeight: '800', ...onPhotoText },
+  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', ...onPhotoText },
   facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: Spacing.four, rowGap: Spacing.two, marginTop: -Spacing.two },
   when: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.one },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.two, alignItems: 'center' },

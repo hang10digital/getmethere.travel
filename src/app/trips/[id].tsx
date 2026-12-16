@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { onPhotoText } from '@/components/photo-scrim';
 import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
@@ -1353,7 +1354,7 @@ export default function TripScreen() {
       }>
       <TripPhotosProvider value={photos}>
       {/* Phones: the cover runs edge to edge right under the header, about square, so the photo gets the room. */}
-      <TripCover trip={trip} height={phone ? Math.min(winW, 520) : 320} style={phone ? styles.coverPhone : undefined}>
+      <TripCover hero trip={trip} height={phone ? Math.min(winW, 520) : 320} style={phone ? styles.coverPhone : undefined}>
         <HeroTop
           links={[isOwner || (!!user && trip.memberIds.includes(user.id)) ? { label: 'My travel', href: '/trips' } : { label: 'Home', href: '/' }]}>
           {isOwner && !trip.coverUrl ? (
@@ -2236,8 +2237,8 @@ const styles = StyleSheet.create({
   reelEndSub: { color: '#d9e4e1', fontSize: 17, lineHeight: 24, textAlign: 'center' },
   reelShare: { marginTop: Spacing.three, backgroundColor: '#ffffff', borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
   heroBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
-  heroDates: { color: '#ffffff', fontSize: 15, fontWeight: '600', opacity: 0.95 },
-  heroTitle: { color: '#ffffff', fontSize: 34, lineHeight: 40, fontWeight: '800' },
+  heroDates: { color: '#ffffff', fontSize: 15, fontWeight: '600', ...onPhotoText },
+  heroTitle: { color: '#ffffff', fontSize: 34, lineHeight: 40, fontWeight: '800', ...onPhotoText },
   pill: { backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
   pillText: { color: '#11181C', fontWeight: '600' },
   tabsScroll: { flexGrow: 0, borderBottomWidth: 1 },

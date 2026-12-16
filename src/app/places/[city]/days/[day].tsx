@@ -1,5 +1,6 @@
 import { usePageTitle } from '@/lib/nav-trail';
 import { Link, useLocalSearchParams } from 'expo-router';
+import { onPhotoText, PhotoScrim } from '@/components/photo-scrim';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { useMemo } from 'react';
@@ -90,7 +91,7 @@ export default function SampleDayScreen() {
         <View style={styles.mosaic}>
           {photos.length ? photos.map((s) => <StopThumb key={s.item.id} stop={s} height={260} radius={0} stockIdea />) : <View style={{ flex: 1, backgroundColor: theme.backgroundElement }} />}
         </View>
-        <View style={styles.shade} pointerEvents="none" />
+        <PhotoScrim />
         <View style={styles.heroText} pointerEvents="none">
           <ThemedText style={styles.heroTitle} numberOfLines={2}>
             {day.title}
@@ -241,10 +242,9 @@ function Stop({ stop: s, n, leg, last, cityKey, small }: { stop: DayStop; n: num
 const styles = StyleSheet.create({
   hero: { borderRadius: 18, overflow: 'hidden', height: 260 },
   mosaic: { flexDirection: 'row', gap: 2, height: 260 },
-  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 160, backgroundImage: 'linear-gradient(to top, rgba(0,0,0,.6), rgba(0,0,0,0))' } as object,
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
-  heroTitle: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontWeight: '800' },
-  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 2 },
+  heroTitle: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontWeight: '800', ...onPhotoText },
+  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', ...onPhotoText },
   bar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.three },
   columns: { flexDirection: 'row', gap: Spacing.five, alignItems: 'flex-start' },
   sticky: { position: 'sticky', top: Spacing.four } as object,

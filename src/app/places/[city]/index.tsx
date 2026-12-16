@@ -1,4 +1,5 @@
 import { usePageTitle } from '@/lib/nav-trail';
+import { onPhotoText } from '@/components/photo-scrim';
 import { AskBox } from '@/components/ask-box';
 import { Link } from 'expo-router';
 import { HeroTop, heroUp } from '@/components/hero-top';
@@ -93,7 +94,7 @@ export default function CityScreen() {
       {editingPhoto ? <CityCoverEditor city={city} current={cover} onClose={() => setEditingPhoto(false)} /> : null}
 
       <View style={heroUp}>
-        <Photo id={city.key} url={cover?.url} icon="📍" height={300} />
+        <Photo id={city.key} url={cover?.url} icon="📍" height={300} hero />
         <HeroTop links={[{ label: '← All cities', href: '/world' }]}>
           <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} />
         </HeroTop>
@@ -279,9 +280,9 @@ function UpcomingEvents({ city }: { city: City }) {
 }
 
 const styles = StyleSheet.create({
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
-  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800' },
-  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.92 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 2 },
+  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', ...onPhotoText },
+  kicker: { color: '#ffffff', fontSize: 14, fontWeight: '600', ...onPhotoText },
   kickerLink: { textDecorationLine: 'underline', textDecorationColor: 'rgba(255,255,255,0.5)' },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
   chips: { flexDirection: 'row', flexWrap: 'nowrap', gap: Spacing.two },

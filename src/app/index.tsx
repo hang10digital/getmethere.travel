@@ -534,7 +534,7 @@ const s = StyleSheet.create({
   hello: { gap: 2 },
   headRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
   empty: { borderColor: Accent, borderWidth: 1, borderStyle: 'dashed', borderRadius: 20, padding: Spacing.five, gap: Spacing.one, alignItems: 'center' },
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 2 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 2 },
   kicker: { color: '#ffffff', fontSize: 13, fontWeight: '700', letterSpacing: 1, opacity: 0.95 },
   heroTitle: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontWeight: '800' },
   heroSub: { color: '#ffffff', fontSize: 14, opacity: 0.9 },

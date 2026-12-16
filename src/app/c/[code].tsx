@@ -1,3 +1,4 @@
+import { onPhotoText } from '@/components/photo-scrim';
 import { Image } from '@/components/image';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -181,7 +182,7 @@ function ClientTripView({
         ) : null}
       </View>
 
-      <TripCover trip={trip} height={mode === 'today' ? 200 : 280}>
+      <TripCover hero trip={trip} height={mode === 'today' ? 200 : 280}>
         <View style={styles.heroBottom}>
           {trip.startDate && trip.endDate ? <ThemedText style={styles.heroDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText> : null}
           <ThemedText style={styles.heroTitle}>{trip.title}</ThemedText>
@@ -538,8 +539,8 @@ const styles = StyleSheet.create({
   brandLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexShrink: 1 },
   logo: { width: 44, height: 44 },
   heroBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
-  heroDates: { color: '#ffffff', fontSize: 15, fontWeight: '600', opacity: 0.95 },
-  heroTitle: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontWeight: '800' },
+  heroDates: { color: '#ffffff', fontSize: 15, fontWeight: '600', ...onPhotoText },
+  heroTitle: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontWeight: '800', ...onPhotoText },
   intro: { borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   nameInput: { flex: 1, minWidth: 180, borderRadius: 8, backgroundColor: '#ffffff', paddingHorizontal: Spacing.two, paddingVertical: 6, fontSize: 14 },

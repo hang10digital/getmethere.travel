@@ -1,5 +1,5 @@
+import { onPhotoText } from '@/components/photo-scrim';
 import { Image } from '@/components/image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -81,9 +81,7 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
     <Screen>
       {photo ? (
         <View style={heroUp}>
-          <Photo id={`airline-${a.code}`} url={photo.url} icon="✈️" height={340} now />
-          {/* A soft shade at the bottom so the name reads on any photo. */}
-          <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']} style={styles.shade} pointerEvents="none" />
+          <Photo id={`airline-${a.code}`} url={photo.url} icon="✈️" height={340} now hero />
           <HeroTop links={[{ label: '← All airlines', href: '/flights/airlines' }]} title={a.name} />
           <View style={styles.heroText} pointerEvents="none">
             <View style={styles.logo}>
@@ -544,9 +542,8 @@ function Routes({ a }: { a: AirlineInfo }) {
 }
 
 const styles = StyleSheet.create({
-  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.two, flexDirection: 'row', alignItems: 'center' },
-  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', flexShrink: 1, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12 },
-  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 170, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
+  heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: Spacing.two, flexDirection: 'row', alignItems: 'center' },
+  heroTitle: { color: '#ffffff', fontSize: 40, lineHeight: 46, fontWeight: '800', flexShrink: 1, ...onPhotoText },
   heroTitleSmall: { fontSize: 30, lineHeight: 35 },
   logo: { width: 56, height: 56, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: 4, marginTop: -Spacing.two },
