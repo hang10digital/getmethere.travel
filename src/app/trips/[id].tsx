@@ -79,6 +79,8 @@ import { TripEvents } from '@/components/trip-events';
 import { CarPrompts } from '@/components/car-prompt';
 import { PassportNotice } from '@/components/travel-docs-ui';
 import { tripCountries, tripDestinations } from '@/lib/trip-stats';
+import { tripCurrencies } from '@/lib/currency';
+import { TripMoney } from '@/components/currency-ui';
 import { CheckAction, TripCheckCard, useHiddenCheck, useIgnoredIssues, useTripCheck } from '@/components/trip-check';
 import { hotelSearchUrl } from '@/lib/affiliate';
 import { EmailImports, EmailInboxCard } from '@/components/email-import';
@@ -131,7 +133,9 @@ export default function TripScreen() {
   const [chosenTab, setTab] = useState<Tab | null>(null);
   const [sharing, setSharing] = useState(false);
   const [savedView, setView] = useItineraryView();
-  const { itineraryView: defaultView } = usePrefs();
+  const { itineraryView: defaultView, currency: homeCurrency } = usePrefs();
+  const moneyCountries = useMemo(() => tripCountries(tripDestinations(items)), [items]);
+  const moneyCurrencies = useMemo(() => tripCurrencies(moneyCountries, homeCurrency), [moneyCountries, homeCurrency]);
   const [openId, setOpenId] = useState<string | null>(null);
   // An item opened from a stay's night or check-out line, in any view.
   const [sheetId, setSheetId] = useState<string | null>(null);
@@ -949,6 +953,9 @@ export default function TripScreen() {
     </>
   );
   const print = <PrintTrip trip={trip} items={plan} people={people} planner={isPlanner} costs={money.costs} total={budgetLabel} attachments={attachments} />;
+  // Trips abroad: the local money against the viewer's own currency (their display preference).
+  const moneyCard = (compact: boolean) =>
+    moneyCurrencies.length ? <TripMoney currencies={moneyCurrencies} countries={moneyCountries} home={homeCurrency} compact={compact} /> : null;
   const tools = (compact: boolean) => (
     <TripTools
       trip={trip}
@@ -965,6 +972,7 @@ export default function TripScreen() {
       onPolls={onTrip && polls.length ? () => setPollsOpen(true) : undefined}
       pollCount={polls.length}
       voteCount={pollsToVote}
+      extra={compact ? moneyCard(true) : null}
     />
   );
   // On the trip: today's card leads the itinerary (phones put it above the route card).
@@ -993,6 +1001,7 @@ export default function TripScreen() {
         {peopleRow}
       </TripOverview>
       {compact ? null : todoCard}
+      {compact ? null : moneyCard(false)}
       {compact ? null : tools(false)}
     </View>
   );

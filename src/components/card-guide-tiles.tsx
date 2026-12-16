@@ -51,7 +51,7 @@ export function CardGuideTiles({ guides, offers }: { guides: CardGuide[]; offers
                     </ThemedText>
                   ) : null}
                 </ThemedText>
-                <ThemedText type="small" numberOfLines={2}>
+                <ThemedText type="small">
                   {g.bestFor}
                 </ThemedText>
               </View>

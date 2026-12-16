@@ -4,6 +4,8 @@
  */
 import { REWARDS, type RewardsKind, type RewardsProgram } from './rewards-data';
 import { BANK_CURRENCIES, CARDS, programById } from './wallet';
+import { airlineLogoFallbackUrl } from './airlines';
+import { F } from './hotel-brand-logos';
 import { currencyMark, programMark, type Mark } from './wallet-art';
 
 export type { RewardsProgram, RewardsKind };
@@ -21,6 +23,30 @@ export function rewardsMark(r: RewardsProgram): Mark {
   const p = programById(r.id);
   if (p) return programMark(p);
   return currencyMark(r.id);
+}
+
+/** Hotel programs' own sites, for their square site icon. */
+const HOTEL_DOMAINS: Record<string, string> = {
+  marriott: 'marriott.com',
+  hilton: 'hilton.com',
+  hyatt: 'hyatt.com',
+  ihg: 'ihg.com',
+  accor: 'accor.com',
+  wyndham: 'wyndhamhotels.com',
+  choice: 'choicehotels.com',
+};
+
+/**
+ * A square icon for a program, for tiles where the name sits right beside it: the airline's tail icon
+ * (Google Flights' square logos) or the hotel group's site icon. Wordmarks squeezed into a small plate
+ * are hard to read. Bank programs keep their usual mark. Falls back to the monogram if it won't load.
+ */
+export function rewardsIcon(r: RewardsProgram): Mark {
+  const base = rewardsMark(r);
+  const code = r.airlines?.[0];
+  if (code) return { text: code, color: base.color, logo: airlineLogoFallbackUrl(code), square: true };
+  if (r.kind === 'hotel' && HOTEL_DOMAINS[r.id]) return { text: base.text, color: base.color, logo: F(HOTEL_DOMAINS[r.id]), square: true };
+  return base;
 }
 
 /** The guide for an airline, by IATA code ("HA" → Atmos Rewards). */

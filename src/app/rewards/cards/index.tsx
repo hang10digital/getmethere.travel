@@ -208,26 +208,24 @@ function CardRow({ r, wide, held, picked, full, onPick }: { r: Row; wide: boolea
           </View>
         </Pressable>
       </Link>
-      <View style={[styles.facts, wide && styles.factsWide]}>
-        <Fact small label="Yearly fee" value={r.fee ? dollars(r.fee) : 'None'} />
-        <Fact wideCol label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} />
-        <Fact label="Earning, less fee" value={r.yearValue !== null ? dollars(r.yearValue - r.fee) : '–'} note="before credits" />
-        <Fact small label="Lounges" value={r.lounges ? 'Yes' : 'No'} />
-      </View>
+      <Link href={cardGuideHref(g.id)} asChild>
+        <Pressable style={StyleSheet.flatten([styles.facts, wide && styles.factsWide])} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
+
+          <Fact small label="Yearly fee" value={r.fee ? dollars(r.fee) : 'None'} />
+          <Fact wideCol label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} />
+          <Fact label="Earning, less fee" value={r.yearValue !== null ? dollars(r.yearValue - r.fee) : '–'} note="before credits" />
+          <Fact small label="Lounges" value={r.lounges ? 'Yes' : 'No'} />
+        </Pressable>
+      </Link>
       <View style={[styles.actions, wide && styles.actionsWide]}>
         <Button label="Apply ↗" size="sm" onPress={() => openApply(g.id, g.site)} />
-        <Link href={cardGuideHref(g.id)} asChild>
-          <Pressable accessibilityRole="link">
-            <ThemedText type="small" style={{ color: Accent }}>
-              Read the guide →
-            </ThemedText>
-          </Pressable>
-        </Link>
         <Pressable onPress={onPick} disabled={full && !picked} accessibilityRole="checkbox" accessibilityState={{ checked: picked, disabled: full && !picked }} style={[styles.check, styles.rowCheck, full && !picked && { opacity: 0.4 }]}>
-          <View style={[styles.box, { borderColor: picked ? Accent : theme.textSecondary, backgroundColor: picked ? Accent : 'transparent' }]}>
-            {picked ? <ThemedText style={styles.tick}>✓</ThemedText> : null}
+          <View style={[styles.box, styles.boxSmall, { borderColor: picked ? Accent : theme.textSecondary, backgroundColor: picked ? Accent : 'transparent' }]}>
+            {picked ? <ThemedText style={[styles.tick, { fontSize: 11, lineHeight: 13 }]}>✓</ThemedText> : null}
           </View>
-          <ThemedText type="small">Compare</ThemedText>
+          <ThemedText type="small" themeColor={picked ? undefined : 'textSecondary'} style={{ fontSize: 13, color: picked ? Accent : undefined }}>
+            {picked ? 'Comparing' : 'Compare'}
+          </ThemedText>
         </Pressable>
       </View>
     </View>
@@ -271,7 +269,8 @@ const styles = StyleSheet.create({
   fact: { minWidth: 96, flex: 1, gap: 1 },
   factSmall: { minWidth: 64, flex: 0.65 },
   factWide: { flex: 1.35 },
-  rowCheck: { height: 28 },
+  rowCheck: { height: 24, gap: 6 },
+  boxSmall: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   actionsWide: { flexDirection: 'column', alignItems: 'center', gap: Spacing.two, minWidth: 120 },
 });
