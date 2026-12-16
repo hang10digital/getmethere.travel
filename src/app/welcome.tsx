@@ -580,7 +580,7 @@ function Done({ first, dreams, homeAirport, next }: { first: string; dreams: str
       <View style={[s.list, { borderColor: theme.backgroundSelected }]}>
         <NextRow icon="🧳" title={dream ? `Start a ${name} trip myself` : 'Start my first trip'} line="Add flights, stays and ideas as you go." href={dream ? `/trips/new?to=${encodeURIComponent(name)}` : '/trips/new'} primary={!dream && !next} />
         {key && cover ? <NextRow icon="📍" title={`Explore ${name}`} line="Things to do, where to eat, neighbourhoods and trips." href={`/places/${citySlug(key)}`} /> : null}
-        <NextRow icon="🧭" title="Browse trips on Discover" line="Real itineraries from other travellers, ready to copy." href="/discover" />
+        <NextRow icon="🧭" title="Get inspired by other trips" line="Real itineraries from other travellers, ready to copy." href="/discover" />
         <NextRow icon="🏠" title="Go to Home" line="Deals from your airport and ideas for you." href="/" last />
       </View>
       <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>

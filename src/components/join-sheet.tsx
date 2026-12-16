@@ -27,6 +27,7 @@ import {
 import { askHref } from '@/lib/ai-ask';
 import { getState, selectCurrentUser, selectHearted, useStore } from '@/lib/store';
 
+import { useTabBarSpace } from './main-nav';
 import { ItemSheet } from './itinerary-views';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
@@ -190,6 +191,8 @@ function bannerLine(path: string): string {
 
 function JoinBanner() {
   const theme = useTheme();
+  // Clear of the bottom tabs on phones and tablets.
+  const tabSpace = useTabBarSpace();
   const pathname = usePathname();
   const { width } = useWindowDimensions();
   const [show, setShow] = useState(false);
@@ -229,7 +232,7 @@ function JoinBanner() {
   const go = (create: boolean) => router.push(`/sign-in?${create ? 'create=1&' : ''}next=${encodeURIComponent(pathname)}` as never);
   const narrow = width < 640;
   return (
-    <View style={styles.bannerWrap} pointerEvents="box-none">
+    <View style={[styles.bannerWrap, tabSpace ? { bottom: Spacing.two + tabSpace } : null]} pointerEvents="box-none">
       <View style={[styles.banner, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, narrow && styles.bannerNarrow]}>
         <View style={{ flex: narrow ? undefined : 1, gap: 2, paddingRight: narrow ? Spacing.five : 0 }}>
           <ThemedText type="smallBold">{bannerLine(pathname)}</ThemedText>

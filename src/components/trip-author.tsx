@@ -78,7 +78,7 @@ export function TripAuthorBar({
           style={({ pressed }) => [styles.action, pressed && { backgroundColor: theme.backgroundElement }]}
           accessibilityRole="button"
           accessibilityState={{ selected: liked }}
-          accessibilityLabel={liked ? 'Remove this trip from Saved' : 'Save this trip to My travel'}>
+          accessibilityLabel={liked ? 'Remove this trip from Saved' : 'Save this trip to My trips'}>
           <LineIcon name="bookmark" color={liked ? Accent : theme.text} fill={liked ? Accent : undefined} size={16} />
           <ThemedText type="small" style={{ color: liked ? Accent : theme.text, fontWeight: '600' }}>
             {trip.likes}

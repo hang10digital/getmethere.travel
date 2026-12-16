@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { AskBubbleHost } from '@/components/ask-bubble';
 import { JoinSheetHost } from '@/components/join-sheet';
 import { ErrorScreen, isChunkLoadError, PageErrorBoundary, reloadForNewVersion } from '@/components/error-boundary';
-import { DiscoverSectionBar } from '@/components/section-bar';
+import { BottomTabs, TabSpace } from '@/components/main-nav';
 import { SiteHeader } from '@/components/site-header';
 import { ThemedView } from '@/components/themed-view';
 import { TripSaveHost } from '@/components/trip-save';
@@ -33,20 +33,22 @@ export default function RootLayout() {
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
       <ThemedView style={{ flex: 1 }}>
         <SiteHeader />
-        {/* Discover's six sections, on every Discover page (detail pages too), outside the page scroll. */}
-        <DiscoverSectionBar />
         {/* Each page has its own error boundary inside the Stack, so a crash on one page shows "Something
             went wrong" on that page only and the Stack (with its history) carries on. The outer one is a
             last resort for the Stack itself; resetKey: that crash clears when you go to another page. */}
-        <PageErrorBoundary resetKey={pathname}>
-          <Stack key={`${contentVersion}-${prefsVersion}-${ticketsVersion}`} screenOptions={{ headerShown: false }} screenLayout={pageLayout} />
-        </PageErrorBoundary>
+        <TabSpace>
+          <PageErrorBoundary resetKey={pathname}>
+            <Stack key={`${contentVersion}-${prefsVersion}-${ticketsVersion}`} screenOptions={{ headerShown: false }} screenLayout={pageLayout} />
+          </PageErrorBoundary>
+        </TabSpace>
         {/* "Saved · Add to a trip" after a Save bookmark, and the trip picker. */}
         <TripSaveHost />
         {/* Signed out: the sign-up sheet for Save, +, Copy... and the gentle banner after some reading. */}
         <JoinSheetHost />
         {/* The floating Ask AI bubble, bottom right (hidden on /ask and where a page says so). */}
         <AskBubbleHost />
+        {/* Phones and tablets: Trips · Explore · + · Alerts · Profile along the bottom. */}
+        <BottomTabs />
         {/* New accounts: opens the first-run welcome once (src/app/welcome.tsx). */}
         <WelcomeHost />
       </ThemedView>

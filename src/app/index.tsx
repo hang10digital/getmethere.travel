@@ -426,7 +426,7 @@ export default function HomeScreen() {
       )}
 
       {mayLike.length > 0 && (
-        <Shelf title="Trips you may like" more={{ href: '/discover/trips', label: 'Discover' }}>
+        <Shelf title="Trips you may like" more={{ href: '/discover/trips', label: 'All trips' }}>
           {mayLike.map(({ trip, why }) => (
             <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={why} />
           ))}

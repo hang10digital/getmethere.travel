@@ -1,138 +1,161 @@
 import { Link, usePathname } from 'expo-router';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, WideContentWidth, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
+import { useTheme } from '@/hooks/use-theme';
 import { useIsAdmin } from '@/lib/admin';
 import { loadUnreadComments } from '@/lib/api';
 import { useUnreadReplies } from '@/lib/support';
-import { memberOf } from '@/lib/group';
-import { friendLists, selectAllUnreadMentions, selectCurrentUser, selectFriendships, selectMyTrips, useStore } from '@/lib/store';
+import { friendLists, selectCurrentUser, selectFriendships, useStore } from '@/lib/store';
 
 import { AccountMenu } from './account-menu';
-import { EXPLORE_PATHS } from './explore-ui';
-import { discoverSectionFor } from './section-bar';
+import { LineIcon } from './line-icon';
+import { CountBadge, navHidden, SECTIONS, useNavMode, useNavPlace, useNewTripHref, useTripsWaiting } from './main-nav';
 import { NotificationBell } from './notifications-ui';
 import { SiteSearchButton } from './site-search';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
-// No Home link: the logo goes home.
-const LINKS = [
-  { href: '/discover', label: 'Discover' },
-  { href: '/trips', label: 'My travel' },
-  { href: '/trips/ai', label: '✨ AI' },
-] as const;
-
+/**
+ * The site header. Wide screens: logo, then Trips (first and bold) and World · Flights · Hotels · Rewards ·
+ * Resources as words with an accent line under where you are, then ✨ AI, + New trip, search, the bell and
+ * the account menu. Phones and tablets: just the logo and search; the bottom tabs (main-nav.tsx) carry the rest.
+ * No Home link: the logo goes home. Dark mode and Travel credits live in the account menu.
+ */
 export function SiteHeader() {
   const pathname = usePathname();
+  const theme = useTheme();
   const user = useStore(selectCurrentUser);
   const isAdmin = useIsAdmin(user?.id);
   // Only shows up when support has replied and you haven't read it yet.
   const supportReplies = useUnreadReplies(user?.id);
-  // Small counts for things waiting on you: travel friend requests and trip invites.
   const friendships = useStore(selectFriendships);
-  const myTrips = useStore(selectMyTrips);
-  // Chat messages that @mention you count too.
-  useLoad(loadUnreadComments, user?.id ?? '');
-  const mentions = useStore(selectAllUnreadMentions);
   const friendRequests = friendLists(friendships, user?.id ?? null).incoming.length;
-  const waiting: Record<string, number> = {
-    '/trips': user ? myTrips.filter((t) => memberOf(t, user.id)?.rsvp === 'invited').length + mentions : 0,
-  };
+  // Chat messages that @mention you count toward the number on Trips.
+  useLoad(loadUnreadComments, user?.id ?? '');
+  const waiting = useTripsWaiting();
+  const newTrip = useNewTripHref();
+  const mode = useNavMode();
+  const { trips, ai, section } = useNavPlace();
 
-  // Phones: brand and icons on one row, the page links spread across a second row (no ragged wrap).
-  const { width } = useWindowDimensions();
-  const phone = width < 640;
+  // A pro planner's client link (/c/<code>) carries the planner's branding, and the first-run welcome has its own top bar.
+  if (navHidden(pathname)) return null;
 
-  // A pro planner's client link (/c/<code>) carries the planner's branding, not ours.
-  if (pathname.startsWith('/c/')) return null;
-  // The first-run welcome is a focused flow with its own top bar (Back, progress, Skip).
-  if (pathname === '/welcome') return null;
-
-  // Search, the bell and the account menu: on the links row on wide screens, beside the brand on phones.
-  // The light/dark switch and the Travel credits balance live in the account menu.
-  const tools = (
-    <>
-      <SiteSearchButton />
-      {user ? <NotificationBell userId={user.id} /> : null}
-      {user ? (
-        <AccountMenu compact={phone} user={user} isAdmin={!!isAdmin} supportUnread={supportReplies} friendRequests={friendRequests} />
-      ) : (
-        <Link href="/sign-in" asChild>
-          <Pressable style={styles.account}>
-            <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
-              Sign in
-            </ThemedText>
-          </Pressable>
-        </Link>
-      )}
-    </>
+  const brand = (
+    <Link href="/" asChild>
+      <Pressable accessibilityLabel="getmethere.travel home">
+        <ThemedText type="smallBold" style={styles.brand}>
+          getmethere<ThemedText type="smallBold" style={{ color: Accent }}>.travel</ThemedText>
+        </ThemedText>
+      </Pressable>
+    </Link>
   );
 
+  if (mode === 'tabs') {
+    return (
+      <ThemedView type="backgroundElement" style={styles.bar}>
+        <View style={[styles.inner, styles.innerSlim]}>
+          {brand}
+          <View style={styles.tools}>
+            <SiteSearchButton />
+            {user ? null : <SignIn />}
+          </View>
+        </View>
+      </ThemedView>
+    );
+  }
+
+  const compact = mode === 'compact';
+  const items = [{ key: 'trips', label: 'Trips', href: '/trips' as const }, ...SECTIONS];
   return (
-    <ThemedView type="backgroundElement" style={styles.bar}>
-      <View style={[styles.inner, phone && styles.innerPhone]}>
-        <Link href="/" asChild>
-          <Pressable>
-            <ThemedText type="smallBold" style={styles.brand}>
-              getmethere<ThemedText type="smallBold" style={{ color: Accent }}>.travel</ThemedText>
-            </ThemedText>
-          </Pressable>
-        </Link>
-        {phone ? <View style={styles.tools}>{tools}</View> : null}
-        <View style={phone ? styles.phoneLinks : styles.links}>
-          {LINKS.map((l) => {
-            const active =
-              l.href === '/discover'
-                ? pathname.startsWith('/discover') || pathname.startsWith('/places') || pathname.startsWith('/lounges') || EXPLORE_PATHS.some((p) => pathname.startsWith(p)) || !!discoverSectionFor(pathname)
-                : l.href === '/trips'
-                  ? pathname.startsWith('/trips') && !pathname.startsWith('/trips/ai')
-                  : pathname.startsWith(l.href);
+    <ThemedView type="backgroundElement" style={[styles.bar, { borderBottomColor: theme.backgroundSelected }, styles.barLine]}>
+      <View style={[styles.inner, styles.innerWide]}>
+        <View style={[styles.left, compact && { gap: Spacing.three + 2 }]}>
+          <View style={[styles.brandWrap, compact && { marginRight: Spacing.one }]}>{brand}</View>
+          {items.map((x, i) => {
+            const on = x.key === 'trips' ? trips : x.key === section;
+            const first = i === 0;
             return (
-              <Link key={l.href} href={l.href} asChild>
-                <Pressable style={styles.linkWrap}>
-                  <ThemedText type="small" themeColor={active ? 'text' : 'textSecondary'} style={active ? styles.active : undefined}>
-                    {l.label}
+              <Link key={x.key} href={x.href} asChild>
+                <Pressable accessibilityRole="link" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.word, on && styles.wordOn])}>
+                  <ThemedText
+                    themeColor={on || first ? 'text' : 'textSecondary'}
+                    style={[styles.wordText, first && styles.wordFirst, on && { fontWeight: '700' }]}>
+                    {x.label}
                   </ThemedText>
-                  {waiting[l.href] ? (
-                    <View style={styles.badge} accessibilityLabel={`${waiting[l.href]} waiting`}>
-                      <ThemedText style={styles.badgeText}>{waiting[l.href]}</ThemedText>
-                    </View>
-                  ) : null}
+                  {first ? <CountBadge n={waiting} /> : null}
                 </Pressable>
               </Link>
             );
           })}
-          {phone ? null : tools}
+        </View>
+        <View style={[styles.tools, compact && { gap: Spacing.two + 4 }]}>
+          <Link href="/trips/ai" asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel="AI trip planner" style={styles.aiWord}>
+              <ThemedText themeColor={ai ? 'text' : 'textSecondary'} style={[styles.wordText, ai && { fontWeight: '700' }]}>
+                ✨ AI
+              </ThemedText>
+            </Pressable>
+          </Link>
+          <Link href={newTrip} asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel="New trip" style={StyleSheet.flatten([styles.newTrip, compact && styles.newTripCompact])}>
+              <LineIcon name="plus" color="#ffffff" size={16} />
+              <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
+                New trip
+              </ThemedText>
+            </Pressable>
+          </Link>
+          <SiteSearchButton />
+          {user ? <NotificationBell userId={user.id} /> : null}
+          {user ? (
+            <AccountMenu compact={compact} user={user} isAdmin={!!isAdmin} supportUnread={supportReplies} friendRequests={friendRequests} />
+          ) : (
+            <SignIn />
+          )}
         </View>
       </View>
     </ThemedView>
   );
 }
 
+function SignIn() {
+  return (
+    <Link href="/sign-in" asChild>
+      <Pressable style={styles.account}>
+        <ThemedText type="smallBold" style={{ color: '#ffffff' }}>
+          Sign in
+        </ThemedText>
+      </Pressable>
+    </Link>
+  );
+}
+
 const styles = StyleSheet.create({
-  linkWrap: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32 },
-  badge: { minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: '#ffffff', fontSize: 10, lineHeight: 12, fontWeight: '800' },
   bar: { width: '100%', alignItems: 'center' },
+  barLine: { borderBottomWidth: 1 },
   inner: {
     width: '100%',
     maxWidth: WideContentWidth,
     paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
     gap: Spacing.two,
   },
-  innerPhone: { paddingVertical: Spacing.two, rowGap: Spacing.one },
+  innerSlim: { paddingVertical: Spacing.two + 2 },
+  innerWide: { alignItems: 'stretch', minHeight: 64 },
+  left: { flexDirection: 'row', alignItems: 'stretch', gap: Spacing.four + 4, flexShrink: 1 },
+  brandWrap: { justifyContent: 'center', marginRight: Spacing.three },
   brand: { fontSize: 18 },
-  tools: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  // Full-width second row on phones, links spread evenly with roomy tap areas.
-  phoneLinks: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  links: { flexDirection: 'row', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two, flexWrap: 'wrap', flexShrink: 1 },
-  active: { textDecorationLine: 'underline' },
+  // Words sit on the bar's bottom edge so the accent line under the current one meets the header's border.
+  word: { flexDirection: 'row', alignItems: 'center', gap: 5, borderBottomWidth: 3, borderBottomColor: 'transparent', paddingTop: 3, marginBottom: -1 },
+  aiWord: { flexDirection: 'row', alignItems: 'center', minHeight: 32 },
+  wordOn: { borderBottomColor: Accent },
+  wordText: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
+  wordFirst: { fontSize: 16, fontWeight: '700' },
+  tools: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three + 2 },
+  newTrip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Accent, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, marginBottom: 0 },
+  newTripCompact: { paddingHorizontal: 11 },
   account: { backgroundColor: Accent, paddingVertical: Spacing.one + 2, paddingHorizontal: Spacing.three, borderRadius: 999 },
 });

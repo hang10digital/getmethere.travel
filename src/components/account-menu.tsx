@@ -49,17 +49,22 @@ export function AccountMenu({
   supportUnread,
   friendRequests = 0,
   compact,
+  tab,
+  tabOn,
 }: {
   user: User;
   isAdmin: boolean;
   supportUnread: number;
   friendRequests?: number;
   compact?: boolean;
+  /** The Profile tab in the phone bottom bar: photo over a "Profile" label, menu as a sheet. */
+  tab?: boolean;
+  tabOn?: boolean;
 }) {
   const router = useRouter();
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const phone = width < 600;
+  const phone = width < 600 || !!tab;
   const [open, setOpen] = useState(false);
   const [top, setTop] = useState(56);
   const [right, setRight] = useState<number>(Spacing.four);
@@ -127,16 +132,18 @@ export function AccountMenu({
   return (
     <View ref={anchor} collapsable={false}>
       <Pressable
-        style={styles.me}
+        style={tab ? styles.tab : styles.me}
         onPress={show}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={supportUnread ? `Account menu, ${supportUnread} unread support replies` : 'Account menu'}>
-        <View>
-          <Avatar user={user} size={28} />
+        <View style={tab ? [styles.tabRing, { borderColor: tabOn || open ? Accent : 'transparent' }] : undefined}>
+          <Avatar user={user} size={tab ? 21 : 28} />
           {supportUnread || friendRequests ? <View style={[styles.dot, { borderColor: theme.backgroundElement }]} /> : null}
         </View>
-        {compact ? null : (
+        {tab ? (
+          <ThemedText style={[styles.tabLabel, { color: tabOn || open ? theme.text : theme.textSecondary, fontWeight: tabOn || open ? '700' : '500' }]}>Profile</ThemedText>
+        ) : compact ? null : (
           <>
             <ThemedText type="smallBold">{user.name.split(' ')[0]}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
@@ -214,6 +221,9 @@ export function AccountMenu({
 }
 
 const styles = StyleSheet.create({
+  tab: { alignItems: 'center', gap: 3 },
+  tabRing: { borderWidth: 1.5, borderRadius: 13, padding: 0.5, marginTop: -1 },
+  tabLabel: { fontSize: 11, lineHeight: 14 },
   me: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   dot: { position: 'absolute', top: -2, right: -2, width: 10, height: 10, borderRadius: 5, backgroundColor: Accent, borderWidth: 2 },
   backdrop: { flex: 1, backgroundColor: 'transparent' },

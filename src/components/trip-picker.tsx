@@ -15,6 +15,7 @@ import { addTripResource, removeTripResource, RESOURCE_LABEL, tripsWith, type Re
 import type { ItineraryItem, Trip } from '@/lib/types';
 import { askToJoin } from '@/lib/join-prompt';
 
+import { useTabBarSpace } from './main-nav';
 import { DayPicker } from './day-picker';
 import { ItemSheet } from './itinerary-views';
 import { LineIcon } from './line-icon';
@@ -482,6 +483,8 @@ async function undo(note: Added) {
 
 function AddedNote({ note, onPickDay }: { note: Added; onPickDay: () => void }) {
   const theme = useTheme();
+  // Clear of the bottom tabs on phones and tablets.
+  const tabSpace = useTabBarSpace();
   const bg = theme.background;
   const canPickDay = !!schedulable(note);
   // Each kind lands in its own tab: reading material under Resources, undated plans under Ideas.
@@ -489,7 +492,7 @@ function AddedNote({ note, onPickDay }: { note: Added; onPickDay: () => void }) 
   const tab = note.pick.resource ? 'resources' : dated ? null : 'ideas';
   const what = dated ? (note.day ? `On ${formatDay(note.day)} in` : 'Added to') : note.pick.resource ? 'Added to Resources in' : 'Added to Ideas in';
   return (
-    <View style={styles.noteWrap} pointerEvents="box-none">
+    <View style={[styles.noteWrap, tabSpace ? { bottom: Spacing.three + tabSpace } : null]} pointerEvents="box-none">
       <View style={[styles.note, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
         <ThemedText type="small" numberOfLines={2} style={{ color: bg, flexShrink: 1 }}>
           {what}{' '}

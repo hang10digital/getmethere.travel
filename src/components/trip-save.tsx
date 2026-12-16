@@ -7,6 +7,7 @@ import { selectCurrentUser, useStore } from '@/lib/store';
 import { isResourceKind, type TripSaveable } from '@/lib/trip-resources';
 import { askToJoin } from '@/lib/join-prompt';
 
+import { useTabBarSpace } from './main-nav';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { openTripPicker, TripPickerHost } from './trip-picker';
@@ -81,6 +82,8 @@ export function TripSaveHost() {
  */
 export function TripSaveBar() {
   const theme = useTheme();
+  // Clear of the bottom tabs on phones and tablets.
+  const tabSpace = useTabBarSpace();
   const current = useSyncExternalStore(subscribe, () => offer, () => null);
   useEffect(() => {
     if (!current) return;
@@ -94,7 +97,7 @@ export function TripSaveBar() {
   }, [current]);
 
   return current ? (
-        <View style={styles.barWrap} pointerEvents="box-none">
+        <View style={[styles.barWrap, tabSpace ? { bottom: Spacing.three + tabSpace } : null]} pointerEvents="box-none">
           <View style={[styles.bar, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
             <LineIcon name="bookmark" color={theme.background} fill={theme.background} size={16} />
             <ThemedText type="small" numberOfLines={1} style={{ color: theme.background, flexShrink: 1 }}>
