@@ -31,7 +31,7 @@ import type { TravelList } from '@/lib/lists';
 const DOORS: ToolLink[] = [
   { href: '/world/countries', icon: 'globe', title: 'Countries', note: 'When to go, cities, entry rules and money, country by country.' },
   { href: '/world/cities', icon: 'search', title: 'All cities', note: 'Search by name, country, month or what it’s good for.' },
-  { href: '/discover', icon: 'calendar', title: 'Trips', note: 'Real itineraries you can copy and make your own.' },
+  { href: '/world/trips', icon: 'calendar', title: 'Trips', note: 'Real itineraries you can copy and make your own.' },
   { href: '/world/lists', icon: 'bookmark', title: 'Lists', note: 'Travellers’ favourite spots in each city.' },
   { href: '/world/days', icon: 'sun', title: 'Sample days', note: 'One real day in a place, stop by stop.' },
   { href: '/trips/ai', icon: 'lightbulb', title: 'AI trip planner', note: 'A whole trip drafted in a minute.' },
@@ -41,7 +41,7 @@ const DOORS: ToolLink[] = [
 const SHELF = 10;
 
 export default function CitiesHomeScreen() {
-  usePageMeta({ title: 'World: countries and cities travellers go to', description: 'Popular countries and cities, the best cities for beaches and food, events coming up, written guides, lists and sample days, from real trips.' });
+  usePageMeta({ title: 'Explore countries, cities and trips', description: 'Popular countries and cities, the best cities for beaches and food, events coming up, written guides, lists and sample days, from real trips.' });
   const { countries } = useCountries();
   const [lists, setLists] = useState<TravelList[]>([]);
   const [days, setDays] = useState<SampleDay[]>([]);

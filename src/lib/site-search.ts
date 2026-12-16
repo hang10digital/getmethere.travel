@@ -116,7 +116,7 @@ export async function searchRemote(query: string): Promise<SearchHit[]> {
     hits.push({ kind: 'city', title: c.name, note: [c.country, c.tripCount ? `${c.tripCount} trip${c.tripCount === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '), href: `/places/${citySlug(c.key)}` as Href, score: score + 1 });
     // Shortcuts for the best city: its trips and lists.
     if (hits.length === 1 && score >= 3) {
-      hits.push({ kind: 'shortcut', title: `Trips to ${c.name}`, note: 'Real trips travellers shared', href: { pathname: '/discover/trips', params: { to: c.name } } as Href, score: 3 });
+      hits.push({ kind: 'shortcut', title: `Trips to ${c.name}`, note: 'Real trips travellers shared', href: { pathname: '/world/trips', params: { to: c.name } } as Href, score: 3 });
       hits.push({ kind: 'shortcut', title: `Lists for ${c.name}`, note: 'Travellers’ favourite spots', href: { pathname: '/world/lists', params: { to: c.name } } as Href, score: 2 });
     }
   }

@@ -18,7 +18,7 @@ import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 /**
- * The site header. Wide screens: logo, then Trips (first and bold) and World · Flights · Hotels · Rewards ·
+ * The site header. Wide screens: logo, then Travel (first and bold) and Explore · Flights · Hotels · Rewards ·
  * Resources as words with an accent line under where you are, then ✨ AI, + New trip, search, the bell and
  * the account menu. Phones and tablets: just the logo and search; the bottom tabs (main-nav.tsx) carry the rest.
  * No Home link: the logo goes home. Dark mode and Travel credits live in the account menu.
@@ -67,7 +67,7 @@ export function SiteHeader() {
   }
 
   const compact = mode === 'compact';
-  const items = [{ key: 'trips', label: 'Trips', href: '/trips' as const }, ...SECTIONS];
+  const items = [{ key: 'trips', label: 'Travel', href: '/trips' as const }, ...SECTIONS];
   return (
     <ThemedView type="backgroundElement" style={[styles.bar, { borderBottomColor: theme.backgroundSelected }, styles.barLine]}>
       <View style={[styles.inner, styles.innerWide]}>

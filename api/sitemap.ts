@@ -48,11 +48,10 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** Public pages that need no data. Signed-in-only pages (My travel, Settings, Wallet...) are left out. */
 const FIXED = [
   '/',
-  '/discover',
   '/world',
   '/world/countries',
   '/world/cities',
-  '/discover/trips',
+  '/world/trips',
   '/flights',
   '/flights/deals',
   '/flights/search',
