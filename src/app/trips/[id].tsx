@@ -8,7 +8,7 @@ import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow, type PlanVotes } from '@/components/item-row';
 import { PlanExtrasContext } from '@/components/plan-line';
-import { withChanges, type InlineEdit, type PlanGuest, type PriceDraft } from '@/components/plan-inline-edit';
+import { withChanges, type InlineEdit, type PayDraft, type PlanGuest, type PriceDraft } from '@/components/plan-inline-edit';
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
@@ -540,12 +540,21 @@ export default function TripScreen() {
     setMoved({ before: prev?.before ?? [item], costs: prev?.costs, what, inline: item.id });
     run(() => updateItem(trip.id, item.id, input));
   };
-  const savePriceInline = (item: ItineraryItem, price: PriceDraft, what: string) => {
+  // A price and how it was paid (points, a free night) save as one change, so one Undo takes both back.
+  const savePriceInline = (item: ItineraryItem, price: PriceDraft | undefined, what: string, pay?: PayDraft) => {
     const prev = lastInline(item.id);
-    const costs = prev?.costs?.some((c) => c.itemId === item.id) ? prev.costs : [...(prev?.costs ?? []), { itemId: item.id, cost: priceBefore(item.id) }];
+    const costs =
+      price === undefined || prev?.costs?.some((c) => c.itemId === item.id)
+        ? prev?.costs
+        : [...(prev?.costs ?? []), { itemId: item.id, cost: priceBefore(item.id) }];
+    const input = pay ? withChanges(item, {}, pay) : null;
+    if (input) showItemNow(item.id, input);
     setCopied(null);
-    setMoved({ before: prev?.before ?? [], costs, what, inline: item.id });
-    run(() => setItemCost(trip.id, item.id, price));
+    setMoved({ before: input && !prev?.before?.length ? [item] : (prev?.before ?? []), costs, what, inline: item.id });
+    run(async () => {
+      if (input) await updateItem(trip.id, item.id, input);
+      if (price !== undefined) await setItemCost(trip.id, item.id, price);
+    });
   };
   // What someone can change right on an opened plan: planners everything; contributors the notes and
   // confirmation # of their own ideas; viewers nothing.

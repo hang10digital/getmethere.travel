@@ -1,4 +1,24 @@
-import { DESERTS, EXPERIENCES, FAMILY_WORDS, HIGH_CITIES, HIGH_SIGHTS, PARK_NAMES } from './badge-data';
+import {
+  CELEBRATION_WORDS,
+  DESERTS,
+  EXPERIENCES,
+  FAMILY_WORDS,
+  FAMOUS_DRIVES,
+  GREAT_RAILWAYS,
+  HIGH_CITIES,
+  HIGH_SIGHTS,
+  HIGH_SPEED,
+  LANDLOCKED,
+  LEFT_DRIVING,
+  LOW_PLACES,
+  MEGA_HUBS,
+  MONARCHIES,
+  NATURAL_WONDERS,
+  PARK_NAMES,
+  STEAM_TRAINS,
+  UNUSUAL_STAYS,
+  WORK_WORDS,
+} from './badge-data';
 import type { GlyphName } from './badge-glyphs';
 import { CAPITALS, ICONS, MEGACITIES, WONDERS } from './capitals-data';
 import { COUNTRIES, countryByCode, countryByName } from './countries';
@@ -6,6 +26,7 @@ import { tripFacts } from './explore';
 import { norm, placeOf } from './geo';
 import type { Continent } from './places';
 import { airportByCode } from './flight-times';
+import { hotelBrandOf, subBrandOf } from './hotel-brands';
 import { airportCoords, flightsOf, isUnCountry, nightsAway, pastTrips, UN_COUNTRIES, type FlightLegStat } from './travel-stats';
 import type { ItineraryItem, Trip, User } from './types';
 
@@ -15,18 +36,20 @@ import type { ItineraryItem, Trip, User } from './types';
  * (travel-stats.ts): only trips that have ended count, plus the countries ticked on the profile, and
  * visitors see badges from the trips they can already see.
  *
- * There are 150 badges, each about one thing and each with its own medallion. Most have levels (10
+ * There are 250 badges, each about one thing and each with its own medallion. Most have levels (10
  * countries, then 25, then 50...) from bronze to diamond; a level is not a badge of its own. A level's
  * "earned" date is when the trip that got you there ended; levels reached from profile countries alone have
  * no date.
  *
  * Every badge is worked out from data we really have: plan types (train, drive, lounge...), where plans
- * are (cities, states, airports and their coordinates), dates, who is on a trip, and the words in a plan's
- * name for kinds of things to do (src/lib/badge-data.ts). Road and rail distances are the straight line
+ * are (cities, states, airports and their coordinates), dates, who is on a trip, the words in a plan's
+ * name for kinds of things to do (src/lib/badge-data.ts), hotel brands from stay names (hotel-brands.ts),
+ * plans marked as paid with points or a free night, and a few friends-and-sharing counts from the database
+ * (socialOf). Road and rail distances are the straight line
  * between stops plus a fifth for the bends, so they read "about".
  */
 
-export type BadgeGroup = 'countries' | 'flying' | 'ways' | 'road' | 'trips' | 'company' | 'places' | 'experiences' | 'collections' | 'community';
+export type BadgeGroup = 'countries' | 'flying' | 'ways' | 'road' | 'trips' | 'company' | 'places' | 'experiences' | 'points' | 'collections' | 'community';
 export const BADGE_GROUPS: { id: BadgeGroup; title: string; blurb: string }[] = [
   { id: 'countries', title: 'Countries and the globe', blurb: 'How much of the world you’ve seen, and how far out' },
   { id: 'flying', title: 'In the air', blurb: 'Distance, flights, airports, airlines and lounges' },
@@ -36,8 +59,9 @@ export const BADGE_GROUPS: { id: BadgeGroup; title: string; blurb: string }[] = 
   { id: 'company', title: 'Travel company', blurb: 'Who you go with, or going alone' },
   { id: 'places', title: 'Cities and stays', blurb: 'Where you went once you got there' },
   { id: 'experiences', title: 'Things you’ve done', blurb: 'Castles, dives, shows, slopes and more' },
+  { id: 'points', title: 'Points and miles', blurb: 'Award flights and nights on points' },
   { id: 'collections', title: 'Collections', blurb: 'Every country in a region' },
-  { id: 'community', title: 'Community and planning', blurb: 'Sharing, lists and helping friends plan' },
+  { id: 'community', title: 'Friends and sharing', blurb: 'Bringing people along, and sharing what you know' },
 ];
 
 /** Five finishes, from first steps to the rarest. The UI turns them into quiet colours. */
@@ -101,7 +125,7 @@ export type BadgeReport = {
   earned: Badge[];
   /** Badges (tracks) with at least one level earned, of `total`. */
   badgesEarned: number;
-  /** How many badges there are (150); levels don't count as badges of their own. */
+  /** How many badges there are (250); levels don't count as badges of their own. */
   total: number;
   /** Earned levels, most recent first (profile-only ones last). */
   recent: Badge[];
@@ -110,35 +134,77 @@ export type BadgeReport = {
   rank: Rank;
 };
 
-/** A traveller rank: reached at `at` points; `next` is the one after (none at the top). */
-export type Rank = { level: number; name: string; at: number; next?: { name: string; at: number } };
+/**
+ * A traveller's level (1 to 50) and the rank it sits in (ten named ranks of five levels each: levels 1 to 5
+ * are Newcomer, 46 to 50 Legend). `at` is the points level `level` starts at; `next` is the level after
+ * (none at level 50, which is maxed out).
+ */
+export type Rank = {
+  level: number;
+  /** The rank, 1 to 10. */
+  tier: number;
+  /** Which of the rank's five levels this is, 1 to 5. */
+  step: number;
+  name: string;
+  at: number;
+  next?: { level: number; name: string; at: number };
+};
 
 /** Points per level by finish: bronze 1, silver 2, gold 3, platinum 5, diamond 8. */
 const METAL_POINTS = [1, 2, 3, 5, 8];
 
 /**
- * Ranks by points: the first few come quickly, the top takes a lifetime of travel. Set for the 150-badge
- * catalogue (1,627 points in all, up from 1,095): each threshold grew by the same half again, so Legend is
- * still about two-thirds of everything and a traveller keeps roughly the rank they had.
+ * Ten ranks of five levels each, 50 levels in all. A rank starts at `at` points (the same thresholds the
+ * 11-rank ladder used, one rank fewer); its five levels are spread evenly up to the next rank. Level 50
+ * (2,040 points, about five-sixths of all 250 badges' 2,447) is maxed out. The first levels come quickly.
  */
 export const RANKS: { name: string; at: number }[] = [
   { name: 'Newcomer', at: 0 },
-  { name: 'Stroller', at: 7 },
-  { name: 'Roamer', at: 22 },
-  { name: 'Rover', at: 45 },
-  { name: 'Pathfinder', at: 90 },
-  { name: 'Trailblazer', at: 150 },
-  { name: 'Navigator', at: 240 },
-  { name: 'Jet-setter', at: 355 },
-  { name: 'Nomad', at: 520 },
-  { name: 'Odyssey', at: 740 },
-  { name: 'Legend', at: 1040 },
+  { name: 'Stroller', at: 10 },
+  { name: 'Rover', at: 50 },
+  { name: 'Pathfinder', at: 120 },
+  { name: 'Trailblazer', at: 225 },
+  { name: 'Navigator', at: 360 },
+  { name: 'Jet-setter', at: 535 },
+  { name: 'Nomad', at: 780 },
+  { name: 'Odyssey', at: 1110 },
+  { name: 'Legend', at: 1560 },
 ];
+/** Where the five levels of Legend would end, to space them out. */
+const RANKS_END = 2160;
+export const LEVELS_PER_RANK = 5;
+export const MAX_LEVEL = RANKS.length * LEVELS_PER_RANK;
+
+/** Every level's starting points: LEVELS[0] is level 1. Rounded to 5 above 50 points. */
+export const LEVELS: { level: number; tier: number; step: number; name: string; at: number }[] = RANKS.flatMap((r, i) => {
+  const end = RANKS[i + 1]?.at ?? RANKS_END;
+  return Array.from({ length: LEVELS_PER_RANK }, (_, j) => {
+    const raw = r.at + ((end - r.at) * j) / LEVELS_PER_RANK;
+    return { level: i * LEVELS_PER_RANK + j + 1, tier: i + 1, step: j + 1, name: r.name, at: raw > 50 ? Math.round(raw / 5) * 5 : Math.round(raw) };
+  });
+});
 
 export function rankFor(points: number): Rank {
   let i = 0;
-  while (i + 1 < RANKS.length && points >= RANKS[i + 1].at) i++;
-  return { level: i + 1, name: RANKS[i].name, at: RANKS[i].at, next: RANKS[i + 1] };
+  while (i + 1 < LEVELS.length && points >= LEVELS[i + 1].at) i++;
+  const l = LEVELS[i];
+  const n = LEVELS[i + 1];
+  return { level: l.level, tier: l.tier, step: l.step, name: l.name, at: l.at, next: n ? { level: n.level, name: n.name, at: n.at } : undefined };
+}
+
+/** The levels of one rank (1 to 10): from level, to level, and the points it starts at. */
+export const rankSpan = (tier: number) => ({
+  from: (tier - 1) * LEVELS_PER_RANK + 1,
+  to: tier * LEVELS_PER_RANK,
+  at: RANKS[tier - 1].at,
+});
+
+/** How far through the current rank's five levels, 0 to 1 (1 at level 50). */
+export function rankBandProgress(r: Rank, points: number): number {
+  if (!r.next) return 1;
+  const start = RANKS[r.tier - 1].at;
+  const end = RANKS[r.tier]?.at ?? RANKS_END;
+  return Math.max(0, Math.min(1, (points - start) / (end - start)));
 }
 
 /** How far to the next rank, 0 to 1. */
@@ -200,6 +266,39 @@ type TripStat = {
   family: boolean;
   /** Plans matched to each kind of thing to do (EXPERIENCES), by place. */
   experiences: Record<string, string[]>;
+  /** Flights marked as paid with miles, nights paid with points or a free night certificate, and the points used. */
+  awardFlights: number;
+  pointsNights: number;
+  freeNights: number;
+  pointsSpent: number;
+  /** Hotels: the brands stayed with (sub-brand, else the group), nights at luxury brands, and each stay by place. */
+  hotelBrands: string[];
+  luxuryNights: number;
+  stays: string[];
+  /** Stays at resorts and at "collection" brands (Autograph, Curio...), and kinds of unusual stay, by place or kind. */
+  resorts: string[];
+  collection: string[];
+  unusual: string[];
+  /** UTC offsets of the airports the trip went through, and the biggest clock change on one flight (hours). */
+  zones: string[];
+  jetLag: number;
+  lowPlace: boolean;
+  naturalWonders: string[];
+  railways: string[];
+  highSpeed: number;
+  steam: number;
+  borderBoats: number;
+  famousDrives: string[];
+  /** Countries driven in where they drive on the left. */
+  leftCountries: string[];
+  holidays: string[];
+  /** Left in winter (December to February) for the tropics or the south. */
+  winterSun: boolean;
+  /** Every night of the trip has a stay. */
+  allNights: boolean;
+  celebration: boolean;
+  work: boolean;
+  domestic: boolean;
 };
 
 const MI = 1.609344;
@@ -241,6 +340,8 @@ const countryOf = (text: string | undefined) => placeOf(text)?.keys.find((k) => 
 
 /** What a plan is called and where it is, lower case, for matching words. */
 const planText = (i: ItineraryItem) => `${i.title} ${i.details.placeName ?? ''}`.toLowerCase();
+/** A stay's hotel name: the place it's at, else the plan's title. */
+const stayName = (i: ItineraryItem) => (i.details.placeName || i.title).trim();
 /** One key per real place, so two plans at the same place count once. */
 const planKey = (i: ItineraryItem) => i.details.googlePlaceId ?? (i.details.placeName ?? i.title).trim().toLowerCase();
 
@@ -269,6 +370,42 @@ function spans(start: string, end: string, md: string): boolean {
   return [...new Set([start.slice(0, 4), end.slice(0, 4)])].some((y) => `${y}-${md}` >= start && `${y}-${md}` <= end);
 }
 const TURNS = ['03-20', '06-21', '09-22', '12-21'];
+
+/** Holidays a trip can be away on (Christmas and New Year have badges of their own). */
+const HOLIDAYS: { name: string; on: (year: number) => string }[] = [
+  { name: 'Valentine’s Day', on: () => '02-14' },
+  { name: 'St Patrick’s Day', on: () => '03-17' },
+  { name: 'Fourth of July', on: () => '07-04' },
+  { name: 'Halloween', on: () => '10-31' },
+  // The fourth Thursday of November.
+  { name: 'Thanksgiving', on: (y) => `11-${String(22 + ((11 - new Date(Date.UTC(y, 10, 1)).getUTCDay()) % 7)).padStart(2, '0')}` },
+];
+function holidaysIn(start: string, end: string): string[] {
+  const years = [...new Set([start.slice(0, 4), end.slice(0, 4)])].map(Number);
+  return HOLIDAYS.filter((h) => years.some((y) => `${y}-${h.on(y)}` >= start && `${y}-${h.on(y)}` <= end)).map((h) => h.name);
+}
+
+/** A time zone's offset from UTC on a day, as text ("+9", "-3.5"), or null when the browser can't tell. */
+const zoneCache = new Map<string, string | null>();
+function utcOffset(tz: string | undefined, day: string): string | null {
+  if (!tz) return null;
+  const key = `${tz}|${day.slice(0, 7)}`;
+  if (zoneCache.has(key)) return zoneCache.get(key)!;
+  let out: string | null = null;
+  try {
+    const part = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' })
+      .formatToParts(new Date(`${day.slice(0, 7)}-15T12:00:00Z`))
+      .find((p) => p.type === 'timeZoneName')?.value;
+    const m = part?.match(/GMT([+-])(\d{2}):(\d{2})/);
+    out = m ? `${m[1] === '-' ? '-' : '+'}${Number(m[2]) + Number(m[3]) / 60}` : part === 'GMT' ? '+0' : null;
+  } catch {
+    out = null;
+  }
+  zoneCache.set(key, out);
+  return out;
+}
+const MEGA_HUB_SET = new Set(MEGA_HUBS.split(' '));
+const LEFT_SET = new Set(LEFT_DRIVING.split(' '));
 
 function tripStat(t: Trip, items: ItineraryItem[], home: string | undefined, me: string): TripStat {
   const facts = tripFacts(t, items);
@@ -327,6 +464,56 @@ function tripStat(t: Trip, items: ItineraryItem[], home: string | undefined, me:
     const hits = actText.filter(({ text }) => e.match.test(text) && !(e.not && e.not.test(text))).map(({ i }) => planKey(i));
     if (hits.length) experiences[e.id] = [...new Set(hits)];
   }
+  // Points and miles: the traveller's own plans (everyone's, or theirs on a split group plan) marked as paid that way.
+  const mine = done.filter((i) => !i.details.who?.length || i.details.who.includes(me));
+  const nightsOf = (i: ItineraryItem) => (i.details.endDay && i.day ? Math.max(1, Math.round((parse(i.details.endDay) - parse(i.day)) / 86_400_000)) : 1);
+  const paid = (how: 'points' | 'free-night', cat: string) => mine.filter((i) => i.details.paidWith === how && i.category === cat);
+  const stayPlans = done.filter((i) => i.category === 'stay');
+  const brandOf = (i: ItineraryItem) => {
+    const name = stayName(i);
+    const group = hotelBrandOf(name);
+    return group ? { group, sub: subBrandOf(name, group) } : null;
+  };
+  const branded = stayPlans.map((i) => ({ i, b: brandOf(i) })).filter((x) => !!x.b);
+  // Every night of the trip covered by a stay (check-in on or before it, check-out after it).
+  let allNights = false;
+  if (end > start) {
+    allNights = true;
+    for (let d = parse(start); d < parse(end); d += 86_400_000) {
+      const day = new Date(d).toISOString().slice(0, 10);
+      if (!stayPlans.some((i) => i.day! <= day && (i.details.endDay ?? i.day!) > day)) {
+        allNights = false;
+        break;
+      }
+    }
+  }
+  // Clocks: the UTC offset of every airport the trip flew through or stayed near.
+  const codes = new Set<string>();
+  for (const l of legs) for (const c of [l.from, l.to]) if (c) codes.add(c);
+  for (const text of facts.places) for (const k of placeOf(text)?.keys ?? []) if (k.startsWith('a:')) codes.add(k.slice(2));
+  const zoneOf = (code: string | undefined, day?: string) => (code ? utcOffset(airportByCode(code)?.tz, day ?? start) : null);
+  const zones = [...new Set([...codes].map((c) => zoneOf(c)).filter((z): z is string => !!z))];
+  const jetLag = Math.max(
+    0,
+    ...legs.map((l) => {
+      const a = zoneOf(l.from, l.day);
+      const b = zoneOf(l.to, l.day);
+      if (!a || !b) return 0;
+      // The body clock's shift: 17 hours ahead feels like 7 behind.
+      const d = Math.abs(Number(a) - Number(b));
+      return d > 12 ? 24 - d : d;
+    }),
+  );
+  const everyText = [t.title, ...done.map((i) => `${planText(i)} ${(i.details.location ?? '').toLowerCase()}`)].join(' | ').toLowerCase();
+  const trainText = trains.map(planText);
+  const countryCode = (text?: string) => countryOf(text)?.slice(2);
+  const leftCountries = new Set<string>();
+  for (const i of drives) for (const c of [countryCode(i.details.from), countryCode(i.details.to)]) if (c && LEFT_SET.has(c)) leftCountries.add(c);
+  for (const i of done.filter((x) => x.subtype === 'car-rental')) {
+    const c = countryCode(i.details.location);
+    if (c && LEFT_SET.has(c)) leftCountries.add(c);
+  }
+  const sunMonth = ['12', '01', '02'].includes(start.slice(5, 7));
   const altitude = Math.max(
     0,
     ...cities.map((c) => HIGH_CITY_M.get(c) ?? 0),
@@ -375,6 +562,32 @@ function tripStat(t: Trip, items: ItineraryItem[], home: string | undefined, me:
     family: FAMILY_WORDS.test(norm([t.title, ...done.map((i) => i.title)].join(' '))),
     experiences,
     leadDays: Math.round((parse(start) - Date.parse(t.createdAt.slice(0, 10) + 'T00:00:00Z')) / 86_400_000),
+    awardFlights: paid('points', 'travel').filter((i) => i.subtype === 'flight').length,
+    pointsNights: paid('points', 'stay').reduce((x, i) => x + nightsOf(i), 0),
+    freeNights: paid('free-night', 'stay').reduce((x, i) => x + nightsOf(i), 0),
+    pointsSpent: mine.reduce((x, i) => x + (i.details.paidWith === 'points' ? Math.max(0, i.details.pointsUsed ?? 0) : 0), 0),
+    resorts: [...new Set(stayPlans.filter((i) => /\bresorts?\b/i.test(stayName(i)) || brandOf(i)?.sub?.kind === 'Resorts').map(planKey))],
+    collection: [...new Set(branded.filter(({ b }) => b!.sub?.kind === 'Collection').map(({ i }) => planKey(i)))],
+    unusual: UNUSUAL_STAYS.filter((u) => stayPlans.some((i) => u.match.test(stayName(i).toLowerCase()))).map((u) => u.name),
+    zones,
+    jetLag,
+    lowPlace: LOW_PLACES.test(everyText),
+    naturalWonders: NATURAL_WONDERS.filter((w) => w.match.test(everyText)).map((w) => w.name),
+    railways: GREAT_RAILWAYS.filter((r) => trainText.some((x) => r.match.test(x)) || r.match.test(everyText)).map((r) => r.name),
+    highSpeed: trainText.filter((x) => HIGH_SPEED.test(x)).length,
+    steam: done.filter((i) => (i.category === 'travel' || i.category === 'activity') && STEAM_TRAINS.test(planText(i))).length,
+    borderBoats: ground('ferry').filter((i) => crosses(i, countryOf)).length,
+    famousDrives: roadTrip || drives.length ? FAMOUS_DRIVES.filter((r) => r.match.test(everyText)).map((r) => r.name) : [],
+    leftCountries: [...leftCountries],
+    holidays: holidaysIn(start, end),
+    winterSun: sunMonth && points.some((p) => p[0] < 23.44),
+    allNights,
+    celebration: CELEBRATION_WORDS.test(norm([t.title, ...done.map((i) => i.title)].join(' '))),
+    work: WORK_WORDS.test(norm([t.title, ...done.map((i) => i.title)].join(' '))),
+    domestic: !!home && countries.length > 0 && countries.every((c) => c === home),
+    hotelBrands: [...new Set(branded.map(({ b }) => (b!.sub ? `${b!.group.id}/${b!.sub.slug}` : b!.group.id)))],
+    luxuryNights: branded.filter(({ b }) => b!.sub?.kind === 'Luxury').reduce((x, { i }) => x + nightsOf(i), 0),
+    stays: [...new Set(stayPlans.map(planKey))],
   };
 }
 
@@ -449,7 +662,6 @@ type Metrics = {
   buddies: number;
   solo: number;
   couples: number;
-  organised: number;
   joined: number;
   family: number;
   sameFriend: number;
@@ -458,51 +670,145 @@ type Metrics = {
   wonders: number;
   icons: number;
   experience: (id: string) => number;
+  awardFlights: number;
+  pointsNights: number;
+  freeNights: number;
+  pointsSpent: number;
+  hotelBrands: number;
+  luxuryNights: number;
+  hotelHopper: number;
+  sameHotel: number;
+  resorts: number;
+  collection: number;
+  unusual: number;
+  landlocked: number;
+  monarchies: number;
+  letters: number;
+  zones: number;
+  jetLag: number;
+  lowPlace: number;
+  canada: number;
+  australia: number;
+  newCountryYears: number;
+  domestic: number;
+  naturalWonders: number;
+  dreams: number;
+  alliances: number;
+  megaHubs: number;
+  dawn: number;
+  flightsOneYear: number;
+  railways: number;
+  highSpeed: number;
+  steam: number;
+  borderBoats: number;
+  famousDrives: number;
+  leftCountries: number;
+  holidays: number;
+  winterSun: number;
+  allNights: number;
+  celebrations: number;
+  work: number;
+  profileDone: number;
   social: Social;
 };
 
+/** What a traveller says about themselves that a few badges read: dream places, and a filled-in profile. */
+type About = { dreams: string[]; profileDone: boolean; homeNorth: boolean };
+const NO_ABOUT: About = { dreams: [], profileDone: false, homeNorth: true };
+
 /**
- * Community and planning numbers (not tied to trips having ended): followers, public lists and the places
- * in them, public trips with their likes and copies, trips copied from someone else, plans added to other
- * people's trips, and the most plans on one trip.
+ * Friends and sharing numbers (not tied to trips having ended). Most come from the trips and lists the
+ * viewer can already see; `SocialCounts` are the few that need other people's rows (social-badges SQL).
  */
 export type Social = {
-  followers: number;
+  /** Different people who said they're going (or maybe) on trips you made. */
+  hosted: number;
+  /** Travel friends. */
+  crew: number;
+  /** Likes and copies of your public trips, plus saves and trip adds of your public lists and sample days. */
+  inspiration: number;
+  /** Your votes on places and neighbourhoods in your home city. */
+  homeVotes: number;
+  /** Group polls settled on trips you made, plus trips where the group filled in when they can go. */
+  decided: number;
+  /** Journal notes you wrote and showed on a trip. */
+  stories: number;
+  /** 👍/👎 on plans in other people's trips, messages in trip chats, places and things you saved. */
+  votesCast: number;
+  chat: number;
+  saved: number;
+  /** Files added to plans, booking emails read into trips, trip to-dos ticked off, place photos accepted. */
+  files: number;
+  imports: number;
+  todos: number;
+  photos: number;
   lists: number;
   listPlaces: number;
   publicTrips: number;
-  likes: number;
-  copies: number;
   copied: number;
   helped: number;
   mostPlans: number;
 };
-const NO_SOCIAL: Social = { followers: 0, lists: 0, listPlaces: 0, publicTrips: 0, likes: 0, copies: 0, copied: 0, helped: 0, mostPlans: 0 };
+const NO_SOCIAL: Social = { hosted: 0, crew: 0, inspiration: 0, homeVotes: 0, decided: 0, stories: 0, votesCast: 0, chat: 0, saved: 0, files: 0, imports: 0, todos: 0, photos: 0, lists: 0, listPlaces: 0, publicTrips: 0, copied: 0, helped: 0, mostPlans: 0 };
+
+/** What social_badge_counts() returns (supabase/migrations/20270103100000_social_badges.sql). */
+export type SocialCounts = {
+  crew: number;
+  saves: number;
+  homeVotes: number;
+  grids: number;
+  stories: number;
+  votesCast: number;
+  chat: number;
+  saved: number;
+  files: number;
+  imports: number;
+  todos: number;
+  photos: number;
+};
 
 /**
- * Community numbers from someone's own trips, public lists and followers. `items` are the plans of the
- * trips passed (the ones the viewer may see), for plans added to friends' trips and the biggest itinerary.
+ * Friends and sharing numbers from someone's trips and public lists, plus `counts` from the database
+ * (missing until social-badges.sql has run: those badges then just show no progress). `items` are the plans
+ * of the trips passed (the ones the viewer may see).
  */
 export function socialOf(
   userId: string,
   trips: Trip[],
-  followers: number,
+  counts: SocialCounts | null | undefined,
   lists: { ownerId: string; visibility: string; items?: unknown[] }[],
   items: ItineraryItem[] = [],
 ): Social {
-  const own = trips.filter((t) => t.ownerId === userId && t.visibility === 'public');
+  const made = trips.filter((t) => t.ownerId === userId);
+  const own = made.filter((t) => t.visibility === 'public');
   const owners = new Map(trips.map((t) => [t.id, t.ownerId]));
   const perTrip = new Map<string, number>();
   for (const i of items) if (owners.get(i.tripId) === userId && !i.details.idea) perTrip.set(i.tripId, (perTrip.get(i.tripId) ?? 0) + 1);
   const publicLists = lists.filter((l) => l.ownerId === userId && l.visibility === 'public');
+  // Everyone who said yes (or maybe) to one of your trips, counted once however many trips they came on.
+  const guests = new Set<string>();
+  for (const t of made) for (const m of t.members ?? []) if (m.userId !== userId && (m.rsvp === 'going' || m.rsvp === 'maybe')) guests.add(m.userId);
+  // Polls settled: option sets with a pick, on your trips with at least one other person going.
+  const group = new Set(made.filter((t) => (t.members ?? []).some((m) => m.userId !== userId && m.rsvp === 'going')).map((t) => t.id));
+  const picks = new Set(items.filter((i) => group.has(i.tripId) && i.details.choice && i.details.picked).map((i) => `${i.tripId}|${i.details.choice}`));
   return {
-    followers,
+    hosted: guests.size,
+    crew: counts?.crew ?? 0,
+    inspiration: own.reduce((s, t) => s + (t.likes ?? 0) + (t.copies ?? 0), 0) + (counts?.saves ?? 0),
+    homeVotes: counts?.homeVotes ?? 0,
+    decided: picks.size + (counts?.grids ?? 0),
+    stories: counts?.stories ?? 0,
+    votesCast: counts?.votesCast ?? 0,
+    chat: counts?.chat ?? 0,
+    saved: counts?.saved ?? 0,
+    files: counts?.files ?? 0,
+    imports: counts?.imports ?? 0,
+    todos: counts?.todos ?? 0,
+    photos: counts?.photos ?? 0,
     lists: publicLists.length,
     listPlaces: publicLists.reduce((s, l) => s + (l.items?.length ?? 0), 0),
     publicTrips: own.length,
-    likes: own.reduce((s, t) => s + (t.likes ?? 0), 0),
-    copies: own.reduce((s, t) => s + (t.copies ?? 0), 0),
-    copied: trips.filter((t) => t.ownerId === userId && t.copiedFromId).length,
+    copied: made.filter((t) => t.copiedFromId).length,
     helped: items.filter((i) => i.createdBy === userId && owners.has(i.tripId) && owners.get(i.tripId) !== userId).length,
     mostPlans: Math.max(0, ...perTrip.values()),
   };
@@ -511,7 +817,7 @@ export function socialOf(
 /** The ways of getting around counted for "Every way there". */
 const MODES = ['travel:flight', 'travel:train', 'travel:bus', 'travel:car', 'travel:ferry', 'activity:hike'];
 
-function metrics(profileCountries: string[], stats: TripStat[], trips: Trip[], social: Social, home: [number, number] | null): Metrics {
+function metrics(profileCountries: string[], stats: TripStat[], trips: Trip[], social: Social, home: [number, number] | null, about: About = NO_ABOUT): Metrics {
   const countries = new Set(profileCountries);
   for (const s of stats) for (const c of s.countries) countries.add(c);
   const continents = new Set<Continent>();
@@ -626,7 +932,6 @@ function metrics(profileCountries: string[], stats: TripStat[], trips: Trip[], s
     buddies: distinct((s) => s.companions),
     solo: count((s) => s.people === 1),
     couples: count((s) => s.people === 2),
-    organised: count((s) => s.owned && s.people >= 2),
     joined: count((s) => !s.owned),
     family: count((s) => s.family),
     sameFriend: Math.max(0, ...countBy(stats.flatMap((s) => s.companions)).values()),
@@ -637,8 +942,71 @@ function metrics(profileCountries: string[], stats: TripStat[], trips: Trip[], s
     wonders: WONDERS.filter((w) => stats.some((s) => s.sights.includes(w.name))).length,
     icons: ICONS.filter((w) => stats.some((s) => s.sights.includes(w.name))).length,
     experience: (id) => distinct((s) => s.experiences[id] ?? []),
+    awardFlights: sum((s) => s.awardFlights),
+    pointsNights: sum((s) => s.pointsNights),
+    freeNights: sum((s) => s.freeNights),
+    pointsSpent: sum((s) => s.pointsSpent),
+    hotelBrands: distinct((s) => s.hotelBrands),
+    luxuryNights: sum((s) => s.luxuryNights),
+    hotelHopper: max((s) => s.stays.length),
+    sameHotel: Math.max(0, ...countBy(stats.flatMap((s) => s.stays)).values()),
+    resorts: distinct((s) => s.resorts),
+    collection: distinct((s) => s.collection),
+    unusual: distinct((s) => s.unusual),
+    landlocked: LANDLOCKED.split(' ').filter((c) => countries.has(c)).length,
+    monarchies: MONARCHIES.split(' ').filter((c) => countries.has(c)).length,
+    letters: new Set([...countries].map((c) => countryByCode(c)?.name.charAt(0).toUpperCase()).filter(Boolean)).size,
+    zones: distinct((s) => s.zones),
+    jetLag: max((s) => s.jetLag),
+    lowPlace: stats.some((s) => s.lowPlace) ? 1 : 0,
+    canada: distinct((s) => s.regions.filter((r) => r.startsWith('r:CA-'))),
+    australia: distinct((s) => s.regions.filter((r) => r.startsWith('r:AU-'))),
+    newCountryYears: newCountryRun(stats),
+    domestic: count((s) => s.domestic),
+    naturalWonders: distinct((s) => s.naturalWonders),
+    dreams: dreamsReached(about.dreams, countries, new Set(stats.flatMap((s) => [...s.cities, ...s.regions]))),
+    alliances: new Set(legs.map((l) => l.alliance).filter(Boolean)).size,
+    megaHubs: new Set(legs.flatMap((l) => [l.from, l.to]).filter((c): c is string => !!c && MEGA_HUB_SET.has(c))).size,
+    dawn: legs.filter((l) => !!l.time && l.time >= '04:00' && l.time < '07:00').length,
+    flightsOneYear: Math.max(0, ...countBy(legs.map((l) => l.year).filter(Boolean)).values()),
+    railways: distinct((s) => s.railways),
+    highSpeed: sum((s) => s.highSpeed),
+    steam: sum((s) => s.steam),
+    borderBoats: sum((s) => s.borderBoats),
+    famousDrives: distinct((s) => s.famousDrives),
+    leftCountries: distinct((s) => s.leftCountries),
+    holidays: distinct((s) => s.holidays),
+    winterSun: about.homeNorth ? count((s) => s.winterSun) : 0,
+    allNights: count((s) => s.allNights),
+    celebrations: count((s) => s.celebration),
+    work: count((s) => s.work),
+    profileDone: about.profileDone ? 1 : 0,
     social,
   };
+}
+
+/** The longest run of years in a row that each brought at least one country not seen in an earlier year. */
+function newCountryRun(stats: TripStat[]): number {
+  const seen = new Set<string>();
+  const fresh = new Set<number>();
+  const byYear = new Map<string, TripStat[]>();
+  for (const s of stats) byYear.set(s.year, [...(byYear.get(s.year) ?? []), s]);
+  for (const y of [...byYear.keys()].sort()) {
+    const here = new Set(byYear.get(y)!.flatMap((s) => s.countries));
+    if ([...here].some((c) => !seen.has(c))) fresh.add(Number(y));
+    for (const c of here) seen.add(c);
+  }
+  return longestRun([...fresh]);
+}
+
+/** Dream destinations from the profile that the traveller has now been to (a country, a city or a state). */
+function dreamsReached(dreams: string[], countries: Set<string>, places: Set<string>): number {
+  return dreams.filter((d) => {
+    const p = placeOf(d);
+    if (!p) return false;
+    if (p.kind === 'country') return countries.has(p.key.slice(2));
+    return places.has(p.key);
+  }).length;
 }
 
 /** The longest run of consecutive years. */
@@ -661,7 +1029,7 @@ function countBy(values: string[]): Map<string, number> {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// The catalogue: 150 badges. Each is about one thing (no two count the same), most with levels.
+// The catalogue: 250 badges. Each is about one thing (no two count the same), most with levels.
 
 const n = (x: number) => x.toLocaleString('en-US');
 const pl = (x: number, one: string, many = `${one}s`) => `${n(x)} ${x === 1 ? one : many}`;
@@ -720,10 +1088,21 @@ const SETS: { id: string; name: string; region: string; codes: string }[] = [
   { id: 'andes', name: 'Andes', region: 'the Andean countries', codes: 'AR BO CL CO EC PE' },
   { id: 'southern-cone', name: 'Southern Cone', region: 'the Southern Cone', codes: 'AR CL PY UY' },
   { id: 'g7', name: 'G7', region: 'the G7', codes: 'CA DE FR GB IT JP US' },
+  { id: 'indochina', name: 'Indochina', region: 'Cambodia, Laos and Vietnam', codes: 'KH LA VN' },
+  { id: 'himalayas', name: 'Himalayas', region: 'the Himalayan countries', codes: 'BT CN IN NP PK' },
+  { id: 'guianas', name: 'The Guianas', region: 'Guyana and Suriname', codes: 'GY SR' },
+  { id: 'horn-of-africa', name: 'Horn of Africa', region: 'the Horn of Africa', codes: 'DJ ER ET SO' },
+  { id: 'west-africa', name: 'West African coast', region: 'the West African coast', codes: 'BJ CI GH GM GN LR NG SL SN TG' },
+  { id: 'lesser-antilles', name: 'Lesser Antilles', region: 'the island nations of the Lesser Antilles', codes: 'AG BB DM GD KN LC TT VC' },
+  { id: 'danube', name: 'Danube', region: 'the Danube’s countries', codes: 'AT BG DE HR HU MD RO RS SK UA' },
+  { id: 'black-sea', name: 'Black Sea', region: 'the Black Sea’s shores', codes: 'BG GE RO RU TR UA' },
+  { id: 'amazon', name: 'Amazon basin', region: 'the Amazon’s countries', codes: 'BO BR CO EC GY PE SR VE' },
+  { id: 'micronesia', name: 'Micronesia', region: 'Micronesia', codes: 'FM KI MH NR PW' },
+  { id: 'brics', name: 'BRICS', region: 'the original BRICS', codes: 'BR CN IN RU ZA' },
 ];
 
 /** Sets whose countries are too small for the map: a glyph instead. */
-const SET_GLYPHS: Record<string, GlyphName> = { microstates: 'crown', pacific: 'shell' };
+const SET_GLYPHS: Record<string, GlyphName> = { microstates: 'crown', pacific: 'shell', 'lesser-antilles': 'cloud-sun', micronesia: 'droplet' };
 
 /** A track that counts one kind of plan (train legs, hikes, hotel stays...). */
 function kindTrack(id: string, group: BadgeGroup, icon: BadgeIcon, title: string, kind: string, goal: (at: number) => string, tiers: [number, string][]): Track {
@@ -887,7 +1266,6 @@ const TRACKS: Track[] = [
   countTrack('couples', 'company', 'user-plus', 'Trips for two', (m) => m.couples, (at) => `Take ${pl(at, 'trip')} with one other person`, [[1, 'Plus one'], [5, 'Dynamic duo'], [15, 'Two of a kind'], [30, 'Better together']]),
   countTrack('solo', 'company', 'user', 'Solo trips', (m) => m.solo, (at) => `Take ${pl(at, 'trip')} on your own`, [[1, 'Solo'], [5, 'Lone wanderer'], [10, 'Own company']]),
   countTrack('family', 'company', 'baby', 'Family trips', (m) => m.family, (at) => `Take ${pl(at, 'family trip')} (family or kids named in the trip)`, [[1, 'Family holiday'], [5, 'Are we there yet?'], [10, 'Family tradition']]),
-  countTrack('organised', 'company', 'clipboard-list', 'Trips you organised', (m) => m.organised, (at) => `Plan ${pl(at, 'trip')} that others came on`, [[1, 'Trip organiser'], [5, 'Group leader'], [10, 'Tour leader'], [25, 'Travel agent']]),
   countTrack('joined', 'company', 'user-check', 'Friends’ trips joined', (m) => m.joined, (at) => `Go on ${pl(at, 'trip')} someone else planned`, [[1, 'Along for the ride'], [5, 'Always invited'], [10, 'Favourite guest']]),
 
   // Cities and stays
@@ -901,6 +1279,10 @@ const TRACKS: Track[] = [
   countTrack('wonders', 'places', 'star', 'Wonders of the world', (m) => m.wonders, (at) => (at === WONDERS.length ? `See all ${WONDERS.length} wonders (the New Seven Wonders and the Great Pyramid)` : at === 1 ? 'See a wonder of the world' : `See ${at} wonders of the world`), [[1, 'Wonderstruck'], [3, 'Wonder wanderer'], [5, 'Marvel'], [WONDERS.length, 'All the wonders']]),
   countTrack('icons', 'places', 'camera', 'World-famous sights', (m) => m.icons, (at) => `See ${pl(at, 'world-famous sight')} (Eiffel Tower, Uluru, Angkor Wat...)`, [[1, 'Postcard moment'], [5, 'Bucket list'], [10, 'Landmark hunter'], [20, 'Seen it all']]),
   kindTrack('hotels', 'places', 'hotel', 'Hotel stays', 'stay:hotel', (at) => `Stay in ${pl(at, 'hotel')}`, [[1, 'Checked in'], [5, 'Room service'], [25, 'Hotel regular'], [50, 'Concierge knows you'], [100, 'Hundred hotels']]),
+  countTrack('hotel-brands', 'places', 'layers', 'Hotel brands', (m) => m.hotelBrands, (at) => `Stay with ${pl(at, 'different hotel brand')} (W, Hampton, Park Hyatt...)`, [[3, 'Brand sampler'], [10, 'Brand explorer'], [25, 'Every logo'], [50, 'Brand connoisseur']]),
+  countTrack('luxury-nights', 'places', 'concierge-bell', 'Luxury nights', (m) => m.luxuryNights, (at) => (at === 1 ? 'Spend a night at a luxury hotel brand' : `Spend ${at} nights at luxury hotel brands`), [[1, 'Turndown service'], [5, 'Five-star habit'], [15, 'Suite life'], [40, 'Palace guest']]),
+  countTrack('hotel-hopper', 'places', 'door-closed', 'Hotel hopper', (m) => m.hotelHopper, (at) => `Stay in ${at} different places on one trip`, [[3, 'Three beds, one trip'], [5, 'Hotel hopper'], [8, 'New bed every night']]),
+  countTrack('same-hotel', 'places', 'bookmark-check', 'Same hotel again', (m) => m.sameHotel, (at) => `Stay at the same place on ${at} different trips`, [[2, 'Welcome back'], [3, 'The usual room'], [5, 'They know your name']]),
   kindTrack('rentals', 'places', 'house', 'Rentals', 'stay:rental', (at) => `Stay in ${pl(at, 'rental')}`, [[1, 'Home away from home'], [5, 'Live like a local'], [15, 'Keys in the lockbox']]),
   kindTrack('hostels', 'places', 'bed-double', 'Hostels', 'stay:hostel', (at) => `Stay in ${pl(at, 'hostel')}`, [[1, 'Bunk bed'], [5, 'Common room'], [15, 'Hostel hero']]),
   kindTrack('camping', 'places', 'tent', 'Camping', 'stay:camping', (at) => `Camp ${pl(at, 'time')}`, [[1, 'Under the stars'], [5, 'Happy camper'], [15, 'Wild at heart']]),
@@ -930,6 +1312,47 @@ const TRACKS: Track[] = [
   expTrack('sacred', 'church', 'Temples and cathedrals', (at) => `Visit ${pl(at, 'temple, church or mosque', 'temples, churches or mosques')}`, [[1, 'Pilgrim'], [10, 'Seeker'], [25, 'Sacred journeys']]),
   expTrack('festivals', 'party-popper', 'Festivals', (at) => `Go to ${pl(at, 'festival or carnival', 'festivals or carnivals')}`, [[1, 'Festival goer'], [3, 'Wristband collector'], [10, 'Carnival king']]),
   expTrack('cooking', 'chef-hat', 'Cooking classes', (at) => `Take ${pl(at, 'cooking class', 'cooking classes')}`, [[1, 'Apron on'], [3, 'Sous chef'], [5, 'Chef’s table']]),
+  expTrack('scenic-flights', 'helicopter', 'Scenic flights', (at) => (at === 1 ? 'Take a scenic flight by helicopter, seaplane or balloon' : `Take ${pl(at, 'scenic flight')} by helicopter, seaplane or balloon`), [[1, 'Up and away'], [3, 'Bird’s-eye view'], [10, 'Sky high']]),
+  expTrack('cable-cars', 'cable-car', 'Cable cars and funiculars', (at) => (at === 1 ? 'Ride a cable car or funicular' : `Ride ${pl(at, 'cable car or funicular')}`), [[1, 'Going up'], [5, 'Cable rider'], [15, 'Summit shuttle']]),
+  expTrack('cycling', 'bike', 'Bike rides', (at) => (at === 1 ? 'Go on a bike ride' : `Go on ${pl(at, 'bike ride')}`), [[1, 'On two wheels'], [5, 'Pedal power'], [15, 'Saddle sore']]),
+  expTrack('coffee', 'coffee', 'Coffee and tea', (at) => (at === 1 ? 'Stop at a coffee or tea spot' : `Stop at ${pl(at, 'coffee or tea spot')}`), [[5, 'Coffee break'], [25, 'Caffeinated'], [50, 'Bean counter']]),
+  expTrack('breweries', 'beer', 'Breweries and distilleries', (at) => (at === 1 ? 'Visit a brewery or distillery' : `Visit ${pl(at, 'brewery or distillery')}`), [[1, 'First pour'], [10, 'Hop head'], [25, 'Master distiller']]),
+  expTrack('bookshops', 'book-marked', 'Bookshops and libraries', (at) => (at === 1 ? 'Browse a bookshop or library' : `Browse ${pl(at, 'bookshop or library')}`), [[1, 'Bookworm'], [5, 'Shelf browser'], [15, 'Well read']]),
+  expTrack('caves', 'flashlight', 'Caves', (at) => (at === 1 ? 'Go into a cave' : `Go into ${pl(at, 'cave')}`), [[1, 'Into the dark'], [5, 'Spelunker'], [10, 'Cave dweller']]),
+  expTrack('glaciers', 'thermometer-snowflake', 'Glaciers', (at) => (at === 1 ? 'See a glacier' : `See ${pl(at, 'glacier')}`), [[1, 'Ice age'], [3, 'Glacier walker'], [8, 'Frozen giants']]),
+  expTrack('canyons', 'stone', 'Canyons and gorges', (at) => (at === 1 ? 'See a canyon or gorge' : `See ${pl(at, 'canyon or gorge')}`), [[1, 'Deep end'], [5, 'Gorge-ous'], [10, 'Canyon country']]),
+  expTrack('lighthouses', 'lighthouse', 'Lighthouses', (at) => (at === 1 ? 'Visit a lighthouse' : `Visit ${pl(at, 'lighthouse')}`), [[1, 'Guiding light'], [5, 'Keeper'], [15, 'Lighthouse hunter']]),
+  expTrack('viewpoints', 'eye', 'Viewpoints', (at) => (at === 1 ? 'Take in a viewpoint or observation deck' : `Take in ${pl(at, 'viewpoint or observation deck')}`), [[1, 'Room with a view'], [10, 'Lookout'], [25, 'View hunter']]),
+  expTrack('ruins', 'amphora', 'Ancient ruins', (at) => (at === 1 ? 'Explore an ancient site' : `Explore ${pl(at, 'ancient site')}`), [[1, 'Ancient history'], [10, 'Ruin hunter'], [25, 'Archaeologist']]),
+  expTrack('street-art', 'spray-can', 'Street art', (at) => (at === 1 ? 'Seek out a street art spot' : `Seek out ${pl(at, 'street art spot')}`), [[1, 'Wall gazer'], [5, 'Street art fan'], [15, 'Mural hunter']]),
+  expTrack('golf', 'land-plot', 'Golf', (at) => (at === 1 ? 'Play a round of golf' : `Play ${pl(at, 'round of golf')}`), [[1, 'Tee off'], [5, 'Fairway finder'], [15, 'Course collector']]),
+  expTrack('climbing', 'hand-grab', 'Climbing', (at) => (at === 1 ? 'Go climbing once' : `Go climbing ${at} times`), [[1, 'On the rocks'], [5, 'Rope team'], [15, 'Wall crawler']]),
+  expTrack('adrenaline', 'wind', 'Adrenaline', (at) => (at === 1 ? 'Do a jump, zip line or skydive' : `Do ${pl(at, 'jump, zip line or skydive')}`), [[1, 'Leap of faith'], [5, 'Daredevil'], [15, 'Adrenaline junkie']]),
+  expTrack('horses', 'paw-print', 'Horse riding', (at) => (at === 1 ? 'Go horse riding once' : `Go horse riding ${at} times`), [[1, 'Saddle up'], [5, 'Trail rider'], [15, 'Horse whisperer']]),
+  expTrack('fishing', 'fish-symbol', 'Fishing', (at) => (at === 1 ? 'Go fishing once' : `Go fishing ${at} times`), [[1, 'Gone fishing'], [5, 'Reel deal'], [15, 'Patient angler']]),
+  expTrack('sailing', 'anchor', 'Sailing and boat trips', (at) => (at === 1 ? 'Go on a sailing or boat trip' : `Go on ${pl(at, 'sailing or boat trip')}`), [[1, 'Anchors aweigh'], [5, 'Crew member'], [15, 'Skipper']]),
+  expTrack('northern-lights', 'sparkle', 'Northern lights', (at) => (at === 1 ? 'Go aurora hunting once' : `Go aurora hunting ${at} times`), [[1, 'Lights in the sky'], [3, 'Aurora chaser']]),
+  expTrack('stargazing', 'telescope', 'Stargazing', (at) => (at === 1 ? 'Go stargazing once' : `Go stargazing ${at} times`), [[1, 'Star struck'], [3, 'Dark skies'], [10, 'Star chaser']]),
+  expTrack('workshops', 'palette', 'Classes and workshops', (at) => (at === 1 ? 'Take a class or workshop' : `Take ${pl(at, 'class or workshop')}`), [[1, 'Learn something'], [5, 'Hands on'], [15, 'Lifelong learner']]),
+  expTrack('snow-days', 'dog', 'Snow days', (at) => (at === 1 ? 'Have a snow day (sledding, dog sledding, snowshoes...)' : `Have ${pl(at, 'snow day (sledding, dog sledding, snowshoes...)')}`), [[1, 'Snow day'], [5, 'Winter wonderland'], [15, 'Snow globe']]),
+  expTrack('jungle', 'leafy-green', 'Jungles and rainforests', (at) => (at === 1 ? 'Explore a jungle or rainforest' : `Explore ${pl(at, 'jungle or rainforest')}`), [[1, 'Into the jungle'], [3, 'Canopy walker'], [10, 'Rainforest ranger']]),
+  expTrack('island-days', 'sun-medium', 'Island days', (at) => (at === 1 ? 'Visit an island' : `Visit ${pl(at, 'island')}`), [[1, 'Day on an island'], [10, 'Island regular'], [25, 'Barefoot regular']]),
+  expTrack('volunteering', 'hand-heart', 'Volunteering', (at) => (at === 1 ? 'Give back once' : `Give back ${at} times`), [[1, 'Giving back'], [3, 'Good deeds'], [10, 'Changemaker']]),
+  expTrack('shopping', 'shopping-bag', 'Shopping', (at) => (at === 1 ? 'Go on a shopping trip' : `Go on ${pl(at, 'shopping trip')}`), [[1, 'Retail therapy'], [10, 'Shop around'], [25, 'Born to shop']]),
+  expTrack('karaoke', 'mic-vocal', 'Karaoke', (at) => (at === 1 ? 'Sing karaoke once' : `Sing karaoke ${at} times`), [[1, 'Mic drop'], [5, 'Power ballad']]),
+  expTrack('wild-swimming', 'waves-ladder', 'Wild swimming', (at) => (at === 1 ? 'Swim in a cenote, rock pool or swimming hole' : `Swim in ${pl(at, 'cenote, rock pool or swimming hole')}`), [[1, 'Take the plunge'], [5, 'Wild swimmer'], [15, 'Water baby']]),
+  expTrack('off-road', 'truck', 'Off-road', (at) => (at === 1 ? 'Go off-road once' : `Go off-road ${at} times`), [[1, 'Off the tarmac'], [5, 'Dust trail'], [15, 'Four-wheel drive']]),
+  expTrack('tastings', 'candy', 'Tastings', (at) => (at === 1 ? 'Go to a chocolate, cheese or olive oil tasting' : `Go to ${pl(at, 'chocolate, cheese or olive oil tasting')}`), [[1, 'Sweet tooth'], [5, 'Taste buds'], [15, 'Connoisseur']]),
+  expTrack('farms', 'wheat', 'Farms and orchards', (at) => (at === 1 ? 'Visit a farm, orchard or plantation' : `Visit ${pl(at, 'farm, orchard or plantation')}`), [[1, 'Farm fresh'], [5, 'Pick your own'], [15, 'Country life']]),
+  expTrack('race-day', 'medal', 'Races run', (at) => (at === 1 ? 'Run a race abroad (marathon, 10k, parkrun...)' : `Run ${pl(at, 'race abroad (marathon, 10k, parkrun...)')}`), [[1, 'Race day'], [5, 'Finisher'], [15, 'Running tourist']]),
+  expTrack('wellness', 'flower', 'Wellness', (at) => (at === 1 ? 'Do a yoga, meditation or retreat session' : `Do ${pl(at, 'yoga, meditation or retreat session')}`), [[1, 'Deep breath'], [5, 'Zen mode'], [15, 'Inner peace']]),
+  expTrack('film-locations', 'clapperboard', 'Film locations', (at) => (at === 1 ? 'Visit a film location or studio' : `Visit ${pl(at, 'film location or studio')}`), [[1, 'On location'], [5, 'Set jetter'], [10, 'Movie buff']]),
+  expTrack('ghost-tours', 'ghost', 'Spooky places', (at) => (at === 1 ? 'Visit a haunted place, crypt or catacomb' : `Visit ${pl(at, 'haunted place, crypt or catacomb')}`), [[1, 'Spooked'], [5, 'Ghost hunter'], [10, 'Things that go bump']]),
+  expTrack('bridges', 'bridge', 'Famous bridges', (at) => (at === 1 ? 'Cross a bridge you set out to see' : `Cross ${pl(at, 'bridge you set out to see')}`), [[1, 'Over troubled water'], [5, 'Bridge walker'], [15, 'Span collector']]),
+  expTrack('cemeteries', 'tombstone', 'Cemeteries', (at) => (at === 1 ? 'Visit a famous cemetery' : `Visit ${pl(at, 'famous cemetery', 'famous cemeteries')}`), [[1, 'Rest in peace'], [5, 'Grave matters']]),
+  expTrack('golden-hours', 'haze', 'Sunrise and sunset', (at) => (at === 1 ? 'Plan a sunrise or a sunset' : `Plan ${at} sunrises or sunsets`), [[1, 'Golden hour'], [10, 'Chasing light'], [25, 'Sun worshipper']]),
+  expTrack('lakes', 'bird', 'Lakes', (at) => (at === 1 ? 'Spend time at a lake' : `Spend time at ${at} lakes`), [[1, 'Lakeside'], [5, 'Lake hopper'], [15, 'Land of lakes']]),
+  expTrack('city-parks', 'tree-deciduous', 'City parks', (at) => (at === 1 ? 'Spend time in a city park' : `Spend time in ${pl(at, 'city park')}`), [[1, 'Walk in the park'], [10, 'Green space'], [25, 'Park life']]),
 
   // Collections
   ...SETS.map((s): Track => {
@@ -951,14 +1374,73 @@ const TRACKS: Track[] = [
     };
   }),
 
-  // Community and planning
-  countTrack('public-trips', 'community', 'share-2', 'Trips shared', (m) => m.social.publicTrips, (at) => `Share ${pl(at, 'public trip')}`, [[1, 'Show and tell'], [5, 'Storyteller'], [10, 'Travel writer'], [25, 'Trip library']]),
-  countTrack('likes', 'community', 'heart', 'Likes on your trips', (m) => m.social.likes, (at) => `Get ${pl(at, 'like')} on your trips`, [[1, 'First like'], [10, 'Well liked'], [50, 'Crowd pleaser'], [100, 'Hundred hearts'], [500, 'Fan favourite'], [1000, 'Thousand hearts']]),
-  countTrack('copies', 'community', 'copy', 'Your trips copied', (m) => m.social.copies, (at) => (at === 1 ? 'Have one of your trips copied' : `Have your trips copied ${pl(at, 'time')}`), [[1, 'Inspiration'], [5, 'Trendsetter'], [25, 'Blueprint'], [100, 'Travel guru']]),
+  // More of the world
+  countTrack('landlocked', 'countries', 'lock', 'Landlocked countries', (m) => m.landlocked, (at) => (at === 1 ? 'Visit a country with no coastline' : `Visit ${at} countries with no coastline`), [[1, 'No coastline'], [5, 'Inland explorer'], [15, 'Far from the sea'], [30, 'Landlocked legend']]),
+  countTrack('monarchies', 'countries', 'scroll', 'Kingdoms', (m) => m.monarchies, (at) => (at === 1 ? 'Visit a country with a king, queen or emir' : `Visit ${at} countries with a king, queen or emir`), [[1, 'Royal visit'], [10, 'Court circuit'], [25, 'Crown jewels'], [40, 'Every kingdom']]),
+  countTrack('alphabet', 'countries', 'case-upper', 'Country alphabet', (m) => m.letters, (at) => (at === 24 ? 'Visit a country for every letter that starts one (A to Z, no W or X)' : `Visit countries starting with ${at} different letters`), [[5, 'ABC'], [10, 'Spelling bee'], [18, 'Alphabet soup'], [24, 'A to Z']]),
+  countTrack('time-zones', 'countries', 'clock', 'Time zones', (m) => m.zones, (at) => `Be in ${at} different time zones`, [[3, 'Time shifter'], [6, 'Zone hopper'], [12, 'Half the clock'], [18, 'Around the clock']]),
+  { id: 'low-place', group: 'countries', icon: 'arrow-down-to-line', title: 'Below sea level', goal: () => 'Go below sea level (the Dead Sea, Death Valley...)', tiers: once('Below sea level', 2), value: (m) => m.lowPlace },
+  countTrack('canada', 'countries', 'leaf', 'Canadian provinces', (m) => m.canada, (at) => (at === 13 ? 'Visit every Canadian province and territory' : `Visit ${at} Canadian provinces or territories`), [[3, 'True north'], [7, 'Sea to sea'], [13, 'All of Canada']]),
+  countTrack('australia', 'countries', 'sun-dim', 'Australian states', (m) => m.australia, (at) => (at === 8 ? 'Visit every Australian state and territory' : `Visit ${at} Australian states or territories`), [[2, 'G’day'], [4, 'Outback bound'], [8, 'All of Australia']]),
+  countTrack('new-country-years', 'countries', 'calendar-heart', 'Somewhere new every year', (m) => m.newCountryYears, (at) => `Visit a country you’d never been to, ${at} years in a row`, [[2, 'Fresh stamps'], [5, 'Always somewhere new'], [10, 'Decade of discovery']]),
+  countTrack('dreams', 'countries', 'cloud-moon', 'Dream destinations', (m) => m.dreams, (at) => (at === 1 ? 'Go to one of the dream destinations on your profile' : `Go to ${at} of the dream destinations on your profile`), [[1, 'Dream come true'], [3, 'Wish granted'], [5, 'Living the dream']]),
+  countTrack('natural-wonders', 'places', 'tree-pine', 'Natural wonders', (m) => m.naturalWonders, (at) => (at === 1 ? 'See a natural wonder of the world (Grand Canyon, Iguazu, Ha Long Bay...)' : `See ${at} natural wonders of the world`), [[1, 'Force of nature'], [4, 'Nature’s greatest'], [8, 'Wonders of nature']]),
+
+  // More flying
+  countTrack('jet-lag', 'flying', 'clock-alert', 'Jet lag', (m) => m.jetLag, (at) => `Fly somewhere that puts your body clock ${at} hours out`, [[5, 'Jet lag'], [8, 'Body clock reset'], [11, 'Upside-down day']]),
+  countTrack('alliances', 'flying', 'link', 'Airline alliances', (m) => m.alliances, (at) => (at === 3 ? 'Fly with all three alliances: Star Alliance, oneworld and SkyTeam' : `Fly with airlines from ${at} alliances`), [[2, 'Alliance hopper'], [3, 'All three alliances']]),
+  countTrack('mega-hubs', 'flying', 'tower-control', 'Mega hubs', (m) => m.megaHubs, (at) => (at === 10 ? 'Fly through all ten of the world’s busiest airports' : `Fly through ${at} of the world’s ten busiest airports`), [[3, 'Hub regular'], [6, 'Big hubs'], [10, 'Busiest ten']]),
+  countTrack('dawn', 'flying', 'alarm-clock', 'Dawn departures', (m) => m.dawn, (at) => (at === 1 ? 'Take a flight that leaves before 7 am' : `Take ${at} flights that leave before 7 am`), [[1, 'Dawn patrol'], [10, 'First flight out'], [25, 'Before the sun']]),
+  countTrack('flights-one-year', 'flying', 'calendar-sync', 'Flights in one year', (m) => m.flightsOneYear, (at) => `Take ${at} flights in one year`, [[12, 'Monthly flyer'], [24, 'Twice a month'], [50, 'Weekly flyer'], [100, 'Lives in the air']]),
+
+  // More ways of getting there
+  countTrack('great-railways', 'ways', 'ticket', 'Great railway journeys', (m) => m.railways, (at) => (at === 1 ? 'Ride one of the world’s great trains (Glacier Express, The Ghan...)' : `Ride ${at} of the world’s great trains`), [[1, 'Grand departure'], [3, 'Grand tour by rail'], [6, 'Legendary lines']]),
+  countTrack('high-speed', 'ways', 'rocket', 'High-speed trains', (m) => m.highSpeed, (at) => (at === 1 ? 'Ride a high-speed train (Shinkansen, TGV, Eurostar...)' : `Ride ${at} high-speed trains`), [[1, 'Bullet train'], [5, 'Top speed'], [15, 'High-speed regular']]),
+  countTrack('steam', 'ways', 'cloud', 'Steam and heritage trains', (m) => m.steam, (at) => (at === 1 ? 'Ride a steam or heritage train' : `Ride ${at} steam or heritage trains`), [[1, 'Full steam'], [3, 'Heritage line'], [6, 'Steam buff']]),
+  countTrack('border-boats', 'ways', 'life-buoy', 'Borders by boat', (m) => m.borderBoats, (at) => (at === 1 ? 'Take a boat from one country to another' : `Take boats between countries ${at} times`), [[1, 'Sea border'], [3, 'Ferry hopper'], [10, 'Port to port']]),
+
+  // More road trips
+  countTrack('famous-drives', 'road', 'map', 'Famous drives', (m) => m.famousDrives, (at) => (at === 1 ? 'Drive one of the world’s famous roads (Route 66, Ring Road...)' : `Drive ${at} of the world’s famous roads`), [[1, 'Windows down'], [3, 'Great drives'], [6, 'Legendary roads']]),
+  countTrack('left-driving', 'road', 'arrow-left-right', 'Driving on the left', (m) => m.leftCountries, (at) => (at === 1 ? 'Drive in a country that drives on the left' : `Drive in ${at} countries that drive on the left`), [[1, 'Wrong side of the road'], [3, 'Keep left'], [6, 'Left-hand regular']]),
+
+  // More trips
+  countTrack('domestic', 'trips', 'signpost-big', 'Trips at home', (m) => m.domestic, (at) => `Take ${pl(at, 'trip')} in your home country`, [[1, 'Close to home'], [10, 'Know your own country'], [25, 'Home ground'], [50, 'Homegrown traveller']]),
+  countTrack('holidays', 'trips', 'calendar-fold', 'Holidays away', (m) => m.holidays, (at) => (at === 5 ? 'Be away on Valentine’s, St Patrick’s, the Fourth of July, Halloween and Thanksgiving' : `Be away on ${at} different holidays (Valentine’s, Halloween...)`), [[1, 'Holiday away'], [3, 'Holiday hopper'], [5, 'Every holiday away']]),
+  countTrack('winter-sun', 'trips', 'sun-snow', 'Winter sun', (m) => m.winterSun, (at) => (at === 1 ? 'Leave in winter (December to February) for the tropics or the south' : `Head for winter sun ${at} times`), [[1, 'Winter sun'], [5, 'Snowbird'], [10, 'Endless summer']]),
+  countTrack('all-nights', 'trips', 'clipboard-check', 'Every night sorted', (m) => m.allNights, (at) => (at === 1 ? 'Take a trip with a place to stay on every night' : `Take ${at} trips with a place to stay on every night`), [[1, 'Every night sorted'], [10, 'Well organised'], [25, 'Nothing left to chance']]),
+  countTrack('celebrations', 'trips', 'cake', 'Celebration trips', (m) => m.celebrations, (at) => (at === 1 ? 'Take a trip for a big occasion (honeymoon, birthday, wedding...)' : `Take ${at} trips for big occasions`), [[1, 'Something to celebrate'], [3, 'Cheers to that'], [10, 'Life of the party']]),
+  countTrack('work-trips', 'trips', 'briefcase', 'Work trips', (m) => m.work, (at) => (at === 1 ? 'Take a work trip (a conference, client visit or offsite)' : `Take ${at} work trips`), [[1, 'On the clock'], [10, 'Expense report'], [25, 'Corporate nomad']]),
+
+  // More stays
+  countTrack('resorts', 'places', 'tree-palm', 'Resorts', (m) => m.resorts, (at) => `Stay at ${pl(at, 'resort')}`, [[1, 'Resort life'], [5, 'Poolside'], [15, 'All-inclusive']]),
+  countTrack('collection-hotels', 'places', 'album', 'Collection hotels', (m) => m.collection, (at) => (at === 1 ? 'Stay at a one-off hotel from a collection brand (Autograph, Curio...)' : `Stay at ${at} collection-brand hotels`), [[1, 'One of a kind'], [5, 'Boutique taste'], [15, 'Collector’s edition']]),
+  countTrack('unusual-stays', 'places', 'tent-tree', 'Unusual stays', (m) => m.unusual, (at) => (at === 1 ? 'Sleep somewhere unusual (a treehouse, igloo, ryokan, houseboat...)' : `Sleep in ${at} different kinds of unusual stay`), [[1, 'Unusual stay'], [3, 'Odd places to sleep'], [6, 'Slept everywhere']]),
+
+  // Points and miles (plans marked "Paid with points" or "Free night" on their price)
+  countTrack('award-flights', 'points', 'award', 'Award flights', (m) => m.awardFlights, (at) => (at === 1 ? 'Fly on a ticket paid with miles' : `Fly ${at} flights paid with miles`), [[1, 'First award seat'], [5, 'Miles at work'], [15, 'Award regular'], [40, 'Sweet spot hunter']]),
+  countTrack('points-nights', 'points', 'key-round', 'Nights on points', (m) => m.pointsNights, (at) => (at === 1 ? 'Stay a night paid with points' : `Stay ${at} nights paid with points`), [[1, 'Night on points'], [10, 'Points sleeper'], [30, 'Month on points'], [100, 'Points resident']]),
+  countTrack('free-nights', 'points', 'gem', 'Free night certificates', (m) => m.freeNights, (at) => (at === 1 ? 'Use a free night certificate' : `Use ${at} free night certificates`), [[1, 'On the house'], [3, 'Anniversary perk'], [10, 'Certificate collector']]),
+  countTrack('points-spent', 'points', 'coins', 'Points redeemed', (m) => m.pointsSpent, (at) => `Redeem ${n(at)} points or miles on trips`, [[25_000, 'Cashing in'], [100_000, 'Six-figure redemption'], [500_000, 'Half a million points'], [1_000_000, 'Points millionaire']]),
+
+  // Friends and sharing
+  countTrack('trip-host', 'community', 'door-open', 'Trip host', (m) => m.social.hosted, (at) => (at === 1 ? 'Have a friend say yes to a trip you planned' : `Have ${at} different friends say yes to trips you planned`), [[1, 'Host'], [5, 'Open house'], [10, 'Full table'], [20, 'Grand host']]),
+  countTrack('travel-crew', 'community', 'users-round', 'Travel crew', (m) => m.social.crew, (at) => `Have ${pl(at, 'travel friend')}`, [[3, 'Small crew'], [10, 'Good company'], [25, 'Big crew'], [50, 'Friends worldwide']]),
+  countTrack('inspiration', 'community', 'lightbulb', 'Inspiration', (m) => m.social.inspiration, (at) => `Get ${pl(at, 'like, save or copy', 'likes, saves or copies')} on what you share`, [[5, 'Inspiration'], [25, 'Trendsetter'], [100, 'Blueprint'], [500, 'Travel muse'], [1000, 'Travel guru']]),
+  countTrack('local-expert', 'community', 'map-pin-house', 'Local expert', (m) => m.social.homeVotes, (at) => `Vote on ${pl(at, 'place')} in your home city`, [[5, 'Local'], [25, 'Local insider'], [100, 'Local expert']]),
+  countTrack('group-decider', 'community', 'vote', 'Group decider', (m) => m.social.decided, (at) => (at === 1 ? 'Settle a group poll or date grid on a trip you planned' : `Settle ${at} group polls or date grids on trips you planned`), [[1, 'Tie breaker'], [5, 'Consensus builder'], [15, 'Group decider']]),
+  countTrack('storyteller', 'community', 'book-open', 'Storyteller', (m) => m.social.stories, (at) => `Show ${pl(at, 'journal note')} on your trips`, [[1, 'Storyteller'], [10, 'Travel diarist'], [50, 'Travel writer']]),
+  countTrack('your-say', 'community', 'thumbs-up', 'Your say', (m) => m.social.votesCast, (at) => `Vote 👍 or 👎 on ${pl(at, 'plan')} in friends’ trips`, [[1, 'Your say'], [25, 'Voice of the group'], [100, 'Every vote counts']]),
+  countTrack('group-chat', 'community', 'messages-square', 'Group chat', (m) => m.social.chat, (at) => `Send ${pl(at, 'message')} in trip chats`, [[10, 'Chatty'], [100, 'Group chat regular'], [500, 'Chief chatter']]),
+  countTrack('wish-list', 'community', 'bookmark', 'Wish list', (m) => m.social.saved, (at) => `Save ${pl(at, 'place, list or city', 'places, lists or cities')} for later`, [[10, 'Saved for later'], [50, 'Wish list'], [200, 'Dream board']]),
+  countTrack('paper-trail', 'community', 'paperclip', 'Paper trail', (m) => m.social.files, (at) => `Add ${pl(at, 'ticket or file', 'tickets or files')} to your plans`, [[1, 'Paper trail'], [25, 'Filed away'], [100, 'Document keeper']]),
+  countTrack('forwarded', 'community', 'mail', 'Forwarded bookings', (m) => m.social.imports, (at) => `Forward ${pl(at, 'booking email')} into your trips`, [[1, 'Forwarded'], [10, 'Inbox to itinerary'], [50, 'Hands-free planner']]),
+  countTrack('todos-done', 'community', 'square-check', 'To-dos done', (m) => m.social.todos, (at) => `Tick off ${pl(at, 'trip to-do')}`, [[5, 'Ticked off'], [25, 'Getting it done'], [100, 'To-do champion']]),
+  countTrack('photo-contributor', 'community', 'image-plus', 'Photo contributor', (m) => m.social.photos, (at) => `Have ${pl(at, 'place photo')} you sent go live`, [[1, 'Snapshot'], [10, 'Photo contributor'], [50, 'Picture perfect']]),
+  { id: 'profile', group: 'community', icon: 'id-card', title: 'Profile', goal: () => 'Fill in your profile: photo, bio, home city, home airport and travel styles', tiers: once('All about me', 0), value: (m) => m.profileDone },
+  countTrack('public-trips', 'community', 'share-2', 'Trips shared', (m) => m.social.publicTrips, (at) => `Share ${pl(at, 'public trip')}`, [[1, 'Show and tell'], [5, 'Open book'], [10, 'Trip archive'], [25, 'Trip library']]),
   countTrack('copied', 'community', 'book-copy', 'Trips you copied', (m) => m.social.copied, (at) => (at === 1 ? 'Copy someone’s trip to start your own' : `Copy ${at} trips to start your own`), [[1, 'Borrowed a plan'], [5, 'Good taste'], [15, 'Remix artist']]),
   countTrack('lists', 'community', 'list', 'Lists made', (m) => m.social.lists, (at) => `Make ${pl(at, 'public list')}`, [[1, 'List maker'], [5, 'Tastemaker'], [10, 'Guidebook'], [25, 'Encyclopedia']]),
   countTrack('list-places', 'community', 'list-checks', 'Places in your lists', (m) => m.social.listPlaces, (at) => `Put ${pl(at, 'place')} in your public lists`, [[10, 'Curator’s eye'], [50, 'Little black book'], [100, 'Local legend'], [250, 'Walking guidebook']]),
-  countTrack('followers', 'community', 'users-round', 'Followers', (m) => m.social.followers, (at) => `Get ${pl(at, 'follower')}`, [[1, 'First follower'], [10, 'Following'], [50, 'Influencer'], [100, 'Hundred followers'], [500, 'Trend leader'], [1000, 'Thousand followers']]),
   countTrack('helped', 'community', 'hand-helping', 'Helping friends plan', (m) => m.social.helped, (at) => `Add ${pl(at, 'plan')} to friends’ trips`, [[1, 'Helping hand'], [10, 'Co-pilot'], [50, 'Trip whisperer'], [100, 'Planning partner']]),
   countTrack('most-plans', 'community', 'scroll-text', 'Detailed planner', (m) => m.social.mostPlans, (at) => `Put ${at} plans on one trip`, [[20, 'Well planned'], [50, 'Every detail'], [100, 'Hour by hour']]),
 ];
@@ -971,7 +1453,7 @@ function metalOf(tier: Tier, i: number, count: number): Metal {
   return Math.round((i / (count - 1)) * top) as Metal;
 }
 
-/** How many badges there are (150). Levels are steps within a badge, not badges of their own. */
+/** How many badges there are (250). Levels are steps within a badge, not badges of their own. */
 export const BADGE_TOTAL = TRACKS.length;
 /** Every level of every badge, for the profile's "levels" count. */
 export const LEVEL_TOTAL = TRACKS.reduce((s, t) => s + t.tiers.length, 0);
@@ -1008,7 +1490,12 @@ export function badgeReport(
 
   // Work out each track's value after every trip, so each level knows the trip that reached it.
   const steps: Metrics[] = [];
-  for (let k = 0; k <= stats.length; k++) steps.push(metrics(profile, stats.slice(0, k), past.slice(0, k), social, homeAt));
+  const about: About = {
+    dreams: user.dreamDestinations ?? [],
+    profileDone: !!(user.avatarUrl && user.bio?.trim() && user.homeCity && user.homeAirport && user.travelStyles?.length),
+    homeNorth: !homeAt || homeAt[0] > 23.44,
+  };
+  for (let k = 0; k <= stats.length; k++) steps.push(metrics(profile, stats.slice(0, k), past.slice(0, k), social, homeAt, about));
   const final = steps[steps.length - 1];
 
   const tracks: BadgeTrack[] = TRACKS.map((t) => {
