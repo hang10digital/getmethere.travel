@@ -59,6 +59,8 @@ import { dedupeNotes, noteKey } from '../src/lib/ask-notes';
 import { askCardPath, askCityPath, linkSlug, PHOTO_CARD_KINDS, type AskCard } from '../src/lib/ask-cards';
 import { KIND_LABEL, ticketsInCity } from '../src/lib/ticket-catalog';
 import { fetchFares, IATA } from './_fares';
+import { readStored } from './flight-search';
+import { describePicks, pickFlights } from '../src/lib/flight-picks';
 import { convertWith, fetchRates } from './_rates';
 import { cardById, cleanWallet, membershipById, programById } from '../src/lib/wallet';
 import { aiBegin, aiClient, aiFinish, aiModel, fallbackOptions, minAskCredits, reply, rest, rpc, runClaude, SCOPE_RULES, signedInUser, type Me } from './_ai';
@@ -332,7 +334,7 @@ const SYSTEM = `You are Ask AI in getmethere.travel, a trip planning app. You an
 
 How to answer:
 - Use your own travel knowledge for anything general. Use the tools when our data makes the answer better or more personal: real trips other travellers saved, places they love, lists travellers made, sample days, neighbourhoods, bookable experiences, our guides, airports, airlines, hotel groups, rewards programs, and the asker's own trips. Don't call tools for questions you can answer well without them. Call independent tools together in one turn.
-- Flights: whenever they ask about flights, fares or flying somewhere, call show_flights (it's the only way a search appears). Never write "here are live fares" or "here's a live search" unless show_flights gave you a ref, and always put that ref in cards.
+- Flights: whenever they ask about flights, fares or flying somewhere, call show_flights (it's the only way a search appears). Never write "here are live fares" or "here's a live search" unless show_flights gave you a ref, and always put that ref in cards. show_flights tells you what it knows about the route: describe the flights only as it says (never call one nonstop or name its airline unless it does). For a question only about flights (or hotel prices, or directions), don't add city or place cards for the places you mention; add them only when they're choosing where to go.
 - Prefer our data when it fits, and say so naturally ("Travellers on getmethere saved this one 48 times"). Never invent trips, places, prices or saves counts: only state numbers that a tool returned. Flight and hotel prices come from the live search cards, so don't quote prices yourself.
 - For "how do I get from my hotel to X": read my_trips for the hotel's address, explain the best way in a sentence or two (transit, walk, drive, rough time) and add show_directions.
 - Weather and when to go for one city: call weather_by_month first and use its numbers.
@@ -1011,7 +1013,7 @@ function tripText(t: TripRow, items: ItemRow[], max: number): string {
   return `${t.title}${t.destination ? ` (${t.destination})` : ''}${t.start_date ? `, ${t.start_date} to ${t.end_date}` : ', no dates yet'}\n${plans.join('\n') || '  (no plans with days yet)'}`;
 }
 
-function showFlights(ctx: Ctx, input: Record<string, unknown>): string {
+async function showFlights(ctx: Ctx, input: Record<string, unknown>): Promise<string> {
   const from = str(input.from, 3).toUpperCase();
   const to = str(input.to, 3).toUpperCase();
   const depart = str(input.depart, 10);
@@ -1019,8 +1021,45 @@ function showFlights(ctx: Ctx, input: Record<string, unknown>): string {
   if (!/^[A-Z]{3}$/.test(from) || !/^[A-Z]{3}$/.test(to) || !isDay(depart) || depart < ctx.today) return 'Need two IATA codes and a departure date from today on.';
   const adults = typeof input.adults === 'number' ? Math.min(9, Math.max(1, Math.round(input.adults))) : undefined;
   const cabin = ['economy', 'premium_economy', 'business', 'first'].includes(str(input.cabin)) ? str(input.cabin) : undefined;
-  const ref = refFor(ctx, 'f', { kind: 'flights', from, to, depart, ...(isDay(ret) && ret >= depart ? { return: ret } : {}), ...(adults ? { adults } : {}), ...(cabin ? { cabin } : {}) });
-  return `${ref}: live fares for ${from} → ${to} on ${depart}${isDay(ret) ? `, back ${ret}` : ''} will show on this card. Include it in cards.`;
+  const back = isDay(ret) && ret >= depart ? ret : undefined;
+  const ref = refFor(ctx, 'f', { kind: 'flights', from, to, depart, ...(back ? { return: back } : {}), ...(adults ? { adults } : {}), ...(cabin ? { cabin } : {}) });
+  const head = `${ref}: live fares for ${from} → ${to} on ${depart}${back ? `, back ${back}` : ''} will show on this card. Include it in cards.`;
+  return `${head}\n${await flightFacts(ctx, from, to, depart, back, adults ?? 1, cabin ?? 'economy').catch(() => NO_FLIGHT_FACTS)}`;
+}
+
+const NO_FLIGHT_FACTS =
+  'You can’t see which flights the card will show. Don’t name airlines, nonstops, stops, times or prices for this route; say the card has the live options and they can open All flights to compare.';
+
+/**
+ * What the flight card is likely to show, from data that costs nothing: the stored answer for this exact
+ * search when someone ran it lately (the same rows the card picks), else fares other searches found on
+ * the route. So the reply never says "nonstop on United" above three 2-stop STARLUX flights.
+ */
+async function flightFacts(ctx: Ctx, from: string, to: string, depart: string, back: string | undefined, adults: number, cabin: string): Promise<string> {
+  const money = (n: number) => `$${n.toLocaleString('en-US')}`;
+  const stored = await readStored(`${from}-${to}-${depart}-${back ?? ''}-${adults}-${cabin}`);
+  const flights = stored?.body.flights ?? [];
+  if (flights.length) {
+    const anyNonstop = flights.some((f) => f.out.stops === 0);
+    return [
+      'The card will show these (searched lately for these dates); describe only what they show:',
+      ...describePicks(pickFlights(flights), money),
+      anyNonstop ? '' : 'No nonstop flights were found for these dates.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+  const got = await fetchFares(from, to, 'usd');
+  const seen = 'error' in got ? [] : got.fares.filter((f) => f.depart >= ctx.today);
+  if (!seen.length) return NO_FLIGHT_FACTS;
+  const airlines = [...new Set(seen.map((f) => f.airline || f.airlineCode).filter(Boolean))].slice(0, 4);
+  const nonstops = seen.filter((f) => f.stops === 0);
+  return [
+    `Fares other travellers found on this route lately (other dates; the card's live rows may differ): ${airlines.length ? `airlines ${airlines.join(', ')}; ` : ''}${
+      nonstops.length ? `nonstops seen (${[...new Set(nonstops.map((f) => f.airline || f.airlineCode))].join(', ')})` : 'no nonstops seen, so don’t promise one'
+    }.`,
+    'Don’t quote prices, and only call a flight nonstop or name its airline if these facts say so. Say the card has the live options for their dates.',
+  ].join('\n');
 }
 
 function showHotels(ctx: Ctx, input: Record<string, unknown>): string {
@@ -1198,7 +1237,7 @@ async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): 
     case 'convert_currency':
       return convertCurrency(ctx, input);
     case 'show_flights':
-      return showFlights(ctx, input);
+      return await showFlights(ctx, input);
     case 'show_hotels':
       return showHotels(ctx, input);
     case 'show_directions':
@@ -1240,6 +1279,12 @@ const claimsSearch = (json: string, ctx: Ctx, question: string) => {
     return false;
   }
 };
+
+/** Cards that answer the question themselves: a live search, directions, a comparison, a trip change. */
+const TOOL_CARD_KINDS = ['flights', 'hotels', 'directions', 'compare', 'tripchange'] as const;
+/** A question about choosing or exploring places, where city cards help even beside a search. */
+const EXPLORES =
+  /\b(where (should|to|can|could|would)|which (city|cities|place|places|town|towns|island|islands|country|countries|destination|destinations)|best (places?|cities|towns|destinations?|islands?|beaches)|(destination|trip|travel|holiday|vacation) ideas?|recommend|suggest|somewhere|anywhere)\b/i;
 
 /** A reply that claims to show trips or places with no cards to show (no lookup ran). */
 function claimsWithoutLooking(json: string, looked: boolean): boolean {
@@ -1667,7 +1712,12 @@ export async function POST(request: Request): Promise<Response> {
   // home town or the city page they asked from.
   const [topArticle] = [...articleScore].sort((x, y) => y[1] - x[1]);
   const strongArticle = topArticle && topArticle[1] >= 3 ? ctx.cards.get(topArticle[0]) : undefined;
-  if (!offTopic && !strongArticle && !cards.some((c) => (PHOTO_CARD_KINDS as readonly string[]).includes(c.kind))) {
+  // Not when the answer is a search or a tool result (flights, hotel prices, directions, a trip change) to a
+  // question that isn't about choosing places: "flights from San Diego to Tokyo" got Tokyo and San Francisco
+  // cards only because the reply mentioned them. "Where should I fly in March?" still gets them.
+  const toolAnswer = cards.some((c) => (TOOL_CARD_KINDS as readonly string[]).includes(c.kind));
+  const exploring = !!ctx.used?.has('find_cities') || !!ctx.used?.has('where_to_go') || EXPLORES.test(message);
+  if (!offTopic && !strongArticle && (!toolAnswer || exploring) && !cards.some((c) => (PHOTO_CARD_KINDS as readonly string[]).includes(c.kind))) {
     const home = user.homeCity ? plain(cityKeyOf(user.homeCity)) : '';
     const pageCity = /^\/places\/([^/]+)/.exec(page?.path ?? '')?.[1] ?? '';
     const month = MONTHS.findIndex((m) => new RegExp(`\\b${m}\\b`, 'i').test(message));
