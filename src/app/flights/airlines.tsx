@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { FilterBar, MultiSelect, SearchBox } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop } from '@/components/explore-ui';
 import { FlightTabs } from '@/components/flight-tabs';
 import { AirlineTile } from '@/components/guide-tiles';
 import { ThemedText } from '@/components/themed-text';
@@ -167,8 +167,13 @@ export default function AirlinesScreen() {
   return (
     <Screen>
       <FlightTabs active="airlines" intro="The airlines travellers fly most: their hubs, loyalty programs, lounges and cheap fares." />
-      <SearchBox value={query} onChange={setQuery} placeholder="Airline, code, country or hub, e.g. Qantas, UA, LHR" />
-      <FilterBar count={shown.length} noun={['airline', 'airlines']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+      <FilterBar
+        search={
+          <SearchDrop label="Search" value={query} onClear={() => setQuery('')}>
+            {(close) => <SearchBox compact autoFocus value={query} onChange={setQuery} placeholder="Airline, code, country or hub, e.g. Qantas, UA, LHR" onSubmit={close} />}
+          </SearchDrop>
+        }
+        count={shown.length} noun={['airline', 'airlines']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
         <MultiSelect
           label="Region"
           values={regions}

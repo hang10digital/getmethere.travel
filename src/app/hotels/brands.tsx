@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { HotelTabs } from '@/components/hotel-tabs';
-import { SearchBox } from '@/components/explore-ui';
+import { SearchBox, SearchDrop } from '@/components/explore-ui';
 import { BrandTile } from '@/components/hotel-brand-tile';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
@@ -21,7 +22,14 @@ export default function HotelBrandsScreen() {
   return (
     <Screen>
       <HotelTabs active="brands" intro="The big hotel groups: their brands, loyalty programs and the hotels travellers stayed at." />
-      <SearchBox value={query} onChange={setQuery} placeholder="Group, brand or program, e.g. Ritz-Carlton, Bonvoy" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <SearchDrop label="Search" value={query} onClear={() => setQuery('')}>
+          {(close) => <SearchBox compact autoFocus value={query} onChange={setQuery} placeholder="Group, brand or program, e.g. Ritz-Carlton, Bonvoy" onSubmit={close} />}
+        </SearchDrop>
+        <ThemedText type="small" themeColor="textSecondary">
+          {shown.length} {shown.length === 1 ? 'group' : 'groups'}
+        </ThemedText>
+      </View>
       {shown.length ? (
         <Grid minWidth={240} max={4}>
           {shown.map((b) => (

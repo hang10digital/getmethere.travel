@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { FilterBar, MultiSelect, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore, usePaging } from '@/components/explore-ui';
 import { FlightTabs } from '@/components/flight-tabs';
 import { AirportTile } from '@/components/guide-tiles';
 import { ThemedText } from '@/components/themed-text';
@@ -127,8 +127,13 @@ export default function AirportsScreen() {
         active="airports"
         intro={`All ${all.length.toLocaleString('en-US')} airports with passenger flights, busiest first: where each one is, its airlines, lounges and cheap flights out. ${guideCount} have a full guide.`}
       />
-      <SearchBox value={query} onChange={setQuery} placeholder="Code, city, airport or airline, e.g. SAN, Tokyo, Delta" />
-      <FilterBar count={total} noun={['airport', 'airports']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+      <FilterBar
+        search={
+          <SearchDrop label="Search" value={query} onClear={() => setQuery('')}>
+            {(close) => <SearchBox compact autoFocus value={query} onChange={setQuery} placeholder="Code, city, airport or airline, e.g. SAN, Tokyo" onSubmit={close} />}
+          </SearchDrop>
+        }
+        count={total} noun={['airport', 'airports']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
         <MultiSelect
           label="Continent"
           values={continents}
