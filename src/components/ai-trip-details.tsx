@@ -202,7 +202,7 @@ export function AiTripDetails({ value, onChange }: { value: TripDetails; onChang
           </Row>
         ) : (
           <ThemedText type="small" themeColor="textSecondary">
-            Travelling with kids or a pet? <Link href="/family" style={{ color: Accent }}>Add your family</Link> once and the planner plans around them.
+            Travelling with kids or a pet? <Link href="/settings/travel" style={{ color: Accent }}>Add your family</Link> once and the planner plans around them.
           </ThemedText>
         ),
       )}

@@ -204,7 +204,7 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
     r.kind === 'hotel'
       ? { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Hotels where your points go furthest.' }
       : { href: '/flights/points', icon: 'plane', title: 'Points deals', note: 'Award trips where points go furthest.' },
-    { href: '/wallet', icon: 'wallet', title: 'Your wallet', note: 'Your cards, points and status in one place.' },
+    { href: '/settings/wallet', icon: 'wallet', title: 'Your wallet', note: 'Your cards, points and status in one place.' },
   ];
   const howTo = r.kind === 'card' ? 'transfers' : r.kind === 'hotel' ? 'hotel-points' : 'award-seats';
   const guide = learnById(howTo);

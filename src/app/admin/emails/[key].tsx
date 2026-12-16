@@ -72,7 +72,7 @@ export default function EditEmail() {
       reason: sample.category ? `You’re getting this because ${categoryLabel(sample.category).toLowerCase()} emails are on for your account.` : undefined,
       unsubscribeUrl: sample.category ? 'https://getmethere.travel/api/email?op=unsubscribe' : undefined,
       categoryLabel: sample.category ? categoryLabel(sample.category).toLowerCase() : undefined,
-      settingsUrl: sample.category ? 'https://getmethere.travel/account/notifications' : undefined,
+      settingsUrl: sample.category ? 'https://getmethere.travel/settings/notifications' : undefined,
     });
   }, [def, isLayout, subject, body, footer]);
 

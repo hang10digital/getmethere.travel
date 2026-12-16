@@ -294,7 +294,7 @@ function Loyalty({ b, mine, freeNights, full }: { b: HotelBrand; mine?: string; 
           </Pressable>
         ) : null}
         {b.programInfo ? (
-          <Link href="/wallet">
+          <Link href="/settings/wallet">
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
               {mine ? 'See your wallet →' : 'Add it to your wallet →'}
             </ThemedText>

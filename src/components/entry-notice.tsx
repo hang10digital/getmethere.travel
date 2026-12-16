@@ -226,7 +226,7 @@ export function EntryNotice({
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
           {todo.length ? `Entry is for a holiday, on ${dual ? 'your easiest passport' : `your ${passportName(todo[0].passport)}`}. ` : ''}Rules change: confirm on the official
           sites before you fly. Only you see this.{' '}
-          <Link href="/settings">
+          <Link href="/settings/travel">
             <ThemedText type="small" style={{ color: theme.textSecondary, textDecorationLine: 'underline', fontSize: 12 }}>
               Your private details
             </ThemedText>

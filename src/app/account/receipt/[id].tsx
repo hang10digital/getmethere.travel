@@ -49,7 +49,7 @@ export default function ReceiptScreen() {
   return (
     <Screen>
       <View style={styles.wrap}>
-        <Link href="/account/billing" asChild>
+        <Link href="/settings/account" asChild>
           <Pressable hitSlop={8}>
             <ThemedText type="small" style={{ color: Accent }}>
               ← Plan & billing

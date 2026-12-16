@@ -101,7 +101,7 @@ export function TripCardsCard({
   if (!wallet || !walletSize(wallet))
     return (
       <SideCard id="cards" title="Your cards on this trip">
-        <Pressable onPress={() => router.push('/wallet' as Href)} accessibilityRole="link" style={styles.row}>
+        <Pressable onPress={() => router.push('/settings/wallet' as Href)} accessibilityRole="link" style={styles.row}>
           <LineIcon name="wallet" color={theme.textSecondary} size={16} />
           <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
             Add your cards and loyalty programs to Wallet to see lounges, free bags, delay cover and points or cash for this trip.{' '}
@@ -164,7 +164,7 @@ export function TripCardsCard({
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, flex: 1 }}>
             Only you see this. Card cover checked {PERKS_CHECKED}; check your card’s benefit guide before you count on it.
           </ThemedText>
-          <Pressable onPress={() => router.push('/wallet' as Href)} accessibilityRole="link" hitSlop={6}>
+          <Pressable onPress={() => router.push('/settings/wallet' as Href)} accessibilityRole="link" hitSlop={6}>
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
               Wallet →
             </ThemedText>

@@ -58,7 +58,7 @@ const T = {
   worth: { href: '/rewards/tools/award-value', icon: 'sliders', title: 'Is it worth it?', note: 'Check what each point gets you on an award.' },
   transfer: { href: '/rewards/tools/transfers', icon: 'copy', title: 'Transfer calculator', note: 'See what your card points become with each partner.' },
   status: { href: '/rewards/tools/status', icon: 'up', title: 'Status calculator', note: 'How far you are from the next tier.' },
-  wallet: { href: '/wallet', icon: 'wallet', title: 'Your wallet', note: 'Your cards, points and status in one place.' },
+  wallet: { href: '/settings/wallet', icon: 'wallet', title: 'Your wallet', note: 'Your cards, points and status in one place.' },
   deals: { href: '/flights/points', icon: 'plane', title: 'Points deals', note: 'Award trips where points go furthest.' },
   hotelPoints: { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Hotels where your points go furthest.' },
   search: { href: '/flights/search', icon: 'search', title: 'Flight search', note: 'The cash price, to compare with the award.' },
@@ -143,7 +143,7 @@ export const LEARN: LearnGuide[] = [
             items: [
               { title: 'Pick one card program', text: 'Choose the bank points that fit the cards you have or want. Our [program guides](/rewards) compare them.' },
               { title: 'Join the free programs you use', text: 'Sign up for the airline and hotel programs you actually fly and stay with. It costs nothing.' },
-              { title: 'Add it all to your wallet', text: 'Put your cards, programs and status in [your wallet](/wallet) so we can show what you can use on each trip.' },
+              { title: 'Add it all to your wallet', text: 'Put your cards, programs and status in [your wallet](/settings/wallet) so we can show what you can use on each trip.' },
               { title: 'Pick a dream trip', text: 'Look at [points deals](/flights/points) to see what a trip you’d love costs in points.' },
               { title: 'Check before you book', text: 'Compare the award with the cash price. If the points are worth less than usual, pay cash.' },
             ],
@@ -463,7 +463,7 @@ export const LEARN: LearnGuide[] = [
             good: { title: 'Worth it if', items: ['You travel often, mostly with one airline or hotel', 'You live near that airline’s hub', 'Bags, seats and lounges matter to you'] },
             poor: { title: 'Skip it if', items: ['You take a few trips a year', 'You always buy the cheapest fare, on any airline', 'You’d fly extra trips just to qualify'] },
           },
-          { kind: 'tip', title: 'Count what you already have', text: 'Add your status to [your wallet](/wallet) and our [status calculator](/rewards/tools/status) shows how far you are from the next tier.' },
+          { kind: 'tip', title: 'Count what you already have', text: 'Add your status to [your wallet](/settings/wallet) and our [status calculator](/rewards/tools/status) shows how far you are from the next tier.' },
         ],
       },
     ],
@@ -553,7 +553,7 @@ export const LEARN: LearnGuide[] = [
         blocks: [
           {
             kind: 'p',
-            text: 'Airlines, hotels and card programs email you a statement every month or so with your balance. Your [Wallet](/wallet) has its own private address. Tell your email to pass those statements on to it, and we read the numbers and update your Wallet. No passwords, and no logging in to your accounts.',
+            text: 'Airlines, hotels and card programs email you a statement every month or so with your balance. Your [Wallet](/settings/wallet) has its own private address. Tell your email to pass those statements on to it, and we read the numbers and update your Wallet. No passwords, and no logging in to your accounts.',
           },
           {
             kind: 'cards',
@@ -572,7 +572,7 @@ export const LEARN: LearnGuide[] = [
           {
             kind: 'steps',
             items: [
-              { title: 'Copy your Wallet address', text: 'Open your [Wallet](/wallet) and copy the address under **Update balances by email**. It starts with **points-**.' },
+              { title: 'Copy your Wallet address', text: 'Open your [Wallet](/settings/wallet) and copy the address under **Update balances by email**. It starts with **points-**.' },
               { title: 'Add it as a forwarding address', text: 'In Gmail on a computer, open **Settings** (the gear), then **See all settings**, then **Forwarding and POP/IMAP**. Click **Add a forwarding address** and paste it.' },
               { title: 'Confirm it', text: 'Gmail sends a confirmation code to the new address. Within a minute it shows on your Wallet page. Type it into Gmail and click **Verify**. Leave **Disable forwarding** ticked: the filter does the forwarding, not your whole inbox.' },
               { title: 'Make the filter', text: 'Copy the **Gmail filter** from your Wallet and paste it into Gmail’s search bar. It finds mail from your programs with a statement word in the subject, like “statement” or “account summary”. Check the results are statements, then click the filter button at the end of the search bar, click **Create filter**, tick **Forward it to**, pick your Wallet address and click **Create filter** again.' },
@@ -910,7 +910,7 @@ export const LEARN: LearnGuide[] = [
             ],
           },
           { kind: 'warn', title: 'Closing a card', text: 'Bank points usually go when the card closes. Move them to another card from the same bank, or to a partner, first.' },
-          { kind: 'tip', title: 'Let us watch the dates', text: 'Add balances to your [Wallet](/wallet) and we show when points are due to expire.' },
+          { kind: 'tip', title: 'Let us watch the dates', text: 'Add balances to your [Wallet](/settings/wallet) and we show when points are due to expire.' },
         ],
       },
       {

@@ -46,7 +46,7 @@ export default function CreditsScreen() {
         </View>
         <View style={styles.headLinks}>
           <QuietLink href="/credits/about" label="How credits work" />
-          {user ? <QuietLink href="/account/billing" label="Plan & billing" /> : null}
+          {user ? <QuietLink href="/settings/account" label="Plan & billing" /> : null}
         </View>
       </View>
 
@@ -248,7 +248,7 @@ function CreditHistory() {
         )}
         <ThemedText type="small" themeColor="textSecondary">
           Your plan&apos;s monthly credits are added on the 1st and aren&apos;t listed one by one. Receipts for packs are in{' '}
-          <ThemedText type="small" style={{ color: Accent }} onPress={() => router.push('/account/billing')}>
+          <ThemedText type="small" style={{ color: Accent }} onPress={() => router.push('/settings/account')}>
             Plan & billing
           </ThemedText>
           .

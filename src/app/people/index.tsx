@@ -259,7 +259,7 @@ export default function PeopleScreen() {
     <Screen>
       {head}
       {me && (!me.travelStyles?.length || !me.dreamDestinations?.length || !home) ? (
-        <Link href="/profile/edit" asChild>
+        <Link href="/settings/profile" asChild>
           <Pressable style={StyleSheet.flatten([styles.tip, { backgroundColor: theme.backgroundElement }])}>
             <ThemedText type="small" themeColor="textSecondary">
               Add your home city, travel style and dream destinations to your profile for better matches.

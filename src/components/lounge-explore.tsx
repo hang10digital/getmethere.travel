@@ -21,7 +21,7 @@ export function WalletNudge({ signedIn }: { signedIn: boolean }) {
           Add your credit cards, memberships and airline status, and every lounge you can use gets a green tick.
         </ThemedText>
       </View>
-      <Button label={signedIn ? 'Add your cards' : 'Sign in to add cards'} variant="secondary" onPress={() => router.push(signedIn ? '/wallet' : '/sign-in')} />
+      <Button label={signedIn ? 'Add your cards' : 'Sign in to add cards'} variant="secondary" onPress={() => router.push(signedIn ? '/settings/wallet' : '/sign-in')} />
     </View>
   );
 }

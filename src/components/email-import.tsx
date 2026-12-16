@@ -111,7 +111,7 @@ export function EmailImports({
                 {imp.files.some((f) => f.idDocument) ? (
                   <>
                     {' '}
-                    <Link href="/documents" style={{ color: Accent, fontWeight: '600' }}>
+                    <Link href="/settings/travel" style={{ color: Accent, fontWeight: '600' }}>
                       Travel documents →
                     </Link>
                   </>
@@ -289,7 +289,7 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
           <ThemedText type="small" themeColor="textSecondary">
             Forward from {user.email || 'the email you sign in with'}
             {senders.length ? ` or ${senders.join(', ')}` : ''}. We only read mail from the emails of people planning this trip, and co-planners can forward from theirs.{' '}
-            <Link href="/settings" style={{ color: Accent, fontWeight: '700' }}>
+            <Link href="/settings/account" style={{ color: Accent, fontWeight: '700' }}>
               {senders.length ? 'Manage emails' : 'Add another email'}
             </Link>
           </ThemedText>
