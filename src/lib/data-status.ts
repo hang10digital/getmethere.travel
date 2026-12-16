@@ -1,6 +1,6 @@
 /**
- * The app side of data-trust.ts: loads the live status of hand-written records (data_status_public, from
- * data-health.sql) and sends travellers' "Something wrong?" reports. Kept apart from data-trust.ts because
+ * The app side of data-trust.ts: loads the live status of hand-written records (data_status_public(), from
+ * data-health.sql and data-status-function.sql) and sends travellers' "Something wrong?" reports. Kept apart from data-trust.ts because
  * it needs Supabase and React, which the server's copies of the guides can't load.
  */
 import { useSyncExternalStore } from 'react';
@@ -20,10 +20,10 @@ try {
   // Unavailable or corrupt storage: start empty.
 }
 
-/** Fetches the live status. Quietly keeps the cached one if data-health.sql hasn't been run. */
+/** Fetches the live status. Quietly keeps the cached one if the SQL hasn't been run. */
 export async function loadDataStatus() {
   if (!supabase) return;
-  const { data, error } = await supabase.from('data_status_public').select('kind, key, removed, fixes');
+  const { data, error } = await supabase.rpc('data_status_public');
   if (error) return;
   const next = new Map<string, LiveStatus>();
   for (const r of (data ?? []) as { kind: DataKind; key: string; removed: boolean; fixes: DataFix[] | null }[]) {

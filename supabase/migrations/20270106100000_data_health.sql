@@ -8,7 +8,7 @@
 --                 Admin → Support ticket and moves the record to the front of the queue. No approval queue: the
 --                 re-check confirms a fix against a trusted source and applies it, or leaves it as an exception.
 -- data_runs       a log line per re-check run.
--- data_status_public  what the app needs (no personal data): records taken down and confirmed fixes.
+-- data_status_public()  what the app needs (no personal data): records taken down and confirmed fixes.
 -- Catalog places keep their own checks (places.checks, place-candidates.sql); Data health counts them here.
 
 -- 1. Records ------------------------------------------------------------------------------------------------
@@ -90,17 +90,25 @@ alter table public.data_runs enable row level security;
 
 -- 4. What the app reads (no personal data) -----------------------------------------------------------------
 
-create or replace view public.data_status_public as
+-- A function, not a view: a view runs as its owner and skips row level security (Supabase flags it).
+drop view if exists public.data_status_public;
+
+create or replace function public.data_status_public()
+  returns table (kind text, key text, removed boolean, fixes jsonb)
+  language sql stable security definer set search_path to 'public'
+as $$
   select r.kind, r.key, r.status = 'removed' as removed,
     coalesce((
       select jsonb_agg(jsonb_build_object('field', d.field, 'value', d.value, 'source', d.confirmed_url, 'at', d.checked_at::date) order by d.checked_at desc)
-      from public.data_reports d
+      from data_reports d
       where d.kind = r.kind and d.key = r.key and d.status = 'confirmed' and d.value is not null
     ), '[]'::jsonb) as fixes
-  from public.data_records r
+  from data_records r
   where r.status = 'removed'
-     or exists (select 1 from public.data_reports d where d.kind = r.kind and d.key = r.key and d.status = 'confirmed' and d.value is not null);
-grant select on public.data_status_public to anon, authenticated;
+     or exists (select 1 from data_reports d where d.kind = r.kind and d.key = r.key and d.status = 'confirmed' and d.value is not null);
+$$;
+revoke all on function public.data_status_public() from public;
+grant execute on function public.data_status_public() to anon, authenticated, service_role;
 
 -- 5. A traveller's report ----------------------------------------------------------------------------------
 

@@ -13,7 +13,7 @@
  *      date to the record, correct anything that differs, or delete the record if nothing confirms it.
  * Afterwards run node scripts/data-health/build-ledger.mjs and commit the data files with the new ledger.
  *
- * Reads api/_assets/data-ledger.json and the public data_status_public view (anon key from .env); nothing else.
+ * Reads api/_assets/data-ledger.json and the public data_status_public() function (anon key from .env); nothing else.
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -41,9 +41,9 @@ const { rows } = JSON.parse(readFileSync(join(root, 'api', '_assets', 'data-ledg
 let live = [];
 if (url && key) {
   try {
-    const res = await fetch(`${url}/rest/v1/data_status_public?select=kind,key,removed,fixes`, { headers: { apikey: key, authorization: `Bearer ${key}` } });
+    const res = await fetch(`${url}/rest/v1/rpc/data_status_public`, { method: 'POST', headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: '{}' });
     if (res.ok) live = await res.json();
-    else console.error(`(data_status_public: ${res.status}; has data-health.sql been run?)`);
+    else console.error(`(data_status_public(): ${res.status}; have data-health.sql and data-status-function.sql been run?)`);
   } catch (e) {
     console.error(`(couldn't reach Supabase: ${e.message})`);
   }
