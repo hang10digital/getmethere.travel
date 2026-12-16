@@ -155,9 +155,15 @@ export function PollCard({
   defaultOpen = false,
   note,
   onRename,
+  friends,
+  onAskFriends,
   children,
 }: {
   name: string;
+  /** Votes from friends outside the trip on the shared poll ("Friends: Fado night 7 · Cruise 3"). */
+  friends?: string;
+  /** Turns this poll into a "Help us pick" story card with a vote link. */
+  onAskFriends?: () => void;
   options: ItineraryItem[];
   /** Votes so far, all options together; undefined when votes aren't shown. */
   votes?: number;
@@ -256,6 +262,11 @@ export function PollCard({
             >
               {status}
             </ThemedText>
+            {friends ? (
+              <ThemedText type="small" style={{ color: Accent }} numberOfLines={1}>
+                {friends}
+              </ThemedText>
+            ) : null}
           </View>
         </Pressable>
         <View style={{ alignItems: "flex-end", gap: Spacing.two }}>
@@ -289,6 +300,19 @@ export function PollCard({
             </ThemedText>
           ) : null}
           {children}
+          {onAskFriends ? (
+            <Pressable
+              onPress={onAskFriends}
+              hitSlop={8}
+              accessibilityRole="button"
+              style={styles.askFriends}
+            >
+              <LineIcon name="share" color={Accent} size={14} />
+              <ThemedText type="small" style={{ color: Accent, fontWeight: "600" }}>
+                Can’t decide? Ask your friends on social
+              </ThemedText>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -296,6 +320,13 @@ export function PollCard({
 }
 
 const styles = StyleSheet.create({
+  askFriends: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.one,
+    alignSelf: "flex-start",
+    paddingVertical: Spacing.one,
+  },
   poll: {
     borderWidth: 1.5,
     borderStyle: "dashed",

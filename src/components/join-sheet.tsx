@@ -12,6 +12,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { copyTrip, PlanLimitError, toggleHeart } from '@/lib/api';
+import { voteSharePoll } from '@/lib/share-polls';
 import { useAskBubbleLift } from '@/lib/ask-bubble';
 import {
   closeJoinSheet,
@@ -70,6 +71,10 @@ async function runPersisted(a: PersistedAction) {
       router.replace(`/trips/${id}`);
     } else if (a.kind === 'ask') {
       router.push(askHref(a.q) as never);
+    } else if (a.kind === 'poll-vote') {
+      const me = getState().currentUserId;
+      if (me) await voteSharePoll(a.pollId, a.option, me);
+      router.replace(`/pick/${a.pollId}?voted=${Date.now()}` as never);
     }
   } catch (e) {
     if (e instanceof PlanLimitError) router.push('/pricing');
@@ -123,31 +128,35 @@ function JoinSheet({ ask }: { ask: JoinAsk }) {
 // ---------- On someone else's trip, signed out ----------
 
 /**
- * "Make this trip yours": what an account adds to a trip you're reading. Copy opens the sign-up sheet and
- * copies the trip once they're in.
+ * "Plan this trip yourself": the big ask on a trip someone else made (often opened from a post on social).
+ * Signed out, the button opens the sign-up sheet and copies the trip once they're in; signed in, it copies
+ * straight into their account. Signed-out visitors also get "See it on a map" (maps need an account).
  */
-export function MakeItYours({ onCopy, onMap }: { onCopy: () => void; onMap: () => void }) {
+export function MakeItYours({ onCopy, onMap, signedIn, days }: { onCopy: () => void; onMap?: () => void; signedIn?: boolean; days?: number }) {
   const theme = useTheme();
+  const whole = days ? `all ${days} ${days === 1 ? 'day' : 'days'}` : 'every plan';
   return (
     <View style={[styles.yours, { backgroundColor: `${Accent}0F`, borderColor: `${Accent}33` }]}>
-      <View style={{ gap: 2 }}>
-        <ThemedText type="smallBold">Make this trip yours</ThemedText>
+      <View style={{ gap: 2, flex: 1, minWidth: 220 }}>
+        <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }}>
+          Want to go on this trip?
+        </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          Copy it to change days, see the route on a map, track a budget and invite friends. Free account.
+          {signedIn
+            ? `Copy ${whole} into your account, then change dates, swap places and invite friends.`
+            : `Copy ${whole} into a free account, then change dates, see the route on a map, track a budget and invite friends.`}
         </ThemedText>
       </View>
       <View style={styles.yoursButtons}>
-        <Button label="Copy this trip" size="sm" onPress={onCopy} />
-        <Pressable
-          onPress={onMap}
-          hitSlop={8}
-          accessibilityRole="button"
-          style={styles.yoursLink}>
-          <LineIcon name="pin" color={theme.text} size={14} />
-          <ThemedText type="small" style={{ fontWeight: '600' }}>
-            See it on a map
-          </ThemedText>
-        </Pressable>
+        <Button label="Plan this trip yourself" onPress={onCopy} />
+        {onMap ? (
+          <Pressable onPress={onMap} hitSlop={8} accessibilityRole="button" style={styles.yoursLink}>
+            <LineIcon name="pin" color={theme.text} size={14} />
+            <ThemedText type="small" style={{ fontWeight: '600' }}>
+              See it on a map
+            </ThemedText>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -249,7 +258,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, lineHeight: 30 },
   perk: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   fine: { textAlign: 'center' },
-  yours: { gap: Spacing.two, borderWidth: 1, borderRadius: 14, padding: Spacing.three },
+  yours: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 16, padding: Spacing.three },
   yoursButtons: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
   yoursLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   bannerWrap: {

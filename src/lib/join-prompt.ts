@@ -19,7 +19,7 @@ import type { TripSaveable } from './trip-resources';
 export type JoinReason = 'save' | 'add' | 'plan' | 'copy' | 'vote' | 'follow' | 'alert' | 'map' | 'calendar' | 'search' | 'ask' | 'more';
 
 /** An action that can finish in another tab (only plain data, no functions). */
-export type PersistedAction = { kind: 'save'; thing: Heartable } | { kind: 'pick'; thing: TripSaveable } | { kind: 'copy-trip'; tripId: string } | { kind: 'ask'; q: string };
+export type PersistedAction = { kind: 'save'; thing: Heartable } | { kind: 'pick'; thing: TripSaveable } | { kind: 'copy-trip'; tripId: string } | { kind: 'ask'; q: string } | { kind: 'poll-vote'; pollId: string; option: string };
 
 export type JoinAsk = {
   reason: JoinReason;

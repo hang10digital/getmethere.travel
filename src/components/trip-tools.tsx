@@ -64,6 +64,7 @@ export function TripTools({
   onPolls,
   pollCount,
   voteCount,
+  onShareSocial,
   me,
   onDates,
   onPacking,
@@ -92,6 +93,8 @@ export function TripTools({
   pollCount?: number;
   /** Polls you haven't voted on: the badge beside "Needs your vote". */
   voteCount?: number;
+  /** Opens Share on social (route video, carousel, story cards). */
+  onShareSocial?: () => void;
   /** The signed-in person (their own live calendar link). */
   me?: string;
   /** When can everyone go: opens the date grid (group trips). */
@@ -157,6 +160,9 @@ export function TripTools({
       {print}
       {albumUrl ? <ToolLink icon="image" label="Trip photos" hint="Opens the shared photo album" onPress={() => Linking.openURL(albumUrl)} /> : null}
       <ToolLink icon="share" label="Share trip" onPress={() => setSharing(true)} />
+      {onShareSocial && Platform.OS === 'web' ? (
+        <ToolLink icon="image" label="Share as image or video" hint="Route video, Instagram carousel and story cards" onPress={onShareSocial} />
+      ) : null}
       {dated && me ? (
         <ToolLink icon="calendarPlus" label="Live calendar" hint="Subscribe in Google, Apple or Outlook Calendar so changes show up by themselves" onPress={() => setFeeding(true)} />
       ) : dated && Platform.OS === 'web' ? (
@@ -186,6 +192,14 @@ export function TripTools({
           url={url}
           isOwner={isOwner}
           onClose={() => setSharing(false)}
+          onShareSocial={
+            onShareSocial && Platform.OS === 'web'
+              ? () => {
+                  setSharing(false);
+                  onShareSocial();
+                }
+              : undefined
+          }
           onManageSharing={
             onManageSharing
               ? () => {
@@ -207,11 +221,13 @@ function ShareTripSheet({
   isOwner,
   onClose,
   onManageSharing,
+  onShareSocial,
 }: {
   trip: Trip;
   url: string;
   isOwner: boolean;
   onClose: () => void;
+  onShareSocial?: () => void;
   onManageSharing?: () => void;
 }) {
   const theme = useTheme();
@@ -277,6 +293,18 @@ function ShareTripSheet({
           <Button label={copied ? 'Copied!' : 'Copy link'} onPress={copy} />
           {canNativeShare() ? <Button label="Share…" variant="secondary" onPress={() => nativeShare(trip.title, message, url)} /> : null}
         </View>
+        {onShareSocial ? (
+          <Pressable onPress={onShareSocial} accessibilityRole="button" style={[styles.social2, { borderColor: theme.backgroundSelected }]}>
+            <LineIcon name="image" color={theme.text} size={18} />
+            <View style={{ flex: 1 }}>
+              <ThemedText type="smallBold">Share as image or video</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                A route video for Reels and TikTok, an Instagram carousel, and story cards.
+              </ThemedText>
+            </View>
+            <LineIcon name="chevronRight" color={theme.textSecondary} size={16} />
+          </Pressable>
+        ) : null}
         {copied === false ? (
           <ThemedText type="small" themeColor="textSecondary" selectable>
             Couldn’t copy. Here’s the link: {url}
@@ -311,5 +339,6 @@ const styles = StyleSheet.create({
   preview: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   who: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  social2: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, padding: Spacing.three },
   social: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.two },
 });

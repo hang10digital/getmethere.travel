@@ -32,6 +32,10 @@
       "destination": "/api/trip-page?id=:id"
     },
     {
+      "source": "/pick/:id",
+      "destination": "/api/pick-page?id=:id"
+    },
+    {
       "source": "/cal/:token.ics",
       "destination": "/api/trip-calendar?t=:token"
     },
@@ -90,6 +94,12 @@
     },
     "api/trip-page.ts": {
       "includeFiles": ".env"
+    },
+    "api/pick-page.ts": {
+      "includeFiles": ".env"
+    },
+    "api/pick-card.ts": {
+      "includeFiles": "{api/_assets/**,.env}"
     },
     "api/trip-calendar.ts": {
       "includeFiles": ".env"
