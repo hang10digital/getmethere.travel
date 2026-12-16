@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Chip } from '@/components/ui';
 import { MarkLogo } from '@/components/wallet-ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -76,9 +75,9 @@ export function ProgramPicker({ label, programs, value, onChange }: { label: str
                 {programs
                   .filter((p) => p.kind === k)
                   .map((p) => (
-                    <Chip
+                    <LogoChip
                       key={p.id}
-                      label={fullName(p)}
+                      program={p}
                       selected={p.id === value}
                       onPress={() => {
                         onChange(p.id);
@@ -91,6 +90,59 @@ export function ProgramPicker({ label, programs, value, onChange }: { label: str
           ))}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** A program pill with its logo: picked ones get the accent ring and tint. */
+export function LogoChip({ program, selected, onPress }: { program: RewardsProgram; selected: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={({ pressed }) => [styles.logoChip, { borderColor: selected ? Accent : theme.backgroundSelected, backgroundColor: selected ? `${Accent}1f` : 'transparent' }, pressed && { opacity: 0.8 }]}>
+      <MarkLogo mark={rewardsMark(program)} size={20} />
+      <ThemedText type="small" style={{ fontWeight: selected ? '600' : '400' }} numberOfLines={1}>
+        {fullName(program)}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+/** A few programs as tiles with their logos (the card points picker on the transfer calculator). */
+export function ProgramTiles({ programs, value, onChange, sub }: { programs: RewardsProgram[]; value: string; onChange: (id: string) => void; sub?: (p: RewardsProgram) => string | undefined }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.tiles}>
+      {programs.map((p) => {
+        const on = p.id === value;
+        return (
+          <Pressable
+            key={p.id}
+            onPress={() => onChange(p.id)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={fullName(p)}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+              styles.tile,
+              { borderColor: on ? Accent : theme.backgroundSelected, backgroundColor: on ? `${Accent}1f` : hovered ? theme.backgroundElement : theme.background },
+              on && styles.tileOn,
+              pressed && { opacity: 0.85 },
+            ]}>
+            <MarkLogo mark={rewardsMark(p)} size={30} />
+            <ThemedText type="smallBold" numberOfLines={2} style={{ fontSize: 13, lineHeight: 17 }}>
+              {p.name}
+            </ThemedText>
+            {sub?.(p) ? (
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12, lineHeight: 15 }}>
+                {sub(p)}
+              </ThemedText>
+            ) : null}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -139,6 +191,10 @@ const styles = StyleSheet.create({
   pick: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, height: 44, alignSelf: 'flex-start', maxWidth: '100%' },
   menu: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.three },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  logoChip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 999, paddingLeft: 5, paddingRight: 12, height: 34 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  tile: { flexGrow: 1, flexBasis: 110, maxWidth: 160, minHeight: 92, borderWidth: 1, borderRadius: 12, padding: 10, gap: 6 },
+  tileOn: { borderWidth: 2, padding: 9 },
   answer: { borderRadius: 14, padding: Spacing.three, gap: 4 },
   card: { borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.three, height: '100%' },
 });

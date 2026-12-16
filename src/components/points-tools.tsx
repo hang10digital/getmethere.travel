@@ -2,7 +2,9 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Answer, NumberField, parseAmount, pointsStyles, ProgramPicker, ToolCard } from '@/components/points-ui';
+import { Answer, NumberField, parseAmount, pointsStyles, ProgramPicker, ProgramTiles, ToolCard } from '@/components/points-ui';
+import { shortDate } from '@/lib/card-offers';
+import { liveBonuses } from '@/lib/transfer-bonuses';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, Grid } from '@/components/ui';
 import { MarkLogo } from '@/components/wallet-ui';
@@ -49,6 +51,18 @@ export function ValueTool({ start }: { start: RewardsProgram | null }) {
         <NumberField label={`${p?.unit === 'Miles' || p?.unit === 'miles' ? 'Miles' : p?.unit === 'Avios' ? 'Avios' : 'Points'} needed`} value={points} onChange={setPoints} placeholder="40,000" width={150} />
         <NumberField label="Award taxes and fees" prefix="$" value={fees} onChange={setFees} placeholder="50" width={150} />
       </View>
+      {!cash && !points ? (
+        <ThemedText
+          type="small"
+          style={{ color: Accent, fontWeight: '600' }}
+          onPress={() => {
+            setCash('600');
+            setPoints('40,000');
+            setFees('50');
+          }}>
+          Try an example: a $600 flight for 40,000 points and $50 in fees
+        </ThemedText>
+      ) : null}
       {r ? (
         <Answer
           big={`${centsLabel(r.cents)} a point · ${VERDICT_TEXT[r.verdict]}`}
@@ -66,7 +80,9 @@ export function ValueTool({ start }: { start: RewardsProgram | null }) {
   );
 }
 
-/** What card points become at each partner, with an optional transfer bonus. */
+type SortKey = 'worth' | 'get' | 'name' | 'ratio';
+
+/** What card points become at each partner, with an optional transfer bonus. Live bonuses apply by themselves. */
 export function TransferTool({ start }: { start?: string }) {
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 520;
@@ -74,54 +90,97 @@ export function TransferTool({ start }: { start?: string }) {
   const [id, setId] = useState(start ?? 'amex-mr');
   const [amount, setAmount] = useState('50,000');
   const [bonus, setBonus] = useState('');
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'worth', desc: true });
+  const [all, setAll] = useState(false);
   const from = rewardsById(id);
   const n = parseAmount(amount);
-  const rows = from && n > 0 ? transferTable(from, n, parseAmount(bonus)) : [];
-  const [all, setAll] = useState(false);
+  const typed = parseAmount(bonus);
+  const live = liveBonuses();
+  const rows = (from && n > 0 ? transferTable(from, n, 0) : []).map((t) => {
+    const liveBonus = live.find((b) => b.from === id && b.to === t.to);
+    const pct = Math.max(typed, liveBonus?.bonus ?? 0);
+    const get = t.rate === null ? null : Math.floor(n * t.rate * (1 + pct / 100));
+    const [ratio, ratioNote] = t.ratio.split(/ \((.*)\)$/);
+    const p = partnerOf(t.to);
+    return { ...t, get, pct, live: liveBonus && liveBonus.bonus >= typed ? liveBonus : undefined, ratio, ratioNote, p, value: get !== null && POINT_VALUES[t.to] ? worth(t.to, get) : null };
+  });
+  const dir = sort.desc ? -1 : 1;
+  const key = (r: (typeof rows)[number]): number | string =>
+    sort.key === 'name' ? r.p.name.toLowerCase() : sort.key === 'ratio' ? (r.rate ?? -1) : sort.key === 'get' ? (r.get ?? -1) : (r.value ?? -1);
+  rows.sort((a, b) => {
+    const x = key(a);
+    const y = key(b);
+    return (x < y ? -1 : x > y ? 1 : 0) * dir || (b.value ?? -1) - (a.value ?? -1);
+  });
   const shown = all ? rows : rows.slice(0, 8);
+  const head = (k: SortKey, label: string, style: object) => {
+    const on = sort.key === k;
+    return (
+      <Pressable
+        onPress={() => setSort((s) => (s.key === k ? { key: k, desc: !s.desc } : { key: k, desc: k !== 'name' }))}
+        accessibilityRole="button"
+        accessibilityLabel={`Sort by ${label}`}
+        style={style}>
+        <ThemedText type="small" style={[styles.head, { color: on ? theme.text : theme.textSecondary, textAlign: k === 'name' ? 'left' : 'right' }]} numberOfLines={1}>
+          {label}
+          {on ? (sort.desc ? ' ↓' : ' ↑') : ''}
+        </ThemedText>
+      </Pressable>
+    );
+  };
   return (
     <ToolCard title="Transfer calculator" note="What your card points become at each airline and hotel partner.">
-      <View style={styles.chips}>
-        {cards.map((c) => (
-          <Chip key={c.id} label={c.name} selected={c.id === id} onPress={() => setId(c.id)} />
-        ))}
-      </View>
+      <ProgramTiles programs={cards} value={id} onChange={setId} sub={(c) => `${c.transfers?.length ?? 0} partners`} />
       <View style={pointsStyles.fields}>
         <NumberField label="Points to move" value={amount} onChange={setAmount} width={150} />
-        <NumberField label="Transfer bonus" suffix="%" value={bonus} onChange={setBonus} placeholder="0" width={120} />
+        <NumberField label="Extra bonus" suffix="%" value={bonus} onChange={setBonus} placeholder="0" width={120} />
       </View>
       {shown.length ? (
         <View style={{ gap: 2 }}>
-          {shown.map((t) => {
-            const p = partnerOf(t.to);
-            const value = t.get !== null && POINT_VALUES[t.to] ? worth(t.to, t.get) : null;
-            return (
-              <View key={t.to} style={[styles.row, { borderColor: theme.backgroundSelected }]}>
-                {p.href ? (
-                  <Link href={p.href as never} style={{ flex: 1 }}>
+          <View style={[styles.row, { borderColor: theme.backgroundSelected, paddingVertical: 4 }]}>
+            {head('name', 'Partner', { flex: 1 })}
+            {narrow ? null : head('ratio', 'Ratio', styles.ratio)}
+            {head('get', 'You get', styles.num)}
+            {head('worth', 'Worth', styles.num)}
+          </View>
+          {shown.map((t) => (
+            <View key={t.to} style={[styles.row, { borderColor: theme.backgroundSelected }]}>
+              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                {t.p.href ? (
+                  <Link href={t.p.href as never} numberOfLines={1} style={{ maxWidth: '100%' }}>
                     <ThemedText type="small" style={{ color: Accent }} numberOfLines={1}>
-                      {p.name}
+                      {t.p.name}
                     </ThemedText>
                   </Link>
                 ) : (
-                  <ThemedText type="small" style={{ flex: 1 }} numberOfLines={1}>
-                    {p.name}
+                  <ThemedText type="small" numberOfLines={1}>
+                    {t.p.name}
                   </ThemedText>
                 )}
-                {narrow ? null : (
-                  <ThemedText type="small" themeColor="textSecondary" style={styles.ratio}>
-                    {t.ratio}
+                {t.live ? (
+                  <ThemedText type="small" style={styles.bonusNote} numberOfLines={1}>
+                    +{t.live.bonus}% bonus on now · ends {shortDate(t.live.ends)}
                   </ThemedText>
-                )}
-                <ThemedText type="smallBold" style={styles.num} numberOfLines={1}>
-                  {t.get === null ? 'Check rate' : pointsLabel(t.get)}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary" style={styles.num} numberOfLines={1}>
-                  {value !== null ? `≈ ${dollars(value)}` : ''}
-                </ThemedText>
+                ) : null}
+                {t.ratioNote || narrow ? (
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.subNote} numberOfLines={1}>
+                    {[narrow ? t.ratio : '', t.ratioNote].filter(Boolean).join(' · ')}
+                  </ThemedText>
+                ) : null}
               </View>
-            );
-          })}
+              {narrow ? null : (
+                <ThemedText type="small" themeColor="textSecondary" style={styles.ratio} numberOfLines={1}>
+                  {t.ratio}
+                </ThemedText>
+              )}
+              <ThemedText type="smallBold" style={styles.num} numberOfLines={1}>
+                {t.get === null ? 'Check rate' : pointsLabel(t.get)}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.num} numberOfLines={1}>
+                {t.value !== null ? `≈ ${dollars(t.value)}` : ''}
+              </ThemedText>
+            </View>
+          ))}
           {rows.length > 8 ? (
             <ThemedText type="small" style={{ color: Accent, marginTop: Spacing.two }} onPress={() => setAll((a) => !a)}>
               {all ? 'Show fewer' : `Show all ${rows.length} partners`}
@@ -130,7 +189,7 @@ export function TransferTool({ start }: { start?: string }) {
         </View>
       ) : null}
       <ThemedText type="small" themeColor="textSecondary">
-        Transfers can’t be undone. Find the seat or room first.
+        Live transfer bonuses are added for you. Transfers can’t be undone, so find the seat or room first.
       </ThemedText>
     </ToolCard>
   );
@@ -165,7 +224,14 @@ export function WorthTool({ start }: { start?: string }) {
         </View>
       ) : null}
       <ProgramPicker label={mine.length ? 'Or try another' : 'Points in'} programs={programs} value={id} onChange={setId} />
-      <NumberField label="Balance" value={amount} onChange={setAmount} placeholder="80,000" width={160} />
+      <View style={[pointsStyles.fields, { alignItems: 'flex-end' }]}>
+        <NumberField label="Balance" value={amount} onChange={setAmount} placeholder="80,000" width={160} />
+        <View style={[styles.chips, { paddingBottom: 6 }]}>
+          {['25,000', '50,000', '100,000'].map((a) => (
+            <Chip key={a} label={a} selected={amount === a} onPress={() => setAmount(a)} />
+          ))}
+        </View>
+      </View>
       {n > 0 ? <Answer big={`About ${dollars(worth(id, n))}`} lines={[`At ${centsLabel(POINT_VALUES[id])} a point.`]} /> : null}
       {!mine.length ? (
         <Link href="/wallet">
@@ -274,7 +340,10 @@ export function ValuesTable() {
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  ratio: { width: 44, textAlign: 'right' },
+  ratio: { width: 56, textAlign: 'right' },
+  head: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
+  bonusNote: { color: Accent, fontSize: 12, lineHeight: 15, fontWeight: '600' },
+  subNote: { fontSize: 12, lineHeight: 15 },
   num: { width: 72, textAlign: 'right' },
   mine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   track: { height: 10, borderRadius: 999, overflow: 'hidden', position: 'relative' },

@@ -1,6 +1,7 @@
 import type { LineIconName } from '@/components/line-icon';
 
 import { COBRAND_GUIDES } from './card-guides-cobrand';
+import { MORE_GUIDES } from './card-guides-more';
 
 /**
  * Guides to single travel credit cards: what each earns, its yearly fee and what offsets it, lounges
@@ -569,7 +570,7 @@ const BANK_GUIDES: CardGuide[] = [
   },
 ];
 
-export const CARD_GUIDES: CardGuide[] = [...BANK_GUIDES, ...COBRAND_GUIDES];
+export const CARD_GUIDES: CardGuide[] = [...BANK_GUIDES, ...COBRAND_GUIDES, ...MORE_GUIDES];
 
 export const cardGuide = (id: string | undefined | null) => CARD_GUIDES.find((c) => c.id === id) ?? null;
 export const cardGuideHref = (id: string) => `/rewards/cards/${id}` as const;

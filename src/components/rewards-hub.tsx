@@ -105,7 +105,7 @@ function programLabel(p: string) {
 /** The bank points programs (Chase, Amex, Capital One, Citi, Bilt), for the top of the Cards tab. */
 export function BankPrograms() {
   return (
-    <Grid minWidth={220} max={5}>
+    <Grid minWidth={280} max={3}>
       {rewardsPrograms('card').map((r) => (
         <RewardsTile key={r.id} r={r} />
       ))}

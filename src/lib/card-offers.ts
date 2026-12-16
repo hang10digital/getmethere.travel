@@ -58,6 +58,21 @@ export const CARD_OFFERS: Record<string, CardOffer> = {
   'hilton-aspire': { bonus: '200,000 points + a free night', spend: 'after $6,000 spent in 6 months', ends: '2027-01-13', checked: D },
   'world-of-hyatt': { bonus: '4 free nights', spend: 'after $5,000 spent in 3 months', extra: 'Each at a Category 1–4 Hyatt hotel.', checked: D },
   'ihg-premier': { bonus: '140,000 points', spend: 'after $3,000 spent in 3 months', checked: D },
+  'ink-business-preferred': { bonus: '100,000 points', spend: 'after $8,000 spent in 3 months', checked: D },
+  'ink-business-unlimited': { bonus: '$750 cash back', spend: 'after $6,000 spent in 3 months', extra: 'Paid as 75,000 Ultimate Rewards points.', checked: D },
+  'ink-business-cash': { bonus: '$750 cash back', spend: 'after $6,000 spent in 3 months', extra: 'Paid as 75,000 Ultimate Rewards points.', checked: D },
+  'chase-freedom-flex': { bonus: '$200 cash back', spend: 'after $500 spent in 3 months', extra: 'Paid as 20,000 Ultimate Rewards points.', checked: D },
+  'amex-business-gold': { bonus: '200,000 points', spend: 'after $15,000 spent in 3 months', upTo: true, checked: D },
+  'amex-business-platinum': { bonus: '300,000 points', spend: 'after $20,000 spent in 3 months', upTo: true, checked: D },
+  'venture-x-business': { bonus: '300,000 miles', spend: '150,000 after $40,000 spent in 4 months', extra: 'Another 150,000 miles and a $1,000 Capital One Business Travel credit after $120,000 spent in the same 4 months.', upTo: true, checked: D },
+  'capital-one-ventureone': { bonus: '40,000 miles', spend: 'after $1,000 spent in 3 months', checked: D },
+  'delta-gold': { bonus: '80,000 miles', spend: 'after $2,000 spent in 6 months', extra: 'No yearly fee the first year.', upTo: true, checked: D },
+  'united-quest': { bonus: '90,000 miles', spend: '80,000 after $4,000 spent in 3 months', extra: 'Plus 10,000 more when you add an extra cardholder in the same 3 months, and 500 PQP after your first purchase.', upTo: true, checked: D },
+  'southwest-plus': { bonus: '80,000 points', spend: 'after $1,000 spent in 3 months', checked: D },
+  'southwest-premier': { bonus: '85,000 points', spend: 'after $2,000 spent in 3 months', checked: D },
+  'citi-aadvantage-platinum': { bonus: '80,000 miles', spend: 'after $3,500 spent in 4 months', extra: 'No yearly fee the first year.', checked: D },
+  'hilton-business': { bonus: '150,000 points + a free night', spend: 'after $8,000 spent in 6 months', ends: '2027-01-13', checked: D },
+  'marriott-bevy': { bonus: '150,000 points + $250 back', spend: 'after $5,000 spent in 6 months', ends: '2027-01-13', checked: D },
 };
 
 const DAY = 86_400_000;

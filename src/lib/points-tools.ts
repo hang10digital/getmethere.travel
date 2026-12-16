@@ -74,8 +74,8 @@ export const POINTS_TOOLS: PointsTool[] = [
     steps: [
       { title: 'Pick your card points', text: 'Tap the program your points sit in.' },
       { title: 'Put in how many to move', text: 'Try the amount the award needs, or your whole balance.' },
-      { title: 'Add a bonus if there is one', text: 'Programs often run 20% to 40% transfer bonuses. Type the percent and the table updates.' },
-      { title: 'Compare the partners', text: 'Partners we value come first, by what the points would be worth there. Tap a partner to read its guide.' },
+      { title: 'Bonuses are added for you', text: 'Transfer bonuses on right now are already in the table, marked in green. Expect one we don’t list yet? Type it under Extra bonus.' },
+      { title: 'Compare the partners', text: 'Partners worth the most come first. Tap a column heading to sort by name, ratio or points instead, and a partner to read its guide.' },
     ],
     tips: [
       'Transfers can’t be undone. **Find the seat or room first**, then move the points.',
