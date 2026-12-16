@@ -24,8 +24,9 @@ export type AskCard =
   | { kind: 'rewards'; id: string; name: string; by: string; unit: string; programKind: string; summary: string; uses: string[] }
   /** A credit card guide, with its welcome offer when one is current (checked date included). */
   | { kind: 'card'; id: string; name: string; fee: string; bestFor: string; offer?: string; programName?: string; pros: string[]; cons: string[] }
-  /** A rewards how-to or tool page (/rewards/learn/…, /rewards/transfers, /rewards/bonuses, /rewards/sweet-spots, /rewards/cards). */
-  | { kind: 'howto'; path: string; title: string; blurb: string }
+  /** A rewards how-to or tool page (/rewards/learn/…, /rewards/transfers, /rewards/bonuses, /rewards/sweet-spots, /rewards/cards),
+   *  or one of our travel how-to articles (/how-to/…, `travel`), with its cover and section headings. */
+  | { kind: 'howto'; path: string; title: string; blurb: string; travel?: boolean; photo?: string; sections?: string[] }
   | { kind: 'flights'; from: string; to: string; depart: string; return?: string; adults?: number; cabin?: string }
   | { kind: 'hotels'; where: string; checkin: string; checkout: string; adults: number }
   | { kind: 'directions'; from: string; to: string; mode: 'transit' | 'driving' | 'walking' };

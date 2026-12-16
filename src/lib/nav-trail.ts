@@ -47,6 +47,7 @@ const STATIC: Record<string, string> = {
   '/rewards/hotels': 'Hotel rewards',
   '/rewards/cards': 'Credit cards',
   '/rewards/learn': 'Points how-tos',
+  '/how-to': 'How-tos',
   '/rewards/transfers': 'Transfer partners',
   '/rewards/bonuses': 'Transfer bonuses',
   '/rewards/sweet-spots': 'Sweet spots',
