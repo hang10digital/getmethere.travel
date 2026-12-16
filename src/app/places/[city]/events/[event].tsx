@@ -17,7 +17,9 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openExternal } from '@/lib/award-ideas';
 import { areaNamed, useCityAreas } from '@/lib/areas';
-import { bySoonest, costLabel, eventKind, eventSlug, occurrences, rangeLabel, todayIso, useCityEvents } from '@/lib/city-events';
+import { bySoonest, costLabel, eventIcon, eventKind, eventSlug, occurrences, rangeLabel, todayIso, useCityEvents, useWorldEvents } from '@/lib/city-events';
+import { countryHref } from '@/lib/country-links';
+import { COUNTRIES, flag } from '@/lib/countries';
 import { citySlug, placeId } from '@/lib/discover';
 import { usePageMeta } from '@/lib/page-meta';
 import { SomethingWrong } from '@/components/something-wrong';
@@ -33,16 +35,21 @@ const hostOf = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').split('/
 /** One event's page: when it's next on, what it is, where, what it costs, the official site and our source. */
 export default function EventScreen() {
   const { city, loading, error } = useCity();
-  const { event: slugParam } = useLocalSearchParams<{ event: string }>();
-  const { events, loading: loadingEvents } = useCityEvents(city?.key);
+  const { event: slugParam, city: cityParam } = useLocalSearchParams<{ event: string; city: string }>();
+  // A world event's city may have no trips in our index yet (Pamplona, Sapporo): find it on the world list.
+  const world = useWorldEvents();
+  const fromWorld = world.events.find((x) => citySlug(x.cityKey) === String(cityParam ?? '').toLowerCase() && eventSlug(x) === slugParam);
+  const { events, loading: loadingEvents } = useCityEvents(city?.key ?? fromWorld?.cityKey);
   const areas = useCityAreas(city);
   const theme = useTheme();
   const e = events.find((x) => eventSlug(x) === slugParam);
-  const heart = e && city ? eventHeart(e, city.name) : null;
+  const cityName = city?.name ?? e?.cityName ?? fromWorld?.cityName;
+  const heart = e && cityName ? eventHeart(e, cityName) : null;
   const stats = useThingStats('event', heart?.key ?? '');
-  usePageMeta(e && city ? { title: `${e.name} · ${city.name}`, description: e.summary, image: e.photoUrl } : null);
+  usePageMeta(e && cityName ? { title: `${e.name} · ${cityName}`, description: e.summary, image: e.photoUrl } : null);
 
-  if (!city || !e || !heart) {
+  if (!cityName || !e || !heart) {
+    const waiting = loading || loadingEvents || world.loading;
     return (
       <Screen>
         {city && !loadingEvents ? (
@@ -53,7 +60,7 @@ export default function EventScreen() {
             </Link>
           </ThemedText>
         ) : (
-          <CityMissing loading={loading || loadingEvents} error={error} />
+          <CityMissing loading={waiting} error={waiting ? null : error} />
         )}
       </Screen>
     );
@@ -63,25 +70,30 @@ export default function EventScreen() {
   const next = occurrences(e, today).filter((o) => o.end >= today).slice(0, Math.max(2, e.runs.length * 2));
   const kind = eventKind(e.kind);
   const area = areaNamed(areas, e.area);
-  const plan = eventAsPlan(e, city.name);
+  const plan = eventAsPlan(e, cityName);
+  const country = e.country ? COUNTRIES.find((c) => c.code === e.country) : undefined;
   // One link per site (two pages of sandiego.org read as one source).
   const sources = e.sources.filter((s, i) => e.sources.findIndex((x) => hostOf(x) === hostOf(s)) === i);
-  const others = bySoonest(events.filter((x) => x.id !== e.id && (x.kind === e.kind || x.area === e.area))).slice(0, 3);
+  const others = bySoonest((city ? events : world.events).filter((x) => x.id !== e.id && (x.kind === e.kind || x.area === e.area))).slice(0, 3);
   const placeLinkHref = e.placeTitle
     ? {
         pathname: '/places/[city]/[place]' as const,
-        params: { city: citySlug(e.location ?? city.key), place: placeId(e.placeTitle), name: e.placeTitle, cat: 'activity', where: e.location ?? city.name },
+        params: { city: citySlug(e.location ?? e.cityKey), place: placeId(e.placeTitle), name: e.placeTitle, cat: 'activity', where: e.location ?? cityName },
       }
     : null;
 
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={e.id} url={e.photoUrl} icon={kind.icon} height={340} now hero />
+        <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={340} now hero />
         <HeroTop
           links={[
-            { label: `← ${city.name}`, href: cityHref(city) },
-            { label: 'All events', href: eventsHref(city.key) },
+            city ? { label: `← ${city.name}`, href: cityHref(city) } : { label: '← Events', href: '/world/events' },
+            !city && country
+              ? { label: country.name, href: countryHref(country.code) }
+              : e.world
+                ? { label: 'World events', href: '/world/events' }
+                : { label: 'All events', href: eventsHref(e.cityKey) },
           ]}
           title={e.name}
         />
@@ -98,6 +110,14 @@ export default function EventScreen() {
 
       <View style={styles.facts}>
         <ThemedText type="small" themeColor="textSecondary">
+          {country ? (
+            <Link href={countryHref(country.code)}>
+              <ThemedText type="small" style={{ color: Accent }}>
+                {flag(country.code)} {cityName === country.name ? country.name : `${cityName}, ${country.name}`}
+              </ThemedText>
+            </Link>
+          ) : null}
+          {country ? ' · ' : ''}
           {e.when}
           {costLabel(e) ? ` · ${costLabel(e)}` : ''}
         </ThemedText>
@@ -173,16 +193,16 @@ export default function EventScreen() {
       {others.length ? (
         <View style={{ gap: Spacing.three, marginTop: Spacing.two }}>
           <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
-            More in {city.name}
+            {city ? `More in ${city.name}` : 'More big events'}
           </ThemedText>
           <CardGrid>
             {others.map((x) => (
-              <EventCard key={x.id} event={x} cityName={city.name} />
+              <EventCard key={x.id} event={x} cityName={city?.name} showPlace={!city} />
             ))}
           </CardGrid>
         </View>
       ) : null}
-      <SomethingWrong record={{ kind: 'event', key: e.id, label: `${e.name}, ${city.name}` }} />
+      <SomethingWrong record={{ kind: 'event', key: e.id, label: `${e.name}, ${cityName}` }} />
     </Screen>
   );
 }

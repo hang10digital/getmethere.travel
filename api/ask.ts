@@ -25,6 +25,8 @@ import { airportInfo, airportPhoto, airportPlace, commonsUrl } from '../src/lib/
 import { TERMINAL_TRANSFERS, TRANSFERS_CHECKED } from '../src/lib/terminal-transfers';
 import { isShown, withAddedSource } from '../src/lib/data-trust';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
+import { nextOccurrence, occurrences, rangeLabel, type EventRun } from '../src/lib/event-dates';
+import { isHintSite, tierOf } from '../src/lib/source-tiers';
 import { climateFor , CLIMATE, CLIMATE_KEYS, climateName } from '../src/lib/climate-data';
 import { AIRLINE_GUIDE } from '../src/lib/airline-guide-data';
 import { AIRLINE_NAMES } from '../src/lib/airport-guide-data';
@@ -119,6 +121,16 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
       },
       ['cities'],
     ),
+  },
+  {
+    name: 'find_events',
+    description:
+      'Festivals, carnivals, holidays and seasons worth planning a trip around, from our checked events list: the world\'s biggest (Mardi Gras, Rio Carnival, Lunar New Year, Holi, Oktoberfest, Songkran, Día de Muertos...) and each city\'s own. Each comes with its next dates (announced, or the usual pattern), where, cost and a photo. Use for "what\'s on in X in May", "best festivals in Europe", "when is Holi", "big events in Japan", "is anything happening while I\'m in Rio", or when a trip\'s timing could line up with one. Returns refs (ev1…) to show as event cards and link as [Name](ev1). Give dates as returned and say usual dates should be checked on the official site.',
+    input_schema: obj({
+      where: s('A city or country, e.g. "Munich", "Japan", "Brazil". Leave empty for the world list.'),
+      month: s('A month the question is about, e.g. "February", or empty.'),
+      query: s('Words from an event name when they ask about one, e.g. "Holi", "carnival", "Oktoberfest", or empty.'),
+    }),
   },
   {
     name: 'search_trips',
@@ -588,6 +600,96 @@ function readGuide(ctx: Ctx, input: Record<string, unknown>): string {
   const [, aKey] = key!.split('|');
   const ref = refFor(ctx, 'g', { kind: 'guide', cityKey, areaKey: aKey, title: g.title ?? `${str(input.city, 80)} travel guide`, dek: g.dek });
   return `${ref} · ${g.title ?? key}\n${g.dek}\n\n${g.body.slice(0, 6000)}`;
+}
+
+type EventRow = {
+  id: string;
+  city_key: string;
+  city_name: string | null;
+  country: string | null;
+  name: string;
+  kind: string;
+  summary: string;
+  runs: EventRun[] | null;
+  dates: [string, string][] | null;
+  when_text: string;
+  venue: string | null;
+  location: string | null;
+  cost: string | null;
+  photo_url: string | null;
+  official_url: string | null;
+  sources: string[] | null;
+  fame: number;
+  world: boolean | null;
+};
+
+const EVENT_KIND_LABEL: Record<string, string> = {
+  festival: 'Festival', parade: 'Parade', holiday: 'Holiday', music: 'Music', arts: 'Arts', food: 'Food & drink', sport: 'Sport', show: 'Show', nature: 'Season',
+};
+
+/** Same grading as the app (city-events.ts eventConfidence): unverified events stay hidden. */
+const eventSourced = (r: EventRow) => (r.official_url && !isHintSite(r.official_url)) || (r.sources ?? []).some((u) => tierOf(u) <= 2);
+
+async function findEvents(ctx: Ctx, input: Record<string, unknown>): Promise<string> {
+  const where = str(input.where, 80);
+  const month = MONTHS.indexOf(str(input.month, 12)) + 1;
+  const query = norm(str(input.query, 60));
+  const cols = 'id,city_key,city_name,country,name,kind,summary,runs,dates,when_text,venue,location,cost,photo_url,official_url,sources,fame,world';
+  let filter = 'world=eq.true';
+  let label = 'the world list';
+  if (where) {
+    const w = where.replace(/^the /i, '');
+    const c = /^[A-Za-z]{2}$/.test(w) ? countryByCode(w) : (countryByName(w) ?? COUNTRIES.find((x) => norm(x.name) === norm(w)));
+    if (c) {
+      filter = `country=eq.${c.code}`;
+      label = c.name;
+    } else {
+      filter = `city_key=eq.${encodeURIComponent(cityKeyOf(w))}`;
+      label = w;
+    }
+  }
+  const rows = ((await rest<EventRow[]>(ctx.me, `city_events?select=${cols}&hidden=eq.false&${filter}&limit=400`)) ?? []).filter(eventSourced);
+  if (!rows.length) return `No checked events for ${label} yet. Answer from your own knowledge without dates you can't stand behind, and say to check the official site.`;
+  const today = ctx.today;
+  const end = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
+  const picked = rows
+    .map((r) => ({ r, next: nextOccurrence({ runs: r.runs ?? [], dates: r.dates ?? [] }, today) }))
+    .filter(({ r, next }) => {
+      if (!next) return false;
+      if (query && !norm(`${r.name} ${r.summary}`).includes(query)) return false;
+      if (!month) return true;
+      return occurrences({ runs: r.runs ?? [], dates: r.dates ?? [] }, today).some((o) => {
+        if (o.end < today || o.start > end) return false;
+        const [s, t] = [Number(o.start.slice(5, 7)), Number(o.end.slice(5, 7))];
+        return s <= t ? month >= s && month <= t : month >= s || month <= t;
+      });
+    })
+    .sort((a, b) => (query || month ? b.r.fame - a.r.fame : 0) || a.next!.start.localeCompare(b.next!.start))
+    .slice(0, 8);
+  if (!picked.length) return `Nothing on our checked list for ${label}${month ? ` in ${MONTHS[month - 1]}` : ''}${query ? ` matching "${query}"` : ''}. Answer from your own knowledge without exact dates, or try without the month.`;
+  return picked
+    .map(({ r, next }) => {
+      const o = next!;
+      const dates = `${rangeLabel(o)}, ${o.start.slice(0, 4)}${o.announced ? '' : ' (usual dates)'}`;
+      const country = r.country ? countryByCode(r.country)?.name : undefined;
+      const city = r.city_name ?? r.city_key;
+      const place = [r.location && r.location !== city ? `${r.location}, near ${city}` : city, country].filter(Boolean).join(', ');
+      const ref = refFor(ctx, 'ev', {
+        kind: 'event',
+        id: r.id,
+        cityKey: r.city_key,
+        name: r.name,
+        dates,
+        place,
+        eventKind: EVENT_KIND_LABEL[r.kind] ?? r.kind,
+        summary: r.summary.slice(0, 300),
+        photo: r.photo_url ?? undefined,
+        cost: r.cost ?? undefined,
+        location: r.location ?? city,
+      });
+      return [ref, r.name, place, dates, `usually ${r.when_text}`, r.cost ? `cost: ${r.cost}` : '', r.summary.slice(0, 200)].filter(Boolean).join(' · ');
+    })
+    .join('\n');
 }
 
 type ListRow = { id: string; title: string; intro: string | null; city_key: string; ranked: boolean; list_items: { name: string; photo_url: string | null; position: number }[] };
@@ -1389,6 +1491,8 @@ async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): 
       return findCities(ctx, input);
     case 'search_trips':
       return searchTrips(ctx, input);
+    case 'find_events':
+      return findEvents(ctx, input);
     case 'find_places':
       return findPlaces(ctx, input);
     case 'find_experiences':

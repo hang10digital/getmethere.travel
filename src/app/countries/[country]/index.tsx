@@ -26,7 +26,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useContentVotes } from '@/hooks/use-content-votes';
 import { useLoad } from '@/hooks/use-load';
 import { searchPublicTrips } from '@/lib/api';
-import { upcoming, useEventsFor } from '@/lib/city-events';
+import { upcoming, useCountryEvents, useEventsFor } from '@/lib/city-events';
 import { flag } from '@/lib/countries';
 import { countryCover } from '@/lib/country-cover';
 import { factsFor, monthsLabel } from '@/lib/country-facts';
@@ -104,8 +104,10 @@ function Country({ code }: { code: string }) {
 
   const cities = entry?.cities ?? [];
   const { events } = useEventsFor(cities.slice(0, 12).map((x) => x.key));
-  const soon = upcoming(events, 3);
-  const cityName = (key: string) => cities.find((x) => x.key === key)?.name ?? key;
+  // The country's events: the world list's big ones and its cities' own, each once, biggest draws first.
+  const { events: countryEvents } = useCountryEvents(code);
+  const allEvents = [...countryEvents, ...events.filter((e) => !countryEvents.some((x) => x.id === e.id))];
+  const soon = upcoming(allEvents.filter((e) => e.world || e.fame >= 2), PREVIEW);
 
   const stats = (
     [
@@ -182,10 +184,13 @@ function Country({ code }: { code: string }) {
       ) : null}
 
       {soon.length > 0 && (
-        <CitySection title="Upcoming events" note={`Festivals, parades and big days in ${name}’s cities.`}>
+        <CitySection
+          title={`Events in ${name}`}
+          note={`Festivals, holidays and big days worth planning a trip to ${name} around, coming up first.`}
+          more={countryEvents.some((e) => e.world) ? { href: `/world/events?country=${code}` as never, label: 'Big events' } : undefined}>
           <CardGrid>
             {soon.map((e) => (
-              <EventCard key={e.id} event={e} cityName={cityName(e.cityKey)} />
+              <EventCard key={e.id} event={e} cityName={cities.find((x) => x.key === e.cityKey)?.name ?? e.cityName} showPlace />
             ))}
           </CardGrid>
         </CitySection>

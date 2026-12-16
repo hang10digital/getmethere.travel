@@ -5,14 +5,14 @@ import { WorldTabs } from '@/components/world-tabs';
 import { CitySection, DayPreview } from '@/components/city-ui';
 import { CountryTile } from '@/components/country-tile';
 import { ListCard } from '@/components/list-ui';
-import { EventCard, eventsHref } from '@/components/event-ui';
+import { EventCard } from '@/components/event-ui';
 import { GuideCard, guideEntries, HomeSlider, type Slide } from '@/components/home-feed';
 import { CityCard, cityHref } from '@/components/place-card';
 import { Shelf } from '@/components/shelf';
 import { Screen } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
 import { findCities, type CityHit } from '@/lib/api';
-import { upcoming as upcomingEvents, useEventsFor } from '@/lib/city-events';
+import { upcoming as upcomingEvents, useEventsFor, useWorldEvents } from '@/lib/city-events';
 import { usePageMeta } from '@/lib/page-meta';
 import { useCountries } from '@/lib/country-pages';
 import { searchDays, searchLists } from '@/lib/discover-search';
@@ -31,6 +31,7 @@ import type { TravelList } from '@/lib/lists';
 const DOORS: ToolLink[] = [
   { href: '/world/countries', icon: 'globe', title: 'Countries', note: 'When to go, cities, entry rules and money, country by country.' },
   { href: '/world/cities', icon: 'search', title: 'All cities', note: 'Search by name, country, month or what it’s good for.' },
+  { href: '/world/events', icon: 'calendar', title: 'Events', note: 'The world’s biggest festivals and carnivals, with their next dates.' },
   { href: '/world/trips', icon: 'calendar', title: 'Trips', note: 'Real itineraries you can copy and make your own.' },
   { href: '/world/lists', icon: 'bookmark', title: 'Lists', note: 'Travellers’ favourite spots in each city.' },
   { href: '/world/days', icon: 'sun', title: 'Sample days', note: 'One real day in a place, stop by stop.' },
@@ -75,8 +76,10 @@ export default function CitiesHomeScreen() {
   const beachRow = take(beach);
   const foodRow = take(food);
   const guides = guideEntries([...seen]).filter((g) => !seen.has(g.cityKey)).slice(0, SHELF);
-  const { events } = useEventsFor(popular.slice(0, 8).map((c) => c.key));
-  const soon = upcomingEvents(events, SHELF);
+  const { events: cityEvents } = useEventsFor(popular.slice(0, 8).map((c) => c.key));
+  const { events: worldEvents } = useWorldEvents();
+  // The world's big events first, then popular cities' own (each event once).
+  const soon = upcomingEvents([...worldEvents, ...cityEvents.filter((e) => !worldEvents.some((w) => w.id === e.id) && e.fame >= 2)], SHELF);
 
   const slides: Slide[] = slid.map((c) => ({
     key: `city-${c.key}`,
@@ -127,9 +130,9 @@ export default function CitiesHomeScreen() {
       )}
 
       {soon.length > 0 && (
-        <Shelf title="Happening soon" hint="Festivals and big events in popular cities" more={{ href: eventsHref(soon[0].cityKey), label: 'All events' }}>
+        <Shelf title="Happening soon" hint="The world’s biggest festivals, carnivals and seasons" more={{ href: '/world/events', label: 'All events' }}>
           {soon.map((e) => (
-            <EventCard key={e.id} event={e} cityName={popular.find((c) => c.key === e.cityKey)?.name ?? e.cityKey} />
+            <EventCard key={e.id} event={e} cityName={popular.find((c) => c.key === e.cityKey)?.name ?? e.cityName} showPlace />
           ))}
         </Shelf>
       )}

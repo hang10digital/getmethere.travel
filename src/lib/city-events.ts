@@ -12,26 +12,12 @@ import { isHintSite, tierOf, type Confidence } from './source-tiers';
 import { useEffect, useState } from 'react';
 
 import { cityKeyOf } from './discover';
+import { MONTHS_SHORT, nextOccurrence, occurrences, rangeLabel, todayIso, type EventRun } from './event-dates';
 import { supabase } from './supabase';
 
-export type EventKind = 'festival' | 'parade' | 'holiday' | 'sport' | 'music' | 'arts' | 'food' | 'nature' | 'show';
+export * from './event-dates';
 
-/** A day in the year: a fixed date, or the nth weekday of a month (nth -1 = the last). */
-export type DateSpec = {
-  m: number;
-  d?: number;
-  nth?: number;
-  /** Weekday, 0 = Sunday. */
-  wd?: number;
-  /** Days to add, e.g. -3 for the Thursday before the second Sunday. */
-  off?: number;
-  /** The weekday nearest `d` (Chicano Park Day: the Saturday nearest April 22). */
-  near?: number;
-  /** The weekday on or before `d` (the Saturday before St. Patrick's Day). */
-  prev?: number;
-};
-/** One stretch in a year: `start` to `end`, or `start` for `days` days (1 by default). */
-export type EventRun = { start: DateSpec; end?: DateSpec; days?: number };
+export type EventKind = 'festival' | 'parade' | 'holiday' | 'sport' | 'music' | 'arts' | 'food' | 'nature' | 'show';
 
 export type CityEvent = {
   id: string;
@@ -55,10 +41,40 @@ export type CityEvent = {
   photoLink?: string;
   fame: 1 | 2 | 3;
   lastChecked?: string;
+  /** ISO country code (world events and backfilled cities). */
+  country?: string;
+  /** The city's display name, for events whose city has no page of its own yet. */
+  cityName?: string;
+  /** On the world list (Explore → Events). */
+  world?: boolean;
+  /** The same moment in different cities (New Year's Eve, Christmas markets, carnival...). */
+  occasion?: Occasion;
 };
 
-/** One edition: first and last day (YYYY-MM-DD), and whether the dates were announced or follow the usual pattern. */
-export type Occurrence = { start: string; end: string; announced: boolean };
+export type Occasion = 'new-year' | 'christmas' | 'carnival' | 'pride' | 'blossom' | 'lunar-new-year' | 'day-of-the-dead';
+/** Occasions, with the row title Explore → Events uses for them. */
+export const OCCASIONS: { value: Occasion; label: string; title: string; icon: string }[] = [
+  { value: 'new-year', label: "New Year's Eve", title: "Where to spend New Year's Eve", icon: '🎆' },
+  { value: 'christmas', label: 'Christmas markets', title: 'Christmas markets and lights', icon: '🎄' },
+  { value: 'carnival', label: 'Carnival', title: 'Carnival around the world', icon: '🎭' },
+  { value: 'lunar-new-year', label: 'Lunar New Year', title: 'Lunar New Year', icon: '🏮' },
+  { value: 'blossom', label: 'Blossom season', title: 'Blossom and flower seasons', icon: '🌸' },
+  { value: 'pride', label: 'Pride', title: 'Pride around the world', icon: '🏳️‍🌈' },
+  { value: 'day-of-the-dead', label: 'Day of the Dead', title: 'Day of the Dead', icon: '💀' },
+];
+
+/**
+ * How big a draw an event is, for the Size filter: on the world list; worth a trip on its own (fame 3);
+ * a highlight if you're in town (fame 2); nice to catch (fame 1).
+ */
+export type EventSize = 'world' | 'big' | 'highlight' | 'local';
+export const EVENT_SIZES: { value: EventSize; label: string; hint: string }[] = [
+  { value: 'world', label: 'World’s biggest', hint: 'Worth flying across the world for' },
+  { value: 'big', label: 'Big in their city', hint: 'Worth planning a trip around' },
+  { value: 'highlight', label: 'Local highlights', hint: 'Great if you’re in town' },
+  { value: 'local', label: 'Nice to catch', hint: 'Smaller local favourites' },
+];
+export const eventSize = (e: Pick<CityEvent, 'world' | 'fame'>): EventSize => (e.world ? 'world' : e.fame === 3 ? 'big' : e.fame === 2 ? 'highlight' : 'local');
 
 export const EVENT_KINDS: { value: EventKind; label: string; icon: string }[] = [
   { value: 'festival', label: 'Festivals & fairs', icon: '🎪' },
@@ -73,76 +89,8 @@ export const EVENT_KINDS: { value: EventKind; label: string; icon: string }[] = 
 ];
 export const eventKind = (k: EventKind) => EVENT_KINDS.find((x) => x.value === k) ?? EVENT_KINDS[0];
 
-export const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-// ---------- Dates ----------
-
-const pad = (n: number) => String(n).padStart(2, '0');
-const iso = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-const utc = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d));
-const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
-export const todayIso = () => {
-  const n = new Date();
-  return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`;
-};
-
-/** The day a spec means in one year. */
-export function specDate(s: DateSpec, year: number): Date {
-  let d: Date;
-  if (s.nth !== undefined && s.wd !== undefined) {
-    if (s.nth > 0) {
-      const first = utc(year, s.m, 1);
-      d = addDays(first, ((s.wd - first.getUTCDay() + 7) % 7) + (s.nth - 1) * 7);
-    } else {
-      const last = utc(year, s.m + 1, 0);
-      d = addDays(last, -((last.getUTCDay() - s.wd + 7) % 7));
-    }
-  } else {
-    d = utc(year, s.m, s.d ?? 1);
-    if (s.near !== undefined) {
-      const back = (d.getUTCDay() - s.near + 7) % 7;
-      d = addDays(d, back <= 3 ? -back : 7 - back);
-    } else if (s.prev !== undefined) {
-      d = addDays(d, -((d.getUTCDay() - s.prev + 7) % 7));
-    }
-  }
-  return s.off ? addDays(d, s.off) : d;
-}
-
-/** The editions that start in one year, by the usual pattern (a run whose end is before its start ends next year). */
-function ruleOccurrences(e: Pick<CityEvent, 'runs'>, year: number): Occurrence[] {
-  return e.runs.map((r) => {
-    const start = specDate(r.start, year);
-    let end = r.end ? specDate(r.end, year) : addDays(start, (r.days ?? 1) - 1);
-    if (r.end && end < start) end = specDate(r.end, year + 1);
-    return { start: iso(start), end: iso(end), announced: false };
-  });
-}
-
-/**
- * Editions from a year before `from` to two years after it, soonest first: announced dates where a year has
- * them, the usual pattern for the other years.
- */
-export function occurrences(e: Pick<CityEvent, 'runs' | 'dates'>, from = todayIso()): Occurrence[] {
-  const year = Number(from.slice(0, 4));
-  const announced = e.dates.map(([start, end]) => ({ start, end, announced: true }));
-  const announcedYears = new Set(announced.map((o) => o.start.slice(0, 4)));
-  const out = [...announced];
-  for (let y = year - 1; y <= year + 2; y++) {
-    if (!announcedYears.has(String(y))) out.push(...ruleOccurrences(e, y));
-  }
-  return out.sort((a, b) => a.start.localeCompare(b.start));
-}
-
-/** The edition happening now or next. */
-export function nextOccurrence(e: Pick<CityEvent, 'runs' | 'dates'>, from = todayIso()): Occurrence | undefined {
-  return occurrences(e, from).find((o) => o.end >= from);
-}
-
-/** Editions that overlap a stretch of days (a trip's), inclusive. */
-export function occurrencesBetween(e: Pick<CityEvent, 'runs' | 'dates'>, start: string, end: string): Occurrence[] {
-  return occurrences(e, start).filter((o) => o.start <= end && o.end >= start);
-}
+/** The icon for a card with no photo: its occasion's (🎆 New Year's Eve, 🏮 Lunar New Year), else its kind's. */
+export const eventIcon = (e: Pick<CityEvent, 'kind' | 'occasion'>) => OCCASIONS.find((o) => o.value === e.occasion)?.icon ?? eventKind(e.kind).icon;
 
 /** Whether an event runs in a month (1 to 12) in the coming year. */
 export function inMonth(e: CityEvent, month: number, from = todayIso()): boolean {
@@ -152,15 +100,6 @@ export function inMonth(e: CityEvent, month: number, from = todayIso()): boolean
     // A run over New Year (Dec to Mar) covers the months that wrap round.
     return s <= t ? month >= s && month <= t : month >= s || month <= t;
   });
-}
-
-/** "Dec 13", "Dec 4–5", "Nov 20 – Jan 3", "Jul 10–11 & 17–18". */
-export function rangeLabel(o: Pick<Occurrence, 'start' | 'end'>): string {
-  const [sm, sd] = [Number(o.start.slice(5, 7)), Number(o.start.slice(8, 10))];
-  const [em, ed] = [Number(o.end.slice(5, 7)), Number(o.end.slice(8, 10))];
-  if (o.start === o.end) return `${MONTHS_SHORT[sm - 1]} ${sd}`;
-  if (sm === em) return `${MONTHS_SHORT[sm - 1]} ${sd}–${ed}`;
-  return `${MONTHS_SHORT[sm - 1]} ${sd} – ${MONTHS_SHORT[em - 1]} ${ed}`;
 }
 
 /**
@@ -229,6 +168,10 @@ type Row = {
   photo_link: string | null;
   fame: number;
   last_checked_at: string | null;
+  country?: string | null;
+  city_name?: string | null;
+  world?: boolean | null;
+  occasion?: Occasion | null;
 };
 
 const fromRow = (r: Row): CityEvent => ({
@@ -253,6 +196,10 @@ const fromRow = (r: Row): CityEvent => ({
   photoLink: r.photo_link ?? undefined,
   fame: Math.min(3, Math.max(1, r.fame)) as CityEvent['fame'],
   lastChecked: r.last_checked_at ?? undefined,
+  country: r.country ?? undefined,
+  cityName: r.city_name ?? undefined,
+  world: !!r.world,
+  occasion: r.occasion ?? undefined,
 });
 
 /**
@@ -284,6 +231,57 @@ export function loadCityEvents(cityKey: string): Promise<CityEvent[]> {
   return p;
 }
 
+const shown = (rows: Row[] | null) => (rows ?? []).map(fromRow).filter((e) => isShown('event', e.id, eventConfidence(e)));
+
+/** Loads a list once per ten minutes (world list, a country's list). */
+function cached(key: string, load: () => PromiseLike<{ data: unknown; error: unknown }>): Promise<CityEvent[]> {
+  if (!supabase) return Promise.resolve([]);
+  let p = cache.get(key);
+  if (!p) {
+    p = Promise.resolve(load()).then(
+      ({ data, error }) => (error ? [] : shown(data as Row[])),
+      () => [],
+    );
+    cache.set(key, p);
+    setTimeout(() => cache.delete(key), 10 * 60 * 1000);
+  }
+  return p;
+}
+
+/** The world list: the biggest trip-worthy events everywhere (Explore → Events). Empty until world-events.sql has run. */
+export const loadWorldEvents = () => cached('~world', () => supabase!.from('city_events').select('*').eq('world', true).eq('hidden', false));
+
+/** Every event we have in one country (ISO code), world list and city lists together. */
+export const loadCountryEvents = (code: string) =>
+  cached(`~country:${code}`, () => supabase!.from('city_events').select('*').eq('country', code.toUpperCase()).eq('hidden', false).limit(400));
+
+function useList(key: string | undefined, load: () => Promise<CityEvent[]>): { events: CityEvent[]; loading: boolean } {
+  const [state, setState] = useState<{ key: string; events: CityEvent[] } | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void load().then((events) => {
+      if (live) setState({ key, events });
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  if (!key) return { events: [], loading: false };
+  return state?.key === key ? { events: state.events, loading: false } : { events: [], loading: true };
+}
+
+/**
+ * Every checked event we have, world list and every city's own, for Explore → Events with its Size filter.
+ * Fine while the catalog is in the low thousands; past that, filter on the server (an RPC by month/size).
+ */
+export const loadAllEvents = () => cached('~all', () => supabase!.from('city_events').select('*').eq('hidden', false).limit(5000));
+
+export const useWorldEvents = () => useList('~world', loadWorldEvents);
+export const useAllEvents = () => useList('~all', loadAllEvents);
+export const useCountryEvents = (code: string | undefined) => useList(code ? `~country:${code}` : undefined, () => loadCountryEvents(code!));
+
 /** Several cities' events at once (a trip through three cities). */
 export function useEventsFor(cityKeys: string[]): { events: CityEvent[]; loading: boolean } {
   const sig = [...new Set(cityKeys)].sort().join('|');
@@ -305,7 +303,10 @@ export function useEventsFor(cityKeys: string[]): { events: CityEvent[]; loading
 export const useCityEvents = (cityKey: string | undefined) => useEventsFor(cityKey ? [cityKey] : []);
 
 /** The town an event happens in, for Add to trip: its own (Del Mar, Carlsbad) or the city. */
-export const eventTown = (e: CityEvent, cityName: string) => e.location ?? cityName;
+export const eventTown = (e: CityEvent, cityName?: string) => e.location ?? cityName ?? e.cityName ?? e.cityKey;
+
+/** The city an event belongs to, as people write it ("Rio de Janeiro"). */
+export const eventCityName = (e: CityEvent) => e.cityName ?? e.cityKey.replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** The city key a trip plan's location belongs to (so a stay in "San Diego, CA" finds San Diego's events). */
 export const eventCityOf = (location: string | undefined) => cityKeyOf(location);
