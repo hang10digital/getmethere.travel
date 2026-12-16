@@ -29,12 +29,13 @@ const TIME_WORDS: Record<TimeOfDay, string> = {
 };
 
 /** Kinds people vote on, so their cards show the vote chip even at zero. */
-const VOTABLE: Heartable['kind'][] = ['place', 'lounge', 'city', 'area', 'experience'];
+const VOTABLE: Heartable['kind'][] = ['place', 'lounge', 'city', 'area', 'experience', 'country'];
 
 export function CardStats({
   stats,
   time,
   things,
+  cities,
   save,
   votable = !!save && VOTABLE.includes(save.kind),
   places,
@@ -53,6 +54,8 @@ export function CardStats({
   time?: TimeOfDay;
   /** A city's things to do. */
   things?: number;
+  /** A country's cities with guides. */
+  cities?: number;
   children?: React.ReactNode;
 }) {
   const theme = useTheme();
@@ -119,6 +122,15 @@ export function CardStats({
             `${places} ${places === 1 ? 'place' : 'places'}`,
             <ThemedText type="small" themeColor="textSecondary" style={styles.num}>
               {places}
+            </ThemedText>,
+          )
+        : null}
+      {cities !== undefined
+        ? chip(
+            'pin',
+            `${cities} ${cities === 1 ? 'city' : 'cities'} with guides`,
+            <ThemedText type="small" themeColor="textSecondary" style={styles.num}>
+              {cities}
             </ThemedText>,
           )
         : null}

@@ -2138,7 +2138,9 @@ export async function toggleHeart(thing: Heartable) {
     }
     if (/hearts_kind_check|hearts_key_check/i.test(error.message)) {
       throw new Error(
-        heart.kind === 'event'
+        heart.kind === 'country'
+          ? 'Saving countries needs a quick database update first: run country-saves.sql in Supabase.'
+          : heart.kind === 'event'
           ? 'Saving events needs a quick database update first: run city-events.sql in Supabase.'
           : heart.kind === 'guide'
           ? 'Saving guides needs a quick database update first: run guide-saves.sql in Supabase.'
@@ -2727,7 +2729,7 @@ export async function loadThingCosts(keys: string[]): Promise<Record<string, { b
 // ---------- Votes on neighbourhoods (content-votes.sql) ----------
 
 /** What can be voted on besides places and lounges. Key as in hearts: "<city key>|<area slug>" or the city key. */
-export type VoteKind = 'area' | 'city' | 'experience' | 'day';
+export type VoteKind = 'area' | 'city' | 'experience' | 'day' | 'country';
 export type ContentVote = { userId: string; vote?: 1 | -1; note?: string; createdAt: string };
 type ContentVoteRow = { kind: string; key: string; user_id: string; vote: number | null; note: string | null; created_at: string };
 const NEEDS_CONTENT_VOTES = 'Votes on neighbourhoods need a quick database update first: run content-votes.sql in Supabase.';
@@ -2763,7 +2765,7 @@ export async function voteContent(kind: VoteKind, key: string, vote: 1 | -1 | nu
       .select('*')
       .single<ContentVoteRow>();
     if (error && /relation|schema cache|does not exist/i.test(error.message)) throw new Error(NEEDS_CONTENT_VOTES);
-    if (error && /content_votes_kind_check/i.test(error.message)) throw new Error(`Votes on ${kind === 'experience' ? 'experiences' : 'cities'} need a quick database update first: run ${kind === 'experience' ? 'experience-votes.sql' : 'city-votes.sql'} in Supabase.`);
+    if (error && /content_votes_kind_check/i.test(error.message)) throw new Error(kind === 'country' ? 'Votes on countries need a quick database update first: run country-saves.sql in Supabase.' : `Votes on ${kind === 'experience' ? 'experiences' : 'cities'} need a quick database update first: run ${kind === 'experience' ? 'experience-votes.sql' : 'city-votes.sql'} in Supabase.`);
     fail(error);
     if (data) createdAt = data.created_at;
   }
