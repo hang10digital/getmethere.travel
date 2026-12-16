@@ -68,7 +68,7 @@ export function useNavPlace() {
   const pathname = usePathname();
   const sec = discoverSectionFor(pathname);
   const ai = pathname.startsWith('/trips/ai') || pathname === '/ask';
-  const trips = !ai && (pathname.startsWith('/trips') || pathname === '/saved');
+  const trips = !ai && (pathname.startsWith('/trips') || pathname === '/saved' || pathname.startsWith('/alerts'));
   return { pathname, trips, ai, section: sec && sec !== 'trips' ? sec : null };
 }
 
@@ -112,7 +112,7 @@ export function BottomTabs() {
   if (mode !== 'tabs' || tabsHidden(pathname)) return null;
 
   const cur = SECTIONS.find((x) => x.key === section);
-  const alerts = pathname.startsWith('/notifications') || pathname.startsWith('/alerts');
+  const alerts = pathname.startsWith('/notifications');
   const go = (href: string) => {
     setSheet(false);
     router.push(href as never);

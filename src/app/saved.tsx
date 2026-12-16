@@ -1,16 +1,18 @@
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
 import { FilterBar, FilterRow, MultiSelect, Pill, SearchBox, SearchDrop, ShowMore, usePaging } from '@/components/explore-ui';
-import { BackLink } from '@/components/hero-top';
 import { NothingSaved, useSavedShelves, type Entry } from '@/components/liked-things';
+import { filterVotes, useMyVotes, VoteFilterChips, type VoteFilter } from '@/components/my-votes';
 import { CardGrid } from '@/components/place-card';
+import { Shelf } from '@/components/shelf';
 import { ThemedText } from '@/components/themed-text';
 import { TripGrid } from '@/components/trip-card';
 import { Row, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { countryByName, flag } from '@/lib/countries';
 import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
 import { usePageMeta } from '@/lib/page-meta';
@@ -58,11 +60,12 @@ function arrange(entries: Entry[], sort: Sort, s: State) {
 }
 
 /**
- * All saved: everything you've bookmarked on one page (private to you). Search, kind chips, country and
- * city, sort, and a Cards / List switch, plus the ✨ Ask AI switch ("beach things I saved for Mexico").
+ * Saved, the second tab of Travel (Trips · Saved · Alerts): everything you've bookmarked on one page (private to
+ * you). Search, kind chips, country and city, sort, and a Cards / List switch, plus the ✨ Ask AI switch ("beach
+ * things I saved for Mexico"). Your votes sit below, with their own Upvoted / Downvoted filter.
  */
 export default function SavedScreen() {
-  usePageMeta({ title: 'All saved', description: 'Everything you’ve saved, in one place.' });
+  usePageMeta({ title: 'Saved', description: 'Everything you’ve saved, in one place.' });
   const params = useLocalSearchParams<{ kind?: string }>();
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
@@ -76,6 +79,11 @@ export default function SavedScreen() {
   const [cities, setCities] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>('recent');
   const [view, setView] = useState<View_>('cards');
+  const theme = useTheme();
+  const myVotes = useMyVotes();
+  const [voteFilter, setVoteFilter] = useState<VoteFilter>('all');
+  const votes = filterVotes(myVotes.group, voteFilter);
+  const voteCount = myVotes.group.entries.length;
 
   const kindOptions = groups.map((g) => ({ value: g.value, label: g.label }));
   const count = (pickOne: (e: Entry) => string | undefined) => {
@@ -134,11 +142,10 @@ export default function SavedScreen() {
 
   return (
     <Screen>
-      <BackLink parent={{ label: 'My travel', href: '/trips?tab=saved' }} />
       <View style={{ gap: 4 }}>
         <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
           <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>
-            All saved
+            Saved
           </ThemedText>
           {all.length ? (
             <ThemedText type="small" themeColor="textSecondary">
@@ -220,6 +227,36 @@ export default function SavedScreen() {
           ) : null}
         </>
       )}
+
+      {voteCount > 0 && !filtered && !ai.matchedItems ? (
+        <View style={{ gap: Spacing.two }}>
+          <View style={[styles.votesHead, { borderTopColor: theme.backgroundSelected }]}>
+            <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
+              <ThemedText type="subtitle" style={{ fontSize: 24, lineHeight: 30 }}>
+                Your votes
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {voteCount}
+              </ThemedText>
+            </Row>
+            <ThemedText type="small" themeColor="textSecondary">
+              Everything you&apos;ve voted up or down.
+              {myVotes.counted ? '' : ' New accounts’ votes start counting toward scores after a week and a trip or a few saves.'}
+            </ThemedText>
+            <VoteFilterChips value={voteFilter} ups={myVotes.ups} downs={myVotes.downs} onChange={setVoteFilter} />
+          </View>
+          {votes.entries.length ? (
+            <Shelf title={voteFilter === 'up' ? 'Upvoted' : voteFilter === 'down' ? 'Downvoted' : 'Upvoted and downvoted'}
+              onViewAll={() => router.push(voteFilter === 'all' ? '/trips?show=votes' : `/trips?show=votes&votes=${voteFilter}`)}>
+              {votes.entries.map((e) => e.node)}
+            </Shelf>
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              {voteFilter === 'up' ? 'No upvotes yet.' : 'No downvotes yet.'}
+            </ThemedText>
+          )}
+        </View>
+      ) : null}
     </Screen>
   );
 }
@@ -257,4 +294,5 @@ function Results({ entries, view, trips, whyOf }: { entries: Entry[]; view: View
 
 const styles = StyleSheet.create({
   list: { gap: 0 },
+  votesHead: { gap: 4, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.four, marginTop: Spacing.two },
 });
