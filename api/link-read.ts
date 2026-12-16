@@ -128,6 +128,7 @@ export function asIdea(i: DraftItem, credit: string): EmailItem & { keepIdea?: b
     toCode: '',
     price: '',
     currency: '',
+    cancelBy: '',
     files: [],
     ...(named ? {} : { keepIdea: true }),
   };

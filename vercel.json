@@ -108,6 +108,10 @@
     "api/alerts-check.ts": {
       "includeFiles": ".env",
       "maxDuration": 300
+    },
+    "api/price-watch.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 300
     }
   },
   "crons": [
@@ -118,6 +122,10 @@
     {
       "path": "/api/alerts-check",
       "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/price-watch",
+      "schedule": "0 13 * * *"
     }
   ]
 }

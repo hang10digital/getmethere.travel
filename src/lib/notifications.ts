@@ -21,6 +21,7 @@ export type NotificationKind =
   | 'todo'
   | 'friend_request'
   | 'friend_accepted'
+  | 'price_drop'
   | 'test';
 
 export type NoteFare = {
@@ -42,7 +43,21 @@ export type AppNotification = {
   title: string;
   body: string | null;
   href: string | null;
-  data: { alertId?: string; route?: string; fares?: NoteFare[]; tripId?: string; test?: boolean };
+  data: {
+    alertId?: string;
+    route?: string;
+    fares?: NoteFare[];
+    tripId?: string;
+    test?: boolean;
+    /** Price watch (price_drop): the plan, the price now and what was paid, and where to see the lower price. */
+    itemId?: string;
+    now?: number;
+    paid?: number;
+    currency?: string;
+    link?: string;
+    unit?: string;
+    watch?: 'flight' | 'stay';
+  };
   actorId: string | null;
   readAt: string | null;
   emailedAt: string | null;
@@ -102,6 +117,11 @@ function demoNotes(): AppNotification[] {
     {
       ...base, id: 'demo-n1', kind: 'fare_alert', title: '3 fares to Europe from $412', body: null, readAt: null, createdAt: at(14),
       data: { route: 'San Diego → Europe', fares: [fare('LIS', 'Lisbon', 412, 690, 75, 9, 'Mar 4–13'), fare('BCN', 'Barcelona', 455, 720, 82, 7, 'Mar 11–18', 1, 'Iberia'), fare('CDG', 'Paris', 498, 760, 96, 8, 'Mar 25–Apr 2', 1, 'Air France')] },
+    },
+    {
+      ...base, id: 'demo-n7', kind: 'price_drop', title: 'Your flight SAN → LIS is $86 cheaper', readAt: null, createdAt: at(40), href: '/trips',
+      body: 'Now from $389 a person (you paid $475). Many airlines give the difference back as credit if you change to the cheaper fare.',
+      data: { watch: 'flight', now: 389, paid: 475, currency: 'USD', unit: 'a person', link: 'https://www.aviasales.com/' },
     },
     { ...base, id: 'demo-n2', kind: 'trip_invite', title: 'Ana R. invited you to Lisbon long weekend', body: 'Say if you’re going, maybe or can’t make it.', href: '/trips', readAt: null, createdAt: at(95), data: {} },
     { ...base, id: 'demo-n3', kind: 'comment_reply', title: 'Kenji M. replied on Kyoto in autumn', body: 'Yes! Let’s do Fushimi Inari at sunrise, before the crowds.', href: '/trips', readAt: null, createdAt: at(260), data: {} },
@@ -205,7 +225,7 @@ export const groupOf = (k: NotificationKind): NoteGroup =>
   k === 'fare_alert' || k === 'points_alert' || k === 'test' ? 'alerts' : k === 'friend_request' || k === 'friend_accepted' ? 'people' : 'trips';
 
 export const iconOf = (k: NotificationKind): string =>
-  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝' })[k] ?? '🔔';
+  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', price_drop: '📉' })[k] ?? '🔔';
 
 /** "Just now", "12m", "3h", "Yesterday", "Mar 4". */
 export function ago(iso: string, now = Date.now()): string {

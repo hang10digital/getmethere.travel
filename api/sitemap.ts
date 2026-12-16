@@ -58,6 +58,7 @@ const FIXED = [
   '/hotels/tips',
   '/flights/lounges',
   '/rewards',
+  '/rewards/airlines',
   '/rewards/awards',
   '/rewards/tools',
   '/planners',

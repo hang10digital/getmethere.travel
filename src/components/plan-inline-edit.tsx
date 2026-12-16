@@ -605,6 +605,77 @@ export function IdeaDateEditor({
   );
 }
 
+export type CancelPolicy = { freeCancelUntil?: string; refundable?: boolean; nonRefundable?: boolean };
+
+/** A stay's cancellation as one short line: "Free until Mon, Jan 12", "Free cancellation", "Non-refundable". */
+export function cancelLabel(d: CancelPolicy): string | undefined {
+  if (d.nonRefundable) return 'Non-refundable';
+  if (d.freeCancelUntil && validDay(d.freeCancelUntil)) return `Free until ${part(d.freeCancelUntil, { weekday: 'short', month: 'short', day: 'numeric' })}`;
+  if (d.refundable) return 'Free cancellation';
+  return undefined;
+}
+
+/**
+ * A stay's cancellation: free until a date, free (no date), or non-refundable. Price watch only watches
+ * stays that can still be cancelled for free (src/lib/price-watch-rules.ts).
+ */
+export function CancellationEditor({
+  value,
+  before,
+  commit,
+  close,
+}: {
+  value: CancelPolicy;
+  /** Check-in: the free cancellation date can't be after it. */
+  before?: string;
+  commit: (v: CancelPolicy) => string | void;
+  close: () => void;
+}) {
+  const start: 'date' | 'free' | 'none' | '' = value.nonRefundable ? 'none' : value.freeCancelUntil ? 'date' : value.refundable ? 'free' : '';
+  const { draft, setDraft, finish, error } = useDraft({ mode: start, day: value.freeCancelUntil ?? '' }, (v) => {
+    if (v.mode === 'date' && !validDay(v.day)) return 'Pick the last day to cancel for free.';
+    if (v.mode === 'date' && before && v.day > before) return 'That’s after check-in.';
+    return commit(
+      v.mode === 'date' ? { freeCancelUntil: v.day } : v.mode === 'free' ? { refundable: true } : v.mode === 'none' ? { nonRefundable: true } : {},
+    );
+  }, close);
+  const pick = (mode: typeof start) => setDraft({ ...draft, mode: draft.mode === mode ? '' : mode });
+  const theme = useTheme();
+  const pill = (mode: typeof start, label: string) => {
+    const on = draft.mode === mode;
+    return (
+      <Pressable
+        key={mode}
+        onPress={() => pick(mode)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        style={[styles.choice, { borderColor: on ? theme.text : theme.backgroundSelected, backgroundColor: on ? theme.text : 'transparent' }]}>
+        <ThemedText type="small" style={{ color: on ? theme.background : theme.text, fontWeight: on ? '600' : '400' }}>
+          {label}
+        </ThemedText>
+      </Pressable>
+    );
+  };
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one + 2 }}>
+        {pill('date', 'Free until a date')}
+        {pill('free', 'Free, no date')}
+        {pill('none', 'Non-refundable')}
+      </View>
+      {draft.mode === 'date' ? (
+        <View style={[styles.pair, { maxWidth: 320 }]}>
+          <DateField label="Last day to cancel for free" value={draft.day} max={before} onChange={(day) => setDraft({ ...draft, day })} />
+        </View>
+      ) : null}
+      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+        While it can be cancelled for free, we check the rate every day and tell you if it drops.
+      </ThemedText>
+      <EditorFoot finish={finish} error={error} />
+    </View>
+  );
+}
+
 /** One line of text (confirmation number) or a few (notes). Empty takes it off. */
 export function TextEditor({
   value,
@@ -1233,6 +1304,7 @@ export const TITLE_LIMIT = LIMITS.itemTitle;
 export const ADDRESS_LIMIT = LIMITS.itemPlace;
 
 const styles = StyleSheet.create({
+  choice: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 8, paddingVertical: 3, paddingHorizontal: 6, marginHorizontal: -6 },
   label: { width: 112 },
   stackLabel: { fontSize: 12, lineHeight: 16 },
