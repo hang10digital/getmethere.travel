@@ -7,19 +7,20 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type WorldTab = 'home' | 'trips' | 'countries' | 'cities' | 'lists' | 'days';
-export const WORLD_TABS: { value: WorldTab; label: string; href: '/world' | '/world/trips' | '/world/countries' | '/world/cities' | '/world/lists' | '/world/days' }[] = [
+export type WorldTab = 'home' | 'trips' | 'countries' | 'cities' | 'events' | 'lists' | 'days';
+export const WORLD_TABS: { value: WorldTab; label: string; href: '/world' | '/world/trips' | '/world/countries' | '/world/cities' | '/world/events' | '/world/lists' | '/world/days' }[] = [
   { value: 'home', label: 'Home', href: '/world' },
   { value: 'trips', label: 'Trips', href: '/world/trips' },
   { value: 'countries', label: 'Countries', href: '/world/countries' },
   { value: 'cities', label: 'Cities', href: '/world/cities' },
+  { value: 'events', label: 'Events', href: '/world/events' },
   { value: 'lists', label: 'Lists', href: '/world/lists' },
   { value: 'days', label: 'Sample days', href: '/world/days' },
 ];
 
 /**
  * Explore (was World), with the same quiet second row as the other tabs: Home (popular countries and cities,
- * events and guides), Trips (other travellers' trips to copy), Countries, Cities (search and filters), Lists (travellers' favourite spots) and
+ * events and guides), Trips (other travellers' trips to copy), Countries, Cities (search and filters), Events (the world's biggest annual events), Lists (travellers' favourite spots) and
  * Sample days (one real day in a place). Each is its own page, so every tab has a link.
  */
 export function WorldTabs({ active, intro }: { active: WorldTab; intro?: string }) {

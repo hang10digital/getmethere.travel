@@ -35,6 +35,7 @@ const STATIC: Record<string, string> = {
   '/world/trips': 'Trips',
   '/world/countries': 'Countries',
   '/world/cities': 'Cities',
+  '/world/events': 'Events',
   '/cities': 'Cities',
   '/cities/all': 'All cities',
   '/discover/trips': 'Trips',

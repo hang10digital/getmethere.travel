@@ -2,6 +2,7 @@ import { Link, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
+import { flag } from '@/lib/countries';
 import { citySlug } from '@/lib/discover';
 import { MONTH_ORDER } from '@/lib/explore';
 import { areaNamed, type CityArea } from '@/lib/areas';
@@ -9,8 +10,10 @@ import { eventHeartKey, type Heartable } from '@/lib/hearts';
 import {
   costLabel,
   eventKind,
+  eventIcon,
   eventSlug,
   eventTown,
+  eventCityName,
   nextDatesLabel,
   nextOccurrence,
   rangeLabel,
@@ -37,7 +40,7 @@ export const eventsHref = (cityKey: string) => `/places/${citySlug(cityKey)}/eve
 export const eventHref = (e: Pick<CityEvent, 'id' | 'cityKey'>) => `/places/${citySlug(e.cityKey)}/events/${eventSlug(e)}` as const;
 
 /** An event as a save (bookmark). */
-export const eventHeart = (e: CityEvent, cityName: string): Heartable => ({
+export const eventHeart = (e: CityEvent, cityName?: string): Heartable => ({
   kind: 'event',
   key: eventHeartKey(e.cityKey, eventSlug(e)),
   name: e.name,
@@ -59,7 +62,7 @@ const SUBTYPE: Record<CityEvent['kind'], string> = {
 };
 
 /** An event as a trip plan, with its dates as the plan's note. */
-export function eventAsPlan(e: CityEvent, cityName: string, o?: Occurrence): { place: Saveable; tip: string } {
+export function eventAsPlan(e: CityEvent, cityName?: string, o?: Occurrence): { place: Saveable; tip: string } {
   const next = o ?? nextOccurrence(e);
   const dates = next ? `${rangeLabel(next)}${next.announced ? '' : ' (usual dates, check the official site)'}` : e.when;
   return {
@@ -68,11 +71,18 @@ export function eventAsPlan(e: CityEvent, cityName: string, o?: Occurrence): { p
   };
 }
 
+/** "🇧🇷 Rio de Janeiro", or "🇪🇸 Buñol, near Valencia" when it happens in another town. */
+export function eventPlaceLabel(e: CityEvent) {
+  const city = eventCityName(e);
+  const where = e.location && e.location !== city ? `${e.location}, near ${city}` : city;
+  return `${e.country ? `${flag(e.country)} ` : ''}${where}`;
+}
+
 /**
  * An event card: photo with the name over it, then when it's next on, free or paid, and its saves. The + adds
- * it to a trip like any other card.
+ * it to a trip like any other card. `showPlace` (world lists) puts the city and flag on the card.
  */
-export function EventCard({ event: e, cityName, occurrence }: { event: CityEvent; cityName: string; occurrence?: Occurrence }) {
+export function EventCard({ event: e, cityName, occurrence, showPlace, note }: { event: CityEvent; cityName?: string; occurrence?: Occurrence; showPlace?: boolean; /** ✨ why the AI picked it. */ note?: string }) {
   const heart = eventHeart(e, cityName);
   const stats = useThingStats('event', heart.key);
   const plan = eventAsPlan(e, cityName, occurrence);
@@ -84,7 +94,7 @@ export function EventCard({ event: e, cityName, occurrence }: { event: CityEvent
     <View style={styles.card}>
       <Link href={eventHref(e)} asChild>
         <Pressable accessibilityLabel={`${e.name}, ${dates}`}>
-          <Photo id={e.id} url={e.photoUrl} icon={kind.icon} height={THING_PHOTO} now />
+          <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={THING_PHOTO} now />
           {on ? (
             <View style={styles.onNow} pointerEvents="none">
               <ThemedText style={styles.onNowText}>On now</ThemedText>
@@ -103,9 +113,14 @@ export function EventCard({ event: e, cityName, occurrence }: { event: CityEvent
       <AddToTripButton place={plan.place} tip={plan.tip} />
       <CardStats stats={stats} save={heart}>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {[kind.label, cost].filter(Boolean).join(' · ')}
+          {showPlace ? `${eventIcon(e)} ${eventPlaceLabel(e)}` : [kind.label, cost].filter(Boolean).join(' · ')}
         </ThemedText>
       </CardStats>
+      {note ? (
+        <ThemedText type="small" style={{ color: Accent }} numberOfLines={2}>
+          {note}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }
@@ -212,7 +227,7 @@ function MonthEvent({
     <View style={guideStyles.month}>
       <Link href={eventHref(e)} asChild>
         <Pressable accessibilityLabel={`${MONTH_ORDER[month - 1]}: ${e.name}, ${dates}`} style={guideStyles.monthPhoto}>
-          <Photo id={e.id} url={e.photoUrl} icon={kind.icon} height={124} now />
+          <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={124} now />
           <View style={guideStyles.monthTag} pointerEvents="none">
             <ThemedText style={guideStyles.monthTagText}>{MONTHS_SHORT[month - 1]}</ThemedText>
           </View>

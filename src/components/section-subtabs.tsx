@@ -46,6 +46,8 @@ export function subTabsFor(pathname: string): { tabs: Tab[]; active: string } | 
     case 'lounges':
       return { tabs: FLIGHT_TABS, active: 'lounges' };
     case 'places':
+      // An event's own page sits under Events; the rest of a city's pages under Cities.
+      return { tabs: WORLD_TABS, active: c === 'events' && seg[3] ? 'events' : 'cities' };
     case 'cities':
       return { tabs: WORLD_TABS, active: 'cities' };
     case 'countries':

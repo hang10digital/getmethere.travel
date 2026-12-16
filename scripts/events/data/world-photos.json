@@ -1,0 +1,338 @@
+{
+ "new orleans|mardi-gras": {
+  "file": "MondoKayo07StChasC.jpg",
+  "credit": "Flickr user radiate2357",
+  "license": "CC BY 2.0",
+  "width": 1280
+ },
+ "rio de janeiro|rio-carnival": {
+  "file": "Carnival in Rio de Janeiro.jpg",
+  "credit": "Sergio Luiz",
+  "license": "CC BY 2.0",
+  "width": 2592
+ },
+ "venice|venice-carnival": {
+  "file": "Venice 2008 il Carnevale (1).jpg",
+  "credit": "Roberto Vicario",
+  "license": "CC BY-SA 3.0",
+  "width": 640
+ },
+ "nice|nice-carnival": {
+  "file": "Carnaval nice roi 2007.jpg",
+  "credit": "brad_bechtel",
+  "license": "CC BY 2.0",
+  "width": 600
+ },
+ "port of spain|trinidad-carnival": {
+  "file": "Orange Carnival Masqueraders in Trinidad.jpg",
+  "credit": "Jean-Marc /Jo BeLo/Jhon-John from Caracas, Venezuela",
+  "license": "CC BY 2.0",
+  "width": 800
+ },
+ "cologne|cologne-carnival": {
+  "file": "Dreigestirn 72.jpg",
+  "credit": "",
+  "license": "Public domain",
+  "width": 1712
+ },
+ "basel|basel-fasnacht": {
+  "file": "Lantern during Morgestraich 2024 Basler Fasnacht.jpg",
+  "credit": "Sparrow (2019)",
+  "license": "CC0",
+  "width": 4000
+ },
+ "seville|semana-santa": {
+  "file": "19495374488 797a980243 o Semana Santa Armaos.jpg",
+  "credit": "Sevilla Congress & Convention Bureau",
+  "license": "CC BY-SA 2.0",
+  "width": 2835
+ },
+ "são paulo|sao-paulo-pride": {
+  "file": "17ª Parada LGBT de SP.jpg",
+  "credit": "Cristina Gallo/Ministério da Cultura",
+  "license": "CC BY 2.0",
+  "width": 683
+ },
+ "taipei|pingxi-sky-lanterns": {
+  "file": "平溪天燈節-2.JPG",
+  "credit": "Lenovo-lin",
+  "license": "CC BY-SA 3.0",
+  "width": 3888
+ },
+ "mathura|holi": {
+  "file": "Holi Celebration Huranga.jpg",
+  "credit": "Jitenderasingh",
+  "license": "CC BY-SA 4.0",
+  "width": 4800
+ },
+ "delhi|diwali": {
+  "file": "Diwali Diyas 2.jpg",
+  "credit": "Alokjain19883105",
+  "license": "CC BY-SA 4.0",
+  "width": 2701
+ },
+ "kolkata|durga-puja": {
+  "file": "আহিরীটোলা সার্বজনীন দূর্গা পুজো ২০১৮.jpg",
+  "credit": "Subhrajyoti07",
+  "license": "CC BY-SA 4.0",
+  "width": 3569
+ },
+ "mumbai|ganesh-chaturthi": {
+  "file": "Tete-de-statue-de-Ganesh.jpg",
+  "credit": "Original uploader was MatthieuMoy at fr.wikipedia",
+  "license": "CC BY 2.5",
+  "width": 2592
+ },
+ "pushkar|pushkar-camel-fair": {
+  "file": "(A) Camel Pushkar fair.jpg",
+  "credit": "sheetal saini",
+  "license": "CC BY 2.0",
+  "width": 968
+ },
+ "bangkok|songkran": {
+  "file": "Songkran in Wat Kungthapao 03.jpg",
+  "credit": "ผู้สร้างสรรค์ผลงาน/ส่งข้อมูลเก็บในคลังข้อมูลเสรีวิกิมีเดียคอมมอนส์ - เทวประภาส มากคล้าย",
+  "license": "CC BY 3.0",
+  "width": 1632
+ },
+ "chiang mai|loy-krathong-yi-peng": {
+  "file": "Thai people setting their candle-lit krathongs in the Ping river at night during Loy Krathong 2015-10 (22715933524).jpg",
+  "credit": "John Shedrick from Chiang Mai, Thailand",
+  "license": "CC BY 2.0",
+  "width": 1200
+ },
+ "hong kong|mid-autumn-festival": {
+  "file": "Mid-Autumn Festival-beijing.jpg",
+  "credit": "Shizhao",
+  "license": "CC BY-SA 2.5",
+  "width": 3072
+ },
+ "sapporo|sapporo-snow-festival": {
+  "file": "SapporoFestival8.JPG",
+  "credit": "Materialscientist",
+  "license": "CC BY-SA 3.0",
+  "width": 1600
+ },
+ "kyoto|gion-matsuri": {
+  "file": "Gion Matsuri 2017-5.jpg",
+  "credit": "江戸村のとくぞう",
+  "license": "CC BY-SA 4.0",
+  "width": 3216
+ },
+ "aomori|nebuta-matsuri": {
+  "file": "Aomori Nebuta Festival Float August 2006.jpg",
+  "credit": "Fisherman",
+  "license": "CC BY-SA 3.0",
+  "width": 3264
+ },
+ "harbin|harbin-ice-festival": {
+  "file": "Harbin Ice Festival.jpg",
+  "credit": "Original uploader was LiYan at zh.wikipedia",
+  "license": "CC BY-SA 3.0",
+  "width": 1024
+ },
+ "kohima|hornbill-festival": {
+  "file": "Hornbill Festival, Pix by Vikramjit Kakati.jpg",
+  "credit": "Vikramjit Kakati",
+  "license": "CC BY-SA 4.0",
+  "width": 3500
+ },
+ "munich|oktoberfest": {
+  "file": "O'zapft is! Münchens 5 Jahreszeit hat begonnen - O'zapft is! Munich 5 season, the Oktoberfest has begun (9855483374).jpg",
+  "credit": "Heribert Pohl --- Thanks for half a million clicks! from Germering bei München, Bayern",
+  "license": "CC BY-SA 2.0",
+  "width": 4822
+ },
+ "nuremberg|christkindlesmarkt": {
+  "file": "Lights in Christkindlesmarkt Nuremberg.jpg",
+  "credit": "Marco Nürnberger",
+  "license": "CC BY 2.0",
+  "width": 6000
+ },
+ "edinburgh|edinburgh-fringe": {
+  "file": "Edinburgh Fringe 037.jpg",
+  "credit": "Festival Fringe Society",
+  "license": "CC BY-SA 3.0",
+  "width": 3500
+ },
+ "london|notting-hill-carnival": {
+  "file": "Notting Hill Carnival 1 - August 2006.jpg",
+  "credit": "Diliff",
+  "license": "CC BY 2.5",
+  "width": 1653
+ },
+ "glastonbury|glastonbury": {
+  "file": "Glastonbury Tribute.jpg",
+  "credit": "Czampal",
+  "license": "CC BY-SA 4.0",
+  "width": 6000
+ },
+ "lewes|lewes-bonfire": {
+  "file": "Lewes Bonfire, Martyrs Crosses 02 detail.jpg",
+  "credit": "",
+  "license": "CC BY-SA 2.0",
+  "width": 852
+ },
+ "amsterdam|keukenhof": {
+  "file": "NL-keukenhof-12.jpg",
+  "credit": "Balou46",
+  "license": "CC BY-SA 3.0",
+  "width": 4928
+ },
+ "paris|bastille-day": {
+  "file": "Défilé 14 juillet 2014 Paris Champs Elysées (14684020983).jpg",
+  "credit": "Vince11111",
+  "license": "CC BY 2.0",
+  "width": 5013
+ },
+ "cannes|cannes-film-festival": {
+  "file": "70 eme Festival du film Cannes.jpg",
+  "credit": "Gil Zetbase",
+  "license": "CC BY-SA 4.0",
+  "width": 1500
+ },
+ "monaco|monaco-grand-prix": {
+  "file": "2013 Monaco Grand Prix - Sunday.jpg",
+  "credit": "Charles Coates/LAT Photographic",
+  "license": "CC BY-SA 2.0",
+  "width": 5184
+ },
+ "valencia|la-tomatina": {
+  "file": "Tomatina 2006.jpg",
+  "credit": "Graham McLellan from London, UK",
+  "license": "CC BY 2.0",
+  "width": 1544
+ },
+ "siena|palio-di-siena": {
+  "file": "Il Palio di Siena luglio 2008 1.jpg",
+  "credit": "Mirco",
+  "license": "CC BY-SA 2.0",
+  "width": 3008
+ },
+ "budapest|sziget": {
+  "file": "Sziget Magyar Dal.jpg",
+  "credit": "Gergely Csatari",
+  "license": "CC BY-SA 2.0",
+  "width": 1200
+ },
+ "copenhagen|roskilde-festival": {
+  "file": "Roskilde Festival - Orange Stage - Bruce Springsteen.jpg",
+  "credit": "Bill Ebbesen",
+  "license": "CC BY-SA 3.0",
+  "width": 4644
+ },
+ "montreux|montreux-jazz": {
+  "file": "Audioslave 2005.jpg",
+  "credit": "Simon Jacquier from Vernayaz (near Martigny, Valais), Switzerland",
+  "license": "CC BY-SA 2.0",
+  "width": 3072
+ },
+ "new orleans|new-orleans-jazz-fest": {
+  "file": "Jazz and Heritage Stage 2014.jpg",
+  "credit": "Mr.schultz",
+  "license": "CC BY-SA 3.0",
+  "width": 960
+ },
+ "austin|sxsw": {
+  "file": "Sixth Street SXSW 2013-025426539592444897.jpg",
+  "credit": "User:Jdlrobson",
+  "license": "CC BY-SA 3.0",
+  "width": 1944
+ },
+ "louisville|kentucky-derby": {
+  "file": "Kentucky Derby race, Louisville, Kentucky.jpg",
+  "credit": "The original uploader was Sayeth at English Wikipedia.",
+  "license": "Attribution",
+  "width": 400
+ },
+ "reno|burning-man": {
+  "file": "Burning Man 2014 (15128868536).jpg",
+  "credit": "torroid from SF Bay Area",
+  "license": "CC BY-SA 2.0",
+  "width": 2983
+ },
+ "albuquerque|balloon-fiesta": {
+  "file": "Hot Air Balloons , Albuquerque , Ektachrome by Scott Williams.jpg",
+  "credit": "Sba2 at English Wikipedia",
+  "license": "CC BY 2.5",
+  "width": 2693
+ },
+ "washington|national-cherry-blossom-festival": {
+  "file": "Tidal Basin blossoms by Matthew Bisanz.JPG",
+  "credit": "MBisanz",
+  "license": "CC BY-SA 3.0",
+  "width": 2961
+ },
+ "new york|macys-thanksgiving-parade": {
+  "file": "Macy's Ballon Parade.jpg",
+  "credit": "https://www.flickr.com/photos/sondragratesstewart/",
+  "license": "CC BY-SA 2.0",
+  "width": 1024
+ },
+ "new york|times-square-new-years-eve": {
+  "file": "New Years Crystal Ball (6279777660).jpg",
+  "credit": "Erik Drost",
+  "license": "CC BY 2.0",
+  "width": 1502
+ },
+ "quebec city|quebec-winter-carnival": {
+  "file": "Carnival 1.jpg",
+  "credit": "Shapiros10",
+  "license": "CC BY-SA 3.0",
+  "width": 1800
+ },
+ "mexico city|dia-de-muertos": {
+  "file": "Altar de Día de Muertos en Actopan, Hidalgo, México (2017). 24.jpg",
+  "credit": "RubeHM",
+  "license": "CC BY-SA 4.0",
+  "width": 3264
+ },
+ "oaxaca|guelaguetza": {
+  "file": "GuelaPluma.jpg",
+  "credit": "A01321718",
+  "license": "CC BY-SA 3.0",
+  "width": 2256
+ },
+ "cusco|inti-raymi": {
+  "file": "Inti Raymi.jpg",
+  "credit": "Cyntia Motta",
+  "license": "CC BY-SA 3.0",
+  "width": 2048
+ },
+ "addis ababa|timkat": {
+  "file": "Timkat priests.jpg",
+  "credit": "Jean Rebiffé",
+  "license": "CC BY 4.0",
+  "width": 4608
+ },
+ "sydney|nye": {
+  "file": "OperaSydney-Fuegos2006-342289398.jpg",
+  "credit": "Rob Chandler",
+  "license": "CC BY 2.0",
+  "width": 1024
+ },
+ "sydney|vivid": {
+  "file": "The Sydney skyline during Vivid Sydney.jpg",
+  "credit": "Robert Montgomery",
+  "license": "CC BY 2.0",
+  "width": 4665
+ },
+ "sydney|mardi-gras": {
+  "file": "Sydney Mardi Gras 2013 - 8524122410.jpg",
+  "credit": "Hasitha Tudugalle",
+  "license": "CC BY 2.0",
+  "width": 4032
+ },
+ "melbourne|australian-open": {
+  "file": "Rod Laver Arena (8984015851).jpg",
+  "credit": "Steve Collis from Melbourne, Australia",
+  "license": "CC BY 2.0",
+  "width": 1600
+ },
+ "melbourne|melbourne-cup": {
+  "file": "Protectionist before the 2014 Melbourne Cup.jpg",
+  "credit": "Chris Phutully",
+  "license": "CC BY 2.0",
+  "width": 3689
+ }
+}
