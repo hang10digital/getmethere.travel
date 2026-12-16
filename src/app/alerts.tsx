@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useAlerts } from '@/lib/fare-alerts';
+import { usePhone } from '@/components/explore-ui';
 import { usePageMeta } from '@/lib/page-meta';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 import type { User } from '@/lib/types';
@@ -28,6 +29,7 @@ export default function AlertsScreen() {
 
 function Alerts({ user }: { user: User }) {
   const { alerts, missingTable } = useAlerts(true);
+  const phone = usePhone();
   // /alerts#flight-day, #price-watch...: open at that section once it has drawn.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.location.hash) return;
@@ -39,7 +41,7 @@ function Alerts({ user }: { user: User }) {
       <View style={styles.head}>
         <View style={{ gap: 2, flexShrink: 1 }}>
           <ThemedText type="subtitle">Your alerts</ThemedText>
-          <ThemedText themeColor="textSecondary">Fares, award seats, flights and prices you’ve asked us to watch.</ThemedText>
+          {phone ? null : <ThemedText themeColor="textSecondary">Fares, award seats, flights and prices you’ve asked us to watch.</ThemedText>}
         </View>
         <View style={styles.links}>
           <Link href="/notifications" asChild>

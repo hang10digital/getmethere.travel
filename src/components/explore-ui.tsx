@@ -1,5 +1,5 @@
-import { Children, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Children, createContext, Fragment, isValidElement, useContext, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -19,15 +19,46 @@ export const EXPLORE_TABS: { value: ExploreTab; label: string; href: '/discover'
 ];
 export const EXPLORE_PATHS = [...EXPLORE_TABS.map((t) => t.href).filter((h) => h !== '/discover'), '/how-to', '/news'];
 
+/** Phones: narrower than 640, where Discover pages fold their filters into a sheet and drop intro lines. */
+export const PHONE_WIDTH = 640;
+export function usePhone() {
+  return useWindowDimensions().width < PHONE_WIDTH;
+}
+
+/**
+ * True inside the phone Filters sheet: MultiSelect, SingleSelect and MoreFilters then draw themselves as a
+ * titled row of chips instead of a dropdown, so the sheet reads as one list of choices.
+ */
+const InSheet = createContext(false);
+
+/** One titled group of chips in the Filters sheet. */
+function SheetSection({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.sheetSection}>
+      <View style={{ gap: 2 }}>
+        <ThemedText type="smallBold">{title}</ThemedText>
+        {hint ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {hint}
+          </ThemedText>
+        ) : null}
+      </View>
+      <View style={styles.pillWrap}>{children}</View>
+    </View>
+  );
+}
+
 /** The Trips / World / Flights / Hotels / Rewards / Resources switch at the top of Explore. Each is its own page. */
 export function ExploreTabs({ intro, sub }: { active: ExploreTab; /** A line under the tabs; left out when empty. */ intro?: string; sub?: React.ReactNode }) {
   // The six sections themselves live in the main navigation (site header, or the bottom tabs on phones), which stays
   // put on every Discover page, detail pages included. Here: the section's own tabs and its intro line.
   // Pulled up into the page's top padding, so the tabs sit just under the section band.
+  // Phones leave the intro line out, so the page's own content starts as high as it can.
+  const phone = usePhone();
   return (
     <View style={{ gap: Spacing.one, marginTop: sub ? -Spacing.three : 0 }}>
       {sub}
-      {intro ? <ThemedText themeColor="textSecondary">{intro}</ThemedText> : null}
+      {intro && !phone ? <ThemedText themeColor="textSecondary">{intro}</ThemedText> : null}
     </View>
   );
 }
@@ -203,8 +234,18 @@ export function MultiSelect<V extends string | number>({
   onChange: (v: V[]) => void;
 }) {
   const theme = useTheme();
+  const inSheet = useContext(InSheet);
   const [open, setOpen] = useState(false);
   if (!options.length) return null;
+  if (inSheet)
+    return (
+      <SheetSection title={label}>
+        {options.map((o) => {
+          const on = values.includes(o.value);
+          return <Pill key={String(o.value)} label={o.label} selected={on} onPress={() => onChange(on ? values.filter((v) => v !== o.value) : [...values, o.value])} />;
+        })}
+      </SheetSection>
+    );
   const picked = options.filter((o) => values.includes(o.value));
   const text = !picked.length ? label : picked.length === 1 ? `${label}: ${picked[0].label}` : `${label} · ${picked.length}`;
   return (
@@ -256,11 +297,25 @@ export type MoreSection = { title: string; hint?: string; options: { value: stri
  */
 export function MoreFilters({ sections, onClear }: { sections: MoreSection[]; onClear?: () => void }) {
   const theme = useTheme();
+  const inSheet = useContext(InSheet);
   const { width } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [x, setX] = useState(0);
   const shown = sections.filter((s) => s.options.length);
   if (!shown.length) return null;
+  if (inSheet)
+    return (
+      <>
+        {shown.map((s) => (
+          <SheetSection key={s.title} title={s.title} hint={s.hint}>
+            {s.options.map((o) => {
+              const on = s.values.includes(o.value);
+              return <Pill key={o.value} label={o.label} selected={on} onPress={() => s.onChange(on ? s.values.filter((v) => v !== o.value) : [...s.values, o.value])} />;
+            })}
+          </SheetSection>
+        ))}
+      </>
+    );
   const count = shown.filter((s) => s.values.length).length;
   const room = Math.min(420, width - 48);
   const shift = Math.max(0, x + room - (width - 48));
@@ -329,8 +384,17 @@ export function SingleSelect<V extends string | number>({
   align?: 'left' | 'right';
 }) {
   const theme = useTheme();
+  const inSheet = useContext(InSheet);
   const [open, setOpen] = useState(false);
   const current = options.find((o) => o.value === value);
+  if (inSheet)
+    return (
+      <SheetSection title={label}>
+        {options.map((o) => (
+          <Pill key={String(o.value)} label={o.label} selected={o.value === value} onPress={() => onChange(o.value)} />
+        ))}
+      </SheetSection>
+    );
   return (
     <View style={{ zIndex: open ? 50 : 1 }}>
       <DropButton text={`${label}: ${current?.label ?? ''}`} active={false} open={open} onPress={() => setOpen(!open)} label={`${label}: ${current?.label ?? ''}`} />
@@ -354,21 +418,30 @@ export function SingleSelect<V extends string | number>({
 }
 
 /**
+ * How many filters are on, read from the filters themselves: a MultiSelect with picks, each More filters
+ * section with picks, a Chip that's selected. Used for the badge on the phone Filters button.
+ */
+function activeCount(fields: React.ReactNode[]): number {
+  let n = 0;
+  for (const f of fields) {
+    if (!isValidElement(f)) continue;
+    const p = f.props as { values?: unknown[]; sections?: MoreSection[]; selected?: boolean; children?: React.ReactNode };
+    if (Array.isArray(p.sections)) n += p.sections.filter((s) => s.values.length).length;
+    else if (Array.isArray(p.values)) n += p.values.length ? 1 : 0;
+    else if (p.selected === true) n += 1;
+    else if (f.type === Fragment || (p.children && !p.values)) n += activeCount(Children.toArray(p.children));
+  }
+  return n;
+}
+
+/**
  * The filter bar at the top of an Explore list, always open: the filters (`children`, MultiSelects) on
  * the left, then the result count, Clear all and Sort. Wraps onto more lines on narrow screens.
+ *
+ * Phones get one line instead: the search (and ✨ Ask AI) then a "Filters" button, with a badge when filters
+ * are on, that opens a sheet holding every filter, Sort, and the page's extra controls.
  */
-export function FilterBar<S extends string>({
-  count,
-  noun,
-  onClear,
-  sorts,
-  sort,
-  onSort,
-  action,
-  end,
-  search,
-  children,
-}: {
+export function FilterBar<S extends string>(props: {
   /** First on the line, before the filters: the SearchDrop(s) and the ✨ Ask AI switch. */
   search?: React.ReactNode;
   count: number;
@@ -383,6 +456,9 @@ export function FilterBar<S extends string>({
   end?: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  const phone = usePhone();
+  if (phone) return <PhoneFilterBar {...props} />;
+  const { count, noun, onClear, sorts, sort, onSort, action, end, search, children } = props;
   const fields = Children.toArray(children).filter(Boolean);
   return (
     <View style={styles.filterBar}>
@@ -410,6 +486,113 @@ export function FilterBar<S extends string>({
         {end}
       </View>
       {action}
+    </View>
+  );
+}
+
+function PhoneFilterBar<S extends string>({
+  count,
+  noun,
+  onClear,
+  sorts,
+  sort,
+  onSort,
+  action,
+  end,
+  search,
+  children,
+}: React.ComponentProps<typeof FilterBar<S>>) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const fields = Children.toArray(children).filter(Boolean);
+  const hasSheet = fields.length > 0 || sorts.length > 1 || !!end || !!action;
+  const on = activeCount(fields);
+  // Some filters (a custom chip row) can't be counted; Clear all being offered still means something is on.
+  const badge = on || (onClear ? 1 : 0);
+  const counted = `${count.toLocaleString('en-US')} ${count === 1 ? noun[0] : noun[1]}`;
+  // If the line wraps (From, To and ✨ Ask AI on a small phone), the button drops its word and keeps the icon.
+  const [tight, setTight] = useState(false);
+  return (
+    <View style={styles.phoneBar} onLayout={(e) => !tight && e.nativeEvent.layout.height > 44 && setTight(true)}>
+      {search}
+      {hasSheet ? (
+        <Pressable
+          onPress={() => setOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={badge ? `Filters, ${on || 'some'} on` : 'Filters and sort'}
+          style={[styles.drop, tight && { paddingHorizontal: Spacing.two + 4 }, { borderColor: badge ? Accent : theme.backgroundSelected, backgroundColor: badge ? AccentTint : theme.background }]}>
+          <LineIcon name="sliders" color={badge ? Accent : theme.text} size={14} />
+          {tight ? null : (
+            <ThemedText type="small" style={badge ? { color: Accent, fontWeight: '600' } : undefined}>
+              Filters
+            </ThemedText>
+          )}
+          {on ? (
+            <View style={styles.badge}>
+              <ThemedText style={styles.badgeText}>{on}</ThemedText>
+            </View>
+          ) : null}
+        </Pressable>
+      ) : null}
+      {/* With no search on the line there's room for the count; otherwise it's on the sheet's button. */}
+      {!search ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>
+          {counted}
+        </ThemedText>
+      ) : null}
+      {open ? (
+        <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+          <Pressable style={styles.sheetBackdrop} onPress={() => setOpen(false)} accessibilityLabel="Close filters" />
+          <View style={styles.sheetWrap} pointerEvents="box-none">
+            <View style={[styles.sheet, { backgroundColor: theme.background }]}>
+              <View style={[styles.sheetHead, { borderBottomColor: theme.backgroundSelected }]}>
+                <Pressable onPress={() => setOpen(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+                  <LineIcon name="x" color={theme.text} size={20} />
+                </Pressable>
+                <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                  Filters
+                </ThemedText>
+                {onClear ? (
+                  <Pressable onPress={onClear} hitSlop={8}>
+                    <ThemedText type="small" style={{ color: Accent }}>
+                      Clear all
+                    </ThemedText>
+                  </Pressable>
+                ) : (
+                  <View style={{ width: 20 }} />
+                )}
+              </View>
+              <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={styles.sheetBody}>
+                {sorts.length > 1 ? (
+                  <SheetSection title="Sort by">
+                    {sorts.map((o) => (
+                      <Pill key={o.value} label={o.label} selected={o.value === sort} onPress={() => onSort(o.value)} />
+                    ))}
+                  </SheetSection>
+                ) : null}
+                <InSheet.Provider value>
+                  {fields.map((f, i) => (
+                    <View key={i}>{f}</View>
+                  ))}
+                </InSheet.Provider>
+                {end || action ? (
+                  <View style={[styles.pillWrap, { alignItems: 'center' }]}>
+                    {end}
+                    {action}
+                  </View>
+                ) : null}
+              </ScrollView>
+              <View style={[styles.sheetFoot, { borderTopColor: theme.backgroundSelected }]}>
+                <Pressable onPress={() => setOpen(false)} accessibilityRole="button" style={styles.showButton}>
+                  <ThemedText type="smallBold" style={{ color: '#ffffff', fontSize: 15 }}>
+                    Show {counted}
+                  </ThemedText>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </View>
   );
 }
@@ -446,6 +629,17 @@ export function ShowMore({ shown, total, noun, onPress }: { shown: number; total
 }
 
 const styles = StyleSheet.create({
+  phoneBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, zIndex: 5 },
+  badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#ffffff', fontSize: 11, lineHeight: 13, fontWeight: '700' },
+  sheetBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { maxHeight: '85%', borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, borderBottomWidth: 1 },
+  sheetBody: { padding: Spacing.three, gap: Spacing.four },
+  sheetSection: { gap: Spacing.two },
+  sheetFoot: { borderTopWidth: 1, padding: Spacing.three },
+  showButton: { backgroundColor: Accent, borderRadius: Radius.button, paddingVertical: Spacing.three, alignItems: 'center' },
   filterBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, zIndex: 5 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, flexShrink: 1, zIndex: 3 },
   barEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%', marginLeft: 'auto', zIndex: 2 },
