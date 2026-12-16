@@ -2,7 +2,7 @@
  * Whether a place shows up for other travellers: an admin's choice first, then the rules in
  * travel-rules.ts (Google types, then the name). See travel-rules.ts for why.
  */
-import { contentEdits } from './site-content';
+import { contentEdits } from './content-edits';
 import { checkTravelPlace } from './travel-rules';
 
 export { checkTravelPlace, everydayFromTypes, type TravelCheck } from './travel-rules';

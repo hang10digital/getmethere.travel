@@ -8,7 +8,7 @@
  */
 import { dayHoldsTogether } from './day-quality';
 import { dayTitle } from './day-title';
-import { daysBetween } from './dates';
+import { daysBetween } from './day-math';
 import { itemTime } from './item-types';
 import { experienceOf, operatorOf, planKind } from './plan-kind';
 import { slug } from './slug';

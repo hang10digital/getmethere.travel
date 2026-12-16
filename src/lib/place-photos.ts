@@ -3,10 +3,10 @@ import { Platform } from 'react-native';
 
 import { savePlacePhoto } from './api';
 import { googleFirst, googlePhotoFor, hasGoogle } from './google-places';
-import { itemPlaceKey } from './discover';
+import { itemPlaceKey, placeKeyOf } from './discover';
 import { itemPlaceName } from './plan-kind';
 import { getState } from './store';
-import { ensurePlacePhotos, findPlacePhoto, isHandPicked, storedPhotoFor } from './stored-place-photos';
+import { findPlacePhoto, isHandPicked, placePhotosFor, storedPhotoFor } from './stored-place-photos';
 import type { ItineraryItem } from './types';
 
 /**
@@ -301,9 +301,9 @@ const ownPhoto = (item: ItineraryItem) => {
   const place = placeOf(item);
   const town = place?.split(',')[0].trim();
   return cached(ownKey(item), async () => {
-    await ensurePlacePhotos();
     // "Sunset at Sunset Cliffs": look for Sunset Cliffs.
     const title = itemPlaceName(item) ?? item.title;
+    await placePhotosFor([placeKeyOf(title, item.details.location)]);
     const stored = storedPhotoFor(title, item.details.location, getState());
     if (stored) return { url: stored.url, credit: stored.credit ?? '', link: stored.link ?? '' };
     // Tries the likely names on Wikipedia, then Wikimedia Commons, checking the photo is near the town.

@@ -15,7 +15,7 @@ import { ErrorText, Screen } from '@/components/ui';
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { findUserByHandle, loadAllFollows, loadAllPeople, loadFriends, loadPeople, searchPublicTrips } from '@/lib/api';
+import { findUserByHandle, loadAllPeople, loadFriends, loadPeople, loadPeopleFollows, searchPublicTrips } from '@/lib/api';
 import { looksLikeEmail } from '@/lib/invite-email';
 import { cityKeyOf } from '@/lib/discover';
 import { EMPTY_FILTERS } from '@/lib/explore';
@@ -24,7 +24,9 @@ import { personMatches, sharedDreams, sharedStyles, travelStats } from '@/lib/pr
 import {
   followGraph,
   friendLists,
+  getState,
   selectCurrentUser,
+  selectFollowCounts,
   selectFollowEdges,
   selectFollowingIds,
   selectFriendships,
@@ -56,13 +58,18 @@ export default function PeopleScreen() {
   const publicTrips = useStore(selectPublicTrips);
   const followingIds = useStore(selectFollowingIds);
   const edges = useStore(selectFollowEdges);
+  const followCounts = useStore(selectFollowCounts);
   const friendships = useStore(selectFriendships);
   const myTrips = useStore(selectMyTrips);
   const hearts = useStore(selectMyHearts);
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   // The most popular public trips (not all of them), for travellers' cards and who's popular.
   const { error } = useLoad(
-    () => Promise.all([loadAllPeople(), searchPublicTrips({ filters: EMPTY_FILTERS }, 0, 200), loadAllFollows(), me ? loadFriends() : undefined]),
+    async () => {
+      await Promise.all([loadAllPeople(), searchPublicTrips({ filters: EMPTY_FILTERS }, 0, 200), me ? loadFriends() : undefined]);
+      // Counts and "followed by" for the people now on hand (not every follow on the site).
+      await loadPeopleFollows(selectUsers(getState()).map((u) => u.id));
+    },
     me?.id ?? 'guest',
   );
   const [query, setQuery] = useState('');
@@ -109,8 +116,8 @@ export default function PeopleScreen() {
   const statsOf = (u: User): PersonStats => {
     const followers = followersOf.get(u.id) ?? new Set<string>();
     return {
-      followers: followers.size,
-      following: followingOf.get(u.id)?.size ?? 0,
+      followers: followCounts[u.id]?.followers ?? followers.size,
+      following: followCounts[u.id]?.following ?? followingOf.get(u.id)?.size ?? 0,
       followedBy: followingIds.filter((id) => followers.has(id)).map((id) => byId.get(id)).filter((p): p is User => !!p?.name),
     };
   };
