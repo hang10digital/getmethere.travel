@@ -19,7 +19,7 @@ const L = {
   hotels: { href: '/hotels', icon: 'bed', title: 'Hotels', note: 'Stays travellers picked, with prices.' },
   brands: { href: '/hotel-brands', icon: 'bed', title: 'Hotel groups', note: 'Which brands belong to which program.' },
   planner: { href: '/trips/ai', icon: 'lightbulb', title: 'AI trip planner', note: 'A whole trip drafted in a minute.' },
-  cities: { href: '/cities', icon: 'pin', title: 'Cities', note: 'Where travellers go and what they do.' },
+  cities: { href: '/world', icon: 'pin', title: 'Cities', note: 'Where travellers go and what they do.' },
   airports: { href: '/airports', icon: 'plane', title: 'Airport guides', note: 'Terminals, lounges and getting into town.' },
   kids: { href: '/how-to/travelling-with-kids', icon: 'users', title: 'Travelling with kids', note: 'Documents, seats and keeping everyone sane.' },
   jetlag: { href: '/how-to/jet-lag', icon: 'moon', title: 'Beating jet lag', note: 'Shift your sleep before you land.' },

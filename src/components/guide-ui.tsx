@@ -9,6 +9,7 @@ import { nightsRange, slug, type City, type Place } from '@/lib/discover';
 import type { Heartable } from '@/lib/hearts';
 import { climateFor, type CityClimate } from '@/lib/climate-data';
 import { isEating, kindOf } from '@/lib/thing-kinds';
+import { COUNTRY_GUIDE_SEEDS } from '@/lib/country-guides-data';
 import { GUIDE_SEEDS } from '@/lib/guides-data';
 import { guideFor, guideKey, parseGuide, useGuide, readingMinutes, updatedLabel, type Guide, type GuideEdit, type GuideSection, type Span } from '@/lib/guides';
 import { contentEdits, resetContent, saveContent, useContentVersion } from '@/lib/site-content';
@@ -721,7 +722,7 @@ export function GuideTeaser({ guide, href, name, admin }: { guide: Guide | null;
 export function GuideEditor({ guideKey, name, onClose }: { guideKey: string; name: string; onClose: () => void }) {
   const theme = useTheme();
   const current = guideFor(guideKey, name, { includeHidden: true });
-  const seed = GUIDE_SEEDS[guideKey];
+  const seed = GUIDE_SEEDS[guideKey] ?? COUNTRY_GUIDE_SEEDS[guideKey];
   const [title, setTitle] = useState(current?.title ?? `${name} travel guide`);
   const [dek, setDek] = useState(current?.dek ?? '');
   const [body, setBody] = useState(current?.body ?? TEMPLATE);

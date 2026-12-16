@@ -3,12 +3,13 @@
  * rewrites and new guides on top (site_content kind 'guide', same key). A guide's body is a tiny
  * Markdown, parsed here into sections, paragraphs, list lines and [[mentions]].
  */
+import { COUNTRY_GUIDE_SEEDS } from './country-guides-data';
 import { GUIDE_SEEDS, type GuideSeed } from './guides-data';
 import { contentEdits, useContentVersion } from './site-content';
 
 export type Guide = GuideSeed & { key: string; title: string; edited: boolean };
 
-/** "san diego" for a city's guide, "san diego|little-italy" for a neighbourhood's. */
+/** "san diego" for a city's guide, "san diego|little-italy" for a neighbourhood's ("country:JP" for a country: countryGuideKey). */
 export const guideKey = (cityKey: string, areaKey?: string) => (areaKey ? `${cityKey}|${areaKey}` : cityKey);
 
 /** What an admin can change about a guide (stored whole, as the guide is one piece of writing). */
@@ -16,7 +17,7 @@ export type GuideEdit = { title?: string; dek?: string; body?: string; updated?:
 
 /** The guide for a city or area, if it has one (and an admin hasn't hidden it). */
 export function guideFor(key: string, name: string, opts: { includeHidden?: boolean } = {}): (Guide & { hidden: boolean }) | null {
-  const seed = GUIDE_SEEDS[key];
+  const seed = GUIDE_SEEDS[key] ?? COUNTRY_GUIDE_SEEDS[key];
   const edit = contentEdits('guide')[key] as GuideEdit | undefined;
   const dek = edit?.dek ?? seed?.dek;
   const body = edit?.body ?? seed?.body;

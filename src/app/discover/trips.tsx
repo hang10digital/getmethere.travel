@@ -42,9 +42,10 @@ const NO_KEYS = new Set<string>();
  */
 export default function TripsExploreScreen() {
   usePageMeta({ title: 'Trip ideas from real travellers', description: 'Browse real trip itineraries by city, length, month and style. Copy any trip and make it your own, free.' });
-  const params = useLocalSearchParams<{ view?: string }>();
+  const params = useLocalSearchParams<{ view?: string; to?: string }>();
   const user = useStore(selectCurrentUser);
-  const [filters, setFilters] = useState<Filters>(EMPTY);
+  // ?to=Japan (from a country page) starts with that place in the To box.
+  const [filters, setFilters] = useState<Filters>(() => (params.to ? { ...EMPTY, to: params.to } : EMPTY));
   const [sort, setSort] = useState<Sort>('popular');
   const [options, setOptions] = useState<ExploreOptions | null>(null);
   const [cityNames, setCityNames] = useState<string[]>([]);
@@ -151,7 +152,7 @@ export default function TripsExploreScreen() {
   const fit = ai.matchedItems;
 
   // Links from before Cities had its own page.
-  if (params.view === 'places') return <Redirect href="/cities/all" />;
+  if (params.view === 'places') return <Redirect href="/world/cities" />;
 
   return (
     <Screen>

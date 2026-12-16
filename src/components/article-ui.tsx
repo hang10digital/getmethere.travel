@@ -238,13 +238,16 @@ export function InfoTable({ head, rows, note, flex }: { head: string[]; rows: st
       </View>
     ) : (
       <View style={[styles.table, { borderColor: line }]}>
+        {/* A table of label / value rows passes empty headings: no header row then. */}
+        {head.some(Boolean) ? (
         <View style={[styles.tr, { backgroundColor: theme.backgroundElement }]}>
           {head.map((h, i) => (
-            <ThemedText key={h} type="smallBold" themeColor="textSecondary" style={[styles.th, i === 0 && styles.firstCol, flex?.[i] !== undefined && { flex: flex[i] }]}>
+            <ThemedText key={`${i}:${h}`} type="smallBold" themeColor="textSecondary" style={[styles.th, i === 0 && styles.firstCol, flex?.[i] !== undefined && { flex: flex[i] }]}>
               {h}
             </ThemedText>
           ))}
         </View>
+        ) : null}
         {rows.map((r) => (
           <View key={r.join('|')} style={[styles.tr, { borderTopColor: line, borderTopWidth: StyleSheet.hairlineWidth }]}>
             {r.map((cell, i) => (
