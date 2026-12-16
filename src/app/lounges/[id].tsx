@@ -10,6 +10,7 @@ import { HeroTop, heroUp } from '@/components/hero-top';
 import { HeroFacts } from '@/components/hero-facts';
 import { LoungePhoto, useLoungePhoto } from '@/components/lounge-card';
 import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
+import { PUBLIC_COMMENTS } from '@/lib/features';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Chip, Row, Screen } from '@/components/ui';
@@ -210,9 +211,11 @@ export default function LoungeScreen() {
         </InfoRow>
       </Section>
 
-      <Section title={comments.length ? `Comments (${comments.length})` : 'Comments'}>
+      {PUBLIC_COMMENTS && (
+<Section title={comments.length ? `Comments (${comments.length})` : 'Comments'}>
         <Comments votes={reviews} mine={mine} signedIn={!!user} what="lounge" onSave={save} onRemove={remove} />
       </Section>
+)}
 
       {others.length > 0 && (
         <Section title={`Other lounges at ${airport.code}`}>

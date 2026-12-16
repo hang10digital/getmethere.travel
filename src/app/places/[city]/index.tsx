@@ -37,6 +37,7 @@ import { featuredAsPlace, featuredSlots, useFeatured, withFeatured } from '@/com
 import type { Href } from 'expo-router';
 import { useCityCover } from '@/lib/city-photos';
 import { Comments, VoteArrows } from '@/components/reviews';
+import { PUBLIC_COMMENTS } from '@/lib/features';
 import { useContentVotes } from '@/hooks/use-content-votes';
 import { cityHeartKey } from '@/lib/hearts';
 import { countryByName, flag } from '@/lib/countries';
@@ -231,11 +232,13 @@ export default function CityScreen() {
         </CitySection>
       )}
 
-      <CitySection title={`What travellers say about ${city.name}`} note="Vote it up or down and leave a tip for the next person.">
+      {PUBLIC_COMMENTS && (
+<CitySection title={`What travellers say about ${city.name}`} note="Vote it up or down and leave a tip for the next person.">
         <View style={{ width: "100%" }}>
           <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="city" onSave={votes.save} onRemove={votes.remove} />
         </View>
       </CitySection>
+)}
 
       <PeopleSection city={city} />
 

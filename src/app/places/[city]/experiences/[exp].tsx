@@ -7,6 +7,7 @@ import { HeroFacts } from '@/components/hero-facts';
 import { CityMissing, CitySection, experienceHref, experiencesHref, useCity } from '@/components/city-ui';
 import { experienceHeart, experienceIcon } from '@/components/ideas-ui';
 import { Comments, VoteArrows } from '@/components/reviews';
+import { PUBLIC_COMMENTS } from '@/lib/features';
 import { useContentVotes } from '@/hooks/use-content-votes';
 import { experienceHeartKey } from '@/lib/hearts';
 import { CardGrid, cityHref, Photo, PlaceCard } from '@/components/place-card';
@@ -143,9 +144,10 @@ export default function ExperienceScreen() {
         </CitySection>
       )}
 
-      <CitySection title="What travellers say" note={`Vote it up or down and leave a tip for the next person.`}>
+      {(PUBLIC_COMMENTS || tips.length > 0) && (
+<CitySection title="What travellers say" note={PUBLIC_COMMENTS ? `Vote it up or down and leave a tip for the next person.` : undefined}>
         <View style={{ gap: Spacing.four }}>
-          <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="experience" onSave={votes.save} onRemove={votes.remove} />
+          {PUBLIC_COMMENTS ? <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="experience" onSave={votes.save} onRemove={votes.remove} /> : null}
           {tips.length > 0 ? (
             <View style={{ gap: Spacing.three }}>
               <ThemedText type="smallBold" themeColor="textSecondary">
@@ -160,6 +162,7 @@ export default function ExperienceScreen() {
           ) : null}
         </View>
       </CitySection>
+)}
 
       {exp && exp.trips.length > 0 && (
         <CitySection title={`Trips that included ${group.name.toLowerCase()}`}>

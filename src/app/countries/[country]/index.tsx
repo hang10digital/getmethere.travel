@@ -17,6 +17,7 @@ import { CardGrid, CityCard, Photo } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { Comments, VoteArrows } from '@/components/reviews';
+import { PUBLIC_COMMENTS } from '@/lib/features';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -216,11 +217,13 @@ function Country({ code }: { code: string }) {
           </TripGrid>
         </CitySection>
       )}
-      <CitySection title={`What travellers say about ${name}`} note="Vote it up or down and leave a tip for the next person.">
+      {PUBLIC_COMMENTS && (
+<CitySection title={`What travellers say about ${name}`} note="Vote it up or down and leave a tip for the next person.">
         <View style={{ width: '100%' }}>
           <Comments votes={votes.votes} mine={votes.mine} signedIn={votes.signedIn} what="country" onSave={votes.save} onRemove={votes.remove} />
         </View>
       </CitySection>
+)}
 
       <SomethingWrong record={{ kind: 'country', key: code, label: name }} />
     </Screen>
