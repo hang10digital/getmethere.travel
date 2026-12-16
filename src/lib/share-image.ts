@@ -68,6 +68,60 @@ export function lines(text: string, chars: number, max: number): string[] {
   return out.map((l) => (l.length > chars + 4 ? `${l.slice(0, chars)}…` : l));
 }
 
+let measurer: CanvasRenderingContext2D | null | undefined;
+/** How wide `text` draws in pixels, measured with the real font (cards are drawn with the same fonts). */
+export function textWidth(text: string, size: number, font: string, weight: number | string = 400, spacing = 0, italic = false): number {
+  if (measurer === undefined) measurer = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+  if (!measurer) return text.length * size * (font.includes('Courier') ? 0.6 : 0.56) + spacing * text.length;
+  measurer.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${font}`;
+  return measurer.measureText(text).width + spacing * text.length;
+}
+
+/**
+ * Wraps text to a width at the biggest size (from `size` down to `min`) that fits in `max` lines. Measures the
+ * real font, so long words and wide fonts (capitals, typewriter) shrink instead of running off the card.
+ * Anything still too long at the smallest size ends with "…".
+ */
+export function fitLines(
+  text: string,
+  width: number,
+  o: { size: number; min?: number; max: number; font: string; weight?: number | string; spacing?: number; italic?: boolean },
+): { lines: string[]; size: number } {
+  const words = text.split(/\s+/).filter(Boolean);
+  const min = o.min ?? Math.round(o.size * 0.55);
+  const wrap = (size: number) => {
+    const w = (t: string) => textWidth(t, size, o.font, o.weight, o.spacing, o.italic);
+    const out: string[] = [];
+    let cur = '';
+    for (const word of words) {
+      const next = cur ? `${cur} ${word}` : word;
+      if (!cur || w(next) <= width) cur = next;
+      else {
+        out.push(cur);
+        cur = word;
+      }
+    }
+    if (cur) out.push(cur);
+    return { out, fits: out.length <= o.max && out.every((l) => w(l) <= width), w };
+  };
+  for (let size = o.size; size > min; size = Math.max(min, Math.floor(size * 0.92))) {
+    const r = wrap(size);
+    if (r.fits) return { lines: r.out, size };
+  }
+  const r = wrap(min);
+  const kept = r.out.slice(0, o.max).map((l) => {
+    let t = l;
+    while (t.length > 1 && r.w(t) > width) t = t.slice(0, -1);
+    return t === l ? l : `${t.slice(0, -1).trimEnd()}…`;
+  });
+  if (r.out.length > o.max) {
+    let last = kept[o.max - 1];
+    while (last.length > 1 && r.w(`${last}…`) > width) last = last.slice(0, -1);
+    kept[o.max - 1] = `${last.trimEnd()}…`;
+  }
+  return { lines: kept, size: min };
+}
+
 /** A photo as a data: URL, so the canvas isn't blocked from saving it. Null when it can't be fetched. */
 export async function dataUrl(url: string): Promise<string | null> {
   try {
@@ -95,7 +149,8 @@ function mosaic(photos: string[], w: number, h: number): string {
   if (!photos.length) {
     return `<defs><linearGradient id="g0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${Accent}"/><stop offset="1" stop-color="#0B5D73"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g0)"/>`;
   }
-  if (photos.length === 1) return `<defs>${clip('p0', 0, 0, w, h)}</defs>${pic(photos[0], 'p0', 0, 0, w, h)}`;
+  // One big photo unless there are enough for a full row under it (a lone small one looks like a stray band).
+  if (photos.length < 3) return `<defs>${clip('p0', 0, 0, w, h)}</defs>${pic(photos[0], 'p0', 0, 0, w, h)}`;
   const gap = 8;
   const small = photos.slice(1, 4);
   const bigH = Math.round(h * 0.66);
@@ -127,8 +182,9 @@ export function shareCardSvg(input: ShareCardInput, format: ShareFormat, photos:
 
   y += 20;
   parts.push(`<text x="${pad}" y="${y}" font-size="30" font-weight="800" fill="${st.accent}" letter-spacing="4">${esc(input.kicker.toUpperCase())}</text>`);
-  const titleLines = lines(T(input.title), tall ? 20 : 22, 2);
-  const titleSize = tall ? 88 : 76;
+  const fitted = fitLines(T(input.title), W - pad * 2, { size: tall ? 88 : 76, min: 48, max: 2, font: st.font, weight: st.titleWeight });
+  const titleLines = fitted.lines;
+  const titleSize = fitted.size;
   for (const l of titleLines) {
     y += titleSize * 1.1;
     parts.push(`<text x="${pad}" y="${y}" font-size="${titleSize}" font-weight="${st.titleWeight}" fill="${st.ink}">${esc(l)}</text>`);
