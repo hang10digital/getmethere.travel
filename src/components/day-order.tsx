@@ -3,7 +3,22 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { bestPath, dayRuns, durationText, estimateSeconds, inTimeOrder, legLabel, legSeconds, reorderPatches, stopQuery, type Run } from '@/lib/day-route';
+import {
+  bestPath,
+  dayRuns,
+  durationText,
+  estimateSeconds,
+  inTimeOrder,
+  lateMinutes,
+  legLabel,
+  legSeconds,
+  PENALTY,
+  reorderPatches,
+  slotProblems,
+  stopQuery,
+  type Run,
+  type SlotProblem,
+} from '@/lib/day-route';
 import type { LatLng } from '@/lib/geocode';
 import { usePlaceCoords } from '@/lib/place-coords';
 import { formatTime } from '@/lib/prefs';
@@ -35,6 +50,12 @@ type RunPlan = {
   /** Where the run starts and ends, when found on the map. */
   start?: ItineraryItem;
   end?: ItineraryItem;
+  /** What's wrong with each stop where it sits (closed then, wrong time of day, running late), in each order. */
+  nowIssues: SlotProblem[][];
+  bestIssues: SlotProblem[][];
+  /** How many serious problems (closed, wrong time of day, late) each order has. */
+  nowBad: number;
+  bestBad: number;
 };
 
 /** Every point of a run (start, stops, end) with where it is, keyed by plan id. */
@@ -46,7 +67,13 @@ function runPoints(run: Run, at: Record<string, LatLng | undefined>) {
   return { located, start, end, points };
 }
 
-function planRun(run: Run, at: Record<string, LatLng | undefined>, table: RoadTable | null | undefined): RunPlan {
+function planRun(
+  run: Run,
+  day: string,
+  at: Record<string, LatLng | undefined>,
+  hours: Record<string, string | undefined>,
+  table: RoadTable | null | undefined,
+): RunPlan {
   const { located, start, end, points } = runPoints(run, at);
   const index = new Map(points.map((p, i) => [p.id, i]));
   const leg = (a: ItineraryItem, b: ItineraryItem): Leg => {
@@ -57,12 +84,29 @@ function planRun(run: Run, at: Record<string, LatLng | undefined>, table: RoadTa
     if (s != null && m != null) return { seconds: legSeconds(s, m), metres: m };
     return estimateSeconds(at[a.id]!, at[b.id]!);
   };
-  const cost = (a: ItineraryItem, b: ItineraryItem) => leg(a, b).seconds;
+  const travel = (a: ItineraryItem, b: ItineraryItem) => leg(a, b).seconds;
+  // The day's time slots stay put: the k-th stop of any order starts at the k-th slot's time.
+  const slots = located.map((s) => s.time);
+  const fmt = (t: string) => formatTime(t);
+  const issuesOf = (seq: ItineraryItem[]): SlotProblem[][] =>
+    seq.map((s, k) => {
+      const list = slotProblems(s, day, slots[k], hours[s.id], fmt);
+      const late = k ? lateMinutes(slots[k - 1], seq[k - 1], travel(seq[k - 1], s), slots[k]) : 0;
+      if (late) list.push({ kind: 'late', serious: true, text: `You'd get here about ${durationText(late * 60)} late` });
+      return list;
+    });
+  const penalty = (b: ItineraryItem, pos: number) =>
+    slotProblems(b, day, slots[pos], hours[b.id], fmt).reduce((t, p) => t + (p.serious ? PENALTY.serious : PENALTY.mild), 0);
   const { order } = bestPath(
     located.length,
-    (a, b) => cost(located[a], located[b]),
-    start ? (b) => cost(start, located[b]) : undefined,
-    end ? (a) => cost(located[a], end) : undefined,
+    (prev, b, pos) => {
+      const to = located[b];
+      if (prev == null) return (start ? travel(start, to) : 0) + penalty(to, pos);
+      const from = located[prev];
+      const t = travel(from, to);
+      return t + lateMinutes(slots[pos - 1], from, t, slots[pos]) * PENALTY.latePerMinute + penalty(to, pos);
+    },
+    end ? (last) => travel(located[last], end) : undefined,
   );
   const best = order.map((k) => located[k]);
   const legsOf = (seq: ItineraryItem[]) => {
@@ -72,6 +116,9 @@ function planRun(run: Run, at: Record<string, LatLng | undefined>, table: RoadTa
   const nowLegs = legsOf(located);
   const bestLegs = legsOf(best);
   const sum = (l: (Leg | null)[]) => l.reduce((t, x) => t + (x?.seconds ?? 0), 0);
+  const nowIssues = issuesOf(located);
+  const bestIssues = issuesOf(best);
+  const bad = (l: SlotProblem[][]) => l.flat().filter((p) => p.serious).length;
   return {
     run,
     now: located,
@@ -84,6 +131,10 @@ function planRun(run: Run, at: Record<string, LatLng | undefined>, table: RoadTa
     estimated: !table,
     start,
     end,
+    nowIssues,
+    bestIssues,
+    nowBad: bad(nowIssues),
+    bestBad: bad(bestIssues),
   };
 }
 
@@ -128,7 +179,12 @@ export function DayOrderSheet({
   const pending = wanted.filter((w) => coords[w.key] === undefined).length;
   const located = pending === 0 || gaveUp;
   const at: Record<string, LatLng | undefined> = {};
-  for (const w of wanted) if (coords[w.key]) at[w.key] = coords[w.key]!.at;
+  const hours: Record<string, string | undefined> = {};
+  for (const w of wanted)
+    if (coords[w.key]) {
+      at[w.key] = coords[w.key]!.at;
+      hours[w.key] = coords[w.key]!.hours;
+    }
   const atKey = located ? wanted.map((w) => (at[w.key] ? `${at[w.key]!.lat.toFixed(4)},${at[w.key]!.lng.toFixed(4)}` : '-')).join('|') : '';
 
   // Road times for each run, from OpenStreetMap (straight-line estimates if that's not reachable).
@@ -147,24 +203,27 @@ export function DayOrderSheet({
   }, [atKey, located, runs]);
 
   const ready = located && tables?.key === atKey;
-  const plans = ready ? runs.map((r, k) => planRun(r, at, tables!.list[k])) : [];
+  const plans = ready ? runs.map((r, k) => planRun(r, day, at, hours, tables!.list[k])) : [];
   const saves = plans.reduce((t, p) => t + p.nowTotal - p.bestTotal, 0);
   const changed = plans.some((p) => p.best.some((s, k) => s.id !== p.now[k]?.id));
-  const worth = changed && saves >= WORTH_IT;
+  // Problems the new order fixes: closed when you'd arrive, the wrong time of day, running late.
+  const nowBad = plans.reduce((t, p) => t + p.nowBad, 0);
+  const fixes = nowBad - plans.reduce((t, p) => t + p.bestBad, 0);
+  const worth = changed && (saves >= WORTH_IT || fixes > 0);
   const apply = () => {
     const patches = plans.flatMap((p) => {
       // Stops we couldn't place keep their slots; the rest share the others.
       const before = p.run.stops.filter((s) => at[s.id]);
       return reorderPatches(before, p.best);
     });
-    onApply(patches, `Quickest order (saves ${durationText(saves)}) on`);
+    onApply(patches, saves >= WORTH_IT ? `Quickest order (saves ${durationText(saves)}) on` : 'Reordered stops on');
   };
 
   return (
     <TitledSheet
       title={`Best order for Day ${index + 1}`}
       onClose={onClose}
-      intro="The quickest way round your stops, by road (OpenStreetMap). Times and booked plans stay where they are; the stops swap which slot they're in.">
+      intro="The quickest way round your stops by road, checking opening hours, the right time of day, and time to get from one to the next. Times and booked plans stay where they are; the stops swap which slot they're in.">
       {!ready ? (
         <View style={styles.loading}>
           <ActivityIndicator color={Accent} />
@@ -178,10 +237,10 @@ export function DayOrderSheet({
         </ThemedText>
       ) : (
         <View style={{ gap: Spacing.three }}>
-          <Summary worth={worth} saves={saves} now={plans.reduce((t, p) => t + p.nowTotal, 0)} best={plans.reduce((t, p) => t + p.bestTotal, 0)} />
+          <Summary worth={worth} saves={saves} fixes={fixes} nowBad={nowBad} now={plans.reduce((t, p) => t + p.nowTotal, 0)} best={plans.reduce((t, p) => t + p.bestTotal, 0)} />
           <View style={styles.columns}>
             <Column title="Your order" plans={plans} which="now" />
-            {worth ? <Column title="Quickest order" plans={plans} which="best" highlight /> : null}
+            {worth ? <Column title={saves >= WORTH_IT ? 'Quickest order' : 'Better order'} plans={plans} which="best" highlight /> : null}
           </View>
           {plans.some((p) => p.missing.length) ? (
             <ThemedText type="small" themeColor="textSecondary">
@@ -203,14 +262,29 @@ export function DayOrderSheet({
   );
 }
 
-function Summary({ worth, saves, now, best }: { worth: boolean; saves: number; now: number; best: number }) {
+function Summary({ worth, saves, fixes, nowBad, now, best }: { worth: boolean; saves: number; fixes: number; nowBad: number; now: number; best: number }) {
+  const problems = (n: number) => (n === 1 ? '1 problem' : `${n} problems`);
+  const title = !worth
+    ? nowBad
+      ? 'No better order found'
+      : 'Your order is already about as quick as it gets'
+    : saves >= WORTH_IT && fixes > 0
+      ? `Saves about ${durationText(saves)} and fixes ${problems(fixes)}`
+      : saves >= WORTH_IT
+        ? `Saves about ${durationText(saves)} of getting around`
+        : `Fixes ${problems(fixes)}`;
+  const line = !worth
+    ? nowBad
+      ? `About ${durationText(now)} of travel. Moving a stop marked below to another day may help.`
+      : `About ${durationText(now)} of travel between stops.`
+    : `${durationText(now)} of travel now, ${durationText(best)} in this order.`;
   return (
     <View style={[styles.summary, { backgroundColor: worth ? AccentTint : 'transparent', borderColor: worth ? AccentTint : '#00000014' }]}>
       <ThemedText type="smallBold" style={worth ? { color: '#0B5F54' } : undefined}>
-        {worth ? `Saves about ${durationText(saves)} of getting around` : 'Your order is already about as quick as it gets'}
+        {title}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        {worth ? `${durationText(now)} of travel now, ${durationText(best)} in the quickest order.` : `About ${durationText(now)} of travel between stops.`}
+        {line}
       </ThemedText>
     </View>
   );
@@ -224,6 +298,7 @@ function Column({ title, plans, which, highlight }: { title: string; plans: RunP
       {plans.map((p, r) => {
         const seq = which === 'now' ? p.now : p.best;
         const legs = which === 'now' ? p.nowLegs : p.bestLegs;
+        const issues = which === 'now' ? p.nowIssues : p.bestIssues;
         // The time each stop gets: the k-th slot of the run.
         const slots = p.run.stops.filter((s) => p.now.includes(s)).map((s) => s.time);
         const { start, end } = p;
@@ -239,7 +314,7 @@ function Column({ title, plans, which, highlight }: { title: string; plans: RunP
             {seq.map((s, k) => (
               <View key={s.id} style={{ gap: 2 }}>
                 {k > 0 || start ? legRow(`l-${s.id}`) : null}
-                <Point n={k + 1} title={s.title} time={slots[k]} highlight={highlight && p.now[k]?.id !== s.id} />
+                <Point n={k + 1} title={s.title} time={slots[k]} highlight={highlight && p.now[k]?.id !== s.id} notes={issues[k]} />
               </View>
             ))}
             {end && seq.length ? (
@@ -255,26 +330,38 @@ function Column({ title, plans, which, highlight }: { title: string; plans: RunP
   );
 }
 
-function Point({ n, label, title, time, highlight }: { n?: number; label?: string; title: string; time?: string | null; highlight?: boolean }) {
+function Point({ n, label, title, time, highlight, notes }: { n?: number; label?: string; title: string; time?: string | null; highlight?: boolean; notes?: SlotProblem[] }) {
   const theme = useTheme();
   return (
-    <View style={styles.point}>
-      {n ? (
-        <View style={[styles.num, { backgroundColor: highlight ? Accent : theme.backgroundElement }]}>
-          <ThemedText style={[styles.numText, { color: highlight ? '#fff' : theme.text }]}>{n}</ThemedText>
+    <View>
+      <View style={styles.point}>
+        {n ? (
+          <View style={[styles.num, { backgroundColor: highlight ? Accent : theme.backgroundElement }]}>
+            <ThemedText style={[styles.numText, { color: highlight ? '#fff' : theme.text }]}>{n}</ThemedText>
+          </View>
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.anchor}>
+            {label}
+          </ThemedText>
+        )}
+        <ThemedText type="small" style={{ flex: 1 }} numberOfLines={2}>
+          {title.trim()}
+        </ThemedText>
+        {time ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            {formatTime(time)}
+          </ThemedText>
+        ) : null}
+      </View>
+      {notes?.length ? (
+        <View style={styles.notes}>
+          {notes.map((x) => (
+            <ThemedText key={x.kind} type="small" style={[styles.note, { color: x.serious ? Warn : theme.textSecondary }]}>
+              {x.serious ? '⚠︎ ' : ''}
+              {x.text}
+            </ThemedText>
+          ))}
         </View>
-      ) : (
-        <ThemedText type="small" themeColor="textSecondary" style={styles.anchor}>
-          {label}
-        </ThemedText>
-      )}
-      <ThemedText type="small" style={{ flex: 1 }} numberOfLines={2}>
-        {title.trim()}
-      </ThemedText>
-      {time ? (
-        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-          {formatTime(time)}
-        </ThemedText>
       ) : null}
     </View>
   );
@@ -292,7 +379,12 @@ function LegLine({ leg }: { leg: Leg }) {
   );
 }
 
+/** Amber for something that won't work as planned (readable on light and dark). */
+const Warn = '#B26A00';
+
 const styles = StyleSheet.create({
+  notes: { paddingLeft: 30, gap: 1, marginTop: -2 },
+  note: { fontSize: 12, lineHeight: 16 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   summary: { borderRadius: 12, borderWidth: 1, padding: Spacing.three, gap: 2 },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },

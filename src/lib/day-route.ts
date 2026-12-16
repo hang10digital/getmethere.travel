@@ -17,10 +17,13 @@ import { metresBetween } from './geocode';
 import { itemTime } from './item-types';
 import { planKind } from './plan-kind';
 import { coordsQuery } from './place-coords';
+import { minKey, openAt } from './opening-hours';
 import type { ItemPatch } from './reorder';
 import type { NewItem } from './store';
 import { isBooked } from './trip-todos';
 import type { ItineraryItem } from './types';
+
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
 /** A plan that can be put in another order on its day: a single-day place to go, not a poll option. */
 export function orderable(i: ItineraryItem): boolean {
@@ -112,20 +115,22 @@ export function durationText(seconds: number): string {
 }
 
 /**
- * The cheapest order to visit `n` stops (indexes 0..n-1), given the cost between stops and, optionally,
- * from a fixed start and to a fixed end. Returns the order and its cost.
+ * The cheapest order to visit `n` stops (indexes 0..n-1). `step(prev, b, pos)` is the cost of putting
+ * stop b at position pos, coming from stop prev (null: from the start, before the first stop); it can
+ * hold travel time plus any penalty for that slot (closed then, wrong time of day, running late).
+ * `finish(last, pos)` is the cost after the last stop (getting to tonight's hotel). Returns the order
+ * and its cost.
  */
 export function bestPath(
   n: number,
-  cost: (a: number, b: number) => number,
-  fromStart?: (b: number) => number,
-  toEnd?: (a: number) => number,
+  step: (prev: number | null, b: number, pos: number) => number,
+  finish?: (last: number, pos: number) => number,
 ): { order: number[]; total: number } {
   const total = (order: number[]) => {
     if (!order.length) return 0;
-    let t = fromStart ? fromStart(order[0]) : 0;
-    for (let k = 1; k < order.length; k++) t += cost(order[k - 1], order[k]);
-    return t + (toEnd ? toEnd(order[order.length - 1]) : 0);
+    let t = 0;
+    order.forEach((b, k) => (t += step(k ? order[k - 1] : null, b, k)));
+    return t + (finish ? finish(order[order.length - 1], order.length - 1) : 0);
   };
   const ids = [...Array(n).keys()];
   if (n <= 1) return { order: ids, total: total(ids) };
@@ -138,7 +143,7 @@ export function bestPath(
     const go = (sofar: number) => {
       if (sofar >= bestCost) return;
       if (path.length === n) {
-        const t = sofar + (toEnd ? toEnd(path[n - 1]) : 0);
+        const t = sofar + (finish ? finish(path[n - 1], n - 1) : 0);
         if (t < bestCost - 1e-9) {
           bestCost = t;
           best = [...path];
@@ -147,10 +152,10 @@ export function bestPath(
       }
       for (let b = 0; b < n; b++) {
         if (used[b]) continue;
-        const step = path.length ? cost(path[path.length - 1], b) : fromStart ? fromStart(b) : 0;
+        const cost = step(path.length ? path[path.length - 1] : null, b, path.length);
         used[b] = true;
         path.push(b);
-        go(sofar + step);
+        go(sofar + cost);
         path.pop();
         used[b] = false;
       }
@@ -166,8 +171,9 @@ export function bestPath(
     const left = new Set(ids.filter((x) => x !== first));
     while (left.size) {
       const at = order[order.length - 1];
+      const pos = order.length;
       let next = -1;
-      for (const b of left) if (next < 0 || cost(at, b) < cost(at, next)) next = b;
+      for (const b of left) if (next < 0 || step(at, b, pos) < step(at, next, pos)) next = b;
       order.push(next);
       left.delete(next);
     }
@@ -194,6 +200,77 @@ export function bestPath(
   return { order: best, total: bestCost };
 }
 
+// ---------- What makes a slot wrong for a stop ----------
+
+/** How long a stop takes, in minutes: its own start to end, else a typical visit for its kind. */
+export function stopMinutes(i: ItineraryItem): number {
+  const d = i.details;
+  if (i.time && d.endTime && (!d.endDay || d.endDay === i.day)) {
+    const m = toMin(d.endTime) - toMin(i.time);
+    if (m > 0) return m;
+  }
+  const t = i.title.toLowerCase();
+  if (/breakfast|brunch|coffee|lunch/.test(t)) return 60;
+  if (/dinner/.test(t)) return 90;
+  return { museum: 120, hike: 180, beach: 120, food: 75, tour: 150, nightlife: 120 }[i.subtype] ?? 90;
+}
+
+/**
+ * When in the day a stop belongs, from strong words only ("sunset", "breakfast", "dinner", bars), as
+ * [from, to] in minutes, with what to say when it's out of place. Null for anything that suits any time.
+ */
+export function timeOfDayFit(i: ItineraryItem): { from: number; to: number; say: string } | null {
+  const t = `${i.title} ${i.details.placeName ?? ''}`.toLowerCase();
+  if (/sunset|golden hour/.test(t)) return { from: 15 * 60, to: 21 * 60, say: 'Better near sunset' };
+  if (/sunrise/.test(t)) return { from: 4 * 60, to: 9 * 60, say: 'Better at sunrise' };
+  if (/breakfast|brunch/.test(t)) return { from: 6 * 60, to: 12 * 60, say: 'Better in the morning' };
+  if (/\blunch\b/.test(t)) return { from: 11 * 60, to: 15 * 60 + 30, say: 'Better at lunchtime' };
+  if (/dinner|supper/.test(t)) return { from: 17 * 60, to: 23 * 60, say: 'Better in the evening' };
+  if (i.subtype === 'nightlife' || /\b(bar|bars|pub|cocktails?|club|nightclub|karaoke|izakaya)\b/.test(t))
+    return { from: 16 * 60, to: 28 * 60, say: 'Better in the evening' };
+  return null;
+}
+
+/** Something wrong with a stop in a slot. `serious` problems weigh more when picking the order. */
+export type SlotProblem = { kind: 'closed' | 'closes' | 'time' | 'late'; text: string; serious: boolean };
+
+/**
+ * What's wrong with doing `i` at `time` on `day`: closed then (from its OpenStreetMap hours), closing
+ * before you'd be done, or the wrong time of day. Empty for an untimed slot.
+ */
+export function slotProblems(i: ItineraryItem, day: string, time: string | null | undefined, hours: string | null | undefined, fmt: (t: string) => string): SlotProblem[] {
+  if (!time) return [];
+  const out: SlotProblem[] = [];
+  const check = openAt(hours, day, time);
+  if (check && !check.open)
+    out.push({
+      kind: 'closed',
+      serious: true,
+      text:
+        check.opens != null
+          ? `Closed at ${fmt(time)}, opens ${fmt(minKey(check.opens))}`
+          : check.closes != null
+            ? `Already closed, shuts at ${fmt(minKey(check.closes))}`
+            : 'Closed that day',
+    });
+  else if (check?.open && check.closes < 24 * 60 && toMin(time) + stopMinutes(i) > check.closes + 10)
+    out.push({ kind: 'closes', serious: false, text: `Closes at ${fmt(minKey(check.closes))}` });
+  const fit = timeOfDayFit(i);
+  const m = toMin(time);
+  if (fit && !(m >= fit.from && m <= fit.to) && !(m + 24 * 60 <= fit.to)) out.push({ kind: 'time', serious: true, text: fit.say });
+  return out;
+}
+
+/** Minutes late for the next slot: this slot, the stop's length and the travel there, past the next time. */
+export function lateMinutes(fromTime: string | null | undefined, stop: ItineraryItem, travelSeconds: number, nextTime: string | null | undefined): number {
+  if (!fromTime || !nextTime) return 0;
+  const late = toMin(fromTime) + stopMinutes(stop) + Math.round(travelSeconds / 60) - toMin(nextTime);
+  return late > 10 ? late : 0;
+}
+
+/** Seconds of "badness" each problem counts as when picking the order. */
+export const PENALTY = { serious: 3 * 3600, mild: 45 * 60, latePerMinute: 120 };
+
 const asInput = (i: ItineraryItem, patch: Partial<NewItem>): NewItem => ({
   category: i.category,
   subtype: i.subtype,
@@ -203,7 +280,6 @@ const asInput = (i: ItineraryItem, patch: Partial<NewItem>): NewItem => ({
   details: i.details,
   ...patch,
 });
-const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const toKey = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 /**

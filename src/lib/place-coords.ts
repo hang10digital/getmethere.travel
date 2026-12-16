@@ -11,9 +11,10 @@ import type { LatLng } from './geocode';
  * are kept in the browser, so each place is only looked up once per browser.
  */
 /** `areas`: every named area the place is in, smallest first (neighbourhood, suburb, district…). */
-export type Located = { at: LatLng; area?: string; areas?: string[] };
+export type Located = { at: LatLng; area?: string; areas?: string[]; /** OpenStreetMap opening_hours, when tagged. */ hours?: string };
 
-const KEY = 'getmethere-place-coords-v2';
+// v3: answers also keep opening hours (extratags).
+const KEY = 'getmethere-place-coords-v3';
 const memory: Record<string, Located | null> = (() => {
   if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return {};
   try {
@@ -49,10 +50,10 @@ async function run() {
   while (queue.length) {
     const query = queue.shift()!;
     try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&q=${encodeURIComponent(query)}`);
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&extratags=1&q=${encodeURIComponent(query)}`);
       if (res.ok) {
-        const hit = ((await res.json()) as { lat: string; lon: string; address?: Address }[])[0];
-        memory[query] = hit ? { at: { lat: Number(hit.lat), lng: Number(hit.lon) }, area: areaOf(hit.address), areas: areasOf(hit.address) } : null;
+        const hit = ((await res.json()) as { lat: string; lon: string; address?: Address; extratags?: Record<string, string> }[])[0];
+        memory[query] = hit ? { at: { lat: Number(hit.lat), lng: Number(hit.lon) }, area: areaOf(hit.address), areas: areasOf(hit.address), ...(hit.extratags?.opening_hours ? { hours: hit.extratags.opening_hours } : {}) } : null;
         save();
         listeners.forEach((l) => l());
       }
