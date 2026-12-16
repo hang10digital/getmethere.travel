@@ -127,8 +127,8 @@ const snapshot = (): WelcomeView => {
 
 export const useWelcome = (): WelcomeView => useSyncExternalStore(subscribe, snapshot, snapshot);
 
-/** The steps, in order. `photo` is the optional last one. */
-export const WELCOME_STEPS = ['home', 'dreams', 'style', 'photo'] as const;
+/** The steps, in order. `you` (passport, family) and `photo` are optional. */
+export const WELCOME_STEPS = ['home', 'dreams', 'style', 'you', 'photo'] as const;
 export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 
 /** Which steps already have something in them (so resuming starts at the first empty one). */
@@ -137,6 +137,8 @@ export function stepsFilled(user: Pick<User, 'homeCity' | 'homeAirport' | 'dream
     home: !!(user.homeCity?.trim() || user.homeAirport?.trim()),
     dreams: !!user.dreamDestinations?.length,
     style: !!user.travelStyles?.length,
+    // Passport and family live in their own private tables and save as you go: never counted as missing.
+    you: true,
     photo: !!user.avatarUrl,
   };
 }
@@ -182,4 +184,28 @@ export const DREAM_TILES = [
   'positano',
   'buenos aires',
   'sydney',
+  'london',
+  'barcelona',
+  'istanbul',
+  'seoul',
+  'rio de janeiro',
+  'mexico city',
+  'amsterdam',
+  'hanoi',
+  'dubrovnik',
+  'prague',
+  'florence',
+  'maui',
+  'tulum',
+  'zanzibar',
+  'lake como',
+  'hallstatt',
+  'singapore',
+  'cappadocia',
+  'iguazu',
+  'havana',
+  'venice',
+  'cusco',
+  'hoi an',
+  'zermatt',
 ];

@@ -6,6 +6,8 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { AirportField } from '@/components/airport-field';
 import { Avatar } from '@/components/avatar';
 import { DreamField } from '@/components/dream-field';
+import { FamilyEditor } from '@/components/family-editor';
+import { NationalityField } from '@/components/nationality-field';
 import { cityAirportCodes, HomeCityField, homeCityPlace } from '@/components/home-city-field';
 import { Image } from '@/components/image';
 import { ThemedText } from '@/components/themed-text';
@@ -147,7 +149,7 @@ function Welcome({ user }: { user: User }) {
   };
 
   // Nothing entered on this step: the button says so and steps back from green.
-  const empty = phase === 'home' ? !city && !airport.trim() : phase === 'dreams' ? !dreams.length : phase === 'style' ? !styles_.length : !avatarUrl;
+  const empty = phase === 'home' ? !city && !airport.trim() : phase === 'dreams' ? !dreams.length : phase === 'style' ? !styles_.length : phase === 'you' ? false : !avatarUrl;
   const continueLabel = saving
     ? 'Saving…'
     : phase === 'home'
@@ -162,9 +164,11 @@ function Welcome({ user }: { user: User }) {
           ? styles_.length
             ? 'Continue'
             : 'Skip this one'
-          : avatarUrl
-            ? 'Looks good'
-            : 'Maybe later';
+          : phase === 'you'
+            ? 'Continue'
+            : avatarUrl
+              ? 'Looks good'
+              : 'Maybe later';
 
   return (
     <ThemedView style={{ flex: 1 }}>
@@ -215,12 +219,12 @@ function Welcome({ user }: { user: User }) {
 
           {phase === 'dreams' ? (
             <Step title="Where are you dreaming of going?" sub="Tap a few. We’ll keep an eye out for deals, guides and trips there.">
-              <DreamTiles dreams={dreams} setDreams={setDreams} home={city?.name} wide={wide} />
+              {/* Search first, so anywhere in the world is one tap away; the tiles are ideas. */}
               <View style={{ gap: Spacing.two }}>
-                <ThemedText type="smallBold">Somewhere else?</ThemedText>
-                <DreamField taken={dreams} onAdd={addDream} disabled={dreams.length >= MAX_DREAMS} />
+                <DreamField taken={dreams} onAdd={addDream} disabled={dreams.length >= MAX_DREAMS} placeholder="🔍  Search any city, region or country" />
                 <OwnDreams dreams={dreams} setDreams={setDreams} />
               </View>
+              <DreamTiles dreams={dreams} setDreams={setDreams} home={city?.name} wide={wide} />
             </Step>
           ) : null}
 
@@ -234,6 +238,33 @@ function Welcome({ user }: { user: User }) {
               <ThemedText type="small" themeColor="textSecondary">
                 {styles_.length ? `${styles_.length} of ${MAX_STYLES} picked` : 'Nothing picked yet'}
               </ThemedText>
+            </Step>
+          ) : null}
+
+          {phase === 'you' ? (
+            <Step title="A bit more about you" sub="Both optional and private: only you see them. They make trip checks, visa alerts and AI drafts fit you.">
+              <View style={[s.panel, { borderColor: theme.backgroundSelected }]}>
+                <View style={{ gap: 2 }}>
+                  <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+                    🛂 Your passport
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    We’ll tell you when a trip needs a visa, an e-visa or an ETA, and by when to apply.
+                  </ThemedText>
+                </View>
+                <NationalityField compact />
+              </View>
+              <View style={[s.panel, { borderColor: theme.backgroundSelected }]}>
+                <View style={{ gap: 2 }}>
+                  <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+                    👨‍👩‍👧 Who you travel with
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Kids, a grown-up who isn’t on getmethere, or a pet. Add them to any trip in one tap, and AI plans around them.
+                  </ThemedText>
+                </View>
+                <FamilyEditor userId={user.id} />
+              </View>
             </Step>
           ) : null}
 
@@ -404,17 +435,18 @@ function DreamTiles({ dreams, setDreams, home, wide }: { dreams: string[]; setDr
     () =>
       DREAM_TILES.filter((k) => k !== cityKeyOf(home))
         .map((k) => ({ key: k, cover: curatedCover(k), label: dreamLabel(k), country: resolvePlace(titleCase(k), { gazetteer: false })?.country }))
-        .filter((t) => t.cover)
-        .slice(0, 12),
+        .filter((t) => t.cover),
     [home],
   );
+  const [shown, setShown] = useState(12);
   const isPicked = (key: string) => dreams.some((d) => cityKeyOf(d) === key);
   const toggle = (t: (typeof tiles)[number]) =>
     setDreams((cur) => (cur.some((d) => cityKeyOf(d) === t.key) ? cur.filter((d) => cityKeyOf(d) !== t.key) : cur.length >= MAX_DREAMS ? cur : [...cur, t.label]));
   const cols = wide ? 4 : 3;
   return (
+    <View style={{ gap: Spacing.three }}>
     <View style={s.tiles}>
-      {tiles.map((t) => {
+      {tiles.slice(0, shown).map((t) => {
         const picked = isPicked(t.key);
         return (
           <Pressable
@@ -446,6 +478,10 @@ function DreamTiles({ dreams, setDreams, home, wide }: { dreams: string[]; setDr
           </Pressable>
         );
       })}
+    </View>
+      {shown < tiles.length ? (
+        <Button variant="secondary" label="Show more places" onPress={() => setShown((n) => n + 12)} block={!wide} style={wide ? { alignSelf: 'center' } : undefined} />
+      ) : null}
     </View>
   );
 }
@@ -603,9 +639,10 @@ const s = StyleSheet.create({
   tile: { padding: 4 },
   tileInner: { aspectRatio: 0.82, borderRadius: 14, overflow: 'hidden', justifyContent: 'flex-end', borderWidth: 3 },
   tileText: { padding: 8 },
-  tileName: { color: '#fff', fontWeight: '800', fontSize: 14, lineHeight: 17 },
+  tileName: { color: '#fff', fontWeight: '800', fontSize: 13, lineHeight: 16, letterSpacing: -0.2 },
   tileCountry: { color: 'rgba(255,255,255,0.85)', fontSize: 12, lineHeight: 15 },
   check: { position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
+  panel: { borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.three },
   pics: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   pic: { borderWidth: 3, borderRadius: 40, padding: 2 },
   picImg: { width: 62, height: 62, borderRadius: 31 },
