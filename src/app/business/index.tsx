@@ -49,7 +49,7 @@ export default function BusinessHome() {
     <Screen>
       {user && (businesses.length > 0 || claims.length > 0) ? (
         <Link href={'/business/dashboard' as Href} asChild>
-          <Pressable style={[styles.ownerBanner, { borderColor: tint('40'), backgroundColor: tint('0A') }]}>
+          <Pressable style={StyleSheet.flatten([styles.ownerBanner, { borderColor: tint('40'), backgroundColor: tint('0A') }])}>
             <ThemedText type="small" style={{ flex: 1 }}>
               {businesses.length
                 ? `You run ${businesses.length === 1 ? businesses[0].name : `${businesses.length} places`} on getmethere.`

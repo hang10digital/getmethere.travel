@@ -492,7 +492,8 @@ function YearLink({ year, own, first, userId }: { year: string; own?: boolean; f
     <Link href={own ? `/year/${year}?play=1` : `/year/${year}?who=${userId}&play=1`} asChild>
       <Pressable
         accessibilityRole="link"
-        style={[styles.yearLink, { backgroundColor: season ? '#0f1a1d' : theme.backgroundElement }]}>
+        // One flat style object: Link asChild hands the child's style to the <a> on web, and an array there crashes the page.
+        style={StyleSheet.flatten([styles.yearLink, { backgroundColor: season ? '#0f1a1d' : theme.backgroundElement }])}>
         <ThemedText style={{ fontSize: 22 }}>✨</ThemedText>
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold" style={season ? { color: '#fff' } : undefined}>
