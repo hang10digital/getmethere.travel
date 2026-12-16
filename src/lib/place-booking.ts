@@ -8,6 +8,7 @@
  * land on a different hotel, so an admin can fix it per place (site_content kind 'place-booking', key =
  * place key):
  * - `bookAs`: the name booking sites use, e.g. "Alma San Diego Downtown" for the old Kimpton Palomar.
+ * - `bookingUrl`: the hotel's exact Booking.com page, so See prices opens it rather than a name match.
  * - `off`: it isn't on booking sites (a B&B that only takes direct bookings, a campsite, a closed hotel),
  *   so no See prices link anywhere; the place page suggests booking direct instead.
  * Rentals and campsites have no hotel to match, so they get a softer "Stays nearby" search of the area.
@@ -17,12 +18,18 @@
  * with ✎ Tickets (`ticketsUrl`), or the venue page the daily matcher found (ticket-links.ts). An admin can
  * also mark a place `off` (no tickets) to hide either kind of match.
  */
-import { hotelSearchUrl } from './affiliate';
+import { exactHotelUrl, hotelSearchUrl, isBookingHotelUrl } from './affiliate';
 import { autoTickets } from './ticket-links';
 import { ticketForPlace } from './ticket-catalog';
 import { contentEdits } from './site-content';
 
-export type StayBookingEdit = { bookAs?: string; off?: boolean; ticketsUrl?: string };
+export type StayBookingEdit = {
+  bookAs?: string;
+  /** The hotel's own Booking.com page: See prices opens exactly that page (through Stay22). */
+  bookingUrl?: string;
+  off?: boolean;
+  ticketsUrl?: string;
+};
 
 /** A Tiqets page we can link to: https on tiqets.com. */
 export const isTiqetsUrl = (url: string) => /^https:\/\/(www\.)?tiqets\.com\/\S+$/.test(url.trim());
@@ -52,6 +59,7 @@ export function stayBooking(p: {
 }): StayBooking | null {
   const edit = stayBookingEdit(p.placeKey);
   if (edit.off) return null;
+  if (edit.bookingUrl && isBookingHotelUrl(edit.bookingUrl)) return { label: 'See prices', kind: 'hotel', url: exactHotelUrl(edit.bookingUrl) };
   const area = !edit.bookAs && AREA_ONLY.has(p.subtype ?? '');
   if (area) return { label: 'Stays nearby', kind: 'area', url: hotelSearchUrl(undefined, p.where || p.name, p.checkIn, p.checkOut) };
   return { label: 'See prices', kind: 'hotel', url: hotelSearchUrl(edit.bookAs?.trim() || p.name, p.where, p.checkIn, p.checkOut) };

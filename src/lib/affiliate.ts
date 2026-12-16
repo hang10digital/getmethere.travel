@@ -90,6 +90,23 @@ export function hotelSearchUrl(name: string | undefined, where?: string, checkIn
   return `https://www.booking.com/searchresults.html?${q}`;
 }
 
+/** A Booking.com hotel page ("https://www.booking.com/hotel/us/del-coronado.html"), the only kind we deep-link. */
+export const isBookingHotelUrl = (url: string) => /^https:\/\/www\.booking\.com\/hotel\/[a-z]{2}\/[a-z0-9-]+(\.[a-z-]+)?\.html(\?\S*)?$/i.test(url.trim());
+
+/**
+ * The exact hotel page on Booking.com, sent through Stay22 so it still earns ("allez/booking" keeps the page;
+ * "roam" would search by name). Used when an admin set the hotel's Booking.com page, so a fuzzy name match can
+ * never open the wrong hotel or a search list. No dates: with dates Booking.com turns it into a search page
+ * (tested Dec 2026), and the hotel page asks for them anyway.
+ */
+export function exactHotelUrl(bookingPage: string) {
+  const page = new URL(bookingPage.trim());
+  page.search = '';
+  if (!STAY22_AID) return page.toString();
+  const q = new URLSearchParams({ aid: STAY22_AID, link: page.toString(), campaign: 'getmethere' });
+  return `https://www.stay22.com/allez/booking?${q}`;
+}
+
 /** Stay22's embedded hotel price map around a place, or undefined without a Stay22 ID. */
 export function stay22MapUrl(place: string, o: { checkIn?: string; checkOut?: string; dark?: boolean } = {}) {
   if (!STAY22_AID) return;
