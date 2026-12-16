@@ -40,6 +40,9 @@ const CITY_TIER: Record<string, Tier> = {
   'new york': 5, 'san francisco': 5, london: 5, paris: 5, zermatt: 5, venice: 5, positano: 5, santorini: 5, mykonos: 5, maui: 5, kauai: 5, 'big island': 5, 'key west': 5, aspen: 5, telluride: 5, 'baa atoll': 5, 'st ives': 4, 'cape town': 3, 'mexico city': 2, tulum: 3, 'los angeles': 4, 'napa': 5, 'whistler': 5, 'banff': 4, 'queenstown': 4, 'niseko': 4, 'hakuba': 4,
 };
 
+/** Our mid-range nightly room guess for a tier, US dollars (the guide for real-price outlier checks). */
+export const tierRoom = (tier: Tier) => TIER_COSTS[tier].room;
+
 export function tierFor(cityKey: string, countryCode: string | undefined): Tier {
   return CITY_TIER[cityKey] ?? (countryCode ? COUNTRY_TIER[countryCode.toUpperCase()] : undefined) ?? 3;
 }

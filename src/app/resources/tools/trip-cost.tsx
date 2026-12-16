@@ -49,7 +49,7 @@ export default function TripCostTool() {
 
   const typing = query.trim().length >= 2;
   const countryHits = typing ? searchCountries(query, 4) : [];
-  const stay = useStayPrices(place.kind === 'city' ? place.name : null);
+  const stay = useStayPrices(place.kind === 'city' ? { name: place.name, key: place.key, cc: place.code } : null);
   const real = place.kind === 'city' && stay.status === 'ok' ? stay.data?.median ?? null : null;
   const count = place.kind === 'city' && stay.status === 'ok' ? stay.data?.count ?? 0 : 0;
   const est = estimateTrip({
@@ -77,7 +77,7 @@ export default function TripCostTool() {
             <Callout
               kind="note"
               title="How we work this out"
-              text="Every country sits in one of five price levels, with a few expensive cities a level up, from our own research in December 2026. Hotels for a city switch to the middle price of real bookings people made through the app once we have 10 or more, so the estimate gets better as more trips are booked. We only ever use the totals, never anyone’s booking."
+              text="Every country sits in one of five price levels, with a few expensive cities a level up, from our own research in December 2026. Once a city has 10 or more real bookings from at least 3 hotels, hotel prices lean on them, more as bookings grow, so the estimate gets better as more trips are booked. Prices far from the norm are left out, and we only ever use the totals, never anyone’s booking."
             />
             <PointList
               icon="link"

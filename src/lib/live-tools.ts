@@ -51,5 +51,6 @@ export const holidayDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocale
 export type StayPrices = { count: number; median: number | null; min?: number };
 const pickStay = (b: Record<string, unknown>) => (typeof b.count === 'number' ? (b as unknown as StayPrices) : undefined);
 
-/** Median hotel price per night (US dollars) from real bookings in a city, once enough exist (trip cost estimator). */
-export const useStayPrices = (city: string | null) => useLive(city ? `/api/live-info?kind=stay-prices&city=${encodeURIComponent(city)}` : null, pickStay);
+/** Typical hotel price per night (US dollars) from real bookings in a city, once enough exist (trip cost estimator). */
+export const useStayPrices = (city: { name: string; key: string; cc?: string } | null) =>
+  useLive(city ? `/api/live-info?kind=stay-prices&city=${encodeURIComponent(city.name)}&key=${encodeURIComponent(city.key)}&cc=${city.cc ?? ''}` : null, pickStay);
