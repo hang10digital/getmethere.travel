@@ -25,6 +25,7 @@ import {
 import { GROUP_GUIDE_CHECKED, groupGuide, KIND_TIERS } from '@/lib/hotel-group-guide';
 import { brandFacts, brandPhoto } from '@/lib/hotel-sub-brand-guide';
 import { usePageMeta } from '@/lib/page-meta';
+import { SomethingWrong } from '@/components/something-wrong';
 
 /**
  * One brand inside a hotel group (W Hotels in Marriott, Hampton in Hilton…), laid out like the group
@@ -154,7 +155,7 @@ function SubBrandPage({ b }: { b: SubBrand }) {
       <ArticleColumns
         intro={
           <View style={{ gap: Spacing.three }}>
-            <ThemedText style={articleStyles.dek}>{b.summary}</ThemedText>
+            {b.summary ? <ThemedText style={articleStyles.dek}>{b.summary}</ThemedText> : null}
             <Link href={hotelBrandHref(g.id)} asChild>
               <Pressable style={StyleSheet.flatten([styles.group, { borderColor: theme.backgroundSelected }])}>
                 <BrandLogo {...groupLogo(g)} name={g.name} width={64} height={40} />
@@ -179,6 +180,7 @@ function SubBrandPage({ b }: { b: SubBrand }) {
           </ThemedText>
         }
       />
+      <SomethingWrong record={{ kind: 'hotel-sub-brand', key: b.name, label: `${b.name} (${g.name})` }} />
     </Screen>
   );
 }

@@ -22,6 +22,7 @@ import { selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, currenciesOf, statusIn, type Wallet } from '@/lib/wallet';
 import { tierMetal } from '@/lib/wallet-art';
 import { usePageMeta } from '@/lib/page-meta';
+import { SomethingWrong } from '@/components/something-wrong';
 
 /**
  * A rewards program's guide, kept light like the airline and hotel brand pages: what it is, how you
@@ -271,6 +272,7 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
           </>
         }
       />
+      <SomethingWrong record={{ kind: 'rewards', key: r.id, label: r.name }} />
     </Screen>
   );
 }

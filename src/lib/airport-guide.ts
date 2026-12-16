@@ -9,7 +9,20 @@ import { AIRPORT_PHOTOS } from './airport-photos-data';
 import { airportPassengers, type Passengers } from './airport-rank';
 import { airportByCode as zoneAirport } from './flight-times';
 import { airportWhere, sameCityAirports } from './geo';
+import { isShown, withAddedSource } from './data-trust';
 import type { Continent } from './places';
+import type { Confidence } from './source-tiers';
+
+/**
+ * How sure we are of an airport's written guide (data-trust.ts). Full guides were checked against the
+ * airport's own site, which is saved with them: verified. The short guide lines were written from memory and
+ * general sources with no links: unverified, so their summary and into-town line stay hidden until the
+ * weekly re-check sources them (name, city and size come from open airport data and always show).
+ */
+export const airportConfidence = (code: string): Confidence => {
+  const d = airportDetail(code);
+  return withAddedSource('airport', code, d?.site?.url ? 'verified' : 'unverified');
+};
 
 export type AirportInfo = {
   code: string;
@@ -66,6 +79,7 @@ export function airportInfo(raw: string | undefined): AirportInfo | null {
     return null;
   }
   const g = guideRows().get(code);
+  const showText = isShown('airport', code, airportConfidence(code));
   const info: AirportInfo = {
     code,
     name: GUIDE_NAMES[code] ?? zone?.name ?? `${where?.city ?? code} Airport`,
@@ -75,8 +89,8 @@ export function airportInfo(raw: string | undefined): AirportInfo | null {
     continent: where?.continent,
     tz: zone?.tz,
     inGuide: !!g,
-    summary: g?.summary,
-    toTown: g?.toTown,
+    summary: showText ? g?.summary : undefined,
+    toTown: showText ? g?.toTown : undefined,
     airlines: g?.airlines ?? [],
     size: where?.size ?? 2,
     passengers: airportPassengers(code),

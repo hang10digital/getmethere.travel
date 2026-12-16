@@ -7,6 +7,8 @@
  * a city has already announced (`dates`) win over the rule for their year. Rule dates are the usual
  * pattern, so the page says to check the official site.
  */
+import { isShown } from './data-trust';
+import { isHintSite, tierOf, type Confidence } from './source-tiers';
 import { useEffect, useState } from 'react';
 
 import { cityKeyOf } from './discover';
@@ -253,6 +255,17 @@ const fromRow = (r: Row): CityEvent => ({
   lastChecked: r.last_checked_at ?? undefined,
 });
 
+/**
+ * How sure we are of an event (data-trust.ts). `official_url` is the organiser's or venue's own site, which
+ * is tier 1 for its own event (source-tiers.ts), so it makes the event verified unless it points at a social
+ * or review site; otherwise the best of `sources` decides (a trusted reference = sourced); nothing, unverified.
+ */
+export function eventConfidence(e: Pick<CityEvent, 'officialUrl' | 'sources'>): Confidence {
+  if (e.officialUrl && !isHintSite(e.officialUrl)) return 'verified';
+  const best = e.sources.reduce<number>((t, u) => (u ? Math.min(t, tierOf(u)) : t), 3);
+  return best === 1 ? 'verified' : best === 2 ? 'sourced' : 'unverified';
+}
+
 const cache = new Map<string, Promise<CityEvent[]>>();
 
 /** A city's events (empty until city-events.sql has run, or for a city with none yet). */
@@ -261,7 +274,8 @@ export function loadCityEvents(cityKey: string): Promise<CityEvent[]> {
   let p = cache.get(cityKey);
   if (!p) {
     p = Promise.resolve(supabase.from('city_events').select('*').eq('city_key', cityKey).eq('hidden', false)).then(
-      ({ data, error }) => (error ? [] : ((data ?? []) as Row[]).map(fromRow)),
+      ({ data, error }) =>
+        error ? [] : ((data ?? []) as Row[]).map(fromRow).filter((e) => isShown('event', e.id, eventConfidence(e))),
       () => [],
     );
     cache.set(cityKey, p);

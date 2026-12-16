@@ -33,6 +33,7 @@ import type { TravelList } from '@/lib/lists';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 import type { Trip } from '@/lib/types';
+import { SomethingWrong } from '@/components/something-wrong';
 
 const PREVIEW = 6;
 
@@ -205,6 +206,7 @@ function Country({ code }: { code: string }) {
           </TripGrid>
         </CitySection>
       )}
+      <SomethingWrong record={{ kind: 'country', key: code, label: name }} />
     </Screen>
   );
 }

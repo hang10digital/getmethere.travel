@@ -30,6 +30,7 @@ import { usePageMeta } from '@/lib/page-meta';
 import { rewardsForAirline, rewardsHref } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, allianceStatus, statusIn } from '@/lib/wallet';
+import { SomethingWrong } from '@/components/something-wrong';
 
 /**
  * An airline's guide, laid out like the city and program guides: a photo of its plane, At a glance, an
@@ -135,6 +136,7 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
 
       <Fares a={a} />
       <MoreAirlines a={a} />
+      <SomethingWrong record={{ kind: 'airline', key: a.code, label: a.name }} />
     </Screen>
   );
 }
