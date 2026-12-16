@@ -54,10 +54,10 @@ export function ExploreTabs({ intro, sub }: { active: ExploreTab; /** A line und
   // put on every Discover page, detail pages included. Here: the section's own tabs and its intro line.
   // Pulled up into the page's top padding, so the tabs sit just under the section band.
   // No intro line under the tabs (Mark, Dec 2026): the page's own content starts right under them, on every
-  // screen. `intro` is still passed by pages as a description of the tab but isn't drawn.
+  // screen, with half the usual page gap below the tabs. `intro` is still passed by pages as a description of the tab but isn't drawn.
   void intro;
   return (
-    <View style={{ gap: Spacing.one, marginTop: sub ? -Spacing.three : 0 }}>
+    <View style={{ gap: Spacing.one, marginTop: sub ? -Spacing.three : 0, marginBottom: sub ? -14 : 0 }}>
       {sub}
     </View>
   );
