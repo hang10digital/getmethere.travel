@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { exploreFilterOptions, findCities } from '@/lib/api';
 
+import { SearchDrop } from './explore-ui';
 import { PlaceField } from './place-field';
 
 /**
@@ -31,7 +30,7 @@ export function usePagedSearch<T>(key: string, fetch: (offset: number, limit: nu
 }
 
 /** The To box as on Discover → Trips: a city, country, continent or any words. */
-export function WhereField({ value, onChange, accessory }: { value: string; onChange: (v: string) => void; /** Beside the box: the ✨ Ask AI switch. */ accessory?: React.ReactNode }) {
+export function WhereField({ value, onChange, accessory }: { value: string; onChange: (v: string) => void; /** Beside it: the ✨ Ask AI switch. */ accessory?: React.ReactNode }) {
   const [known, setKnown] = useState<Set<string>>(new Set());
   const [cityNames, setCityNames] = useState<string[]>([]);
   useLoad(async () => {
@@ -39,10 +38,27 @@ export function WhereField({ value, onChange, accessory }: { value: string; onCh
     setKnown(o.placeKeys);
     setCityNames(c.cities.map((x) => x.name));
   }, 'options');
+  // A chip on the filter line (FilterBar's `search`), not a full-width bar.
   return (
-    <View style={{ zIndex: 10, flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
-      <PlaceField label="Where" value={value} onChange={onChange} placeholder="City, country, continent or anything" continents known={known} extra={cityNames} />
-      {accessory ? <View style={{ justifyContent: 'center' }}>{accessory}</View> : null}
-    </View>
+    <>
+      <SearchDrop label="Where" value={value} onClear={() => onChange('')}>
+        {(close) => (
+          <PlaceField
+            label="Where"
+            value={value}
+            onChange={onChange}
+            placeholder="City, country or continent"
+            continents
+            known={known}
+            extra={cityNames}
+            autoFocus
+            inlineHints
+            onPick={close}
+            onSubmit={close}
+          />
+        )}
+      </SearchDrop>
+      {accessory}
+    </>
   );
 }

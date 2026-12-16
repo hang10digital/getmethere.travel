@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { HScroll } from '@/components/hscroll';
 
@@ -48,10 +49,15 @@ export function SearchBox({
   placeholder,
   compact,
   roomRight,
+  autoFocus,
+  onSubmit,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
+  autoFocus?: boolean;
+  /** Enter / the keyboard's Search key. */
+  onSubmit?: () => void;
   /** A slimmer box for page headers. */
   compact?: boolean;
   /** Space kept on the right for a button inside the box (the ✨ AI switch). */
@@ -64,6 +70,9 @@ export function SearchBox({
       onChangeText={onChange}
       placeholder={placeholder}
       placeholderTextColor={theme.textSecondary}
+      autoFocus={autoFocus}
+      onSubmitEditing={onSubmit}
+      returnKeyType={onSubmit ? 'search' : undefined}
       style={[styles.search, compact && styles.searchCompact, roomRight ? { paddingRight: roomRight } : null, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}
     />
   );
@@ -104,6 +113,60 @@ export function Menu({ open, onClose, children, align = 'left' }: { open: boolea
         <ScrollView style={{ maxHeight: 340 }}>{children}</ScrollView>
       </View>
     </>
+  );
+}
+
+/**
+ * A search as one more filter chip: "🔍 Where", or "Where: Lisbon" once something is typed. A tap opens a
+ * small box under it to type in (`children`, given `close`), so the search, ✨ Ask AI, the filters, the count
+ * and Sort all share one line instead of a full-width search bar on its own row.
+ */
+export function SearchDrop({ label, value, onClear, children }: { label: string; value: string; onClear: () => void; children: (close: () => void) => React.ReactNode }) {
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const [open, setOpen] = useState(false);
+  const [x, setX] = useState(0);
+  const close = () => setOpen(false);
+  const v = value.trim();
+  const active = !!v;
+  // Up to 380 wide; on phones the screen's width, moved left so it never runs off the edge.
+  const room = Math.min(380, width - 48);
+  const shift = Math.max(0, x + room - (width - 48));
+  return (
+    <View style={{ zIndex: open ? 50 : 2 }} onLayout={(e) => setX(e.nativeEvent.layout.x)}>
+      <Pressable
+        onPress={() => setOpen(!open)}
+        accessibilityRole="button"
+        accessibilityLabel={v ? `${label}: ${v}. Change search` : `Search ${label}`}
+        accessibilityState={{ expanded: open }}
+        style={[
+          styles.drop,
+          {
+            borderColor: active ? Accent : open ? theme.textSecondary : theme.backgroundSelected,
+            backgroundColor: active ? AccentTint : theme.background,
+          },
+        ]}>
+        <LineIcon name="search" color={active ? Accent : theme.textSecondary} size={14} />
+        <ThemedText type="small" numberOfLines={1} style={[{ flexShrink: 1 }, active ? { color: Accent, fontWeight: '600' } : undefined]}>
+          {v ? `${label}: ${v}` : label}
+        </ThemedText>
+      </Pressable>
+      {open ? (
+        <>
+          <Pressable onPress={close} style={styles.backdrop} accessibilityLabel="Close search" />
+          <View style={[styles.menu, styles.searchMenu, { left: -shift, width: room, backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+            {children(close)}
+            {v ? (
+              <Pressable onPress={onClear} style={[styles.menuFoot, { borderTopColor: theme.backgroundSelected }]}>
+                <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
+                  Clear
+                </ThemedText>
+              </Pressable>
+            ) : null}
+          </View>
+        </>
+      ) : null}
+    </View>
   );
 }
 
@@ -247,8 +310,11 @@ export function FilterBar<S extends string>({
   onSort,
   action,
   end,
+  search,
   children,
 }: {
+  /** First on the line, before the filters: the SearchDrop(s) and the ✨ Ask AI switch. */
+  search?: React.ReactNode;
   count: number;
   noun: [string, string];
   onClear?: () => void;
@@ -265,6 +331,7 @@ export function FilterBar<S extends string>({
   return (
     <View style={styles.filterBar}>
       <View style={styles.filters}>
+        {search}
         {fields.map((f, i) => (
           // Earlier filters sit above later ones, so an open menu covers the next line when the bar wraps.
           <View key={i} style={{ zIndex: fields.length - i + 2 }}>
@@ -339,6 +406,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one, alignItems: 'baseline' },
   smallTab: { fontSize: 17, lineHeight: 24 },
   off: { opacity: 0.55 },
+  searchMenu: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.two, gap: Spacing.one },
   searchCompact: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, fontSize: 15 },
   search: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 4, fontSize: 16 },
   row: { flexDirection: 'row', gap: Spacing.two },

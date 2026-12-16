@@ -1,9 +1,9 @@
 import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
-import { FilterBar, MultiSelect, ShowMore } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchDrop, ShowMore } from '@/components/explore-ui';
 import { cityHref } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { FindPlannerLink } from '@/components/planner-ui';
@@ -157,37 +157,52 @@ export default function TripsExploreScreen() {
     <Screen>
       <TripTabs active="trips" intro="See where other travellers are going and how they plan it. Copy any trip and make it yours." />
 
-      <View style={{ gap: Spacing.two, zIndex: 10 }}>
-        <AiSearchBar
-          ai={ai}
-          placeholder="Ask: romantic long weekends from San Diego"
-          ideas={['Romantic long weekends from San Diego', 'Family trips to Europe in summer', 'Cheap week-long trips in Asia']}
-          renderOff={(toggle) => (
-            <View style={styles.fields}>
-              <PlaceField
-                label="From"
-                value={filters.from}
-                onChange={(from) => setFilters((f) => ({ ...f, from }))}
-                placeholder="Anywhere"
-                known={fromKnown}
-                idle={homeHint}
-              />
-              <PlaceField
-                label="To"
-                value={filters.to}
-                onChange={(to) => setFilters((f) => ({ ...f, to }))}
-                placeholder="City, country, continent or anything"
-                continents
-                known={toKnown}
-                extra={toExtra}
-              />
-              <View style={styles.toggleCell}>{toggle}</View>
-            </View>
-          )}
-        />
-      </View>
-
       <FilterBar
+        search={
+          <AiSearchBar
+            ai={ai}
+            placeholder="Ask: romantic long weekends from San Diego"
+            ideas={['Romantic long weekends from San Diego', 'Family trips to Europe in summer', 'Cheap week-long trips in Asia']}
+            renderOff={(toggle) => (
+              <>
+                <SearchDrop label="From" value={filters.from} onClear={() => setFilters((f) => ({ ...f, from: '' }))}>
+                  {(close) => (
+                    <PlaceField
+                      label="From"
+                      value={filters.from}
+                      onChange={(from) => setFilters((f) => ({ ...f, from }))}
+                      placeholder="Anywhere"
+                      known={fromKnown}
+                      idle={homeHint}
+                      autoFocus
+                      inlineHints
+                      onPick={close}
+                      onSubmit={close}
+                    />
+                  )}
+                </SearchDrop>
+                <SearchDrop label="To" value={filters.to} onClear={() => setFilters((f) => ({ ...f, to: '' }))}>
+                  {(close) => (
+                    <PlaceField
+                      label="To"
+                      value={filters.to}
+                      onChange={(to) => setFilters((f) => ({ ...f, to }))}
+                      placeholder="City, country or continent"
+                      continents
+                      known={toKnown}
+                      extra={toExtra}
+                      autoFocus
+                      inlineHints
+                      onPick={close}
+                      onSubmit={close}
+                    />
+                  )}
+                </SearchDrop>
+                {toggle}
+              </>
+            )}
+          />
+        }
         count={fit ? fit.length : total}
         noun={['trip', 'trips']}
         onClear={anyFilter ? () => setFilters(EMPTY) : undefined}
@@ -252,13 +267,6 @@ export default function TripsExploreScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  toggleCell: { justifyContent: 'center' },
-  bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
-  sorts: { flexDirection: 'row', gap: Spacing.three },
-});
 
 function PublicTrip({ trip, facts }: { trip: Trip; facts?: TripFacts }) {
   const owner = useStore(selectUser(trip.ownerId), trip.ownerId);

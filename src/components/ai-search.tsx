@@ -333,13 +333,8 @@ export function AiSearchBar({ ai, renderOff, placeholder, ideas }: { ai: AiSearc
     if (on) closeAskBubble();
     else openPageAi();
   };
-  return (
-    <View style={{ gap: Spacing.two }}>
-      {renderOff(<AiToggle on={on} locked={locked} onPress={press} />)}
-      {/* The panel may be closed (or cover the page on phones): say what it's doing here too. */}
-      {ai.busy ? <BusyLine ai={ai} /> : null}
-    </View>
-  );
+  // Inline, so the page can put its search and the switch on the filter line (FilterBar's `search`).
+  return <>{renderOff(<AiToggle on={on} locked={locked} onPress={press} />)}</>;
 }
 
 function BusyLine({ ai }: { ai: AiSearch }) {
@@ -538,8 +533,9 @@ export function WithToggle({ toggle, children }: { toggle: React.ReactNode; chil
 export function AiAnswer({ ai, inPanel }: { ai: AiSearch; inPanel?: boolean }) {
   const theme = useTheme();
   const r = ai.result;
-  // While it's still checking, the line under the search box says so; the answer comes once it's done.
-  if (!r || ai.busy) return null;
+  // While it's still checking, say so here too: the panel may be closed (or cover the page on phones).
+  if (ai.busy) return inPanel ? null : <BusyLine ai={ai} />;
+  if (!r) return null;
   // The check found nothing that fits: Ask AI can still answer from its own knowledge.
   const none = !!r.empty || (!!ai.matches && ai.matches.size === 0);
   const chips: { key: string; label: string; remove?: () => void }[] = [];
@@ -690,8 +686,9 @@ const styles = StyleSheet.create({
     gap: 4,
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 10,
-    height: 32,
+    paddingHorizontal: 12,
+    // The same height as the filter chips it sits between.
+    height: 36,
   },
   withToggle: { position: 'relative', justifyContent: 'center' },
   inside: {

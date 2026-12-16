@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
 import { IdeaTile, RewardsTile, ToolTile } from '@/components/award-ui';
 import { CitySection } from '@/components/city-ui';
-import { FilterBar, MultiSelect, SingleSelect } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchDrop, SingleSelect } from '@/components/explore-ui';
 import { CreateAlertButton } from '@/components/fare-alerts';
 import { PlaceField } from '@/components/place-field';
 import { FlightTabs } from '@/components/flight-tabs';
@@ -247,24 +247,30 @@ function FlightPointsScreenBody() {
     <Screen>
       <FlightTabs active="points" />
 
-      {/* Above the filter bar, so the From and To suggestions open over it. */}
-      <View style={{ zIndex: 20 }}>
-        <AiSearchBar
-          ai={ai}
-          placeholder="Ask: business class to Europe for two"
-          ideas={['Business class to Europe for two', 'Cheap points trips to Asia I can book', 'Nonstop to Hawaii in spring']}
-          renderOff={(toggle) => (
-            <View style={styles.fields}>
-              <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" idle={home ? [{ label: home, detail: 'Home' }] : []} />
-              <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or region" continents known={toKnown} />
-              <View style={styles.alertBits}>{toggle}</View>
-              {/* View switch and alerts share the search row, so search + filters fit in two rows like Deals. */}
-              {alertBits}
-            </View>
-          )}
-        />
-      </View>
       <FilterBar
+        search={
+          <AiSearchBar
+            ai={ai}
+            placeholder="Ask: business class to Europe for two"
+            ideas={['Business class to Europe for two', 'Cheap points trips to Asia I can book', 'Nonstop to Hawaii in spring']}
+            renderOff={(toggle) => (
+              <>
+                <SearchDrop label="From" value={from} onClear={() => setFrom('')}>
+                  {(close) => (
+                    <PlaceField label="From" value={from} onChange={setFrom} placeholder="City or airport" idle={home ? [{ label: home, detail: 'Home' }] : []} autoFocus inlineHints onPick={close} onSubmit={close} />
+                  )}
+                </SearchDrop>
+                <SearchDrop label="To" value={to} onClear={() => setTo('')}>
+                  {(close) => (
+                    <PlaceField label="To" value={to} onChange={setTo} placeholder="City, country or region" continents known={toKnown} autoFocus inlineHints onPick={close} onSubmit={close} />
+                  )}
+                </SearchDrop>
+                {toggle}
+              </>
+            )}
+          />
+        }
+        end={alertBits}
         count={shown.length}
         noun={['deal', 'deals']}
         onClear={filtered ? clear : undefined}
@@ -345,7 +351,6 @@ function FlightPointsScreenBody() {
 
 const styles = StyleSheet.create({
   alertBits: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, zIndex: 20 },
 
 });
 

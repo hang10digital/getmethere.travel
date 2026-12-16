@@ -102,13 +102,15 @@ export default function DiscoverDaysScreen() {
   return (
     <Screen>
       <TripTabs active="days" intro="One real day in a place, stop by stop, from travellers' trips. Add any of them to yours." />
-      <AiSearchBar
-        ai={ai}
-        placeholder="Ask: an easy food day in Lisbon"
-        ideas={['An easy food day in Lisbon', 'A family day out in San Diego', 'A late start and a night out in Tokyo']}
-        renderOff={(toggle) => <WhereField value={to} onChange={setTo} accessory={toggle} />}
-      />
       <FilterBar
+        search={
+          <AiSearchBar
+            ai={ai}
+            placeholder="Ask: an easy food day in Lisbon"
+            ideas={['An easy food day in Lisbon', 'A family day out in San Diego', 'A late start and a night out in Tokyo']}
+            renderOff={(toggle) => <WhereField value={to} onChange={setTo} accessory={toggle} />}
+          />
+        }
         count={fit ? fit.length : found.total}
         noun={['day', 'days']}
         onClear={
