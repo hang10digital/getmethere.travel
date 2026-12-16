@@ -24,9 +24,10 @@ import { alertDestinationCode, alertOrigin, cashBlocker, fareDates, fareKey, mat
 import { fetchFares, type Fare } from './_fares';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 import { pushTo } from './_push';
+import { prefsFor, sendTemplate } from './_email';
+import { commWants, fareBlock } from '../src/lib/email-templates';
 
 const SITE = 'https://getmethere.travel';
-const DOMAIN = (process.env.EMAIL_IN_DOMAIN || 'in.getmethere.travel').toLowerCase();
 /** Keep in step with DEAL_ALERT_PLANS / POINTS_ALERT_PLANS in src/lib/plans.ts. */
 const DEAL_PLANS = ['free', 'traveller', 'explorer', 'jetsetter', 'planner'];
 /** Fare deal alerts checked per person (DEAL_ALERT_LIMIT in plans.ts): the oldest ones, if a plan drops. */
@@ -117,9 +118,6 @@ const route = (a: MatchAlert) => {
 };
 
 const money = (n: number) => `$${n.toLocaleString('en-US')}`;
-const fareLine = (f: MatchFare) =>
-  `${f.toCity} ${money(f.price)}${f.usual ? ` (usually ${money(f.usual)})` : ''} · ${fareDates(f)} · ${f.stops ? `${f.stops} stop${f.stops > 1 ? 's' : ''}` : 'nonstop'}`;
-
 // ── Fares, shared within a run ─────────────────────────────────────────────────────────────────────
 
 type FareCache = { calls: number; got: Map<string, Promise<Fare[] | null>> };
@@ -136,46 +134,15 @@ function faresFor(cache: FareCache, origin: string, destination?: string): Promi
   return p;
 }
 
-// ── Email ───────────────────────────────────────────────────────────────────────────────────────────
+// ── Email (words in Admin → Emails: fare_alert, fare_alert_test) ──────────────────────────────────────
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const stopsWord = (n: number) => (n ? `${n} stop${n > 1 ? 's' : ''}` : 'nonstop');
+const cards = (fares: MatchFare[]) =>
+  fareBlock(fares.map((f) => ({ toCity: f.toCity, price: money(f.price), dates: fareDates(f), stops: stopsWord(f.stops), airline: f.airline, usual: f.usual ? money(f.usual) : undefined, link: f.link })));
 
-async function sendEmail(to: string, subject: string, intro: string, fares: MatchFare[], test: boolean): Promise<boolean> {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return false;
-  const manage = `${SITE}/alerts`;
-  const text = [
-    intro,
-    '',
-    ...fares.map((f) => `${fareLine(f)}\n${f.link}`),
-    '',
-    test ? 'This is a test. Real matches look just like this.' : 'Fares are the lowest found by travellers in the last few days, so check the price before you book.',
-    `Change or pause this alert: ${manage}`,
-  ].join('\n');
-  const html = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;color:#111">
-<p style="font-size:13px;color:#0E9F8B;font-weight:700;margin:0 0 4px">getmethere.travel${test ? ' · test' : ''}</p>
-<h1 style="font-size:20px;margin:0 0 12px">${esc(subject)}</h1>
-<p style="font-size:15px;margin:0 0 16px;color:#444">${esc(intro)}</p>
-${fares
-  .map(
-    (f) => `<a href="${esc(f.link)}" style="display:block;text-decoration:none;color:#111;border:1px solid #e5e5e5;border-radius:12px;padding:12px 14px;margin:0 0 8px">
-<div style="display:flex;justify-content:space-between"><strong style="font-size:16px">${esc(f.toCity)}</strong><strong style="font-size:16px;color:#0E9F8B">${money(f.price)}</strong></div>
-<div style="font-size:13px;color:#666;margin-top:2px">${esc(fareDates(f))} · ${f.stops ? `${f.stops} stop${f.stops > 1 ? 's' : ''}` : 'nonstop'} · ${esc(f.airline)}${f.usual ? ` · usually ${money(f.usual)}` : ''}</div>
-<div style="font-size:13px;color:#0E9F8B;margin-top:6px">See this fare →</div></a>`,
-  )
-  .join('\n')}
-<p style="font-size:12px;color:#888;margin:16px 0 0">${test ? 'This is a test. Real matches look just like this.' : 'Fares are the lowest travellers found in the last few days, so check the price before you book.'}<br/><a href="${manage}" style="color:#888">Change or pause this alert</a></p>
-</div>`;
-  try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: process.env.EMAIL_REPLY_FROM || `getmethere.travel <alerts@${DOMAIN}>`, to: [to], subject, text, html }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+async function sendEmail(svc: Me, userId: string, to: string, headline: string, fares: MatchFare[], extra: { route?: string; intro?: string; test?: boolean }): Promise<boolean> {
+  const r = await sendTemplate(svc, extra.test ? 'fare_alert_test' : 'fare_alert', to, { headline, route: extra.route ?? '', intro: extra.intro ?? '', fares: cards(fares) }, { userId, test: extra.test });
+  return r.ok;
 }
 
 // ── One alert ───────────────────────────────────────────────────────────────────────────────────────
@@ -234,8 +201,9 @@ export async function checkAlert(svc: Me, r: AlertRow, who: Person | undefined, 
     prefer: 'resolution=merge-duplicates,return=minimal',
   });
 
-  // A push to their phone or computer too, if they turned that on (Alerts → Flight day → Notifications).
-  if (made?.length) await pushTo(svc, [r.user_id], { title: note.title, body: note.body, url: '/notifications', tag: `alert-${r.id}` });
+  // A push to their phone or computer too, if they want fare deals pushed (Settings → Notifications).
+  const prefs = (await prefsFor(svc, [r.user_id])).get(r.user_id);
+  if (made?.length && commWants(prefs, 'fare_deals', 'push')) await pushTo(svc, [r.user_id], { title: note.title, body: note.body, url: '/notifications', tag: `alert-${r.id}` });
 
   // Email: when the switch is on, once a day per alert, and within the run's cap.
   let emailed = false;
@@ -244,7 +212,7 @@ export async function checkAlert(svc: Me, r: AlertRow, who: Person | undefined, 
     const to = await emailOf(svc, r.user_id);
     if (to) {
       state.emails++;
-      emailed = await sendEmail(to, title, `New fares for your alert ${route(a)}.`, top, false);
+      emailed = await sendEmail(svc, r.user_id, to, title, top, { route: route(a) });
       if (emailed) await db(svc, `notifications?id=eq.${made[0].id}`, { method: 'PATCH', body: { emailed_at: new Date().toISOString() }, prefer: 'return=minimal' });
     }
   }
@@ -293,7 +261,7 @@ async function sendTest(svc: Me, r: AlertRow, who: Person | undefined): Promise<
       a.kind === 'points'
         ? `A test of your points alert ${route(a)}. When award seats like these open up, the seats, points and booking steps show here. Points alerts start sending once live award seat data is switched on.`
         : `A test of your fare alert ${route(a)}, with fares from today.`;
-    if (to) emailed = await sendEmail(to, title, intro, fares, true);
+    if (to) emailed = await sendEmail(svc, r.user_id, to, `${kindWord} ${route(a)}`, fares, { intro, test: true });
   }
   return reply({ ok: true, emailed });
 }

@@ -40,13 +40,14 @@ import {
 } from '../src/lib/flight-status';
 import type { FollowFlight, FollowPage } from '../src/lib/flight-alerts';
 import type { ItineraryItem } from '../src/lib/types';
+import { commWants, KIND_CATEGORY, type CommPrefs } from '../src/lib/email-templates';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 import { adbFlights, aeroDataBoxReady } from './_aerodatabox';
+import { prefsFor, sendTemplate } from './_email';
 import { pushReady, pushPublicKey, pushTo } from './_push';
 import { allowUse } from './_usage';
 
 const SITE = 'https://getmethere.travel';
-const DOMAIN = (process.env.EMAIL_IN_DOMAIN || 'in.getmethere.travel').toLowerCase();
 /** Paid status calls one run may make. */
 const MAX_CALLS = 40;
 /** Emails from flight alerts in any 24 hours (Resend's free tier is 100 a day, shared with fare alerts). */
@@ -243,29 +244,9 @@ function followerNote(e: FlightEvent, who: string, w: WatchRow, live: FlightLive
 
 // ── Sending ─────────────────────────────────────────────────────────────────────────────────────────
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-
-async function sendEmail(to: string, subject: string, lines: string[], button: { label: string; url: string } | null, footer: string): Promise<boolean> {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return false;
-  const text = [...lines, '', button ? `${button.label}: ${button.url}` : '', footer].join('\n');
-  const html = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;color:#111">
-<p style="font-size:13px;color:#0E9F8B;font-weight:700;margin:0 0 4px">getmethere.travel</p>
-<h1 style="font-size:20px;margin:0 0 12px">${esc(subject)}</h1>
-${lines.map((l) => `<p style="font-size:15px;margin:0 0 10px;color:#333">${esc(l)}</p>`).join('\n')}
-${button ? `<p style="margin:16px 0"><a href="${esc(button.url)}" style="display:inline-block;background:#0E9F8B;color:#fff;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px">${esc(button.label)}</a></p>` : ''}
-<p style="font-size:12px;color:#888;margin:16px 0 0">${esc(footer)}</p>
-</div>`;
-  try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: process.env.EMAIL_REPLY_FROM || `getmethere.travel <alerts@${DOMAIN}>`, to: [to], subject, text, html }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+/** Words in Admin → Emails: flight_day (travellers), flight_share_update and flight_share_invite (family by email). */
+async function sendEmail(svc: Me, key: string, to: string, vars: Record<string, string>, userId?: string, prefs?: CommPrefs): Promise<boolean> {
+  return (await sendTemplate(svc, key, to, vars, { userId, prefs })).ok;
 }
 
 type Run = { svc: Me; settings: Map<string, Settings>; emailsLeft: number; sent: number; pushed: number; emailed: number };
@@ -282,14 +263,17 @@ async function deliver(run: Run, userIds: string[], note: Note, data: Record<str
   });
   if (!made?.length) return;
   run.sent += made.length;
-  const pushIds = made.filter((m) => settingsOf(run, m.user_id).push).map((m) => m.user_id);
+  // Email and push follow Settings → Notifications (flight_day for your own flights, friends for flights you follow).
+  const cat = KIND_CATEGORY[note.kind] ?? 'flight_day';
+  const prefs = await prefsFor(run.svc, made.map((m) => m.user_id));
+  const pushIds = made.filter((m) => commWants(prefs.get(m.user_id), cat, 'push')).map((m) => m.user_id);
   if (pushIds.length) run.pushed += await pushTo(run.svc, pushIds, { title: note.title, body: note.body, url: note.href, tag: note.tag });
   if (!note.email) return;
   for (const m of made) {
-    if (run.emailsLeft <= 0 || !settingsOf(run, m.user_id).email) continue;
+    if (run.emailsLeft <= 0 || !commWants(prefs.get(m.user_id), cat, 'email')) continue;
     const to = await emailOf(run.svc, m.user_id);
     if (!to) continue;
-    const ok = await sendEmail(to, note.title, [note.body], { label: 'Open your trip', url: `${SITE}${note.href}` }, 'Flight day alerts from getmethere.travel. Change them on your Alerts page: ' + `${SITE}/alerts`);
+    const ok = await sendEmail(run.svc, 'flight_day', to, { headline: note.title, detail: note.body, link: `${SITE}${note.href}` }, m.user_id, prefs.get(m.user_id));
     if (ok) {
       run.emailsLeft--;
       run.emailed++;
@@ -440,7 +424,13 @@ export async function runWatch(svc: Me) {
           } else if (f.email && e.type !== 'dep') {
             const mark = `${f.id}:${fn.key}`;
             if (sent.f?.includes(mark) || run.emailsLeft <= 0) continue;
-            const ok = await sendEmail(f.email, fn.title, [fn.body], { label: `See ${who}’s flights`, url: `${SITE}/follow/${f.token}` }, `${who} shares flight updates with you on getmethere.travel. Stop these emails: ${SITE}/follow/${f.token}?stop=1`);
+            const ok = await sendEmail(run.svc, 'flight_share_update', f.email, {
+              headline: fn.title,
+              detail: fn.body,
+              who,
+              link: `${SITE}/follow/${f.token}`,
+              stop_link: `${SITE}/follow/${f.token}?stop=1`,
+            });
             if (ok) {
               run.emailsLeft--;
               run.emailed++;
@@ -601,16 +591,7 @@ export async function POST(request: Request): Promise<Response> {
     if (f.invited_at && Date.now() - Date.parse(f.invited_at) < 24 * HOUR) return reply({ error: 'We sent them the email already today.' }, 429);
     const [p] = (await db<Person[]>(svc, `profiles?select=id,plan,first_name,name&id=eq.${user.id}`)) ?? [];
     const who = firstName(p);
-    const ok = await sendEmail(
-      f.email,
-      `${who} wants to share their flights with you`,
-      [
-        `${f.name ? `Hi ${f.name}, ` : ''}${who} uses getmethere.travel to plan trips and would like you to know when their flights take off and land, and if one is delayed or cancelled.`,
-        'Say yes and we’ll email you on those days only. You can stop any time.',
-      ],
-      { label: 'Yes, send me updates', url: `${SITE}/follow/${f.token}?confirm=1` },
-      `Not for you? Ignore this email and you won’t hear from us. Stop: ${SITE}/follow/${f.token}?stop=1`,
-    );
+    const ok = await sendEmail(svc, 'flight_share_invite', f.email, { who, greeting: f.name ? `Hi ${f.name}, ` : '', confirm_link: `${SITE}/follow/${f.token}?confirm=1` });
     if (!ok) return reply({ error: 'Email isn’t set up yet, so the invite wasn’t sent.' }, 503);
     await db(svc, `travel_followers?id=eq.${f.id}`, { method: 'PATCH', body: { invited_at: new Date().toISOString() }, prefer: 'return=minimal' });
     return reply({ ok: true });

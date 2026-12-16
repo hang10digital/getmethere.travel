@@ -60,6 +60,7 @@ export default function SettingsScreen() {
               <CardAction label="Edit profile (name, username, home, photos)" onPress={() => router.push('/profile/edit')} />
               <CardAction label="Your family (kids, pets)" onPress={() => router.push('/family')} />
               <CardAction label="Cards & memberships" onPress={() => router.push('/wallet')} />
+              <CardAction label="Notifications and emails (what you hear from us)" onPress={() => router.push('/account/notifications')} />
               <CardAction label="Fare and points alerts" onPress={() => router.push('/alerts')} />
               <CardAction label="People (travel friends, following, find travellers)" onPress={() => router.push('/people')} />
               <CardAction label="Pro planner tools" onPress={() => router.push('/pro')} />

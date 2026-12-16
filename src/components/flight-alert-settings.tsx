@@ -126,7 +126,15 @@ export function FlightDaySection({ user }: { user: User }) {
           ) : null}
           <Toggle title="Gate changes" value={settings.gate} disabled={off} onChange={(v) => set({ gate: v })} />
           <Toggle title="Delays and cancellations" text="With what you may be owed when it’s bad." value={settings.delay} disabled={off} onChange={(v) => set({ delay: v })} />
-          <Toggle title="Email me too" text={`The important ones: check-in, delays, cancellations and gate changes, to ${user.email ?? 'your account email'}.`} value={settings.email} disabled={off} onChange={(v) => set({ email: v })} />
+          <ThemedText type="small" themeColor="textSecondary">
+            Email, push and 🔔 for these are in{' '}
+            <Link href="/account/notifications">
+              <ThemedText type="small" style={{ color: Accent }}>
+                Notifications and emails
+              </ThemedText>
+            </Link>
+            .
+          </ThemedText>
           <View style={styles.toggleRow}>
             <View style={{ flex: 1, gap: 2 }}>
               <ThemedText type="smallBold">Notifications on this device</ThemedText>

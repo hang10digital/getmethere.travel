@@ -84,6 +84,8 @@ type Row = {
   actor_id: string | null;
   read_at: string | null;
   emailed_at: string | null;
+  /** False when they turned the 🔔 off for this kind but still get it by email or push (email-templates.sql). */
+  in_bell?: boolean;
   created_at: string;
 };
 
@@ -159,7 +161,7 @@ export async function loadNotifications(force = false): Promise<void> {
     const { data, error } = await supabase!.from('notifications').select('*').order('created_at', { ascending: false }).limit(LIMIT);
     loadedAt = Date.now();
     const missing = !!error && /relation|schema cache|does not exist/i.test(error.message);
-    put({ list: error ? (state.list ?? []) : (data as Row[]).map(toNote), missingTable: missing });
+    put({ list: error ? (state.list ?? []) : (data as Row[]).filter((r) => r.in_bell !== false).map(toNote), missingTable: missing });
   })().finally(() => {
     inflight = null;
   });
