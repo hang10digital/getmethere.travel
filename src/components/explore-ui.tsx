@@ -1,4 +1,3 @@
-import { Link } from 'expo-router';
 import { Children, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
