@@ -357,7 +357,7 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
   // Sydney
   L('SYD', 'The American Express Lounge', 'Terminal 1 (International)', {
     networks: ['centurion'],
-    where: 'International terminal, past passport control, upstairs',
+    where: 'Terminal 1 (International), escalator or lift down to level 1, near gates 50–63',
     highlight: 'Australian wines and a hot menu by local chefs, with views over the airfield.',
   }),
   L('SYD', 'Qantas International Business Lounge', 'Terminal 1 (International)', {
@@ -609,8 +609,7 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
     standout: true,
   }),
   L('FRA', 'Lufthansa Senator Lounge', 'Terminal 1', {
-    status: STAR_GOLD,
-    ticket: 'First class on a Star Alliance flight',
+    ticket: 'Lufthansa Senators and first class passengers; check Lufthansa for the rules',
     where: 'Terminal 1, past security (Schengen and non-Schengen lounges)',
   }),
   // Paris Charles de Gaulle
