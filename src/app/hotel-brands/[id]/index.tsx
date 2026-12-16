@@ -1,18 +1,17 @@
-import { Image } from '@/components/image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Link, useLocalSearchParams } from 'expo-router';
-import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import { ArticleColumns, articleStyles, Callout, InfoTable, ToolsEnd, type ArticleSection, type GlanceFact, type ToolLink } from '@/components/article-ui';
+import { ArticleColumns, articleStyles, Callout, Compare, Faq, IconCards, InfoTable, PointList, TextCards, ToolsEnd, type ArticleSection, type GlanceFact, type ToolLink } from '@/components/article-ui';
 import { BrandHotelList, BrandTrips, hotelsOf, useBrandHotels } from '@/components/brand-hotels';
 import { BrandLogo, brandStyles } from '@/components/brand-ui';
 import { BackLink } from '@/components/hero-top';
-import { PhotoCredit } from '@/components/photo-credit';
+import { HotelPhotoHero } from '@/components/hotel-photo-hero';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { GROUP_GUIDE_CHECKED, groupGuide, heroCredit, heroLink, heroUrl, KIND_TIERS, type GroupTier } from '@/lib/hotel-group-guide';
+import { DIRECT_VS_SITES, groupFull, type GroupFull } from '@/lib/hotel-group-guide-full';
+import { GROUP_GUIDE_CHECKED, groupGuide, KIND_TIERS, type GroupTier } from '@/lib/hotel-group-guide';
 import { brandLogo, groupLogo, hotelBrandById, hotelBrandOf, searchWords, subBrandHref, subBrandLogo, subBrandOf, subBrandsOf, type HotelBrand } from '@/lib/hotel-brands';
 import { centsLabel, pointValue, STATUS_GOALS } from '@/lib/points';
 import { rewardsById, rewardsHref } from '@/lib/rewards';
@@ -68,6 +67,8 @@ function BrandPage({ b }: { b: HotelBrand }) {
   const found = useBrandHotels(searchWords(b), isOurs);
   const tiers = tiersOf(b);
   const brandCount = guide.brandCount ?? (b.brands.length > 1 ? `${b.brands.length}` : undefined);
+  const full = groupFull(b.id);
+  const tierList = program?.tiers ?? full?.program?.tiers ?? [];
 
   const glance: GlanceFact[] = [
     ...(guide.hotels ? [{ icon: 'bed' as const, label: 'Hotels', value: guide.hotels }] : []),
@@ -76,7 +77,7 @@ function BrandPage({ b }: { b: HotelBrand }) {
     ...(guide.founded ? [{ icon: 'calendar' as const, label: 'Founded', value: guide.founded }] : []),
     { icon: 'wallet', label: 'Loyalty program', value: b.loyalty ?? 'None' },
     ...(cents !== undefined ? [{ icon: 'sliders' as const, label: 'Points worth', value: `About ${centsLabel(cents)} each` }] : []),
-    ...(program?.tiers?.length ? [{ icon: 'up' as const, label: 'Status tiers', value: `${program.tiers.length}, ${program.tiers[0].name} to ${program.tiers[program.tiers.length - 1].name}` }] : []),
+    ...(tierList.length ? [{ icon: 'up' as const, label: 'Status tiers', value: `${tierList.length}, ${tierList[0].name} to ${tierList[tierList.length - 1].name}` }] : []),
     ...(found?.hotels.length ? [{ icon: 'luggage' as const, label: 'In our travellers’ trips', value: `${found.hotels.length} ${found.hotels.length === 1 ? 'hotel' : 'hotels'}` }] : []),
     { icon: 'check', label: 'Checked', value: GROUP_GUIDE_CHECKED },
   ];
@@ -85,11 +86,36 @@ function BrandPage({ b }: { b: HotelBrand }) {
   if (tiers.length) {
     sections.push({ id: 'brands', heading: `${b.name}’s brands`, body: <Tiers b={b} tiers={tiers} /> });
   }
-  sections.push({
-    id: 'loyalty',
-    heading: b.loyalty ? `${b.loyalty} in short` : 'Loyalty',
-    body: <Loyalty b={b} mine={mine} freeNights={guide.freeNights} />,
-  });
+  if (full?.pick?.length) {
+    sections.push({ id: 'pick', heading: 'Which brand for your trip', body: <InfoTable head={['Your trip', 'Look at', 'Why']} rows={full.pick.map((r) => [`**${r.trip}**`, r.brands, r.why])} /> });
+  }
+  if (full?.included?.length) sections.push({ id: 'included', heading: 'What rooms include', body: <IconCards items={full.included} /> });
+  if (b.loyalty || !full?.perksWithout) {
+    sections.push({
+      id: 'loyalty',
+      heading: b.loyalty ? `${b.loyalty} in short` : 'Loyalty',
+      body: <Loyalty b={b} mine={mine} freeNights={guide.freeNights} full={full} />,
+    });
+  }
+  if (full?.perksWithout?.length) sections.push({ id: 'perks', heading: 'How to get perks', body: <PointList items={full.perksWithout} icon="gift" /> });
+  if (full?.perks?.length) sections.push({ id: 'status', heading: 'Status perks that matter', body: <PointList items={full.perks} icon="up" /> });
+  if (full?.points?.length) {
+    sections.push({
+      id: 'points',
+      heading: 'Using points well',
+      body: (
+        <View style={{ gap: Spacing.two }}>
+          <PointList items={full.points} icon="wallet" />
+          <Link href={program ? rewardsHref(program.id) : '/hotels/rewards'}>
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              {program ? `The full ${program.name} guide →` : 'Hotel rewards programs compared →'}
+            </ThemedText>
+          </Link>
+        </View>
+      ),
+    });
+  }
+  if (b.loyalty) sections.push({ id: 'direct', heading: 'Book direct or on a booking site?', body: <Compare {...DIRECT_VS_SITES(b.loyalty)} /> });
   sections.push({
     id: 'hotels',
     heading: hotelsOf(b.name)[0].toUpperCase() + hotelsOf(b.name).slice(1),
@@ -103,6 +129,8 @@ function BrandPage({ b }: { b: HotelBrand }) {
     ),
   });
   if (found?.trips.length) sections.push({ id: 'trips', heading: `Trips that stayed with ${b.name}`, body: <BrandTrips trips={found.trips} /> });
+  if (full?.tips.length) sections.push({ id: 'tips', heading: 'Tips', body: <TextCards items={full.tips} /> });
+  if (full?.faq.length) sections.push({ id: 'faq', heading: 'Questions people ask', body: <Faq items={full.faq} /> });
 
   const tools: ToolLink[] = [
     ...(program ? [{ href: rewardsHref(program.id), icon: 'wallet' as const, title: `${program.name} guide`, note: 'Earning, status, free nights and the best uses.' }] : []),
@@ -164,27 +192,8 @@ function BrandPage({ b }: { b: HotelBrand }) {
 
 /** One of the group's landmark hotels, with the group's logo and name over it, and the photo's credit. */
 function Hero({ b }: { b: HotelBrand }) {
-  const { width } = useWindowDimensions();
   const h = groupGuide(b.id).hero!;
-  const phone = width < 700;
-  return (
-    <View style={[styles.hero, { height: phone ? 240 : 340 }]}>
-      <Image source={{ uri: heroUrl(h) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityLabel={h.caption} />
-      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.1)', 'rgba(0,0,0,0.7)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
-      <View style={styles.heroText} pointerEvents="box-none">
-        <BrandLogo {...groupLogo(b)} name={b.name} width={phone ? 88 : 112} height={phone ? 56 : 70} />
-        <View style={{ gap: 2, flexShrink: 1 }}>
-          <ThemedText type="title" style={[brandStyles.name, styles.white, phone && { fontSize: 28, lineHeight: 34 }]} numberOfLines={1}>
-            {b.name}
-          </ThemedText>
-          <ThemedText style={styles.white} numberOfLines={1}>
-            {phone ? b.loyalty : [b.loyalty, h.caption].filter(Boolean).join(' · ')}
-          </ThemedText>
-        </View>
-      </View>
-      <PhotoCredit credit={heroCredit(h)} link={heroLink(h)} />
-    </View>
-  );
+  return <HotelPhotoHero hero={h} logo={groupLogo(b)} name={b.name} line={[b.loyalty, h.caption].filter(Boolean).join(' · ')} phoneLine={b.loyalty} />;
 }
 
 /** The brands, tier by tier: the tier, what to expect, then its logos (each opens the brand's page). */
@@ -232,7 +241,7 @@ function Tiers({ b, tiers }: { b: HotelBrand; tiers: GroupTier[] }) {
 }
 
 /** The program in short: what points are worth, how free nights work, the status tiers, and yours. */
-function Loyalty({ b, mine, freeNights }: { b: HotelBrand; mine?: string; freeNights?: string }) {
+function Loyalty({ b, mine, freeNights, full }: { b: HotelBrand; mine?: string; freeNights?: string; full?: GroupFull }) {
   const theme = useTheme();
   const program = rewardsById(b.program);
   const cents = pointValue(b.program);
@@ -249,7 +258,7 @@ function Loyalty({ b, mine, freeNights }: { b: HotelBrand; mine?: string; freeNi
     <View style={{ gap: Spacing.three }}>
       {mine ? (
         <Callout kind="note" label="Yours" title="" text={mine === 'member' ? `You're a ${b.loyalty} member, so you earn points at every ${b.name} hotel.` : `You have ${mine} status, so your perks apply at every ${b.name} hotel.`} />
-      ) : !program ? (
+      ) : !program && !full?.program ? (
         <ThemedText>Stays at {b.name} hotels earn {b.loyalty} points or perks.</ThemedText>
       ) : null}
       {facts.length ? (
@@ -266,6 +275,8 @@ function Loyalty({ b, mine, freeNights }: { b: HotelBrand; mine?: string; freeNi
       ) : null}
       {program?.tiers?.length ? (
         <InfoTable head={['Status', 'You need', 'Key perks']} rows={program.tiers.map((t) => [mine === t.name ? `**${t.name}** ✓` : `**${t.name}**`, t.needs, t.perks])} note={program.tiersNote} />
+      ) : full?.program ? (
+        <InfoTable head={['Status', 'You need', 'Key perks']} rows={full.program.tiers.map((t) => [`**${t.name}**`, t.needs, t.perks])} note={full.program.note} />
       ) : null}
       <View style={styles.links}>
         {program ? (
@@ -274,6 +285,13 @@ function Loyalty({ b, mine, freeNights }: { b: HotelBrand; mine?: string; freeNi
               How {program.name} works →
             </ThemedText>
           </Link>
+        ) : null}
+        {!program && full?.program ? (
+          <Pressable onPress={() => Linking.openURL(full.program!.site)} accessibilityRole="link">
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              {b.loyalty} site ↗
+            </ThemedText>
+          </Pressable>
         ) : null}
         {b.programInfo ? (
           <Link href="/wallet">
@@ -288,9 +306,6 @@ function Loyalty({ b, mine, freeNights }: { b: HotelBrand; mine?: string; freeNi
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: 20, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#2B2F36' },
-  heroText: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.four, paddingBottom: Spacing.four + 10 },
-  white: { color: '#FFFFFF' },
   meta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: Spacing.two },
   // Text beside the logos when there's room, so a tier with one or two brands stays short.
   tier: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.three, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },

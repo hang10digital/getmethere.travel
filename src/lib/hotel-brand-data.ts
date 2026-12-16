@@ -79,7 +79,7 @@ export const HOTEL_BRANDS: HotelBrandRow[] = [
   {
     id: 'kempinski',
     name: 'Kempinski',
-    loyalty: 'GHA DISCOVERY',
+    loyalty: 'Kempinski DISCOVERY',
     brands: ['Kempinski'],
     summary: "Europe's oldest luxury hotel group, from Berlin, with about 80 grand hotels in Europe, the Middle East, Africa and Asia.",
     match: [w('kempinski|adlon')],
@@ -95,9 +95,9 @@ export const HOTEL_BRANDS: HotelBrandRow[] = [
   {
     id: 'minor',
     name: 'Minor Hotels',
-    loyalty: 'GHA DISCOVERY',
+    loyalty: 'Minor DISCOVERY',
     brands: ['Anantara', 'NH Collection', 'NH Hotels', 'Tivoli', 'Avani', 'nhow', 'Oaks'],
-    summary: 'A Thai group with more than 500 hotels: Anantara resorts in Asia and the Middle East, Tivoli in Portugal and NH city hotels across Europe.',
+    summary: 'A Thai group with more than 640 hotels in 59 countries: Anantara resorts in Asia and the Middle East, Tivoli in Portugal and NH city hotels across Europe.',
     match: [w('anantara|avani|tivoli|nh collection|nh hotel|nhow')],
   },
   {
@@ -105,7 +105,7 @@ export const HOTEL_BRANDS: HotelBrandRow[] = [
     name: 'Meliá',
     loyalty: 'MeliáRewards',
     brands: ['Gran Meliá', 'Meliá', 'ME by Meliá', 'Paradisus', 'INNSiDE', 'Sol'],
-    summary: 'Spain\'s biggest hotel group, with about 350 hotels, many of them beach resorts in Spain, the Caribbean and Asia.',
+    summary: 'Spain\'s biggest hotel group, with more than 380 hotels in over 40 countries, many of them beach resorts in Spain, the Caribbean and Asia.',
     match: [w('meliá|melia|paradisus|innside|me by meli[aá]')],
   },
   {
@@ -159,7 +159,7 @@ export const HOTEL_BRANDS: HotelBrandRow[] = [
     name: 'Radisson',
     loyalty: 'Radisson Rewards',
     brands: ['Radisson Collection', 'Radisson Blu', 'Radisson', 'Radisson RED', 'Park Plaza', 'Park Inn'],
-    summary: 'A Brussels-based group with about 1,500 hotels in Europe, the Middle East, Africa and Asia. In the Americas, Radisson hotels belong to Choice Hotels.',
+    summary: 'A Brussels-based group with about 1,600 hotels open or on the way in Europe, the Middle East, Africa and Asia. In the Americas, Radisson hotels belong to Choice Hotels.',
     match: [w('radisson|park plaza|park inn')],
   },
   {
@@ -183,7 +183,7 @@ export const HOTEL_BRANDS: HotelBrandRow[] = [
     name: 'Best Western',
     loyalty: 'Best Western Rewards',
     brands: ['WorldHotels', 'Best Western Premier', 'Best Western Plus', 'Best Western', 'Sure Hotels', 'Aiden'],
-    summary: 'A group of about 4,000 hotels, each owned on its own, from simple motels to WorldHotels in big cities.',
+    summary: 'About 4,000 independently owned hotels in more than 100 countries, from SureStay roadside hotels to WorldHotels luxury hotels. In 2026 the company took WorldHotels as its main name; the hotels keep their Best Western signs.',
     match: [w('best western|worldhotels|sure hotel|aiden by best western')],
   },
   {
