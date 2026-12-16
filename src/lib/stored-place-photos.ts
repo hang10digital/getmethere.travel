@@ -228,7 +228,7 @@ async function commonsHits(query: string): Promise<Hit[]> {
 
 // Photos of an event or a detail, not the place: a ribbon cutting, a staff photo, a drink or a menu.
 const NOT_THE_PLACE =
-  /\b(ribbon|cutting|team|staff|party|wedding|bride|groom|conference|meeting|award|ceremony|portrait|selfie|menu|cocktails?|beers?|drinks?|cheers|plate|dish|burger|pizza|tree|ornament|postcard|detroit publishing|card|sign|logo|map|construction|demolition|protest|rally|car show)\b/i;
+  /\b(ribbon|cutting|team|staff|party|wedding|bride|groom|conference|meeting|award|ceremony|portrait|selfie|menu|cocktails?|beers?|drinks?|cheers|plate|dish|burger|pizza|tree|ornament|postcard|detroit publishing|card|sign|logo|map|construction|demolition|protest|rally|car show|people|couple|family|friends|guests?|singer|concert|band|gig|performance|interview|celebrity)\b/i;
 
 const LICENCE: Record<string, string> = { by: 'CC BY', 'by-sa': 'CC BY-SA', cc0: 'CC0', pdm: 'public domain' };
 // Openverse lets each browser make about 1,000 searches a day. Once it says "wait", stop asking for this visit.
@@ -296,8 +296,35 @@ export function stayFits(fullName: string, town: string | undefined, title: stri
   // "Hotel del Coronado, Curio Collection by Hilton" → Hotel del Coronado.
   const name = fullName.split(',')[0];
   if (!wordsFit(name, town, title, 'all')) return false;
+  if (someoneAt(name, title)) return false;
   if (!words(name).filter((w) => !words(town ?? '').includes(w)).every((w) => words(title).includes(w))) return false;
   return plain(title) === plain(name) || plain(title).startsWith(plain(name)) || LODGING.test(title);
+}
+
+/**
+ * Words that can come before a hotel's name in a photo's title while the photo is still of the hotel:
+ * a part of it ("Lobby, Park Hyatt Tokyo", "Palm Court, Grove Park Inn") or a view of it.
+ */
+const PART_OF_STAY = new Set(
+  (
+    'the a an of at in from on by view views lobby entrance facade front exterior outside inside interior pool pools rooftop ' +
+    'roof terrace garden gardens courtyard bar restaurant room rooms suite suites bedroom bathroom spa gym hall great grand ' +
+    'palm court atrium lounge library tower building wing main new old north south east west night day dusk sunset sunrise ' +
+    'morning evening aerial floor ground hotel hotels resort beach'
+  ).split(' '),
+);
+
+/**
+ * Whether a photo's title is about something (usually someone) at a hotel, not the hotel itself:
+ * "KENNY G at Park Hyatt, Tokyo" is a portrait, so every word before the hotel's name must be a part of
+ * the hotel or a view of it (or a number, like a year or a room). Titles that start with the name pass.
+ */
+export function someoneAt(name: string, title: string): boolean {
+  const own = new Set(plain(name).split(' ').filter((w) => w.length >= 3 && w !== 'the' && w !== 'and'));
+  const got = plain(title).split(' ').filter(Boolean);
+  const start = got.findIndex((w) => own.has(w));
+  if (start <= 0) return false;
+  return got.slice(0, start).some((w) => !PART_OF_STAY.has(w) && !/^\d+$/.test(w));
 }
 
 /** Words that say what kind of place a name is: "Whaley House" is a house, so "Thomas Whaley" (a portrait) isn't it. */
