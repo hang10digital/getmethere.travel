@@ -636,7 +636,8 @@ export function ShowMore({ shown, total, noun, onPress }: { shown: number; total
 }
 
 const styles = StyleSheet.create({
-  phoneBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, zIndex: 5 },
+  // Both bars pull the first results up by half the page gap: the filters belong to the list under them.
+  phoneBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, zIndex: 5, marginBottom: -12 },
   badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#ffffff', fontSize: 11, lineHeight: 13, fontWeight: '700' },
   sheetBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)' },
@@ -647,7 +648,7 @@ const styles = StyleSheet.create({
   sheetSection: { gap: Spacing.two },
   sheetFoot: { borderTopWidth: 1, padding: Spacing.three },
   showButton: { backgroundColor: Accent, borderRadius: Radius.button, paddingVertical: Spacing.three, alignItems: 'center' },
-  filterBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, zIndex: 5 },
+  filterBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, zIndex: 5, marginBottom: -12 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, flexShrink: 1, zIndex: 3 },
   barEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%', marginLeft: 'auto', zIndex: 2 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 3, maxWidth: 240 },
