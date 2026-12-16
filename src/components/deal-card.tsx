@@ -17,7 +17,8 @@ import type { Heartable } from '@/lib/hearts';
 import type { TripSaveable } from '@/lib/trip-resources';
 import { askToJoin } from '@/lib/join-prompt';
 
-import { HeartButton } from './heart-button';
+import { CardStats } from './card-stats';
+import { useThingStats } from './heart-button';
 import { Photo, standInFor } from './place-card';
 import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
@@ -96,7 +97,7 @@ export function DealCard({
    * putting it on its days (flight fares, whose prices change).
    */
   save?: TripSaveable;
-  /** What the heart keeps, e.g. the hotel. No heart when left out. */
+  /** What the save keeps, e.g. the hotel: shown as the card's icon row (votes, saves, trips) unless `rows` is given. */
   heart?: Heartable;
   /** The thing's own page (e.g. the hotel's place page): the photo and name open it. */
   href?: Href;
@@ -159,7 +160,7 @@ export function DealCard({
             </ThemedText>
           ) : null}
         </View>
-        {rows}
+        {rows ?? (heart ? <HeartStats heart={heart} /> : null)}
         {(Array.isArray(facts) ? facts : [facts]).filter(Boolean).map((line, i) => (
           <View key={i} style={styles.facts}>
             {logo && i === 0 ? <Image source={{ uri: logo }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors /> : null}
@@ -171,7 +172,6 @@ export function DealCard({
         {extra}
       </View>
       <View style={[styles.actions, spreadActions && { justifyContent: 'space-between' }]}>
-        {heart ? <HeartButton thing={heart} look="stat" /> : null}
         {book ? <ActionButton label={`${book.label} ↗`} onPress={book.onPress} primary role="link" /> : null}
         <ActionButton label={busy ? 'Making your trip…' : 'Plan this trip'} onPress={plan} disabled={busy} primary={!book} />
       </View>
@@ -189,6 +189,15 @@ export function DealCard({
       ) : null}
     </View>
   );
+}
+
+/**
+ * The standard icon row for a card with a heart and no rows of its own: votes (shown at 0 for places),
+ * saves, and trips that stayed there, so deal cards look like every other card. Never beside the buttons.
+ */
+function HeartStats({ heart }: { heart: Heartable }) {
+  const stats = useThingStats(heart.kind, heart.key);
+  return <CardStats stats={{ ...stats, trips: stats?.trips ?? 0 }} save={heart} />;
 }
 
 /** "Plan this trip": makes a new trip with these items and opens it (asks signed-out visitors to join first). */
