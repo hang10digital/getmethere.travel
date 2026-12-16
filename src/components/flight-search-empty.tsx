@@ -100,7 +100,8 @@ export function FlightSearchEmpty({ from, onPick, onRoute }: { from: string; onP
       ) : null}
       <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
         <ThemedText style={{ fontSize: 28 }}>🏷️</ThemedText>
-        <View style={{ flex: 1, gap: 2 }}>
+        {/* Wide enough to read in one or two lines; on narrow screens the button drops under it. */}
+        <View style={{ flex: 1, minWidth: 180, gap: 2 }}>
           <ThemedText type="smallBold">Not sure where to go?</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             Browse the cheapest fares right now.
@@ -113,7 +114,7 @@ export function FlightSearchEmpty({ from, onPick, onRoute }: { from: string; onP
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 16 },
+  card: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 999, borderWidth: 1 },
 });

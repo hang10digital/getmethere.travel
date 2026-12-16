@@ -160,7 +160,8 @@ export function FindPlannerLink({ compact }: { compact?: boolean }) {
   return (
     <Pressable onPress={() => router.push('/planners')} accessibilityRole="link" style={[styles.findCard, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText style={{ fontSize: 34 }}>🧭</ThemedText>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      {/* At least 200 wide so the words never stack a letter at a time; the link drops under it on phones. */}
+      <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
         <ThemedText type="smallBold" style={{ fontSize: 17 }}>
           Rather have a person plan it?
         </ThemedText>

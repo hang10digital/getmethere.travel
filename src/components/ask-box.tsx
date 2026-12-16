@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
@@ -21,6 +21,8 @@ import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
  */
 export function AskBox({ place }: { place?: string }) {
   const theme = useTheme();
+  // A phone-width box fits one short line; the long hint would wrap and be cut in half.
+  const phone = useWindowDimensions().width < 500;
   const [text, setText] = useState('');
   const me = useStore(selectCurrentUser);
   // Three ideas from a bigger pool, a new pick each visit (about the city on a city page).
@@ -71,7 +73,7 @@ export function AskBox({ place }: { place?: string }) {
             }
           }}
           maxLength={ASK_MESSAGE_MAX}
-          placeholder={place ? `Where to eat, stay, how to get around ${place}…` : 'Where to go, how to get there, what people love…'}
+          placeholder={phone ? (place ? `Ask about ${place}…` : 'Where to go, how to get there…') : place ? `Where to eat, stay, how to get around ${place}…` : 'Where to go, how to get there, what people love…'}
           placeholderTextColor={theme.textSecondary}
           style={[styles.input, { color: theme.text, height: box.height }]}
           accessibilityLabel={place ? `Ask AI about ${place}` : 'Ask AI a travel question'}
