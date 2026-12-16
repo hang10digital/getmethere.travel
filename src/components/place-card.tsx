@@ -216,7 +216,7 @@ export function PlaceCard({ place, showCity, featured }: { place: Place; showCit
 }
 
 /** A city: big photo with its name, and how much travellers have planned there. */
-export function CityCard({ city, note }: { city: CitySummary; note?: string }) {
+export function CityCard({ city, note, noteLines = 1 }: { city: CitySummary; note?: string; /** Lines the note may take (longer reasons on Where to go lists). */ noteLines?: number }) {
   const cover = useCityCover(city);
   const stats = useThingStats('city', cityHeartKey(city.key));
   return (
@@ -242,7 +242,7 @@ export function CityCard({ city, note }: { city: CitySummary; note?: string }) {
           things={city.thingCount}
         />
         {note ? (
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={noteLines}>
             {note}
           </ThemedText>
         ) : null}

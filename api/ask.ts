@@ -40,6 +40,7 @@ import { beginnerFor } from '../src/lib/rewards-beginner';
 import { REGION_LABELS, SWEET_SPOTS, SWEET_SPOTS_CHECKED, TERMS } from '../src/lib/sweet-spots';
 import { LEARN, learnCover } from '../src/lib/rewards-learn';
 import { howtoPath, howtoText, matchHowtos, TRAVEL_HOWTOS, type TravelHowto } from '../src/lib/travel-howtos';
+import { COLLECTIONS, whereBySlug, WHERE_LISTS, whereText } from '../src/lib/where-to-go';
 import { NEWS, NEWS_TAGS, newsCover, newsDate, newsPath, type NewsPost } from '../src/lib/news-data';
 import { codeForAdvisoryName, LEVELS } from '../src/lib/advisory-names';
 import { COUNTRIES, countryByCode, countryByName } from '../src/lib/countries';
@@ -181,6 +182,12 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
     input_schema: obj({ query: s('The topic in a few words, e.g. "travel insurance", "tipping in Japan", "ETIAS".') }, ['query']),
   },
   {
+    name: 'where_to_go',
+    description:
+      'Our hand-picked "where to go" lists: one for each month of the year (weather, seasons, yearly festivals), plus honeymoon ideas, family-friendly cities and trips on a budget. Use for "where should I go in March", "where is warm in February", "honeymoon ideas", "good cities with kids", "cheap places to travel". Returns the list with a ref (wg1…) for its page; then call find_cities with the cities you suggest to show them as cards.',
+    input_schema: obj({ list: s('A month name ("March"), or "honeymoon", "family" or "budget".') }, ['list']),
+  },
+  {
     name: 'travel_news',
     description:
       'Our travel news posts: dated, sourced changes travellers should know about (entry rules, airline fees and partnerships, airports, points and miles transfers). Use when they ask what is new or changed, about a recent change, or "any news on…". Returns the newest matching posts with refs (nw1…) to show as cards. Never invent news; if nothing matches, say we have no post on it.',
@@ -293,7 +300,7 @@ How to answer:
 - Flights: whenever they ask about flights, fares or flying somewhere, call show_flights (it's the only way a search appears). Never write "here are live fares" or "here's a live search" unless show_flights gave you a ref, and always put that ref in cards.
 - Prefer our data when it fits, and say so naturally ("Travellers on getmethere saved this one 48 times"). Never invent trips, places, prices or saves counts: only state numbers that a tool returned. Flight and hotel prices come from the live search cards, so don't quote prices yourself.
 - For "how do I get from my hotel to X": read my_trips for the hotel's address, explain the best way in a sentence or two (transit, walk, drive, rough time) and add show_directions.
-- Where to go ("where's warm in February", "best food cities", "beach towns near X", "where in Europe in spring"): call find_cities with the destinations you'll suggest (and search_trips when real trips would help), then show the cities we have as cards, best first, and link them. Only suggest places that truly fit; our catalog decides which get cards, not which you name.
+- Where to go ("where's warm in February", "best food cities", "beach towns near X", "where in Europe in spring"): for a month, honeymoon, family or budget question, call where_to_go first (our hand-picked list) and lean on its picks. Then call find_cities with the destinations you'll suggest (and search_trips when real trips would help), then show the cities we have as cards, best first, and link them. Only suggest places that truly fit; our catalog decides which get cards, not which you name.
 - Hotels and where to stay: show real options straight away, without asking for dates first: find_places with category "stay" (the stays travellers saved most) and, when it helps, neighbourhoods. Add show_hotels only when you know the dates; otherwise offer live prices once they say when.
 - "X or Y?", "X vs Y", "which is better": look the options up first when they're places, trips or neighbourhoods we know, then add show_comparison with their refs, and give your pick in a sentence or two.
 - Short follow-ups ("give me three ideas", "more", "cheaper ones", "what about Lisbon") continue the previous question: same kind of thing and same place unless they change it. Hotels stay hotels, restaurants stay restaurants.
@@ -713,6 +720,17 @@ async function countryInfo(ctx: Ctx, input: Record<string, unknown>): Promise<st
   return `${ref} · ${text} ${level} Checked entry rules: ${ENTRY_CHECKED}. More tools: world clock, jet lag planner, public holidays, delay compensation checker at /resources/tools.`;
 }
 
+/** where_to_go: one of our month or collection lists, as text, with a card for its page. */
+function whereToGo(ctx: Ctx, input: Record<string, unknown>): string {
+  const q = norm(str(input.list, 40));
+  const w =
+    WHERE_LISTS.find((l) => norm(l.label) === q || l.slug === q) ??
+    (/honeymoon|romantic|couple/.test(q) ? whereBySlug('honeymoon') : /famil|kid|child/.test(q) ? whereBySlug('family') : /budget|cheap/.test(q) ? whereBySlug('budget') : null);
+  if (!w) return `No list for that. We have one per month, plus: ${COLLECTIONS.map((c) => c.slug).join(', ')}.`;
+  const ref = refFor(ctx, 'wg', { kind: 'howto', path: `/resources/where-to-go/${w.slug}`, title: w.title, blurb: w.intro, travel: true });
+  return `${ref} · ${whereText(w)}`;
+}
+
 /** travel_news: newest posts first; with a query, posts whose words match. */
 function travelNews(ctx: Ctx, input: Record<string, unknown>): string {
   const words = norm(str(input.query, 80)).split(' ').filter((w) => w.length > 2);
@@ -1074,6 +1092,8 @@ async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): 
       return rewardsInfo(ctx, input);
     case 'travel_howtos':
       return travelHowtos(ctx, input);
+    case 'where_to_go':
+      return whereToGo(ctx, input);
     case 'travel_news':
       return travelNews(ctx, input);
     case 'country_info':
@@ -1449,7 +1469,7 @@ export async function POST(request: Request): Promise<Response> {
       if (res.stop_reason === 'tool_use') {
         messages.push({ role: 'assistant', content: res.content });
         const calls = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use').slice(0, 6);
-        if (calls.some((c) => c.name === 'find_cities' || c.name === 'search_trips' || c.name === 'find_places' || c.name === 'find_experiences' || c.name === 'read_guide' || c.name === 'search_lists' || c.name === 'search_days' || c.name === 'neighbourhoods' || c.name === 'travel_brands' || c.name === 'rewards_info' || c.name === 'travel_howtos' || c.name === 'travel_news' || c.name === 'country_info')) lookedUp = true;
+        if (calls.some((c) => c.name === 'find_cities' || c.name === 'search_trips' || c.name === 'find_places' || c.name === 'find_experiences' || c.name === 'read_guide' || c.name === 'search_lists' || c.name === 'search_days' || c.name === 'neighbourhoods' || c.name === 'travel_brands' || c.name === 'rewards_info' || c.name === 'travel_howtos' || c.name === 'travel_news' || c.name === 'where_to_go' || c.name === 'country_info')) lookedUp = true;
         const results = await Promise.all(
           calls.map(async (c) => {
             const out = await runTool(ctx, c.name, (c.input ?? {}) as Record<string, unknown>).catch(() => 'That lookup failed. Carry on without it.');

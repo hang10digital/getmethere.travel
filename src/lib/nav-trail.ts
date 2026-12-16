@@ -57,6 +57,7 @@ const STATIC: Record<string, string> = {
   '/resources/how-tos': 'How-tos',
   '/resources/compare': 'Compare',
   '/resources/news': 'Travel news',
+  '/resources/where-to-go': 'Where to go',
   '/resources/planes': 'Planes',
   '/resources/tools': 'Tools',
   '/resources/countries': 'Countries',
