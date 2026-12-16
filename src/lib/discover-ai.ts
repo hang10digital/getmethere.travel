@@ -37,6 +37,8 @@ export type AiResult = {
   answer: string;
   filters: Record<string, string[] | string>;
   sort: string;
+  /** A follow-up that only changed plain filters: the results already checked can be narrowed for free. */
+  needsCheck: boolean;
   credits?: { used: number; left: number };
 };
 
@@ -72,10 +74,11 @@ async function post<T>(body: object): Promise<T> {
 }
 
 /** Step 1: the question becomes this page's filters and sort. Free. Usually 1 to 3 seconds. */
-export async function askDiscoverAi(req: { page: DiscoverPage; question: string; fields: AiField[]; sorts: { value: string; label: string }[] }): Promise<AiResult> {
+export async function askDiscoverAi(req: { page: DiscoverPage; question: string; earlier?: string[]; fields: AiField[]; sorts: { value: string; label: string }[] }): Promise<AiResult> {
   const body = await post<Partial<AiResult>>({
     page: req.page,
     question: req.question.trim().slice(0, AI_QUESTION_MAX),
+    earlier: req.earlier ?? [],
     today: localToday(),
     fields: req.fields.map((f) => ({ key: f.key, label: f.label, kind: f.kind, hint: f.hint, options: f.kind === 'multi' ? f.options : undefined })),
     sorts: req.sorts,
@@ -86,6 +89,7 @@ export async function askDiscoverAi(req: { page: DiscoverPage; question: string;
     answer: body.answer ?? '',
     filters: body.filters ?? {},
     sort: body.sort ?? '',
+    needsCheck: body.needsCheck !== false,
     credits: body.credits,
   };
 }
@@ -94,6 +98,8 @@ export async function askDiscoverAi(req: { page: DiscoverPage; question: string;
 export async function judgeDiscoverAi(req: {
   page: DiscoverPage;
   question: string;
+  /** Earlier questions in the same search, oldest first. */
+  earlier?: string[];
   noun: string;
   applied: string;
   candidates: { id: string; label: string }[];

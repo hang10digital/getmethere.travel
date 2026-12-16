@@ -342,19 +342,20 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     );
 
   if (!started && panel) {
-    const picks = panel.starters.length ? panel.starters : ideas.slice(0, 4);
+    // Kept light: a short heading, the box, three example questions as plain rows, and past chats and
+    // memory folded behind two small links.
+    const picks = (panel.starters.length ? panel.starters : ideas).slice(0, 3);
     return (
       <View style={{ gap: Spacing.three }}>
         <PanelIntro pageTitle={panel.pageTitle} />
-        <View style={{ gap: Spacing.two }}>
+        {composer(false)}
+        <ErrorText message={error ?? dictation.error} />
+        <View>
           {picks.map((s) => (
             <PanelStarter key={s} text={s} disabled={busy || outOfCredits} onPress={() => send(s)} />
           ))}
         </View>
-        <ErrorText message={error ?? dictation.error} />
-        {composer(false)}
-        <RememberedNotes userId={user.id} compact />
-        {recent.length ? <RecentChats chats={recent.slice(0, 5)} onOpen={openChat} onRemove={removeChat} compact /> : null}
+        <StartFolds userId={user.id} recent={recent.slice(0, 8)} onOpen={openChat} onRemove={removeChat} />
       </View>
     );
   }
@@ -376,9 +377,9 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
           ) : null}
         </AskHero>
         <ErrorText message={error ?? dictation.error} />
-        <RememberedNotes userId={user.id} />
-        <WhatItKnows />
         {recent.length ? <RecentChats chats={recent} onOpen={openChat} onRemove={removeChat} /> : null}
+        <StartFolds userId={user.id} recent={[]} onOpen={openChat} onRemove={removeChat} />
+        <WhatItKnows />
       </View>
     );
   }
@@ -566,28 +567,21 @@ function LockedPill() {
 
 function PanelIntro({ pageTitle }: { pageTitle?: string }) {
   return (
-    <View style={{ gap: Spacing.two }}>
-      <View style={{ gap: 4 }}>
-        <ThemedText style={{ fontSize: 22, lineHeight: 28, fontWeight: '800' }}>Ask anything about travel</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          Answers use trips travellers saved, places they love, live prices and your own trips.
-        </ThemedText>
-      </View>
+    <View style={{ gap: 2 }}>
+      <ThemedText style={{ fontSize: 18, lineHeight: 24, fontWeight: '700' }}>What can I help with?</ThemedText>
       {pageTitle ? (
-        <View style={[styles.aboutPage, { backgroundColor: `${Accent}14` }]}>
-          <LineIcon name="pin" color={Accent} size={13} />
-          <ThemedText type="small" style={{ color: Accent, fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
-            On this page: {pageTitle}
+        <View style={styles.aboutPage}>
+          <LineIcon name="pin" color={Accent} size={12} />
+          <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1, fontSize: 13 }} numberOfLines={1}>
+            {`Knows you're on ${pageTitle}`}
           </ThemedText>
         </View>
       ) : null}
-      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.one }}>
-        Try asking
-      </ThemedText>
     </View>
   );
 }
 
+/** An example question: a plain row, no box. */
 function PanelStarter({ text, onPress, disabled, locked }: { text: string; onPress: () => void; disabled?: boolean; locked?: boolean }) {
   const theme = useTheme();
   return (
@@ -595,12 +589,12 @@ function PanelStarter({ text, onPress, disabled, locked }: { text: string; onPre
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.panelStarter, { borderColor: hovered ? Accent : theme.backgroundSelected, backgroundColor: theme.background, opacity: disabled ? 0.5 : 1 }]}>
-      <ThemedText style={{ fontSize: 15 }}>✨</ThemedText>
-      <ThemedText type="small" style={{ flex: 1, fontWeight: '600', fontSize: 15 }}>
+      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.panelStarter, { backgroundColor: hovered ? theme.backgroundElement : 'transparent', opacity: disabled ? 0.5 : 1 }]}>
+      <ThemedText style={{ fontSize: 13, opacity: 0.8 }}>✨</ThemedText>
+      <ThemedText type="small" style={{ flex: 1, fontSize: 15, color: theme.text }}>
         {text}
       </ThemedText>
-      <LineIcon name={locked ? 'lock' : 'arrowUp'} color={locked ? theme.textSecondary : Accent} size={14} />
+      {locked ? <LineIcon name="lock" color={theme.textSecondary} size={13} /> : null}
     </Pressable>
   );
 }
@@ -616,8 +610,8 @@ export function AskPanelLocked({ pageTitle, starters: picks }: { pageTitle?: str
   return (
     <View style={{ gap: Spacing.three }}>
       <PanelIntro pageTitle={pageTitle} />
-      <View style={{ gap: Spacing.two }}>
-        {(picks.length ? picks : general).map((s) => (
+      <View>
+        {(picks.length ? picks : general).slice(0, 3).map((s) => (
           <PanelStarter key={s} text={s} onPress={() => join(s)} locked />
         ))}
       </View>
@@ -802,11 +796,9 @@ function Remembered({ userId, notes, onUndone }: { userId: string; notes: string
   );
 }
 
-/** What Ask AI remembers about them, each removable. Hidden when there's nothing. */
-function RememberedNotes({ userId, compact }: { userId: string; compact?: boolean }) {
-  const theme = useTheme();
+/** What Ask AI remembers about them (near-duplicates already dropped by loadAskNotes). */
+function useAskNotes(userId: string) {
   const [notes, setNotes] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     void loadAskNotes(userId).then((n) => live && setNotes(n));
@@ -814,7 +806,44 @@ function RememberedNotes({ userId, compact }: { userId: string; compact?: boolea
       live = false;
     };
   }, [userId]);
-  if (!notes.length) return null;
+  return [notes, setNotes] as const;
+}
+
+/**
+ * Under the start screen: "Recent questions" and "What I remember", each a small link that folds open, so
+ * the start stays calm. Hidden when there's nothing behind them.
+ */
+function StartFolds({ userId, recent, onOpen, onRemove }: { userId: string; recent: AskChat[]; onOpen: (c: AskChat) => void; onRemove: (c: AskChat) => void }) {
+  const theme = useTheme();
+  const [notes, setNotes] = useAskNotes(userId);
+  const [open, setOpen] = useState<'recent' | 'memory' | null>(null);
+  const links = [
+    recent.length ? { key: 'recent' as const, icon: 'clock' as const, label: 'Recent questions' } : null,
+    notes.length ? { key: 'memory' as const, icon: 'bookmark' as const, label: `What I remember (${notes.length})` } : null,
+  ].filter((l) => l !== null);
+  if (!links.length) return null;
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <View style={styles.foldLinks}>
+        {links.map((l) => (
+          <Pressable key={l.key} onPress={() => setOpen(open === l.key ? null : l.key)} accessibilityRole="button" accessibilityState={{ expanded: open === l.key }} hitSlop={6} style={styles.pastBtn}>
+            <LineIcon name={l.icon} color={theme.textSecondary} size={14} />
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontWeight: '600' }}>
+              {l.label} {open === l.key ? '▴' : '▾'}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+      {open === 'recent' && recent.length ? <RecentChats chats={recent} onOpen={onOpen} onRemove={onRemove} compact /> : null}
+      {open === 'memory' && notes.length ? <RememberedNotes userId={userId} notes={notes} setNotes={setNotes} /> : null}
+    </View>
+  );
+}
+
+/** What Ask AI remembers about them, each removable. */
+function RememberedNotes({ userId, notes, setNotes }: { userId: string; notes: string[]; setNotes: (n: string[]) => void }) {
+  const theme = useTheme();
+  const [error, setError] = useState<string | null>(null);
   const forget = async (note: string) => {
     const before = notes;
     const next = notes.filter((n) => n !== note);
@@ -829,13 +858,12 @@ function RememberedNotes({ userId, compact }: { userId: string; compact?: boolea
   };
   return (
     <View style={{ gap: Spacing.two }}>
-      <ThemedText style={compact ? styles.panelHeading : styles.sectionTitle}>What Ask AI remembers about you</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Picked up from your questions and used in later answers. Private to you. Tap × to forget one.
       </ThemedText>
       <View style={styles.noteChips}>
         {notes.map((n) => (
-          <View key={n} style={[styles.noteChip, { borderColor: theme.backgroundSelected }]}>
+          <View key={n} style={[styles.noteChip, { backgroundColor: theme.backgroundElement }]}>
             <ThemedText type="small">{n}</ThemedText>
             <Pressable onPress={() => void forget(n)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Forget “${n}”`}>
               <LineIcon name="x" color={theme.textSecondary} size={13} />
@@ -849,15 +877,14 @@ function RememberedNotes({ userId, compact }: { userId: string; compact?: boolea
 }
 
 function WhatItKnows() {
-  const theme = useTheme();
   const wide = useWindowDimensions().width >= 900;
   return (
     <View style={{ gap: Spacing.three }}>
-      <ThemedText style={styles.sectionTitle}>What it knows</ThemedText>
+      <ThemedText style={[styles.sectionTitle, { fontSize: 18, lineHeight: 24 }]}>What it knows</ThemedText>
       <View style={[styles.knowsGrid, { flexDirection: wide ? 'row' : 'column' }]}>
         {KNOWS.map((k) => (
-          <View key={k.title} style={[styles.know, { backgroundColor: theme.backgroundElement }, wide && { flex: 1 }]}>
-            <ThemedText style={{ fontSize: 26 }}>{k.icon}</ThemedText>
+          <View key={k.title} style={[styles.know, wide && { flex: 1 }]}>
+            <ThemedText style={{ fontSize: 20 }}>{k.icon}</ThemedText>
             <ThemedText type="smallBold" style={{ fontSize: 16 }}>
               {k.title}
             </ThemedText>
@@ -875,13 +902,17 @@ function RecentChats({ chats, onOpen, onRemove, compact }: { chats: AskChat[]; o
   const theme = useTheme();
   return (
     <View style={{ gap: Spacing.two }}>
-      <ThemedText style={compact ? styles.panelHeading : styles.sectionTitle}>Your recent questions</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        Private to you. We keep your last 30.
-      </ThemedText>
-      <View style={{ gap: Spacing.one }}>
+      {compact ? null : (
+        <>
+          <ThemedText style={styles.sectionTitle}>Your recent questions</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Private to you. We keep your last 30.
+          </ThemedText>
+        </>
+      )}
+      <View>
         {chats.slice(0, 12).map((c) => (
-          <View key={c.chatId} style={[styles.recentRow, { borderColor: theme.backgroundSelected }]}>
+          <View key={c.chatId} style={[styles.recentRow, { borderColor: compact ? 'transparent' : theme.backgroundSelected }]}>
             <Pressable onPress={() => onOpen(c)} accessibilityRole="link" style={{ flex: 1, flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
               <LineIcon name="chat" color={theme.textSecondary} size={16} />
               <ThemedText numberOfLines={1} style={{ flex: 1 }}>
@@ -1511,7 +1542,7 @@ const styles = StyleSheet.create({
   starterText: { color: '#ffffff', fontSize: 14, fontWeight: '600' },
   sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '800' },
   knowsGrid: { gap: Spacing.three },
-  know: { borderRadius: 18, padding: Spacing.four, gap: Spacing.one },
+  know: { gap: 2, paddingVertical: Spacing.one },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
   // Web only: React Native has no sticky; the page itself scrolls on /ask.
@@ -1523,7 +1554,7 @@ const styles = StyleSheet.create({
   shareBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   sourceRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingTop: 2 },
   noteChips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  noteChip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
+  noteChip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexShrink: 1 },
   userRow: { alignItems: 'flex-end' },
   userBubble: { maxWidth: '80%', borderRadius: 20, borderBottomRightRadius: 6, paddingVertical: Spacing.two + 2, paddingHorizontal: Spacing.three + 2 },
@@ -1534,9 +1565,9 @@ const styles = StyleSheet.create({
   answerText: { fontSize: 16, lineHeight: 24 },
   rowArrow: { position: 'absolute', top: 54, width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center', ...(Platform.OS === 'web' ? ({ boxShadow: '0 2px 8px rgba(0,0,0,0.18)' } as object) : null) },
   answerLink: { color: Accent, fontWeight: '700', textDecorationLine: 'underline' },
-  panelHeading: { fontSize: 15, lineHeight: 20, fontWeight: '800' },
-  panelStarter: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: 10 },
-  aboutPage: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', maxWidth: '100%', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  panelStarter: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 10, paddingHorizontal: Spacing.two, paddingVertical: 8 },
+  foldLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four },
+  aboutPage: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', maxWidth: '100%' },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   followups: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   followup: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
