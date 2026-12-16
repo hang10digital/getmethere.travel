@@ -24,7 +24,7 @@ import { HeroTop } from '@/components/hero-top';
 import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
 import { TripCardsCard } from '@/components/trip-cards';
-import { TripFacts, TripOverview } from '@/components/trip-overview';
+import { TripFacts, TripOverview, TripSummary } from '@/components/trip-overview';
 import { TripStagePill } from '@/components/trip-stage-pill';
 import { TripAlbumSetting } from '@/components/trip-album-card';
 import { TripTools } from '@/components/trip-tools';
@@ -157,6 +157,8 @@ export default function TripScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [chosenTab, setTab] = useState<Tab | null>(null);
   const [sharing, setSharing] = useState(false);
+  // Phones: the side column (route, people, money, cards, every trip tool) lives in a sheet so the itinerary leads.
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [savedView, setView] = useItineraryView();
   const { itineraryView: defaultView, currency: homeCurrency } = usePrefs();
   const moneyCountries = useMemo(() => tripCountries(tripDestinations(items)), [items]);
@@ -1101,39 +1103,40 @@ export default function TripScreen() {
   );
   const print = <PrintTrip trip={trip} items={plan} people={people} planner={isPlanner} costs={money.costs} total={budgetLabel} attachments={attachments} />;
   // Trips abroad: the local money against the viewer's own currency (their display preference).
-  const moneyCard = (compact: boolean) =>
-    moneyCurrencies.length ? <TripMoney currencies={moneyCurrencies} countries={moneyCountries} home={homeCurrency} compact={compact} /> : null;
-  const tools = (compact: boolean) => (
-    <TripTools
-      trip={trip}
-      items={items}
-      planner={isPlanner && onTrip}
-      isOwner={isOwner}
-      compact={compact}
-      print={print}
-      albumUrl={album.url}
-      onManageSharing={isOwner ? () => setTab('settings') : undefined}
-      onDuplicate={onTrip ? onCopy : undefined}
-      onCheck={editable && user && !trip.archived ? () => setChecking(true) : undefined}
-      checkCount={upcomingPlanner ? openIssues.length : 0}
-      onPolls={onTrip && polls.length ? () => setPollsOpen(true) : undefined}
-      pollCount={polls.length}
-      voteCount={pollsToVote}
-      onShareSocial={() => setSocial({ mode: 'video' })}
-      me={onTrip ? user?.id : undefined}
-      onDates={onTrip && user && people.length > 1 && !trip.archived ? () => setDatesOpen(true) : undefined}
-      onPacking={onTrip && user ? () => setPackingOpen(true) : undefined}
-      extra={
-        compact ? (
-          <>
-            {moneyCard(true)}
-            <CountryEssentials countries={moneyCountries} compact />
-          </>
-        ) : null
-      }
-    />
-  );
-  // On the trip: today's card leads the itinerary (phones put it above the route card).
+  const moneyCard = moneyCurrencies.length ? <TripMoney currencies={moneyCurrencies} countries={moneyCountries} home={homeCurrency} /> : null;
+  // In the phone sheet, a tool that opens a page pop-up (or another tab) closes the sheet first.
+  const tools = (inSheet: boolean) => {
+    const go = (fn: (() => void) | undefined) =>
+      fn && inSheet
+        ? () => {
+            setToolsOpen(false);
+            fn();
+          }
+        : fn;
+    return (
+      <TripTools
+        trip={trip}
+        items={items}
+        planner={isPlanner && onTrip}
+        isOwner={isOwner}
+        compact={inSheet}
+        print={print}
+        albumUrl={album.url}
+        onManageSharing={go(isOwner ? () => setTab('settings') : undefined)}
+        onDuplicate={go(onTrip ? onCopy : undefined)}
+        onCheck={go(editable && user && !trip.archived ? () => setChecking(true) : undefined)}
+        checkCount={upcomingPlanner ? openIssues.length : 0}
+        onPolls={go(onTrip && polls.length ? () => setPollsOpen(true) : undefined)}
+        pollCount={polls.length}
+        voteCount={pollsToVote}
+        onShareSocial={go(() => setSocial({ mode: 'video' }))}
+        me={onTrip ? user?.id : undefined}
+        onDates={go(onTrip && user && people.length > 1 && !trip.archived ? () => setDatesOpen(true) : undefined)}
+        onPacking={go(onTrip && user ? () => setPackingOpen(true) : undefined)}
+      />
+    );
+  };
+  // On the trip: today's card leads the itinerary, just above the tabs.
   const ongoing = isTripOngoing(trip) && !trip.archived;
   const todayCard =
     ongoing && tab === 'itinerary' && days.length ? (
@@ -1147,24 +1150,26 @@ export default function TripScreen() {
       />
     ) : null;
   // Route and who's going lead the side column; the small utilities sit in their own card under it.
-  const overview = (compact: boolean) => (
+  // Phones show the same column in the Trip tools sheet: the tools first, as the button promises, then the
+  // cards (the to-do card stays on the itinerary there).
+  const emptyText = editable ? 'Tap + Add for flights, stays and things to do.' : 'Nothing planned yet.';
+  const overview = (inSheet: boolean) => (
     <View style={{ gap: Spacing.three }}>
+      {inSheet ? tools(true) : null}
       <TripOverview
         items={plan}
         today={isTripOngoing(trip) ? tripNow.day : undefined}
-        compact={compact}
         peopleHeading={onTrip ? "Who's going" : 'Planned by'}
-        emptyText={editable ? 'Tap + Add for flights, stays and things to do.' : 'Nothing planned yet.'}
-        after={compact ? tools(true) : null}>
+        emptyText={emptyText}>
         {peopleRow}
       </TripOverview>
-      {compact ? null : todoCard}
-      {compact ? null : moneyCard(false)}
-      {compact ? null : <CountryEssentials countries={moneyCountries} />}
+      {inSheet ? null : todoCard}
+      {moneyCard}
+      <CountryEssentials countries={moneyCountries} />
       {user && onTrip ? (
         <TripCardsCard items={plan} abroad={moneyCurrencies.length > 0} costFor={isPlanner ? costFor : undefined} people={Math.max(1, people.length)} />
       ) : null}
-      {compact ? null : tools(false)}
+      {inSheet ? null : tools(false)}
     </View>
   );
 
@@ -1379,8 +1384,21 @@ export default function TripScreen() {
       />
 
       <View style={wide ? styles.columns : { gap: Spacing.four }}>
-        {wide ? null : todayCard}
-        {wide ? null : overview(true)}
+        {wide ? null : (
+          <TripSummary
+            items={plan}
+            today={isTripOngoing(trip) ? tripNow.day : undefined}
+            emptyText={emptyText}
+            badge={(upcomingPlanner ? openIssues.length : 0) + (onTrip ? pollsToVote : 0)}
+            onOpen={() => setToolsOpen(true)}>
+            {peopleRow}
+          </TripSummary>
+        )}
+        {!wide && toolsOpen ? (
+          <TitledSheet title="Trip tools" onClose={() => setToolsOpen(false)}>
+            {overview(true)}
+          </TitledSheet>
+        ) : null}
         <View style={wide ? styles.mainCol : { gap: Spacing.four }}>
       {onTrip && (
         <ShareSheet
@@ -1466,7 +1484,7 @@ export default function TripScreen() {
         <ShareMoment trip={trip} items={items} today={today} onShare={(mode, story) => setSocial({ mode, story })} />
       ) : null}
 
-      {wide ? todayCard : null}
+      {todayCard}
 
       <View style={{ gap: Spacing.two, zIndex: 10 }}>
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
