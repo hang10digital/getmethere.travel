@@ -30,9 +30,11 @@ import { CARDS } from '@/lib/wallet';
  */
 
 const COMMONS = 'https://upload.wikimedia.org/wikipedia/commons/thumb';
-const PLANE = `${COMMONS}/c/c1/Sunset_from_a_plane_(Unsplash).jpg/1280px-Sunset_from_a_plane_(Unsplash).jpg`;
+// Photos used nowhere else on the site (one photo, one place).
+const PLANE = `${COMMONS}/d/db/Sunset_and_wing_of_a_airplane.jpg/1280px-Sunset_and_wing_of_a_airplane.jpg`;
 const HOTEL = `${COMMONS}/2/25/Hotel_Room_Bed_(40144499253).jpg/1280px-Hotel_Room_Bed_(40144499253).jpg`;
-const CARDS_PHOTO = `${COMMONS}/4/4f/Credit-cards.jpg/1280px-Credit-cards.jpg`;
+const LOBBY = `${COMMONS}/7/77/Lobby_Hotel_Polonia_Warszawa.JPG/1280px-Lobby_Hotel_Polonia_Warszawa.JPG`;
+const JET = `${COMMONS}/f/f8/Sunset_on_a_Jet_Plane_(15634331688).jpg/1280px-Sunset_on_a_Jet_Plane_(15634331688).jpg`;
 
 /** Big welcome offers worth a look, in this order (only ones with a fresh checked offer show). */
 const TOP_OFFERS = ['chase-sapphire-preferred', 'capital-one-venture-x', 'amex-gold', 'chase-sapphire-reserve', 'amex-platinum', 'delta-reserve', 'world-of-hyatt', 'alaska-atmos-summit', 'united-explorer'];
@@ -85,10 +87,10 @@ export default function RewardsHomeScreen() {
         sub: `${o.spend[0].toUpperCase()}${o.spend.slice(1)}. ${g.bestFor}`,
         cta: 'Read the card guide',
         href: cardGuideHref(g.id),
-        photo: CARDS_PHOTO,
+        photo: g.kind === 'hotel' ? LOBBY : JET,
       };
     }),
-    ...news.slice(0, 2).map(
+    ...news.slice(0, 1).map(
       (n): Slide => ({
         key: `news-${n.id}`,
         kicker: `Points news · ${newsDate(n)}`,
@@ -131,9 +133,9 @@ export default function RewardsHomeScreen() {
         </CitySection>
       ) : null}
 
-      {news.length ? (
+      {news.length > 1 ? (
         <CitySection title="Points and miles news" note="New partners, program changes and what to do about them." more={{ href: '/resources?show=news', label: 'All travel news' }}>
-          <NewsTiles posts={news} max={3} />
+          <NewsTiles posts={news.slice(1)} max={3} />
         </CitySection>
       ) : null}
 
