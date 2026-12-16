@@ -38,13 +38,20 @@ async function db<T>(svc: Me, path: string, init: { method?: string; body?: unkn
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
-    if (!res.ok) return null;
     const text = await res.text();
+    if (!res.ok) {
+      lastReadError = `${res.status} ${text.slice(0, 200)}`;
+      return null;
+    }
     return (text ? JSON.parse(text) : ([] as unknown)) as T;
-  } catch {
+  } catch (e) {
+    lastReadError = (e as Error).message;
     return null;
   }
 }
+
+/** Why the last read failed (Supabase's answer), saved with the failed trips so Admin can show it. */
+let lastReadError = '';
 
 const inList = (ids: string[]) => `(${ids.join(',')})`;
 
@@ -125,9 +132,8 @@ export async function runIndex(svc: Me, budgetMs = TIME_BUDGET_MS): Promise<RunR
       itemsOf(svc, ids),
     ]);
     if (!tripRows || !items) {
-      await rpc(svc, 'explore_index_failed', { p_trips: ids, p_error: `Couldn't read the ${tripRows ? 'plans' : 'trips'} from the database.` });
-      failed += ids.length;
-      break;
+      // Reading is the same for every trip, so stop and show the reason (Admin's Build shows it in red).
+      throw new Error(`Couldn't read the ${tripRows ? 'plans' : 'trips'}: ${lastReadError}`);
     }
     const byTrip = new Map<string, ItineraryItem[]>();
     for (const it of items) (byTrip.get(it.tripId) ?? byTrip.set(it.tripId, []).get(it.tripId)!).push(it);
