@@ -61,7 +61,7 @@ const T = {
   currency: { href: '/how-to/currency', icon: 'shuffle', title: 'Currency converter', note: 'What a price abroad is in your own money.' },
   ask: { href: '/ask', icon: 'chat', title: 'Ask AI', note: 'Ask anything about your own trip.' },
   planner: { href: '/trips/ai', icon: 'lightbulb', title: 'AI trip planner', note: 'A whole trip drafted in a minute.' },
-  trips: { href: '/trips', icon: 'calendar', title: 'My trips', note: 'Your trips, plans and saved places.' },
+  trips: { href: '/trips', icon: 'calendar', title: 'My travel', note: 'Your trips, plans and saved places.' },
 } satisfies Record<string, Tool>;
 
 const FIRST_HOWTOS: TravelHowto[] = [

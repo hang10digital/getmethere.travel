@@ -213,7 +213,7 @@ const DOORS: { icon: LineIconName; label: string; hint: string; href: Href }[] =
   { icon: 'plane', label: 'Flight deals', hint: 'Cheap fares from home', href: '/flights' },
   { icon: 'bed', label: 'Hotels', hint: 'Stays and prices', href: '/hotels' },
   { icon: 'wallet', label: 'Points & miles', hint: 'Award deals and guides', href: '/flights/points' },
-  { icon: 'globe', label: 'World', hint: 'Countries, cities, guides', href: '/world' },
+  { icon: 'globe', label: 'Explore', hint: 'Countries, cities, trips, guides', href: '/world' },
   { icon: 'lightbulb', label: 'AI Planner', hint: 'A whole trip in a minute', href: '/trips/ai' },
 ];
 

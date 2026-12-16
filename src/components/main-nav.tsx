@@ -19,10 +19,10 @@ import { discoverSectionFor } from './section-bar';
 import { ThemedText } from './themed-text';
 
 /**
- * The main navigation (Mark, 2026-12-16, design A): Trips first (your own trips, saved and the
- * "Get inspired" row of other travellers' trips), then the five research sections as plain words.
+ * The main navigation (Mark, 2026-12-16, design A): Travel first (your own trips and saved, the old My
+ * travel), then Explore (places and other travellers' trips) and the other research sections as plain words.
  * Wide screens: one header bar. Phones and tablets (< TABS_BELOW): a slim top bar plus bottom tabs
- * Trips · Explore · + · Alerts · Profile, where Explore opens a sheet of the five sections.
+ * Travel · Browse · + · Alerts · Profile, where Browse opens a sheet of the five sections.
  */
 export const TABS_BELOW = 900;
 /** Wide but not roomy (small laptops): the header tightens (no first name, closer words). */
@@ -56,7 +56,7 @@ export function TabSpace({ children }: { children: React.ReactNode }) {
 }
 
 export const SECTIONS: { key: string; label: string; href: '/world' | '/flights' | '/hotels' | '/rewards' | '/resources'; icon: LineIconName; note: string }[] = [
-  { key: 'world', label: 'World', href: '/world', icon: 'globe', note: 'Countries, cities, lists and sample days' },
+  { key: 'world', label: 'Explore', href: '/world', icon: 'globe', note: 'Countries, cities, trips, lists and sample days' },
   { key: 'flights', label: 'Flights', href: '/flights', icon: 'plane', note: 'Deals, search, points, lounges, airports' },
   { key: 'hotels', label: 'Hotels', href: '/hotels', icon: 'bed', note: 'Browse, prices, points stays, brands' },
   { key: 'rewards', label: 'Rewards', href: '/rewards', icon: 'gift', note: 'Programs, cards, transfer bonuses' },
@@ -68,7 +68,7 @@ export function useNavPlace() {
   const pathname = usePathname();
   const sec = discoverSectionFor(pathname);
   const ai = pathname.startsWith('/trips/ai') || pathname === '/ask';
-  const trips = !ai && (pathname.startsWith('/trips') || pathname === '/saved' || sec === 'trips');
+  const trips = !ai && (pathname.startsWith('/trips') || pathname === '/saved');
   return { pathname, trips, ai, section: sec && sec !== 'trips' ? sec : null };
 }
 
@@ -123,9 +123,9 @@ export function BottomTabs() {
       <View
         accessibilityRole="tablist"
         style={[styles.bar, { height: TAB_BAR + insets.bottom, paddingBottom: insets.bottom, backgroundColor: theme.background, borderTopColor: theme.backgroundSelected }]}>
-        <Tab label="Trips" icon="route" on={trips} badge={waiting} onPress={() => go('/trips')} />
+        <Tab label="Travel" icon="route" on={trips} badge={waiting} onPress={() => go('/trips')} />
         {/* In a section, the tab names it (Hotels, Flights...), so you always know where you are. */}
-        <Tab label={cur?.label ?? 'Explore'} icon={cur?.icon ?? 'compass'} on={!!section || sheet} onPress={() => setSheet(true)} />
+        <Tab label={cur?.label ?? 'Browse'} icon={cur?.icon ?? 'compass'} on={!!section || sheet} onPress={() => setSheet(true)} />
         <Pressable
           onPress={() => go(newTrip)}
           accessibilityRole="button"
@@ -192,7 +192,7 @@ function ExploreSheet({ open, current, onClose, onGo }: { open: boolean; current
         <Pressable onPress={() => {}} style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: Spacing.three + insets.bottom }]}>
           <View style={[styles.grab, { backgroundColor: theme.backgroundSelected }]} />
           <ThemedText type="smallBold" style={styles.sheetTitle}>
-            Explore
+            Browse
           </ThemedText>
           {SECTIONS.map((x) => {
             const on = x.key === current;

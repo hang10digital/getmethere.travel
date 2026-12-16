@@ -286,7 +286,7 @@ export function startSession(): () => void {
     }
     const [profile, { data: likes }, { data: follows }] = await Promise.all([
       fetchProfiles([userId]).then((rows) => rows[0]).catch(() => undefined),
-      // Oldest first, so the newest heart is last (My trips → Liked shows newest first).
+      // Oldest first, so the newest heart is last (My travel → Liked shows newest first).
       db().from('trip_likes').select('trip_id, created_at').eq('user_id', userId).order('created_at'),
       // Empty until follows.sql has been run.
       db().from('follows').select('followee_id').eq('follower_id', userId),
@@ -1496,7 +1496,7 @@ export async function toggleLike(tripId: string) {
 
 // ---------- Trips you've hearted ----------
 
-/** Loads the trips you've hearted (ones you can still see), for My trips → Liked. */
+/** Loads the trips you've hearted (ones you can still see), for My travel → Liked. */
 export async function loadLikedTrips() {
   if (!supabase) return;
   const ids = store.getState().likedTripIds;
@@ -1934,7 +1934,7 @@ export async function markCommentsRead(tripId: string) {
   await db().from('trip_comment_reads').upsert({ trip_id: tripId, user_id: me.id, read_at: new Date().toISOString() });
 }
 
-/** Unread chat messages on each of your trips, for My trips. */
+/** Unread chat messages on each of your trips, for My travel. */
 export async function loadUnreadComments() {
   if (!supabase) return;
   const { data, error } = await db().rpc('unread_trip_comments');

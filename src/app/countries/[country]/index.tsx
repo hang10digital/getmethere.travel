@@ -198,7 +198,7 @@ function Country({ code }: { code: string }) {
         <CitySection
           title={`Trips to ${name}`}
           note="Copy any of them and make it yours."
-          more={{ href: `/discover/trips?to=${encodeURIComponent(indexName)}` as never, label: trips.total > PREVIEW ? `View all ${trips.total}` : 'Filter' }}>
+          more={{ href: `/world/trips?to=${encodeURIComponent(indexName)}` as never, label: trips.total > PREVIEW ? `View all ${trips.total}` : 'Filter' }}>
           <TripGrid>
             {trips.trips.map((t) => (
               <TripCard key={t.id} trip={t} />
