@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, 
 import { Image } from '@/components/image';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { CARD_STYLE_LIST, CARD_STYLES, saveCardStyle, savedCardStyle, type CardStyle, type CardStyleId } from '@/lib/card-styles';
 import { leadOf, pollName } from '@/lib/options';
 import { buildRouteScene, canRecordVideo, drawRouteFrame, recordRouteVideo, recordsMp4, routeStill, VIDEO_SECONDS, type RouteScene } from '@/lib/route-video';
 import { canNativeShare, copyText, siteUrl } from '@/lib/share';
@@ -90,6 +91,8 @@ export function TripShareSheet({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [styleId, setStyleId] = useState<CardStyleId>(savedCardStyle);
+  const look = CARD_STYLES[styleId];
 
   // Photos as data: URLs, loaded once for every card.
   const [photos, setPhotos] = useState<Map<string, string> | null>(null);
@@ -154,8 +157,28 @@ export function TripShareSheet({
                   }}
                   accessibilityLabel="What to make"
                 />
-                {mode === 'video' ? <VideoMaker data={data} file={file} onDone={finish} onError={setError} /> : null}
-                {mode === 'post' ? <CarouselMaker data={data} photos={photos} file={file} onDone={finish} onError={setError} /> : null}
+                <View style={{ gap: Spacing.one }}>
+                  <View style={styles.chips}>
+                    {CARD_STYLE_LIST.map((st) => (
+                      <Chip
+                        key={st.id}
+                        label={st.label}
+                        selected={styleId === st.id}
+                        onPress={() => {
+                          setStyleId(st.id);
+                          saveCardStyle(st.id);
+                          setDone(null);
+                          setError(null);
+                        }}
+                      />
+                    ))}
+                  </View>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {look.hint}
+                  </ThemedText>
+                </View>
+                {mode === 'video' ? <VideoMaker key={styleId} data={data} look={look} file={file} onDone={finish} onError={setError} /> : null}
+                {mode === 'post' ? <CarouselMaker data={data} look={look} photos={photos} file={file} onDone={finish} onError={setError} /> : null}
                 {mode === 'story' ? (
                   <>
                     {storyKinds.length > 1 ? (
@@ -184,6 +207,7 @@ export function TripShareSheet({
                     <StoryMaker
                       kind={story}
                       data={data}
+                      look={look}
                       where={where}
                       left={left}
                       photos={photos}
@@ -279,7 +303,7 @@ function LiveCanvas({ scene, height }: { scene: RouteScene | null; height: numbe
   );
 }
 
-function VideoMaker({ data, file, onDone, onError }: { data: TripShareData; file: string; onDone: Done; onError: (m: string | null) => void }) {
+function VideoMaker({ data, look, file, onDone, onError }: { data: TripShareData; look: CardStyle; file: string; onDone: Done; onError: (m: string | null) => void }) {
   const { height: winH } = useWindowDimensions();
   const previewHeight = () => Math.min(460, Math.round(winH * 0.42));
   const [scene, setScene] = useState<RouteScene | null>(null);
@@ -288,13 +312,13 @@ function VideoMaker({ data, file, onDone, onError }: { data: TripShareData; file
   const canRecord = canRecordVideo();
   useEffect(() => {
     let live = true;
-    buildRouteScene(data, STORY)
+    buildRouteScene(data, STORY, look)
       .then((s) => live && setScene(s))
       .catch((e: Error) => live && onError(e.message));
     return () => {
       live = false;
     };
-    // Built once per open tab.
+    // Built once per open tab and style (the parent remounts this on a new style).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const make = async () => {
@@ -311,7 +335,7 @@ function VideoMaker({ data, file, onDone, onError }: { data: TripShareData; file
   };
   const save = async () => {
     if (!video) return;
-    onDone(await saveOrShareFiles([{ blob: video.blob, name: `${file}-route.${video.ext}` }], data.title), 'video');
+    onDone(await saveOrShareFiles([{ blob: video.blob, name: `${file}-route-${look.id}.${video.ext}` }], data.title), 'video');
   };
   return (
     <>
@@ -344,12 +368,14 @@ function VideoMaker({ data, file, onDone, onError }: { data: TripShareData; file
 
 function CarouselMaker({
   data,
+  look,
   photos,
   file,
   onDone,
   onError,
 }: {
   data: TripShareData;
+  look: CardStyle;
   photos: Map<string, string> | null;
   file: string;
   onDone: Done;
@@ -361,26 +387,26 @@ function CarouselMaker({
     if (!photos) return;
     let live = true;
     (async () => {
-      const list: { name: string; make: () => Promise<Blob> }[] = [{ name: 'cover', make: () => svgToPng(coverSlide(data, photos, 0), POST.width, POST.height) }];
-      list.push({ name: 'route', make: async () => routeStill(await buildRouteScene(data, POST)) });
-      if (data.moments.length) list.push({ name: 'moments', make: () => svgToPng(momentsSlide(data, photos), POST.width, POST.height) });
-      if (data.stays.length) list.push({ name: 'stays', make: () => svgToPng(staysSlide(data, photos), POST.width, POST.height) });
-      list.push({ name: 'numbers', make: () => svgToPng(statsSlide(data, photos), POST.width, POST.height) });
+      const list: { name: string; make: () => Promise<Blob> }[] = [{ name: 'cover', make: () => svgToPng(coverSlide(data, photos, 0, look), POST.width, POST.height) }];
+      list.push({ name: 'route', make: async () => routeStill(await buildRouteScene(data, POST, look)) });
+      if (data.moments.length) list.push({ name: 'moments', make: () => svgToPng(momentsSlide(data, photos, undefined, undefined, look), POST.width, POST.height) });
+      if (data.stays.length) list.push({ name: 'stays', make: () => svgToPng(staysSlide(data, photos, undefined, undefined, look), POST.width, POST.height) });
+      list.push({ name: 'numbers', make: () => svgToPng(statsSlide(data, photos, undefined, undefined, look), POST.width, POST.height) });
       // Slide dots need the real count, so redraw with it.
       const n = list.length;
-      list[0].make = () => svgToPng(coverSlide(data, photos, n), POST.width, POST.height);
+      list[0].make = () => svgToPng(coverSlide(data, photos, n, look), POST.width, POST.height);
       const at = (name: string) => list.findIndex((s) => s.name === name);
-      if (at('moments') > 0) list[at('moments')].make = () => svgToPng(momentsSlide(data, photos, at('moments'), n), POST.width, POST.height);
-      if (at('stays') > 0) list[at('stays')].make = () => svgToPng(staysSlide(data, photos, at('stays'), n), POST.width, POST.height);
-      list[at('numbers')].make = () => svgToPng(statsSlide(data, photos, at('numbers'), n), POST.width, POST.height);
-      const made = await Promise.all(list.map(async (s, i) => ({ name: `${file}-${i + 1}-${s.name}.png`, blob: await s.make() })));
+      if (at('moments') > 0) list[at('moments')].make = () => svgToPng(momentsSlide(data, photos, at('moments'), n, look), POST.width, POST.height);
+      if (at('stays') > 0) list[at('stays')].make = () => svgToPng(staysSlide(data, photos, at('stays'), n, look), POST.width, POST.height);
+      list[at('numbers')].make = () => svgToPng(statsSlide(data, photos, at('numbers'), n, look), POST.width, POST.height);
+      const made = await Promise.all(list.map(async (s, i) => ({ name: `${file}-${i + 1}-${s.name}-${look.id}.png`, blob: await s.make() })));
       if (live) setSlides(made.map((m) => ({ ...m, url: URL.createObjectURL(m.blob) })));
     })().catch((e: Error) => live && onError(e.message));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photos]);
+  }, [photos, look]);
   useEffect(() => () => slides?.forEach((s) => URL.revokeObjectURL(s.url)), [slides]);
   return (
     <>
@@ -414,6 +440,7 @@ function CarouselMaker({
 function StoryMaker({
   kind,
   data,
+  look,
   where,
   left,
   photos,
@@ -427,6 +454,7 @@ function StoryMaker({
 }: {
   kind: StoryKind;
   data: TripShareData;
+  look: CardStyle;
   where: string;
   left: number | null;
   photos: Map<string, string> | null;
@@ -443,15 +471,15 @@ function StoryMaker({
   const [pollId, setPollId] = useState<{ choice: string; id: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const choice = poll?.[0]?.details.choice ?? '';
-  const key = `${kind}|${choice}`;
+  const key = `${kind}|${choice}|${look.id}`;
 
   useEffect(() => {
     if (!photos) return;
     let live = true;
     (async () => {
       let blob: Blob;
-      if (kind === 'going') blob = await svgToPng(goingCard(data, where, photos), STORY.width, STORY.height);
-      else if (kind === 'countdown') blob = await svgToPng(countdownCard(data, where, left ?? 0, photos), STORY.width, STORY.height);
+      if (kind === 'going') blob = await svgToPng(goingCard(data, where, photos, look), STORY.width, STORY.height);
+      else if (kind === 'countdown') blob = await svgToPng(countdownCard(data, where, left ?? 0, photos, look), STORY.width, STORY.height);
       else if (kind === 'poll' && poll) {
         // The poll needs its link before the card can say where to vote.
         const input = sharePollInput(poll, photoOf);
@@ -467,6 +495,7 @@ function StoryMaker({
             input.options.map((o) => ({ title: o.title, sub: o.sub, photo: o.photo })),
             pickLabel(id),
             photos,
+            look,
           ),
           STORY.width,
           STORY.height,
@@ -483,6 +512,7 @@ function StoryMaker({
             footer: data.link.replace('…', ''),
           },
           'story',
+          look,
         );
       }
       if (live) setCard((old) => (old && URL.revokeObjectURL(old.url), { key, blob, url: URL.createObjectURL(blob) }));
@@ -506,7 +536,7 @@ function StoryMaker({
         <Button
           label={canNativeShare() ? 'Save or share' : 'Save picture'}
           disabled={!ready}
-          onPress={async () => ready && onDone(await saveOrShareFiles([{ blob: ready.blob, name: `${file}-${kind}.png` }], data.title), 'picture')}
+          onPress={async () => ready && onDone(await saveOrShareFiles([{ blob: ready.blob, name: `${file}-${kind}-${look.id}.png` }], data.title), 'picture')}
         />
       </View>
       {voteLink ? (

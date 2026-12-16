@@ -1,8 +1,8 @@
-import { Accent } from '@/constants/theme';
 
 import { project } from '@/components/world-map';
 
-import { canvasPng, dataUrl, FONT, INK, SOFT, svgImage } from './share-image';
+import { CARD_STYLES, photoStyle, rgba, type CardStyle } from './card-styles';
+import { canvasPng, dataUrl, svgImage } from './share-image';
 import { routeLine, type CardSize, type TripShareData } from './trip-share';
 import { whereIs } from './trip-stats';
 import { WORLD_SHAPES } from './world-map-data';
@@ -32,6 +32,8 @@ export type RouteScene = {
   days: number;
   /** The map is OpenStreetMap's (credit it). */
   osm: boolean;
+  /** The look (colours, type), from the style picker. */
+  style: CardStyle;
 };
 
 // Timeline (seconds).
@@ -77,7 +79,7 @@ type Built = { map: HTMLCanvasElement; xy: { x: number; y: number }[]; tiles: bo
  * When the street map can't load (offline, blocked): the app's own country outlines (Natural Earth, the
  * profile world map's), with the trip's countries a shade lighter. Coarse close up, fine across countries.
  */
-async function outlineMap(stops: { lat: number; lng: number }[], size: CardSize, countries: string[]): Promise<Built> {
+async function outlineMap(stops: { lat: number; lng: number }[], size: CardSize, countries: string[], st: CardStyle): Promise<Built> {
   const W = Math.round(size.width * 1.1);
   const H = Math.round(size.height * 1.1);
   const boxW = size.width * 0.66;
@@ -94,9 +96,9 @@ async function outlineMap(stops: { lat: number; lng: number }[], size: CardSize,
   const mine = new Set(countries);
   const paths = Object.entries(WORLD_SHAPES)
     .filter(([, d]) => d)
-    .map(([code, d]) => `<path d="${d}" fill="${mine.has(code) ? '#2f5a55' : '#223b3d'}"/>`)
+    .map(([code, d]) => `<path d="${d}" fill="${mine.has(code) ? st.map.mine : st.map.land}"/>`)
     .join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${left} ${top} ${W / k} ${H / k}" preserveAspectRatio="none"><rect x="${left}" y="${top}" width="${W / k}" height="${H / k}" fill="#132629"/><g stroke="#0f1a1d" stroke-width="${1.6 / k}" stroke-linejoin="round">${paths}</g></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${left} ${top} ${W / k} ${H / k}" preserveAspectRatio="none"><rect x="${left}" y="${top}" width="${W / k}" height="${H / k}" fill="${st.map.sea}"/><g stroke="${st.map.border}" stroke-width="${1.6 / k}" stroke-linejoin="round">${paths}</g></svg>`;
   const map = document.createElement('canvas');
   map.width = W;
   map.height = H;
@@ -106,7 +108,7 @@ async function outlineMap(stops: { lat: number; lng: number }[], size: CardSize,
 }
 
 /** Where the stops sit on the map, and the map drawn behind them. */
-async function buildMap(stops: { lat: number; lng: number }[], size: CardSize, countries: string[]): Promise<Built> {
+async function buildMap(stops: { lat: number; lng: number }[], size: CardSize, countries: string[], st: CardStyle): Promise<Built> {
   const W = Math.round(size.width * 1.1);
   const H = Math.round(size.height * 1.1);
   // The route sits in the middle of the frame, clear of the title at the top and labels at the bottom.
@@ -129,7 +131,7 @@ async function buildMap(stops: { lat: number; lng: number }[], size: CardSize, c
   map.width = W;
   map.height = H;
   const ctx = map.getContext('2d')!;
-  ctx.fillStyle = '#16282c';
+  ctx.fillStyle = st.map.sea;
   ctx.fillRect(0, 0, W, H);
   const step = TILE * SCALE;
   const jobs: Promise<void>[] = [];
@@ -148,16 +150,16 @@ async function buildMap(stops: { lat: number; lng: number }[], size: CardSize, c
     }
   }
   await Promise.all(jobs);
-  if (got < tried * 0.6) return outlineMap(stops, size, countries);
-  // Tint: grey it, then a deep teal, then darker, so the route and words stand out.
+  if (got < tried * 0.6) return outlineMap(stops, size, countries, st);
+  // Tint: grey it, then the style's map colour, then a wash of the page colour, so the route and words stand out.
   ctx.globalCompositeOperation = 'saturation';
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'multiply';
-  ctx.fillStyle = '#3f6a70';
+  ctx.fillStyle = st.map.tint;
   ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = 'rgba(15,26,29,0.35)';
+  ctx.fillStyle = st.map.wash;
   ctx.fillRect(0, 0, W, H);
   return { map, xy: px.map((p) => ({ x: p.x - left, y: p.y - top })), tiles: true };
 }
@@ -175,7 +177,7 @@ async function loadImage(url: string | null): Promise<HTMLImageElement | null> {
 }
 
 /** Works out the stops' places, fetches the map and the cover. Takes a second or two. */
-export async function buildRouteScene(data: TripShareData, size: CardSize): Promise<RouteScene> {
+export async function buildRouteScene(data: TripShareData, size: CardSize, style: CardStyle = CARD_STYLES.classic): Promise<RouteScene> {
   // The route with home at either end; a trip back home draws as its own arc.
   const named = data.route.length ? data.route : data.cities.map((c) => ({ name: c, nights: 0 }) as TripShareData['route'][number]);
   const coords = await Promise.all(named.map((s) => whereIs(s.name).catch(() => null)));
@@ -191,7 +193,7 @@ export async function buildRouteScene(data: TripShareData, size: CardSize): Prom
   if (away.length >= 2 && away.length < stops.length && span(away) < span(stops) * 0.15) stops = away;
   const start = data.start ? Date.parse(data.start) : NaN;
   const [built, cover] = await Promise.all([
-    stops.length ? buildMap(stops.map((p) => p.at), size, data.countries).catch(() => null) : Promise.resolve(null),
+    stops.length ? buildMap(stops.map((p) => p.at), size, data.countries, style).catch(() => null) : Promise.resolve(null),
     loadImage(data.cover),
   ]);
   const points: Point[] = built
@@ -203,7 +205,7 @@ export async function buildRouteScene(data: TripShareData, size: CardSize): Prom
         day: p.s.day && !Number.isNaN(start) ? Math.round((Date.parse(p.s.day) - start) / 86400000) + 1 : undefined,
       }))
     : [];
-  return { size, map: built?.map ?? null, points, cover, data, days: data.days, osm: !!built?.tiles };
+  return { size, map: built?.map ?? null, points, cover, data, days: data.days, osm: !!built?.tiles, style };
 }
 
 // ---------- Drawing ----------
@@ -235,8 +237,12 @@ function wrap(ctx: CanvasRenderingContext2D, words: string, maxW: number, maxLin
   return out;
 }
 
-function font(ctx: CanvasRenderingContext2D, size: number, weight = 800) {
-  ctx.font = `${weight} ${size}px ${FONT}`;
+/** The style of the frame being drawn (set at the top of drawRouteFrame; the helpers below read it). */
+let S: CardStyle = CARD_STYLES.classic;
+const T = (t: string) => (S.upper ? t.toUpperCase() : t);
+
+function font(ctx: CanvasRenderingContext2D, size: number, weight = S.titleWeight) {
+  ctx.font = `${weight} ${size}px ${S.font}`;
 }
 
 function tag(ctx: CanvasRenderingContext2D, x: number, y: number, size = 30, alpha = 1) {
@@ -247,22 +253,22 @@ function tag(ctx: CanvasRenderingContext2D, x: number, y: number, size = 30, alp
   const b = '.travel';
   const w = ctx.measureText(a + b).width + size * 1.6;
   const h = size * 1.9;
-  ctx.fillStyle = 'rgba(15,26,29,0.72)';
+  ctx.fillStyle = rgba(S.bg, 0.72);
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, h / 2);
+  ctx.roundRect(x, y, w, h, (h / 2) * Math.min(1, S.round));
   ctx.fill();
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = S.ink;
   ctx.textBaseline = 'middle';
   ctx.fillText(a, x + size * 0.8, y + h / 2);
-  ctx.fillStyle = Accent;
+  ctx.fillStyle = S.accent;
   ctx.fillText(b, x + size * 0.8 + ctx.measureText(a).width, y + h / 2);
   ctx.restore();
 }
 
 function fade(ctx: CanvasRenderingContext2D, y: number, h: number, from: number, to: number, W: number) {
   const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, `rgba(15,26,29,${from})`);
-  g.addColorStop(1, `rgba(15,26,29,${to})`);
+  g.addColorStop(0, rgba(S.bg, from));
+  g.addColorStop(1, rgba(S.bg, to));
   ctx.fillStyle = g;
   ctx.fillRect(0, y, W, h);
 }
@@ -283,8 +289,9 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
   const { width: W, height: H } = scene.size;
   const { data, points } = scene;
   const tall = H > W * 1.5;
+  S = scene.style;
   ctx.save();
-  ctx.fillStyle = INK;
+  ctx.fillStyle = S.bg;
   ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'alphabetic';
 
@@ -297,8 +304,8 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
     ctx.drawImage(scene.map, (W - mw) / 2, (H - mh) / 2, mw, mh);
   } else {
     const g = ctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, '#12383d');
-    g.addColorStop(1, INK);
+    g.addColorStop(0, S.panel);
+    g.addColorStop(1, S.bg);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }
@@ -331,10 +338,10 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
         const u = Math.min(part, k / steps);
         ctx.lineTo(bez(a.x, c.x, b.x, u), bez(a.y, c.y, b.y, u));
       }
-      ctx.strokeStyle = 'rgba(14,159,139,0.35)';
+      ctx.strokeStyle = rgba(S.accent, 0.35);
       ctx.lineWidth = 22;
       ctx.stroke();
-      ctx.strokeStyle = Accent;
+      ctx.strokeStyle = S.accent;
       ctx.lineWidth = 9;
       if (b.home) ctx.setLineDash([2, 18]);
       ctx.stroke();
@@ -344,7 +351,7 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
         const u = part;
         ctx.beginPath();
         ctx.arc(bez(a.x, c.x, b.x, u), bez(a.y, c.y, b.y, u), 14, 0, Math.PI * 2);
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = S.ink;
         ctx.fill();
       }
       if (part >= 1) reached = i + 1;
@@ -362,7 +369,7 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
     const s = still ? 1 : pop(appear);
     ctx.beginPath();
     ctx.arc(p.x, p.y, 22 * s, 0, Math.PI * 2);
-    ctx.fillStyle = p.home ? '#fff' : Accent;
+    ctx.fillStyle = p.home ? S.ink : S.accent;
     ctx.fill();
     ctx.lineWidth = 7;
     ctx.strokeStyle = '#fff';
@@ -372,7 +379,7 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
       const ring = ((t - ROUTE_START) % 1.4) / 1.4;
       ctx.beginPath();
       ctx.arc(p.x, p.y, 22 + ring * 90, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(14,159,139,${0.8 * (1 - ring)})`;
+      ctx.strokeStyle = rgba(S.accent, 0.8 * (1 - ring));
       ctx.lineWidth = 6;
       ctx.stroke();
     }
@@ -393,23 +400,23 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
       if (bx < o.x + o.w && o.x < bx + bw && by < o.y + o.h + 10 && o.y < by + bh + 10) by = o.y + o.h + 12;
     }
     placed.push({ x: bx, y: by, w: bw, h: bh });
-    ctx.fillStyle = 'rgba(15,26,29,0.82)';
+    ctx.fillStyle = rgba(S.bg, 0.86);
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, bh, 18);
+    ctx.roundRect(bx, by, bw, bh, 18 * Math.min(1, S.round));
     ctx.fill();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = S.ink;
     font(ctx, labelSize);
     ctx.fillText(p.name, bx + 22, by + labelSize * 1.05);
     if (sub) {
       font(ctx, labelSize * 0.62, 700);
-      ctx.fillStyle = Accent;
+      ctx.fillStyle = S.accent;
       ctx.fillText(sub.toUpperCase(), bx + 22, by + labelSize * 1.72);
     }
     ctx.globalAlpha = 1;
   });
   if (scene.osm) {
     font(ctx, 18, 400);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillStyle = rgba(S.ink, 0.55);
     ctx.textAlign = 'right';
     ctx.fillText('© OpenStreetMap contributors', W - 24, H - 18);
     ctx.textAlign = 'left';
@@ -419,24 +426,24 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
   const pad = 64;
   tag(ctx, pad - 8, tall ? 70 : 48, tall ? 30 : 26);
   font(ctx, tall ? 64 : 54);
-  ctx.fillStyle = '#fff';
-  const titleLines = wrap(ctx, data.title, W - pad * 2, 2);
+  ctx.fillStyle = S.ink;
+  const titleLines = wrap(ctx, T(data.title), W - pad * 2, 2);
   titleLines.forEach((l, i) => ctx.fillText(l, pad, (tall ? 230 : 170) + i * (tall ? 72 : 60)));
   if (scene.days) {
     const lastDay = pts.slice(0, reached + 1).reduce((d, p) => (p.day && !p.home ? Math.max(d, p.day) : d), 1);
     const day = still ? scene.days : Math.min(scene.days, Math.max(1, Math.round(routeT >= 1 ? scene.days : lastDay)));
     font(ctx, tall ? 34 : 28, 800);
-    ctx.fillStyle = Accent;
+    ctx.fillStyle = S.accent;
     ctx.fillText(`DAY ${day} OF ${scene.days}`.split('').join(String.fromCharCode(8202)), pad, (tall ? 230 : 170) + titleLines.length * (tall ? 72 : 60) - 6);
   }
   // Bottom line: the route in words.
   font(ctx, tall ? 40 : 34, 700);
-  ctx.fillStyle = '#e4ecea';
+  ctx.fillStyle = S.ink;
   const line = wrap(ctx, routeLine(data.cities, 5) || data.when, W - pad * 2, 2);
   line.forEach((l, i) => ctx.fillText(l, pad, H - (tall ? 210 : 120) + i * 50));
   if (data.when && tall) {
     font(ctx, 32, 400);
-    ctx.fillStyle = SOFT;
+    ctx.fillStyle = S.sub;
     ctx.fillText(data.when, pad, H - 120);
   }
 
@@ -448,8 +455,10 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
   // --- The cover at the start, fading into the map. ---
   const coverA = 1 - clamp((t - COVER_END) / MAP_IN);
   if (coverA > 0) {
+    const page = S;
+    S = photoStyle(page);
     ctx.globalAlpha = coverA;
-    ctx.fillStyle = INK;
+    ctx.fillStyle = S.bg;
     ctx.fillRect(0, 0, W, H);
     if (scene.cover) coverFit(ctx, scene.cover, W, H, 1 + 0.08 * clamp(t / COVER_END));
     fade(ctx, H * 0.4, H * 0.6, 0, 0.92, W);
@@ -459,50 +468,51 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
     ctx.globalAlpha = coverA * inT;
     const yOff = (1 - inT) * 40;
     font(ctx, tall ? 104 : 88);
-    const big = wrap(ctx, data.title, W - pad * 2, 3);
+    const big = wrap(ctx, T(data.title), W - pad * 2, 3);
     const base = H - (tall ? 420 : 300) + yOff;
     font(ctx, tall ? 36 : 30, 800);
-    ctx.fillStyle = Accent;
+    ctx.fillStyle = S.accent;
     const kicker = [data.days ? `${data.days} DAYS` : '', data.cities.length > 1 ? `${data.cities.length} CITIES` : data.cities[0]?.toUpperCase() ?? ''].filter(Boolean).join(' · ');
     ctx.fillText(kicker, pad, base - (big.length - 1) * (tall ? 110 : 94) - (tall ? 104 : 88) - 28);
     font(ctx, tall ? 104 : 88);
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = S.ink;
     big.forEach((l, i) => ctx.fillText(l, pad, base - (big.length - 1 - i) * (tall ? 110 : 94)));
     if (data.when) {
       font(ctx, tall ? 40 : 34, 400);
-      ctx.fillStyle = SOFT;
+      ctx.fillStyle = S.sub;
       ctx.fillText(data.when, pad, base + (tall ? 80 : 64));
     }
     ctx.globalAlpha = 1;
+    S = page;
   }
 
   // --- End card. ---
   const endA = clamp((t - ROUTE_END) / END_FADE);
   if (endA > 0) {
     ctx.globalAlpha = endA * 0.93;
-    ctx.fillStyle = INK;
+    ctx.fillStyle = S.bg;
     ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = endA;
     ctx.textAlign = 'center';
     font(ctx, tall ? 88 : 72);
-    ctx.fillStyle = '#fff';
-    const big = wrap(ctx, data.title, W - pad * 2, 3);
+    ctx.fillStyle = S.ink;
+    const big = wrap(ctx, T(data.title), W - pad * 2, 3);
     const mid = H / 2 - 120;
     big.forEach((l, i) => ctx.fillText(l, W / 2, mid - (big.length - 1 - i) * (tall ? 96 : 80)));
     font(ctx, tall ? 40 : 34, 700);
-    ctx.fillStyle = Accent;
+    ctx.fillStyle = S.accent;
     ctx.fillText([data.days ? `${data.days} days` : '', data.flags].filter(Boolean).join('  '), W / 2, mid + 80);
     font(ctx, tall ? 36 : 30, 400);
-    ctx.fillStyle = SOFT;
+    ctx.fillStyle = S.sub;
     ctx.fillText('Plan a trip like this, free, on', W / 2, mid + 210);
     ctx.textAlign = 'left';
     font(ctx, tall ? 46 : 40);
     const w = ctx.measureText('getmethere.travel').width + 80;
-    ctx.fillStyle = Accent;
+    ctx.fillStyle = S.accent;
     ctx.beginPath();
-    ctx.roundRect(W / 2 - w / 2, mid + 250, w, 96, 48);
+    ctx.roundRect(W / 2 - w / 2, mid + 250, w, 96, 48 * Math.min(1, S.round));
     ctx.fill();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = S.onAccent;
     ctx.textAlign = 'center';
     ctx.fillText('getmethere.travel', W / 2, mid + 314);
     ctx.textAlign = 'left';
