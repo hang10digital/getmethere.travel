@@ -210,14 +210,14 @@ export async function buildRouteScene(data: TripShareData, size: CardSize, style
 
 // ---------- Drawing ----------
 
-function coverFit(ctx: CanvasRenderingContext2D, img: HTMLImageElement, W: number, H: number, zoom: number) {
+export function coverFit(ctx: CanvasRenderingContext2D, img: HTMLImageElement, W: number, H: number, zoom: number) {
   const s = Math.max(W / img.width, H / img.height) * zoom;
   const w = img.width * s;
   const h = img.height * s;
   ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
 }
 
-function wrap(ctx: CanvasRenderingContext2D, words: string, maxW: number, maxLines: number): string[] {
+export function wrap(ctx: CanvasRenderingContext2D, words: string, maxW: number, maxLines: number): string[] {
   const out: string[] = [];
   let cur = '';
   for (const w of words.split(/\s+/)) {
@@ -835,14 +835,26 @@ export const recordsMp4 = () => videoType()?.ext === 'mp4';
  * Plays the animation once on an off-screen canvas and records it. Takes as long as the video (10s);
  * `onProgress` gets 0 to 1.
  */
-export async function recordRouteVideo(scene: RouteScene, onProgress?: (p: number) => void): Promise<{ blob: Blob; ext: string }> {
+export const recordRouteVideo = (scene: RouteScene, onProgress?: (p: number) => void) =>
+  recordCanvasVideo(scene.size, VIDEO_SECONDS, (ctx, t) => drawRouteFrame(ctx, scene, t), onProgress);
+
+/**
+ * Records any canvas animation: `draw(ctx, t)` paints the frame at t seconds, played once in real time for
+ * `seconds` (the route video, the photo reel). `onProgress` gets 0 to 1.
+ */
+export async function recordCanvasVideo(
+  size: CardSize,
+  seconds: number,
+  draw: (ctx: CanvasRenderingContext2D, t: number) => void,
+  onProgress?: (p: number) => void,
+): Promise<{ blob: Blob; ext: string }> {
   const type = videoType();
   if (!type) throw new Error('This browser can’t make videos. Try Chrome or Safari.');
   const c = document.createElement('canvas');
-  c.width = scene.size.width;
-  c.height = scene.size.height;
+  c.width = size.width;
+  c.height = size.height;
   const ctx = c.getContext('2d')!;
-  drawRouteFrame(ctx, scene, 0);
+  draw(ctx, 0);
   const stream = c.captureStream(FPS);
   const rec = new MediaRecorder(stream, { mimeType: type.mime, videoBitsPerSecond: 8_000_000 });
   const chunks: Blob[] = [];
@@ -853,9 +865,9 @@ export async function recordRouteVideo(scene: RouteScene, onProgress?: (p: numbe
   await new Promise<void>((resolve) => {
     const tick = () => {
       const t = (performance.now() - t0) / 1000;
-      drawRouteFrame(ctx, scene, Math.min(t, VIDEO_SECONDS));
-      onProgress?.(clamp(t / VIDEO_SECONDS));
-      if (t >= VIDEO_SECONDS + 0.15) return resolve();
+      draw(ctx, Math.min(t, seconds));
+      onProgress?.(clamp(t / seconds));
+      if (t >= seconds + 0.15) return resolve();
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);

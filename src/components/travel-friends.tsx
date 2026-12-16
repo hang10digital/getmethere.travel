@@ -190,7 +190,7 @@ function FriendTile({ person, trips, onRemove }: { person: User; trips: number; 
 }
 
 /** Invite by email (they're connected when they sign up) or copy a personal invite link. */
-function InviteBox({ me, onError }: { me: User; onError: (message: string | null) => void }) {
+export function InviteBox({ me, onError }: { me: User; onError: (message: string | null) => void }) {
   const theme = useTheme();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState<string | null>(null);

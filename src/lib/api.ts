@@ -2275,6 +2275,122 @@ export async function searchPublicTrips(search: TripSearch, offset = 0, limit = 
   return { trips: list.slice(offset, offset + limit), facts, total: list.length };
 }
 
+// ---------- Friends' trips (friend-trips.sql) ----------
+
+/** Travel → Friends sections: travelling today, coming up, back from, and no dates yet. */
+export type FriendSection = 'now' | 'soon' | 'back' | 'undated';
+export type FriendTripPage = { trips: Trip[]; friendsOf: Map<string, string[]>; facts: Map<string, TripFacts>; total: number; missing?: boolean };
+export type FriendPlace = { place: string; friendIds: string[]; trips: number; nextStart: string | null; photo: string | null };
+
+const friendSectionOf = (t: Trip, today: string): FriendSection => {
+  if (!t.startDate) return 'undated';
+  const end = t.endDate ?? t.startDate;
+  return t.startDate > today ? 'soon' : end < today ? 'back' : 'now';
+};
+
+/**
+ * Demo mode (and the rule the database follows, friend_trip_rows in friend-trips.sql): your travel friends' trips
+ * that you're allowed to see. Public ones, and any trip you're on; never your own, archived trips or templates.
+ * A friend counts if they own it or are going (not "Can't make it", not an unanswered invite).
+ */
+function localFriendTrips(today: string) {
+  const state = storeSnapshot();
+  const me = state.currentUserId;
+  if (!me) return [];
+  const friends = new Set(store.friendLists(store.selectFriendships(state), me).friends);
+  const hideUpcoming = new Set(state.users.filter((u) => friends.has(u.id) && u.showUpcomingTrips === false).map((u) => u.id));
+  const out: { trip: Trip; friendIds: string[]; place?: string }[] = [];
+  for (const t of state.trips) {
+    if (t.ownerId === me || t.archived || t.isTemplate) continue;
+    const going = membersOf(t).filter((m) => m.rsvp !== 'no' && m.rsvp !== 'invited').map((m) => m.userId);
+    let ids = [t.ownerId, ...going].filter((id) => friends.has(id));
+    if (!ids.length) continue;
+    const onIt = t.memberIds.includes(me);
+    if (!onIt && t.visibility !== 'public') continue;
+    if (!onIt && t.startDate && t.startDate > today) ids = ids.filter((id) => !hideUpcoming.has(id));
+    if (!ids.length) continue;
+    const place = t.destination?.trim() || tripFacts(t, state.items.filter((i) => i.tripId === t.id)).places[0];
+    out.push({ trip: t, friendIds: [...new Set(ids)], place });
+  }
+  return out;
+}
+
+/** One section of Travel → Friends, a page at a time. `place` narrows to one place from friendPlaces. */
+export async function loadFriendTrips(section: FriendSection, today: string, place: string | null, offset = 0, limit = 12): Promise<FriendTripPage> {
+  if (!supabase) {
+    const all = localFriendTrips(today).filter((r) => friendSectionOf(r.trip, today) === section && (!place || r.place?.toLowerCase() === place.toLowerCase()));
+    const end = (t: Trip) => t.endDate ?? t.startDate ?? '';
+    all.sort((a, b) =>
+      section === 'now' ? end(a.trip).localeCompare(end(b.trip))
+        : section === 'soon' ? a.trip.startDate!.localeCompare(b.trip.startDate!)
+          : section === 'back' ? end(b.trip).localeCompare(end(a.trip))
+            : b.trip.createdAt.localeCompare(a.trip.createdAt),
+    );
+    const page = all.slice(offset, offset + limit);
+    const state = storeSnapshot();
+    return {
+      trips: page.map((r) => r.trip),
+      friendsOf: new Map(page.map((r) => [r.trip.id, r.friendIds])),
+      facts: new Map(page.map((r) => [r.trip.id, tripFacts(r.trip, state.items.filter((i) => i.tripId === r.trip.id))])),
+      total: all.length,
+    };
+  }
+  const { data, error } = await db().rpc('friend_trips', { p_section: section, p_today: today, p_place: place, p_limit: limit, p_offset: offset });
+  if (error) {
+    // Before friend-trips.sql has run: an empty page that says so.
+    if (/function|schema cache|does not exist/i.test(error.message)) return { trips: [], friendsOf: new Map(), facts: new Map(), total: 0, missing: true };
+    fail(error);
+  }
+  const rows = (data ?? []) as { trip_id: string; friend_ids: string[]; facts: TripFacts | null; total: number }[];
+  const trips = await loadTripsById(rows.map((r) => r.trip_id));
+  // Friends who are going on someone else's trip: their profiles may not be loaded yet.
+  const known = new Set(storeSnapshot().users.map((u) => u.id));
+  const people = [...new Set(rows.flatMap((r) => r.friend_ids))].filter((id) => !known.has(id));
+  if (people.length) store.cacheUsers((await fetchProfiles(people)).map((r) => toUser(r)));
+  const facts = new Map<string, TripFacts>();
+  for (const r of rows) if (r.facts) facts.set(r.trip_id, r.facts);
+  // Private trips you're on have no public facts: work them out from their plans.
+  const noFacts = trips.filter((t) => !facts.has(t.id)).map((t) => t.id);
+  if (noFacts.length) {
+    await loadItemsFor(noFacts).catch(() => undefined);
+    const items = storeSnapshot().items;
+    for (const t of trips) if (!facts.has(t.id)) facts.set(t.id, tripFacts(t, items.filter((i) => i.tripId === t.id)));
+  }
+  return { trips, friendsOf: new Map(rows.map((r) => [r.trip_id, r.friend_ids])), facts, total: Number(rows[0]?.total ?? 0) };
+}
+
+/** "Where your friends are going": places on friends' trips that are on now or coming up, most friends first. */
+export async function friendPlaces(today: string, limit = 12): Promise<FriendPlace[]> {
+  if (!supabase) {
+    const byPlace = new Map<string, FriendPlace>();
+    for (const r of localFriendTrips(today)) {
+      const s = friendSectionOf(r.trip, today);
+      if (!r.place || (s !== 'now' && s !== 'soon')) continue;
+      const k = r.place.toLowerCase();
+      const p = byPlace.get(k) ?? { place: r.place, friendIds: [], trips: 0, nextStart: null, photo: null };
+      p.friendIds = [...new Set([...p.friendIds, ...r.friendIds])];
+      p.trips += 1;
+      if (!p.nextStart || r.trip.startDate! < p.nextStart) [p.nextStart, p.photo] = [r.trip.startDate, r.trip.coverUrl ?? p.photo];
+      byPlace.set(k, p);
+    }
+    return [...byPlace.values()]
+      .sort((a, b) => b.friendIds.length - a.friendIds.length || (a.nextStart ?? '').localeCompare(b.nextStart ?? '') || a.place.localeCompare(b.place))
+      .slice(0, limit);
+  }
+  const { data, error } = await db().rpc('friend_places', { p_today: today, p_limit: limit });
+  if (error) {
+    if (/function|schema cache|does not exist/i.test(error.message)) return [];
+    fail(error);
+  }
+  return ((data ?? []) as { place: string; friend_ids: string[]; trips: number; next_start: string | null; photo: string | null }[]).map((r) => ({
+    place: r.place,
+    friendIds: r.friend_ids ?? [],
+    trips: Number(r.trips),
+    nextStart: r.next_start,
+    photo: r.photo,
+  }));
+}
+
 /** Trips by id, in that order, from the cache or the database. */
 export async function loadTripsById(ids: string[]): Promise<Trip[]> {
   const have = new Map(store.getState().trips.map((t) => [t.id, t]));
