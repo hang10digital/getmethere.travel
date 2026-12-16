@@ -1,7 +1,8 @@
 import { useState } from 'react';
 
 import { AiAnswer, AiPicksHead, AiSearchBar, useAiSearch } from '@/components/ai-search';
-import { ExploreTabs, FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore } from '@/components/explore-ui';
+import { CityTabs } from '@/components/city-tabs';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore } from '@/components/explore-ui';
 import { CardGrid, CityCard } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
@@ -91,7 +92,7 @@ export default function CitiesScreen() {
 
   return (
     <Screen>
-      <ExploreTabs active="cities" intro="Where travellers go and what they do there, ranked by how often it shows up in real trips." />
+      <CityTabs active="all" intro="Where travellers go and what they do there, ranked by how often it shows up in real trips." />
 
       <FilterBar
         search={

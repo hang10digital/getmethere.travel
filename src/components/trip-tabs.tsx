@@ -7,16 +7,17 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type TripTab = 'trips' | 'lists' | 'days';
-const TABS: { value: TripTab; label: string; href: '/discover' | '/discover/lists' | '/discover/days' }[] = [
-  { value: 'trips', label: 'Trips', href: '/discover' },
+export type TripTab = 'home' | 'trips' | 'lists' | 'days';
+const TABS: { value: TripTab; label: string; href: '/discover' | '/discover/trips' | '/discover/lists' | '/discover/days' }[] = [
+  { value: 'home', label: 'Home', href: '/discover' },
+  { value: 'trips', label: 'Trips', href: '/discover/trips' },
   { value: 'lists', label: 'Lists', href: '/discover/lists' },
   { value: 'days', label: 'Sample days', href: '/discover/days' },
 ];
 
 /**
- * Discover → Trips, with the same quiet second row as Flights and Hotels: Trips (whole itineraries, the
- * default), Lists (travellers' favourite spots) and Sample days (one real day in a place), each from every
+ * Discover → Trips, with the same quiet second row as Flights and Hotels: Home (popular trips, lists and
+ * days), Trips (whole itineraries), Lists (travellers' favourite spots) and Sample days (one real day in a place), each from every
  * city. Each is its own page, so every tab has a link.
  */
 export function TripTabs({ active, intro }: { active: TripTab; intro?: string }) {

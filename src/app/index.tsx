@@ -131,7 +131,7 @@ export default function HomeScreen() {
 
   if (!authReady) return null;
   // Old Discover links (/?view=places) go to Discover. Signed-out visitors get the public front page.
-  if (params.view) return <Redirect href={{ pathname: '/discover', params: { view: params.view } }} />;
+  if (params.view) return <Redirect href={{ pathname: '/discover/trips', params: { view: params.view } }} />;
   if (!user)
     return (
       <Screen>
@@ -423,7 +423,7 @@ export default function HomeScreen() {
       )}
 
       {mayLike.length > 0 && (
-        <Shelf title="Trips you may like" more={{ href: '/discover', label: 'Discover' }}>
+        <Shelf title="Trips you may like" more={{ href: '/discover/trips', label: 'Discover' }}>
           {mayLike.map(({ trip, why }) => (
             <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={why} />
           ))}
@@ -431,7 +431,7 @@ export default function HomeScreen() {
       )}
 
       {styleCities.length > 0 && (
-        <Shelf title={`Cities for ${listOf(styles_.map((x) => x.toLowerCase()))}`} more={{ href: '/cities', label: 'All cities' }}>
+        <Shelf title={`Cities for ${listOf(styles_.map((x) => x.toLowerCase()))}`} more={{ href: '/cities/all', label: 'All cities' }}>
           {styleCities.map((c) => (
             <CityCard key={c.key} city={c} />
           ))}

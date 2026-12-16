@@ -37,16 +37,16 @@ export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number; l
   post: { width: 1080, height: 1350, label: 'Post (4:5)' },
 };
 
-const INK = '#0f1a1d';
-const SOFT = '#b9c8c4';
-const FONT = `-apple-system, 'Segoe UI', Inter, Helvetica, Arial, sans-serif`;
+export const INK = '#0f1a1d';
+export const SOFT = '#b9c8c4';
+export const FONT = `-apple-system, 'Segoe UI', Inter, Helvetica, Arial, sans-serif`;
 
 export const canMakeShareImage = () => Platform.OS === 'web' && typeof document !== 'undefined';
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Splits text into at most `max` lines of about `chars` characters, ending with … when cut. */
-function lines(text: string, chars: number, max: number): string[] {
+export function lines(text: string, chars: number, max: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   const out: string[] = [];
   let cur = '';
@@ -68,7 +68,7 @@ function lines(text: string, chars: number, max: number): string[] {
 }
 
 /** A photo as a data: URL, so the canvas isn't blocked from saving it. Null when it can't be fetched. */
-async function dataUrl(url: string): Promise<string | null> {
+export async function dataUrl(url: string): Promise<string | null> {
   try {
     const res = await fetch(url, { mode: 'cors' });
     if (!res.ok) return null;
@@ -192,8 +192,12 @@ export function shareCardSvg(input: ShareCardInput, format: ShareFormat, photos:
 export async function makeShareImage(input: ShareCardInput, format: ShareFormat): Promise<Blob> {
   if (!canMakeShareImage()) throw new Error('Saving a picture works on the website for now.');
   const photos = (await Promise.all(input.photos.slice(0, 4).map(dataUrl))).filter((p): p is string => !!p);
-  const svg = shareCardSvg(input, format, photos);
   const { width, height } = SHARE_SIZES[format];
+  return svgToPng(shareCardSvg(input, format, photos), width, height);
+}
+
+/** An SVG string loaded as an image (photos inside must already be data: URLs). */
+export async function svgImage(svg: string): Promise<HTMLImageElement> {
   const img = new window.Image();
   img.decoding = 'async';
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
@@ -203,39 +207,76 @@ export async function makeShareImage(input: ShareCardInput, format: ShareFormat)
       img.onerror = () => reject(new Error('Couldn’t draw the picture.'));
       img.src = url;
     });
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Couldn’t draw the picture.');
-    ctx.drawImage(img, 0, 0, width, height);
-    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Couldn’t save the picture.'))), 'image/png'));
+    return img;
   } finally {
-    URL.revokeObjectURL(url);
+    // Safari draws a loaded SVG image fine after its object URL is revoked.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
 
+/** A canvas as a PNG blob. */
+export const canvasPng = (canvas: HTMLCanvasElement) =>
+  new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Couldn’t save the picture.'))), 'image/png'));
+
+/** Any SVG card as a PNG blob of the given size. */
+export async function svgToPng(svg: string, width: number, height: number): Promise<Blob> {
+  const img = await svgImage(svg);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Couldn’t draw the picture.');
+  ctx.drawImage(img, 0, 0, width, height);
+  return canvasPng(canvas);
+}
+
+/**
+ * The small "getmethere.travel" tag every card carries, as SVG: a dark pill with the name, the ".travel" in
+ * the accent colour. `x`/`y` is its top left; `align: 'right'` puts its right edge at x.
+ */
+export function brandTag(x: number, y: number, opts: { size?: number; align?: 'left' | 'right' | 'center' } = {}): string {
+  const size = opts.size ?? 30;
+  const w = Math.round(size * 9.6);
+  const h = Math.round(size * 1.9);
+  const left = opts.align === 'right' ? x - w : opts.align === 'center' ? x - w / 2 : x;
+  return (
+    `<rect x="${left}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${INK}" fill-opacity="0.72"/>` +
+    `<text x="${left + w / 2}" y="${y + h / 2 + size * 0.36}" font-size="${size}" font-weight="800" fill="#fff" text-anchor="middle">getmethere<tspan fill="${Accent}">.travel</tspan></text>`
+  );
+}
+
 /** Downloads the picture, or opens the phone's share sheet with it when the browser can share files. */
-export async function saveOrShareImage(blob: Blob, fileName: string, title: string): Promise<'shared' | 'saved' | 'cancelled'> {
-  const file = typeof File !== 'undefined' ? new File([blob], fileName, { type: 'image/png' }) : null;
+export const saveOrShareImage = (blob: Blob, fileName: string, title: string) => saveOrShareFiles([{ blob, name: fileName }], title);
+
+/**
+ * Pictures or a video to post: phones get the share sheet with every file at once (so five slides go to
+ * Instagram as one carousel), computers download each file.
+ */
+export async function saveOrShareFiles(list: { blob: Blob; name: string }[], title: string): Promise<'shared' | 'saved' | 'cancelled'> {
+  const files = typeof File !== 'undefined' ? list.map((f) => new File([f.blob], f.name, { type: f.blob.type || 'image/png' })) : [];
   const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { canShare?: (d: ShareData) => boolean }) : null;
   const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-  if (touch && file && nav?.canShare?.({ files: [file] })) {
+  if (touch && files.length && nav?.canShare?.({ files })) {
     try {
-      await nav.share({ files: [file], title });
+      await nav.share({ files, title });
       return 'shared';
     } catch (e) {
       // They closed the share sheet: leave it there. Anything else falls back to a download.
       if ((e as Error)?.name === 'AbortError') return 'cancelled';
     }
   }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  list.forEach((f, i) => {
+    // Browsers allow a few downloads from one tap when they're spaced out a little.
+    setTimeout(() => {
+      const url = URL.createObjectURL(f.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = f.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }, i * 350);
+  });
   return 'saved';
 }

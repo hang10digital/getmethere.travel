@@ -88,7 +88,7 @@ function km(a: LatLng, b: LatLng): number {
 }
 
 /** A place's coordinates: a known airport first (no network), then the free geocoder. */
-async function where(name: string): Promise<LatLng | null> {
+export async function whereIs(name: string): Promise<LatLng | null> {
   return airportLatLng(findAirport(name)?.code) ?? geocode(name);
 }
 
@@ -100,7 +100,7 @@ export function useTripDistance(items: ItineraryItem[]): number | null {
   useEffect(() => {
     if (stops.length < 2) return;
     let live = true;
-    void Promise.all(stops.map((s) => where(s).catch(() => null))).then((points) => {
+    void Promise.all(stops.map((s) => whereIs(s).catch(() => null))).then((points) => {
       let total = 0;
       let legs = 0;
       for (let i = 1; i < points.length; i++) {

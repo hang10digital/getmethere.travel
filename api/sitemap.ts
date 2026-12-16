@@ -45,6 +45,8 @@ const FIXED = [
   '/',
   '/discover',
   '/cities',
+  '/cities/all',
+  '/discover/trips',
   '/flights',
   '/flights/deals',
   '/flights/search',
