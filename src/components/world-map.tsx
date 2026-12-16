@@ -88,7 +88,7 @@ function countryBox(code: string, pins: [number, number][]): Box {
 }
 
 /** The map as one SVG (phones' native app): every country in a quiet grey, visited ones filled in, cities pinned. */
-function worldSvg(visited: Set<string>, pins: CityPin[], land: string, fill: string, ring: string, pin: string): string {
+export function worldSvg(visited: Set<string>, pins: CityPin[], land: string, fill: string, ring: string, pin: string): string {
   const shapes = Object.entries(WORLD_SHAPES)
     .map(([code, d]) => `<path d="${d}" fill="${visited.has(code) ? fill : land}"/>`)
     .join('');

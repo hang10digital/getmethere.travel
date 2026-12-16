@@ -26,6 +26,8 @@ import { TripFacts, TripOverview } from '@/components/trip-overview';
 import { TripStagePill } from '@/components/trip-stage-pill';
 import { TripAlbumSetting } from '@/components/trip-album-card';
 import { TripTools } from '@/components/trip-tools';
+import { TripRecapView } from '@/components/trip-recap';
+import { tripEnded } from '@/lib/trip-recap';
 import { useTripAlbum } from '@/lib/trip-album';
 import { TripMap } from '@/components/trip-map';
 import { TripFiles } from '@/components/trip-files';
@@ -101,7 +103,7 @@ import type { ItineraryItem, User } from '@/lib/types';
 import { askToJoin } from '@/lib/join-prompt';
 import { usePageMeta } from '@/lib/page-meta';
 
-type Tab = 'itinerary' | 'ideas' | 'resources' | 'chat' | 'files' | 'budget' | 'clients' | 'settings';
+type Tab = 'itinerary' | 'recap' | 'ideas' | 'resources' | 'chat' | 'files' | 'budget' | 'clients' | 'settings';
 type Filter = TypeFilterValue;
 
 export default function TripScreen() {
@@ -300,7 +302,16 @@ export default function TripScreen() {
   // invites. Professional planners always can (their client picks). Allowed while that's being checked.
   const canMakeOptions = groupTools !== false || (!!user && isPro(user.plan));
   // ?tab=ideas or ?tab=resources opens that tab (the "Added to …" note after adding something links there).
-  const tab: Tab = chosenTab ?? (tabParam === 'ideas' || (tabParam === 'resources' && onTrip) ? tabParam : 'itinerary');
+  // Once a trip is over it gets a Recap (numbers, photo reel, journal). People who went open on it; anyone
+  // else opens on the itinerary (the plans are what they came for) unless the link says ?tab=recap.
+  const ended = tripEnded(trip, localToday());
+  const tab: Tab =
+    chosenTab ??
+    (tabParam === 'ideas' || (tabParam === 'resources' && onTrip) || (tabParam === 'recap' && ended)
+      ? (tabParam as Tab)
+      : ended && onTrip && !tabParam
+        ? 'recap'
+        : 'itinerary');
   // During the trip, open straight to today's plan unless they picked a view before.
   const hasDays = !!trip.startDate;
   const itineraryView = (savedView === 'day' && !hasDays ? null : savedView) ?? (isTripOngoing(trip) ? 'day' : defaultView === 'day' && !hasDays ? 'photos' : defaultView);
@@ -1094,6 +1105,7 @@ export default function TripScreen() {
 
   const tabs: { value: Tab; label: string }[] = [
     { value: 'itinerary', label: 'Itinerary' },
+    ...(ended ? [{ value: 'recap' as Tab, label: 'Recap' }] : []),
     // Ideas: things to put on a day. Resources: what you read while planning (guides, areas, sample days, fares, trips).
     { value: 'ideas', label: ideaCount ? `Ideas (${ideaCount})` : 'Ideas' },
     ...(onTrip ? [{ value: 'resources' as Tab, label: resources.length ? `Resources (${resources.length})` : 'Resources' }] : []),
@@ -1616,6 +1628,10 @@ export default function TripScreen() {
         <TripChat trip={trip} items={items} people={people} aboutId={chatAbout} onClearAbout={() => setChatAbout(null)} onOpenItem={(i) => setSheetId(i.id)} />
       )}
 
+
+      {tab === 'recap' && (
+        <TripRecapView trip={trip} items={items} photos={photos} user={user ?? null} people={people} onTrip={onTrip} albumUrl={album.url} />
+      )}
 
       {tab === 'files' && editable && (
         <TripFiles

@@ -12,7 +12,7 @@ import {
   useStore,
   type State,
 } from "@/lib/store";
-import type { User } from "@/lib/types";
+import type { ItineraryItem, Trip, User } from "@/lib/types";
 
 /**
  * A traveller's badges, loading what they need: all of your own trips, or someone else's public ones (the
@@ -22,6 +22,9 @@ export function useBadgeReport(id: string | undefined): {
   user?: User;
   self: boolean;
   report?: BadgeReport;
+  /** The trips counted (all of yours, or their public ones) and their plans, for pages built on the same data. */
+  trips: Trip[];
+  items: ItineraryItem[];
   error: string | null;
 } {
   const uid = id ?? "";
@@ -60,7 +63,7 @@ export function useBadgeReport(id: string | undefined): {
   const { lists } = useUserLists(uid);
   useLoad(() => loadItemsFor(trips.map((t) => t.id)), tripIds);
   usePrefs(); // miles or km
-  if (!user) return { self, error };
+  if (!user) return { self, error, trips, items };
   const report = badgeReport(
     user,
     trips,
@@ -68,5 +71,5 @@ export function useBadgeReport(id: string | undefined): {
     formatShortDistance,
     socialOf(user.id, trips, followers, lists, items),
   );
-  return { user, self, report, error };
+  return { user, self, report, error, trips, items };
 }

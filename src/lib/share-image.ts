@@ -1,0 +1,241 @@
+import { Platform } from 'react-native';
+
+import { worldSvg } from '@/components/world-map';
+import { Accent } from '@/constants/theme';
+
+import type { CityPin } from './travel-stats';
+import { WORLD_HEIGHT, WORLD_WIDTH } from './world-map-data';
+
+/**
+ * Picture cards people save or post (a trip recap, their Year in travel), drawn in the browser from data
+ * the viewer already has: an SVG laid out here, turned into a PNG on a canvas. Nothing goes to a server,
+ * so private trips never leave the device unless the person posts the picture themselves.
+ *
+ * Web only (the phone app shares the link instead): `canMakeShareImage()` says whether it's available.
+ */
+
+export type ShareStat = { value: string; label: string };
+export type ShareCardInput = {
+  /** Small line over the title ("TRIP RECAP", "MY 2026 IN TRAVEL"). */
+  kicker: string;
+  title: string;
+  /** Under the title: dates, route or the person's name. */
+  subtitle?: string;
+  stats: ShareStat[];
+  /** Up to four photo URLs; any that can't be fetched are left out. */
+  photos: string[];
+  /** Countries to fill on a small world map (ISO codes) and city pins; no map when empty. */
+  map?: { visited: string[]; pins: CityPin[] };
+  /** One short line near the bottom ("First time in Japan and Portugal"). */
+  note?: string;
+  /** The link at the bottom, without https://. */
+  footer: string;
+};
+export type ShareFormat = 'story' | 'post';
+export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number; label: string }> = {
+  story: { width: 1080, height: 1920, label: 'Story (9:16)' },
+  post: { width: 1080, height: 1350, label: 'Post (4:5)' },
+};
+
+const INK = '#0f1a1d';
+const SOFT = '#b9c8c4';
+const FONT = `-apple-system, 'Segoe UI', Inter, Helvetica, Arial, sans-serif`;
+
+export const canMakeShareImage = () => Platform.OS === 'web' && typeof document !== 'undefined';
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Splits text into at most `max` lines of about `chars` characters, ending with … when cut. */
+function lines(text: string, chars: number, max: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    if (!cur) cur = w;
+    else if ((cur + ' ' + w).length <= chars) cur += ' ' + w;
+    else {
+      out.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) out.push(cur);
+  if (out.length > max) {
+    const kept = out.slice(0, max);
+    kept[max - 1] = `${kept[max - 1].slice(0, chars - 1)}…`;
+    return kept;
+  }
+  return out.map((l) => (l.length > chars + 4 ? `${l.slice(0, chars)}…` : l));
+}
+
+/** A photo as a data: URL, so the canvas isn't blocked from saving it. Null when it can't be fetched. */
+async function dataUrl(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(url, { mode: 'cors' });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob.type.startsWith('image/') || blob.size > 8_000_000) return null;
+    return await new Promise((resolve) => {
+      const r = new FileReader();
+      r.onload = () => resolve(typeof r.result === 'string' ? r.result : null);
+      r.onerror = () => resolve(null);
+      r.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** The photos at the top: one wide, or one big and up to three small under it. */
+function mosaic(photos: string[], w: number, h: number): string {
+  const clip = (id: string, x: number, y: number, cw: number, ch: number, r = 0) =>
+    `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="${r}"/></clipPath>`;
+  const pic = (src: string, id: string, x: number, y: number, cw: number, ch: number) =>
+    `<image href="${src}" x="${x}" y="${y}" width="${cw}" height="${ch}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`;
+  if (!photos.length) {
+    return `<defs><linearGradient id="g0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${Accent}"/><stop offset="1" stop-color="#0B5D73"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g0)"/>`;
+  }
+  if (photos.length === 1) return `<defs>${clip('p0', 0, 0, w, h)}</defs>${pic(photos[0], 'p0', 0, 0, w, h)}`;
+  const gap = 8;
+  const small = photos.slice(1, 4);
+  const bigH = Math.round(h * 0.66);
+  const sh = h - bigH - gap;
+  const sw = (w - gap * (small.length - 1)) / small.length;
+  const defs = [clip('p0', 0, 0, w, bigH), ...small.map((_, i) => clip(`p${i + 1}`, i * (sw + gap), bigH + gap, sw, sh))].join('');
+  const imgs = [pic(photos[0], 'p0', 0, 0, w, bigH), ...small.map((p, i) => pic(p, `p${i + 1}`, i * (sw + gap), bigH + gap, sw, sh))].join('');
+  return `<defs>${defs}</defs>${imgs}`;
+}
+
+/** The card as an SVG string (photos already as data: URLs). */
+export function shareCardSvg(input: ShareCardInput, format: ShareFormat, photos: string[]): string {
+  const { width: W, height: H } = SHARE_SIZES[format];
+  const tall = format === 'story';
+  const pad = 80;
+  const photoH = tall ? 820 : 520;
+  const fade = `<defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity="0"/><stop offset="1" stop-color="${INK}"/></linearGradient></defs>`;
+  let y = photoH - 40;
+  const parts: string[] = [];
+  parts.push(`<rect width="${W}" height="${H}" fill="${INK}"/>`);
+  parts.push(mosaic(photos, W, photoH));
+  parts.push(fade, `<rect x="0" y="${photoH - 260}" width="${W}" height="260" fill="url(#fade)"/>`);
+  // Brand, top left over the photos.
+  parts.push(
+    `<rect x="${pad - 24}" y="56" width="${tall ? 380 : 360}" height="72" rx="36" fill="${INK}" fill-opacity="0.72"/>`,
+    `<text x="${pad}" y="104" font-size="34" font-weight="800" fill="#fff">getmethere<tspan fill="${Accent}">.travel</tspan></text>`,
+  );
+
+  y += 20;
+  parts.push(`<text x="${pad}" y="${y}" font-size="30" font-weight="800" fill="${Accent}" letter-spacing="4">${esc(input.kicker.toUpperCase())}</text>`);
+  const titleLines = lines(input.title, tall ? 20 : 22, 2);
+  const titleSize = tall ? 88 : 76;
+  for (const l of titleLines) {
+    y += titleSize * 1.1;
+    parts.push(`<text x="${pad}" y="${y}" font-size="${titleSize}" font-weight="800" fill="#fff">${esc(l)}</text>`);
+  }
+  if (input.subtitle) {
+    for (const l of lines(input.subtitle, tall ? 44 : 50, 2)) {
+      y += 50;
+      parts.push(`<text x="${pad}" y="${y}" font-size="36" fill="${SOFT}">${esc(l)}</text>`);
+    }
+  }
+
+  // Numbers: two or three across, up to two rows.
+  const stats = input.stats.slice(0, tall ? 6 : 3);
+  const cols = 3;
+  const colW = (W - pad * 2) / cols;
+  const numSize = tall ? 92 : 80;
+  y += tall ? 70 : 50;
+  stats.forEach((s, i) => {
+    const cx = pad + (i % cols) * colW;
+    const row = Math.floor(i / cols);
+    const top = y + row * (numSize + 90);
+    const size = s.value.length > 6 ? numSize * 0.7 : numSize;
+    parts.push(
+      `<text x="${cx}" y="${top + numSize}" font-size="${size}" font-weight="800" fill="#fff">${esc(s.value)}</text>`,
+      `<text x="${cx}" y="${top + numSize + 46}" font-size="26" fill="${SOFT}" letter-spacing="2">${esc(s.label.toUpperCase())}</text>`,
+    );
+  });
+  y += Math.ceil(stats.length / cols) * (numSize + 90);
+
+  const footerY = H - (tall ? 110 : 70);
+  if (input.map && tall && (input.map.visited.length || input.map.pins.length)) {
+    const mapW = W - pad * 2;
+    const mapH = Math.round((mapW * WORLD_HEIGHT) / WORLD_WIDTH);
+    const room = footerY - 110 - y;
+    if (room > mapH * 0.6) {
+      const h = Math.min(mapH, room);
+      const w = Math.round((h * WORLD_WIDTH) / WORLD_HEIGHT);
+      const svg = worldSvg(new Set(input.map.visited.map((c) => c.toUpperCase())), input.map.pins, '#2a3a3e', Accent, INK, '#ffffff')
+        .replace('width="100%" height="100%" style="display:block"', `x="${(W - w) / 2}" y="${y + 10}" width="${w}" height="${h}"`)
+        .replace(/<title>[^<]*<\/title>/g, '');
+      parts.push(svg);
+      y += h + 20;
+    }
+  }
+  if (input.note) {
+    for (const l of lines(input.note, tall ? 46 : 52, 2)) {
+      y += 46;
+      if (y > footerY - 90) break;
+      parts.push(`<text x="${pad}" y="${y}" font-size="32" fill="#e4ecea">${esc(l)}</text>`);
+    }
+  }
+  // The link, as a pill at the bottom.
+  const footer = input.footer.length > 44 ? `${input.footer.slice(0, 43)}…` : input.footer;
+  const pillW = Math.min(W - pad * 2, footer.length * 19 + 90);
+  parts.push(
+    `<rect x="${(W - pillW) / 2}" y="${footerY - 56}" width="${pillW}" height="84" rx="42" fill="${Accent}"/>`,
+    `<text x="${W / 2}" y="${footerY}" font-size="34" font-weight="800" fill="#fff" text-anchor="middle">${esc(footer)}</text>`,
+  );
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}">${parts.join('')}</svg>`;
+}
+
+/** Draws the card and returns it as a PNG blob (web only). */
+export async function makeShareImage(input: ShareCardInput, format: ShareFormat): Promise<Blob> {
+  if (!canMakeShareImage()) throw new Error('Saving a picture works on the website for now.');
+  const photos = (await Promise.all(input.photos.slice(0, 4).map(dataUrl))).filter((p): p is string => !!p);
+  const svg = shareCardSvg(input, format, photos);
+  const { width, height } = SHARE_SIZES[format];
+  const img = new window.Image();
+  img.decoding = 'async';
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Couldn’t draw the picture.'));
+      img.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Couldn’t draw the picture.');
+    ctx.drawImage(img, 0, 0, width, height);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Couldn’t save the picture.'))), 'image/png'));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Downloads the picture, or opens the phone's share sheet with it when the browser can share files. */
+export async function saveOrShareImage(blob: Blob, fileName: string, title: string): Promise<'shared' | 'saved' | 'cancelled'> {
+  const file = typeof File !== 'undefined' ? new File([blob], fileName, { type: 'image/png' }) : null;
+  const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { canShare?: (d: ShareData) => boolean }) : null;
+  const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  if (touch && file && nav?.canShare?.({ files: [file] })) {
+    try {
+      await nav.share({ files: [file], title });
+      return 'shared';
+    } catch (e) {
+      // They closed the share sheet: leave it there. Anything else falls back to a download.
+      if ((e as Error)?.name === 'AbortError') return 'cancelled';
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return 'saved';
+}

@@ -1,3 +1,4 @@
+import { YearInTravelBanner } from '@/components/year-banner';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -331,6 +332,7 @@ export default function MyTravelScreen() {
       {current ? null : nextTrip ? (
         <NextTrip trip={nextTrip} stage={stages.get(nextTrip.id)} today={today} items={allItems.filter((i) => i.tripId === nextTrip.id)} />
       ) : null}
+      {current ? null : <YearInTravelBanner trips={allTrips} />}
 
       <ErrorText message={rsvpError} />
 
