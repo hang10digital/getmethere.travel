@@ -138,6 +138,10 @@
     "api/data-recheck.ts": {
       "includeFiles": "{.env,api/_assets/data-ledger.json}",
       "maxDuration": 120
+    },
+    "api/explore-index.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 60
     }
   },
   "crons": [
