@@ -19,6 +19,7 @@ import { areaNamed, useCityAreas } from '@/lib/areas';
 import { bySoonest, costLabel, eventKind, eventSlug, occurrences, rangeLabel, todayIso, useCityEvents } from '@/lib/city-events';
 import { citySlug, placeId } from '@/lib/discover';
 import { usePageMeta } from '@/lib/page-meta';
+import { SomethingWrong } from '@/components/something-wrong';
 
 /** "Dec 14, 2026" from a YYYY-MM-DD date. */
 function longDate(iso: string) {
@@ -180,6 +181,7 @@ export default function EventScreen() {
           </CardGrid>
         </View>
       ) : null}
+      <SomethingWrong record={{ kind: 'event', key: e.id, label: `${e.name}, ${city.name}` }} />
     </Screen>
   );
 }

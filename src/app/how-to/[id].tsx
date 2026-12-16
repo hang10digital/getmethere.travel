@@ -13,7 +13,8 @@ import { CitySection } from '@/components/city-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { usePageMeta } from '@/lib/page-meta';
 import { learnCover, learnCoverPage, learnMinutes } from '@/lib/rewards-learn';
-import { howtoById, howtoTab, TRAVEL_HOWTOS } from '@/lib/travel-howtos';
+import { howtoById, howtoKind, howtoTab, TRAVEL_HOWTOS } from '@/lib/travel-howtos';
+import { SomethingWrong } from '@/components/something-wrong';
 
 /**
  * A travel how-to (insurance, passports, delays, money abroad…), laid out exactly like the points how-tos:
@@ -87,6 +88,7 @@ export default function HowtoScreen() {
       <CitySection title={tab.more} more={{ href: tab.href, label: `All ${tab.label.toLowerCase()}` }}>
         <LearnTiles base="/how-to" guides={[...TRAVEL_HOWTOS.filter((o) => o.id !== g.id && o.group === g.group), ...TRAVEL_HOWTOS.filter((o) => o.group !== g.group && howtoTab(o.group).href === tab.href)].slice(0, 6)} />
       </CitySection>
+      <SomethingWrong record={{ kind: howtoKind(g), key: g.id, label: g.title }} />
     </Screen>
   );
 }

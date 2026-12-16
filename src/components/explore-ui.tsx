@@ -11,7 +11,7 @@ import { HScroll } from '@/components/hscroll';
 export type ExploreTab = 'trips' | 'world' | 'flights' | 'hotels' | 'rewards' | 'resources';
 export const EXPLORE_TABS: { value: ExploreTab; label: string; href: '/discover' | '/world' | '/flights' | '/hotels' | '/rewards' | '/resources' }[] = [
   { value: 'trips', label: 'Trips', href: '/discover' },
-  { value: 'world', label: 'World', href: '/world' },
+  { value: 'world', label: 'Explore', href: '/world' },
   { value: 'flights', label: 'Flights', href: '/flights' },
   { value: 'hotels', label: 'Hotels', href: '/hotels' },
   { value: 'rewards', label: 'Rewards', href: '/rewards' },
@@ -247,6 +247,73 @@ export function MultiSelect<V extends string | number>({
   );
 }
 
+/** One labelled row of choices in More filters. `hint` is a quiet line under the title. */
+export type MoreSection = { title: string; hint?: string; options: { value: string; label: string }[]; values: string[]; onChange: (v: string[]) => void };
+
+/**
+ * "More filters ▾" / "More filters · 2": the rest of a page's filters in one dropdown, as rows of chips, so the
+ * filter line stays one line. Sections with nothing to pick are left out.
+ */
+export function MoreFilters({ sections, onClear }: { sections: MoreSection[]; onClear?: () => void }) {
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const [open, setOpen] = useState(false);
+  const [x, setX] = useState(0);
+  const shown = sections.filter((s) => s.options.length);
+  if (!shown.length) return null;
+  const count = shown.filter((s) => s.values.length).length;
+  const room = Math.min(420, width - 48);
+  const shift = Math.max(0, x + room - (width - 48));
+  return (
+    <View style={{ zIndex: open ? 50 : 1 }} onLayout={(e) => setX(e.nativeEvent.layout.x)}>
+      <DropButton text={count ? `More filters · ${count}` : 'More filters'} active={count > 0} open={open} onPress={() => setOpen(!open)} label="More filters" />
+      {open ? (
+        <>
+          <Pressable onPress={() => setOpen(false)} style={styles.backdrop} accessibilityLabel="Close filters" />
+          <View style={[styles.menu, { left: -shift, width: room, maxWidth: room, backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+            <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ padding: Spacing.three, gap: Spacing.three }}>
+              {shown.map((s) => (
+                <View key={s.title} style={{ gap: Spacing.two }}>
+                  <View style={{ gap: 2 }}>
+                    <ThemedText type="smallBold">{s.title}</ThemedText>
+                    {s.hint ? (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {s.hint}
+                      </ThemedText>
+                    ) : null}
+                  </View>
+                  <View style={styles.pillWrap}>
+                    {s.options.map((o) => {
+                      const on = s.values.includes(o.value);
+                      return <Pill key={o.value} label={o.label} selected={on} onPress={() => s.onChange(on ? s.values.filter((v) => v !== o.value) : [...s.values, o.value])} />;
+                    })}
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+            <View style={[styles.moreFoot, { borderTopColor: theme.backgroundSelected }]}>
+              {count > 0 && onClear ? (
+                <Pressable onPress={onClear} hitSlop={8}>
+                  <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
+                    Clear these
+                  </ThemedText>
+                </Pressable>
+              ) : (
+                <View />
+              )}
+              <Pressable onPress={() => setOpen(false)} hitSlop={8}>
+                <ThemedText type="smallBold" style={{ color: Accent }}>
+                  Done
+                </ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
 /** Pick one: the Sort menu, or a filter that always has a value (such as which airport). */
 export function SingleSelect<V extends string | number>({
   label,
@@ -387,6 +454,8 @@ const styles = StyleSheet.create({
   menu: { position: 'absolute', top: '100%', marginTop: 6, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 60, minWidth: 240, maxWidth: 380, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' } as object,
   check: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   box: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  pillWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  moreFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
   tick: { color: '#ffffff', fontSize: 11, lineHeight: 13, fontWeight: '800' },
   hint: { flex: 1, minWidth: 0, textAlign: 'right', fontSize: 13, marginLeft: Spacing.three },
   menuFoot: { borderTopWidth: 1, marginTop: Spacing.one, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.one },

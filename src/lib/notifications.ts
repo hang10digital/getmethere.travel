@@ -30,6 +30,7 @@ export type NotificationKind =
   | 'price_drop'
   | 'entry'
   | 'document'
+  | 'data_fix'
   | 'test';
 
 export type NoteFare = {
@@ -267,14 +268,14 @@ export async function deleteNotification(id: string): Promise<void> {
 export type NoteGroup = 'alerts' | 'trips' | 'people';
 
 export const groupOf = (k: NotificationKind): NoteGroup =>
-  k === 'fare_alert' || k === 'points_alert' || k === 'test' || k === 'flight' || k === 'document'
+  k === 'fare_alert' || k === 'points_alert' || k === 'test' || k === 'flight' || k === 'document' || k === 'data_fix'
     ? 'alerts'
     : k === 'friend_request' || k === 'friend_accepted' || k === 'flight_follow' || k === 'flight_share'
       ? 'people'
       : 'trips';
 
 export const iconOf = (k: NotificationKind): string =>
-  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉', entry: '🛂', document: '📘' })[k] ?? '🔔';
+  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉', entry: '🛂', document: '📘', data_fix: '🙌' })[k] ?? '🔔';
 
 /** "Just now", "12m", "3h", "Yesterday", "Mar 4". */
 export function ago(iso: string, now = Date.now()): string {

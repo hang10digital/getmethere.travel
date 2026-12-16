@@ -35,6 +35,20 @@ const BY_COUNTRY: Record<string, string[]> = {
   CR: L('Spanish'), PA: L('Spanish'), GT: L('Spanish'), BZ: L('English, Spanish'), HN: L('Spanish'), NI: L('Spanish'), SV: L('Spanish'), CU: L('Spanish'), DO: L('Spanish'), PR: L('Spanish, English'),
   JM: L('English'), BS: L('English'), BB: L('English'), TT: L('English'), AW: L('Dutch, English, Spanish'), CW: L('Dutch, English'), LC: L('English'),
   FJ: L('English'), PF: L('French'), NC: L('French'),
+  // Added December 2026 with the World → Countries filters, so every country has its main languages.
+  AO: L('Portuguese'), BJ: L('French'), BF: L('French'), BI: L('Kirundi, French'), CV: L('Portuguese'), CM: L('French, English'), CF: L('French, Sango'), TD: L('French, Arabic'),
+  KM: L('Comorian, French, Arabic'), CG: L('French'), CD: L('French, Lingala, Swahili'), CI: L('French'), DJ: L('French, Arabic'), GQ: L('Spanish, French'), ER: L('Tigrinya, Arabic'),
+  SZ: L('English, Swazi'), GA: L('French'), GM: L('English'), GN: L('French'), GW: L('Portuguese'), LS: L('English, Sesotho'), LR: L('English'), LY: L('Arabic'),
+  MG: L('Malagasy, French'), MW: L('English, Chichewa'), ML: L('French, Bambara'), MR: L('Arabic, French'), MZ: L('Portuguese'), NE: L('French, Hausa'), RE: L('French'),
+  ST: L('Portuguese'), SL: L('English, Krio'), SO: L('Somali, Arabic'), SS: L('English, Arabic'), SD: L('Arabic, English'), TG: L('French'),
+  AF: L('Dari, Pashto'), AZ: L('Azerbaijani, Russian'), BT: L('Dzongkha, English'), BN: L('Malay, English'), IQ: L('Arabic, Kurdish'), KZ: L('Kazakh, Russian'), KG: L('Kyrgyz, Russian'),
+  MN: L('Mongolian'), KP: L('Korean'), PS: L('Arabic'), SY: L('Arabic'), TJ: L('Tajik, Russian'), TL: L('Tetum, Portuguese'), TM: L('Turkmen, Russian'), UZ: L('Uzbek, Russian'), YE: L('Arabic'),
+  AD: L('Catalan, Spanish, French'), BY: L('Belarusian, Russian'), EE: L('Estonian'), FO: L('Faroese, Danish'), GI: L('English, Spanish'), GL: L('Greenlandic, Danish'), XK: L('Albanian, Serbian'),
+  LV: L('Latvian'), LT: L('Lithuanian'), MD: L('Romanian, Russian'),
+  AG: L('English'), BM: L('English'), KY: L('English'), DM: L('English'), GD: L('English'), GP: L('French'), HT: L('Haitian Creole, French'), MQ: L('French'), KN: L('English'), VC: L('English'),
+  TC: L('English'), VI: L('English'), VG: L('English'), GF: L('French'), GY: L('English'), SR: L('Dutch'),
+  CK: L('English, Cook Islands Māori'), GU: L('English, Chamorro'), KI: L('English, Gilbertese'), MH: L('Marshallese, English'), FM: L('English'), NR: L('Nauruan, English'), PW: L('Palauan, English'),
+  PG: L('Tok Pisin, English'), WS: L('Samoan, English'), SB: L('English'), TO: L('Tongan, English'), TV: L('Tuvaluan, English'), VU: L('Bislama, English, French'), AQ: L('English'),
 };
 
 /** The main languages of a country, or [] when we don't know. */

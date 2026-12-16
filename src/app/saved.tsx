@@ -134,7 +134,7 @@ export default function SavedScreen() {
 
   return (
     <Screen>
-      <BackLink parent={{ label: 'My trips', href: '/trips?tab=saved' }} />
+      <BackLink parent={{ label: 'My travel', href: '/trips?tab=saved' }} />
       <View style={{ gap: 4 }}>
         <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
           <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>

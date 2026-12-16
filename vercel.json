@@ -134,6 +134,10 @@
     "api/entry-check.ts": {
       "includeFiles": ".env",
       "maxDuration": 120
+    },
+    "api/data-recheck.ts": {
+      "includeFiles": "{.env,api/_assets/data-ledger.json}",
+      "maxDuration": 120
     }
   },
   "crons": [
@@ -156,6 +160,10 @@
     {
       "path": "/api/entry-check",
       "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/data-recheck",
+      "schedule": "0 16 * * 5"
     }
   ]
 }

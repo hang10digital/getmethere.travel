@@ -56,6 +56,16 @@ export function onContentEdits(kind: ContentKind, apply: (e: ContentEdits) => vo
   apply(edits[kind] ?? {});
 }
 
+/**
+ * Re-applies every kind's edits and remounts the pages. data-trust.ts calls it when the live list of
+ * records taken down by the re-check (or a confirmed correction) arrives, so lists drop them at once.
+ */
+export function reapplyContent() {
+  for (const [kind, apply] of Object.entries(appliers)) apply(edits[kind as ContentKind] ?? {});
+  version++;
+  listeners.forEach((l) => l());
+}
+
 /** The current edits of one kind, keyed by the thing's id. */
 export const contentEdits = (kind: ContentKind): ContentEdits => edits[kind] ?? {};
 

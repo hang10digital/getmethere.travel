@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Image } from '@/components/image';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { flag } from '@/lib/countries';
+import { attributesFor, budgetSigns, flightLabel } from '@/lib/country-attributes';
 import { countryCover } from '@/lib/country-cover';
 import { factsFor, monthsLabel } from '@/lib/country-facts';
 import { countryGuideKey, countryHref, type CountryEntry } from '@/lib/country-pages';
@@ -15,12 +16,13 @@ import { guideFor } from '@/lib/guides';
  * A country as a tile: its own cover photo when it has one (never a city's), else its flag; the best time
  * to go, and how many cities and trips travellers have there. A Guide badge when we've written one.
  */
-export function CountryTile({ country: c }: { country: CountryEntry }) {
+export function CountryTile({ country: c, flight, home, note }: { country: CountryEntry; /** Rough flying hours from home. */ flight?: number; home?: string; /** ✨ why the AI picked it. */ note?: string }) {
   const theme = useTheme();
   const cover = countryCover(c.code);
-  const facts = factsFor(c.code);
+  const attrs = attributesFor(c.code);
+  const best = factsFor(c.code)?.best ?? attrs?.best ?? [];
   const guide = !!guideFor(countryGuideKey(c.code), c.name);
-  const line = [c.cities.length ? `${c.cities.length} ${c.cities.length === 1 ? 'city' : 'cities'}` : '', c.trips ? `${c.trips} ${c.trips === 1 ? 'trip' : 'trips'}` : ''].filter(Boolean).join(' · ');
+  const line = [c.cities.length ? `${c.cities.length} ${c.cities.length === 1 ? 'city' : 'cities'}` : '', c.trips ? `${c.trips} ${c.trips === 1 ? 'trip' : 'trips'}` : '', flight != null && home ? flightLabel(flight) : ''].filter(Boolean).join(' · ');
   return (
     <Link href={countryHref(c.code)} asChild>
       <Pressable style={StyleSheet.flatten([styles.tile, { backgroundColor: theme.backgroundElement }])}>
@@ -37,9 +39,14 @@ export function CountryTile({ country: c }: { country: CountryEntry }) {
             {cover ? `${flag(c.code)} ` : ''}
             {c.name}
           </ThemedText>
-          {facts?.best.length ? (
+          {best.length || attrs ? (
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              Best {monthsLabel(facts.best)}
+              {[best.length ? `Best ${monthsLabel(best)}` : '', attrs ? budgetSigns(attrs.budget) : ''].filter(Boolean).join(' · ')}
+            </ThemedText>
+          ) : null}
+          {note ? (
+            <ThemedText type="small" style={{ color: Accent }} numberOfLines={2}>
+              {note}
             </ThemedText>
           ) : null}
           {line ? (

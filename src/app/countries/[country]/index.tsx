@@ -33,6 +33,7 @@ import type { TravelList } from '@/lib/lists';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 import type { Trip } from '@/lib/types';
+import { SomethingWrong } from '@/components/something-wrong';
 
 const PREVIEW = 6;
 
@@ -197,7 +198,7 @@ function Country({ code }: { code: string }) {
         <CitySection
           title={`Trips to ${name}`}
           note="Copy any of them and make it yours."
-          more={{ href: `/discover/trips?to=${encodeURIComponent(indexName)}` as never, label: trips.total > PREVIEW ? `View all ${trips.total}` : 'Filter' }}>
+          more={{ href: `/world/trips?to=${encodeURIComponent(indexName)}` as never, label: trips.total > PREVIEW ? `View all ${trips.total}` : 'Filter' }}>
           <TripGrid>
             {trips.trips.map((t) => (
               <TripCard key={t.id} trip={t} />
@@ -205,6 +206,7 @@ function Country({ code }: { code: string }) {
           </TripGrid>
         </CitySection>
       )}
+      <SomethingWrong record={{ kind: 'country', key: code, label: name }} />
     </Screen>
   );
 }

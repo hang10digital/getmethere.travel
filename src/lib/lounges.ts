@@ -9,6 +9,7 @@
 import { airlineCode } from './airlines';
 import { MORE_AIRPORTS, MORE_LOUNGES, NETWORK_CODES, STATUS_CODES } from './lounges-more-data';
 import { placeInfo } from './places';
+import { isShown, loungeConfidence } from './data-trust';
 import { onContentEdits, type ContentEdits } from './site-content';
 import type { ItineraryItem } from './types';
 import {
@@ -78,6 +79,8 @@ export type Lounge = {
   /** When the access rules were last reviewed (YYYY-MM) and where from. */
   checked?: string;
   source?: string;
+  /** The official (or reference) page the row was checked against; a tier 1 link makes it verified (data-trust.ts). */
+  sourceUrl?: string;
   /** True when an admin has confirmed the location. */
   whereChecked?: boolean;
   /** What's special about this one, added to the kind's description. */
@@ -642,7 +645,7 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
       highlight: m.h,
       standout: m.so,
       checked: '2026-12',
-      source: 'Public lounge guides',
+      source: 'Official lounge, Priority Pass, Amex and Chase pages (16 Dec 2026)',
     }),
   ),
 ];
@@ -682,6 +685,8 @@ export const LOUNGES: Lounge[] = [];
 onContentEdits('lounge', (edits) => {
   const next = allLoungesWithEdits(edits)
     .filter((x) => !x.edit?.hidden)
+    // Unverified rows (the starter list written without links) and rows the re-check took down stay off the site.
+    .filter((x) => !!x.edit?.added || isShown('lounge', x.lounge.id, loungeConfidence(x.lounge)))
     .map((x) => x.lounge);
   LOUNGES.splice(0, LOUNGES.length, ...next);
 });

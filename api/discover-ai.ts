@@ -42,7 +42,7 @@ function earlierOf(body: Record<string, unknown>): string {
 const JUDGE_MODEL = DEFAULT_MODEL;
 /** Credits a traveller needs to start a judge (about one typical judge). */
 const JUDGE_HOLD = 100;
-const PAGES = ['cities', 'trips', 'lists', 'days', 'flights', 'hotels', 'flightpoints', 'hotelpoints', 'saved'] as const;
+const PAGES = ['cities', 'trips', 'lists', 'days', 'flights', 'hotels', 'flightpoints', 'hotelpoints', 'saved', 'countries'] as const;
 type Page = (typeof PAGES)[number];
 
 const ABOUT: Record<Page, string> = {
@@ -54,6 +54,7 @@ const ABOUT: Record<Page, string> = {
   hotels: 'Discover → Hotels: a hand-picked list of hotels worth a trip, by brand and country.',
   flightpoints: 'Discover → Flights → Points: award seats bookable with airline points and miles, with points price, cabin, seats left and the value of a point (cents per point vs the cash fare).',
   hotelpoints: 'Discover → Hotels → Points: hotel award nights bookable with hotel points, with points per night, award category, perks and the value of a point.',
+  countries: 'Discover → World → Countries: every country in the world, each with what it is like (budget on the ground, how far English gets you, size, landscapes such as beaches, tropical, desert, snow and mountains, wildlife, history; the trips it suits such as honeymoon, family, food, adventure, diving; its best months; flight time from the traveller\'s home airport; and entry rules for their passport).',
   saved: 'My travel → All saved: everything this traveller has saved for later (other travellers\' trips, cities, guides, neighbourhoods, lists, sample days, experiences, events, stays, places to eat and drink, sights and things to do, airport lounges). It is private to them: only they see it.',
 };
 

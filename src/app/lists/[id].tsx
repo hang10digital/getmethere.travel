@@ -107,7 +107,7 @@ export default function ListScreen() {
           onDone={(id) => {
             setEditing(false);
             if (isNew && id) router.replace(`/lists/${id}`);
-            if (!id) router.replace(cityKey ? `/places/${citySlug(cityKey)}` : '/discover');
+            if (!id) router.replace(cityKey ? `/places/${citySlug(cityKey)}` : '/world');
           }}
         />
       ) : list ? (

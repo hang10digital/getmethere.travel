@@ -1,0 +1,185 @@
+/**
+ * How sure we are of each fact on the site, and what travellers see because of it.
+ *
+ * Every record (a lounge, an airport guide, a card guide, a place…) has a confidence level:
+ *   verified   — confirmed on an official (tier 1) page, with the link saved;
+ *   sourced    — from a trusted reference (tier 2), or a file that names its checked sources;
+ *   unverified — written without a source we can point to. Unverified facts are not shown (HIDE_UNVERIFIED).
+ * The tiers are in source-tiers.ts; every record in code is listed, with its level and source, by
+ * data-ledger.ts. The database keeps the live side (data-health.sql): re-check results, records taken down
+ * when their source stopped confirming them, and corrections travellers sent that a source confirmed.
+ *
+ * This file is light on purpose (pages import it): no data files are imported here.
+ */
+import { RECORD_SOURCES } from './data-sources';
+import { confidenceOfTier, tierOf, type Confidence } from './source-tiers';
+
+export type DataKind =
+  | 'lounge'
+  | 'airport'
+  | 'airline'
+  | 'hotel-brand'
+  | 'hotel-sub-brand'
+  | 'rewards'
+  | 'card'
+  | 'card-offer'
+  | 'card-perk'
+  | 'transfer-bonus'
+  | 'sweet-spot'
+  | 'howto'
+  | 'compare'
+  | 'entry-rule'
+  | 'entry-matrix'
+  | 'country'
+  | 'country-guide'
+  | 'event'
+  | 'place'
+  | 'city';
+
+export const KIND_LABEL: Record<DataKind, string> = {
+  lounge: 'Lounges',
+  airport: 'Airports',
+  airline: 'Airlines',
+  'hotel-brand': 'Hotel groups',
+  'hotel-sub-brand': 'Hotel brands',
+  rewards: 'Rewards programs',
+  card: 'Card guides',
+  'card-offer': 'Card welcome offers',
+  'card-perk': 'Card trip perks',
+  'transfer-bonus': 'Transfer bonuses',
+  'sweet-spot': 'Sweet spots',
+  howto: 'How-tos',
+  compare: 'Comparisons',
+  'entry-rule': 'Entry rules (US passport)',
+  'entry-matrix': 'Entry rules (all passports)',
+  country: 'Country facts',
+  'country-guide': 'Country guides',
+  event: 'City events',
+  place: 'Places',
+  city: 'Cities',
+};
+
+/**
+ * Whether unverified records of a kind are kept off the site. On for every kind with checkable facts
+ * (terminals, access rules, fees, dates). The fields that hold the site together (an airline's alliance and
+ * hubs, a hotel group's name-matching words, an airport's name) stay; the written summary is what hides.
+ * Places and cities are travellers' own content with their own checks (wikidata-catalog.md), so not here.
+ */
+export const HIDE_UNVERIFIED: Record<DataKind, boolean> = {
+  lounge: true,
+  airport: true,
+  airline: true,
+  'hotel-brand': true,
+  'hotel-sub-brand': true,
+  rewards: true,
+  card: true,
+  'card-offer': true,
+  'card-perk': true,
+  'transfer-bonus': true,
+  'sweet-spot': true,
+  // Articles: advice and comparisons stay up while the weekly re-check sources them, first in the queue.
+  howto: false,
+  compare: false,
+  'entry-rule': true,
+  'entry-matrix': true,
+  country: true,
+  'country-guide': true,
+  event: true,
+  place: false,
+  city: false,
+};
+
+/** What a traveller can say is wrong, per kind, for the correction form. "Something else" is always added. */
+export const FIELDS: Record<DataKind, string[]> = {
+  lounge: ['Name', 'Terminal', 'Where it is', 'Who gets in', 'Hours', 'It has closed'],
+  airport: ['Terminals', 'Airlines', 'Getting into town', 'Hotels', 'Parking'],
+  airline: ['Alliance', 'Hubs', 'Loyalty program', 'Bags and fares', 'Cabins'],
+  'hotel-brand': ['Loyalty program', 'Brands', 'Status perks', 'Summary'],
+  'hotel-sub-brand': ['Kind of hotel', 'Summary'],
+  rewards: ['Status tiers', 'Earning', 'Transfer partners', 'Award prices'],
+  card: ['Annual fee', 'Earning', 'Credits', 'Lounges', 'Welcome offer'],
+  'card-offer': ['Bonus', 'Spend needed', 'End date'],
+  'card-perk': ['Trip delay cover', 'Bags', 'Rental car cover', 'Foreign fees'],
+  'transfer-bonus': ['Bonus size', 'End date'],
+  'sweet-spot': ['Points price', 'Route or hotel'],
+  howto: ['A step', 'A price', 'A link'],
+  compare: ['A price', 'A fee', 'A rule'],
+  'entry-rule': ['Visa needed', 'Length of stay', 'Fee', 'Official link'],
+  'entry-matrix': ['Visa needed', 'Length of stay'],
+  country: ['Capital', 'Language', 'Best time to go'],
+  'country-guide': ['A place', 'A route', 'Seasons'],
+  event: ['Dates', 'Where', 'Cost', 'It has stopped'],
+  place: ['Name', 'Address', 'Hours', 'Website', 'It has closed', 'Photo'],
+  city: ['Name', 'Country', 'Photo'],
+};
+
+export const recordId = (kind: DataKind, key: string) => `${kind}:${key}`;
+
+/** What the page knows about the record a "Something wrong?" link is about. */
+export type DataRef = { kind: DataKind; key: string; label: string };
+
+// ---------- Live status: records taken down by the re-check, and confirmed corrections ----------
+// Loaded in the app by data-status.ts (which needs Supabase); kept here as plain state so this file stays free
+// of React Native and runs on the server too (api/ask.ts reads the guides through it).
+
+export type DataFix = { field: string; value: string; source?: string; at: string };
+export type LiveStatus = { removed: boolean; fixes: DataFix[] };
+
+let live = new Map<string, LiveStatus>();
+
+/** Replaces the live status (data-status.ts). Returns true when anything changed. */
+export function setLiveStatus(next: Map<string, LiveStatus>): boolean {
+  const same = JSON.stringify([...next]) === JSON.stringify([...live]);
+  live = next;
+  return !same;
+}
+export const liveStatusEntries = () => [...live];
+
+/** True when the weekly re-check took this record down (its source no longer confirms it). */
+export const isRemoved = (kind: DataKind, key: string) => !!live.get(recordId(kind, key))?.removed;
+
+/** Corrections travellers sent that a trusted source confirmed, until they're folded into the data files. */
+export const fixesFor = (kind: DataKind, key: string): DataFix[] => live.get(recordId(kind, key))?.fixes ?? [];
+
+/**
+ * Kinds whose unverified records stay up only until a date (Mark, 16 Dec 2026: keep how-tos and comparisons
+ * up while the Friday re-check sources them first; any still unsourced after two weeks hides).
+ */
+export const HIDE_UNVERIFIED_FROM: Partial<Record<DataKind, string>> = { howto: '2026-12-31', compare: '2026-12-31' };
+
+const hidesUnverified = (kind: DataKind, now = Date.now()) =>
+  HIDE_UNVERIFIED[kind] || (!!HIDE_UNVERIFIED_FROM[kind] && now >= Date.parse(`${HIDE_UNVERIFIED_FROM[kind]}T00:00:00Z`));
+
+/** Whether a record may be shown: not taken down, and not unverified where that kind hides unverified facts. */
+export function isShown(kind: DataKind, key: string, confidence: Confidence): boolean {
+  if (isRemoved(kind, key)) return false;
+  return !(hidesUnverified(kind) && confidence === 'unverified');
+}
+
+// ---------- Confidence rules shared by the data modules and the ledger ----------
+
+/** A source the weekly re-check saved for this record (data-sources.ts), as a confidence, or null. */
+export function addedSource(kind: DataKind, key: string): { confidence: Confidence; url: string; checked: string } | null {
+  const s = RECORD_SOURCES[recordId(kind, key)];
+  if (!s) return null;
+  const confidence = confidenceOfTier(tierOf(s.url));
+  return confidence === 'unverified' ? null : { confidence, url: s.url, checked: s.checked };
+}
+
+/** The better of a record's own confidence and one from a source added later. */
+export function withAddedSource(kind: DataKind, key: string, own: Confidence): Confidence {
+  const added = addedSource(kind, key)?.confidence;
+  if (!added) return own;
+  return own === 'verified' || added === 'verified' ? 'verified' : own === 'sourced' || added === 'sourced' ? 'sourced' : 'unverified';
+}
+
+/**
+ * A built-in lounge: rows checked one by one against official pages (they carry `checked`) are sourced, the
+ * December 2026 starter list written from lounge guides without links is unverified, and an admin's
+ * confirmed location counts as sourced. A saved official link makes it verified.
+ */
+export function loungeConfidence(l: { id: string; checked?: string; whereChecked?: boolean; sourceUrl?: string }): Confidence {
+  const byLink = l.sourceUrl ? confidenceOfTier(tierOf(l.sourceUrl)) : 'unverified';
+  const own = byLink !== 'unverified' ? byLink : l.checked || l.whereChecked ? 'sourced' : 'unverified';
+  return withAddedSource('lounge', l.id, own);
+}

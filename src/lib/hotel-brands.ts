@@ -6,13 +6,34 @@ import { airlineHref, airlineInfo } from './airline-guide';
 import { BRAND_LOGOS, GROUP_COLORS, GROUP_LOGOS } from './hotel-brand-logos';
 import { HOTEL_BRANDS, type HotelBrandRow } from './hotel-brand-data';
 import { SUB_BRANDS, type BrandKind } from './hotel-sub-brand-data';
+import { isShown, withAddedSource } from './data-trust';
+import { groupFull } from './hotel-group-guide-full';
+import type { Confidence } from './source-tiers';
 import { programById, type Program } from './wallet';
 
 export type HotelBrand = HotelBrandRow & { programInfo?: Program };
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
-const byId = new Map<string, HotelBrand>(HOTEL_BRANDS.map((b) => [b.id, { ...b, programInfo: b.program ? programById(b.program) : undefined }]));
+/**
+ * How sure we are of a group's written summary (data-trust.ts): groups with a full guide were checked against
+ * their own pages (no link saved yet), so sourced; the rest were written without sources, so their summary
+ * hides until the weekly re-check sources it. Names, brands and match words always stay.
+ */
+export const hotelBrandConfidence = (id: string): Confidence => withAddedSource('hotel-brand', id, groupFull(id) ? 'sourced' : 'unverified');
+/** Brand summaries (W Hotels, Hampton…) were written without sources: unverified until re-checked. */
+export const subBrandConfidence = (name: string): Confidence => withAddedSource('hotel-sub-brand', name, 'unverified');
+
+const byId = new Map<string, HotelBrand>(
+  HOTEL_BRANDS.map((b) => [
+    b.id,
+    {
+      ...b,
+      summary: isShown('hotel-brand', b.id, hotelBrandConfidence(b.id)) ? b.summary : '',
+      programInfo: b.program ? programById(b.program) : undefined,
+    },
+  ]),
+);
 
 export const hotelBrands = (): HotelBrand[] => [...byId.values()];
 
@@ -90,7 +111,8 @@ for (const g of byId.values()) {
   for (const name of g.brands) {
     const row = SUB_BRANDS[name];
     if (!row) continue;
-    const [kind, summary, match, fallback] = row;
+    const [kind, rawSummary, match, fallback] = row;
+    const summary = isShown('hotel-sub-brand', name, subBrandConfidence(name)) ? rawSummary : '';
     list.push({ group: g, name, slug: brandSlug(name), kind, summary, re: new RegExp(`(?<![a-z0-9])(?:${match})(?![a-z0-9])`), fallback: !!fallback });
   }
   // Only groups with more than one brand get brand pages; the rest are their brand.

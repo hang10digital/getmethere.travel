@@ -4,7 +4,7 @@ import { type ExploreTab } from './explore-ui';
 
 /** First path segment → the Discover section it belongs to: the section's own pages and its detail pages. */
 const SECTION_OF: Record<string, ExploreTab> = {
-  discover: 'trips',
+  discover: 'world',
   world: 'world',
   cities: 'world',
   places: 'world',

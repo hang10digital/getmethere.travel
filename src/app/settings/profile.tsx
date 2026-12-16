@@ -17,6 +17,8 @@ import { Button, CharCount, Chip, ErrorText, Field, Row } from '@/components/ui'
 import { UsernameField, type UsernameStatus } from '@/components/username-field';
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
 import { useBadgeReport } from '@/hooks/use-badge-report';
+import { RankEmblem, RankPill } from '@/components/badge-ui';
+import type { BadgeReport } from '@/lib/badges';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadItemsFor, loadMyTrips, updateProfile } from '@/lib/api';
@@ -98,6 +100,7 @@ function Editor({ user }: { user: User }) {
   const badges = useBadgeReport(user.id).report; // which traveller skins are unlocked
   const [visibility, setVisibility] = useState<ProfileVisibility>(user.profileVisibility ?? 'travellers');
   const [showUpcoming, setShowUpcoming] = useState(user.showUpcomingTrips !== false);
+  const [showRank, setShowRank] = useState(!!user.showRank);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -190,6 +193,7 @@ function Editor({ user }: { user: User }) {
         countriesHidden: hiddenCountries,
         profileVisibility: visibility,
         showUpcomingTrips: showUpcoming,
+        ...(showRank !== !!user.showRank ? { showRank } : {}),
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
@@ -212,6 +216,7 @@ function Editor({ user }: { user: User }) {
     bio,
     instagram,
     styles: styles_,
+    rank: showRank ? badges : undefined,
   };
 
   const form = (
@@ -436,7 +441,15 @@ function Editor({ user }: { user: User }) {
       </Section>
 
       <Section title="Who can see your profile">
-        <ProfilePrivacyFields visibility={visibility} onVisibility={setVisibility} showUpcoming={showUpcoming} onShowUpcoming={setShowUpcoming} />
+        <ProfilePrivacyFields
+          visibility={visibility}
+          onVisibility={setVisibility}
+          showUpcoming={showUpcoming}
+          onShowUpcoming={setShowUpcoming}
+          showRank={showRank}
+          onShowRank={setShowRank}
+          rankLabel={badges ? `${badges.rank.name} · Level ${badges.rank.level}` : undefined}
+        />
       </Section>
 
       <ErrorText message={error} />
@@ -523,6 +536,8 @@ type PreviewUser = {
   bio: string;
   instagram: string;
   styles: string[];
+  /** Set when "Show my rank" is on. */
+  rank?: BadgeReport;
 };
 
 /** The top of your profile as others will see it, updating as you type. */
@@ -543,6 +558,11 @@ function ProfilePreview({ user }: { user: PreviewUser }) {
         <View style={styles.previewBody}>
           <View style={[styles.previewAvatar, { borderColor: theme.background }]}>
             <Avatar user={{ id: user.id, name: user.name, avatarUrl: user.avatarUrl }} size={72} />
+            {user.rank ? (
+              <View style={{ position: 'absolute', right: -4, bottom: -4 }} pointerEvents="none">
+                <RankEmblem level={user.rank.rank.level} tier={user.rank.rank.tier} size={24} />
+              </View>
+            ) : null}
           </View>
           <ThemedText type="smallBold" style={{ fontSize: 20, lineHeight: 26 }} numberOfLines={1}>
             {user.name}
@@ -552,6 +572,7 @@ function ProfilePreview({ user }: { user: PreviewUser }) {
               @{user.username}
             </ThemedText>
           ) : null}
+          {user.rank ? <RankPill report={user.rank} /> : null}
           {home ? (
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
               📍 {home}
