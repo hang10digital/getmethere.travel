@@ -177,6 +177,8 @@ export function useAiSearch<S extends string, T = never>({
         page,
         question: m,
         earlier,
+        criteria: res.criteria,
+        label: res.answer.slice(0, 40),
         noun: judge.noun,
         applied: appliedText(fields, res.filters),
         candidates: items.map((i) => ({

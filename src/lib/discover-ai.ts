@@ -39,6 +39,8 @@ export type AiResult = {
   sort: string;
   /** A follow-up that only changed plain filters: the results already checked can be narrowed for free. */
   needsCheck: boolean;
+  /** The qualities the search asks for beyond the filters ("beach"): past checks for these are reused. */
+  criteria: string[];
   credits?: { used: number; left: number };
 };
 
@@ -90,6 +92,7 @@ export async function askDiscoverAi(req: { page: DiscoverPage; question: string;
     filters: body.filters ?? {},
     sort: body.sort ?? '',
     needsCheck: body.needsCheck !== false,
+    criteria: Array.isArray(body.criteria) ? body.criteria.filter((c): c is string => typeof c === 'string').slice(0, 3) : [],
     credits: body.credits,
   };
 }
@@ -100,6 +103,9 @@ export async function judgeDiscoverAi(req: {
   question: string;
   /** Earlier questions in the same search, oldest first. */
   earlier?: string[];
+  criteria?: string[];
+  /** What the search is for ("Summer cities in Europe"), for answers built from saved checks. */
+  label?: string;
   noun: string;
   applied: string;
   candidates: { id: string; label: string }[];
