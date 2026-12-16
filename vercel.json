@@ -32,6 +32,10 @@
       "destination": "/api/trip-page?id=:id"
     },
     {
+      "source": "/pick/:id",
+      "destination": "/api/pick-page?id=:id"
+    },
+    {
       "source": "/((?!_expo/|assets/|api/).*)",
       "destination": "/index.html"
     }
@@ -86,6 +90,12 @@
     },
     "api/trip-page.ts": {
       "includeFiles": ".env"
+    },
+    "api/pick-page.ts": {
+      "includeFiles": ".env"
+    },
+    "api/pick-card.ts": {
+      "includeFiles": "{api/_assets/**,.env}"
     },
     "api/sitemap.ts": {
       "includeFiles": ".env"

@@ -1,6 +1,6 @@
 import { usePageTitle } from '@/lib/nav-trail';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BudgetView } from '@/components/budget-view';
@@ -26,6 +26,9 @@ import { TripFacts, TripOverview } from '@/components/trip-overview';
 import { TripStagePill } from '@/components/trip-stage-pill';
 import { TripAlbumSetting } from '@/components/trip-album-card';
 import { TripTools } from '@/components/trip-tools';
+import { TripShareSheet, type ShareMode, type StoryKind } from '@/components/trip-share-sheet';
+import { ShareMoment } from '@/components/share-moment';
+import { useFriendVotes } from '@/lib/share-polls';
 import { TripRecapView } from '@/components/trip-recap';
 import { tripEnded } from '@/lib/trip-recap';
 import { useTripAlbum } from '@/lib/trip-album';
@@ -228,6 +231,8 @@ export default function TripScreen() {
   const rates = useRates(currency, isPlanner && [...money.costs, ...money.expenses].some((c) => c.currency !== currency));
   // One photo per stay and activity across the trip: nothing repeats, and the cover counts.
   const photos = useTripPhotos(items, trip?.coverUrl);
+  // The itinerary's photo pick for a plan (the social cards use the same photos the page shows).
+  const photoOf = useCallback((i: ItineraryItem) => photos.get(i.id) ?? null, [photos]);
   // Wide screens get a side column with the trip's figures, route and people.
   const wide = useWindowDimensions().width >= 1000;
   const theme = useTheme();
@@ -262,6 +267,10 @@ export default function TripScreen() {
   const [comparingId, setComparingId] = useState<string | null>(null);
   const [pollsUpsell, setPollsUpsell] = useState(false);
   const [pollsOpen, setPollsOpen] = useState(false);
+  // Share on social (route video, carousel, story cards); `poll` opens on a "Help us pick" card for that set.
+  const [social, setSocial] = useState<{ mode: ShareMode; story?: StoryKind; poll?: string } | null>(null);
+  const [friendBump, setFriendBump] = useState(0);
+  const friendVotes = useFriendVotes(trip?.id, onTrip && !!user, friendBump);
   // Moving an idea onto the itinerary: the idea whose day is being picked. Then the last move of any
   // plan (onto a day, a day earlier or later, up or down, back to Ideas), with how things were, for Undo.
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
@@ -347,6 +356,17 @@ export default function TripScreen() {
   // Someone who said they can't make it can still vote, but isn't nagged to.
   const needsMyVote = (set: ItineraryItem[]) =>
     canSuggest && !!user && myMembership?.rsvp !== 'no' && !set.some((i) => tripVotes.votes.some((v) => v.itemId === i.id && v.userId === user.id && v.vote === 1));
+  // Friends outside the trip voting on a shared "Help us pick" poll: "Friends: Fado night 7 · Cruise 3".
+  const friendLine = (set: ItineraryItem[]) => {
+    const f = friendVotes.get(set[0]?.details.choice ?? '');
+    if (!f?.total) return undefined;
+    const parts = set
+      .map((i) => ({ i, n: f.counts[i.id] ?? 0 }))
+      .filter((x) => x.n)
+      .sort((x, y) => y.n - x.n)
+      .map((x) => `${x.i.details.placeName ?? x.i.title} ${x.n}`);
+    return `Friends voted: ${parts.join(' · ')}`;
+  };
   const pollsToVote = tripVotes.missingTable || people.length < 2 ? 0 : polls.filter(needsMyVote).length;
   const ideaGroups = organizeIdeas(allIdeas, ideaFilters);
   const ideasShown = ideaGroups.reduce((n, g) => n + g.items.length, 0);
@@ -830,7 +850,9 @@ export default function TripScreen() {
         needsVote={shown && needsMyVote(set)}
         defaultOpen={open}
         note={optionsNote(where)}
-        onRename={editable ? (name) => renameSet(set, name) : undefined}>
+        onRename={editable ? (name) => renameSet(set, name) : undefined}
+        friends={friendLine(set)}
+        onAskFriends={onTrip && user && !trip.archived ? () => setSocial({ mode: 'story', story: 'poll', poll: set[0]?.details.choice }) : undefined}>
         {options}
       </PollCard>
     );
@@ -986,6 +1008,7 @@ export default function TripScreen() {
       onPolls={onTrip && polls.length ? () => setPollsOpen(true) : undefined}
       pollCount={polls.length}
       voteCount={pollsToVote}
+      onShareSocial={() => setSocial({ mode: 'video' })}
       extra={compact ? moneyCard(true) : null}
     />
   );
@@ -1289,8 +1312,18 @@ export default function TripScreen() {
         </Row>
       ) : null}
 
-      {/* Signed out: what an account adds to a trip you're reading (the plans below stay open to everyone). */}
-      {!user ? <MakeItYours onCopy={onCopy} onMap={() => askToJoin({ reason: 'map', resume: () => setView('map') })} /> : null}
+      {/* Someone else's trip (often opened from a post): copy it and plan it yourself. Signed out, that starts with an account. */}
+      {!onTrip && authReady ? (
+        <MakeItYours
+          signedIn={!!user}
+          days={days.length || undefined}
+          onCopy={onCopy}
+          onMap={!user ? () => askToJoin({ reason: 'map', resume: () => setView('map') }) : undefined}
+        />
+      ) : null}
+      {onTrip && !trip.archived && tab === 'itinerary' ? (
+        <ShareMoment trip={trip} items={items} today={today} onShare={(mode, story) => setSocial({ mode, story })} />
+      ) : null}
 
       {wide ? todayCard : null}
 
@@ -1367,6 +1400,22 @@ export default function TripScreen() {
         />
       ) : null}
       {pollsUpsell ? <PollsUpsell onClose={() => setPollsUpsell(false)} /> : null}
+      {social ? (
+        <TripShareSheet
+          trip={trip}
+          items={items}
+          photoOf={photoOf}
+          people={people}
+          polls={onTrip && !trip.clientId ? polls : []}
+          onTrip={onTrip}
+          signedIn={!!user}
+          initial={social.mode}
+          initialStory={social.story}
+          initialPoll={social.poll}
+          onPollShared={() => setFriendBump((n) => n + 1)}
+          onClose={() => setSocial(null)}
+        />
+      ) : null}
       {pollsOpen ? (
         <TitledSheet
           title={pollsToVote ? 'Needs your vote' : 'Open polls'}

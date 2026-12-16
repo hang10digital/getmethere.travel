@@ -1,0 +1,559 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { Image } from '@/components/image';
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { leadOf, pollName } from '@/lib/options';
+import { buildRouteScene, canRecordVideo, drawRouteFrame, recordRouteVideo, recordsMp4, routeStill, VIDEO_SECONDS, type RouteScene } from '@/lib/route-video';
+import { canNativeShare, copyText, siteUrl } from '@/lib/share';
+import { canMakeShareImage, makeShareImage, saveOrShareFiles, svgToPng } from '@/lib/share-image';
+import { makeSharePoll, pickLabel, pickUrl, sharePollInput } from '@/lib/share-polls';
+import {
+  countdownCard,
+  coverSlide,
+  daysToGo,
+  goingCard,
+  loadPhotos,
+  momentsSlide,
+  POST,
+  pollCard,
+  statsSlide,
+  staysSlide,
+  STORY,
+  tripShareData,
+  whereLabel,
+  type TripShareData,
+} from '@/lib/trip-share';
+import type { ItineraryItem, Trip, User } from '@/lib/types';
+
+import { LineIcon } from './line-icon';
+import { ThemedText } from './themed-text';
+import { Button, Chip, ErrorText, Segmented } from './ui';
+
+/**
+ * Share a trip on social: a 10-second route video (Reels, TikTok), a five-picture Instagram carousel, and
+ * Story cards (the trip, "We're going!", a countdown, "Help us pick"). Everything is drawn on this device
+ * from what the trip page already shows and nothing is stored; the only thing saved is a poll's options
+ * when someone shares it for friends to vote on (share-polls.sql).
+ */
+
+export type ShareMode = 'video' | 'post' | 'story';
+export type StoryKind = 'trip' | 'going' | 'countdown' | 'poll';
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'trip';
+
+export function TripShareSheet({
+  trip,
+  items,
+  photoOf,
+  people,
+  polls,
+  onTrip,
+  signedIn,
+  initial = 'video',
+  initialStory = 'trip',
+  initialPoll,
+  onPollShared,
+  onClose,
+}: {
+  trip: Trip;
+  items: ItineraryItem[];
+  photoOf: (item: ItineraryItem) => string | null | undefined;
+  /** Everyone on the trip (faces on "We're going"). */
+  people: User[];
+  /** Open polls on the trip (option sets nobody has picked from). */
+  polls: ItineraryItem[][];
+  onTrip: boolean;
+  signedIn: boolean;
+  initial?: ShareMode;
+  initialStory?: StoryKind;
+  /** The option set to open on (its details.choice). */
+  initialPoll?: string;
+  /** A poll was shared: the trip page reloads friends' votes. */
+  onPollShared?: () => void;
+  onClose: () => void;
+}) {
+  const theme = useTheme();
+  const canDraw = canMakeShareImage();
+  const data = useMemo(() => tripShareData(trip, items, photoOf, people), [trip, items, photoOf, people]);
+  const left = daysToGo(data);
+  const storyKinds: { value: StoryKind; label: string }[] = [
+    { value: 'trip', label: 'Our trip' },
+    ...(onTrip && left !== null ? [{ value: 'going' as StoryKind, label: "We're going!" }] : []),
+    ...(onTrip && left !== null ? [{ value: 'countdown' as StoryKind, label: 'Countdown' }] : []),
+    ...(onTrip && signedIn && polls.length ? [{ value: 'poll' as StoryKind, label: 'Help us pick' }] : []),
+  ];
+  const [mode, setMode] = useState<ShareMode>(initial);
+  const [story, setStory] = useState<StoryKind>(storyKinds.some((k) => k.value === initialStory) ? initialStory : 'trip');
+  const [pollChoice, setPollChoice] = useState<string | undefined>(initialPoll ?? polls[0]?.[0]?.details.choice);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  // Photos as data: URLs, loaded once for every card.
+  const [photos, setPhotos] = useState<Map<string, string> | null>(null);
+  const pollSets = polls.map((s) => ({ choice: s[0]?.details.choice ?? '', set: s }));
+  useEffect(() => {
+    if (!canDraw) return;
+    let live = true;
+    const urls = [
+      data.cover,
+      ...data.moments.map((m) => m.photo),
+      ...data.stays.map((s) => s.photo),
+      ...data.faces.map((f) => f.photo),
+      ...pollSets.flatMap((p) => p.set.map((i) => photoOf(i))),
+    ];
+    loadPhotos(urls).then((m) => live && setPhotos(m));
+    return () => {
+      live = false;
+    };
+    // Loaded once per open sheet.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canDraw]);
+
+  const where = whereLabel(data, trip.destination);
+  const file = slug(trip.title);
+  const link = data.open ? siteUrl(`/trips/${trip.id}`) : null;
+
+  const finish = (how: 'shared' | 'saved' | 'cancelled', what: string) => {
+    if (how !== 'cancelled') setDone(how === 'shared' ? 'Shared ✓' : `Saved ✓ Check your downloads for the ${what}.`);
+  };
+
+  return (
+    <Modal transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={[styles.sheet, { backgroundColor: theme.background }]} onPress={(e) => e.stopPropagation()}>
+          <ScrollView contentContainerStyle={{ gap: Spacing.three }}>
+            <View style={styles.head}>
+              <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
+                Share on social
+              </ThemedText>
+              <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+                <LineIcon name="x" color={theme.textSecondary} size={18} />
+              </Pressable>
+            </View>
+
+            {!canDraw ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Making pictures and videos works on the website for now. Open getmethere.travel in your browser to make them.
+              </ThemedText>
+            ) : (
+              <>
+                <Segmented
+                  options={[
+                    { value: 'video' as ShareMode, label: 'Route video' },
+                    { value: 'post' as ShareMode, label: 'Carousel' },
+                    { value: 'story' as ShareMode, label: 'Story' },
+                  ]}
+                  value={mode}
+                  onChange={(m) => {
+                    setMode(m);
+                    setDone(null);
+                    setError(null);
+                  }}
+                  accessibilityLabel="What to make"
+                />
+                {mode === 'video' ? <VideoMaker data={data} file={file} onDone={finish} onError={setError} /> : null}
+                {mode === 'post' ? <CarouselMaker data={data} photos={photos} file={file} onDone={finish} onError={setError} /> : null}
+                {mode === 'story' ? (
+                  <>
+                    {storyKinds.length > 1 ? (
+                      <View style={styles.chips}>
+                        {storyKinds.map((k) => (
+                          <Chip
+                            key={k.value}
+                            label={k.label}
+                            selected={story === k.value}
+                            onPress={() => {
+                              setStory(k.value);
+                              setDone(null);
+                              setError(null);
+                            }}
+                          />
+                        ))}
+                      </View>
+                    ) : null}
+                    {story === 'poll' && pollSets.length > 1 ? (
+                      <View style={styles.chips}>
+                        {pollSets.map((p) => (
+                          <Chip key={p.choice} label={pollName(p.set)} selected={pollChoice === p.choice} onPress={() => setPollChoice(p.choice)} />
+                        ))}
+                      </View>
+                    ) : null}
+                    <StoryMaker
+                      kind={story}
+                      data={data}
+                      where={where}
+                      left={left}
+                      photos={photos}
+                      trip={trip}
+                      poll={pollSets.find((p) => p.choice === pollChoice)?.set ?? pollSets[0]?.set}
+                      photoOf={photoOf}
+                      file={file}
+                      onDone={finish}
+                      onError={setError}
+                      onPollShared={onPollShared}
+                    />
+                  </>
+                ) : null}
+                <ErrorText message={error} />
+                {done ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {done}
+                  </ThemedText>
+                ) : null}
+              </>
+            )}
+
+            {link ? (
+              <View style={[styles.linkBox, { borderColor: theme.backgroundSelected }]}>
+                <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }}>
+                  {link.replace(/^https?:\/\//, '')}
+                </ThemedText>
+                <Pressable
+                  onPress={async () => {
+                    if (await copyText(link)) {
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button">
+                  <ThemedText type="smallBold" style={{ color: Accent }}>
+                    {copied ? 'Copied ✓' : 'Copy link'}
+                  </ThemedText>
+                </Pressable>
+              </View>
+            ) : (
+              <ThemedText type="small" themeColor="textSecondary">
+                This trip is private, so its link only opens for people on it. The pictures are yours to post; they say getmethere.travel, not the trip link.
+              </ThemedText>
+            )}
+            {link ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Put the link in your bio or story so friends can see every day and copy the trip.
+              </ThemedText>
+            ) : null}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+type Done = (how: 'shared' | 'saved' | 'cancelled', what: string) => void;
+
+/** A canvas on the page (web): the route video plays here in a loop before it's recorded. */
+function LiveCanvas({ scene, height }: { scene: RouteScene | null; height: number }) {
+  const host = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    const el = host.current as unknown as HTMLElement | null;
+    if (!el || !scene || Platform.OS !== 'web') return;
+    const c = document.createElement('canvas');
+    c.width = scene.size.width;
+    c.height = scene.size.height;
+    c.style.width = '100%';
+    c.style.height = '100%';
+    c.style.display = 'block';
+    el.appendChild(c);
+    const ctx = c.getContext('2d')!;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = () => {
+      // Loop with a short pause on the end card.
+      const t = ((performance.now() - t0) / 1000) % (VIDEO_SECONDS + 1.2);
+      drawRouteFrame(ctx, scene, Math.min(t, VIDEO_SECONDS));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      c.remove();
+    };
+  }, [scene]);
+  return (
+    <View ref={host} style={[styles.preview, { height, aspectRatio: 9 / 16 }]}>
+      {scene ? null : <ActivityIndicator color={Accent} />}
+    </View>
+  );
+}
+
+function VideoMaker({ data, file, onDone, onError }: { data: TripShareData; file: string; onDone: Done; onError: (m: string | null) => void }) {
+  const { height: winH } = useWindowDimensions();
+  const previewHeight = () => Math.min(460, Math.round(winH * 0.42));
+  const [scene, setScene] = useState<RouteScene | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [video, setVideo] = useState<{ blob: Blob; ext: string } | null>(null);
+  const canRecord = canRecordVideo();
+  useEffect(() => {
+    let live = true;
+    buildRouteScene(data, STORY)
+      .then((s) => live && setScene(s))
+      .catch((e: Error) => live && onError(e.message));
+    return () => {
+      live = false;
+    };
+    // Built once per open tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const make = async () => {
+    if (!scene) return;
+    onError(null);
+    setProgress(0);
+    try {
+      setVideo(await recordRouteVideo(scene, setProgress));
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setProgress(null);
+    }
+  };
+  const save = async () => {
+    if (!video) return;
+    onDone(await saveOrShareFiles([{ blob: video.blob, name: `${file}-route.${video.ext}` }], data.title), 'video');
+  };
+  return (
+    <>
+      <LiveCanvas scene={scene} height={previewHeight()} />
+      {!canRecord ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          This browser can’t record video. Open the trip in Chrome or Safari to make it.
+        </ThemedText>
+      ) : video ? (
+        <View style={styles.buttons}>
+          <Button label={canNativeShare() ? 'Save or share video' : 'Save video'} onPress={save} />
+          <Button label="Make it again" variant="secondary" onPress={make} />
+        </View>
+      ) : (
+        <View style={styles.buttons}>
+          <Button
+            label={progress !== null ? `Recording… ${Math.ceil(VIDEO_SECONDS * (1 - progress))}s` : 'Make the video'}
+            onPress={make}
+            disabled={!scene || progress !== null}
+          />
+        </View>
+      )}
+      <ThemedText type="small" themeColor="textSecondary">
+        A 10-second vertical video of your route for Reels, TikTok and Stories.
+        {canRecord && !recordsMp4() ? ' This browser saves it as WebM; Safari or Chrome make an MP4 that Instagram takes directly.' : ''}
+      </ThemedText>
+    </>
+  );
+}
+
+function CarouselMaker({
+  data,
+  photos,
+  file,
+  onDone,
+  onError,
+}: {
+  data: TripShareData;
+  photos: Map<string, string> | null;
+  file: string;
+  onDone: Done;
+  onError: (m: string | null) => void;
+}) {
+  const [slides, setSlides] = useState<{ name: string; blob: Blob; url: string }[] | null>(null);
+  const slideW = Math.min(240, Math.round(useWindowDimensions().width * 0.6));
+  useEffect(() => {
+    if (!photos) return;
+    let live = true;
+    (async () => {
+      const list: { name: string; make: () => Promise<Blob> }[] = [{ name: 'cover', make: () => svgToPng(coverSlide(data, photos, 0), POST.width, POST.height) }];
+      list.push({ name: 'route', make: async () => routeStill(await buildRouteScene(data, POST)) });
+      if (data.moments.length) list.push({ name: 'moments', make: () => svgToPng(momentsSlide(data, photos), POST.width, POST.height) });
+      if (data.stays.length) list.push({ name: 'stays', make: () => svgToPng(staysSlide(data, photos), POST.width, POST.height) });
+      list.push({ name: 'numbers', make: () => svgToPng(statsSlide(data, photos), POST.width, POST.height) });
+      // Slide dots need the real count, so redraw with it.
+      const n = list.length;
+      list[0].make = () => svgToPng(coverSlide(data, photos, n), POST.width, POST.height);
+      const at = (name: string) => list.findIndex((s) => s.name === name);
+      if (at('moments') > 0) list[at('moments')].make = () => svgToPng(momentsSlide(data, photos, at('moments'), n), POST.width, POST.height);
+      if (at('stays') > 0) list[at('stays')].make = () => svgToPng(staysSlide(data, photos, at('stays'), n), POST.width, POST.height);
+      list[at('numbers')].make = () => svgToPng(statsSlide(data, photos, at('numbers'), n), POST.width, POST.height);
+      const made = await Promise.all(list.map(async (s, i) => ({ name: `${file}-${i + 1}-${s.name}.png`, blob: await s.make() })));
+      if (live) setSlides(made.map((m) => ({ ...m, url: URL.createObjectURL(m.blob) })));
+    })().catch((e: Error) => live && onError(e.message));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photos]);
+  useEffect(() => () => slides?.forEach((s) => URL.revokeObjectURL(s.url)), [slides]);
+  return (
+    <>
+      <ScrollView horizontal contentContainerStyle={{ gap: Spacing.two }} style={{ flexGrow: 0 }}>
+        {slides
+          ? slides.map((s, i) => (
+              <View key={s.name} style={[styles.slide, { width: slideW, aspectRatio: 4 / 5 }]}>
+                <Image source={{ uri: s.url }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={`Slide ${i + 1}`} />
+              </View>
+            ))
+          : [0, 1, 2].map((k) => (
+              <View key={k} style={[styles.slide, styles.preview, { width: slideW, aspectRatio: 4 / 5 }]}>
+                {k === 0 ? <ActivityIndicator color={Accent} /> : null}
+              </View>
+            ))}
+      </ScrollView>
+      <View style={styles.buttons}>
+        <Button
+          label={canNativeShare() ? `Save or share all ${slides?.length ?? 5}` : `Save all ${slides?.length ?? 5} pictures`}
+          disabled={!slides}
+          onPress={async () => slides && onDone(await saveOrShareFiles(slides.map((s) => ({ blob: s.blob, name: s.name })), data.title), 'pictures')}
+        />
+      </View>
+      <ThemedText type="small" themeColor="textSecondary">
+        An Instagram carousel: cover, route, best moments, where you stayed and the numbers. On a phone, pick Instagram and they go in as one post.
+      </ThemedText>
+    </>
+  );
+}
+
+function StoryMaker({
+  kind,
+  data,
+  where,
+  left,
+  photos,
+  trip,
+  poll,
+  photoOf,
+  file,
+  onDone,
+  onError,
+  onPollShared,
+}: {
+  kind: StoryKind;
+  data: TripShareData;
+  where: string;
+  left: number | null;
+  photos: Map<string, string> | null;
+  trip: Trip;
+  poll?: ItineraryItem[];
+  photoOf: (item: ItineraryItem) => string | null | undefined;
+  file: string;
+  onDone: Done;
+  onError: (m: string | null) => void;
+  onPollShared?: () => void;
+}) {
+  const theme = useTheme();
+  const [card, setCard] = useState<{ key: string; blob: Blob; url: string } | null>(null);
+  const [pollId, setPollId] = useState<{ choice: string; id: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const choice = poll?.[0]?.details.choice ?? '';
+  const key = `${kind}|${choice}`;
+
+  useEffect(() => {
+    if (!photos) return;
+    let live = true;
+    (async () => {
+      let blob: Blob;
+      if (kind === 'going') blob = await svgToPng(goingCard(data, where, photos), STORY.width, STORY.height);
+      else if (kind === 'countdown') blob = await svgToPng(countdownCard(data, where, left ?? 0, photos), STORY.width, STORY.height);
+      else if (kind === 'poll' && poll) {
+        // The poll needs its link before the card can say where to vote.
+        const input = sharePollInput(poll, photoOf);
+        const id = pollId?.choice === choice ? pollId.id : await makeSharePoll(trip.id, choice, input.question, input.options);
+        if (!live) return;
+        if (pollId?.choice !== choice) {
+          setPollId({ choice, id });
+          onPollShared?.();
+        }
+        blob = await svgToPng(
+          pollCard(
+            pollName(poll),
+            input.options.map((o) => ({ title: o.title, sub: o.sub, photo: o.photo })),
+            pickLabel(id),
+            photos,
+          ),
+          STORY.width,
+          STORY.height,
+        );
+      } else {
+        blob = await makeShareImage(
+          {
+            kicker: left !== null ? 'Our next trip' : 'Our trip',
+            title: data.title,
+            subtitle: [data.when, data.cities.join(' · ')].filter(Boolean).join('  ·  '),
+            stats: data.stats.slice(0, 6),
+            photos: [data.cover, ...data.moments.map((m) => m.photo)].filter((u): u is string => !!u).slice(0, 4),
+            map: { visited: data.countries, pins: [] },
+            footer: data.link.replace('…', ''),
+          },
+          'story',
+        );
+      }
+      if (live) setCard((old) => (old && URL.revokeObjectURL(old.url), { key, blob, url: URL.createObjectURL(blob) }));
+    })().catch((e: Error) => live && onError(e.message));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, photos]);
+
+  const ready = card?.key === key ? card : null;
+  const previewH = Math.min(460, Math.round(useWindowDimensions().height * 0.42));
+  const voteLink = kind === 'poll' && pollId?.choice === choice ? pickUrl(pollId.id) : null;
+  const lead = poll ? leadOf(poll) : null;
+  return (
+    <>
+      <View style={[styles.preview, { height: previewH, aspectRatio: 9 / 16 }]}>
+        {ready ? <Image source={{ uri: ready.url }} style={StyleSheet.absoluteFill} contentFit="contain" accessibilityLabel="The story card" /> : <ActivityIndicator color={Accent} />}
+      </View>
+      <View style={styles.buttons}>
+        <Button
+          label={canNativeShare() ? 'Save or share' : 'Save picture'}
+          disabled={!ready}
+          onPress={async () => ready && onDone(await saveOrShareFiles([{ blob: ready.blob, name: `${file}-${kind}.png` }], data.title), 'picture')}
+        />
+      </View>
+      {voteLink ? (
+        <>
+          <View style={[styles.linkBox, { borderColor: theme.backgroundSelected }]}>
+            <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }}>
+              {voteLink.replace(/^https?:\/\//, '')}
+            </ThemedText>
+            <Pressable
+              onPress={async () => {
+                if (await copyText(voteLink)) {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                }
+              }}
+              hitSlop={8}
+              accessibilityRole="button">
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                {copied ? 'Copied ✓' : 'Copy vote link'}
+              </ThemedText>
+            </Pressable>
+          </View>
+          <ThemedText type="small" themeColor="textSecondary">
+            Add the vote link as a link sticker on your story. Friends see only this question and the options, not the rest of the trip. Their votes show up on the
+            poll here{lead ? ` beside “${lead.details.placeName ?? lead.title}”` : ''}.
+          </ThemedText>
+        </>
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary">
+          {kind === 'countdown'
+            ? 'Post it as a story. Instagram’s own countdown sticker goes nicely on top.'
+            : kind === 'going'
+              ? 'Tell everyone. Post it as a story, or send it to the group chat.'
+              : 'A story-size picture of the trip with its numbers.'}
+        </ThemedText>
+      )}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
+  sheet: { width: '100%', maxWidth: 520, maxHeight: '94%', borderRadius: 20, padding: Spacing.four },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  preview: { maxWidth: '100%', alignSelf: 'center', borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#0f1a1d' },
+  slide: { borderRadius: 12, overflow: 'hidden' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'center' },
+  linkBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
+});
