@@ -31,8 +31,12 @@ import { REWARDS } from '../src/lib/rewards-data';
 import { CARD_GUIDES, CARD_KIND_LABELS, cardName, hasLounges } from '../src/lib/card-guides';
 import { currentOffer, shortDate } from '../src/lib/card-offers';
 import { BONUSES_CHECKED, liveBonuses, daysLeft, BONUS_PATTERNS } from '../src/lib/transfer-bonuses';
-import { BANK_SHORT, waysToBook } from '../src/lib/rewards-overviews';
-import { REGION_LABELS, SWEET_SPOTS, SWEET_SPOTS_CHECKED } from '../src/lib/sweet-spots';
+import { ALLIANCES as ALLIANCE_ROWS, BANK_SHORT, HOTEL_ROWS, transferChart, waysToBook } from '../src/lib/rewards-overviews';
+import { airlineFull } from '../src/lib/airline-guide-full';
+import { groupGuide } from '../src/lib/hotel-group-guide';
+import { groupFull } from '../src/lib/hotel-group-guide-full';
+import { beginnerFor } from '../src/lib/rewards-beginner';
+import { REGION_LABELS, SWEET_SPOTS, SWEET_SPOTS_CHECKED, TERMS } from '../src/lib/sweet-spots';
 import { LEARN } from '../src/lib/rewards-learn';
 import { askCardPath, askCityPath, linkSlug, PHOTO_CARD_KINDS, type AskCard } from '../src/lib/ask-cards';
 import { KIND_LABEL, ticketsInCity } from '../src/lib/ticket-catalog';
@@ -138,7 +142,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'travel_brands',
     description:
-      'Our guides to airlines, hotel groups (Marriott, Hilton, Hyatt…) and rewards programs (airline miles, hotel points, credit card points): alliances, hubs, brands, how to earn and good uses. Use for questions about an airline, a hotel chain, loyalty status, points or miles. Returns refs (al1, hb1, rw1…) you can show as cards.',
+      'Our guides to airlines, hotel groups (Marriott, Hilton, Hyatt…) and rewards programs (airline miles, hotel points, credit card points): alliances, hubs, brands, how to earn and good uses. When you name one, the top match also comes with its full guide: for airlines fares, cabins, Wi-Fi, lounges, loyalty, tips and FAQ; for hotel groups which brand for which trip, what rooms include, status perks, points tips and FAQ; for programs pros/cons, pricing, how to book, fees, fastest earning and FAQ. Use for questions about an airline, a hotel chain, loyalty status, points or miles. Returns refs (al1, hb1, rw1…) you can show as cards.',
     input_schema: obj(
       {
         query: s('A name, code or word: "United", "UA", "Hyatt", "Chase", "oneworld", "Avios". Empty lists the main ones of that kind.'),
@@ -150,11 +154,11 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'rewards_info',
     description:
-      'Our rewards pages beyond the program guides: credit card guides (fee, earning, perks, pros and cons, the current welcome offer with the date we checked it), live transfer bonuses on bank points, which programs and bank points book an airline, award sweet spots, and how-tos (basics, transfers, award seats, status, status matches, alliances, stopovers, expiry and pooling, earning without flying, buying points). Use for travel card questions, "which points book X", transfer bonuses, cheap awards and points how-to questions. Returns refs (cc1, ht1…) you can show as cards.',
+      'Our rewards pages beyond the program guides: credit card guides (fee, earning, perks, pros and cons, the current welcome offer with the date we checked it), live transfer bonuses on bank points, the full bank transfer chart (which bank points move to any airline or hotel program, and at what ratio), which programs and bank points book an airline, the three airline alliances, a side-by-side of the big hotel programs (free-night rules, top status, expiry), award sweet spots (with plain explanations of points words), and how-tos (basics, transfers, award seats, status, status matches, alliances, stopovers, expiry and pooling, earning without flying, buying points). Use for travel card questions (by issuer too: "Amex cards", "Chase business cards"), "which points book X", "which banks transfer to Hyatt", alliances, comparing hotel programs, transfer bonuses, cheap awards and points how-to questions. Returns refs (cc1, ht1…) you can show as cards.',
     input_schema: obj(
       {
-        topic: { type: 'string', enum: ['cards', 'transfer_bonuses', 'book_airline', 'sweet_spots', 'how_to'] },
-        query: s('Optional words to narrow it: a card or program ("Sapphire", "Hilton", "no annual fee", "lounge", "airline", "hotel"), an airline code for book_airline ("LH"), a region for sweet_spots ("Europe", "Hawaii"), or a how-to subject.'),
+        topic: { type: 'string', enum: ['cards', 'transfer_bonuses', 'transfer_chart', 'book_airline', 'alliances', 'hotel_programs', 'sweet_spots', 'how_to'] },
+        query: s('Optional words to narrow it: a card or program ("Sapphire", "Hilton", "no annual fee", "lounge", "airline", "hotel"), a bank or partner for transfer_chart ("Chase", "Hyatt", "Avios"), an airline code for book_airline ("LH"), a region for sweet_spots ("Europe", "Hawaii"), or a how-to subject.'),
       },
       ['topic'],
     ),
@@ -523,6 +527,7 @@ function travelBrands(ctx: Ctx, input: Record<string, unknown>): string {
       const alliance = a.alliance ? ALLIANCES[a.alliance] : undefined;
       const ref = refFor(ctx, 'al', { kind: 'airline', code: a.code, name, alliance, country: a.country, hubs: a.hubs.slice(0, 6), loyalty: a.loyalty, summary: a.summary });
       out.push([`${ref} · ${name} (${a.code})`, alliance ?? 'no alliance', a.country, a.hubs.length ? `hubs ${a.hubs.slice(0, 6).join(' ')}` : '', a.loyalty ? `program ${a.loyalty}` : '', a.summary].filter(Boolean).join(' · '));
+      if (q && a === found[0]) out.push(airlineDetail(a.code));
     }
   }
   if (kind === 'any' || kind === 'hotel') {
@@ -530,6 +535,7 @@ function travelBrands(ctx: Ctx, input: Record<string, unknown>): string {
     for (const b of found) {
       const ref = refFor(ctx, 'hb', { kind: 'brand', id: b.id, name: b.name, loyalty: b.loyalty, brands: b.brands.slice(0, 8), summary: b.summary });
       out.push([`${ref} · ${b.name}`, b.loyalty ? `program ${b.loyalty}` : 'no points program', `brands ${b.brands.slice(0, 10).join(', ')}`, b.summary].join(' · '));
+      if (q && b === found[0]) out.push(hotelGroupDetail(b.id));
     }
   }
   if (kind === 'any' || kind === 'rewards') {
@@ -541,9 +547,78 @@ function travelBrands(ctx: Ctx, input: Record<string, unknown>): string {
           .filter(Boolean)
           .join('\n  '),
       );
+      if (q && r === found[0]) out.push(programDetail(r.id));
     }
   }
   return out.join('\n') || 'Nothing in our guides matches. Answer from your own knowledge.';
+}
+
+const bullets = (label: string, xs: string[] | undefined, n = 4) => (xs?.length ? `${label}: ${xs.slice(0, n).join('; ')}` : '');
+const faqs = (xs: { q: string; a: string }[] | undefined, n = 3) => (xs?.length ? `FAQ: ${xs.slice(0, n).map((f) => `${f.q} ${f.a}`).join(' | ')}` : '');
+const detail = (lines: string[]) => {
+  const kept = lines.filter(Boolean);
+  return kept.length ? `  Full guide:\n    ${kept.join('\n    ')}` : '';
+};
+
+/** The long-form airline guide, for the top match only. */
+function airlineDetail(code: string): string {
+  const f = airlineFull(code);
+  if (!f) return '';
+  return detail([
+    `best for: ${f.bestFor}`,
+    bullets('pros', f.pros),
+    bullets('cons', f.cons),
+    `${f.faresIntro} Fares: ${f.fares.rows.map((r) => r.map((c, i) => (i ? `${f.fares.head[i]} ${c}` : c)).join(', ')).join(' / ')}`,
+    `cabins: ${f.cabins.map((c) => `${c.title}: ${c.text}`).join(' | ')}`,
+    `wifi: ${f.wifi}`,
+    `food: ${f.food}`,
+    `where it flies: ${f.where}`,
+    `lounges: ${f.lounges}`,
+    `loyalty: ${f.loyalty}`,
+    `partners: ${f.partners}`,
+    bullets('tips', f.tips),
+    faqs(f.faq),
+    `(checked ${f.checked})`,
+  ]);
+}
+
+/** The long-form hotel group guide, for the top match only. */
+function hotelGroupDetail(id: string): string {
+  const g = groupGuide(id);
+  const f = groupFull(id);
+  return detail([
+    g.bestFor ? `best for: ${g.bestFor}` : '',
+    g.hotels ? `hotels: ${g.hotels}` : '',
+    g.freeNights ? `free nights: ${g.freeNights}` : '',
+    g.tiers?.length ? `brand tiers: ${g.tiers.map((t) => `${t.name} (${t.brands.slice(0, 6).join(', ')})`).join('; ')}` : '',
+    f?.pick?.length ? `which brand for which trip: ${f.pick.map((p) => `${p.trip}: ${p.brands}`).join('; ')}` : '',
+    f?.included?.length ? `rooms include: ${f.included.map((x) => `${x.title}: ${x.text}`).join(' | ')}` : '',
+    f?.program ? `status tiers: ${f.program.tiers.map((t) => `${t.name} (${t.needs}): ${t.perks}`).join('; ')}` : '',
+    bullets('status perks', f?.perks),
+    bullets('using points', f?.points),
+    bullets('perks without points', f?.perksWithout),
+    bullets('tips', f?.tips),
+    faqs(f?.faq),
+  ]);
+}
+
+/** The beginner guide for a rewards program, for the top match only. */
+function programDetail(id: string): string {
+  const b = beginnerFor(id);
+  if (!b) return '';
+  return detail([
+    `best for: ${b.bestFor}`,
+    bullets('pros', b.pros),
+    bullets('cons', b.cons),
+    b.examples?.length ? `example prices: ${b.examples.map((e) => `${e.trip} ${e.price}`).join('; ')}${b.examplesNote ? ` (${b.examplesNote})` : ''}` : '',
+    `pricing: ${b.pricing}`,
+    `partners: ${b.partners}`,
+    `fees on awards: ${b.fees}`,
+    bullets('fastest ways to earn', b.earnFast),
+    `changes and cancelling: ${b.changes}`,
+    `family: ${b.family}`,
+    faqs(b.faq),
+  ]);
 }
 
 const howtoRef = (ctx: Ctx, path: string, title: string, blurb: string) => refFor(ctx, 'ht', { kind: 'howto', path, title, blurb });
@@ -559,8 +634,8 @@ function rewardsInfo(ctx: Ctx, input: Record<string, unknown>): string {
     const lounge = /lounge/.test(q);
     const rows = CARD_GUIDES.map((g) => ({ g, card: cardById(g.id) }))
       .filter((r) => r.card)
-      .filter(({ g, card }) => (noFee ? /^\$0 \(|^no yearly fee/i.test(g.fee) : lounge ? hasLounges(g) : hits(card!.name, card!.issuer, g.bestFor, CARD_KIND_LABELS[g.kind], programName(g.program), g.kind)))
-      .slice(0, 6);
+      .filter(({ g, card }) => (noFee ? /^\$0 \(|^no yearly fee/i.test(g.fee) : lounge ? hasLounges(g) : hits(card!.name, card!.issuer, card!.issuer === 'American Express' ? 'Amex' : '', g.bestFor, CARD_KIND_LABELS[g.kind], programName(g.program), g.kind)))
+      .slice(0, 8);
     const list = rows.length ? rows : CARD_GUIDES.slice(0, 6).map((g) => ({ g, card: cardById(g.id) })).filter((r) => r.card);
     const out = list.map(({ g, card }) => {
       const o = currentOffer(g.id);
@@ -604,12 +679,52 @@ function rewardsInfo(ctx: Ctx, input: Record<string, unknown>): string {
       `${ref} · Transfer chart page`,
     ].join('\n');
   }
+  if (topic === 'transfer_chart') {
+    const rows = transferChart();
+    const bank = (Object.keys(BANK_SHORT) as (keyof typeof BANK_SHORT)[]).find((b) => q && (norm(BANK_SHORT[b]) === q || norm(programName(b)).includes(q)));
+    const name = (to: string) => programName(to);
+    const ref = howtoRef(ctx, '/rewards/transfers', 'Transfer chart', 'Every partner each bank’s points move to, and the ratio.');
+    const tools = howtoRef(ctx, '/rewards/tools/transfers', 'Transfer calculator', 'Type your points and see what each partner gives you, with bonuses on now.');
+    if (bank) {
+      const mine = rows.filter((r) => r.ratios[bank]);
+      return [`${BANK_SHORT[bank]} points move to ${mine.length} partners:`, ...mine.map((r) => `${name(r.to)} (${r.kind}): ${r.ratios[bank]}`), `${ref} · Transfer chart`, `${tools} · Transfer calculator`].join('\n');
+    }
+    const found = rows.filter((r) => !q || norm(name(r.to)).includes(q) || norm(r.to).includes(q));
+    return [
+      ...(found.length ? found : rows).slice(0, 25).map((r) => `${name(r.to)} (${r.kind}): ${Object.entries(r.ratios).map(([b, ratio]) => `${BANK_SHORT[b as keyof typeof BANK_SHORT]} ${ratio}`).join(', ')}`),
+      'Ratios are bank points to partner points; check live bonuses with topic transfer_bonuses.',
+      `${ref} · Transfer chart`,
+      `${tools} · Transfer calculator`,
+    ].join('\n');
+  }
+  if (topic === 'alliances') {
+    const ref = howtoRef(ctx, '/rewards', 'Airline programs and alliances', 'Every airline program, grouped by alliance.');
+    return [
+      ...ALLIANCE_ROWS.map((a) => `${a.name}: members ${a.members.join(', ')}. Programs that book it well: ${a.programs.map(programName).join(', ')}. ${a.note}`),
+      `${ref} · Airlines tab`,
+    ].join('\n');
+  }
+  if (topic === 'hotel_programs') {
+    const ref = howtoRef(ctx, '/rewards/hotels', 'Hotel programs side by side', 'How far points go, free-night rules, top status and expiry.');
+    return [
+      ...HOTEL_ROWS.map((h) => {
+        const r = REWARDS.find((x) => x.id === h.id);
+        const top = r?.tiers?.[r.tiers.length - 1];
+        return `${programName(h.id)}: points go ${h.worth}; free nights: ${groupGuide(h.id).freeNights ?? h.free}; top status ${top ? `${top.name}: ${top.needs}` : 'n/a'}; expiry ${h.expiry}`;
+      }),
+      'Checked December 2026.',
+      `${ref} · Hotels tab`,
+    ].join('\n');
+  }
   if (topic === 'sweet_spots') {
     const found = SWEET_SPOTS.filter((sp) => hits(sp.title, programName(sp.program), sp.cabin, sp.kind, ...sp.regions.map((r) => REGION_LABELS[r]))).slice(0, 6);
     const ref = howtoRef(ctx, '/rewards/sweet-spots', 'Award sweet spots', 'Awards that cost far fewer points than you would expect.');
     return [
       `Checked ${SWEET_SPOTS_CHECKED}.`,
-      ...(found.length ? found : SWEET_SPOTS.slice(0, 6)).map((sp) => [`${sp.title} via ${programName(sp.program)} · ${sp.cabin} · ${sp.price}`, sp.why, sp.tip && `tip: ${sp.tip}`, sp.watch && `catch: ${sp.watch}`].filter(Boolean).join('\n  ')),
+      ...(found.length ? found : SWEET_SPOTS.slice(0, 6)).map((sp) =>
+        [`${sp.title} via ${programName(sp.program)} · ${sp.cabin} · ${sp.price}`, sp.why, sp.tip && `tip: ${sp.tip}`, sp.watch && `catch: ${sp.watch}`, ...(sp.terms ?? []).map((t) => `explain: ${TERMS[t]}`)].filter(Boolean).join('\n  '),
+      ),
+      'When you use a points word (category, saver, fuel surcharges, Avios, zone chart…), explain it in a few plain words.',
       `${ref} · Sweet spots page`,
     ].join('\n');
   }
