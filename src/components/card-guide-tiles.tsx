@@ -15,6 +15,11 @@ import { CardTile } from './wallet-ui';
 
 const DAY = 86_400_000;
 
+/** Whole days left until the end of an ISO date. */
+function daysUntil(iso: string) {
+  return Math.max(0, Math.floor((Date.parse(`${iso}T23:59:59`) - Date.now()) / DAY));
+}
+
 /**
  * Card guides as tiles: the card art, its name, the yearly fee, today's welcome offer and who it suits.
  * `offers` makes bigger tiles for offers with a deadline: the full offer, what it takes, the end date
@@ -67,7 +72,7 @@ function OfferTiles({ guides }: { guides: CardGuide[] }) {
         const card = CARDS.find((c) => c.id === g.id);
         const offer = currentOffer(g.id);
         if (!card || !offer) return null;
-        const left = offer.ends ? Math.max(0, Math.floor((Date.parse(`${offer.ends}T23:59:59`) - Date.now()) / DAY)) : null;
+        const left = offer.ends ? daysUntil(offer.ends) : null;
         return (
           <View key={g.id} style={[styles.offer, { borderColor: theme.backgroundSelected }]}>
             <Link href={cardGuideHref(g.id)} asChild>

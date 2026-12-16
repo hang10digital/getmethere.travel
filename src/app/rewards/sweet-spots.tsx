@@ -14,7 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { usePageMeta } from '@/lib/page-meta';
 import { fullName, rewardsById, rewardsHref, rewardsMark } from '@/lib/rewards';
 import { BANK_SHORT, banksInto } from '@/lib/rewards-overviews';
-import { REGION_LABELS, SWEET_SPOTS, SWEET_SPOTS_CHECKED, type Region, type SweetSpot } from '@/lib/sweet-spots';
+import { REGION_LABELS, SWEET_SPOTS, SWEET_SPOTS_CHECKED, TERMS, type Region, type SweetSpot } from '@/lib/sweet-spots';
 
 type Kind = 'all' | 'flight' | 'hotel';
 const REGIONS: Region[] = ['europe', 'asia', 'middle-east', 'hawaii', 'us', 'latin-america', 'africa'];
@@ -93,23 +93,19 @@ function SpotCard({ s }: { s: SweetSpot }) {
           <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 22 }}>
             {s.title}
           </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {r ? `Book with ${fullName(r)}` : ''}
+          <ThemedText type="small" themeColor="textSecondary">
+            {[r ? `Book with ${fullName(r)}` : '', s.kind === 'flight' && s.cabin !== 'Any' ? s.cabin : '', ...s.regions.filter((x) => x !== 'anywhere').map((x) => REGION_LABELS[x])].filter(Boolean).join(' · ')}
           </ThemedText>
         </View>
       </View>
-      <View style={styles.tags}>
-        <View style={[styles.price, { backgroundColor: `${Accent}1a` }]}>
-          <ThemedText type="smallBold" style={{ color: Accent }}>
-            {s.price}
+      <View style={[styles.price, { backgroundColor: `${Accent}14` }]}>
+        <ThemedText type="smallBold" style={{ color: Accent, fontSize: 18, lineHeight: 24 }}>
+          {s.price}
+        </ThemedText>
+        {s.terms?.map((t) => (
+          <ThemedText key={t} type="small" themeColor="textSecondary" style={{ fontSize: 13 }}>
+            ⓘ {TERMS[t]}
           </ThemedText>
-        </View>
-        {[s.cabin, ...s.regions.map((x) => REGION_LABELS[x])].map((t) => (
-          <View key={t} style={[styles.tag, { backgroundColor: theme.backgroundElement }]}>
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-              {t}
-            </ThemedText>
-          </View>
         ))}
       </View>
       <Rich text={s.why} small />
@@ -117,6 +113,11 @@ function SpotCard({ s }: { s: SweetSpot }) {
       {s.watch ? <Line icon="info" color="#C7791A" label="Watch for" text={s.watch} /> : null}
       <View style={[styles.foot, { borderTopColor: theme.backgroundSelected }]}>
         <View style={styles.banks}>
+          {banks.length ? (
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+              Move points from
+            </ThemedText>
+          ) : null}
           {banks.length ? (
             banks.map((b) => {
               const bank = rewardsById(b.bank);
@@ -136,8 +137,8 @@ function SpotCard({ s }: { s: SweetSpot }) {
           )}
         </View>
         {r ? (
-          <Link href={rewardsHref(r.id)}>
-            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+          <Link href={rewardsHref(r.id)} style={{ flexShrink: 0 }}>
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }} numberOfLines={1}>
               Guide →
             </ThemedText>
           </Link>
@@ -163,11 +164,9 @@ const styles = StyleSheet.create({
   count: { marginLeft: 'auto', paddingBottom: 12 },
   card: { borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.three, height: '100%' },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  price: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
-  tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  price: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   line: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   foot: { borderTopWidth: 1, paddingTop: Spacing.three, marginTop: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  banks: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, flexShrink: 1 },
+  banks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: 6, flexShrink: 1 },
   bank: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 });
