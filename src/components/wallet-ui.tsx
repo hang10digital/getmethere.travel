@@ -99,13 +99,14 @@ function CheckDot() {
 export function MarkLogo({ mark, size = 40 }: { mark: Mark; size?: number }) {
   const [failed, setFailed] = useState(false);
   const wide = !!mark.logo && !failed && mark.wide;
-  const plate = { width: Math.round(size * (wide ? 1.9 : 1.4)), height: size, borderRadius: size * 0.22 };
+  const square = !!mark.square;
+  const plate = { width: Math.round(size * (wide ? 1.9 : square ? 1 : 1.4)), height: size, borderRadius: size * 0.22 };
   if (mark.logo && !failed) {
     return (
       <View style={[styles.logo, plate, { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#0000001a' }]}>
         <Image
           source={{ uri: mark.logo }}
-          style={wide ? { width: plate.width - size * 0.24, height: size * 0.62 } : { width: plate.width - size * 0.3, height: size * 0.72 }}
+          style={wide ? { width: plate.width - size * 0.24, height: size * 0.62 } : square ? { width: size * 0.7, height: size * 0.7 } : { width: plate.width - size * 0.3, height: size * 0.72 }}
           contentFit="contain"
           onError={() => setFailed(true)}
         />

@@ -6,7 +6,7 @@ import { MarkLogo } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openExternal, type AwardIdea } from '@/lib/award-ideas';
-import { fullName, rewardsById, rewardsHref, rewardsMark, transfersInto, type RewardsProgram } from '@/lib/rewards';
+import { fullName, rewardsById, rewardsHref, rewardsIcon, rewardsMark, transfersInto, type RewardsProgram } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { currenciesOf, statusIn } from '@/lib/wallet';
 
@@ -91,12 +91,12 @@ export function RewardsTile({ r }: { r: RewardsProgram }) {
   return (
     <Link href={rewardsHref(r.id)} asChild>
       <Pressable style={StyleSheet.flatten([styles.tile, { borderColor: theme.backgroundSelected }])}>
-        <MarkLogo mark={rewardsMark(r)} size={48} />
+        <MarkLogo mark={rewardsIcon(r)} size={44} />
         <View style={{ flex: 1, gap: 2 }}>
           <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={1}>
             {r.name}
           </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          <ThemedText type="small" themeColor="textSecondary">
             {r.by}
             {holds ? <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>{status && status !== 'member' ? ` · Yours · ${status}` : ' · Yours'}</ThemedText> : null}
           </ThemedText>
