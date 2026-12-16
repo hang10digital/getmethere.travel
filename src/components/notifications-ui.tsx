@@ -116,7 +116,7 @@ export function EmptyNotes({ onGo }: { onGo: (href: string) => void }) {
   return (
     <View style={styles.empty}>
       <ThemedText type="small" themeColor="textSecondary">
-        Nothing yet. Fare alert matches, trip invites, replies to you and to-dos you&apos;re given show up here.
+        Nothing yet. Fare alert matches, lower prices on your bookings, trip invites, replies to you and to-dos you&apos;re given show up here.
       </ThemedText>
       <Pressable onPress={() => onGo('/alerts')} hitSlop={6}>
         <ThemedText type="small" style={{ color: Accent }}>
@@ -162,6 +162,20 @@ export function NotificationRow({ note: n, compact, onGo }: { note: AppNotificat
         </View>
         {!n.readAt ? <View style={styles.dot} /> : null}
       </Pressable>
+      {n.kind === 'price_drop' && n.data.link ? (
+        <Pressable
+          onPress={() => {
+            void markRead([n.id]);
+            openPartner(n.data.link!, n.data.watch === 'stay' ? 'hotels' : 'flights');
+          }}
+          accessibilityRole="link"
+          hitSlop={6}
+          style={{ paddingLeft: 36 }}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+            See the lower price →
+          </ThemedText>
+        </Pressable>
+      ) : null}
       {showFares ? (
         <View style={styles.fares}>
           {(compact ? fares.slice(0, 2) : fares).map((f) => (
