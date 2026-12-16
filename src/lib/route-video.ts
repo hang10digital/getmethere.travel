@@ -287,16 +287,16 @@ const bez = (a: number, c: number, b: number, t: number) => (1 - t) ** 2 * a + 2
 // ---------- Looks: Bold, Soft and Film open and close the video their own way ----------
 
 /** Words wrapped to a width at the biggest size (down to half) that fits in `max` lines. */
-function fitCanvas(ctx: CanvasRenderingContext2D, words: string, maxW: number, size: number, max: number, weight: number | string = S.titleWeight, italic = false) {
+export function fitCanvas(st: CardStyle, ctx: CanvasRenderingContext2D, words: string, maxW: number, size: number, max: number, weight: number | string = st.titleWeight, italic = false) {
   for (let s = size; ; s = Math.floor(s * 0.92)) {
-    ctx.font = `${italic ? 'italic ' : ''}${weight} ${s}px ${S.font}`;
+    ctx.font = `${italic ? 'italic ' : ''}${weight} ${s}px ${st.font}`;
     const lines = wrap(ctx, words, maxW, 99);
     if ((lines.length <= max && lines.every((l) => ctx.measureText(l).width <= maxW)) || s <= size * 0.5) return { lines: lines.slice(0, max), size: s };
   }
 }
 
 /** Poster type: capitals stacked so each line fills the width. Returns where it ends. */
-function posterCanvas(ctx: CanvasRenderingContext2D, body: string, x: number, top: number, w: number, maxLines: number, maxSize: number, fill: string, lastFill = fill, center = false): number {
+export function posterCanvas(st: CardStyle, ctx: CanvasRenderingContext2D, body: string, x: number, top: number, w: number, maxLines: number, maxSize: number, fill: string, lastFill = fill, center = false): number {
   const t = body.toUpperCase();
   const words = t.split(/\s+/).filter(Boolean);
   let rows: string[] = [t];
@@ -318,9 +318,9 @@ function posterCanvas(ctx: CanvasRenderingContext2D, body: string, x: number, to
   let y = top;
   ctx.textAlign = center ? 'center' : 'left';
   rows.forEach((l, k) => {
-    ctx.font = `900 100px ${S.font}`;
+    ctx.font = `900 100px ${st.font}`;
     const size = Math.max(40, Math.min(maxSize, Math.floor((w / Math.max(1, ctx.measureText(l).width)) * 100)));
-    ctx.font = `900 ${size}px ${S.font}`;
+    ctx.font = `900 ${size}px ${st.font}`;
     y += size * 0.84;
     ctx.fillStyle = k === rows.length - 1 ? lastFill : fill;
     ctx.fillText(l, center ? x + w / 2 : x, y);
@@ -331,8 +331,8 @@ function posterCanvas(ctx: CanvasRenderingContext2D, body: string, x: number, to
 }
 
 /** A yellow (accent) label block with dark capitals. */
-function blockCanvas(ctx: CanvasRenderingContext2D, x: number, y: number, body: string, size: number, bg = S.accent, ink = S.onAccent, center = false) {
-  ctx.font = `900 ${size}px ${S.font}`;
+export function blockCanvas(st: CardStyle, ctx: CanvasRenderingContext2D, x: number, y: number, body: string, size: number, bg = st.accent, ink = st.onAccent, center = false) {
+  ctx.font = `900 ${size}px ${st.font}`;
   const t = body.toUpperCase();
   const w = ctx.measureText(t).width + size * 1.1;
   const h = size * 1.75;
@@ -343,7 +343,7 @@ function blockCanvas(ctx: CanvasRenderingContext2D, x: number, y: number, body: 
   ctx.fillText(t, left + size * 0.55, y + h / 2 + size * 0.36);
 }
 
-function archClip(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+export function archClip(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   ctx.beginPath();
   ctx.moveTo(x, y + h);
   ctx.lineTo(x, y + w / 2);
@@ -353,9 +353,9 @@ function archClip(ctx: CanvasRenderingContext2D, x: number, y: number, w: number
 }
 
 /** The photo filling a box, zoomed a little (for the slow push-in). */
-function photoIn(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, w: number, h: number, zoom: number) {
+export function photoIn(st: CardStyle, ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, w: number, h: number, zoom: number) {
   if (!img) {
-    ctx.fillStyle = S.panel;
+    ctx.fillStyle = st.panel;
     ctx.fillRect(x, y, w, h);
     return;
   }
@@ -382,12 +382,12 @@ function lookCover(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, 
     ctx.beginPath();
     ctx.rect(0, 0, W, photoH);
     ctx.clip();
-    photoIn(ctx, scene.cover, 0, 0, W, photoH, zoom);
+    photoIn(S, ctx, scene.cover, 0, 0, W, photoH, zoom);
     ctx.restore();
     tag(ctx, pad - 8, tall ? 70 : 48, tall ? 30 : 26);
     ctx.globalAlpha = alpha * inT;
-    if (kicker) blockCanvas(ctx, pad, photoH - 46, kicker, tall ? 40 : 34);
-    const end = posterCanvas(ctx, data.title, pad, photoH + 70 + yOff, W - pad * 2, 3, tall ? 220 : 170, S.ink, S.accent);
+    if (kicker) blockCanvas(S, ctx, pad, photoH - 46, kicker, tall ? 40 : 34);
+    const end = posterCanvas(S, ctx, data.title, pad, photoH + 70 + yOff, W - pad * 2, 3, tall ? 220 : 170, S.ink, S.accent);
     if (data.when) {
       ctx.font = `900 ${tall ? 40 : 34}px ${S.font}`;
       ctx.fillStyle = S.sub;
@@ -405,7 +405,7 @@ function lookCover(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, 
     ctx.save();
     archClip(ctx, ax, ay, aw, ah);
     ctx.clip();
-    photoIn(ctx, scene.cover, ax, ay, aw, ah, zoom);
+    photoIn(S, ctx, scene.cover, ax, ay, aw, ah, zoom);
     ctx.restore();
     ctx.globalAlpha = alpha * inT;
     ctx.textAlign = 'center';
@@ -413,7 +413,7 @@ function lookCover(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, 
     ctx.fillStyle = S.accent;
     const ky = ay + ah + (tall ? 120 : 90) + yOff;
     ctx.fillText(kicker.toLowerCase(), W / 2, ky);
-    const f = fitCanvas(ctx, data.title, W - 160, tall ? 100 : 80, 2);
+    const f = fitCanvas(S, ctx, data.title, W - 160, tall ? 100 : 80, 2);
     ctx.fillStyle = S.ink;
     f.lines.forEach((l, i) => ctx.fillText(l, W / 2, ky + 40 + f.size + i * f.size * 1.15));
     if (data.when) {
@@ -444,7 +444,7 @@ function lookCover(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, 
     ctx.beginPath();
     ctx.rect(fx + side, fy + side, pw, ph);
     ctx.clip();
-    photoIn(ctx, scene.cover, fx + side, fy + side, pw, ph, zoom);
+    photoIn(S, ctx, scene.cover, fx + side, fy + side, pw, ph, zoom);
     ctx.restore();
     if (data.start) {
       const [y, m, d] = data.start.split('-').map(Number);
@@ -462,7 +462,7 @@ function lookCover(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, 
     ctx.fillRect(-pw * 0.16, fy - 26, pw * 0.32, 60);
     ctx.restore();
     ctx.globalAlpha = alpha * inT;
-    const f = fitCanvas(ctx, data.title.toUpperCase(), W - 200, tall ? 62 : 52, 2, 700);
+    const f = fitCanvas(S, ctx, data.title.toUpperCase(), W - 200, tall ? 62 : 52, 2, 700);
     const lw = Math.max(...f.lines.map((l) => ctx.measureText(l).width)) + 70;
     const lh = f.lines.length * f.size * 1.25 + 34;
     const ly = cy + (ph + side + foot) / 2 + (tall ? 90 : 50) + yOff;
@@ -500,12 +500,12 @@ function lookEnd(ctx: CanvasRenderingContext2D, scene: RouteScene, a: number) {
     const ink = '#0a0a0a';
     ctx.fillStyle = S.accent;
     ctx.fillRect(0, 0, W, H);
-    const end = posterCanvas(ctx, data.title, pad, H * (tall ? 0.22 : 0.14), W - pad * 2, 3, tall ? 200 : 160, ink);
-    blockCanvas(ctx, pad, end + 50, [data.days ? `${data.days} days` : '', data.cities.length ? `${data.cities.length} ${data.cities.length === 1 ? 'city' : 'cities'}` : ''].filter(Boolean).join(' · ') || 'Our trip', tall ? 40 : 34, ink, S.accent);
+    const end = posterCanvas(S, ctx, data.title, pad, H * (tall ? 0.22 : 0.14), W - pad * 2, 3, tall ? 200 : 160, ink);
+    blockCanvas(S, ctx, pad, end + 50, [data.days ? `${data.days} days` : '', data.cities.length ? `${data.cities.length} ${data.cities.length === 1 ? 'city' : 'cities'}` : ''].filter(Boolean).join(' · ') || 'Our trip', tall ? 40 : 34, ink, S.accent);
     ctx.font = `900 ${tall ? 44 : 36}px ${S.font}`;
     ctx.fillStyle = ink;
     ctx.fillText('PLAN A TRIP LIKE THIS', pad, H - (tall ? 330 : 230));
-    blockCanvas(ctx, pad, H - (tall ? 290 : 200), 'getmethere.travel', tall ? 60 : 50, ink, S.accent);
+    blockCanvas(S, ctx, pad, H - (tall ? 290 : 200), 'getmethere.travel', tall ? 60 : 50, ink, S.accent);
   } else if (S.id === 'soft') {
     ctx.fillStyle = S.bg;
     ctx.fillRect(0, 0, W, H);
@@ -514,7 +514,7 @@ function lookEnd(ctx: CanvasRenderingContext2D, scene: RouteScene, a: number) {
     ctx.font = `italic 400 ${tall ? 46 : 40}px ${S.font}`;
     ctx.fillStyle = S.accent;
     ctx.fillText('that was', W / 2, mid - (tall ? 200 : 160));
-    const f = fitCanvas(ctx, data.title, W - 160, tall ? 96 : 80, 3);
+    const f = fitCanvas(S, ctx, data.title, W - 160, tall ? 96 : 80, 3);
     ctx.fillStyle = S.ink;
     f.lines.forEach((l, i) => ctx.fillText(l, W / 2, mid - (tall ? 120 : 90) + f.size + i * f.size * 1.15));
     const below = mid - (tall ? 120 : 90) + f.size + f.lines.length * f.size * 1.15;
@@ -552,7 +552,7 @@ function lookEnd(ctx: CanvasRenderingContext2D, scene: RouteScene, a: number) {
     ctx.font = `700 ${tall ? 32 : 28}px ${S.font}`;
     ctx.fillStyle = S.accent;
     ctx.fillText('ADMIT ONE — TRIP LOG', 0, -bh / 2 + 110);
-    const f = fitCanvas(ctx, data.title, bw - 120, tall ? 64 : 54, 3, 700);
+    const f = fitCanvas(S, ctx, data.title, bw - 120, tall ? 64 : 54, 3, 700);
     ctx.fillStyle = S.ink;
     f.lines.forEach((l, i) => ctx.fillText(l, 0, -bh / 2 + 200 + i * f.size * 1.2));
     ctx.font = `400 ${tall ? 32 : 28}px ${S.font}`;
