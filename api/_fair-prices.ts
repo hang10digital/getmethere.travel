@@ -3,8 +3,8 @@
  *
  * Only from bookings: stays the AI read in a forwarded booking email (api/email-in.ts) or an uploaded
  * confirmation (api/file-read.ts), with a price and both dates. Stored without the person or the trip: just the
- * hotel, city, check-in, nights and the price per night. Nothing reads these yet; the check shows once 10+
- * bookings match a hotel or area.
+ * hotel, city, check-in, nights and the price per night. The trip cost estimator reads a city's median once 10+
+ * bookings match (api/live-info.ts?kind=stay-prices); the fair price check shows once 10+ match a hotel or area.
  */
 type Db = { url: string; headers: Record<string, string> };
 
