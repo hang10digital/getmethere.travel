@@ -77,6 +77,18 @@ export type RunResult = {
   timedOut: boolean;
 };
 
+/** An RPC call that throws with Supabase's own reason, so a broken setup shows up in Admin instead of "Done. 0". */
+async function call<T>(svc: Me, name: string, args: Record<string, unknown>): Promise<T> {
+  const res = await fetch(`${svc.url}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { ...svc.headers, 'content-type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${name} failed (${res.status}): ${text.slice(0, 300)}`);
+  return (text ? JSON.parse(text) : null) as T;
+}
+
 /** Stores a batch; the number stored, or the reason the whole call failed. */
 async function storeMany(svc: Me, rows: unknown[]): Promise<number | string> {
   try {
@@ -105,7 +117,7 @@ export async function runIndex(svc: Me, budgetMs = TIME_BUDGET_MS): Promise<RunR
       timedOut = true;
       break;
     }
-    const ids = ((await rpc<string[]>(svc, 'explore_index_job_todo', { p_version: FACTS_VERSION, p_limit: BATCH })) ?? []).filter((id) => !tried.has(id));
+    const ids = ((await call<string[]>(svc, 'explore_index_job_todo', { p_version: FACTS_VERSION, p_limit: BATCH })) ?? []).filter((id) => !tried.has(id));
     if (!ids.length) break;
     ids.forEach((id) => tried.add(id));
     const [tripRows, items] = await Promise.all([
@@ -141,7 +153,7 @@ export async function runIndex(svc: Me, budgetMs = TIME_BUDGET_MS): Promise<RunR
     indexed += stored;
     failed += rows.length - stored;
   }
-  const [left] = (await rpc<Backlog[]>(svc, 'explore_index_backlog', { p_version: FACTS_VERSION })) ?? [];
+  const [left] = (await call<Backlog[]>(svc, 'explore_index_backlog', { p_version: FACTS_VERSION })) ?? [];
   return {
     indexed,
     failed,
@@ -165,7 +177,11 @@ export async function GET(request: Request): Promise<Response> {
   const svc = serviceMe();
   if (!svc) return reply({ error: 'Not set up.' }, 503);
   if (!(await allowedRun(svc, request))) return reply({ error: 'Not allowed.' }, 401);
-  return reply(await runIndex(svc));
+  try {
+    return reply(await runIndex(svc));
+  } catch (e) {
+    return reply({ error: (e as Error).message }, 500);
+  }
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -174,5 +190,9 @@ export async function POST(request: Request): Promise<Response> {
   const user = await signedInUser((request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, ''));
   if (!user || (await rpc<boolean>(user, 'is_admin', {})) !== true) return reply({ error: 'Admins only.' }, 403);
   // Shorter runs, so the admin page can show progress between them.
-  return reply(await runIndex(svc, 20_000));
+  try {
+    return reply(await runIndex(svc, 20_000));
+  } catch (e) {
+    return reply({ error: (e as Error).message }, 500);
+  }
 }
