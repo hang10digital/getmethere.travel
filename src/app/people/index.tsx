@@ -1,11 +1,13 @@
 import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { Children, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Children, useEffect, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { FindByEmail } from '@/components/find-by-email';
 import { FollowButton } from '@/components/follow-button';
+import { SearchBox, SearchDrop } from '@/components/explore-ui';
 import { PersonRow } from '@/components/person-row';
 import { ThemedText } from '@/components/themed-text';
 import { TravelFriends } from '@/components/travel-friends';
@@ -13,7 +15,8 @@ import { ErrorText, Screen } from '@/components/ui';
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { loadAllFollows, loadAllPeople, loadFriends, searchPublicTrips } from '@/lib/api';
+import { findUserByHandle, loadAllFollows, loadAllPeople, loadFriends, loadPeople, searchPublicTrips } from '@/lib/api';
+import { looksLikeEmail } from '@/lib/invite-email';
 import { cityKeyOf } from '@/lib/discover';
 import { EMPTY_FILTERS } from '@/lib/explore';
 import { homeOf } from '@/lib/home';
@@ -64,6 +67,29 @@ export default function PeopleScreen() {
   );
   const [query, setQuery] = useState('');
   const [followError, setFollowError] = useState<string | null>(null);
+  // An exact @username is looked up on the server too, so it's found beyond the people already loaded.
+  const [handleHit, setHandleHit] = useState<string | null>(null);
+  const handle = query.trim().replace(/^@/, '').toLowerCase();
+  useEffect(() => {
+    setHandleHit(null);
+    if (!/^[a-z0-9_.]{3,30}$/.test(handle)) return;
+    let live = true;
+    const t = setTimeout(async () => {
+      try {
+        const id = await findUserByHandle(handle);
+        if (id && live) {
+          await loadPeople([id]);
+          if (live) setHandleHit(id);
+        }
+      } catch {
+        // The people already loaded still match; a failed handle lookup isn't worth an error.
+      }
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [handle]);
 
   const tripsBy = new Map<string, Trip[]>();
   for (const t of publicTrips) tripsBy.set(t.ownerId, [...(tripsBy.get(t.ownerId) ?? []), t]);
@@ -104,24 +130,33 @@ export default function PeopleScreen() {
 
   const head = (
     <>
-      <Header query={query} setQuery={setQuery} signedIn={!!me} />
-      {me && !query.trim() ? <Tabs tabs={tabs} value={tab} onChange={(t) => router.setParams({ tab: t === 'friends' ? undefined : t })} /> : null}
+      <Header signedIn={!!me} />
+      <View style={styles.tabLine}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {me && !query.trim() ? <Tabs tabs={tabs} value={tab} onChange={(t) => router.setParams({ tab: t === 'friends' ? undefined : t })} /> : null}
+        </View>
+        <SearchDrop label="Search" align="right" value={query} onClear={() => setQuery('')}>
+          {(close) => <SearchBox compact autoFocus value={query} onChange={setQuery} placeholder="Name, @username, city, style, or a full email" onSubmit={close} />}
+        </SearchDrop>
+      </View>
       <ErrorText message={error ?? followError} />
     </>
   );
 
   if (query.trim()) {
-    const hits = others.filter((u) => personMatches(u, query)).sort((a, b) => popularity(b) - popularity(a));
+    const isEmail = looksLikeEmail(query);
+    const hits = (isEmail ? [] : others.filter((u) => personMatches(u, query) || u.id === handleHit)).sort((a, b) => popularity(b) - popularity(a));
     return (
       <Screen>
         {head}
+        {isEmail && me ? <FindByEmail email={query} me={me} onError={setFollowError} /> : null}
         {hits.length ? (
           <View>
             {hits.map((p) => (
               <PersonRow key={p.id} person={p} onError={setFollowError} />
             ))}
           </View>
-        ) : (
+        ) : isEmail && me ? null : (
           <ThemedText themeColor="textSecondary">No travellers match “{query.trim()}”.</ThemedText>
         )}
       </Screen>
@@ -366,8 +401,7 @@ function Empty({ text, action, onPress }: { text: string; action: string; onPres
   );
 }
 
-function Header({ query, setQuery, signedIn }: { query: string; setQuery: (q: string) => void; signedIn: boolean }) {
-  const theme = useTheme();
+function Header({ signedIn }: { signedIn: boolean }) {
   return (
     <View style={{ gap: Spacing.three }}>
       <View style={{ gap: Spacing.one }}>
@@ -376,13 +410,6 @@ function Header({ query, setQuery, signedIn }: { query: string; setQuery: (q: st
           {signedIn ? 'Your travel friends, who you follow, and travellers worth knowing.' : 'Travellers worth following, and the trips they’ve planned.'}
         </ThemedText>
       </View>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search travellers by name, city, travel style or dream destination"
-        placeholderTextColor={theme.textSecondary}
-        style={[styles.search, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
-      />
     </View>
   );
 }
@@ -506,7 +533,7 @@ function FollowedBy({ people }: { people: User[] }) {
 }
 
 const styles = StyleSheet.create({
-  search: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 2, fontSize: 16 },
+  tabLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, zIndex: 20 },
   tip: { borderRadius: 14, padding: Spacing.three },
   section: { gap: Spacing.three },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: Spacing.three },

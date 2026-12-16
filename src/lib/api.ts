@@ -1285,6 +1285,19 @@ export async function loadAllPeople() {
   store.cacheUsers(rows.map((r) => toUser(r)));
 }
 
+/**
+ * Finds the traveller with exactly this email (20270106100000_find_by_email.sql): their id, with their profile loaded, or null
+ * when no one visible has it. The email itself never comes back. Limited to 15 lookups a day.
+ */
+export async function findPersonByEmail(email: string): Promise<string | null> {
+  if (!supabase) return null;
+  const { data, error } = await db().rpc('find_person_by_email', { p_email: email.trim().toLowerCase() });
+  fail(error);
+  const id = (data as string | null) ?? null;
+  if (id) await loadPeople([id]);
+  return id;
+}
+
 /** Full profiles of these people (travel styles, dreams…), for suggesting who to follow. */
 export async function loadPeople(ids: string[]) {
   if (!supabase || !ids.length) return;

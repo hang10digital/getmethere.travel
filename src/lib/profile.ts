@@ -121,11 +121,12 @@ export function sharedStyles(mine: string[] = [], theirs: string[] = []): string
 export function personMatches(p: User, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  const text = [p.name, p.homeCity, p.homeAirport, ...(p.travelStyles ?? []), ...(p.dreamDestinations ?? [])]
+  // "@mark" finds the username (partial is fine); the @ is optional.
+  const text = [p.name, p.username, p.homeCity, p.homeAirport, ...(p.travelStyles ?? []), ...(p.dreamDestinations ?? [])]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
-  return q.split(/\s+/).every((w) => text.includes(w));
+  return q.split(/\s+/).every((w) => text.includes(w.replace(/^@/, '')));
 }
 
 // ---------- Public profiles: handles, who can see what, trips by time ----------
