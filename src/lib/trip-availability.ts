@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { supabase } from './supabase';
 
-/** "yes" = I can go that day, "maybe" = I could probably make it. No row = can't go. */
-export type Avail = 'yes' | 'maybe';
+/** yes = I can go that day, maybe = I could probably make it, no = I can't. No row = not answered yet. */
+export type Avail = 'yes' | 'maybe' | 'no';
 export type AvailRow = { userId: string; day: string; status: Avail };
 
 const NEEDS_SQL = 'Picking dates needs a database update first: run group-trip-tools.sql.';
@@ -13,23 +13,23 @@ export function useTripAvailability(tripId: string, me: string | undefined, enab
   const [rows, setRows] = useState<AvailRow[]>([]);
   const [missing, setMissing] = useState(false);
 
-  const fetchRows = useCallback(async (): Promise<AvailRow[] | null> => {
+  const fetchRows = useCallback(async (): Promise<AvailRow[] | 'missing' | null> => {
     if (!supabase || !enabled) return null;
     const { data, error } = await supabase.from('trip_availability').select('user_id, day, status').eq('trip_id', tripId).limit(5000);
-    if (error) {
-      setMissing(true);
-      return null;
-    }
+    if (error) return 'missing';
     return (data ?? []).map((r) => ({ userId: r.user_id as string, day: r.day as string, status: r.status as Avail }));
   }, [tripId, enabled]);
   const load = useCallback(async () => {
     const got = await fetchRows();
-    if (got) setRows(got);
+    if (got === 'missing') setMissing(true);
+    else if (got) setRows(got);
   }, [fetchRows]);
   useEffect(() => {
     let live = true;
     void fetchRows().then((got) => {
-      if (live && got) setRows(got);
+      if (!live) return;
+      if (got === 'missing') setMissing(true);
+      else if (got) setRows(got);
     });
     return () => {
       live = false;
@@ -70,7 +70,7 @@ export type Window = { start: string; end: string; days: number; /** People free
 export function bestWindows(rows: AvailRow[], people: string[], minDays: number, limit = 3): Window[] {
   const byDay = new Map<string, Map<string, Avail>>();
   for (const r of rows) {
-    if (!people.includes(r.userId)) continue;
+    if (!people.includes(r.userId) || r.status === 'no') continue;
     const m = byDay.get(r.day) ?? new Map<string, Avail>();
     m.set(r.userId, r.status);
     byDay.set(r.day, m);

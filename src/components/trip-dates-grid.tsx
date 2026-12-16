@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Accent, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatRange } from '@/lib/dates';
 import { shortName } from '@/lib/profile';
@@ -16,7 +16,11 @@ import { Button, Chip } from './ui';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const LENGTHS = [2, 3, 4, 5, 7, 10, 14];
-const AMBER = '#E9B949';
+const GREEN = '#2E9D5B';
+const YELLOW = '#E9B949';
+const RED = '#D93F3F';
+const TINT: Record<Avail, string> = { yes: GREEN, maybe: YELLOW, no: RED };
+const WORD: Record<Avail, string> = { yes: 'free', maybe: 'maybe', no: 'can’t' };
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -73,19 +77,19 @@ export function TripDatesGrid({
   const counts = useMemo(() => {
     const m = new Map<string, { yes: number; maybe: number }>();
     for (const r of avail.rows) {
-      if (!ids.includes(r.userId)) continue;
+      if (!ids.includes(r.userId) || r.status === 'no') continue;
       const c = m.get(r.day) ?? { yes: 0, maybe: 0 };
       c[r.status]++;
       m.set(r.day, c);
     }
     return m;
   }, [avail.rows, ids]);
-  const windows = useMemo(() => bestWindows(avail.rows, ids, length), [avail.rows, ids, length]);
+  const windows = useMemo(() => bestWindows(avail.rows.filter((r) => r.day >= todayIso()), ids, length), [avail.rows, ids, length]);
   const answered = new Set(avail.rows.filter((r) => ids.includes(r.userId)).map((r) => r.userId));
 
   const tap = (day: string) => {
     const now = mine.get(day);
-    const next: Avail | null = now === 'yes' ? 'maybe' : now === 'maybe' ? null : 'yes';
+    const next: Avail | null = now === 'yes' ? 'maybe' : now === 'maybe' ? 'no' : now === 'no' ? null : 'yes';
     avail.set([day], next).then(
       () => setError(null),
       (e: Error) => setError(e.message),
@@ -103,7 +107,7 @@ export function TripDatesGrid({
   return (
     <TitledSheet
       title="When can everyone go?"
-      intro="Tap the days you can make it: once for yes, twice for maybe, three times to clear. Everyone's answers show up here as they come in."
+      intro="Mark the days you’re free. Tap a day once for yes (green), again for maybe (yellow), again for no (red), and once more to clear it. Everyone’s answers show up here as they come in."
       onClose={onClose}>
       {avail.missing ? (
         <ThemedText type="small" themeColor="textSecondary">
@@ -138,30 +142,32 @@ export function TripDatesGrid({
         {cells.map((day, i) => {
           if (!day) return <View key={`b${i}`} style={styles.cellWrap} />;
           const c = counts.get(day);
-          const share = c ? (c.yes + c.maybe * 0.5) / Math.max(1, ids.length) : 0;
           const m = mine.get(day);
           const past = day < today;
+          const everyoneFree = !!c && c.yes + c.maybe === ids.length && ids.length > 1;
           return (
             <View key={day} style={styles.cellWrap}>
               <Pressable
                 disabled={past || !me}
                 onPress={() => tap(day)}
                 accessibilityRole="button"
-                accessibilityLabel={`${day}: ${m === 'yes' ? 'you can go' : m === 'maybe' ? 'you might' : 'not picked'}${c ? `, ${c.yes} yes, ${c.maybe} maybe` : ''}`}
+                accessibilityState={{ disabled: past }}
+                accessibilityLabel={`${day}: ${past ? 'in the past' : m ? `you said ${WORD[m]}` : 'not answered'}${c ? `, ${c.yes} free, ${c.maybe} maybe` : ''}`}
                 style={[
                   styles.cell,
                   {
-                    backgroundColor: share ? Accent : theme.backgroundElement,
-                    opacity: past ? 0.35 : share ? 0.18 + 0.82 * Math.min(1, share) : 1,
-                    borderColor: m === 'yes' ? Accent : m === 'maybe' ? AMBER : 'transparent',
+                    backgroundColor: past ? 'transparent' : m ? `${TINT[m]}33` : theme.backgroundElement,
+                    borderColor: past ? 'transparent' : m ? TINT[m] : everyoneFree ? GREEN : 'transparent',
                     borderStyle: m === 'maybe' ? 'dashed' : 'solid',
                   },
                 ]}>
-                <ThemedText type="small" style={{ fontSize: 12, fontWeight: '600', color: share > 0.55 ? '#fff' : theme.text }}>
+                <ThemedText
+                  type="small"
+                  style={{ fontSize: 12, fontWeight: '600', opacity: past ? 0.3 : 1, textDecorationLine: past ? 'line-through' : 'none' }}>
                   {Number(day.slice(8))}
                 </ThemedText>
-                {c ? (
-                  <ThemedText type="small" style={{ fontSize: 9, lineHeight: 11, color: share > 0.55 ? '#fff' : theme.textSecondary }}>
+                {c && !past ? (
+                  <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 9, lineHeight: 11 }}>
                     {c.yes + c.maybe}
                   </ThemedText>
                 ) : null}
@@ -170,9 +176,19 @@ export function TripDatesGrid({
           );
         })}
       </View>
-      <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-        The small number is how many people can go. A solid ring is your yes, a dashed one your maybe.
-      </ThemedText>
+      <View style={styles.legend}>
+        {(['yes', 'maybe', 'no'] as Avail[]).map((k) => (
+          <View key={k} style={styles.legendItem}>
+            <View style={[styles.swatch, { backgroundColor: `${TINT[k]}33`, borderColor: TINT[k], borderStyle: k === 'maybe' ? 'dashed' : 'solid' }]} />
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+              {k === 'yes' ? 'I’m free' : k === 'maybe' ? 'Maybe' : 'I can’t'}
+            </ThemedText>
+          </View>
+        ))}
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+          Small number: how many people can make that day.
+        </ThemedText>
+      </View>
       {error ? (
         <ThemedText type="small" style={{ color: '#D93F3F' }}>
           {error}
@@ -180,7 +196,10 @@ export function TripDatesGrid({
       ) : null}
 
       <View style={{ gap: Spacing.one }}>
-        <ThemedText type="smallBold">Best dates for a trip of</ThemedText>
+        <ThemedText type="smallBold">How long is the trip?</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+          Pick a length and we’ll find the dates when the most people are free for that many days in a row.
+        </ThemedText>
         <View style={styles.chips}>
           {LENGTHS.map((n) => (
             <Chip key={n} label={`${n} days`} selected={length === n} onPress={() => setLength(n)} />
@@ -231,7 +250,7 @@ export function TripDatesGrid({
         </View>
       ) : (
         <ThemedText type="small" themeColor="textSecondary">
-          {avail.rows.length ? `No ${length}-day stretch where at least two people overlap yet. Try fewer days, or add more days.` : 'Nobody has picked days yet. Be the first.'}
+          {avail.rows.length ? `No ${length} days in a row where at least two people are free yet. Try a shorter trip, or mark more days you’re free.` : 'Nobody has marked their days yet. Be the first.'}
         </ThemedText>
       )}
 
@@ -244,7 +263,7 @@ export function TripDatesGrid({
               {nameOf(p)}
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-              {answered.has(p.id) ? `${avail.rows.filter((r) => r.userId === p.id).length} days picked` : 'Hasn’t picked yet'}
+              {answered.has(p.id) ? `${avail.rows.filter((r) => r.userId === p.id).length} days marked` : 'Hasn’t answered yet'}
             </ThemedText>
           </View>
         ))}
@@ -271,6 +290,9 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cellWrap: { width: `${100 / 7}%`, padding: 2 },
   cell: { aspectRatio: 1, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: Spacing.one },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  swatch: { width: 14, height: 14, borderRadius: 4, borderWidth: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   window: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 14, padding: Spacing.three },
   person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
