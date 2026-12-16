@@ -1,6 +1,7 @@
 import type { AskCard } from './ask-cards';
 import type { AskPage } from './ask-bubble';
 import { AiPlanError, localToday } from './ai-trip';
+import { dedupeNotes } from './ask-notes';
 import { getPrefs } from './prefs';
 import { supabase } from './supabase';
 
@@ -125,7 +126,7 @@ function askPrefs() {
 export async function loadAskNotes(userId: string): Promise<string[]> {
   if (!supabase) return [];
   const { data, error } = await supabase.from('ai_traveller_notes').select('notes').eq('user_id', userId).maybeSingle<{ notes: string[] }>();
-  return error ? [] : (data?.notes ?? []);
+  return error ? [] : dedupeNotes(data?.notes ?? []);
 }
 
 /** Forgets one note (or puts the list back, for Undo). */

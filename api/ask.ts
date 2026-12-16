@@ -40,6 +40,7 @@ import { beginnerFor } from '../src/lib/rewards-beginner';
 import { REGION_LABELS, SWEET_SPOTS, SWEET_SPOTS_CHECKED, TERMS } from '../src/lib/sweet-spots';
 import { LEARN, learnCover } from '../src/lib/rewards-learn';
 import { howtoPath, howtoText, matchHowtos, TRAVEL_HOWTOS, type TravelHowto } from '../src/lib/travel-howtos';
+import { dedupeNotes, noteKey } from '../src/lib/ask-notes';
 import { askCardPath, askCityPath, linkSlug, PHOTO_CARD_KINDS, type AskCard } from '../src/lib/ask-cards';
 import { KIND_LABEL, ticketsInCity } from '../src/lib/ticket-catalog';
 import { fetchFares, IATA } from './_fares';
@@ -1245,9 +1246,10 @@ async function rememberNotes(me: Me, raw: unknown[] | undefined): Promise<string
     .slice(0, 3);
   if (!fresh.length) return [];
   const [row] = (await rest<{ notes: string[] }[]>(me, `ai_traveller_notes?select=notes&user_id=eq.${me.id}`)) ?? [];
-  const had = row?.notes ?? [];
-  const known = new Set(had.map((n) => n.toLowerCase()));
-  const added = fresh.filter((n) => !known.has(n.toLowerCase()));
+  const had = dedupeNotes(row?.notes ?? []);
+  // Compared loosely: the same fact comes back worded a little differently ("a Greek islands honeymoon").
+  const known = new Set(had.map(noteKey));
+  const added = dedupeNotes(fresh).filter((n) => !known.has(noteKey(n)));
   if (!added.length) return [];
   try {
     const res = await fetch(`${me.url}/rest/v1/ai_traveller_notes?on_conflict=user_id`, {
