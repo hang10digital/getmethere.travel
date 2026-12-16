@@ -5,6 +5,7 @@ import { AskBubbleHost } from '@/components/ask-bubble';
 import { JoinSheetHost } from '@/components/join-sheet';
 import { ErrorScreen, isChunkLoadError, PageErrorBoundary, reloadForNewVersion } from '@/components/error-boundary';
 import { BottomTabs, TabSpace } from '@/components/main-nav';
+import { SectionSubTabs } from '@/components/section-subtabs';
 import { SiteHeader } from '@/components/site-header';
 import { ThemedView } from '@/components/themed-view';
 import { TripSaveHost } from '@/components/trip-save';
@@ -33,6 +34,8 @@ export default function RootLayout() {
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
       <ThemedView style={{ flex: 1 }}>
         <SiteHeader />
+        {/* Detail pages (an airline, a city...) keep their section's second row of tabs, outside the page scroll. */}
+        <SectionSubTabs />
         {/* Each page has its own error boundary inside the Stack, so a crash on one page shows "Something
             went wrong" on that page only and the Stack (with its history) carries on. The outer one is a
             last resort for the Stack itself; resetKey: that crash clears when you go to another page. */}

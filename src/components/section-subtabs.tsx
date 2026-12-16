@@ -1,0 +1,110 @@
+import { Link, usePathname, type Href } from 'expo-router';
+import { useRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { rewardsById } from '@/lib/rewards';
+
+import { FLIGHT_TABS } from './flight-tabs';
+import { HOTEL_TABS } from './hotel-tabs';
+import { RESOURCES_TABS } from './resources-tabs';
+import { REWARDS_TABS } from './rewards-tabs';
+import { ThemedText } from './themed-text';
+import { WORLD_TABS } from './world-tabs';
+
+type Tab = { value: string; label: string; href: Href };
+
+/**
+ * Detail pages (an airline, an airport, a city, a hotel brand, a how-to...) don't draw their section's
+ * second row of tabs themselves, so this works out which row and which tab they belong to. Pages that
+ * draw their own row (the tab pages: /flights/deals, /world/cities...) get null.
+ */
+export function subTabsFor(pathname: string): { tabs: Tab[]; active: string } | null {
+  const seg = pathname.split('/').filter(Boolean);
+  const [a, b, c] = seg;
+  switch (a) {
+    case 'airlines':
+      return { tabs: FLIGHT_TABS, active: 'airlines' };
+    case 'airports':
+      return { tabs: FLIGHT_TABS, active: 'airports' };
+    case 'lounges':
+      return { tabs: FLIGHT_TABS, active: 'lounges' };
+    case 'places':
+    case 'cities':
+      return { tabs: WORLD_TABS, active: 'cities' };
+    case 'countries':
+      return { tabs: WORLD_TABS, active: 'countries' };
+    case 'lists':
+      return { tabs: WORLD_TABS, active: 'lists' };
+    case 'hotel-brands':
+      return { tabs: HOTEL_TABS, active: 'brands' };
+    case 'how-to':
+      return { tabs: RESOURCES_TABS, active: b === 'currency' ? 'tools' : 'how-tos' };
+    case 'news':
+      return { tabs: RESOURCES_TABS, active: 'news' };
+    case 'resources':
+      // Only a country's page draws no row; every other Resources page has its own.
+      return b === 'countries' && c ? { tabs: RESOURCES_TABS, active: 'tools' } : null;
+    case 'rewards': {
+      if (!b) return null;
+      if (b === 'cards') return c ? { tabs: REWARDS_TABS, active: 'cards' } : null;
+      if (b === 'learn') return c ? { tabs: REWARDS_TABS, active: 'how-tos' } : null;
+      if (b === 'tools') return c ? { tabs: REWARDS_TABS, active: 'tools' } : null;
+      if (REWARDS_TABS.some((t) => t.value === b)) return null;
+      // A program guide sits under Airlines or Hotels by the program's kind; bank points under Cards.
+      const kind = rewardsById(b)?.kind;
+      return { tabs: REWARDS_TABS, active: kind === 'hotel' ? 'hotels' : kind === 'airline' ? 'airlines' : 'cards' };
+    }
+    default:
+      return null;
+  }
+}
+
+/** The section's second row on detail pages, under the site header, in the same look as the tab pages' own row. */
+export function SectionSubTabs() {
+  const pathname = usePathname();
+  const theme = useTheme();
+  const found = subTabsFor(pathname);
+  if (!found) return null;
+  return (
+    <View style={[styles.band, { backgroundColor: theme.background }]}>
+      <View style={styles.inner}>
+        <SubTabRow tabs={found.tabs} active={found.active} />
+      </View>
+    </View>
+  );
+}
+
+export function SubTabRow({ tabs, active }: { tabs: Tab[]; active: string }) {
+  const theme = useTheme();
+  // On a phone the row scrolls sideways: bring the picked tab into view (Airlines sits past the edge).
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  return (
+    <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
+      {tabs.map((t) => {
+        const on = t.value === active;
+        return (
+          <View key={t.value} onLayout={on ? (e) => scroller.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 48), animated: false }) : undefined}>
+            <Link href={t.href} asChild>
+              <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.tab, on ? styles.on : undefined])}>
+                <ThemedText type={on ? 'smallBold' : 'small'} themeColor={on ? 'text' : 'textSecondary'}>
+                  {t.label}
+                </ThemedText>
+              </Pressable>
+            </Link>
+          </View>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  band: { width: '100%', alignItems: 'center' },
+  inner: { width: '100%', maxWidth: WideContentWidth, paddingHorizontal: Spacing.four, paddingTop: Spacing.two },
+  scroll: { flexGrow: 0, borderBottomWidth: 1 },
+  row: { flexDirection: 'row', gap: Spacing.four },
+  tab: { paddingTop: Spacing.one, paddingBottom: Spacing.two, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  on: { borderBottomColor: Accent },
+});
