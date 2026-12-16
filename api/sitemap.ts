@@ -152,7 +152,7 @@ async function pagesPart(): Promise<string[]> {
   for (const c of CARD_GUIDES) urls.push(`/rewards/cards/${c.id}`);
   for (const l of LEARN) urls.push(`/rewards/learn/${l.id}`);
   urls.push('/resources', '/resources/how-tos', '/resources/compare', '/resources/news', '/resources/tools', '/resources/countries');
-  for (const t of ['holidays', 'passport-wait', 'airport-delays', 'compensation', 'flight-distance', 'world-clock', 'jet-lag', 'sunrise']) urls.push(`/resources/tools/${t}`);
+  for (const t of ['holidays', 'passport-wait', 'airport-delays', 'compensation', 'flight-distance', 'world-clock', 'jet-lag', 'sunrise', 'tipping', 'bag-fees', 'passport-validity']) urls.push(`/resources/tools/${t}`);
   for (const c of GUIDE_COUNTRIES) urls.push(`/resources/countries/${c.code.toLowerCase()}`);
   for (const n of NEWS) urls.push(`/news/${n.id}`);
   for (const h of TRAVEL_HOWTOS) urls.push(`/how-to/${h.id}`);

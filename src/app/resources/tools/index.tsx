@@ -39,6 +39,9 @@ const GROUPS: { title: string; note: string; items: ToolLink[] }[] = [
     title: 'Money and paperwork',
     note: 'Prices abroad and documents.',
     items: [
+      { href: '/resources/tools/tipping', icon: 'banknote', title: 'Tipping by country', note: 'What to leave, with a bill splitter.' },
+      { href: '/resources/tools/bag-fees', icon: 'luggage', title: 'Bag fee calculator', note: 'Checked bags for the whole group, both ways.' },
+      { href: '/resources/tools/passport-validity', icon: 'calendar', title: 'Passport validity check', note: 'The 6-month rule, country by country.' },
       { href: '/how-to/currency', icon: 'shuffle', title: 'Currency converter', note: 'What a price abroad is in your own money.' },
       { href: '/documents', icon: 'lock', title: 'Travel documents', note: 'Passport expiry and traveller numbers, kept private.' },
       { href: '/rewards/tools', icon: 'wallet', title: 'Points calculators', note: 'Award value, transfers and status.' },

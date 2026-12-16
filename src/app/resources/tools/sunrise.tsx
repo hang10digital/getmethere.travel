@@ -31,7 +31,7 @@ export default function SunriseTool() {
         <Row style={{ gap: Spacing.three, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <AirportField label="Place" value={place} onChange={setPlace} placeholder="City or airport" style={{ flex: 1, minWidth: 220 }} />
           <View style={{ width: 180 }}>
-            <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} maxLength={10} />
+            <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={(t) => setDate(t.slice(0, 10))} />
           </View>
         </Row>
         {a && sun ? (

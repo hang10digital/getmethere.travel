@@ -114,6 +114,16 @@ const TIPS: Record<string, string> = {
   IL: '10–15% in restaurants (often not included).',
 };
 
+/** Countries we have a written tipping line for (the rest fall back to "customs vary"). */
+export const TIPPING_CODES = Object.keys(TIPS);
+
+/**
+ * The usual extra restaurant tip in %, on top of the bill as printed (0 where service is included, already added
+ * or not expected). Matches the tipping lines above; countries not listed count as 0.
+ */
+const USUAL_TIP: Record<string, number> = { US: 18, CA: 15, MX: 10, GB: 10, IE: 10, DE: 5, AT: 5, NL: 5, PT: 5, GR: 10, TR: 5, VN: 5, PH: 10, IN: 10, AE: 10, EG: 10, MA: 10, ZA: 10, KE: 10, TZ: 10, AR: 10, CL: 10, PE: 10, IL: 10 };
+export const usualTip = (code: string) => USUAL_TIP[code.toUpperCase()] ?? 0;
+
 const FALLBACK_TIP = 'Customs vary. Check whether a service charge is already on the bill, and ask at your hotel.';
 
 /** Everything we know about a country (ISO code), or null when we have nothing worth showing. */
