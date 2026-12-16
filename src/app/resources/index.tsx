@@ -7,10 +7,12 @@ import { HomeSlider, type Slide } from '@/components/home-feed';
 import { LearnTiles } from '@/components/learn-tiles';
 import { NewsTiles, newsCoverUrl } from '@/components/news-ui';
 import { ResourcesTabs } from '@/components/resources-tabs';
+import { WhereCards } from '@/components/where-cards';
 import { Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { NEWS, newsDate, newsPath } from '@/lib/news-data';
 import { usePageMeta } from '@/lib/page-meta';
+import { MONTHS, wherePath } from '@/lib/where-to-go';
 import { learnCover } from '@/lib/rewards-learn';
 import { HOWTO_GROUPS, howtoById, howtoPath, howtoTab, TRAVEL_HOWTOS, type HowtoGroup } from '@/lib/travel-howtos';
 
@@ -46,11 +48,15 @@ export default function ResourcesHome() {
   const some = (group: HowtoGroup) => TRAVEL_HOWTOS.filter((h) => h.group === group && !skip.has(h.id)).slice(-PER_GROUP).reverse();
   const tabFor = (group: HowtoGroup): Href => howtoTab(group).href;
 
+  const thisMonth = MONTHS[new Date().getMonth()];
   return (
     <Screen>
       <ResourcesTabs active="home" intro="How-tos, comparisons and travel news, checked against official sources." />
       <View style={{ gap: Spacing.five }}>
         <HomeSlider slides={slides} />
+        <CitySection title={`Where to go in ${thisMonth.label}`} note={thisMonth.intro.split('.')[0] + '.'} more={{ href: wherePath(thisMonth) as Href, label: 'See all' }}>
+          <WhereCards picks={thisMonth.picks.slice(0, 3)} />
+        </CitySection>
         <CitySection title="Latest news" note="What changed for travellers recently." more={{ href: '/resources/news', label: 'All news' }}>
           <NewsTiles posts={NEWS.slice(1, 4)} />
         </CitySection>
