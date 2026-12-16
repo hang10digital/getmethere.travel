@@ -777,7 +777,7 @@ function rewardsInfo(ctx: Ctx, input: Record<string, unknown>): string {
     ].join('\n');
   }
   if (topic === 'alliances') {
-    const ref = howtoRef(ctx, '/rewards', 'Airline programs and alliances', 'Every airline program, grouped by alliance.');
+    const ref = howtoRef(ctx, '/rewards/airlines', 'Airline programs and alliances', 'Every airline program, grouped by alliance.');
     return [
       ...ALLIANCE_ROWS.map((a) => `${a.name}: members ${a.members.join(', ')}. Programs that book it well: ${a.programs.map(programName).join(', ')}. ${a.note}`),
       `${ref} · Airlines tab`,

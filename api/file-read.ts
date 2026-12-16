@@ -18,6 +18,7 @@
  *
  * Env: SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY. SQL: none beyond email-import.sql.
  */
+import { recordStayPrices } from './_fair-prices';
 import Anthropic from '@anthropic-ai/sdk';
 
 import { aiBegin, aiClient, aiFinish, aiModel, creditsFor, fallbackOptions, ITEM_RULES, linkPlaces, reply, rest, rpc, runClaude, signedInUser, type AiRun, type Me } from './_ai';
@@ -61,6 +62,7 @@ Bookings are exact, so copy facts exactly and invent nothing:
 - Flights: from/to like "San Diego (SAN)", fromCode/toCode the 3-letter IATA codes, airline the airline's name, flightNumber like "UA 123". Times are local times at each airport, exactly as printed.
 - confirmation: the booking reference / confirmation number / PNR, if shown.
 - price: the total paid for this booking as a plain number ("1234.50"), currency its 3-letter code ("USD"). If one total covers several plans (a return flight), put it on the first plan only. "" if no price is shown.
+- cancelBy for stays: the last day it can be cancelled for free as YYYY-MM-DD, "nonrefundable" if it says non-refundable, "" if it doesn't say or for anything that isn't a stay.
 - location for stays and activities: the city. notes: useful booking facts (address, check-in time, seat, gate, baggage, cancellation deadline, meeting point).
 - Never put passport or ID numbers, dates of birth, card numbers, passwords or barcodes' contents in any field.
 - files: always [].
@@ -195,6 +197,8 @@ export async function POST(request: Request): Promise<Response> {
     // The file goes onto the first plan added (only if it isn't on a plan already).
     items = items.map((it, n) => ({ ...it, files: n === 0 && !file.item_id ? [1] : [] }));
     if (items.length) await linkPlaces({ ...me }, { items }).catch(() => undefined);
+    // Hotel prices from real bookings, kept without the person or trip, for a later fair price check.
+    if (items.length) await recordStayPrices(db, items, 'file', importId);
     const status = items.length ? 'ready' : 'not_travel';
 
     // A clearer name for a file called "IMG_4821.jpg" or "document (3).pdf" (never for an ID).

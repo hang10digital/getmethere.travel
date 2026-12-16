@@ -1,7 +1,7 @@
 import { usePageTitle } from '@/lib/nav-trail';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BudgetView } from '@/components/budget-view';
 import { CalendarView } from '@/components/calendar-view';
@@ -22,18 +22,22 @@ import { ThemedText } from '@/components/themed-text';
 import { HeroTop } from '@/components/hero-top';
 import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
+import { TripCardsCard } from '@/components/trip-cards';
 import { TripFacts, TripOverview } from '@/components/trip-overview';
 import { TripStagePill } from '@/components/trip-stage-pill';
 import { TripAlbumSetting } from '@/components/trip-album-card';
 import { TripTools } from '@/components/trip-tools';
 import { TripRecapView } from '@/components/trip-recap';
 import { tripEnded } from '@/lib/trip-recap';
+import { CountryEssentials } from '@/components/country-essentials';
+import { TripDatesGrid } from '@/components/trip-dates-grid';
+import { TripPackingSheet } from '@/components/trip-packing';
 import { useTripAlbum } from '@/lib/trip-album';
 import { TripMap } from '@/components/trip-map';
 import { TripFiles } from '@/components/trip-files';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen, Segmented } from '@/components/ui';
 import { autoStage, STAGE_LABEL, tripStage, type TripStageOverride } from '@/lib/trip-stage';
-import { TripDatesEditor } from '@/components/trip-when';
+import { fitAroundPlans, TripDatesEditor, whenFields } from '@/components/trip-when';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { askTripAssistant, useHideAskBubble } from '@/lib/ask-bubble';
@@ -60,11 +64,13 @@ import {
   PlanLimitError,
   updateItem,
   loadComments,
+  loadWallet,
   setRsvp,
   tripCanInvite,
   updateTrip,
   watchComments,
   watchTrip,
+  type RoutePlace,
 } from '@/lib/api';
 import { type SpanMarker, spanMarkers } from '@/lib/essentials';
 import { itemInput, moveToDay, moveWithinDay, nextFreeTime, toIdea, type ItemPatch } from '@/lib/reorder';
@@ -92,6 +98,8 @@ import { CoverPicker } from '@/components/cover-picker';
 import { ClientPanel } from '@/components/client-panel';
 import { OptionFooter, OptionsBox, PollCard } from '@/components/option-ui';
 import { CompareSheet, PollsUpsell, TitledSheet } from '@/components/compare-sheet';
+import { DayOrderSheet } from '@/components/day-order';
+import { dayRuns } from '@/lib/day-route';
 import { dayUnits, foldedIds, markUndecided, leaderOf, newChoiceId, openSets, pickChanges, pollName, setOf, settled } from '@/lib/options';
 import { type NewItem, updateItem as showItemNow, canEditTrip, canSuggestTrip, getState, selectComments, selectUnread, selectUnreadMentions, selectAuthReady, selectCurrentUser, selectItems, selectTrip, selectUser, useStore } from '@/lib/store';
 import { shortName } from '@/lib/profile';
@@ -107,7 +115,7 @@ type Tab = 'itinerary' | 'recap' | 'ideas' | 'resources' | 'chat' | 'files' | 'b
 type Filter = TypeFilterValue;
 
 export default function TripScreen() {
-  const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
+  const { id, tab: tabParam, item: itemParam } = useLocalSearchParams<{ id: string; tab?: string; item?: string }>();
   const trip = useStore(selectTrip(id), id);
   // The plan the trip assistant (Ask AI panel) last added or changed: ringed and scrolled into view.
   const { itemId: flashedId, n: flashN } = useFlashedPlan(id);
@@ -142,6 +150,12 @@ export default function TripScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   // An item opened from a stay's night or check-out line, in any view.
   const [sheetId, setSheetId] = useState<string | null>(null);
+  // ?item=<id> (a 🔔 about one plan, e.g. a lower price): open that plan once it has loaded.
+  const [itemOpened, setItemOpened] = useState(false);
+  if (itemParam && !itemOpened && items.some((i) => i.id === itemParam)) {
+    setItemOpened(true);
+    setSheetId(itemParam);
+  }
   // Trip check: issues they said are fine. "Fix with assistant" asks the trip assistant in the Ask AI panel.
   const [ignoredIssues, ignoreIssue] = useIgnoredIssues(id);
   const planIssues = useTripCheck(plan);
@@ -177,6 +191,8 @@ export default function TripScreen() {
   useEffect(() => (onTrip ? watchTrip(id, setOnline) : undefined), [id, onTrip]);
   // Trip chat: private to the people on the trip. Loaded up front for the unread count and per-plan counts.
   useLoad(() => (onTrip ? loadComments(id) : Promise.resolve()), `${id}:${onTrip}`);
+  // Your own Wallet, for "Your cards on this trip" and points or cash on plans (private to you).
+  useLoad(() => (user && onTrip ? loadWallet() : Promise.resolve()), `${user?.id ?? ''}:${onTrip}`);
   useEffect(() => (onTrip ? watchComments(id) : undefined), [id, onTrip]);
   const comments = useStore(selectComments(id), id);
   const unread = useStore(selectUnread(id), id);
@@ -262,6 +278,9 @@ export default function TripScreen() {
   const [comparingId, setComparingId] = useState<string | null>(null);
   const [pollsUpsell, setPollsUpsell] = useState(false);
   const [pollsOpen, setPollsOpen] = useState(false);
+  // Group trip tools: the date grid and the packing lists open in sheets from Trip tools.
+  const [datesOpen, setDatesOpen] = useState(false);
+  const [packingOpen, setPackingOpen] = useState(false);
   // Moving an idea onto the itinerary: the idea whose day is being picked. Then the last move of any
   // plan (onto a day, a day earlier or later, up or down, back to Ideas), with how things were, for Undo.
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
@@ -291,6 +310,8 @@ export default function TripScreen() {
   // Trip Chat has its own box at the bottom: no Ask AI bubble on top of it. (The trip assistant lives in the
   // bubble's panel now: "This trip".)
   useHideAskBubble(chosenTab === 'chat');
+  // The day whose Best order sheet is open (day-order.tsx).
+  const [orderingDay, setOrderingDay] = useState<string | null>(null);
   // Only say "not found" once sign-in and the trip fetch have both finished.
   if ((!trip || !canView) && (loading || !authReady)) return <Screen><TravelLoading /></Screen>;
   if (!trip || !canView) {
@@ -385,6 +406,9 @@ export default function TripScreen() {
   const schedule = editable ? (i: ItineraryItem) => setSchedulingId(i.id) : undefined;
   const scheduling = items.find((i) => i.id === schedulingId && !i.day);
   // Saves a move, then offers Undo (which puts every changed plan back as it was).
+  // Best order for a day (day-order.tsx): offered when a day has stops worth putting in order.
+  const canOrderDay = (day: string, dayItems: ItineraryItem[]) =>
+    Platform.OS === 'web' && dayRuns(day, dayItems, items).some((r) => r.stops.length >= 3 || (r.stops.length >= 2 && !!(r.start || r.end)));
   const applyMove = (patches: ItemPatch[], what: string, day?: string) => {
     if (!patches.length) return;
     run(async () => {
@@ -626,6 +650,24 @@ export default function TripScreen() {
       setCopied({ ids, day: fare.depart, what: ids.length > 1 ? 'Added the flights, out on' : 'Added the flight on' });
     });
   };
+  // A stop along a long drive (drive-stops.tsx) onto the drive's day, timed for when you'd get there.
+  const addDriveStop = (drive: ItineraryItem) => (place: RoutePlace, time?: string) => {
+    if (!drive.day) return;
+    const day = drive.day;
+    const subtype = ['hike', 'tour', 'food', 'beach', 'museum', 'nightlife'].includes(place.subtype) ? place.subtype : 'other';
+    run(async () => {
+      const id = await addItem(trip.id, {
+        category: 'activity',
+        subtype,
+        title: place.name,
+        day,
+        time: time ?? null,
+        details: { location: place.location, placeName: place.name, ...(place.photoUrl ? { photoUrl: place.photoUrl } : {}), ...(time ? {} : { sortAt: drive.time ?? undefined }) },
+      });
+      setMoved(null);
+      setCopied({ ids: [id], day, what: `Added ${place.name} to` });
+    });
+  };
   const undoCopy = () => {
     if (!copied) return;
     const { ids } = copied;
@@ -718,6 +760,7 @@ export default function TripScreen() {
       footer={opts.footer}
       edit={editFor(item)}
       booking={bookingFor(item)}
+      addDriveStop={editable && item.day ? addDriveStop(item) : undefined}
       {...actionsFor(item)}
       onSchedule={schedule && !item.day ? () => schedule(item) : undefined}
     />
@@ -986,7 +1029,17 @@ export default function TripScreen() {
       onPolls={onTrip && polls.length ? () => setPollsOpen(true) : undefined}
       pollCount={polls.length}
       voteCount={pollsToVote}
-      extra={compact ? moneyCard(true) : null}
+      me={onTrip ? user?.id : undefined}
+      onDates={onTrip && user && people.length > 1 && !trip.archived ? () => setDatesOpen(true) : undefined}
+      onPacking={onTrip && user ? () => setPackingOpen(true) : undefined}
+      extra={
+        compact ? (
+          <>
+            {moneyCard(true)}
+            <CountryEssentials countries={moneyCountries} compact />
+          </>
+        ) : null
+      }
     />
   );
   // On the trip: today's card leads the itinerary (phones put it above the route card).
@@ -1016,6 +1069,10 @@ export default function TripScreen() {
       </TripOverview>
       {compact ? null : todoCard}
       {compact ? null : moneyCard(false)}
+      {compact ? null : <CountryEssentials countries={moneyCountries} />}
+      {user && onTrip ? (
+        <TripCardsCard items={plan} abroad={moneyCurrencies.length > 0} costFor={isPlanner ? costFor : undefined} people={Math.max(1, people.length)} />
+      ) : null}
       {compact ? null : tools(false)}
     </View>
   );
@@ -1367,6 +1424,17 @@ export default function TripScreen() {
         />
       ) : null}
       {pollsUpsell ? <PollsUpsell onClose={() => setPollsUpsell(false)} /> : null}
+      {datesOpen && user ? (
+        <TripDatesGrid
+          trip={trip}
+          people={people}
+          me={user.id}
+          planner={isOwner}
+          onUseDates={(start, end) => updateTrip(trip.id, whenFields(fitAroundPlans({ mode: 'dates', start, end, month: '' }, planSpan)))}
+          onClose={() => setDatesOpen(false)}
+        />
+      ) : null}
+      {packingOpen && user ? <TripPackingSheet trip={trip} people={people} me={user.id} onClose={() => setPackingOpen(false)} /> : null}
       {pollsOpen ? (
         <TitledSheet
           title={pollsToVote ? 'Needs your vote' : 'Open polls'}
@@ -1430,6 +1498,7 @@ export default function TripScreen() {
             onVote={voteOn(openItem)}
             edit={editFor(openItem, closeSheet)}
             booking={bookingFor(openItem)}
+            addDriveStop={editable && openItem.day ? addDriveStop(openItem) : undefined}
             {...actionsFor(openItem, closeSheet)}
             onSchedule={
               schedule && !openItem.day
@@ -1441,6 +1510,21 @@ export default function TripScreen() {
             }
           />
         </ItemSheet>
+      ) : null}
+      {orderingDay ? (
+        <DayOrderSheet
+          day={orderingDay}
+          index={days.indexOf(orderingDay)}
+          dayItems={items.filter((i) => i.day === orderingDay)}
+          items={items}
+          canEdit={editable}
+          onApply={(patches, what) => {
+            const day = orderingDay;
+            setOrderingDay(null);
+            applyMove(patches, what, day);
+          }}
+          onClose={() => setOrderingDay(null)}
+        />
       ) : null}
       {copyingDay ? (
         <DayPicker
@@ -1534,6 +1618,18 @@ export default function TripScreen() {
                               return n === 1 ? '1 plan' : `${n} plans`;
                             })()}
                           </ThemedText>
+                        ) : null}
+                        {canOrderDay(day, dayItems) ? (
+                          <Pressable
+                            onPress={() => setOrderingDay(day)}
+                            hitSlop={8}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Best order for day ${index + 1}`}
+                            // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+                            title="Best order for this day, with travel times"
+                            style={({ pressed }) => [styles.dayAdd, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+                            <LineIcon name="route" color={theme.textSecondary} size={14} />
+                          </Pressable>
                         ) : null}
                         <Pressable
                           onPress={() => openAdd(day, nextFreeTime(dayItems))}

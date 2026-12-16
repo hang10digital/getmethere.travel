@@ -19,6 +19,7 @@
  * (skips the sender and DMARC checks). Remove it before launch.
  * SQL: email-import.sql.
  */
+import { recordStayPrices } from './_fair-prices';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import Anthropic from '@anthropic-ai/sdk';
@@ -167,6 +168,8 @@ export type EmailItem = DraftItem & {
   toCode: string;
   price: string;
   currency: string;
+  /** Stays: the last day to cancel for free (YYYY-MM-DD), "nonrefundable", or "" when the email doesn't say. */
+  cancelBy: string;
   /** Attachment numbers (1-based) that belong to this plan: its ticket, boarding pass or confirmation. */
   files: number[];
 };
@@ -174,7 +177,7 @@ export type EmailItem = DraftItem & {
 const text = { type: 'string' };
 export const EMAIL_ITEM = {
   ...ITEM_SCHEMA,
-  required: [...ITEM_SCHEMA.required, 'confirmation', 'airline', 'flightNumber', 'fromCode', 'toCode', 'price', 'currency', 'files'],
+  required: [...ITEM_SCHEMA.required, 'confirmation', 'airline', 'flightNumber', 'fromCode', 'toCode', 'price', 'currency', 'cancelBy', 'files'],
   properties: {
     ...ITEM_SCHEMA.properties,
     confirmation: text,
@@ -184,6 +187,7 @@ export const EMAIL_ITEM = {
     toCode: text,
     price: text,
     currency: text,
+    cancelBy: text,
     files: { type: 'array', items: { type: 'integer' } },
   },
 };
@@ -259,6 +263,7 @@ Booking emails are exact, so copy facts exactly and invent nothing:
 - Flights: from/to like "San Diego (SAN)", fromCode/toCode the 3-letter IATA codes, airline the airline's name, flightNumber like "UA 123". Times are local times at each airport, exactly as printed.
 - confirmation: the booking reference / confirmation number / PNR, if shown.
 - price: the total paid for this booking as a plain number ("1234.50"), currency its 3-letter code ("USD"). If one total covers several plans (a return flight), put it on the first plan only. "" if no price is shown.
+- cancelBy for stays: the last day it can be cancelled for free as YYYY-MM-DD (if a deadline like "until 6 PM on Jan 12" is given, that day), "nonrefundable" if it says non-refundable or no refunds, "" if it doesn't say or for anything that isn't a stay.
 - location for stays and activities: the city. notes: useful booking facts (address, check-in time, seat, baggage, cancellation deadline, meeting point). Never put card numbers or passwords in notes.
 - files: the numbers of the attachments that belong to the plan (its boarding pass, e-ticket, voucher or confirmation PDF). [] if none.
 - Dates: YYYY-MM-DD. If the email shows a date without a year, use the next such date after the email was sent.
@@ -549,6 +554,8 @@ async function handle(emailId: string, to: string[]): Promise<void> {
     }
     const items = (parsed?.items ?? []).slice(0, 30);
     if (items.length) await linkPlaces(me, { items }).catch(() => undefined);
+    // Hotel prices from real bookings, kept without the person or trip, for a later fair price check.
+    if (items.length) await recordStayPrices(db, items, 'email', importId);
 
     // plans@: the trip whose dates fit, else a new trip (only when there's something to add).
     if (!tripId) {

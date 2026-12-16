@@ -24,7 +24,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 0,
     tripLimit: 10,
     audience: 'Everything to plan a trip',
-    features: ['Up to 10 trips', 'Itinerary, budget, PDF', 'Trip check, calendar', "Join friends' trips", 'AI planner and Ask AI', 'Flight and hotel search', '1 fare alert', 'Wallet: cards and status', '50 MB files per trip'],
+    features: ['Up to 10 trips', 'Itinerary, budget, PDF', 'Trip check, calendar', "Join friends' trips", 'AI planner and Ask AI', 'Flight and hotel search', '1 fare alert', 'Price watch: next booking', 'Wallet: cards and status', '50 MB files per trip'],
   },
   {
     id: 'traveller',
@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 50,
     audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 50 trips', 'Invite up to 10 a trip', 'Group polls', 'Split costs, settle up', 'Travel documents', 'Live flight prices', '3 fare alerts', '250 MB files per trip'],
+    features: ['Everything in Free', 'Up to 50 trips', 'Invite up to 10 a trip', 'Group polls', 'Split costs, settle up', 'Travel documents', 'Live flight prices', '3 fare alerts', 'Price watch: every booking', '250 MB files per trip'],
   },
   {
     id: 'explorer',
@@ -99,6 +99,11 @@ export const COMPARE: CompareSection[] = [
       { label: 'Budget: prices, total and your share', values: all() },
       { label: 'Files: tickets and bookings', hint: 'Tickets, boarding passes and bookings, private to the people planning the trip.', values: all() },
       { label: 'File space per trip', values: { free: '50 MB', traveller: '250 MB', explorer: '1 GB', jetsetter: '2 GB', planner: '5 GB' } },
+      {
+        label: 'Price watch on booked trips',
+        hint: 'Booked flights and stays you can still cancel for free are checked every day. If the price drops, it lands in your 🔔.',
+        values: { free: 'Next booking', traveller: 'Every booking', explorer: 'Every booking', jetsetter: 'Every booking', planner: 'Every booking' },
+      },
       { label: 'Trip check', hint: 'Finds nights with no stay, gaps between towns and clashes.', values: all() },
       { label: 'Print or save the trip as a PDF', values: all() },
       { label: 'Add the trip to your calendar', hint: 'Google, Apple or Outlook.', values: all() },
@@ -277,6 +282,8 @@ export const FEATURE_HINTS: Record<string, string> = {
   'AI planner and Ask AI': 'Draft a whole trip, ask travel questions and let the trip assistant fix plans. Runs on Travel credits on every plan.',
   'Flight and hotel search': `Flight prices may be a few hours old (up to 24 h). ${n(A.flight_search.free)} live searches and ${n(A.flight_lookup.free)} flight number lookups a month.`,
   '1 fare alert': 'Watch a route or region with your own price cap. Cheap cash fares land in your 🔔 and by email.',
+  'Price watch: next booking': 'We check the price of your next booked flight (or stay you can still cancel for free) every day and tell you in your 🔔 if it drops.',
+  'Price watch: every booking': 'Every booked flight, and every stay you can still cancel for free, is checked daily. A lower price lands in your 🔔.',
   'Wallet: cards and status': 'Type in your cards, points, miles and status. Explorer updates balances from statement emails.',
   'Invite up to 10 a trip': 'Up to 10 people on a trip, you included. One paid planner covers the whole group.',
   'Group polls': 'Put options side by side, everyone votes and a planner picks.',

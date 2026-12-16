@@ -148,7 +148,7 @@ function ToolCard({ title, note, icon, href }: { title: string; note: string; ic
 /** A quiet pointer from the Points tabs to Explore → Rewards, where the programs, tools and how-tos live. */
 export function RewardsPointer({ scope }: { scope: RewardsScope }) {
   return (
-    <Link href={scope === 'flights' ? '/rewards' : '/rewards/hotels'}>
+    <Link href={scope === 'flights' ? '/rewards/airlines' : '/rewards/hotels'}>
       <ThemedText type="small" style={{ color: Accent }}>
         Programs, cards, calculators and how-tos are under Rewards →
       </ThemedText>
