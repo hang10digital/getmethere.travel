@@ -53,12 +53,12 @@ export function ExploreTabs({ intro, sub }: { active: ExploreTab; /** A line und
   // The six sections themselves live in the main navigation (site header, or the bottom tabs on phones), which stays
   // put on every Discover page, detail pages included. Here: the section's own tabs and its intro line.
   // Pulled up into the page's top padding, so the tabs sit just under the section band.
-  // Phones leave the intro line out, so the page's own content starts as high as it can.
-  const phone = usePhone();
+  // No intro line under the tabs (Mark, Dec 2026): the page's own content starts right under them, on every
+  // screen. `intro` is still passed by pages as a description of the tab but isn't drawn.
+  void intro;
   return (
     <View style={{ gap: Spacing.one, marginTop: sub ? -Spacing.three : 0 }}>
       {sub}
-      {intro && !phone ? <ThemedText themeColor="textSecondary">{intro}</ThemedText> : null}
     </View>
   );
 }

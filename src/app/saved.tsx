@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
-import { FilterBar, FilterRow, MultiSelect, Pill, SearchBox, SearchDrop, ShowMore, usePaging, usePhone } from '@/components/explore-ui';
+import { FilterBar, FilterRow, MultiSelect, Pill, SearchBox, SearchDrop, ShowMore, usePaging } from '@/components/explore-ui';
 import { NothingSaved, useSavedShelves, type Entry } from '@/components/liked-things';
 import { filterVotes, useMyVotes, VoteFilterChips, type VoteFilter } from '@/components/my-votes';
 import { CardGrid } from '@/components/place-card';
@@ -68,7 +68,6 @@ export default function SavedScreen() {
   usePageMeta({ title: 'Saved', description: 'Everything you’ve saved, in one place.' });
   const params = useLocalSearchParams<{ kind?: string }>();
   const user = useStore(selectCurrentUser);
-  const phone = usePhone();
   const authReady = useStore(selectAuthReady);
   const snapshot = useStore((s) => s);
   const groups = useSavedShelves();
@@ -154,11 +153,6 @@ export default function SavedScreen() {
             </ThemedText>
           ) : null}
         </Row>
-        {phone ? null : (
-          <ThemedText type="small" themeColor="textSecondary">
-            Everything you&apos;ve bookmarked, in one place. Only you can see this page.
-          </ThemedText>
-        )}
       </View>
 
       {!all.length ? (
