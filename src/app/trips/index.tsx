@@ -25,9 +25,6 @@ import { selectAuthReady, selectCurrentUser, selectMyTripsAll, selectOwnedTripCo
 import { tripStage, type TripStage } from '@/lib/trip-stage';
 import type { ItineraryItem, Trip } from '@/lib/types';
 import { WelcomeCard } from '@/components/welcome-ui';
-import { navMock } from '@/components/nav-mock';
-import { useTripSearch } from '@/hooks/use-cities';
-import { EMPTY_FILTERS } from '@/lib/explore';
 
 const SORTS = {
   trips: [
@@ -297,7 +294,7 @@ export default function MyTravelScreen() {
       <View style={styles.header}>
         <View style={{ gap: 4, flexShrink: 1 }}>
           <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>
-            {navMock() ? 'My trips' : 'My travel'}
+            My travel
           </ThemedText>
           {!current && jumps.length > 0 ? (
             <View style={styles.jumps}>
@@ -320,8 +317,8 @@ export default function MyTravelScreen() {
             </View>
           ) : null}
           <Button label="✨ Plan with AI" variant="secondary" onPress={() => router.push(canCreate ? '/trips/ai' : '/pricing')} />
-          {(navMock() === 'a' || navMock() === 'b') && !narrow ? null : <Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
-            disabled={!canCreate && plan.id !== 'free'} />}
+          <Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
+            disabled={!canCreate && plan.id !== 'free'} />
         </View>
       </View>
       )}
@@ -351,7 +348,6 @@ export default function MyTravelScreen() {
             </Card>
           )}
           {shelves(mineShelves.filter((g) => g.value !== 'archived'))}
-          {navMock() ? <GetInspired /> : null}
 
           {(!searching || total(shownSaved) > 0) && (
             <View nativeID="saved" style={[styles.savedHead, { borderTopColor: theme.backgroundSelected }, !total(mineShelves.filter((g) => g.value !== 'archived')) && !nextTrip && styles.savedHeadAlone]}>
@@ -498,16 +494,3 @@ const styles = StyleSheet.create({
   savedHeadAlone: { borderTopWidth: 0, paddingTop: 0, marginTop: 0 },
   savedHead: { gap: 4, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.four, marginTop: Spacing.two },
 });
-
-/** MOCKUP: other travellers' trips under your own, so planning and inspiration share one home. */
-function GetInspired() {
-  const { trips, facts } = useTripSearch({ filters: EMPTY_FILTERS, sort: 'popular' }, 12);
-  if (!trips.length) return null;
-  return (
-    <Shelf title="Get inspired" hint="Trips other travellers love. Copy any and make it yours." more={{ href: '/discover/trips', label: 'All trips' }}>
-      {trips.map((trip) => (
-        <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={facts.get(trip.id)?.places[0] ?? ''} />
-      ))}
-    </Shelf>
-  );
-}

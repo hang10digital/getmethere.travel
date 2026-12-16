@@ -6,7 +6,6 @@ import { JoinSheetHost } from '@/components/join-sheet';
 import { ErrorScreen, isChunkLoadError, PageErrorBoundary, reloadForNewVersion } from '@/components/error-boundary';
 import { DiscoverSectionBar } from '@/components/section-bar';
 import { SiteHeader } from '@/components/site-header';
-import { MockTabBar, navMock } from '@/components/nav-mock';
 import { ThemedView } from '@/components/themed-view';
 import { TripSaveHost } from '@/components/trip-save';
 import { WelcomeHost } from '@/components/welcome-ui';
@@ -48,7 +47,6 @@ export default function RootLayout() {
         <JoinSheetHost />
         {/* The floating Ask AI bubble, bottom right (hidden on /ask and where a page says so). */}
         <AskBubbleHost />
-        {navMock() ? <MockTabBar v={navMock()!} /> : null}
         {/* New accounts: opens the first-run welcome once (src/app/welcome.tsx). */}
         <WelcomeHost />
       </ThemedView>

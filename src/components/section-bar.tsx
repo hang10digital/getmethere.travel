@@ -5,7 +5,6 @@ import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { EXPLORE_TABS, type ExploreTab } from './explore-ui';
-import { navMock } from './nav-mock';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
 
@@ -54,7 +53,7 @@ export function DiscoverSectionBar() {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const active = discoverSectionFor(pathname);
-  if (!active || navMock()) return null;
+  if (!active) return null;
   const phone = width < 640;
   // Icon over label, like an app's tab bar, with an accent line under the one you're in. All six fit on a phone.
   return (
