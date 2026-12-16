@@ -1,0 +1,54 @@
+import { Link, type Href } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
+
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+import { ExploreTabs } from './explore-ui';
+import { ThemedText } from './themed-text';
+
+export type ResourcesTab = 'home' | 'how-tos' | 'compare' | 'news';
+const TABS: { value: ResourcesTab; label: string; href: Href }[] = [
+  { value: 'home', label: 'Home', href: '/resources' },
+  { value: 'how-tos', label: 'How-tos', href: '/resources/how-tos' },
+  { value: 'compare', label: 'Compare', href: '/resources/compare' },
+  { value: 'news', label: 'News', href: '/resources/news' },
+];
+
+/**
+ * Explore → Resources, with the same quiet underlined second row as Rewards, Flights and Hotels:
+ * Home (slider + a taste of everything), How-tos, Compare (airlines and travel services) and News.
+ * Each is its own page; the row scrolls sideways on a phone.
+ */
+export function ResourcesTabs({ active, intro }: { active: ResourcesTab; intro?: string }) {
+  const theme = useTheme();
+  return (
+    <ExploreTabs
+      active="resources"
+      intro={intro}
+      sub={
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
+          {TABS.map((t) => {
+            const on = t.value === active;
+            return (
+              <Link key={t.value} href={t.href} asChild>
+                <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.tab, on ? styles.on : undefined])}>
+                  <ThemedText type={on ? 'smallBold' : 'small'} themeColor={on ? 'text' : 'textSecondary'}>
+                    {t.label}
+                  </ThemedText>
+                </Pressable>
+              </Link>
+            );
+          })}
+        </ScrollView>
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { flexGrow: 0, borderBottomWidth: 1, marginTop: Spacing.one, marginBottom: Spacing.one },
+  row: { flexDirection: 'row', gap: Spacing.four },
+  tab: { paddingTop: Spacing.one, paddingBottom: Spacing.two, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  on: { borderBottomColor: Accent },
+});

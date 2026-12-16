@@ -1,4 +1,6 @@
 import type { LearnGuide, Tool } from './rewards-learn';
+import { MORE_COMPARES } from './travel-compare-more';
+import { MORE_HOWTOS } from './travel-howtos-more';
 
 /**
  * General travel how-tos (Discover → How-tos, /how-to/<id>), written by us in December 2026 and laid out
@@ -15,14 +17,19 @@ import type { LearnGuide, Tool } from './rewards-learn';
  * Text in blocks is plain, with **bold** and [label](/path) links.
  */
 
-export type HowtoGroup = 'before' | 'airport' | 'trip' | 'compare';
+export type HowtoGroup = 'before' | 'airport' | 'trip' | 'people' | 'compare' | 'services';
 
 export const HOWTO_GROUPS: { id: HowtoGroup; title: string; note: string }[] = [
   { id: 'before', title: 'Before you go', note: 'Insurance, documents and the paperwork worth sorting early.' },
   { id: 'airport', title: 'At the airport', note: 'Security, bags, and what you’re owed when flights go wrong.' },
   { id: 'trip', title: 'On the trip', note: 'Sleep, phones, money and staying safe while you’re away.' },
-  { id: 'compare', title: 'Compare airlines', note: 'Bag fees, legroom, basic fares, carry-on sizes, Wi-Fi and sports gear, side by side. Rechecked often.' },
+  { id: 'people', title: 'Travelling with…', note: 'Pets, babies, a wheelchair, a bump, or just yourself.' },
+  { id: 'compare', title: 'Compare airlines', note: 'Fees, seats, pets, babies, status and more, airline by airline. Rechecked often.' },
+  { id: 'services', title: 'Compare travel services', note: 'eSIMs, insurance, booking sites, rental cars, rail passes, lounges and getting into town.' },
 ];
+
+/** Groups shown as comparisons (the Compare tab) rather than how-tos. */
+export const COMPARE_GROUPS: HowtoGroup[] = ['compare', 'services'];
 
 export type TravelHowto = LearnGuide & {
   group: HowtoGroup;
@@ -45,7 +52,7 @@ const T = {
   trips: { href: '/trips', icon: 'calendar', title: 'My travel', note: 'Your trips, plans and saved places.' },
 } satisfies Record<string, Tool>;
 
-export const TRAVEL_HOWTOS: TravelHowto[] = [
+const FIRST_HOWTOS: TravelHowto[] = [
   // ---------------------------------------------------------------- Before you go
   {
     id: 'travel-insurance',
@@ -404,7 +411,7 @@ export const TRAVEL_HOWTOS: TravelHowto[] = [
   },
   {
     id: 'travelling-with-kids',
-    group: 'before',
+    group: 'people',
     title: 'Travelling with kids',
     blurb: 'Passports, seats, car seats and the small things that make flying with children easier.',
     cover: { file: 'Family_Waiting_For_a_Flight_at_the_Airport.jpg', path: 'c/cb', credit: 'Familydestinationsguide.com, CC BY' },
@@ -1542,6 +1549,9 @@ export const TRAVEL_HOWTOS: TravelHowto[] = [
     tools: [{ href: '/how-to/checked-bag-fees', icon: 'luggage', title: 'Bag fees by airline', note: 'What a normal checked bag costs on each airline.' }, T.cards, T.flights],
   },
 ];
+
+/** Every article: the first batch, then the second batch of how-tos and comparisons (December 2026). */
+export const TRAVEL_HOWTOS: TravelHowto[] = [...FIRST_HOWTOS, ...MORE_HOWTOS, ...MORE_COMPARES];
 
 export const howtoById = (id: string | undefined | null) => TRAVEL_HOWTOS.find((g) => g.id === id) ?? null;
 export const howtoPath = (g: { id: string }) => `/how-to/${g.id}`;

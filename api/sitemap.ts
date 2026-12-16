@@ -150,7 +150,7 @@ async function pagesPart(): Promise<string[]> {
   for (const r of REWARDS) urls.push(`/rewards/${r.id}`);
   for (const c of CARD_GUIDES) urls.push(`/rewards/cards/${c.id}`);
   for (const l of LEARN) urls.push(`/rewards/learn/${l.id}`);
-  urls.push('/resources');
+  urls.push('/resources', '/resources/how-tos', '/resources/compare', '/resources/news');
   for (const n of NEWS) urls.push(`/news/${n.id}`);
   for (const h of TRAVEL_HOWTOS) urls.push(`/how-to/${h.id}`);
   for (const t of POINTS_TOOLS) urls.push(`/rewards/tools/${t.slug}`);

@@ -373,7 +373,7 @@ export default function HomeScreen() {
         ))}
       </Shelf>
 
-      <Shelf title="Travel news" hint="Rule changes, airline news and points moves, with sources" more={{ href: '/resources?show=news', label: 'All news' }}>
+      <Shelf title="Travel news" hint="Rule changes, airline news and points moves, with sources" more={{ href: '/resources/news', label: 'All news' }}>
         {NEWS.slice(0, 6).map((n) => (
           <NewsCard key={n.id} post={n} />
         ))}
