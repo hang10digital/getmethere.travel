@@ -125,7 +125,7 @@ export default function PricingScreen() {
           <Faq q="Are the points guides free?" a="Yes. Program guides, how-tos and the Wallet (type in your cards, status and balances) are free for everyone. Points deals, calculators and balances that update from statement emails come with Explorer and up." />
           <Faq
             q="What does Jetsetter add over Explorer?"
-            a="More room (500 trips, 2 GB of files per trip, the most Travel credits), priority support, and first access to award seat alerts, fare drops from your home airport and live flight status as they launch."
+            a="More room (500 trips, 2 GB of files per trip, the most Travel credits), priority support, and first access to award seat alerts and fare drops from your home airport as they launch."
           />
           <Faq
             q="Can I upgrade part way through a year?"
