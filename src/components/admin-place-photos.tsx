@@ -5,9 +5,9 @@ import { StyleSheet, View } from 'react-native';
 import { Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { loadAllPlaces, savePlacePhoto, type PlaceListing } from '@/lib/api';
+import { loadAllPlaces, loadPhotoChecks, notePhotoChecks, savePlacePhoto, type PlaceListing } from '@/lib/api';
 import { useStore } from '@/lib/store';
-import { canUpgrade, ensurePlacePhotos, findPlacePhoto, ownWikiPhoto } from '@/lib/stored-place-photos';
+import { canUpgrade, checkPlacePhoto, ensurePlacePhotos, ownWikiPhoto } from '@/lib/stored-place-photos';
 
 import { Photo, placeHref } from './place-card';
 import { ThemedText } from './themed-text';
@@ -15,7 +15,24 @@ import { Button, Card, ErrorText } from './ui';
 
 type Row = { key: string; place: PlaceListing };
 type Saved = { key: string; title: string; location: string; url: string; credit?: string; was?: string };
-type Run = { done: number; total: number; found: number; saved: Saved[]; failed: string[]; error: string | null; running: boolean; rejected?: number; lastRejected?: string };
+type Mode = 'new' | 'recheck' | 'upgrade';
+type Run = {
+  mode: Mode;
+  done: number;
+  total: number;
+  found: number;
+  saved: Saved[];
+  failed: string[];
+  error: string | null;
+  running: boolean;
+  rejected?: number;
+  lastRejected?: string;
+  /** Looked up, but not fully (a site didn't answer, or Openverse's daily limit): left as they were. */
+  partial?: number;
+};
+type Checks = Record<string, { at: string; count: number }>;
+
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 /**
  * Fills in photos for every hotel, sight and restaurant in public trips at once, so visitors don't wait
@@ -26,10 +43,13 @@ type Run = { done: number; total: number; found: number; saved: Saved[]; failed:
 export function PlacePhotosTool() {
   const theme = useTheme();
   const [places, setPlaces] = useState<PlaceListing[]>([]);
+  // When each place without a photo was last looked up; null until place-photo-checks.sql has been run.
+  const [checks, setChecks] = useState<Checks | null>(null);
   const { loading } = useLoad(async () => {
     // Load the saved photos too: nothing else on this page does, and the button waits for them.
-    const [list] = await Promise.all([loadAllPlaces(), ensurePlacePhotos()]);
+    const [list, , done] = await Promise.all([loadAllPlaces(), ensurePlacePhotos(), loadPhotoChecks()]);
     setPlaces(list);
+    setChecks(done);
   }, 'places');
   const stored = useStore((s) => s.placePhotos);
   const ready = useStore((s) => s.placePhotosLoaded ?? false);
@@ -40,24 +60,55 @@ export function PlacePhotosTool() {
   const rows = useMemo<Row[]>(() => places.map((p) => ({ key: p.key, place: p })), [places]);
   const missing = rows.filter((r) => !r.place.photoUrl && !stored?.[r.key]);
   const withPhoto = rows.length - missing.length;
+  // Never looked up yet vs looked up before with nothing found (oldest check first), so a run on new places
+  // doesn't spend the day's lookups on places that came back empty last time.
+  const fresh = missing.filter((r) => !checks?.[r.key]);
+  const recheck = missing
+    .filter((r) => checks?.[r.key])
+    .sort((a, b) => checks![a.key].at.localeCompare(checks![b.key].at));
   // Places with a Commons or Flickr photo the site found itself (or another article's Wikipedia photo),
   // which their own Wikipedia article's lead photo should replace. Admin picks are never touched.
   const upgradable = rows.filter((r) => !r.place.photoUrl && canUpgrade(stored?.[r.key], r.place.title, r.place.location.split(',')[0].trim()));
 
-  const start = async (mode: 'missing' | 'upgrade' = 'missing') => {
+  const start = async (mode: Mode) => {
     await ensurePlacePhotos();
     stop.current = false;
     const upgrade = mode === 'upgrade';
-    const todo = [...(upgrade ? upgradable : missing)];
-    const state: Run = { done: 0, total: todo.length, found: 0, saved: [], failed: [], error: null, running: true };
+    const todo = [...(upgrade ? upgradable : mode === 'new' ? fresh : recheck)];
+    const state: Run = { mode, done: 0, total: todo.length, found: 0, saved: [], failed: [], error: null, running: true };
     setRun({ ...state });
+    // Places fully looked up this run, written to the database in batches.
+    let toNote: string[] = [];
+    const note = async () => {
+      if (!checks || !toNote.length) return;
+      const keys = toNote;
+      toNote = [];
+      try {
+        await notePhotoChecks(keys);
+        const at = new Date().toISOString();
+        setChecks((c) => {
+          const next = { ...(c ?? {}) };
+          for (const k of keys) next[k] = { at, count: (next[k]?.count ?? 0) + 1 };
+          return next;
+        });
+      } catch (e) {
+        state.error = (e as Error).message;
+      }
+    };
     // Three at a time, so Stop takes effect quickly and Wikipedia isn't flooded.
     const worker = async () => {
       for (let next = todo.shift(); next && !stop.current; next = todo.shift()) {
         const { key, place } = next;
         const town = place.location.split(',')[0].trim();
         const was = stored?.[key]?.url;
-        const photo = upgrade ? await ownWikiPhoto(place.title, town, place.category, true) : await findPlacePhoto(place.title, town, place.category);
+        let photo;
+        if (upgrade) photo = await ownWikiPhoto(place.title, town, place.category, true);
+        else {
+          const looked = await checkPlacePhoto(place.title, town, place.category);
+          photo = looked.photo;
+          if (looked.full && !stop.current) toNote.push(key);
+          else if (!looked.full) state.partial = (state.partial ?? 0) + 1;
+        }
         if (photo && !stop.current && (!upgrade || photo.url !== was)) {
           try {
             await savePlacePhoto({ placeKey: key, name: place.title, category: place.category, subtype: place.subtype, location: town }, photo, { upgrade });
@@ -79,14 +130,17 @@ export function PlacePhotosTool() {
           state.failed.push(key);
         }
         state.done++;
+        if (toNote.length >= 50) await note();
         setRun({ ...state, failed: [...state.failed], saved: [...state.saved] });
       }
     };
     await Promise.all([worker(), worker(), worker()]);
+    await note();
     setRun({ ...state, failed: [...state.failed], saved: [...state.saved], running: false });
   };
 
-  const stillMissing = missing.slice(0, 60);
+  // New places first; the ones already looked up show when they last were.
+  const stillMissing = [...fresh, ...recheck].slice(0, 60);
 
   return (
     <Card>
@@ -94,7 +148,9 @@ export function PlacePhotosTool() {
       <ThemedText type="small" themeColor="textSecondary">
         {loading && !rows.length
           ? 'Counting places…'
-          : `${rows.length} hotels, sights and restaurants in public trips · ${withPhoto} have a photo · ${missing.length} don't yet.`}
+          : checks
+            ? `${rows.length} hotels, sights and restaurants in public trips · ${withPhoto} have a photo · ${fresh.length} new, never looked up · ${recheck.length} looked up before with no photo found.`
+            : `${rows.length} hotels, sights and restaurants in public trips · ${withPhoto} have a photo · ${missing.length} don't yet.`}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Find photos looks each one up on Wikipedia, Wikimedia Commons, then free-licence Flickr photos (Openverse), checks the name and town,
@@ -102,6 +158,14 @@ export function PlacePhotosTool() {
         keep this page open. Openverse allows about 1,000 searches a day per browser, so a big run may need finishing the next day.
         Check the photos it saved below; for a wrong one, or anything it can&apos;t find, open the place and use ✎ Edit photo.
       </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Find photos for new places only looks up places that have never been looked up. Re-check places with no photo tries the ones
+        that came back empty before, oldest check first; run it now and then, as Wikipedia and Flickr gain photos. A place only counts as
+        looked up when every source answered, so places skipped after Openverse&apos;s daily limit stay new for the next run.
+      </ThemedText>
+      {!loading && rows.length && !checks ? (
+        <ThemedText type="small">Run place-photo-checks.sql in Supabase to split new places from ones already looked up. Until then Find photos goes through every place without a photo.</ThemedText>
+      ) : null}
       <ThemedText type="small" themeColor="textSecondary">
         Use Wikipedia photos swaps in the lead photo of each place&apos;s own Wikipedia article (Balboa Park&apos;s, say) wherever the
         stored photo came from Commons or Flickr, or from a different article. Photos you picked or approved are never replaced.
@@ -113,9 +177,16 @@ export function PlacePhotosTool() {
           </View>
           <ThemedText type="small">
             {run.running ? 'Looking… ' : 'Done. '}
+            {run.mode === 'new' ? 'New places: ' : run.mode === 'recheck' ? 'Re-check: ' : 'Wikipedia photos: '}
             {run.done} of {run.total} checked · {run.found} {run.found === 1 ? "photo" : "photos"} saved · {run.failed.length} not found
             {run.rejected ? ` (${run.rejected} turned down by the database)` : ''}
           </ThemedText>
+          {run.partial ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {run.partial} not fully looked up (a site didn&apos;t answer or Openverse&apos;s daily limit was reached), so they stay{' '}
+              {run.mode === 'new' ? 'new' : 'where they were'} for next time.
+            </ThemedText>
+          ) : null}
           {run.lastRejected && !run.running ? <ThemedText type="small">Last one turned down: {run.lastRejected}</ThemedText> : null}
         </View>
       ) : null}
@@ -125,7 +196,14 @@ export function PlacePhotosTool() {
           <Button label="Stop" variant="secondary" onPress={() => (stop.current = true)} />
         ) : (
           <>
-            <Button label={missing.length ? `Find photos for ${missing.length} places` : 'All places have photos'} onPress={() => start('missing')} disabled={!missing.length || !ready} />
+            <Button
+              label={fresh.length ? `Find photos for ${fresh.length} new places` : missing.length ? 'No new places to look up' : 'All places have photos'}
+              onPress={() => start('new')}
+              disabled={!fresh.length || !ready}
+            />
+            {recheck.length ? (
+              <Button label={`Re-check ${recheck.length} places with no photo`} variant="secondary" onPress={() => start('recheck')} disabled={!ready} />
+            ) : null}
             {upgradable.length ? (
               <Button label={`Use Wikipedia photos for ${upgradable.length} places`} variant="secondary" onPress={() => start('upgrade')} disabled={!ready} />
             ) : null}
@@ -182,7 +260,12 @@ export function PlacePhotosTool() {
                       {place.title}
                     </ThemedText>
                     <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12 }}>
-                      {place.location}
+                      {[
+                        place.location,
+                        checks?.[key] ? `looked up ${checks[key].count > 1 ? `${checks[key].count}× · last ` : ''}${shortDate(checks[key].at)}` : checks ? 'new' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </ThemedText>
                   </View>
                 </View>

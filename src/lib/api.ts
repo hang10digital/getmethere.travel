@@ -934,6 +934,42 @@ export async function loadPlacePhotos() {
 }
 
 /**
+ * When each place was last looked up for a photo, and how many times (place-photo-checks.sql): admin photo
+ * tools only. Null until that SQL has been run, so the tool treats every place without a photo as new.
+ */
+export async function loadPhotoChecks(): Promise<Record<string, { at: string; count: number }> | null> {
+  if (!supabase) return null;
+  const out: Record<string, { at: string; count: number }> = {};
+  type Row = { city_key: string; slug: string; photo_checked_at: string; photo_checks: number };
+  for (let from = 0; from < 200000; from += 1000) {
+    const { data, error } = await db()
+      .from('places')
+      .select('city_key, slug, photo_checked_at, photo_checks')
+      .is('photo_url', null)
+      .not('photo_checked_at', 'is', null)
+      .order('city_key')
+      .order('slug')
+      .range(from, from + 999);
+    if (error) {
+      if (/photo_check/.test(error.message)) return null;
+      throw new Error(error.message);
+    }
+    for (const r of (data ?? []) as Row[]) out[`${r.city_key}/${r.slug}`] = { at: r.photo_checked_at, count: r.photo_checks };
+    if ((data ?? []).length < 1000) break;
+  }
+  return out;
+}
+
+/** Admin only: records that these places ("city/slug" keys) were looked up for a photo just now, found or not. */
+export async function notePhotoChecks(keys: string[]): Promise<void> {
+  if (!supabase || !keys.length) return;
+  for (let i = 0; i < keys.length; i += 500) {
+    const { error } = await db().rpc('admin_note_photo_checks', { p_keys: keys.slice(i, i + 500) });
+    if (error) throw new Error(/admin_note_photo_checks|schema cache/.test(error.message) ? 'Run place-photo-checks.sql in Supabase first.' : error.message);
+  }
+}
+
+/**
  * Stores a photo found for a place, so it's looked up only once. Fills in places that have no photo yet;
  * with `upgrade`, a place's own Wikipedia lead photo also replaces a Commons or Flickr photo the site found
  * itself (wikipedia-lead-photos.sql; admin picks are never replaced). The database accepts free hosts only. Best effort: signed-out visitors just keep it for the visit.
