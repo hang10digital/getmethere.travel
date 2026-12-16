@@ -58,6 +58,18 @@ const selectAllUsers = (s: State) => s.users;
 const selectAllTrips = (s: State) => s.trips;
 const SHELF_MAX = 8;
 
+/** A seeded shuffle (same seed, same order): Home gets a fresh order each visit, steady while the page is open. */
+function shuffled<T>(list: T[], seed: number): T[] {
+  let x = Math.floor(seed * 2147483646) + 1;
+  const rand = () => ((x = (x * 48271) % 2147483647) - 1) / 2147483646;
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /**
  * Home for signed-in travellers: the trip they're on or going on next, then public trips and cities
  * picked from their profile (where they live, where they dream of going, how they like to travel),
@@ -73,6 +85,8 @@ export default function HomeScreen() {
   const users = useStore(selectAllUsers);
   const allTrips = useStore(selectAllTrips);
   const followingIds = useStore(selectFollowingIds);
+  // A new pick on each visit; the same one while the page stays open.
+  const [seed] = useState(() => Math.random());
 
   // The public trips and cities Home picks from, found by Explore's search (not every public trip).
   const [pool, setPool] = useState<{ ids: string[]; facts: Map<string, TripFacts> }>({ ids: [], facts: new Map() });
@@ -167,81 +181,102 @@ export default function HomeScreen() {
   // Fares: real ones from home when the server has them, else the sample deals that leave from near home.
   const nearHome = SAMPLE_FLIGHT_DEALS.filter((d) => fromNearHome(user, d));
   const dealPool = fares.available && fares.deals.length ? fares.deals : nearHome.length ? nearHome : SAMPLE_FLIGHT_DEALS;
-  const deals = [...dealPool]
+  const dealsRanked = [...dealPool]
     .sort(
       (a, b) =>
         Number(isDream(dreams, b.toCity, b.country)) - Number(isDream(dreams, a.toCity, a.country)) ||
         percentOff(b.price, b.usual) - percentOff(a.price, a.usual) ||
         a.price - b.price,
     )
-    .slice(0, SHELF_MAX);
+    .slice(0, SHELF_MAX * 2);
+  // Keep the best-fitting half guaranteed in the pool, but show a different mix each visit.
+  const deals = shuffled(dealsRanked, seed + 0.11).slice(0, SHELF_MAX);
   const dealsFrom = fares.available && fares.deals.length ? fares.originCity : home?.label;
-  const soon = upcomingEvents(events, SHELF_MAX);
+  const soonPool = upcomingEvents(events, SHELF_MAX * 2);
+  // The nearest few always show; the rest of the row is a different pick each visit.
+  const soon = [...soonPool.slice(0, 3), ...shuffled(soonPool.slice(3), seed + 0.22)].slice(0, SHELF_MAX);
   const eventPlaces = [...new Set(soon.map((e) => titleCase(e.cityKey)))];
-  const guides = guideEntries(eventCityKeys).slice(0, SHELF_MAX);
+  // Guides for your cities lead; the rest rotate.
+  const guidePool = guideEntries(eventCityKeys);
+  const yours = guidePool.filter((g) => eventCityKeys.includes(g.cityKey));
+  const guides = [...shuffled(yours, seed + 0.33), ...shuffled(guidePool.filter((g) => !eventCityKeys.includes(g.cityKey)), seed + 0.44)].slice(0, SHELF_MAX);
 
   // The slider: one of each kind of thing worth a look, so it reads like a front page and not like My travel.
-  const slides: Slide[] = [];
-  const g = guides[0];
-  const gd = g ? guideFor(g.key, g.name) : null;
-  if (g && gd)
-    slides.push({
-      key: 'guide',
-      kicker: `${g.areaKey ? 'Neighbourhood guide' : 'City guide'} · ${readingMinutes(gd.body)} min read`,
-      title: gd.title,
-      sub: gd.dek,
-      cta: 'Read the guide',
-      href: guideHref(g.cityKey, g.areaKey),
-      city: g.cityName,
-    });
-  const ev = [...soon.slice(0, 5)].sort((a, b) => b.fame - a.fame)[0];
-  if (ev)
-    slides.push({
-      key: 'event',
-      kicker: `Happening soon in ${titleCase(ev.cityKey)} · ${nextDatesLabel(ev)}`,
-      title: ev.name,
-      sub: ev.summary,
-      cta: 'See the event',
-      href: eventHref(ev),
-      photo: ev.photoUrl,
-      city: titleCase(ev.cityKey),
-    });
-  const deal = deals.find((d) => d.usual) ?? deals[0];
-  if (deal) {
+  // Candidates of each kind; one or two of each are picked fresh on every visit, never the same city twice.
+  const guideSlides: Slide[] = shuffled(guides, seed + 0.55).slice(0, 3).flatMap((g) => {
+    const gd = guideFor(g.key, g.name);
+    return gd
+      ? [{
+          key: `guide-${g.key}`,
+          kicker: `${g.areaKey ? 'Neighbourhood guide' : 'City guide'} · ${readingMinutes(gd.body)} min read`,
+          title: gd.title,
+          sub: gd.dek,
+          cta: 'Read the guide',
+          href: guideHref(g.cityKey, g.areaKey),
+          city: g.cityName,
+        } as Slide]
+      : [];
+  });
+  const eventSlides: Slide[] = shuffled(soonPool.slice(0, 8), seed + 0.66).slice(0, 2).map((ev) => ({
+    key: `event-${ev.id}`,
+    kicker: `Happening soon in ${titleCase(ev.cityKey)} · ${nextDatesLabel(ev)}`,
+    title: ev.name,
+    sub: ev.summary,
+    cta: 'See the event',
+    href: eventHref(ev),
+    photo: ev.photoUrl,
+    city: titleCase(ev.cityKey),
+  }));
+  const dealSlides: Slide[] = shuffled(dealsRanked.slice(0, 8), seed + 0.77).slice(0, 2).map((deal) => {
     const off = percentOff(deal.price, deal.usual);
-    slides.push({
-      key: 'deal',
+    return {
+      key: `deal-${deal.id}`,
       kicker: `Flight deal from ${deal.fromCity}${off ? ` · ${off}% off` : ''}`,
       title: `${cityOf(deal)} from ${money(deal.price)}`,
       sub: `${deal.stops === 0 ? 'Nonstop' : deal.stops === 1 ? 'One stop' : `${deal.stops} stops`} on ${deal.airline}, ${deal.return ? 'round trip' : 'one way'}. Fares like this don't last long.`,
       cta: 'See flight deals',
-      href: '/flights',
+      href: '/flights' as const,
       city: `${cityOf(deal)}, ${deal.country}`,
-    });
-  }
-  const liked = mayLike[0] ? { trip: mayLike[0].trip, note: `Trip you may like · ${mayLike[0].why}` } : dreamTrips[0] ? { trip: dreamTrips[0].trip, note: `To your dream list · ${dreamTrips[0].dream}` } : null;
-  if (liked) {
+    };
+  });
+  const likedPool = [
+    ...mayLike.map((x) => ({ trip: x.trip, note: `Trip you may like · ${x.why}` })),
+    ...dreamTrips.map((x) => ({ trip: x.trip, note: `To your dream list · ${x.dream}` })),
+  ];
+  const tripSlides: Slide[] = shuffled(likedPool, seed + 0.88).slice(0, 2).map((liked) => {
     const f = facts.get(liked.trip.id);
-    slides.push({
-      key: 'trip',
+    return {
+      key: `trip-${liked.trip.id}`,
       kicker: liked.note,
       title: liked.trip.title,
       sub: f?.places.length ? `Through ${listOf(f.places.slice(0, 4))}. Copy it and make it yours.` : 'Copy it and make it yours.',
       cta: 'See the trip',
-      href: `/trips/${liked.trip.id}`,
+      href: `/trips/${liked.trip.id}` as const,
       photo: liked.trip.coverUrl,
       city: liked.trip.destination || f?.places[0],
-    });
-  }
-  slides.push({
+    };
+  });
+  const aiSlide: Slide = {
     key: 'ai',
     kicker: 'AI Planner',
     title: 'Say where. Get a whole trip.',
     sub: 'Tell it the place, the dates and what you like. You get days, stays and things to do you can change, then save as a trip.',
     cta: 'Plan with AI',
     href: '/trips/ai',
-    photo: curatedCover('kyoto')?.url,
-  });
+    photo: curatedCover(['kyoto', 'lisbon', 'san-diego', 'paris'].find((k) => curatedCover(k)) ?? 'kyoto')?.url,
+  };
+  // Interleave the kinds (first of each, then the seconds), mix the order, and keep one slide per city.
+  const firsts = shuffled([guideSlides[0], eventSlides[0], dealSlides[0], tripSlides[0]].filter((x): x is Slide => !!x), seed + 0.99);
+  const seconds = shuffled([guideSlides[1], eventSlides[1], dealSlides[1], tripSlides[1], guideSlides[2]].filter((x): x is Slide => !!x), seed + 0.123);
+  const seenCity = new Set<string>();
+  const slides: Slide[] = [...firsts, aiSlide, ...seconds]
+    .filter((sl) => {
+      const k = cityKeyOf(sl.city?.split(',')[0]) ?? sl.key;
+      if (seenCity.has(k)) return false;
+      seenCity.add(k);
+      return true;
+    })
+    .slice(0, 6);
 
   const peopleToFollow = suggestions.length > 0 && (
     <Shelf title={followed.length ? 'More travellers to follow' : 'Travellers to follow'} hint="Their trips will show up here">
