@@ -106,7 +106,7 @@ export function FlightSearchEmpty({ from, onPick, onRoute }: { from: string; onP
             Browse the cheapest fares right now.
           </ThemedText>
         </View>
-        <Button label="See flight deals" variant="secondary" onPress={() => router.push('/flights')} />
+        <Button label="See flight deals" variant="secondary" onPress={() => router.push('/flights/deals')} />
       </View>
     </View>
   );

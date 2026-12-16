@@ -466,7 +466,7 @@ function Fares({ a }: { a: AirportInfo }) {
     <CitySection
       title={`Cheap flights from ${a.code}`}
       note="Round trips travellers found in the last few days. Prices change, so check them when you book."
-      more={{ href: { pathname: '/flights', params: { from: a.code } }, label: 'All fares' }}>
+      more={{ href: { pathname: '/flights/deals', params: { from: a.code } }, label: 'All fares' }}>
       {fares.loading ? (
         <ThemedText themeColor="textSecondary">Finding fares…</ThemedText>
       ) : (
