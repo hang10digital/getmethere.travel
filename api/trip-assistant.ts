@@ -31,6 +31,7 @@ import {
   signedInUser,
   type AiRun,
   type DraftItem,
+  tripFamilyLine,
   type Me,
 } from './_ai';
 import { AREA_SEEDS } from '../src/lib/areas-data';
@@ -310,9 +311,12 @@ async function askAssistant(
     if (earlier[earlier.length - 1]?.role === 'user' && earlier[earlier.length - 1].content === message) earlier.pop();
   }
   while (earlier[0]?.role === 'assistant') earlier.shift();
+  // Kids, grown-ups and pets on the trip from people's profiles (family-members.sql; nothing before it's run).
+  const family = await tripFamilyLine(user, tripId, today).catch(() => '');
   const context = [
     `Today is ${today}.`,
     `Trip: ${trip.title}${trip.destination ? ` (${trip.destination})` : ''}${trip.start_date ? `, ${trip.start_date} to ${trip.end_date}` : ', no dates yet'}.`,
+    ...(family ? [family] : []),
     `Plans so far (${items?.length ?? 0}):`,
     planLines(items ?? []) || '(none yet)',
   ].join('\n');

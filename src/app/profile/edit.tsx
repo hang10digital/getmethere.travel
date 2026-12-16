@@ -9,6 +9,7 @@ import { Avatar } from '@/components/avatar';
 import { AvatarLibrary } from '@/components/avatar-library';
 import { DreamField } from '@/components/dream-field';
 import { cityAirportCodes, HomeCityField, homeCityPlace } from '@/components/home-city-field';
+import { FamilyEditor } from '@/components/family-editor';
 import { ThemedText } from '@/components/themed-text';
 import { CardAction } from '@/components/trip-card';
 import { Button, CharCount, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
@@ -351,6 +352,10 @@ function Editor({ user }: { user: User }) {
             ))}
           </View>
         ) : null}
+      </Section>
+
+      <Section title="Family" hint="Kids, a grown-up who isn’t on Getmethere, or pets: add them once, bring them on any trip in one tap. Only you see this; it saves as you go.">
+        {user ? <FamilyEditor userId={user.id} /> : null}
       </Section>
 
       <Section title="Countries you’ve been to">
