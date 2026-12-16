@@ -169,3 +169,26 @@ export function cleanNationalities(raw: unknown): string[] {
   }
   return out.slice(0, MAX_NATIONALITIES);
 }
+
+// ── Deadlines and health ─────────────────────────────────────────────────────────────────────────────
+
+/** How long before the trip to apply, to be safe: permits are quick, e-visas take days, embassy visas weeks. */
+export const APPLY_LEAD_DAYS: Partial<Record<EntryAnswer['kind'], number>> = { eta: 14, evisa: 30, visa: 60 };
+
+/** The day to apply by for a trip starting `start` (YYYY-MM-DD), or null when nothing needs applying for. */
+export function applyBy(a: EntryAnswer, start: string | null | undefined): string | null {
+  const lead = APPLY_LEAD_DAYS[a.kind];
+  if (!lead || !start || !/^\d{4}-\d{2}-\d{2}$/.test(start)) return null;
+  return new Date(Date.parse(`${start}T00:00:00Z`) - lead * 864e5).toISOString().slice(0, 10);
+}
+
+/**
+ * Countries that want proof of yellow fever vaccination from every arriving traveller (CDC Yellow Book table
+ * 4.21.4, last reviewed September 2024; checked December 2026). Many more ask for it if you arrive from a
+ * country with yellow fever: see our health entry article.
+ */
+export const YELLOW_FEVER_ALL = 'AO BJ BF BI CM CF CG CI CD GA GH GN GW ML NE SL SS TG UG BO GF'.split(' ');
+export const HEALTH_CHECKED = 'December 2026';
+
+/** The trip's countries that want a yellow fever certificate from everyone. */
+export const yellowFeverOn = (countries: string[]) => countries.filter((c) => YELLOW_FEVER_ALL.includes(c.toUpperCase()));
