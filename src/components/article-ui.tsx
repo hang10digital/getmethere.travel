@@ -217,13 +217,18 @@ export function InfoTable({ head, rows, note, flex }: { head: string[]; rows: st
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 600;
   const line = theme.backgroundSelected;
+  // Two columns with long values (airport terminals and their airlines) squeeze into a tall thin
+  // column on phones, so they stack as cards too: the name, then the text under it at full width.
+  const longPairs = head.length === 2 && rows.some((r) => (r[1] ?? '').length > 60);
   const body =
-    narrow && head.length > 2 ? (
+    narrow && (head.length > 2 || longPairs) ? (
       <View style={{ gap: Spacing.two }}>
         {rows.map((r) => (
           <View key={r.join('|')} style={[styles.rowCard, { borderColor: line }]}>
             <Rich text={r[0]} small style={styles.bold} />
-            {r.slice(1).map((cell, i) => (
+            {r.slice(1).map((cell, i) => longPairs ? (
+              <Rich key={i} text={cell} small />
+            ) : (
               <View key={i} style={styles.rowCardLine}>
                 <ThemedText type="small" themeColor="textSecondary" style={{ width: 110 }}>
                   {head[i + 1]}
