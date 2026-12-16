@@ -25,6 +25,7 @@ export type NotificationKind =
   | 'flight_follow'
   | 'flight_share'
   | 'price_drop'
+  | 'entry'
   | 'test';
 
 export type NoteFare = {
@@ -127,6 +128,10 @@ function demoNotes(): AppNotification[] {
       ...base, id: 'demo-n7', kind: 'price_drop', title: 'Your flight SAN → LIS is $86 cheaper', readAt: null, createdAt: at(40), href: '/trips',
       body: 'Now from $389 a person (you paid $475). Many airlines give the difference back as credit if you change to the cheaper fare.',
       data: { watch: 'flight', now: 389, paid: 475, currency: 'USD', unit: 'a person', link: 'https://www.aviasales.com/' },
+    },
+    {
+      ...base, id: 'demo-n8', kind: 'entry', title: '🇧🇷 Brazil needs an e-visa for Rio for Carnival', readAt: null, createdAt: at(70), href: '/trips',
+      body: 'Brazil: an e-visa. Open the trip to see what to do and the official sites.', data: {},
     },
     { ...base, id: 'demo-n2', kind: 'trip_invite', title: 'Ana R. invited you to Lisbon long weekend', body: 'Say if you’re going, maybe or can’t make it.', href: '/trips', readAt: null, createdAt: at(95), data: {} },
     { ...base, id: 'demo-n3', kind: 'comment_reply', title: 'Kenji M. replied on Kyoto in autumn', body: 'Yes! Let’s do Fushimi Inari at sunrise, before the crowds.', href: '/trips', readAt: null, createdAt: at(260), data: {} },
@@ -234,7 +239,7 @@ export const groupOf = (k: NotificationKind): NoteGroup =>
       : 'trips';
 
 export const iconOf = (k: NotificationKind): string =>
-  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉' })[k] ?? '🔔';
+  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉', entry: '🛂' })[k] ?? '🔔';
 
 /** "Just now", "12m", "3h", "Yesterday", "Mar 4". */
 export function ago(iso: string, now = Date.now()): string {

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { SenderEmails } from '@/components/email-import';
+import { NationalityField } from '@/components/nationality-field';
 import { ThemedText } from '@/components/themed-text';
 import { CardAction } from '@/components/trip-card';
 import { Button, Chip, ErrorText, Row, Screen, Segmented } from '@/components/ui';
@@ -45,6 +46,7 @@ export default function SettingsScreen() {
       <View style={styles.columns}>
         <View style={styles.main}>
           <PrivacySection user={user} />
+          <NationalitySection />
           <TravelDocsSection />
           <PreferencesSection />
         </View>
@@ -154,6 +156,24 @@ function PrivacySection({ user }: { user: User }) {
           </ThemedText>
         ) : null}
       </Row>
+    </Section>
+  );
+}
+
+/** Your citizenship, private, for visa and entry notices (free on every plan). */
+function NationalitySection() {
+  return (
+    <Section title="Nationality" aside="Only you">
+      <ThemedText type="small" themeColor="textSecondary">
+        The countries you&apos;re a citizen of. We use it to tell you about visas and entry permits on trips abroad, on the visa checker and country
+        pages, and in Ask AI. Dual citizen? Add both and we&apos;ll show the easiest way in. Private: never on your profile or shown to anyone.
+      </ThemedText>
+      <NationalityField />
+      <Link href="/resources/tools/visa">
+        <ThemedText type="small" style={{ color: Accent }}>
+          Visa checker →
+        </ThemedText>
+      </Link>
     </Section>
   );
 }
