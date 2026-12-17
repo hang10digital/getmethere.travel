@@ -37,7 +37,7 @@ import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 import { MODE_ICON, MODE_LABEL, routeCityKey, type RouteMode } from '@/lib/route-facts';
 import { clampNights, decodeStops, encodeStops, MAX_PLAN_STOPS, MAX_STOP_NIGHTS, stopKey, totalNights, type PlanStop } from '@/lib/route-plan';
-import { cityPoint, legTimes, minutesLabel, type LegTimes } from '@/lib/route-points';
+import { cityPoint, legTimeLine, legTimes, type LegTimes } from '@/lib/route-points';
 import { detailChips, detailCount, detailLines, NO_ROUTE_DETAILS, type RouteDetails } from '@/lib/route-details';
 import { createRouteTrip, planRouteWithAi, routeTripTitle, type AiRoute, type RouteEnd } from '@/lib/route-trip';
 import { loadRoute, routeIdeas, searchRoutes, type Route, type RouteIdea } from '@/lib/routes';
@@ -933,15 +933,7 @@ function LegEdit({
   onVia: (x: RouteIdea) => void;
 }) {
   const theme = useTheme();
-  const time = times
-    ? [
-        times.driveMin != null && mode !== 'flight' ? `${minutesLabel(times.driveMin)} drive` : '',
-        times.flyMin != null && (mode === 'flight' || times.driveMin == null || times.driveMin > 360) ? `~${minutesLabel(times.flyMin)} flight` : '',
-        `${times.km.toLocaleString('en-US')} km`,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : '';
+  const time = legTimeLine(times, mode);
   return (
     <View style={styles.leg}>
       <View style={[styles.legBar, { backgroundColor: theme.backgroundSelected }]} />
