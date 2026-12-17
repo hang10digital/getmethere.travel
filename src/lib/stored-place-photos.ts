@@ -103,14 +103,33 @@ function ownWords(name: string, town?: string): number {
  */
 export function wordsFit(name: string, town: string | undefined, title: string, how: Strictness): boolean {
   const townWords = new Set(words(town ?? ''));
-  const own = words(name).filter((w) => !townWords.has(w));
-  if (!own.length) return false;
+  const all = words(name).filter((w) => !townWords.has(w));
+  if (!all.length) return false;
   const got = new Set(words(title));
+  // Kind words ("museum", "palace", "art") are shared by every place of that kind, so they never prove a
+  // match: "Prado Museum" is not "Thyssen-Bornemisza Museum". Only the name's own words count.
+  const own = all.filter((w) => !TYPE_WORDS.has(w));
+  if (!own.length) {
+    // A name made only of kind words ("Cleveland Museum of Art", town set aside) must be the title's
+    // words exactly, so "Museum of Contemporary Art Cleveland" doesn't pass for it.
+    const extra = [...got].filter((w) => !townWords.has(w) && !all.includes(w)).length;
+    return all.every((w) => got.has(w)) && extra === 0;
+  }
   const hits = own.filter((w) => got.has(w)).length;
   if (how === 'loose') return hits >= 1;
   if (how === 'half') return hits >= Math.max(1, Math.ceil(own.length / 2));
   return hits >= (own.length <= 3 ? own.length : own.length - 1);
 }
+
+/** Words that say what kind of place it is, not which one. Exported for place-photos.ts. */
+export const TYPE_WORDS = new Set(
+  (
+    'museum museums musee museo gallery galleries art arts park parks garden gardens palace palaces castle castles ' +
+    'cathedral church chapel basilica temple shrine mosque synagogue monastery abbey tower towers bridge square plaza ' +
+    'fort fortress library theatre theater opera hall zoo aquarium national history historical natural science modern ' +
+    'contemporary memorial monument complex olympic children childrens'
+  ).split(' '),
+);
 
 /**
  * Likely names to search for, best first: "Fish tacos at Oscar's Mexican Seafood" → the whole title,

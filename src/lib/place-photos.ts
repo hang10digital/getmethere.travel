@@ -6,7 +6,7 @@ import { googleFirst, googlePhotoFor, hasGoogle } from './google-places';
 import { itemPlaceKey, placeKeyOf } from './discover';
 import { itemPlaceName } from './plan-kind';
 import { getState } from './store';
-import { findPlacePhoto, isHandPicked, placePhotosFor, storedPhotoFor } from './stored-place-photos';
+import { findPlacePhoto, isHandPicked, TYPE_WORDS, placePhotosFor, storedPhotoFor } from './stored-place-photos';
 import type { ItineraryItem } from './types';
 
 /**
@@ -42,13 +42,15 @@ function persist() {
 }
 
 /**
- * Whether a found article can stand for a search: it must share a word with it, and a town's article
+ * Whether a found article can stand for a search: it must share a name word with it, and a town's article
  * must be pinned on the map (`unpinned` turns it down). Exported for tests.
  */
 export function placeArticleFits(search: string, articleTitle: string, unpinned = false): boolean {
   if (unpinned) return false;
-  const want = words(search);
+  const all = words(search);
   const got = new Set(words(articleTitle));
+  // "Museum", "palace" and the like are shared by every place of that kind: the match must be on a name word.
+  const want = all.some((w) => !TYPE_WORDS.has(w)) ? all.filter((w) => !TYPE_WORDS.has(w)) : all;
   return !want.length || want.some((w) => got.has(w));
 }
 
