@@ -12,6 +12,7 @@ import { isPro, loadInquiries } from '@/lib/pro';
 import type { User } from '@/lib/types';
 
 import { Avatar } from './avatar';
+import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { ThemedText } from './themed-text';
 
 type Entry = {
@@ -66,6 +67,7 @@ export function AccountMenu({
   const { width } = useWindowDimensions();
   const phone = width < 600 || !!tab;
   const [open, setOpen] = useState(false);
+  const swipe = useSwipeDown(() => setOpen(false), phone);
   const [top, setTop] = useState(56);
   const [right, setRight] = useState<number>(Spacing.four);
   const anchor = useRef<React.ComponentRef<typeof View>>(null);
@@ -156,6 +158,7 @@ export function AccountMenu({
       <Modal visible={open} transparent animationType={phone ? 'slide' : 'fade'} onRequestClose={() => setOpen(false)}>
         <Pressable style={[styles.backdrop, phone && styles.backdropPhone]} onPress={() => setOpen(false)} accessibilityLabel="Close menu">
           <Pressable
+            ref={swipe}
             // Swallow taps so only the empty backdrop closes the menu.
             onPress={() => {}}
             accessibilityRole="menu"
@@ -164,6 +167,7 @@ export function AccountMenu({
               { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
               phone ? styles.sheet : { position: 'absolute', top, right, width: 260 },
             ]}>
+            {phone ? <SheetGrab onClose={() => setOpen(false)} /> : null}
             {/* Who you are, once: tap to open your profile. */}
             <Pressable
               accessibilityRole="menuitem"

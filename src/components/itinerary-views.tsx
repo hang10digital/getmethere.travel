@@ -23,6 +23,7 @@ import { JustChanged } from '@/components/just-changed';
 import { onPhotoText, PhotoScrim } from './photo-scrim';
 import { ThemedText } from './themed-text';
 import { LineIcon } from './line-icon';
+import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { formatTime } from '@/lib/prefs';
 
 export type ItineraryView = 'day' | 'photos' | 'calendar' | 'map' | 'cards' | 'list';
@@ -763,13 +764,17 @@ export function ItemSheet({
 }) {
   // Phones: a full-width sheet from the bottom with little padding, so the plan gets the whole width.
   const phone = useWindowDimensions().width < 560;
+  // Phones: swipe down closes it (the grab bar sits on the card, or above the plan card over the backdrop).
+  const swipe = useSwipeDown(onClose, phone);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       <View style={[styles.sheetWrap, phone && styles.sheetWrapPhone]} pointerEvents="box-none">
         <ScrollView
+          ref={swipe}
           style={[styles.sheet, panel && { ...panel, borderRadius: 18 }, phone && styles.sheetPhone, phone && panel && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }]}
-          contentContainerStyle={{ padding: phone ? Spacing.two : Spacing.three, paddingBottom: phone ? Spacing.four : Spacing.three }}>
+          contentContainerStyle={{ padding: phone ? Spacing.two : Spacing.three, paddingBottom: phone ? Spacing.four : Spacing.three, paddingTop: phone ? 0 : Spacing.three }}>
+          {phone ? <SheetGrab onClose={onClose} light={!panel} /> : null}
           {children}
         </ScrollView>
       </View>

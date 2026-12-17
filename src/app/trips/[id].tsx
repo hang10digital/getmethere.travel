@@ -12,6 +12,8 @@ import { PlanExtrasContext } from '@/components/plan-line';
 import { withChanges, type InlineEdit, type PayDraft, type PlanGuest, type PriceDraft } from '@/components/plan-inline-edit';
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
+import { useNavMode } from '@/components/main-nav';
+import { TabPlusTaker } from '@/lib/tab-plus';
 import { PlanManage, PlanMoves } from '@/components/plan-actions';
 import { JustChanged, useFlashedPlan, useScrollToFlashed } from '@/components/just-changed';
 import { CompactRow, DayHeader, dayPlaces, Expander, ItemSheet, PhotoDay, SpanMarkerRow, TypeFilter, type ItineraryView, type TypeFilterValue, useItineraryView, ViewSwitch } from '@/components/itinerary-views';
@@ -28,7 +30,8 @@ import { TripCardsCard } from '@/components/trip-cards';
 import { TripFacts, TripOverview } from '@/components/trip-overview';
 import { TripStagePill } from '@/components/trip-stage-pill';
 import { TripAlbumSetting } from '@/components/trip-album-card';
-import { TripTools } from '@/components/trip-tools';
+import { ShareTripSheet, TripTools } from '@/components/trip-tools';
+import { siteUrl } from '@/lib/share';
 import { TripShareSheet, type ShareMode, type StoryKind } from '@/components/trip-share-sheet';
 import { ShareMoment } from '@/components/share-moment';
 import { useFriendVotes } from '@/lib/share-polls';
@@ -160,6 +163,8 @@ export default function TripScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [chosenTab, setTab] = useState<Tab | null>(null);
   const [sharing, setSharing] = useState(false);
+  // The Share button on the cover (Mark, 2026-12-16: too good to keep only in Trip tools).
+  const [shareOpen, setShareOpen] = useState(false);
   const [savedView, setView] = useItineraryView();
   const { itineraryView: defaultView, currency: homeCurrency } = usePrefs();
   const moneyCountries = useMemo(() => tripCountries(tripDestinations(items)), [items]);
@@ -371,6 +376,8 @@ export default function TripScreen() {
   useHideAskBubble(chosenTab === 'chat');
   // The day whose Best order sheet is open (day-order.tsx).
   const [orderingDay, setOrderingDay] = useState<string | null>(null);
+  // Phones and tablets: the round + in the bottom tabs adds to this trip (no + Add row on the page).
+  const tabsNav = useNavMode() === 'tabs';
   // Only say "not found" once sign-in and the trip fetch have both finished.
   if ((!trip || !canView) && (loading || !authReady)) return <Screen><TravelLoading /></Screen>;
   if (!trip || !canView) {
@@ -1187,10 +1194,11 @@ export default function TripScreen() {
   };
   // The one "+ Add": on the Ideas tab it starts as an idea; on the itinerary, on today during the trip.
   const today = new Date().toISOString().slice(0, 10);
-  // Contributors' Add always makes an idea.
-  const addButton = canSuggest ? (
+  // Contributors' Add always makes an idea. With the bottom tabs, their + does this instead of a button here.
+  const addNew = () => (tab === 'ideas' || contributor ? openAdd(null, undefined, true) : openAdd(days.includes(today) ? today : null));
+  const addButton = canSuggest && !tabsNav ? (
     <Pressable
-      onPress={() => (tab === 'ideas' || contributor ? openAdd(null, undefined, true) : openAdd(days.includes(today) ? today : null))}
+      onPress={addNew}
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={tab === 'ideas' || contributor ? 'Add an idea' : 'Add a plan'}
@@ -1367,6 +1375,16 @@ export default function TripScreen() {
               </ThemedText>
             </Pressable>
           ) : null}
+          <Pressable
+            onPress={() => setShareOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Share this trip"
+            style={[styles.reelPill, styles.sharePill]}>
+            <LineIcon name="share" color="#ffffff" size={13} />
+            <ThemedText type="small" style={styles.reelPillText}>
+              Share
+            </ThemedText>
+          </Pressable>
           {preview.length >= 3 ? (
             <Pressable
               onPress={() => setPreviewAt(0)}
@@ -1496,6 +1514,7 @@ export default function TripScreen() {
 
       <View style={{ gap: Spacing.two, zIndex: 10 }}>
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
+        {tabsNav && canSuggest ? <TabPlusTaker label={tab === 'ideas' || contributor ? 'Add an idea' : 'Add a plan'} onPress={addNew} /> : null}
         {(tab === 'itinerary' || tab === 'ideas') && (
           <View style={styles.toolbar}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
@@ -1600,6 +1619,30 @@ export default function TripScreen() {
                 </Pressable>
               ) : null}
             </View>
+          }
+        />
+      ) : null}
+      {shareOpen ? (
+        <ShareTripSheet
+          trip={trip}
+          url={siteUrl(`/trips/${trip.id}`)}
+          isOwner={isOwner}
+          onClose={() => setShareOpen(false)}
+          onShareSocial={
+            Platform.OS === 'web'
+              ? () => {
+                  setShareOpen(false);
+                  setSocial({ mode: 'video' });
+                }
+              : undefined
+          }
+          onManageSharing={
+            isOwner
+              ? () => {
+                  setShareOpen(false);
+                  setTab('settings');
+                }
+              : undefined
           }
         />
       ) : null}
@@ -2233,6 +2276,7 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } as object) : null),
   },
   reelPillText: { color: '#ffffff', fontWeight: '600', fontSize: 12, lineHeight: 16 },
+  sharePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 5 },
   coverPhone: { marginHorizontal: -Spacing.four, marginTop: -Spacing.four, borderRadius: 0 },
   heroBottomPhone: { padding: Spacing.three },
   heroTitlePhone: { fontSize: 24, lineHeight: 30 },

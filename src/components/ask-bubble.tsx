@@ -8,6 +8,7 @@ import { AskAi, AskPanelLocked } from '@/components/ask-ai';
 import { TripAssistantPanel, useCanAssistTrip } from '@/components/trip-assistant';
 import { LineIcon } from '@/components/line-icon';
 import { useTabBarSpace } from '@/components/main-nav';
+import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -178,6 +179,7 @@ function Panel({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const hasChat = usePanelHasChat() && tabs?.on !== true;
+  const swipe = useSwipeDown(closeAskBubble, phone);
   const head = (
     <View style={[styles.head, { borderBottomColor: theme.backgroundSelected }]}>
       <View style={styles.headTitle}>
@@ -248,8 +250,8 @@ function Panel({
     return (
       <View style={[styles.cover, !open && styles.gone]} pointerEvents={open ? 'auto' : 'none'}>
         <Pressable style={styles.backdrop} onPress={closeAskBubble} accessibilityLabel="Close Ask AI" />
-        <View style={[styles.sheet, { backgroundColor: theme.background }]} accessibilityViewIsModal>
-          <View style={[styles.grabber, { backgroundColor: theme.backgroundSelected }]} />
+        <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }]} accessibilityViewIsModal>
+          <SheetGrab onClose={closeAskBubble} />
           {head}
           {body}
         </View>
@@ -311,7 +313,6 @@ const styles = StyleSheet.create({
   popup: { width: 880, maxWidth: '100%', height: '90%', maxHeight: 980, borderRadius: 20, overflow: 'hidden', ...shadow },
   bigInner: { width: '100%', maxWidth: 760, alignSelf: 'center' },
   sheet: { height: '88%', borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden', ...shadow },
-  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, borderBottomWidth: StyleSheet.hairlineWidth },
   headTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   headIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center' },

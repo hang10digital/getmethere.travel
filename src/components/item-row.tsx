@@ -365,6 +365,7 @@ export function ItemRow({
         styles.card,
         { backgroundColor: theme.background, borderColor: accent ? Accent : open ? theme.textSecondary : theme.backgroundSelected },
         accent && { borderWidth: 2 },
+        !locked && { paddingBottom: 18 },
       ]}>
       <Pressable
         onPress={locked ? undefined : onToggle ?? (() => setOpen(!open))}
@@ -434,11 +435,6 @@ export function ItemRow({
           </View>
         ) : null}
         {showThumb ? <Image source={{ uri: thumbUrl }} style={styles.photo} contentFit="cover" transition={150} /> : null}
-        {locked ? null : (
-          <ThemedText type="small" themeColor="textSecondary" style={styles.chevron}>
-            {open ? '▴' : '▾'}
-          </ThemedText>
-        )}
       </Pressable>
       {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} /> : null}
 
@@ -703,6 +699,19 @@ export function ItemRow({
         </View>
       )}
       {footer}
+      {/* Mark (2026-12-16): the open/close arrow sits at the bottom middle of the card, so the photo can sit
+          flush right and the text gets the width. */}
+      {locked ? null : (
+        <Pressable
+          onPress={onToggle ?? (() => setOpen(!open))}
+          accessibilityLabel={`${item.title}, ${open ? 'hide' : 'show'} details`}
+          hitSlop={{ top: 4, bottom: 6, left: 24, right: 24 }}
+          style={styles.chevronWrap}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.chevron}>
+            {open ? '▴' : '▾'}
+          </ThemedText>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -790,7 +799,7 @@ const styles = StyleSheet.create({
   flight: { gap: 6, marginTop: 4, marginBottom: 2 },
   timeline: { borderRadius: 12, padding: Spacing.three },
   typeLabel: { fontSize: 11, lineHeight: 15, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.7 },
-  photo: { width: 64, height: 64, borderRadius: 10 },
+  photo: { width: 76, height: 76, borderRadius: 10, marginRight: -2 },
   timeCol: { alignItems: 'flex-end', gap: 1, paddingTop: 1, maxWidth: 110 },
   timeBig: { fontSize: 15, lineHeight: 20 },
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.two, marginTop: Spacing.one },
@@ -799,7 +808,8 @@ const styles = StyleSheet.create({
   addedBy: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   votes: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   vote: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  chevron: { fontSize: 16, lineHeight: 22, paddingLeft: Spacing.one },
+  chevronWrap: { position: 'absolute', left: '50%', bottom: 1, width: 40, marginLeft: -20, alignItems: 'center' },
+  chevron: { fontSize: 13, lineHeight: 16 },
   details: { borderTopWidth: 1, paddingTop: 12, gap: 6 },
   bigPhoto: { width: '100%', aspectRatio: 16 / 9, maxHeight: 260, borderRadius: 12, marginBottom: Spacing.one },
   detailRow: { flexDirection: 'row', gap: Spacing.three },

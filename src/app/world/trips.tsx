@@ -236,7 +236,8 @@ export default function TripsExploreScreen() {
       {nothingYet && (
         <ThemedText themeColor="textSecondary">No public trips yet. Make one of yours public to be the first.</ThemedText>
       )}
-      {!nothingYet && (
+      {/* Only when there's a line to show: an empty box would add a second gap under the filters. */}
+      {!nothingYet && (widened || city) && (
         <View style={{ gap: Spacing.one }}>
           {widened && (
             <ThemedText type="small" themeColor="textSecondary">

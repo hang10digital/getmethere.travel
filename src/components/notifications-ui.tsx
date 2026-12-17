@@ -9,6 +9,7 @@ import { placeCase } from '@/lib/alert-match';
 import { ago, markRead, useNotifications, type AppNotification, type NoteFare, type NotificationKind } from '@/lib/notifications';
 
 import { LineIcon, type LineIconName } from './line-icon';
+import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { ThemedText } from './themed-text';
 
 const money = (n: number) => `$${n.toLocaleString('en-US')}`;
@@ -24,6 +25,7 @@ export function NotificationBell({ userId }: { userId: string }) {
   const phone = width < 600;
   const { list, unread } = useNotifications(userId);
   const [open, setOpen] = useState(false);
+  const swipe = useSwipeDown(() => setOpen(false), phone);
   const [top, setTop] = useState(56);
   const [right, setRight] = useState<number>(Spacing.four);
   const anchor = useRef<React.ComponentRef<typeof View>>(null);
@@ -66,12 +68,14 @@ export function NotificationBell({ userId }: { userId: string }) {
       <Modal visible={open} transparent animationType={phone ? 'slide' : 'fade'} onRequestClose={() => setOpen(false)}>
         <Pressable style={[styles.backdrop, phone && styles.backdropPhone]} onPress={() => setOpen(false)} accessibilityLabel="Close notifications">
           <Pressable
+            ref={swipe}
             onPress={() => {}}
             style={[
               styles.panel,
               { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
               phone ? styles.sheet : { position: 'absolute', top, right, width: 380 },
             ]}>
+            {phone ? <SheetGrab onClose={() => setOpen(false)} /> : null}
             <View style={styles.head}>
               <ThemedText type="smallBold" style={{ fontSize: 16 }}>
                 Notifications

@@ -215,7 +215,8 @@ export function TripTools({
 }
 
 /** Share a trip: a preview of how it looks, the link to copy or send, and quick links for social apps. */
-function ShareTripSheet({
+/** Share this trip: link, copy, native share, social links and Share as image or video. Also opened from the trip cover. */
+export function ShareTripSheet({
   trip,
   url,
   isOwner,

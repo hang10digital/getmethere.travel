@@ -11,6 +11,7 @@ import { Photo } from '@/components/place-card';
 import { PlaceInfoSheet } from '@/components/place-info-sheet';
 import { ResourcePreview } from '@/components/resource-sheet';
 import { asItem } from '@/components/save-to-trip';
+import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { openTripPicker } from '@/components/trip-picker';
 import { pickTripFor, TripSaveBar } from '@/components/trip-save';
@@ -73,6 +74,7 @@ export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const phone = width < 760;
+  const swipe = useSwipeDown(onClose, phone);
   const card = cards[index];
   const count = cards.length;
   const step = (dir: 1 | -1) => onIndex((index + dir + count) % count);
@@ -150,8 +152,8 @@ export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       {phone ? (
         <View style={styles.phoneWrap} pointerEvents="box-none">
-          <View style={[styles.sheet, { backgroundColor: theme.background }]} accessibilityViewIsModal>
-            <View style={[styles.grabber, { backgroundColor: theme.backgroundSelected }]} />
+          <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }]} accessibilityViewIsModal>
+            <SheetGrab onClose={onClose} />
             {frame}
           </View>
         </View>
@@ -547,7 +549,6 @@ const styles = StyleSheet.create({
   side: { position: 'absolute', top: 0, bottom: 0, width: SIDE_W, maxWidth: '100%', borderLeftWidth: StyleSheet.hairlineWidth, ...shadow },
   phoneWrap: { flex: 1, justifyContent: 'flex-end' },
   sheet: { height: '88%', borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden', ...shadow },
-  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, borderBottomWidth: StyleSheet.hairlineWidth },
   headKicker: { flex: 1, textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12 },
   nav: { flexDirection: 'row', alignItems: 'center', gap: 4 },

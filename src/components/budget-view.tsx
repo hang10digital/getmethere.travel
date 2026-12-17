@@ -53,6 +53,7 @@ import { PayHandlesEditor, PayWith } from './pay-links';
 import { HoverHint } from './hover-hint';
 import { ItemIcon } from './item-icon';
 import { LineIcon } from './line-icon';
+import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { ThemedText } from './themed-text';
 import { Button, Chip, Segmented } from './ui';
 
@@ -698,6 +699,7 @@ function ExpenseSheet({
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const phone = width < 600;
+  const swipe = useSwipeDown(onClose, phone);
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
   const today = new Date().toISOString().slice(0, 10);
   const [title, setTitle] = useState(expense?.title ?? '');
@@ -763,6 +765,7 @@ function ExpenseSheet({
     <Modal visible transparent animationType={phone ? 'slide' : 'fade'} onRequestClose={onClose}>
       <Pressable style={[styles.backdrop, styles.backdropPhone, !phone && styles.backdropCenter]} onPress={onClose} accessibilityLabel="Close">
         <Pressable
+          ref={swipe}
           onPress={() => {}}
           style={[
             styles.menu,
@@ -770,7 +773,8 @@ function ExpenseSheet({
             { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
             phone ? styles.sheet : { width: 460 },
           ]}>
-          <ScrollView contentContainerStyle={{ gap: Spacing.three, padding: Spacing.three }}>
+          {phone ? <SheetGrab onClose={onClose} /> : null}
+          <ScrollView contentContainerStyle={{ gap: Spacing.three, padding: Spacing.three, paddingTop: phone ? 0 : Spacing.three }}>
             <View style={{ gap: 2 }}>
               <ThemedText type="smallBold" style={{ fontSize: 16 }}>
                 {expense ? 'Change expense' : 'Add an expense'}
@@ -1687,6 +1691,7 @@ function Popover({
   const anchor = useRef<React.ComponentRef<typeof View>>(null);
   const [at, setAt] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
   const close = () => setAt(null);
+  const swipe = useSwipeDown(close, phone);
   const open = () =>
     anchor.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
       // Open upward when the trigger sits in the bottom half of the window.
@@ -1703,6 +1708,7 @@ function Popover({
       <Modal visible={!!at} transparent animationType={phone ? 'slide' : 'fade'} onRequestClose={close}>
         <Pressable style={[styles.backdrop, phone && styles.backdropPhone]} onPress={close} accessibilityLabel="Close">
           <Pressable
+            ref={swipe}
             onPress={() => {}}
             accessibilityRole="menu"
             style={[
@@ -1712,6 +1718,7 @@ function Popover({
                 ? styles.sheet
                 : { position: 'absolute', top: at?.top, bottom: at?.bottom, right: at?.right ?? 0, width: panelWidth, maxHeight: height - 32 },
             ]}>
+            {phone ? <SheetGrab onClose={close} /> : null}
             <ScrollView>{children(close)}</ScrollView>
           </Pressable>
         </Pressable>

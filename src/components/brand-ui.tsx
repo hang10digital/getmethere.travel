@@ -89,6 +89,8 @@ const styles = StyleSheet.create({
 
 /** A row of small accent links, e.g. "About Delta →  All airlines →". */
 export function QuietLinks({ links }: { links: { href: Href; label: string }[] }) {
+  // Nothing to link: draw nothing, so the page's gap doesn't double under the filters.
+  if (!links.length) return null;
   return (
     <View style={[styles.row, { gap: Spacing.three }]}>
       {links.map((l) => (
