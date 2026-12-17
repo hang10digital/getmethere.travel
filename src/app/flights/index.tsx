@@ -2,6 +2,7 @@ import type { Href } from 'expo-router';
 
 import { ToolCards, type ToolLink } from '@/components/article-ui';
 import { CitySection } from '@/components/city-ui';
+import { CompareShelf } from '@/components/compare-shelf';
 import { FlightDealCard } from '@/components/flight-deal-card';
 import { FlightTabs } from '@/components/flight-tabs';
 import { AirlineTile, AirportTile } from '@/components/guide-tiles';
@@ -18,7 +19,7 @@ import { NEWS, newsDate, newsPath } from '@/lib/news-data';
 import { usePageMeta } from '@/lib/page-meta';
 import { learnCover } from '@/lib/rewards-learn';
 import { selectCurrentUser, useStore } from '@/lib/store';
-import { howtoById, howtoPath, TRAVEL_HOWTOS } from '@/lib/travel-howtos';
+import { howtoById, howtoPath } from '@/lib/travel-howtos';
 
 /**
  * Explore → Flights → Home, the page Flights opens on: a slider (the best fares from home, a comparison,
@@ -56,7 +57,6 @@ export default function FlightsHomeScreen() {
   const rest = deals.filter((d, i) => deals.findIndex((o) => cityOf(o) === cityOf(d)) === i && !picked.includes(d));
   const guide = howtoById(SLIDE_GUIDE);
   const news = NEWS.filter((n) => n.tags.some((t) => t === 'airlines' || t === 'airports' || t === 'rules'));
-  const compare = TRAVEL_HOWTOS.filter((h) => h.group === 'compare' && h.id !== SLIDE_GUIDE);
   const flying = FLYING.map((id) => howtoById(id)).filter((h) => !!h);
 
   const slides: Slide[] = [
@@ -94,11 +94,7 @@ export default function FlightsHomeScreen() {
         </Shelf>
       ) : null}
 
-      <Shelf title="Compare airlines" hint="Bag fees, legroom, basic fares and more, side by side" more={{ href: '/resources/compare', label: 'View all' }}>
-        {compare.map((h) => (
-          <HowtoCard key={h.id} howto={h} />
-        ))}
-      </Shelf>
+      <CompareShelf topic="airlines" title="Compare airlines" hint="Bag fees, legroom, basic fares and more, side by side" skip={guide ? [guide.id] : []} />
 
       {news.length > 1 ? (
         <CitySection title="Airline and airport news" note="Rule changes and airline news, with what to do about them." more={{ href: '/resources/news', label: 'All travel news' }}>

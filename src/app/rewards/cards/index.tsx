@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CardCompare, MAX_COMPARE, scrollToCompare } from '@/components/card-compare';
 import { CitySection } from '@/components/city-ui';
+import { CompareShelf } from '@/components/compare-shelf';
 import { SelectField } from '@/components/select-field';
 import { BankPrograms } from '@/components/rewards-hub';
 import { RewardsTabs } from '@/components/rewards-tabs';
@@ -178,6 +179,8 @@ export default function CompareCardsScreen() {
           <CardCompare rows={pickedRows} onRemove={togglePick} onPreset={(ids) => setPicked(ids.filter((id) => rows.some((r) => r.g.id === id)).slice(0, MAX_COMPARE))} />
         </CitySection>
       </View>
+
+      <CompareShelf topic="cards" title="Card perks and cover, compared" hint="Lounges, free bags, hotel status, foreign fees and travel insurance" />
 
       <ThemedText type="small" themeColor="textSecondary">
         Offers checked December 2026 and hidden once they end or our check gets old. Fees, credits and offers change, so check the issuer&apos;s page before you apply.
