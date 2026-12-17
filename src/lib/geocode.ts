@@ -61,6 +61,40 @@ async function lookup(query: string): Promise<LatLng | null> {
   return hit ? { lat: hit.latitude, lng: hit.longitude } : null;
 }
 
+const GENERIC = /\s+(bay|island|islands|national park|old town|valley|province|region|coast|beach)$/i;
+
+/**
+ * Coordinates for a city (route maps, the route builder): the best match by that name in that country, never
+ * a country's middle (geocode("Ha Long Bay, Vietnam") would fall back to "Vietnam"). "Ha Long Bay" also tries
+ * "Ha Long". Null when nothing matches.
+ */
+export async function geocodeCity(name: string, country?: string): Promise<LatLng | null> {
+  const key = `city:${name.trim()}|${country ?? ''}`;
+  if (!name.trim()) return null;
+  if (key in cache) return cache[key];
+  const want = country?.trim().toLowerCase();
+  const names = [...new Set([name.trim(), name.trim().replace(GENERIC, '')])].filter(Boolean);
+  try {
+    for (const q of names) {
+      const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=en&format=json`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Geocoding failed (${res.status})`);
+      const data = (await res.json()) as { results?: { latitude: number; longitude: number; country?: string }[] };
+      const list = data.results ?? [];
+      const hit = want ? list.find((r) => r.country?.toLowerCase() === want) : list[0];
+      if (hit) {
+        const at = { lat: hit.latitude, lng: hit.longitude };
+        remember(key, at);
+        return at;
+      }
+    }
+    remember(key, null);
+  } catch {
+    // network trouble: don't cache, try again next time
+  }
+  return null;
+}
+
 /** Coordinates for a place name, or null if it can't be found. */
 export async function geocode(name: string): Promise<LatLng | null> {
   const key = name.trim();
