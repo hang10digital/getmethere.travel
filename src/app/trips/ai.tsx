@@ -274,7 +274,7 @@ export default function PlanWithAiScreen() {
       const id = await saveDraft(draft, coverUrl, coming);
       router.replace(`/trips/${id}`);
     } catch (e) {
-      if (e instanceof PlanLimitError) router.replace('/pricing');
+      if (e instanceof PlanLimitError) router.replace('/pricing?show=trips');
       else setError((e as Error).message);
     } finally {
       setBusy(null);

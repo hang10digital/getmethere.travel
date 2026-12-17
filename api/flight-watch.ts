@@ -39,13 +39,14 @@ import {
   type Sent,
 } from '../src/lib/flight-status';
 import type { FollowFlight, FollowPage } from '../src/lib/flight-alerts';
-import type { ItineraryItem } from '../src/lib/types';
+import type { ItineraryItem, PlanId } from '../src/lib/types';
 import { commWants, KIND_CATEGORY, type CommPrefs } from '../src/lib/email-templates';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 import { adbFlights, aeroDataBoxReady } from './_aerodatabox';
 import { prefsFor, sendTemplate } from './_email';
 import { pushReady, pushPublicKey, pushTo } from './_push';
 import { allowUse } from './_usage';
+import { LIVE_FLIGHT_DAY_PLANS } from '../src/lib/plans';
 
 const SITE = 'https://getmethere.travel';
 /** Paid status calls one run may make. */
@@ -373,7 +374,10 @@ export async function runWatch(svc: Me) {
         if (live.has(`${w.id}|${u}`)) continue;
         const p = person.get(u);
         const me: Me = { ...svc, id: u, plan: p?.plan ?? 'free' };
-        const use = await allowUse(me, 'flight_watch', `Live flight updates: ${prettyNumber(w.flight_number)} ${w.depart_day}`);
+        // Free gets the reminders only: no live updates, and its Travel credits are never spent on them.
+        const use = LIVE_FLIGHT_DAY_PLANS.includes(me.plan as PlanId)
+          ? await allowUse(me, 'flight_watch', `Live flight updates: ${prettyNumber(w.flight_number)} ${w.depart_day}`)
+          : { ok: false, via: 'plan' };
         live.set(`${w.id}|${u}`, use.ok);
         await db(svc, 'flight_watch_people?on_conflict=watch_id,user_id', { method: 'POST', body: { watch_id: w.id, user_id: u, live: use.ok, via: use.via }, prefer: 'resolution=ignore-duplicates,return=minimal' });
       }

@@ -26,6 +26,12 @@ export type CardOffer = {
   ends?: string;
   /** ISO date we checked it. */
   checked: string;
+  /**
+   * The headline before this check, set in the weekly refresh only when the offer went UP ("60,000 points").
+   * Jetsetter's card offer alerts (api/points-watch.ts) tell people about offers with `was`; drop it at the next
+   * check when the offer is unchanged.
+   */
+  was?: string;
 };
 
 /** How long a checked offer stays on the site without a fresh check. */

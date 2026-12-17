@@ -163,6 +163,14 @@
     "api/explore-index.ts": {
       "includeFiles": ".env",
       "maxDuration": 60
+    },
+    "api/trip-check-alerts.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 300
+    },
+    "api/points-watch.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 120
     }
   },
   "crons": [
@@ -189,6 +197,14 @@
     {
       "path": "/api/data-recheck",
       "schedule": "0 16 * * 5"
+    },
+    {
+      "path": "/api/trip-check-alerts",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/points-watch",
+      "schedule": "0 17 * * *"
     }
   ]
 }

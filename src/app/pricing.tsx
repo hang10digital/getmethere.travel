@@ -30,7 +30,7 @@ export default function PricingScreen() {
   // "Top up credits" links here with ?show=credits: jump to the credit packs.
   const { show } = useLocalSearchParams<{ show?: string }>();
   useEffect(() => {
-    if (show !== 'credits' || Platform.OS !== 'web') return;
+    if (show !== 'credits' || Platform.OS !== 'web') return; // ?show=trips: the trip-limit note above the cards
     const t = setTimeout(() => document.getElementById('credits')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
     return () => clearTimeout(t);
   }, [show]);
@@ -53,19 +53,28 @@ export default function PricingScreen() {
           <Eyebrow label="Plans and pricing" />
         </View>
         <ThemedText type="title" style={[styles.heroTitle, !wide && { fontSize: 34, lineHeight: 40 }]}>
-          Plan every trip for free.
+          Start planning for free.
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.heroLead}>
-          Itineraries, budgets, tickets and search are free for everyone, and the AI runs on Travel credits on every plan.
-          Upgrade to plan with friends, forward booking emails, unlock points tools and get credits every month.
+          Search, deals and booking links are free for everyone, your first 3 trips are free, and the AI runs on Travel credits on every
+          plan. Upgrade for more trips, alerts that watch your trips and prices, planning with friends, booking emails and points tools.
         </ThemedText>
       </View>
 
       <View style={styles.highlights}>
+        <Highlight icon="🔔" title="We watch your trips" text="Missing hotel nights, clashes, price drops on what you booked, and live gate and delay updates on travel day." tag="Traveller and up" />
         <Highlight icon="✉️" title="Forward your bookings" text="Send flight, hotel and ticket emails to your trip, or upload the PDF or a photo. We read them and line them up for you to add." tag="Explorer and up" />
-        <Highlight icon="✨" title="AI planner and assistant" text="Describe a trip and get a full day-by-day draft, then ask your trip anything. Runs on Travel credits." tag="Every plan" />
-        <Highlight icon="👥" title="Plan together" text="Invite friends as planners, contributors or viewers. One paid planner covers the whole group." tag="Paid plans" />
+        <Highlight icon="💳" title="We watch your points" text="Transfer bonuses for the points you earn, better card offers, and reminders before your points expire." tag="Jetsetter" />
       </View>
+
+      {show === 'trips' && user?.plan === 'free' ? (
+        <View style={[styles.limitNote, { borderColor: `${Accent}40`, backgroundColor: `${Accent}0F` }]}>
+          <ThemedText type="smallBold">{`You’ve used the ${planById('free').tripLimit} trips that come with Free.`}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Past trips count too, and you keep them all. Traveller plans up to 50 trips and watches them for you.
+          </ThemedText>
+        </View>
+      ) : null}
 
       <View style={styles.cards}>
         {PLANS.map((p) => (
@@ -374,6 +383,7 @@ function CompareTable({ aiCell }: { aiCell: (id: PlanId) => string }) {
 
 const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.two },
+  limitNote: { alignSelf: 'center', maxWidth: 640, width: '100%', borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: 4 },
   heroTitle: { textAlign: 'center', letterSpacing: -0.5 },
   heroLead: { textAlign: 'center', maxWidth: 640, fontSize: 18, lineHeight: 27 },
   highlights: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, marginTop: Spacing.three },

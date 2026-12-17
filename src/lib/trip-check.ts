@@ -4,8 +4,8 @@ import { IDP_LINKS, type IdpAnswer } from './driving-rules';
 import { entryLink, entrySource, entryTodo, needsAction, passportName, type EntryAnswer } from './entry-check';
 import { placeOf } from './geo';
 import { isCarRental } from './item-types';
-import { formatTime } from './prefs';
-import { airportCoords } from './travel-stats';
+import { formatTime } from './prefs-core';
+import { airportCoords } from './airport-coords';
 import type { ItineraryItem } from './types';
 
 /**

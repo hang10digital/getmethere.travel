@@ -96,11 +96,11 @@ export function AlertsUpsell({ kind = 'cash', used }: { kind?: 'points' | 'cash'
       icon="🔔"
       plans={points ? 'Jetsetter plan' : 'Explorer plan'}
       title={points ? 'Points seat alerts come with Jetsetter' : used ? `You’re using your ${used === 1 ? 'free fare alert' : `${used} fare alerts`}` : 'Fare deal alerts come with Explorer'}
-      text={points ? 'Watch the routes you care about and hear when award seats open up.' : used ? `Explorer watches up to 25 routes for cheap fares. Or change or delete ${used === 1 ? 'the one' : 'the ones'} you have.` : 'Watch the routes you care about and hear when cash fares drop.'}
+      text={points ? 'Watch the routes you care about and hear when award seats open up.' : used ? `Traveller watches 5 routes and Explorer 25. Or change or delete ${used === 1 ? 'the one' : 'the ones'} you have.` : 'Watch the routes you care about and hear when cash fares drop.'}
       perks={
         points
-          ? ['Points seat alerts by route, region, cabin and program', 'Fare deal alerts too', 'Up to 25 alerts, pause any time']
-          : ['Cash fare alerts with your own price cap', 'Matches in your 🔔 and by email', 'Up to 25 alerts, pause any time']
+          ? ['Points seat alerts by route, region, cabin and program', 'Fare deal alerts too', 'Up to 100 alerts, pause any time']
+          : ['Cash fare alerts with your own price cap', 'Matches in your 🔔 and by email', 'Up to 100 alerts, pause any time']
       }
       secondary={{ label: 'Compare plans', href: '/pricing' }}
       compact

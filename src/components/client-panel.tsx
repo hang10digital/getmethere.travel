@@ -383,7 +383,7 @@ function TemplateCard({ trip }: { trip: Trip }) {
       const id = await startFromTemplate(trip.id, title, start || null);
       router.push(`/trips/${id}`);
     } catch (e) {
-      if (e instanceof PlanLimitError) router.push('/pricing');
+      if (e instanceof PlanLimitError) router.push('/pricing?show=trips');
       else setError((e as Error).message);
     } finally {
       setBusy(false);

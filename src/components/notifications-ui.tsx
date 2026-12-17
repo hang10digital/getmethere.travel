@@ -154,6 +154,8 @@ const ICONS: Record<NotificationKind, LineIconName> = {
   data_fix: 'check',
   qa_answer: 'chat',
   qa_hidden: 'flag',
+  trip_check: 'clipboardCheck',
+  points_watch: 'wallet',
 };
 
 /** One colour per kind of notification: price things teal, points purple, people blue, replies indigo, to-dos amber, flights sky, problems red. */
@@ -186,6 +188,8 @@ const KIND_HUE: Record<NotificationKind, keyof typeof HUES> = {
   document: 'doc',
   data_fix: 'price',
   qa_hidden: 'alert',
+  trip_check: 'todo',
+  points_watch: 'points',
 };
 
 /** Places people typed in lower case ("SAN → europe") shown the way they'd write them. */

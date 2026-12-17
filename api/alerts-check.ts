@@ -31,7 +31,7 @@ const SITE = 'https://getmethere.travel';
 /** Keep in step with DEAL_ALERT_PLANS / POINTS_ALERT_PLANS in src/lib/plans.ts. */
 const DEAL_PLANS = ['free', 'traveller', 'explorer', 'jetsetter', 'planner'];
 /** Fare deal alerts checked per person (DEAL_ALERT_LIMIT in plans.ts): the oldest ones, if a plan drops. */
-const DEAL_LIMIT: Record<string, number> = { free: 1, traveller: 3 };
+const DEAL_LIMIT: Record<string, number> = { free: 1, traveller: 5, explorer: 25 };
 const POINTS_PLANS = ['jetsetter', 'planner'];
 const allowed = (who: Person | undefined, kind: 'points' | 'cash'): who is Person => !!who && (who.admin || (kind === 'points' ? POINTS_PLANS : DEAL_PLANS).includes(who.plan));
 /** Fare feed calls a run may make (each is one origin, or one origin + destination). Free, but be polite. */
@@ -285,12 +285,12 @@ export async function runAll(svc: Me) {
     const p = who.get(r.user_id);
     const n = (used.get(r.user_id) ?? 0) + 1;
     used.set(r.user_id, n);
-    if (p && !p.admin && n > (DEAL_LIMIT[p.plan] ?? 25)) over.add(r.id);
+    if (p && !p.admin && n > (DEAL_LIMIT[p.plan] ?? 100)) over.add(r.id);
   }
   for (const r of rows) {
     if (Date.now() - started > TIME_BUDGET_MS) break;
     if (over.has(r.id)) {
-      await finish(svc, r, { check_note: 'Over your plan’s fare alert limit, so this one is paused. Upgrade to Explorer for 25.' });
+      await finish(svc, r, { check_note: 'Over your plan’s fare alert limit, so this one is paused. See plans for more.' });
       continue;
     }
     const res = await checkAlert(svc, r, who.get(r.user_id), state);
