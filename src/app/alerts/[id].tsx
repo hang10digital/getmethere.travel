@@ -2,9 +2,10 @@ import { Link, Redirect, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { FilterBar, MultiSelect } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, usePhone } from '@/components/explore-ui';
 import { AlertSheet } from '@/components/fare-alerts';
-import { FlightDealRow } from '@/components/flight-deal-card';
+import { FlightDealRow, tripNights } from '@/components/flight-deal-card';
+import { flightSearchUrl, openPartner } from '@/lib/affiliate';
 import { BackLink } from '@/components/hero-top';
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
@@ -104,6 +105,7 @@ export default function AlertResultsScreen() {
 
 function Results({ id, userId }: { id: string; userId: string }) {
   const theme = useTheme();
+  const phone = usePhone();
   const { alerts } = useAlerts(true);
   const { list: notes } = useNotifications(userId);
   const alert = supabase ? alerts?.find((a) => a.id === id) : DEMO_ALERT;
@@ -183,27 +185,31 @@ function Results({ id, userId }: { id: string; userId: string }) {
     fares === null
       ? 'Looking for fares…'
       : all.length
-        ? `${all.length} fare${all.length === 1 ? '' : 's'} match right now, from ${money(all[0].price)}${newCount ? ` · ${newCount} new` : ''}`
+        ? `${all.length} fare${all.length === 1 ? '' : 's'} ${phone ? '' : 'match right now, '}from ${money(all[0].price)}${newCount ? ` · ${newCount} new` : ''}`
         : (note ?? 'Nothing matches right now.');
 
   return (
     <Screen>
-      <BackLink parent={{ label: 'Alerts', href: '/notifications' }} title={route} />
-      <View style={styles.head}>
-        <View style={{ flexShrink: 1, gap: 2 }}>
-          <ThemedText type="subtitle" style={{ fontSize: 28, lineHeight: 34 }}>
+      {/* Phones: the Alerts sub-tab is the way back, and the summary folds into the line under the title, so the fares start near the top. */}
+      {phone ? null : <BackLink parent={{ label: 'Alerts', href: '/notifications' }} title={route} />}
+      <View style={[styles.head, phone && styles.headPhone]}>
+        <View style={{ flexShrink: 1, flex: phone ? 1 : undefined, gap: 2 }}>
+          <ThemedText type="subtitle" numberOfLines={phone ? 1 : undefined} style={phone ? { fontSize: 22, lineHeight: 28 } : { fontSize: 28, lineHeight: 34 }}>
             {route}
           </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {[alertDetails(alert), alert.paused ? 'Paused' : alert.lastCheckedAt ? `Checked ${checkedWhen(alert.lastCheckedAt)}` : null].filter(Boolean).join(' · ')}
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={phone ? 2 : undefined}>
+            {(phone ? [summary] : [alertDetails(alert)])
+              .concat(alert.paused ? ['Paused'] : alert.lastCheckedAt ? [`checked ${checkedWhen(alert.lastCheckedAt)}`] : [])
+              .join(' · ')
+              .replace(/^./, (c) => c.toUpperCase())}
           </ThemedText>
         </View>
         <View style={styles.actions}>
           {points ? null : (
             <Link href={dealsHref(alert, origin)} asChild>
-              <Pressable accessibilityRole="link" hitSlop={6} style={StyleSheet.flatten([styles.pill, { borderColor: theme.backgroundSelected }])}>
+              <Pressable accessibilityRole="link" accessibilityLabel="Open in Deals" hitSlop={6} style={StyleSheet.flatten([styles.pill, phone && styles.round, { borderColor: theme.backgroundSelected }])}>
                 <LineIcon name="search" color={theme.text} size={15} />
-                <ThemedText type="small">Open in Deals</ThemedText>
+                {phone ? null : <ThemedText type="small">Open in Deals</ThemedText>}
               </Pressable>
             </Link>
           )}
@@ -212,14 +218,14 @@ function Results({ id, userId }: { id: string; userId: string }) {
             accessibilityLabel="Edit alert"
             hitSlop={6}
             onPress={() => setEditing(true)}
-            style={[styles.pill, { borderColor: theme.backgroundSelected }]}>
+            style={[styles.pill, phone && styles.round, { borderColor: theme.backgroundSelected }]}>
             <LineIcon name="settings" color={theme.text} size={15} />
-            <ThemedText type="small">Edit alert</ThemedText>
+            {phone ? null : <ThemedText type="small">Edit alert</ThemedText>}
           </Pressable>
         </View>
       </View>
 
-      <ThemedText type="smallBold">{summary}</ThemedText>
+      {phone ? null : <ThemedText type="smallBold">{summary}</ThemedText>}
       {error ? (
         <View style={{ gap: Spacing.two, alignItems: 'flex-start' }}>
           <ThemedText type="small" style={{ color: '#c0392b' }}>
@@ -252,18 +258,78 @@ function Results({ id, userId }: { id: string; userId: string }) {
         </FilterBar>
       ) : null}
 
-      <View>
-        {shown.map((f) => (
-          <FlightDealRow key={f.key} deal={toDeal(f)} dream={false} tag={fresh.has(f.key) ? 'New' : undefined} />
-        ))}
-      </View>
+      {phone ? (
+        <View style={styles.phoneList}>
+          {shown.map((f, i) => (
+            <PhoneFare key={f.key} fare={f} fresh={fresh.has(f.key)} first={i === 0} />
+          ))}
+        </View>
+      ) : (
+        <View>
+          {shown.map((f) => (
+            <FlightDealRow key={f.key} deal={toDeal(f)} dream={false} tag={fresh.has(f.key) ? 'New' : undefined} />
+          ))}
+        </View>
+      )}
       {editing ? <AlertSheet start={alert} editing={alert} onClose={() => setEditing(false)} /> : null}
     </Screen>
   );
 }
 
+const stopsWord = (n: number) => (n === 0 ? 'Nonstop' : n === 1 ? '1 stop' : `${n} stops`);
+const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const fareDates = (f: AlertFare) =>
+  f.dates || (f.return ? (f.depart.slice(5, 7) === f.return.slice(5, 7) ? `${shortDate(f.depart)}–${Number(f.return.slice(8, 10))}` : `${shortDate(f.depart)}–${shortDate(f.return)}`) : shortDate(f.depart));
+
+/** Phones: a fare on two lines (city, dates and price; airline, stops, nights), the whole row opens it. */
+function PhoneFare({ fare: f, fresh, first }: { fare: AlertFare; fresh: boolean; first: boolean }) {
+  const theme = useTheme();
+  const nights = tripNights(toDeal(f));
+  const open = () => openPartner(f.link || flightSearchUrl(f.from, f.to, f.depart, f.return || undefined), 'flights');
+  return (
+    <Pressable
+      onPress={open}
+      accessibilityRole="link"
+      accessibilityLabel={`${f.toCity}, ${money(f.price)}, ${fareDates(f)}. See this fare`}
+      style={({ pressed }) => [styles.fare, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.backgroundSelected }, pressed && { opacity: 0.7 }]}>
+      <View style={styles.fareLine}>
+        <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16, flexShrink: 1 }}>
+          {f.toCity}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flex: 1 }}>
+          {fareDates(f)}
+        </ThemedText>
+        {f.usual && f.usual > f.price ? (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.was}>
+            {money(f.usual)}
+          </ThemedText>
+        ) : null}
+        <ThemedText type="smallBold" style={{ color: Accent, fontSize: 16 }}>
+          {money(f.price)}
+        </ThemedText>
+      </View>
+      <View style={styles.fareLine}>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flex: 1, fontSize: 13 }}>
+          {[f.airline, stopsWord(f.stops), nights === null ? 'One way' : `${nights} night${nights === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}
+        </ThemedText>
+        {fresh ? (
+          <ThemedText type="smallBold" style={{ color: Accent, fontSize: 12 }}>
+            New
+          </ThemedText>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  phoneList: { marginTop: -Spacing.one },
+  fare: { paddingVertical: 10, gap: 2 },
+  fareLine: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
+  was: { fontSize: 12, textDecorationLine: 'line-through' },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: Spacing.two },
   actions: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
+  headPhone: { flexWrap: 'nowrap', alignItems: 'center' },
+  round: { width: 36, height: 36, paddingHorizontal: 0, justifyContent: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
 });
