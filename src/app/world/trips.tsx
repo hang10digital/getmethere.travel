@@ -15,12 +15,12 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useKnownCities, useTripSearch } from '@/hooks/use-cities';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useLoad } from '@/hooks/use-load';
-import { copyTrip, exploreFilterOptions, findCities, loadFriends, PlanLimitError, searchPublicTrips, toggleLike, type ExploreOptions } from '@/lib/api';
+import { copyTrip, exploreFilterOptions, findCities, loadFollows, loadFriends, PlanLimitError, searchPublicTrips, toggleLike, type ExploreOptions } from '@/lib/api';
 import { cityKeyOf } from '@/lib/discover';
 import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
 import { BUDGETS, LENGTHS, STOPS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLE_ICONS, STYLES, type Budget, type Filters, type LengthBucket, type Stops, type Style, type TripFacts } from '@/lib/explore';
 import { resolvePlace } from '@/lib/geo';
-import { friendLists, selectCurrentUser, selectFriendships, selectLiked, selectUser, useStore } from '@/lib/store';
+import { followGraph, friendLists, selectCurrentUser, selectFollowEdges, selectFriendships, selectLiked, selectUser, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 import { askToJoin } from '@/lib/join-prompt';
 import { usePageMeta } from '@/lib/page-meta';
@@ -48,8 +48,14 @@ export default function TripsExploreScreen() {
   const friendships = useStore(selectFriendships);
   const friendIds = friendLists(friendships, user?.id ?? null).friends;
   useLoad(() => (user ? loadFriends() : Promise.resolve()), user?.id ?? '');
-  const [friendsOnly, setFriendsOnly] = useState(params.friends === '1');
-  const owners = friendsOnly && user ? (friendIds.length ? [...friendIds].sort() : ['00000000-0000-0000-0000-000000000000']) : undefined;
+  // Whose trips: everyone, your travel friends, people you follow, or people who follow you (public trips only, as always).
+  const edges = useStore(selectFollowEdges);
+  useLoad(() => (user ? loadFollows(user.id) : Promise.resolve()), user?.id ?? '');
+  const graph = user ? followGraph(edges, user.id) : null;
+  const [whose, setWhose] = useState<'all' | 'friends' | 'following' | 'followers'>(params.friends === '1' ? 'friends' : 'all');
+  const friendsOnly = whose !== 'all';
+  const whoseIds = whose === 'friends' ? friendIds : whose === 'following' ? graph?.following ?? [] : whose === 'followers' ? graph?.followers ?? [] : [];
+  const owners = friendsOnly && user ? (whoseIds.length ? [...whoseIds].sort() : ['00000000-0000-0000-0000-000000000000']) : undefined;
   // ?to=Japan (from a country page) starts with that place in the To box.
   const [filters, setFilters] = useState<Filters>(() => (params.to ? { ...EMPTY, to: params.to } : EMPTY));
   const [sort, setSort] = useState<Sort>('popular');
@@ -212,16 +218,21 @@ export default function TripsExploreScreen() {
         }
         count={fit ? fit.length : total}
         noun={['trip', 'trips']}
-        onClear={anyFilter ? () => { setFilters(EMPTY); setFriendsOnly(false); } : undefined}
+        onClear={anyFilter ? () => { setFilters(EMPTY); setWhose('all'); } : undefined}
         sorts={SORTS}
         sort={sort}
         onSort={setSort}>
-        {user && friendIds.length ? (
+        {user && (friendIds.length || graph?.following.length || graph?.followers.length) ? (
           <SingleSelect
             label="Whose trips"
-            value={friendsOnly ? 'friends' : 'all'}
-            options={[{ value: 'all', label: 'Everyone' }, { value: 'friends', label: 'Travel friends' }]}
-            onChange={(v) => setFriendsOnly(v === 'friends')}
+            value={whose}
+            options={[
+              { value: 'all', label: 'Everyone' },
+              ...(friendIds.length ? [{ value: 'friends', label: 'Travel friends' }] : []),
+              ...(graph?.following.length ? [{ value: 'following', label: 'People I follow' }] : []),
+              ...(graph?.followers.length ? [{ value: 'followers', label: 'People who follow me' }] : []),
+            ]}
+            onChange={(v) => setWhose(v as typeof whose)}
           />
         ) : null}
         <MultiSelect label="Trip length" values={filters.length} options={more.length} onChange={(v) => set('length', v)} />
@@ -255,7 +266,9 @@ export default function TripsExploreScreen() {
       )}
       {!fit && !loading && anyFilter && total === 0 && (
         <ThemedText themeColor="textSecondary">
-          {friendsOnly ? (
+          {whose === 'following' || whose === 'followers' ? (
+            `None of ${whose === 'following' ? 'the people you follow' : 'the people who follow you'} have public trips that match.`
+          ) : friendsOnly ? (
             <>
               None of your travel friends&apos; public trips match.{' '}
               <Link href="/trips/friends">
