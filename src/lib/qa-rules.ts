@@ -41,7 +41,7 @@ export function qaReasonText(reason: string, cityName?: string): string {
     case 'paid':
       return 'Asking is for verified members (Traveller plan and up). It keeps Q&A free of bots.';
     case 'paid_or_been':
-      return `Answering is for verified members, or anyone who’s been to ${city} on a trip in their account.`;
+      return `Answering is for verified members, people who live in ${city}, or anyone who’s been there on a trip in their account.`;
     case 'gone':
       return 'That question isn’t there any more.';
     case 'blocked':
@@ -50,6 +50,8 @@ export function qaReasonText(reason: string, cityName?: string): string {
       return 'You’ve already answered this one. Take your answer down to write a new one.';
     case 'daily':
       return 'That’s the most you can post today. Try again tomorrow.';
+    case 'monthly':
+      return 'That’s the most you can post this month (30 questions, 100 answers). It frees up as older posts pass 30 days.';
     case 'duplicate':
       return 'You’ve already asked that.';
     case 'screen_spam':
