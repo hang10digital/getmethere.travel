@@ -8,6 +8,7 @@ import { airportCoords } from './airport-coords';
 import { geocodeCity, metresBetween, type LatLng } from './geocode';
 import { placeOf } from './geo';
 import { roadTable } from './roads';
+import type { RouteMode } from './route-facts';
 
 export async function cityPoint(name: string, country?: string): Promise<LatLng | null> {
   const hit = await geocodeCity(name, country);
@@ -52,4 +53,28 @@ export function minutesLabel(min: number): string {
   const m = min % 60;
   if (!h) return `${m}m`;
   return m && h < 10 ? `${h}h ${String(m).padStart(2, '0')}m` : `${h}h`;
+}
+
+/**
+ * The hop's time in the way travellers went: "~1h 20m flight", "3h 10m drive", "~3h by train", "~3h 40m by bus".
+ * Train and bus are rough guesses from the road time (bus a bit slower); a ferry shows only the distance.
+ */
+export function legTimeLine(t: LegTimes | null, mode: RouteMode): string {
+  if (!t) return '';
+  const road = t.driveMin;
+  const time =
+    mode === 'flight' || (road == null && t.flyMin != null)
+      ? t.flyMin != null
+        ? `~${minutesLabel(t.flyMin)} flight`
+        : ''
+      : road == null
+        ? ''
+        : mode === 'train'
+          ? `~${minutesLabel(road)} by train`
+          : mode === 'bus'
+            ? `~${minutesLabel(Math.round((road * 1.15) / 5) * 5)} by bus`
+            : mode === 'ferry'
+              ? ''
+              : `${t.roads ? '' : '~'}${minutesLabel(road)} drive`;
+  return [time, `${t.km.toLocaleString('en-US')} km`].filter(Boolean).join(' · ');
 }

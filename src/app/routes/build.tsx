@@ -10,6 +10,7 @@ import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
 
 import { AiHero, AiModeTabs, CreditsBadge, DraftButton, DraftingDays, DraftingLoader, DraftTips, ExampleCards, HowItWorks, ROUTE_EXAMPLES, ROUTE_MESSAGES, ROUTE_STEPS, ROUTE_TIPS } from '@/components/ai-planner-home';
 import { RouteDetailsPanel } from '@/components/route-details';
+import { FlyUpSheet } from '@/components/fly-up-sheet';
 import { RouteCard, routeCovers } from '@/components/route-ui';
 import { Shelf } from '@/components/shelf';
 import { DateField } from '@/components/date-field';
@@ -36,7 +37,7 @@ import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 import { MODE_ICON, MODE_LABEL, routeCityKey, type RouteMode } from '@/lib/route-facts';
 import { clampNights, decodeStops, encodeStops, MAX_PLAN_STOPS, MAX_STOP_NIGHTS, stopKey, totalNights, type PlanStop } from '@/lib/route-plan';
-import { cityPoint, legTimes, minutesLabel, type LegTimes } from '@/lib/route-points';
+import { cityPoint, legTimeLine, legTimes, type LegTimes } from '@/lib/route-points';
 import { detailChips, detailCount, detailLines, NO_ROUTE_DETAILS, type RouteDetails } from '@/lib/route-details';
 import { createRouteTrip, planRouteWithAi, routeTripTitle, type AiRoute, type RouteEnd } from '@/lib/route-trip';
 import { loadRoute, routeIdeas, searchRoutes, type Route, type RouteIdea } from '@/lib/routes';
@@ -184,7 +185,15 @@ export default function BuildRouteScreen() {
 
   if (!stops.length) {
     return (
-      <Screen>
+      <Screen
+        overlay={
+          // Phones: the details fly up over the page, so it's clear they opened.
+          phone && detailsOpen && busy !== 'ai' ? (
+            <FlyUpSheet onClose={() => setDetailsOpen(false)} label="Route details">
+              <RouteDetailsPanel value={details} onChange={setDetails} onClose={() => setDetailsOpen(false)} sheet />
+            </FlyUpSheet>
+          ) : undefined
+        }>
         <AiHero
           prompt={prompt}
           onPrompt={setPrompt}
@@ -206,7 +215,7 @@ export default function BuildRouteScreen() {
           action={aiButton('🧭 Sketch my route')}
           badge={credits ? <CreditsBadge credits={credits} perDraft={perRoute} unit="a route" onDark /> : null}
         />
-        {detailsOpen && busy !== 'ai' ? <RouteDetailsPanel value={details} onChange={setDetails} onClose={() => setDetailsOpen(false)} /> : null}
+        {detailsOpen && busy !== 'ai' && !phone ? <RouteDetailsPanel value={details} onChange={setDetails} onClose={() => setDetailsOpen(false)} /> : null}
         <ErrorText message={error} />
         {busy === 'ai' ? <DraftingDays label="Stop" /> : null}
         <View style={{ gap: Spacing.two }}>
@@ -924,15 +933,7 @@ function LegEdit({
   onVia: (x: RouteIdea) => void;
 }) {
   const theme = useTheme();
-  const time = times
-    ? [
-        times.driveMin != null && mode !== 'flight' ? `${minutesLabel(times.driveMin)} drive` : '',
-        times.flyMin != null && (mode === 'flight' || times.driveMin == null || times.driveMin > 360) ? `~${minutesLabel(times.flyMin)} flight` : '',
-        `${times.km.toLocaleString('en-US')} km`,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : '';
+  const time = legTimeLine(times, mode);
   return (
     <View style={styles.leg}>
       <View style={[styles.legBar, { backgroundColor: theme.backgroundSelected }]} />

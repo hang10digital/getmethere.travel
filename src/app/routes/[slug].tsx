@@ -20,6 +20,7 @@ import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 import { MODE_ICON, MODE_LABEL, type RouteMode } from '@/lib/route-facts';
 import { buildHref, routeStayIdeas, type PlanStop } from '@/lib/route-plan';
+import { cityPoint, legTimeLine, legTimes, type LegTimes } from '@/lib/route-points';
 import { loadRoute, routeBestMonths, routeIdeas, routeModesLine, routeTitle, routeTrips, searchRoutes, type Route, type RouteIdea } from '@/lib/routes';
 import type { Trip } from '@/lib/types';
 
@@ -61,6 +62,12 @@ function RoutePage({ route }: { route: Route }) {
   const [trips, setTrips] = useState<{ trip: Trip; whole: boolean }[]>([]);
   const [ideas, setIdeas] = useState<RouteIdea[]>([]);
   const [longer, setLonger] = useState<Route[]>([]);
+  // Rough time for each hop (roads where we can, else a guess), as in the route builder.
+  const [legs, setLegs] = useState<(LegTimes | null)[]>([]);
+  useLoad(async () => {
+    const points = await Promise.all(route.stops.map((_, i) => cityPoint(route.names[i], route.countries[i] || undefined).catch(() => null)));
+    setLegs(await legTimes(points).catch(() => []));
+  }, `route-legs:${route.key}`);
   useLoad(async () => {
     const [t, i, l] = await Promise.all([
       routeTrips(route.key, 12).catch(() => []),
@@ -127,7 +134,7 @@ function RoutePage({ route }: { route: Route }) {
         <View style={{ gap: Spacing.two }}>
           {route.stops.map((k, i) => (
             <View key={k} style={{ gap: Spacing.two }}>
-              {i > 0 ? <Leg mode={route.modes[i - 1]} counts={route.modeCounts[i - 1] ?? {}} /> : null}
+              {i > 0 ? <Leg mode={route.modes[i - 1]} counts={route.modeCounts[i - 1] ?? {}} times={legs[i - 1] ?? null} /> : null}
               <StopRow cityKey={k} name={route.names[i]} country={route.countries[i]} nights={route.nights[i]} n={i + 1} />
             </View>
           ))}
@@ -175,7 +182,7 @@ function RoutePage({ route }: { route: Route }) {
   );
 }
 
-function Leg({ mode, counts }: { mode: RouteMode; counts: Record<string, number> }) {
+function Leg({ mode, counts, times }: { mode: RouteMode; counts: Record<string, number>; times: LegTimes | null }) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const others = Object.entries(counts)
     .filter(([m]) => m !== mode)
@@ -186,11 +193,18 @@ function Leg({ mode, counts }: { mode: RouteMode; counts: Record<string, number>
   return (
     <View style={styles.leg}>
       <View style={[styles.legBar, { backgroundColor: theme.backgroundSelected }]} />
-      <ThemedText type="small" themeColor="textSecondary">
-        {mode
-          ? `${MODE_ICON[mode]} ${MODE_LABEL[mode]}${total > 1 ? ` · ${counts[mode]} of ${total} travellers` : ''}${others.length ? ` · some ${others.join(' or ')}` : ''}`
-          : '↓ No one said how they got there'}
-      </ThemedText>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {mode
+            ? `${MODE_ICON[mode]} ${MODE_LABEL[mode]}${total > 1 ? ` · ${counts[mode]} of ${total} travellers` : ''}${others.length ? ` · some ${others.join(' or ')}` : ''}`
+            : '↓ No one said how they got there'}
+        </ThemedText>
+        {times ? (
+          <ThemedText type="small" style={{ fontWeight: '700' }}>
+            ⏱ {legTimeLine(times, mode)}
+          </ThemedText>
+        ) : null}
+      </View>
     </View>
   );
 }

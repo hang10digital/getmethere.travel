@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LineIcon } from '@/components/line-icon';
 import { useTabBarSpace } from '@/components/main-nav';
 import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
+import { FlyUpSheet } from '@/components/fly-up-sheet';
 import { justChangedId } from '@/components/just-changed';
 import { ThemedText } from '@/components/themed-text';
 import { useMic } from '@/components/mic-button';
@@ -109,12 +110,6 @@ export default function PlanWithAiScreen() {
   // The hand-picked city cover first (the same photo as its Recent drafts card), else the best idea found.
   const coverUrl = (where && curatedCover(where.split(',')[0].trim().toLowerCase())?.url) || covers[0]?.url;
 
-  // Phones: the details open under the hero, so bring them into view.
-  useEffect(() => {
-    if (!detailsOpen || !phone || Platform.OS !== 'web' || typeof document === 'undefined') return;
-    const t = setTimeout(() => document.getElementById('ai-trip-details')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
-    return () => clearTimeout(t);
-  }, [detailsOpen, phone]);
 
   useEffect(() => {
     if (!plan) return;
@@ -312,7 +307,7 @@ export default function PlanWithAiScreen() {
   const brief = prompt.trim() || (details.destinations.length ? `A trip to ${details.destinations.join(', ')}` : '');
 
   const detailsPanel = (
-    <View nativeID="ai-trip-details" style={[styles.panel, { backgroundColor: theme.backgroundElement }, phone && styles.panelPhone]}>
+    <View nativeID="ai-trip-details" style={phone ? styles.panelSheet : [styles.panel, { backgroundColor: theme.backgroundElement }]}>
       <View style={styles.head}>
         <View style={{ gap: 2, flexShrink: 1 }}>
           <ThemedText type="smallBold" style={{ fontSize: 17 }}>Trip details</ThemedText>
@@ -346,7 +341,16 @@ export default function PlanWithAiScreen() {
   if (!draft || briefOpen) {
     // Keyed, so switching between the start page and a draft starts at the top.
     return (
-      <Screen key="start">
+      <Screen
+        key="start"
+        overlay={
+          // Phones: the details fly up over the page, so it's clear they opened.
+          phone && detailsOpen && busy !== 'drafting' ? (
+            <FlyUpSheet onClose={() => setDetailsOpen(false)} label="Trip details">
+              {detailsPanel}
+            </FlyUpSheet>
+          ) : undefined
+        }>
         {draft ? (
           <Pressable onPress={() => setBriefOpen(false)} accessibilityRole="link" style={{ alignSelf: 'flex-start' }} hitSlop={6}>
             <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>← Back to this draft</ThemedText>
@@ -376,7 +380,7 @@ export default function PlanWithAiScreen() {
             </View>
           }
         />
-        {detailsOpen && busy !== 'drafting' ? detailsPanel : null}
+        {detailsOpen && busy !== 'drafting' && !phone ? detailsPanel : null}
         <ErrorText message={error} />
         {busy === 'drafting' ? <DraftingDays /> : null}
         {busy === 'drafting' || draft ? null : (
@@ -466,6 +470,11 @@ export default function PlanWithAiScreen() {
                   setChatOpen(true);
                 }} busy={!!busy} refining={busy === 'refining'} />}
             {chatOpen ? <ChatSheet onClose={() => setChatOpen(false)}>{chatPanel(true)}</ChatSheet> : null}
+            {phone && detailsOpen ? (
+              <FlyUpSheet onClose={() => setDetailsOpen(false)} label="Trip details">
+                {detailsPanel}
+              </FlyUpSheet>
+            ) : null}
           </>
         )
       }>
@@ -513,7 +522,7 @@ export default function PlanWithAiScreen() {
         onOpen={setOpenItem}
         top={
           <View style={{ gap: Spacing.three }}>
-            {detailsOpen ? detailsPanel : null}
+            {detailsOpen && !phone ? detailsPanel : null}
             <ErrorText message={error} />
             {/* Under the photo: where and when, the AI's pitch, then the numbers folded away. */}
             <View style={{ gap: Spacing.two }}>
@@ -1077,7 +1086,7 @@ const styles = StyleSheet.create({
   send: { borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
   panel: { borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
   // Phones: thinner side padding, since the fields sit straight in this card.
-  panelPhone: { padding: Spacing.three, marginHorizontal: -Spacing.two },
+  panelSheet: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, gap: Spacing.three },
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
   brief: { flexDirection: 'row', borderRadius: 18, padding: Spacing.three, paddingLeft: Spacing.two, gap: Spacing.two },
   quoteMark: { fontSize: 48, lineHeight: 52, fontWeight: '800', width: 32, textAlign: 'center', marginTop: -4 },
