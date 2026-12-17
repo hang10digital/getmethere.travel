@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { onPhotoText } from './photo-scrim';
+import { onPhotoText, PhotoScrim } from './photo-scrim';
 import { LineIcon, type LineIconName } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { useMic } from '@/components/mic-button';
@@ -378,12 +378,10 @@ export function DraftHero({
     <View style={[styles.hero, styles.draftHero, phone && [styles.heroPhone, styles.heroBleedTop, { minHeight: 380 }]]}>
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {coverUrl ? <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} accessibilityLabel={where} /> : null}
-      <LinearGradient
-        colors={['rgba(4,30,40,0.45)', 'rgba(4,30,40,0)', 'rgba(4,30,40,0.05)', 'rgba(4,30,40,0.75)']}
-        locations={[0, 0.3, 0.6, 1]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
+      {/* A light shade at the top for the buttons, and the site's photo shade at the bottom so the title
+          reads on bright photos too (white Santorini, snow, beaches). */}
+      <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']} locations={[0, 0.35]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <PhotoScrim reach={0.6} />
       <View style={[styles.heroInner, styles.draftHeroInner, phone && { padding: Spacing.three, paddingTop: Spacing.three, gap: Spacing.three }]}>
         <View style={[styles.heroTop, { flexWrap: 'nowrap' }]}>
           {top}
