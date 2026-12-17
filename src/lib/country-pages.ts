@@ -2,7 +2,7 @@
  * Country pages (/countries/<slug>): links, and the cities travellers go to in each country, from the same
  * city index as Discover → World → Cities.
  *
- * The country list is worked out in the browser from the city index (two pages of list_cities, once a
+ * Every country in countries.ts is listed; the cities and trip counts are worked out in the browser from the city index (two pages of list_cities, once a
  * visit). That is cheap at today's ~800 cities; when the index passes a few thousand, move it into a
  * list_countries() SQL function.
  */
@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useLoad } from '@/hooks/use-load';
 
 import { findCities, type CityHit } from './api';
-import { countryByCode, countryByName } from './countries';
+import { COUNTRIES, countryByCode, countryByName } from './countries';
 
 export { countryFromParam, countryGuideHref, countryGuideKey, countryHref, countrySlug } from './country-links';
 
@@ -50,10 +50,12 @@ async function loadAll(): Promise<CountryEntry[]> {
     e.trips += c.tripCount;
     c.monthCounts.forEach((n, i) => (e!.monthCounts[i] += n));
   }
-  return [...by.values()].sort((a, b) => b.trips - a.trips || b.cities.length - a.cities.length);
+  // Every country is listed (Mark, 2026-12-17: a full index), with or without cities in the index yet.
+  for (const c of COUNTRIES) if (!by.has(c.code)) by.set(c.code, { code: c.code, name: c.name, continent: c.continent, indexName: c.name, cities: [], trips: 0, monthCounts: Array(12).fill(0) });
+  return [...by.values()].sort((a, b) => b.trips - a.trips || b.cities.length - a.cities.length || a.name.localeCompare(b.name));
 }
 
-/** Every country with at least one city in the index, most travelled first (loaded once a visit). */
+/** Every country (all of countries.ts), most travelled first, then A to Z (loaded once a visit). */
 export function useCountries() {
   const [list, setList] = useState<CountryEntry[] | null>(null);
   const { error } = useLoad(async () => {

@@ -8,7 +8,6 @@ import { FilterBar, MoreFilters, MultiSelect, SearchBox, SearchDrop } from '@/co
 import { ThemedText } from '@/components/themed-text';
 import { ErrorText, Screen } from '@/components/ui';
 import { WorldTabs } from '@/components/world-tabs';
-import { COUNTRIES } from '@/lib/countries';
 import {
   attributesFor,
   BUDGETS,
@@ -33,7 +32,7 @@ import { usePassports } from '@/lib/nationality';
 import { usePageMeta } from '@/lib/page-meta';
 import type { Continent } from '@/lib/places';
 
-const CONTINENTS: Continent[] = ['Europe', 'Asia', 'North America', 'South America', 'Africa', 'Oceania'];
+const CONTINENTS: Continent[] = ['Europe', 'Asia', 'North America', 'South America', 'Africa', 'Oceania', 'Antarctica'];
 
 type Sort = 'popular' | 'az' | 'cheap' | 'near';
 type Filters = {
@@ -61,7 +60,6 @@ const ENTRY_OPTIONS = [
   { value: 'permit', label: 'Quick online permit or e-visa' },
 ];
 const opts = (values: readonly string[]) => values.map((v) => ({ value: v, label: v }));
-const blank = (c: (typeof COUNTRIES)[number]): CountryEntry => ({ code: c.code, name: c.name, continent: c.continent, indexName: c.name, cities: [], trips: 0, monthCounts: [] });
 
 /** Which entry group a passport holder falls in for a country, for the "Your passport" filter. */
 function entryGroup(passports: string[], code: string): string | null {
@@ -77,8 +75,8 @@ function entryGroup(passports: string[], code: string): string | null {
  * Discover → World → Countries: every country travellers go to, most travelled first, by continent. Filters for
  * what a country is like (vibe, best month, budget, trip type, language, size, entry for your passport, flight
  * time from home) from country-attributes.ts, and the ✨ Ask AI switch, which sets the same filters and then
- * keeps only the countries that really fit. Browsing shows countries with cities in our index; searching or
- * filtering finds any country.
+ * keeps only the countries that really fit. Every country is listed (Mark, 2026-12-17), with or without
+ * cities or trips yet: those sort after the travelled ones, A to Z.
  */
 export default function CountriesScreen() {
   usePageMeta({ title: 'Country travel guides', description: 'Travel guides for every country: when to go, the cities to visit, entry rules for your passport, money, language and plugs.' });
@@ -89,10 +87,7 @@ export default function CountriesScreen() {
   const { codes: passports } = usePassports();
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
 
-  const all = useMemo(() => {
-    const has = new Set(countries.map((c) => c.code));
-    return [...countries, ...COUNTRIES.filter((c) => !has.has(c.code) && c.code !== 'AQ').map(blank)];
-  }, [countries]);
+  const all = countries;
 
   const hoursOf = useMemo(() => {
     const m = new Map<string, number>();
@@ -106,10 +101,8 @@ export default function CountriesScreen() {
   /** The countries that pass these filters, sorted. Used by the page and by the AI's relevance check. */
   const apply = (f: Filters, s: Sort): CountryEntry[] => {
     const q = f.query.trim().toLowerCase();
-    const filtering = !!q || KEYS.some((k) => f[k].length);
-    const base = filtering ? all : countries;
     const months = f.month.map((m) => MONTH_ORDER.indexOf(m) + 1);
-    const out = base.filter((c) => {
+    const out = all.filter((c) => {
       const a = attributesFor(c.code);
       if (q && !c.name.toLowerCase().includes(q)) return false;
       if (f.continent.length && !f.continent.includes(c.continent)) return false;
@@ -218,7 +211,7 @@ export default function CountriesScreen() {
 
   return (
     <Screen>
-      <WorldTabs active="countries" intro="Every country travellers go to: when to go, its cities, and what you need before you go." />
+      <WorldTabs active="countries" intro="Every country in the world: when to go, its cities, and what you need before you go." />
       <FilterBar
         search={
           <AiSearchBar

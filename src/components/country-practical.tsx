@@ -6,13 +6,15 @@ import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { ADVISORY_SOURCE, LEVELS, useAdvisories } from '@/lib/advisories';
 import { countryByCode, flag } from '@/lib/countries';
+import { attributesFor } from '@/lib/country-attributes';
 import { essentialsFor } from '@/lib/country-essentials';
-import { factsFor, monthsLabel } from '@/lib/country-facts';
+import { capitalOf, factsFor, monthsLabel } from '@/lib/country-facts';
 import { LEVEL_DOT } from '@/lib/country-guide';
 import { currencyName, currencyOfCountry } from '@/lib/currency';
 import { bestEntry, entryLink, entryRule, entrySource, entryTodo, passportName, type EntryAnswer } from '@/lib/entry-check';
 import { ENTRY_MATRIX_DATE } from '@/lib/entry-matrix';
 import { ENTRY_CHECKED, ENTRY_KINDS, ENTRY_SOURCES } from '@/lib/entry-rules';
+import { languagesOf } from '@/lib/languages';
 import { holidayDate, upcoming, useHolidays } from '@/lib/live-tools';
 import { PHRASE_ORDER, phraseLanguagesFor, phrasesHref, SHORT_LIST } from '@/lib/phrases';
 
@@ -45,14 +47,19 @@ export function useCountryPractical(code: string): { glance: GlanceFact[]; secti
   const ess = essentialsFor(code);
   const next = hol.data ? upcoming(hol.data).slice(0, 8) : [];
 
+  // Countries without a written facts line yet fall back to Wikidata's capital, the main-languages list
+  // and the rough best months from country-attributes.ts.
   const facts = factsFor(code);
+  const capital = capitalOf(code);
+  const language = facts ? facts.language.split(' · ')[0] : languagesOf(code).join(', ');
+  const bestMonths = facts?.best.length ? facts.best : (attributesFor(code)?.best ?? []);
   const langs = phraseLanguagesFor(code);
   const money = currencyOfCountry(code);
   const glance: GlanceFact[] = [
-    ...(facts?.capital ? [{ icon: 'pin' as const, label: 'Capital', value: facts.capital.replace(/ \(.*\)$/, '') }] : []),
-    ...(facts ? [{ icon: 'chat' as const, label: 'Language', value: facts.language.split(' · ')[0] }] : []),
+    ...(capital ? [{ icon: 'pin' as const, label: 'Capital', value: capital.replace(/ \(.*\)$/, '') }] : []),
+    ...(language ? [{ icon: 'chat' as const, label: 'Language', value: language }] : []),
     ...(money ? [{ icon: 'banknote' as const, label: 'Money', value: `${currencyName(money)} (${money})` }] : []),
-    ...(facts?.best.length ? [{ icon: 'sun' as const, label: 'Best time', value: monthsLabel(facts.best) }] : []),
+    ...(bestMonths.length ? [{ icon: 'sun' as const, label: 'Best time', value: monthsLabel(bestMonths) }] : []),
     { icon: 'clip', label: choice.codes.length > 1 ? 'Your passports' : `${flag(choice.codes[0])} Passport`, value: best ? (best.kind === 'home' ? 'Your country' : ENTRY_KINDS[best.kind].short) : 'Check official sources' },
     { icon: 'shield', label: 'US advisory', value: a ? `${LEVEL_DOT[a.level]} Level ${a.level}` : adv.status === 'loading' ? 'Loading…' : 'See State Dept' },
     ...(ess?.plugs ? [{ icon: 'lightbulb' as const, label: 'Plugs', value: `Type ${ess.plugs}` }] : []),
