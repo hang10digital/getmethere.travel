@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -34,7 +34,34 @@ function jumpTo(index: number) {
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+// Pages say "I'm a content page" with <JumpMenu />; the button itself is drawn once at the root (<JumpButton />,
+// next to the Ask AI bubble), because a fixed button inside a page sat in the page's own (scrolling,
+// animated) box and rode up the screen with the content instead of staying put.
+let enabled = 0;
+const subs = new Set<() => void>();
+const bump = (d: number) => {
+  enabled += d;
+  subs.forEach((f) => f());
+};
+const subscribe = (f: () => void) => {
+  subs.add(f);
+  return () => subs.delete(f);
+};
+
 export function JumpMenu() {
+  useEffect(() => {
+    bump(1);
+    return () => bump(-1);
+  }, []);
+  return null;
+}
+
+export function JumpButton() {
+  const on = useSyncExternalStore(subscribe, () => enabled > 0, () => false);
+  return on ? <JumpButtonInner /> : null;
+}
+
+function JumpButtonInner() {
   const phone = useWindowDimensions().width < 640;
   const theme = useTheme();
   const insets = useSafeAreaInsets();
