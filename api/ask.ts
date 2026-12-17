@@ -202,6 +202,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
         through: s('A country, or a city that must be on the route, e.g. "Italy" or "Kyoto".'),
         cities: { type: 'string', enum: ['any', '2', '3', '4'], description: 'How many cities on the route; 4 means 4 or more.' },
         month: s('A month name if it matters, e.g. "May". Usually empty.'),
+        travel: { type: 'string', enum: ['any', 'flight', 'train', 'bus', 'car', 'ferry'], description: 'Only routes travellers did (partly) this way, e.g. "train" for rail trips, "car" for road trips. Usually any.' },
       },
       ['through'],
     ),
@@ -792,7 +793,9 @@ async function searchRoutes(ctx: Ctx, input: Record<string, unknown>): Promise<s
   const city = cityKeyOf(through);
   const cities = ['2', '3', '4'].includes(str(input.cities)) ? [Number(str(input.cities))] : null;
   const m = ROUTE_MONTHS.indexOf(str(input.month, 12));
-  const args = { p_stops: cities, p_months: m >= 0 ? [m] : null, p_sort: 'popular', p_limit: 6, p_offset: 0 };
+  const travel = str(input.travel, 10);
+  const modes = ['flight', 'train', 'bus', 'car', 'ferry'].includes(travel) ? { p_modes: [travel] } : {};
+  const args = { p_stops: cities, p_months: m >= 0 ? [m] : null, ...modes, p_sort: 'popular', p_limit: 6, p_offset: 0 };
   // A city on the route first, else the words (a country or region name).
   let rows = (await rpc<RouteRow[]>(ctx.me, 'list_routes', { ...args, p_city: city })) ?? [];
   if (!rows.length) rows = (await rpc<RouteRow[]>(ctx.me, 'list_routes', { ...args, p_words: norm(through).split(/\s+/).filter(Boolean).slice(0, 4) })) ?? [];

@@ -16,8 +16,8 @@ import { useLoad } from '@/hooks/use-load';
 import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
 import { MONTH_ORDER } from '@/lib/explore';
 import { usePageMeta } from '@/lib/page-meta';
-import { routeCountries, ROUTE_LENGTHS, ROUTE_STOP_COUNTS, routeTitle, searchRoutes, type Route, type RouteLength, type RouteSearch, type RouteSort } from '@/lib/routes';
-import { MODE_LABEL } from '@/lib/route-facts';
+import { routeCountries, ROUTE_LENGTHS, ROUTE_MODE_OPTIONS, ROUTE_STOP_COUNTS, routeTitle, searchRoutes, type Route, type RouteLength, type RouteSearch, type RouteSort } from '@/lib/routes';
+import { MODE_LABEL, type RouteMode } from '@/lib/route-facts';
 
 const SORTS: { value: RouteSort; label: string }[] = [
   { value: 'popular', label: 'Most travellers' },
@@ -46,23 +46,25 @@ export default function RoutesScreen() {
   const [stops, setStops] = useState<string[]>([]);
   const [lengths, setLengths] = useState<RouteLength[]>([]);
   const [months, setMonths] = useState<string[]>([]);
+  const [modes, setModes] = useState<RouteMode[]>([]);
   const [sort, setSort] = useState<RouteSort>('popular');
   const [countries, setCountries] = useState<{ country: string; routes: number }[]>([]);
   useLoad(async () => setCountries(await routeCountries()), 'route-countries');
 
   const q = useDebounced(words);
-  const search: RouteSearch = { words: q.trim(), country: country || undefined, city: city || undefined, stops, lengths, months: months.map(Number), sort };
+  const search: RouteSearch = { words: q.trim(), country: country || undefined, city: city || undefined, stops, lengths, months: months.map(Number), modes, sort };
   const found = usePagedSearch<Route>(JSON.stringify(search), async (offset, limit) => {
     const r = await searchRoutes(search, offset, limit);
     return { rows: r.routes, total: r.total };
   });
-  const filtered = !!(words || country || city || stops.length || lengths.length || months.length);
+  const filtered = !!(words || country || city || stops.length || lengths.length || months.length || modes.length);
   const countryOptions = [{ value: ANY, label: 'Any country' }, ...countries.map((c) => ({ value: c.country, label: c.country }))];
 
   const aiFields: AiField[] = [
     { key: 'words', label: 'Search', kind: 'text', hint: 'A city or country name that must be on the route. One word or name only; leave empty when Country says it', get: () => words, set: setWords },
     { key: 'country', label: 'Country', kind: 'multi', hint: 'At most one country', options: countries.map((c) => ({ value: c.country, label: c.country })), get: () => (country ? [country] : []), set: (v) => setCountry(v[0] ?? ANY) },
-    { key: 'stops', label: 'Cities on the route', kind: 'multi', options: ROUTE_STOP_COUNTS, get: () => stops, set: setStops },
+    { key: 'stops', label: 'Stops (cities on the route)', kind: 'multi', options: ROUTE_STOP_COUNTS, get: () => stops, set: setStops },
+    { key: 'travel', label: 'Travel', kind: 'multi', options: ROUTE_MODE_OPTIONS, hint: 'How travellers got between stops (any hop)', get: () => modes, set: (v) => setModes(v as RouteMode[]) },
     { key: 'length', label: 'Length', kind: 'multi', options: ROUTE_LENGTHS, hint: 'Total nights', get: () => lengths, set: (v) => setLengths(v as RouteLength[]) },
     { key: 'month', label: 'Month', kind: 'multi', options: MONTH_OPTIONS, hint: 'Months travellers took it', get: () => months, set: setMonths },
   ];
@@ -83,6 +85,7 @@ export default function RoutesScreen() {
             stops: arr('stops'),
             lengths: arr('length') as RouteLength[],
             months: arr('month').map(Number),
+            modes: arr('travel') as RouteMode[],
             sort: s as RouteSort,
           },
           0,
@@ -136,6 +139,7 @@ export default function RoutesScreen() {
                 setStops([]);
                 setLengths([]);
                 setMonths([]);
+                setModes([]);
               }
             : undefined
         }
@@ -143,7 +147,8 @@ export default function RoutesScreen() {
         sort={sort}
         onSort={setSort}>
         <SingleSelect label="Country" value={country} options={countryOptions} onChange={setCountry} />
-        <MultiSelect label="Cities" values={stops} options={ROUTE_STOP_COUNTS} onChange={setStops} />
+        <MultiSelect label="Stops" values={stops} options={ROUTE_STOP_COUNTS} onChange={setStops} />
+        <MultiSelect label="Travel" values={modes} options={ROUTE_MODE_OPTIONS} onChange={(v) => setModes(v as RouteMode[])} />
         <MultiSelect label="Length" values={lengths} options={ROUTE_LENGTHS} onChange={(v) => setLengths(v as RouteLength[])} />
         <MultiSelect label="Month" values={months} options={MONTH_OPTIONS} onChange={setMonths} />
       </FilterBar>
