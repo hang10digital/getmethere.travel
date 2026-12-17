@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { BackLink } from '@/components/hero-top';
-import { areaHref } from '@/components/area-ui';
+import { areaHref } from '@/lib/page-links';
 import { Avatar } from '@/components/avatar';
 import { SearchBox } from '@/components/explore-ui';
 import { HeartButton, useThingStats } from '@/components/heart-button';

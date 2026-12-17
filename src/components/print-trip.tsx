@@ -13,7 +13,7 @@ import { formatPhone, isPro, loadMyPlannerProfile, websiteLabel } from '@/lib/pr
 import { type PrintBrand, type PrintFile, type PrintOptions, type PrintPlace, tripPrintHtml } from '@/lib/trip-print';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 
-import { ItemSheet } from './itinerary-views';
+import { ItemSheet } from './item-sheet';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Button, ErrorText } from './ui';

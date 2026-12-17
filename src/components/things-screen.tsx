@@ -9,7 +9,7 @@ import { FilterBar, MultiSelect, Pill, SearchBox, ShowMore, usePaging } from '@/
 import { placeHeart, PlaceCard } from '@/components/place-card';
 import { type CityArea } from '@/lib/areas';
 import { AreaMissing, areaPlace, useAreaFeatured, useAreaScope } from '@/components/area-scope';
-import { areaHref } from '@/components/area-ui';
+import { areaHref } from '@/lib/page-links';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 import { ThemedText } from '@/components/themed-text';

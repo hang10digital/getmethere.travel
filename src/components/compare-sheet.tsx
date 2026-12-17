@@ -9,7 +9,7 @@ import { planById } from '@/lib/plans';
 import type { ItineraryItem } from '@/lib/types';
 
 import { ItemIcon } from './item-icon';
-import { ItemSheet } from './itinerary-views';
+import { ItemSheet } from './item-sheet';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Button } from './ui';

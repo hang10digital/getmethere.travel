@@ -24,11 +24,11 @@ import {
   type JoinAsk,
   type PersistedAction,
 } from '@/lib/join-prompt';
-import { askHref } from '@/lib/ai-ask';
+import { askHref } from '@/lib/ask-href';
 import { getState, selectCurrentUser, selectHearted, useStore } from '@/lib/store';
 
 import { useTabBarSpace } from './main-nav';
-import { ItemSheet } from './itinerary-views';
+import { ItemSheet } from './item-sheet';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { pickTripFor } from './trip-save';

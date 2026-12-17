@@ -2,7 +2,8 @@ import { createContext, useContext } from 'react';
 import { Text } from 'react-native';
 
 import { costLabel, type ItemCost } from '@/lib/budget';
-import { itemFacts, itemWhen } from '@/lib/essentials';
+import { itemWhen } from '@/lib/essentials';
+import { itemFacts } from '@/lib/item-facts';
 import type { Journey } from '@/lib/flight-times';
 import { loungeOfItem } from '@/lib/lounges';
 import { bookingWords, isBooked, needsBooking } from '@/lib/trip-todos';

@@ -16,7 +16,7 @@ import { nextDatesLabel, nextOccurrence, upcoming as upcomingEvents, useEventsFo
 import { usePageMeta } from '@/lib/page-meta';
 import { useCountries } from '@/lib/country-pages';
 import { searchDays, searchLists } from '@/lib/discover-search';
-import { guideHref } from '@/components/guide-ui';
+import { guideHref } from '@/lib/page-links';
 import { countryCover } from '@/lib/country-cover';
 import { countryHref } from '@/lib/country-links';
 import { guideFor, readingMinutes } from '@/lib/guides';

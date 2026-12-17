@@ -1,4 +1,4 @@
-import { Link, type Href } from 'expo-router';
+import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -11,7 +11,7 @@ import { AddToTripButton } from './save-to-trip';
 import { PhotoCredit } from './photo-credit';
 import { useThingStats } from './heart-button';
 import { CardStats, type CardNumbers } from './card-stats';
-import { citySlug, slug } from '@/lib/discover';
+import { slug } from '@/lib/discover';
 import { useContentVotes } from '@/hooks/use-content-votes';
 import { contentEdits, resetContent, saveContent } from '@/lib/site-content';
 
@@ -22,11 +22,9 @@ import { Button, Chip, ErrorText, Field, Row, Segmented } from './ui';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { useStockPhoto } from '@/lib/stock-photos';
 
-export const areaHref = (a: Pick<CityArea, 'cityKey' | 'key'>) => `/places/${citySlug(a.cityKey)}/areas/${a.key}` as const;
-export const areasHref = (cityKey: string) => `/places/${citySlug(cityKey)}/areas` as const;
-/** An area's own View all pages: /places/<city>/areas/<area>/stays, /see-and-do, /eat-and-drink, /trips. */
-export type AreaPage = 'stays' | 'see-and-do' | 'eat-and-drink' | 'trips';
-export const areaPageHref = (a: Pick<CityArea, 'cityKey' | 'key'>, page: AreaPage) => `${areaHref(a)}/${page}` as Href;
+import { areaHref, areasHref, areaPageHref, type AreaPage } from '@/lib/page-links';
+
+export { areaHref, areasHref, areaPageHref, type AreaPage };
 
 /** What a heart on a neighbourhood keeps (key "<city key>|<area slug>"). */
 export const areaHeart = (a: Pick<CityArea, 'cityKey' | 'key' | 'name' | 'photoUrl'>, cityName: string): Heartable => ({

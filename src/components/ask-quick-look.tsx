@@ -13,7 +13,7 @@ import { ResourcePreview } from '@/components/resource-sheet';
 import { asItem } from '@/components/save-to-trip';
 import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
 import { ThemedText } from '@/components/themed-text';
-import { openTripPicker } from '@/components/trip-picker';
+import { openTripPicker } from '@/components/trip-pick-state';
 import { pickTripFor, TripSaveBar } from '@/components/trip-save';
 import { Button } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';

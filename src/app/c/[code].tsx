@@ -7,7 +7,7 @@ import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ClientToday } from '@/components/client-today';
 import { ItemRow } from '@/components/item-row';
 import { OptionsBox } from '@/components/option-ui';
-import { localToday } from '@/components/today-view';
+import { localToday } from '@/lib/local-today';
 import { DayHeader } from '@/components/itinerary-views';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';

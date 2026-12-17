@@ -14,7 +14,7 @@ import { AddToTripButton } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TopUpCredits } from '@/components/top-up-credits';
 import { ResourceCover } from '@/components/trip-resources-ui';
-import { openTripPicker } from '@/components/trip-picker';
+import { openTripPicker } from '@/components/trip-pick-state';
 import { CharCount, ErrorText } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';

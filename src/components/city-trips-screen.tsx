@@ -12,7 +12,7 @@ import { MONTH_ORDER } from '@/lib/explore';
 import { useStore, type State } from '@/lib/store';
 import type { Trip } from '@/lib/types';
 import { AreaMissing, areaPlace, useAreaScope } from '@/components/area-scope';
-import { areaHref } from '@/components/area-ui';
+import { areaHref } from '@/lib/page-links';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 

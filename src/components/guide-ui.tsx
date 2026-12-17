@@ -30,9 +30,9 @@ import { CardGrid, PlaceCard, PlacePhoto, placeHref } from './place-card';
 import { ThemedText } from './themed-text';
 import { Button, ErrorText, Field, Row, Segmented } from './ui';
 
-/** /places/san-diego/guide or /places/san-diego/areas/little-italy/guide. */
-export const guideHref = (cityKey: string, areaKey?: string) =>
-  (areaKey ? `${areaHref({ cityKey, key: areaKey })}/guide` : `/places/${slug(cityKey)}/guide`) as Href;
+import { guideHref } from '@/lib/page-links';
+
+export { guideHref };
 
 /** Where a [[mention]] goes: a neighbourhood page, or a place page with its card under the section. */
 type Target = { href: Href; place?: Place; area?: CityArea };

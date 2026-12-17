@@ -1,11 +1,10 @@
 import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Children, Fragment, useState, type ReactNode } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Accent, coverGradient, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Accent, coverGradient, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { usePopupEdge } from '@/hooks/use-popup-edge';
 import type { SpanMarker } from '@/lib/essentials';
 import { journey, routeLabel } from '@/lib/flight-times';
 import { usePlanPhoto } from '@/lib/plan-photo';
@@ -24,8 +23,8 @@ import { JustChanged } from '@/components/just-changed';
 import { onPhotoText, PhotoScrim } from './photo-scrim';
 import { ThemedText } from './themed-text';
 import { LineIcon } from './line-icon';
-import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { formatTime } from '@/lib/prefs';
+export { ItemSheet } from './item-sheet';
 
 export type ItineraryView = 'day' | 'photos' | 'calendar' | 'map' | 'cards' | 'list';
 
@@ -746,45 +745,6 @@ export function DayHeader({
   );
 }
 
-/** A pop-up holding one item's full card, for views that only show a summary. */
-/**
- * `panel`: the sheet is itself the rounded card (width and colour given), so its scroll and scrollbar
- * stay inside the card's edge. Without it, children bring their own card.
- */
-export function ItemSheet({
-  children,
-  onClose,
-  panel,
-  overlay,
-}: {
-  children: React.ReactNode;
-  onClose: () => void;
-  panel?: { maxWidth: number; backgroundColor: string };
-  /** Floats above the sheet, e.g. an Undo toast (the page's own would sit under the pop-up). */
-  overlay?: React.ReactNode;
-}) {
-  // Phones: a full-width sheet from the bottom with little padding, so the plan gets the whole width.
-  const phone = useWindowDimensions().width < 560;
-  const edge = usePopupEdge();
-  // Phones: swipe down closes it (the grab bar sits on the card, or above the plan card over the backdrop).
-  const swipe = useSwipeDown(onClose, phone);
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheetWrap, phone && styles.sheetWrapPhone]} pointerEvents="box-none">
-        <ScrollView
-          ref={swipe}
-          style={[styles.sheet, panel && { ...panel, borderRadius: 18 }, phone && styles.sheetPhone, phone && panel && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }, panel && edge]}
-          contentContainerStyle={{ padding: phone ? Spacing.two : Spacing.three, paddingBottom: phone ? Spacing.four : Spacing.three, paddingTop: phone ? 0 : Spacing.three }}>
-          {phone ? <SheetGrab onClose={onClose} light={!panel} /> : null}
-          {children}
-        </ScrollView>
-      </View>
-      {overlay}
-    </Modal>
-  );
-}
-
 const styles = StyleSheet.create({
   photoRun: { gap: Spacing.three },
   // An outline, so the ring adds no size and the row doesn't shift (web; ignored on the phone apps).
@@ -852,9 +812,4 @@ const styles = StyleSheet.create({
   strip: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.three },
   flightStrip: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two, borderStyle: 'solid' },
   flightHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheetWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
-  sheet: { width: '100%', maxWidth: MaxContentWidth - 160, maxHeight: '90%', flexGrow: 0 },
-  sheetWrapPhone: { justifyContent: 'flex-end', padding: 0 },
-  sheetPhone: { maxHeight: '92%' },
 });
