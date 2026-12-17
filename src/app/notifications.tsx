@@ -89,9 +89,9 @@ export default function NotificationsScreen() {
         })}
       </ScrollView>
 
-      <View style={[styles.list, { borderColor: theme.backgroundSelected }]}>
+      <View style={[styles.list, { borderColor: theme.backgroundSelected }, phone ? styles.listPhone : null]}>
         {list === null ? null : shown.length ? (
-          shown.map((n) => <NotificationRow key={n.id} note={n} onGo={go} />)
+          shown.map((n, i) => <NotificationRow key={n.id} note={n} shade={i % 2 === 1} onGo={go} />)
         ) : filter === 'all' ? (
           <EmptyNotes onGo={go} />
         ) : (
@@ -113,4 +113,6 @@ const styles = StyleSheet.create({
   manage: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   chips: { flexDirection: 'row', gap: Spacing.two },
   list: { borderWidth: 1, borderRadius: 14, overflow: 'hidden', borderTopWidth: 0 },
+  // Phones: no outer box (the fares inside were a second one); rows run to the page edges' padding.
+  listPhone: { borderWidth: 0, borderRadius: 0, marginHorizontal: -Spacing.three },
 });

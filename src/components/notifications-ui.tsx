@@ -160,7 +160,7 @@ function tidy(n: AppNotification): { title: string; route: string | null } {
  * One notification on a single line where it can: icon, title, the alert's route and how long ago. Alerts show
  * their fares as small tiles side by side (one line each on phones and in the dropdown), tap one to book.
  */
-export function NotificationRow({ note: n, compact, onGo }: { note: AppNotification; compact?: boolean; onGo: (href: string) => void }) {
+export function NotificationRow({ note: n, compact, shade, onGo }: { note: AppNotification; compact?: boolean; /** Every other row on the page gets a light grey band, so one alert reads apart from the next. */ shade?: boolean; onGo: (href: string) => void }) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const narrow = compact || width < 640;
@@ -177,9 +177,9 @@ export function NotificationRow({ note: n, compact, onGo }: { note: AppNotificat
   };
   const sub = showFares ? (route ? `${n.data.test ? 'Test · ' : ''}${route}` : null) : n.body;
   return (
-    <View style={[styles.row, !n.readAt && { backgroundColor: `${Accent}0D` }, { borderColor: theme.backgroundSelected }]}>
+    <View style={[styles.row, { borderColor: theme.backgroundSelected }, shade ? { backgroundColor: theme.backgroundElement } : null]}>
       <Pressable onPress={open} style={[styles.rowMain, narrow && { alignItems: 'flex-start' }]} accessibilityRole="link" accessibilityLabel={`${n.readAt ? '' : 'Unread. '}${title}`}>
-        <View style={[styles.icon, { backgroundColor: n.readAt ? theme.backgroundElement : AccentTint }]}>
+        <View style={[styles.icon, { backgroundColor: n.readAt ? (shade ? theme.background : theme.backgroundElement) : AccentTint }]}>
           <LineIcon name={ICONS[n.kind] ?? 'bell'} color={n.readAt ? theme.textSecondary : Accent} size={16} />
         </View>
         <View style={styles.text}>
@@ -222,7 +222,7 @@ export function NotificationRow({ note: n, compact, onGo }: { note: AppNotificat
           }}
           accessibilityRole="link"
           hitSlop={6}
-          style={styles.indent}>
+          style={narrow ? null : styles.indent}>
           <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
             See the lower price →
           </ThemedText>
@@ -230,7 +230,7 @@ export function NotificationRow({ note: n, compact, onGo }: { note: AppNotificat
       ) : null}
       {showFares ? (
         narrow ? (
-          <View style={[styles.indent, styles.fareList, { borderColor: theme.backgroundSelected }]}>
+          <View>
             {(compact ? fares.slice(0, 2) : fares).map((f, i) => (
               <FareLine key={`${f.to}-${f.depart}`} fare={f} first={i === 0} onPress={() => book(f)} />
             ))}
@@ -243,7 +243,7 @@ export function NotificationRow({ note: n, compact, onGo }: { note: AppNotificat
         ) : (
           <View style={[styles.indent, styles.tiles]}>
             {fares.map((f) => (
-              <FareTile key={`${f.to}-${f.depart}`} fare={f} onPress={() => book(f)} />
+              <FareTile key={`${f.to}-${f.depart}`} fare={f} shade={shade} onPress={() => book(f)} />
             ))}
           </View>
         )
@@ -271,7 +271,7 @@ function Price({ fare: f }: { fare: NoteFare }) {
 }
 
 /** Desktop: a fare as a small tile, up to three across. */
-function FareTile({ fare: f, onPress }: { fare: NoteFare; onPress: () => void }) {
+function FareTile({ fare: f, shade, onPress }: { fare: NoteFare; shade?: boolean; onPress: () => void }) {
   const theme = useTheme();
   return (
     <Pressable
@@ -280,7 +280,7 @@ function FareTile({ fare: f, onPress }: { fare: NoteFare; onPress: () => void })
       accessibilityLabel={fareLabel(f)}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.tile,
-        { backgroundColor: pressed || hovered ? AccentTint : theme.backgroundElement },
+        { backgroundColor: pressed || hovered ? AccentTint : shade ? theme.background : theme.backgroundElement },
       ]}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <ThemedText type="smallBold" numberOfLines={1}>
@@ -339,7 +339,6 @@ const styles = StyleSheet.create({
   tile: { flexGrow: 1, flexShrink: 1, flexBasis: 240, maxWidth: 380, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 10, paddingHorizontal: Spacing.two + 2, paddingVertical: 6 },
   meta: { fontSize: 12 },
   was: { fontSize: 12, textDecorationLine: 'line-through' },
-  fareList: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, overflow: 'hidden' },
-  line: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.two + 2, paddingVertical: 7 },
-  more: { fontSize: 12, paddingHorizontal: Spacing.two + 2, paddingBottom: 6 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 7 },
+  more: { fontSize: 12, paddingBottom: 4 },
 });
