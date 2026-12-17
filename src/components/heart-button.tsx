@@ -26,6 +26,7 @@ export function useThingStats(kind: Heartable['kind'], key: string) {
  * - `photo`: a small white bookmark in a soft dark circle, for the corner of a photo card.
  * - `text`: a bookmark and its count in a line of text, for a page's header.
  * - `stat`: a small bookmark and its count (0 too) in a card's icon row under the photo (CardStats `save`).
+ * - `round`: a bookmark in a small outlined circle, beside the + on a plan of someone else's trip.
  * Sits happily inside a card link: tapping it doesn't open the card.
  */
 export function HeartButton({
@@ -36,7 +37,7 @@ export function HeartButton({
   withLabel,
 }: {
   thing: Heartable;
-  look?: 'photo' | 'text' | 'stat';
+  look?: 'photo' | 'text' | 'stat' | 'round';
   showCount?: boolean;
   light?: boolean;
   /** Text look: "Save" / "Saved" beside the bookmark. */
@@ -93,6 +94,25 @@ export function HeartButton({
     return error ? button : <HoverHint label={hint}>{button}</HoverHint>;
   }
 
+  if (look === 'round') {
+    const button = (
+      <Pressable
+        onPress={press}
+        hitSlop={8}
+        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+          styles.round,
+          { borderColor: hearted || hovered ? Accent : theme.backgroundSelected },
+          pressed && { backgroundColor: theme.backgroundElement },
+        ]}
+        accessibilityRole="button"
+        accessibilityState={{ selected: hearted }}
+        accessibilityLabel={error ?? label}>
+        <LineIcon name="bookmark" color={hearted ? Accent : theme.textSecondary} fill={hearted ? Accent : undefined} size={14} />
+      </Pressable>
+    );
+    return <HoverHint label={error ?? (hearted ? 'Saved · tap to remove' : 'Save to My travel')} below align="right">{button}</HoverHint>;
+  }
+
   if (look === 'text') {
     const color = hearted ? Accent : light ? '#ffffff' : theme.text;
     return (
@@ -142,6 +162,7 @@ export function HeartButton({
 }
 
 const styles = StyleSheet.create({
+  round: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   text: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingHorizontal: Spacing.one, paddingVertical: 2, alignSelf: 'flex-start' },
   photo: {
     position: 'absolute',

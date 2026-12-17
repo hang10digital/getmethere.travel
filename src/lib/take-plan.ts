@@ -1,5 +1,8 @@
 import { openTripPicker } from '@/components/trip-pick-state';
+import { itemIsListed, placeKeyOf } from '@/lib/discover';
+import type { Heartable } from '@/lib/hearts';
 import { askToJoin } from '@/lib/join-prompt';
+import { itemPlaceName } from '@/lib/plan-kind';
 import { getState, selectCurrentUser, type NewItem } from '@/lib/store';
 import type { FlightLeg, ItemDetails, ItineraryItem } from '@/lib/types';
 
@@ -67,4 +70,19 @@ export function takePlan(item: ItineraryItem) {
     return;
   }
   openTripPicker({ name: item.title.trim(), where: planWhere(item), items: [takeablePlan(item)] });
+}
+
+/**
+ * What Save keeps for a plan: its real place (a hotel, a sight, a restaurant) or its lounge, the same
+ * saved thing as that place's own card and page. Null for drives, flights, towns and loose ideas, and
+ * for everyday stops, which have no public page (same rule as hasPlacePage in place-card.tsx).
+ */
+export function planHeart(plan: Pick<ItineraryItem, 'category' | 'subtype' | 'title' | 'details'>): Heartable | null {
+  const d = plan.details;
+  if (d.loungeId) return { kind: 'lounge', key: d.loungeId, name: plan.title.trim() };
+  const real =
+    ((plan.category === 'stay' && plan.subtype !== 'rental') || (plan.category === 'activity' && itemPlaceName(plan) !== null)) && itemIsListed(plan);
+  if (!real) return null;
+  const name = itemPlaceName(plan) ?? plan.title.trim();
+  return { kind: 'place', key: placeKeyOf(name, d.location), name, category: plan.category, subtype: plan.subtype, location: d.location, photoUrl: takeablePlan({ ...plan, time: null }).details.photoUrl };
 }
