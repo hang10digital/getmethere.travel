@@ -32,8 +32,9 @@ const ANSWERED: { value: Answered; label: string }[] = [
 ];
 const selectAllItems = (s: State) => s.items;
 
-type Mine = 'all' | 'mine' | 'home' | 'been' | 'going';
-const MINE_LABEL: Record<Mine, string> = { all: 'Everywhere', mine: 'For you', home: 'Where you live', been: "Where you've been", going: "Where you're going" };
+type Mine = 'all' | 'mine' | 'home' | 'been' | 'going' | 'asked' | 'answered';
+const MINE_LABEL: Record<Mine, string> = { all: 'Everywhere', mine: 'For you', home: 'Where you live', been: "Where you've been", going: "Where you're going", asked: 'Asked by you', answered: 'Answered by you' };
+const BY_ME: Mine[] = ['asked', 'answered'];
 
 /**
  * Your cities for "For you" (Mark, 2026-12-17): your home city, cities on trips that have ended (you can
@@ -72,13 +73,14 @@ function useMyCities(): { home: string[]; been: string[]; going: string[] } {
  */
 export default function QuestionsScreen() {
   usePageMeta({ title: 'Travel questions answered by travellers', description: 'Ask about any city, neighbourhood or place and get answers from people who’ve been.' });
-  const params = useLocalSearchParams<{ city?: string; ask?: string }>();
+  const params = useLocalSearchParams<{ city?: string; ask?: string; show?: string }>();
   const user = useStore(selectCurrentUser);
   const [cities, setCities] = useState<{ key: string; name: string; questions: number }[]>([]);
   const [city, setCity] = useState<string>(ALL);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<QaSort>('new');
-  const [mineChoice, setMine] = useState<Mine | null>(null);
+  // ?show=asked|answered opens your own questions (linked from your profile menu).
+  const [mineChoice, setMine] = useState<Mine | null>(BY_ME.includes(params.show as Mine) ? (params.show as Mine) : null);
   const [answered, setAnswered] = useState<Answered>('all');
   const my = useMyCities();
   const [asking, setAsking] = useState<{ start: string } | null>(params.ask ? { start: String(params.ask) } : null);
@@ -104,20 +106,21 @@ export default function QuestionsScreen() {
   // in the link, or a question to ask, opens everywhere instead.
   const homeHasQs = !!my.home[0] && cities.some((c) => c.key === my.home[0]);
   const mine: Mine = mineChoice ?? (user && homeHasQs && !params.city && !params.ask ? 'home' : 'all');
-  const myCities = mine === 'all' ? undefined : mine === 'mine' ? [...new Set([...my.home, ...my.been, ...my.going])] : my[mine];
+  const byMe = mine === 'asked' || mine === 'answered' ? mine : undefined;
+  const myCities = mine === 'all' || byMe ? undefined : mine === 'mine' ? [...new Set([...my.home, ...my.been, ...my.going])] : my[mine as 'home' | 'been' | 'going'];
   const answeredQ = answered === 'all' ? undefined : answered === 'yes';
-  const key = JSON.stringify({ city, q, sort, version, myCities, answeredQ });
+  const key = JSON.stringify({ city, q, sort, version, myCities, answeredQ, byMe });
   const found = usePagedSearch<QaQuestion>(key, async (offset, limit) => {
-    const r = await loadQuestions({ city: city || undefined, cities: myCities, answered: answeredQ, query: q, sort, offset, limit });
+    const r = await loadQuestions({ city: city || undefined, cities: myCities, answered: answeredQ, by: byMe, query: q, sort, offset, limit });
     return { rows: r.list, total: r.total };
   });
   const cityName = cities.find((c) => c.key === city)?.name ?? (city ? city.replace(/\b\w/g, (m) => m.toUpperCase()) : '');
   const options = useMemo(() => [{ value: ALL, label: 'Everywhere' }, ...cities.map((c) => ({ value: c.key, label: `${c.name} (${c.questions})` }))], [cities]);
   const mineOptions = (Object.keys(MINE_LABEL) as Mine[])
-    .filter((m) => m === 'all' || (m === 'mine' ? my.home.length + my.been.length + my.going.length > 0 : my[m].length > 0))
+    .filter((m) => m === 'all' || BY_ME.includes(m) || (m === 'mine' ? my.home.length + my.been.length + my.going.length > 0 : my[m as 'home' | 'been' | 'going'].length > 0))
     .map((m) => ({ value: m, label: MINE_LABEL[m] }));
   // Why a question is here, on "For you": you live there, you've been (so you can answer), or you're going.
-  const tag = (x: QaQuestion) => (mine === 'all' ? null : my.been.includes(x.cityKey) ? "You've been" : my.home.includes(x.cityKey) ? 'Where you live' : my.going.includes(x.cityKey) ? 'Your trip' : null);
+  const tag = (x: QaQuestion) => (mine === 'all' ? null : mine === 'asked' ? null : mine === 'answered' ? null : my.been.includes(x.cityKey) ? "You've been" : my.home.includes(x.cityKey) ? 'Where you live' : my.going.includes(x.cityKey) ? 'Your trip' : null);
   const ask = () => (user ? setAsking({ start: '' }) : askToJoin({ reason: 'qanda', resume: () => setAsking({ start: '' }) }));
 
   return (
@@ -126,7 +129,7 @@ export default function QuestionsScreen() {
       <View style={styles.head}>
         <View style={{ flexShrink: 1, gap: 2 }}>
           <ThemedText type="subtitle" style={styles.title}>
-            {city ? `Questions about ${cityName}` : mine === 'home' ? `Questions about ${cities.find((c) => c.key === my.home[0])?.name ?? 'where you live'}` : mine !== 'all' ? 'Questions for you' : 'Questions from travellers'}
+            {city ? `Questions about ${cityName}` : mine === 'home' ? `Questions about ${cities.find((c) => c.key === my.home[0])?.name ?? 'where you live'}` : mine === 'asked' ? 'Questions you asked' : mine === 'answered' ? 'Questions you answered' : mine !== 'all' ? 'Questions for you' : 'Questions from travellers'}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {QA_TAGLINE}
