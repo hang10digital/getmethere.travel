@@ -808,6 +808,7 @@ async function searchRoutes(ctx: Ctx, input: Record<string, unknown>): Promise<s
         kind: 'route',
         slug: r.slug,
         names: r.names,
+        countries: r.countries,
         nights: r.nights,
         modes: r.modes,
         travellers: Number(r.travellers),

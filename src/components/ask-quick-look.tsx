@@ -1,69 +1,108 @@
-import { Image } from '@/components/image';
-import { LinearGradient } from 'expo-linear-gradient';
-import { router, type Href } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image } from "@/components/image";
+import { LinearGradient } from "expo-linear-gradient";
+import { router, type Href } from "expo-router";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HeartButton } from '@/components/heart-button';
-import { LineIcon } from '@/components/line-icon';
-import { Photo } from '@/components/place-card';
-import { PlaceInfoSheet } from '@/components/place-info-sheet';
-import { ResourcePreview } from '@/components/resource-sheet';
-import { asItem } from '@/components/save-to-trip';
-import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
-import { ThemedText } from '@/components/themed-text';
-import { openTripPicker } from '@/components/trip-pick-state';
-import { pickTripFor, TripSaveBar } from '@/components/trip-save';
-import { Button } from '@/components/ui';
-import { Accent, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { usePopupEdge } from '@/hooks/use-popup-edge';
-import { openPartner } from '@/lib/affiliate';
-import { copyTrip, PlanLimitError } from '@/lib/api';
-import { askCardPath, PHOTO_CARD_KINDS, type AskCard } from '@/lib/ask-cards';
-import { airlineLogoUrl } from '@/lib/airlines';
-import { areaHeartKey, dayHeartKey, guideHeartKey } from '@/lib/hearts';
-import { askToJoin } from '@/lib/join-prompt';
-import { standInFor } from '@/lib/stock-photos';
-import { selectCurrentUser, useStore } from '@/lib/store';
-import type { TripResource } from '@/lib/trip-resources';
-import type { Category, ItineraryItem } from '@/lib/types';
+import { HeartButton } from "@/components/heart-button";
+import { LineIcon } from "@/components/line-icon";
+import { Photo } from "@/components/place-card";
+import { PlaceInfoSheet } from "@/components/place-info-sheet";
+import { ResourcePreview } from "@/components/resource-sheet";
+import { RouteLook } from "@/components/route-look";
+import { asItem } from "@/components/save-to-trip";
+import { SheetGrab, useSwipeDown } from "@/components/swipe-sheet";
+import { ThemedText } from "@/components/themed-text";
+import { openTripPicker } from "@/components/trip-pick-state";
+import { pickTripFor, TripSaveBar } from "@/components/trip-save";
+import { Button } from "@/components/ui";
+import { Accent, Spacing } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
+import { usePopupEdge } from "@/hooks/use-popup-edge";
+import { openPartner } from "@/lib/affiliate";
+import { copyTrip, PlanLimitError } from "@/lib/api";
+import { askCardPath, PHOTO_CARD_KINDS, type AskCard } from "@/lib/ask-cards";
+import { airlineLogoUrl } from "@/lib/airlines";
+import { buildHref, routeStayIdeas } from "@/lib/route-plan";
+import { areaHeartKey, dayHeartKey, guideHeartKey } from "@/lib/hearts";
+import { askToJoin } from "@/lib/join-prompt";
+import { standInFor } from "@/lib/stock-photos";
+import { selectCurrentUser, useStore } from "@/lib/store";
+import type { TripResource } from "@/lib/trip-resources";
+import type { Category, ItineraryItem } from "@/lib/types";
 
 /** The cards a quick look can show: the ones with a page of their own (or a ticket link). */
-export type LookCard = Extract<AskCard, { kind: (typeof PHOTO_CARD_KINDS)[number] }>;
+export type LookCard = Extract<
+  AskCard,
+  { kind: (typeof PHOTO_CARD_KINDS)[number] }
+>;
 
 const SIDE_W = 460;
+const BIG_KEY = "quick-look-big";
+
+function readBig(): boolean {
+  try {
+    return (
+      typeof localStorage !== "undefined" &&
+      localStorage.getItem(BIG_KEY) === "1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function writeBig(on: boolean) {
+  try {
+    if (typeof localStorage !== "undefined")
+      localStorage.setItem(BIG_KEY, on ? "1" : "0");
+  } catch {
+    // private mode: just not remembered
+  }
+}
 /** The Ask AI side panel's width (ask-bubble.tsx): a quick look from the panel opens beside it. */
 const PANEL_W = 420;
 
-const KICKER: Record<LookCard['kind'], string> = {
-  city: 'City',
-  trip: 'Trip',
-  place: 'Place',
-  experience: 'Tickets',
-  guide: 'Travel guide',
-  airport: 'Airport',
-  list: 'List',
-  day: 'Sample day',
-  area: 'Neighbourhood',
-  airline: 'Airline',
-  brand: 'Hotel group',
-  rewards: 'Rewards program',
-  card: 'Card guide',
-  howto: 'Points how-to',
-  event: 'Event',
-  route: 'Route',
+const KICKER: Record<LookCard["kind"], string> = {
+  city: "City",
+  trip: "Trip",
+  place: "Place",
+  experience: "Tickets",
+  guide: "Travel guide",
+  airport: "Airport",
+  list: "List",
+  day: "Sample day",
+  area: "Neighbourhood",
+  airline: "Airline",
+  brand: "Hotel group",
+  rewards: "Rewards program",
+  card: "Card guide",
+  howto: "Points how-to",
+  event: "Event",
+  route: "Route",
 };
 
-const resourceOf = (kind: TripResource['kind'], key: string, name: string, location?: string): TripResource => ({
-  tripId: '',
+const resourceOf = (
+  kind: TripResource["kind"],
+  key: string,
+  name: string,
+  location?: string,
+): TripResource => ({
+  tripId: "",
   kind,
   key,
   name,
   location,
-  addedBy: '',
-  createdAt: '',
+  addedBy: "",
+  createdAt: "",
 });
 
 /**
@@ -71,12 +110,31 @@ const resourceOf = (kind: TripResource['kind'], key: string, name: string, locat
  * (beside the Ask AI panel when opened from it), a bottom sheet on phones. ‹ › steps through the
  * answer's other cards. Trips and guides list their places, places show their facts and votes.
  */
-export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards: LookCard[]; index: number; onIndex: (i: number) => void; onClose: () => void; beside?: boolean }) {
+export function AskQuickLook({
+  cards,
+  index,
+  onIndex,
+  onClose,
+  beside,
+}: {
+  cards: LookCard[];
+  index: number;
+  onIndex: (i: number) => void;
+  onClose: () => void;
+  beside?: boolean;
+}) {
   const theme = useTheme();
   const edge = usePopupEdge();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const phone = width < 760;
+  // Bigger view: a large popup in the middle instead of the side panel (like Ask AI's expand). Remembered.
+  const [bigPick, setBigPick] = useState(readBig);
+  const big = bigPick && !phone;
+  const toggleBig = () => {
+    setBigPick(!bigPick);
+    writeBig(!bigPick);
+  };
   const swipe = useSwipeDown(onClose, phone);
   const card = cards[index];
   const count = cards.length;
@@ -84,14 +142,16 @@ export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards
 
   // Arrow keys step through the cards, Escape closes (web).
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (count > 1 && e.key === 'ArrowRight') onIndex((index + 1) % count);
-      else if (count > 1 && e.key === 'ArrowLeft') onIndex((index - 1 + count) % count);
+      if (e.key === "Escape") onClose();
+      else if (count > 1 && e.key === "ArrowRight")
+        onIndex((index + 1) % count);
+      else if (count > 1 && e.key === "ArrowLeft")
+        onIndex((index - 1 + count) % count);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [index, count, onIndex, onClose]);
 
   if (!card) return null;
@@ -107,61 +167,148 @@ export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards
     <Pressable
       onPress={() => step(dir)}
       accessibilityRole="button"
-      accessibilityLabel={dir < 0 ? 'Previous card' : 'Next card'}
+      accessibilityLabel={dir < 0 ? "Previous card" : "Next card"}
       hitSlop={6}
-      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.navButton, { borderColor: theme.backgroundSelected }, hovered && { borderColor: Accent }]}>
-      <LineIcon name={dir < 0 ? 'chevronLeft' : 'chevronRight'} color={theme.text} size={16} />
+      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.navButton,
+        { borderColor: theme.backgroundSelected },
+        hovered && { borderColor: Accent },
+      ]}
+    >
+      <LineIcon
+        name={dir < 0 ? "chevronLeft" : "chevronRight"}
+        color={theme.text}
+        size={16}
+      />
     </Pressable>
   );
 
   const head = (
-    <View style={[styles.head, { borderBottomColor: theme.backgroundSelected }]}>
+    <View
+      style={[styles.head, { borderBottomColor: theme.backgroundSelected }]}
+    >
       <ThemedText type="smallBold" style={styles.headKicker} numberOfLines={1}>
-        {card.kind === 'howto' && card.path.startsWith('/news/') ? 'Travel news' : card.kind === 'howto' && card.path.startsWith('/how-to') ? (card.path.startsWith('/how-to/currency') ? 'Travel tool' : 'Travel how-to') : KICKER[card.kind]}
+        {card.kind === "howto" && card.path.startsWith("/news/")
+          ? "Travel news"
+          : card.kind === "howto" && card.path.startsWith("/how-to")
+            ? card.path.startsWith("/how-to/currency")
+              ? "Travel tool"
+              : "Travel how-to"
+            : KICKER[card.kind]}
       </ThemedText>
       {count > 1 ? (
         <View style={styles.nav}>
           {navButton(-1)}
-          <ThemedText type="small" themeColor="textSecondary" style={{ minWidth: 44, textAlign: 'center' }}>
+          <ThemedText
+            type="small"
+            themeColor="textSecondary"
+            style={{ minWidth: 44, textAlign: "center" }}
+          >
             {index + 1} of {count}
           </ThemedText>
           {navButton(1)}
         </View>
       ) : null}
-      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={styles.close}>
+      {!phone ? (
+        <Pressable
+          onPress={toggleBig}
+          accessibilityRole="button"
+          accessibilityLabel={big ? "Smaller view" : "Bigger view"}
+          hitSlop={6}
+          style={styles.close}
+        >
+          <LineIcon
+            name={big ? "shrink" : "expand"}
+            color={theme.textSecondary}
+            size={16}
+          />
+        </Pressable>
+      ) : null}
+      <Pressable
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Close"
+        hitSlop={10}
+        style={styles.close}
+      >
         <LineIcon name="x" color={theme.text} size={18} />
       </Pressable>
     </View>
   );
 
   const foot = (
-    <View style={[styles.foot, { borderTopColor: theme.backgroundSelected, paddingBottom: Spacing.three + (phone ? insets.bottom : 0) }]}>
-      <Actions card={card} onOpenFull={path ? openFull : undefined} onClose={onClose} />
+    <View
+      style={[
+        styles.foot,
+        {
+          borderTopColor: theme.backgroundSelected,
+          paddingBottom: Spacing.three + (phone ? insets.bottom : 0),
+        },
+      ]}
+    >
+      <Actions
+        card={card}
+        onOpenFull={path ? openFull : undefined}
+        onClose={onClose}
+      />
     </View>
   );
 
   const frame = (
     <>
       {head}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: Spacing.three, gap: Spacing.three }}>
-        <Body key={`${card.kind}-${index}`} card={card} />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[
+          { padding: big ? Spacing.four : Spacing.three, gap: Spacing.three },
+          big && styles.bigInner,
+        ]}
+      >
+        <Body key={`${card.kind}-${index}`} card={card} big={big} />
       </ScrollView>
-      {foot}
+      <View style={big ? styles.bigInner : undefined}>{foot}</View>
     </>
   );
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable
+        style={styles.backdrop}
+        onPress={onClose}
+        accessibilityLabel="Close"
+      />
       {phone ? (
         <View style={styles.phoneWrap} pointerEvents="box-none">
-          <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }, edge]} accessibilityViewIsModal>
+          <View
+            ref={swipe}
+            style={[styles.sheet, { backgroundColor: theme.background }, edge]}
+            accessibilityViewIsModal
+          >
             <SheetGrab onClose={onClose} />
             {frame}
           </View>
         </View>
+      ) : big ? (
+        <View style={styles.bigWrap} pointerEvents="box-none">
+          <View
+            style={[styles.popup, { backgroundColor: theme.background }]}
+            accessibilityViewIsModal
+          >
+            {frame}
+          </View>
+        </View>
       ) : (
-        <View style={[styles.side, { right, backgroundColor: theme.background, borderLeftColor: theme.backgroundSelected }]} accessibilityViewIsModal>
+        <View
+          style={[
+            styles.side,
+            {
+              right,
+              backgroundColor: theme.background,
+              borderLeftColor: theme.backgroundSelected,
+            },
+          ]}
+          accessibilityViewIsModal
+        >
           {frame}
         </View>
       )}
@@ -171,13 +318,21 @@ export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards
 }
 
 /** The card's own look: title and facts, then what's in it. */
-function Body({ card }: { card: LookCard }) {
-  if (card.kind === 'city') {
-    const facts = [card.trips ? `${card.trips} shared ${card.trips === 1 ? 'trip' : 'trips'}` : '', card.things ? `${card.things} things to do` : ''].filter(Boolean);
+function Body({ card, big }: { card: LookCard; big?: boolean }) {
+  if (card.kind === "city") {
+    const facts = [
+      card.trips
+        ? `${card.trips} shared ${card.trips === 1 ? "trip" : "trips"}`
+        : "",
+      card.things ? `${card.things} things to do` : "",
+    ].filter(Boolean);
     return (
       <>
-        <Banner colors={['#0B5D73', '#0E9F8B']} icon="🏙️" image={card.photo} />
-        <Title title={card.name} sub={[card.country, ...facts].filter(Boolean).join(' · ')} />
+        <Banner colors={["#0B5D73", "#0E9F8B"]} icon="🏙️" image={card.photo} />
+        <Title
+          title={card.name}
+          sub={[card.country, ...facts].filter(Boolean).join(" · ")}
+        />
         {card.styles.length ? <Chips items={card.styles} /> : null}
         {card.weather ? (
           <ThemedText type="small" style={{ lineHeight: 20 }}>
@@ -185,84 +340,153 @@ function Body({ card }: { card: LookCard }) {
           </ThemedText>
         ) : null}
         <ThemedText type="small" themeColor="textSecondary">
-          The full page has things to do, where to eat and stay, neighbourhoods, sample days and trips travellers shared.
+          The full page has things to do, where to eat and stay, neighbourhoods,
+          sample days and trips travellers shared.
         </ThemedText>
       </>
     );
   }
-  if (card.kind === 'place') {
+  if (card.kind === "place") {
     const item: ItineraryItem = {
       id: `ask-${card.cityKey}/${card.slug}`,
-      tripId: '',
+      tripId: "",
       category: card.category as Category,
-      subtype: card.subtype ?? 'other',
+      subtype: card.subtype ?? "other",
       title: card.name,
       day: null,
       time: null,
-      details: { location: card.location ?? card.cityKey, photoUrl: card.photo },
-      createdBy: '',
+      details: {
+        location: card.location ?? card.cityKey,
+        photoUrl: card.photo,
+      },
+      createdBy: "",
     };
-    return <PlaceInfoSheet item={item} photoUrl={card.photo} onClose={() => {}} embedded />;
+    return (
+      <PlaceInfoSheet
+        item={item}
+        photoUrl={card.photo}
+        onClose={() => {}}
+        embedded
+      />
+    );
   }
-  if (card.kind === 'trip') {
-    const facts = [card.days ? `${card.days} ${card.days === 1 ? 'day' : 'days'}` : '', card.saves ? `${card.saves} ${card.saves === 1 ? 'save' : 'saves'}` : '', card.from ? `From ${card.from}` : ''].filter(Boolean);
+  if (card.kind === "trip") {
+    const facts = [
+      card.days ? `${card.days} ${card.days === 1 ? "day" : "days"}` : "",
+      card.saves ? `${card.saves} ${card.saves === 1 ? "save" : "saves"}` : "",
+      card.from ? `From ${card.from}` : "",
+    ].filter(Boolean);
     return (
       <>
-        <Title title={card.title} sub={facts.join(' · ')} />
+        <Title title={card.title} sub={facts.join(" · ")} />
         {card.styles.length ? <Chips items={card.styles} /> : null}
         {card.places.length ? (
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-            Places: {card.places.join(', ')}
+            Places: {card.places.join(", ")}
           </ThemedText>
         ) : null}
-        <ResourcePreview resource={resourceOf('trip', card.id, card.title, card.destination)} />
+        <ResourcePreview
+          resource={resourceOf("trip", card.id, card.title, card.destination)}
+        />
       </>
     );
   }
-  if (card.kind === 'guide') {
+  if (card.kind === "guide") {
     return (
       <>
-        <Banner colors={['#1d3b4a', '#0E9F8B']} icon="📖" />
+        <Banner colors={["#1d3b4a", "#0E9F8B"]} icon="📖" />
         <Title title={card.title} />
-        <ResourcePreview resource={resourceOf('guide', guideHeartKey(card.cityKey, card.areaKey), card.title, card.cityKey)} />
+        <ResourcePreview
+          resource={resourceOf(
+            "guide",
+            guideHeartKey(card.cityKey, card.areaKey),
+            card.title,
+            card.cityKey,
+          )}
+        />
       </>
     );
   }
-  if (card.kind === 'list') {
+  if (card.kind === "list") {
     return (
       <>
-        {card.photo ? <Banner colors={['#5b3b8c', '#0E9F8B']} icon="" image={card.photo} /> : null}
-        <Title title={card.title} sub={[`${card.places} places`, card.saves ? `${card.saves} ${card.saves === 1 ? 'save' : 'saves'}` : '', card.ranked ? 'Ranked' : ''].filter(Boolean).join(' · ')} />
-        <ResourcePreview resource={resourceOf('list', card.id, card.title, card.cityKey)} />
+        {card.photo ? (
+          <Banner colors={["#5b3b8c", "#0E9F8B"]} icon="" image={card.photo} />
+        ) : null}
+        <Title
+          title={card.title}
+          sub={[
+            `${card.places} places`,
+            card.saves
+              ? `${card.saves} ${card.saves === 1 ? "save" : "saves"}`
+              : "",
+            card.ranked ? "Ranked" : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        />
+        <ResourcePreview
+          resource={resourceOf("list", card.id, card.title, card.cityKey)}
+        />
       </>
     );
   }
-  if (card.kind === 'day') {
+  if (card.kind === "day") {
     return (
       <>
-        <Title title={card.title} sub={card.month ? `A real traveller’s day in ${card.month}` : 'A real traveller’s day'} />
-        <ResourcePreview resource={resourceOf('day', dayHeartKey(card.cityKey, card.dayId), card.title, card.cityKey)} />
+        <Title
+          title={card.title}
+          sub={
+            card.month
+              ? `A real traveller’s day in ${card.month}`
+              : "A real traveller’s day"
+          }
+        />
+        <ResourcePreview
+          resource={resourceOf(
+            "day",
+            dayHeartKey(card.cityKey, card.dayId),
+            card.title,
+            card.cityKey,
+          )}
+        />
       </>
     );
   }
-  if (card.kind === 'area') {
+  if (card.kind === "area") {
     return (
       <>
-        <Banner colors={['#0B5D73', '#3b8fa8']} icon="🏘️" />
+        <Banner colors={["#0B5D73", "#3b8fa8"]} icon="🏘️" />
         <Title title={card.name} />
         {card.tags.length ? <Chips items={card.tags} /> : null}
         <ThemedText type="small" style={{ lineHeight: 20 }}>
           {card.blurb}
         </ThemedText>
-        <ResourcePreview resource={resourceOf('area', areaHeartKey(card.cityKey, card.areaKey), card.name, card.cityKey)} />
+        <ResourcePreview
+          resource={resourceOf(
+            "area",
+            areaHeartKey(card.cityKey, card.areaKey),
+            card.name,
+            card.cityKey,
+          )}
+        />
       </>
     );
   }
-  if (card.kind === 'airline') {
+  if (card.kind === "airline") {
     return (
       <>
-        <Banner colors={['#20304a', '#3b6fa8']} icon="" logo={airlineLogoUrl(card.code)} />
-        <Title title={`${card.name} (${card.code})`} sub={[card.alliance ?? 'No alliance', card.country].filter(Boolean).join(' · ')} />
+        <Banner
+          colors={["#20304a", "#3b6fa8"]}
+          icon=""
+          logo={airlineLogoUrl(card.code)}
+        />
+        <Title
+          title={`${card.name} (${card.code})`}
+          sub={[card.alliance ?? "No alliance", card.country]
+            .filter(Boolean)
+            .join(" · ")}
+        />
         {card.summary ? (
           <ThemedText type="small" style={{ lineHeight: 20 }}>
             {card.summary}
@@ -270,21 +494,25 @@ function Body({ card }: { card: LookCard }) {
         ) : null}
         <Facts
           rows={[
-            card.loyalty ? ['Rewards program', card.loyalty] : null,
-            card.hubs.length ? ['Hubs', card.hubs.join(' · ')] : null,
+            card.loyalty ? ["Rewards program", card.loyalty] : null,
+            card.hubs.length ? ["Hubs", card.hubs.join(" · ")] : null,
           ]}
         />
         <ThemedText type="small" themeColor="textSecondary">
-          The full page has its cabins, lounges, bags and how to earn and use its miles.
+          The full page has its cabins, lounges, bags and how to earn and use
+          its miles.
         </ThemedText>
       </>
     );
   }
-  if (card.kind === 'brand') {
+  if (card.kind === "brand") {
     return (
       <>
-        <Banner colors={['#3a2b4a', '#8a5a9a']} icon="🏨" />
-        <Title title={card.name} sub={card.loyalty ? `Rewards: ${card.loyalty}` : 'No points program'} />
+        <Banner colors={["#3a2b4a", "#8a5a9a"]} icon="🏨" />
+        <Title
+          title={card.name}
+          sub={card.loyalty ? `Rewards: ${card.loyalty}` : "No points program"}
+        />
         <ThemedText type="small" style={{ lineHeight: 20 }}>
           {card.summary}
         </ThemedText>
@@ -292,10 +520,19 @@ function Body({ card }: { card: LookCard }) {
       </>
     );
   }
-  if (card.kind === 'rewards') {
+  if (card.kind === "rewards") {
     return (
       <>
-        <Banner colors={['#6b4e10', '#c8962a']} icon={card.programKind === 'card' ? '💳' : card.programKind === 'hotel' ? '🏨' : '✈️'} />
+        <Banner
+          colors={["#6b4e10", "#c8962a"]}
+          icon={
+            card.programKind === "card"
+              ? "💳"
+              : card.programKind === "hotel"
+                ? "🏨"
+                : "✈️"
+          }
+        />
         <Title title={card.name} sub={`By ${card.by} · earns ${card.unit}`} />
         <ThemedText type="small" style={{ lineHeight: 20 }}>
           {card.summary}
@@ -313,13 +550,17 @@ function Body({ card }: { card: LookCard }) {
       </>
     );
   }
-  if (card.kind === 'card') {
+  if (card.kind === "card") {
     return (
       <>
-        <Banner colors={['#1d2b3a', '#4a6a8a']} icon="💳" />
-        <Title title={card.name} sub={[card.fee, card.programName].filter(Boolean).join(' · ')} />
+        <Banner colors={["#1d2b3a", "#4a6a8a"]} icon="💳" />
+        <Title
+          title={card.name}
+          sub={[card.fee, card.programName].filter(Boolean).join(" · ")}
+        />
         <ThemedText type="small" style={{ lineHeight: 20 }}>
-          Best for {card.bestFor.charAt(0).toLowerCase() + card.bestFor.slice(1)}
+          Best for{" "}
+          {card.bestFor.charAt(0).toLowerCase() + card.bestFor.slice(1)}
         </ThemedText>
         {card.offer ? (
           <ThemedText type="smallBold" style={{ lineHeight: 20 }}>
@@ -332,21 +573,48 @@ function Body({ card }: { card: LookCard }) {
           </ThemedText>
         ))}
         {card.cons.map((c) => (
-          <ThemedText key={c} type="small" themeColor="textSecondary" style={{ lineHeight: 20 }}>
+          <ThemedText
+            key={c}
+            type="small"
+            themeColor="textSecondary"
+            style={{ lineHeight: 20 }}
+          >
             − {c}
           </ThemedText>
         ))}
         <ThemedText type="small" themeColor="textSecondary">
-          General information, not financial advice. Terms change, so check the issuer&apos;s page before you apply.
+          General information, not financial advice. Terms change, so check the
+          issuer&apos;s page before you apply.
         </ThemedText>
       </>
     );
   }
-  if (card.kind === 'howto') {
+  if (card.kind === "howto") {
     return (
       <>
-        <Banner colors={['#0f4a44', '#0E9F8B']} icon={card.photo ? '' : card.path.startsWith('/how-to/currency') ? '💱' : '💡'} image={card.photo} />
-        <Title title={card.title} sub={card.path.startsWith('/news/') ? 'Travel news · with sources' : card.travel ? 'Travel how-to · checked against official sources' : card.path.startsWith('/how-to') ? 'Travel how-to' : 'Rewards'} />
+        <Banner
+          colors={["#0f4a44", "#0E9F8B"]}
+          icon={
+            card.photo
+              ? ""
+              : card.path.startsWith("/how-to/currency")
+                ? "💱"
+                : "💡"
+          }
+          image={card.photo}
+        />
+        <Title
+          title={card.title}
+          sub={
+            card.path.startsWith("/news/")
+              ? "Travel news · with sources"
+              : card.travel
+                ? "Travel how-to · checked against official sources"
+                : card.path.startsWith("/how-to")
+                  ? "Travel how-to"
+                  : "Rewards"
+          }
+        />
         <ThemedText type="small" style={{ lineHeight: 20 }}>
           {card.blurb}
         </ThemedText>
@@ -354,7 +622,12 @@ function Body({ card }: { card: LookCard }) {
           <View style={{ gap: 6 }}>
             <ThemedText type="smallBold">In this article</ThemedText>
             {card.sections.map((s) => (
-              <ThemedText key={s} type="small" themeColor="textSecondary" style={{ lineHeight: 20 }}>
+              <ThemedText
+                key={s}
+                type="small"
+                themeColor="textSecondary"
+                style={{ lineHeight: 20 }}
+              >
                 · {s}
               </ThemedText>
             ))}
@@ -363,10 +636,10 @@ function Body({ card }: { card: LookCard }) {
       </>
     );
   }
-  if (card.kind === 'airport') {
+  if (card.kind === "airport") {
     return (
       <>
-        <Banner colors={['#20304a', '#3b6fa8']} icon="✈️" />
+        <Banner colors={["#20304a", "#3b6fa8"]} icon="✈️" />
         <Title title={`${card.name} (${card.code})`} sub={card.place} />
         {card.toTown ? (
           <ThemedText type="small" style={{ lineHeight: 20 }}>
@@ -374,39 +647,39 @@ function Body({ card }: { card: LookCard }) {
           </ThemedText>
         ) : null}
         <ThemedText type="small" themeColor="textSecondary">
-          The full page has terminals, lounges, getting into town, parking and airport hotels.
+          The full page has terminals, lounges, getting into town, parking and
+          airport hotels.
         </ThemedText>
       </>
     );
   }
-  if (card.kind === 'route') {
+  if (card.kind === "route") return <RouteLook card={card} big={big} />;
+  if (card.kind === "event") {
     return (
       <>
-        <Banner colors={['#0B5D73', '#3b6fa8']} icon="🧭" />
-        <Title title={card.names.join(' → ')} sub={`${card.travellers} ${card.travellers === 1 ? 'traveller' : 'travellers'} took it`} />
+        <Banner colors={["#5a2a6b", "#d0603a"]} icon="🎉" image={card.photo} />
+        <Title title={card.name} sub={`${card.eventKind} · ${card.place}`} />
         <Facts
           rows={[
-            ...card.names.map((n, i): [string, string] => [n, card.nights[i] ? `usually ${card.nights[i]} ${card.nights[i] === 1 ? 'night' : 'nights'}` : 'a short stop']),
-            card.months ? ['When they go', card.months] : null,
+            ["Next dates", card.dates],
+            card.cost
+              ? [
+                  "Cost",
+                  card.cost === "free"
+                    ? "Free"
+                    : card.cost === "mixed"
+                      ? "Free and paid parts"
+                      : "Paid",
+                ]
+              : null,
           ]}
         />
-        <ThemedText type="small" themeColor="textSecondary">
-          The full page has a map, how people got between the cities, and their trips. Plan this route builds it with your own nights.
-        </ThemedText>
-      </>
-    );
-  }
-  if (card.kind === 'event') {
-    return (
-      <>
-        <Banner colors={['#5a2a6b', '#d0603a']} icon="🎉" image={card.photo} />
-        <Title title={card.name} sub={`${card.eventKind} · ${card.place}`} />
-        <Facts rows={[['Next dates', card.dates], card.cost ? ['Cost', card.cost === 'free' ? 'Free' : card.cost === 'mixed' ? 'Free and paid parts' : 'Paid'] : null]} />
         <ThemedText type="small" style={{ lineHeight: 20 }}>
           {card.summary}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          The full page has the next few years&apos; dates, the official site and our sources.
+          The full page has the next few years&apos; dates, the official site
+          and our sources.
         </ThemedText>
       </>
     );
@@ -414,17 +687,32 @@ function Body({ card }: { card: LookCard }) {
   return (
     <>
       <View style={styles.photo}>
-        <Photo id={`exp:${card.url}`} icon="🎟️" height={200} standIn={standInFor('activity', 'tour', card.title)} now />
+        <Photo
+          id={`exp:${card.url}`}
+          icon="🎟️"
+          height={200}
+          standIn={standInFor("activity", "tour", card.title)}
+          now
+        />
       </View>
       <Title title={card.title} sub={`${card.label} · by ${card.provider}`} />
       <ThemedText type="small" themeColor="textSecondary">
-        Tickets are sold by {card.provider}. Prices, times and what&apos;s included are on their page.
+        Tickets are sold by {card.provider}. Prices, times and what&apos;s
+        included are on their page.
       </ThemedText>
     </>
   );
 }
 
-function Actions({ card, onOpenFull, onClose }: { card: LookCard; onOpenFull?: () => void; onClose: () => void }) {
+function Actions({
+  card,
+  onOpenFull,
+  onClose,
+}: {
+  card: LookCard;
+  onOpenFull?: () => void;
+  onClose: () => void;
+}) {
   const user = useStore(selectCurrentUser);
   const [copying, setCopying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -432,15 +720,33 @@ function Actions({ card, onOpenFull, onClose }: { card: LookCard; onOpenFull?: (
   let add: (() => void) | null = null;
   let save: ReactNode = null;
   let main: ReactNode = null;
-  if (card.kind === 'city') {
-    const thing = { kind: 'city' as const, key: card.key, name: card.name, location: card.country, photoUrl: card.photo };
+  if (card.kind === "city") {
+    const thing = {
+      kind: "city" as const,
+      key: card.key,
+      name: card.name,
+      location: card.country,
+      photoUrl: card.photo,
+    };
     add = () => pickTripFor(thing);
     save = <HeartButton thing={thing} look="text" withLabel />;
-  } else if (card.kind === 'trip') {
-    add = () => pickTripFor({ kind: 'trip', key: card.id, name: card.title, location: card.destination, photoUrl: card.cover });
+  } else if (card.kind === "trip") {
+    add = () =>
+      pickTripFor({
+        kind: "trip",
+        key: card.id,
+        name: card.title,
+        location: card.destination,
+        photoUrl: card.cover,
+      });
     // Same as Copy on Discover trip cards: a private copy of the whole trip (copy_trip checks plan caps).
     copy = async () => {
-      if (!user) return askToJoin({ reason: 'copy', name: card.title, persist: { kind: 'copy-trip', tripId: card.id } });
+      if (!user)
+        return askToJoin({
+          reason: "copy",
+          name: card.title,
+          persist: { kind: "copy-trip", tripId: card.id },
+        });
       setCopying(true);
       setError(null);
       try {
@@ -450,50 +756,191 @@ function Actions({ card, onOpenFull, onClose }: { card: LookCard; onOpenFull?: (
       } catch (e) {
         if (e instanceof PlanLimitError) {
           onClose();
-          router.push('/pricing');
+          router.push("/pricing");
         } else setError((e as Error).message);
       } finally {
         setCopying(false);
       }
     };
-  } else if (card.kind === 'guide') {
+  } else if (card.kind === "guide") {
     const key = guideHeartKey(card.cityKey, card.areaKey);
-    add = () => pickTripFor({ kind: 'guide', key, name: card.title, location: card.cityKey });
-    save = <HeartButton thing={{ kind: 'guide', key, name: card.title, location: card.cityKey }} look="text" withLabel />;
-  } else if (card.kind === 'list' || card.kind === 'day' || card.kind === 'area') {
-    const key = card.kind === 'list' ? card.id : card.kind === 'day' ? dayHeartKey(card.cityKey, card.dayId) : areaHeartKey(card.cityKey, card.areaKey);
-    const name = card.kind === 'area' ? card.name : card.title;
-    add = () => pickTripFor({ kind: card.kind, key, name, location: card.cityKey });
-    save = <HeartButton thing={{ kind: card.kind, key, name, location: card.cityKey }} look="text" withLabel />;
-  } else if (card.kind === 'place') {
-    const place = { title: card.name, category: card.category as 'stay' | 'activity', subtype: card.subtype ?? 'other', location: card.location ?? card.cityKey, photoUrl: card.photo };
-    add = () => openTripPicker({ name: card.name, where: place.location, items: [asItem(place)] });
+    add = () =>
+      pickTripFor({
+        kind: "guide",
+        key,
+        name: card.title,
+        location: card.cityKey,
+      });
     save = (
       <HeartButton
-        thing={{ kind: 'place', key: `${card.cityKey}/${card.slug}`, name: card.name, category: place.category, subtype: place.subtype, location: place.location, photoUrl: card.photo }}
+        thing={{ kind: "guide", key, name: card.title, location: card.cityKey }}
         look="text"
         withLabel
       />
     );
-  } else if (card.kind === 'event') {
-    const place = { title: card.name, category: 'activity' as const, subtype: 'other', location: card.location ?? card.place, photoUrl: card.photo };
-    add = () => openTripPicker({ name: card.name, where: place.location, items: [asItem(place)] });
-    save = <HeartButton thing={{ kind: 'event', key: card.id, name: card.name, location: place.location, photoUrl: card.photo }} look="text" withLabel />;
-  } else if (card.kind === 'experience') {
-    main = <Button label="Get tickets ↗" onPress={() => openPartner(card.url)} />;
-    add = () => openTripPicker({ name: card.title, where: card.city, items: [asItem({ title: card.title, category: 'activity', subtype: 'tour', location: card.city })] });
+  } else if (
+    card.kind === "list" ||
+    card.kind === "day" ||
+    card.kind === "area"
+  ) {
+    const key =
+      card.kind === "list"
+        ? card.id
+        : card.kind === "day"
+          ? dayHeartKey(card.cityKey, card.dayId)
+          : areaHeartKey(card.cityKey, card.areaKey);
+    const name = card.kind === "area" ? card.name : card.title;
+    add = () =>
+      pickTripFor({ kind: card.kind, key, name, location: card.cityKey });
+    save = (
+      <HeartButton
+        thing={{ kind: card.kind, key, name, location: card.cityKey }}
+        look="text"
+        withLabel
+      />
+    );
+  } else if (card.kind === "place") {
+    const place = {
+      title: card.name,
+      category: card.category as "stay" | "activity",
+      subtype: card.subtype ?? "other",
+      location: card.location ?? card.cityKey,
+      photoUrl: card.photo,
+    };
+    add = () =>
+      openTripPicker({
+        name: card.name,
+        where: place.location,
+        items: [asItem(place)],
+      });
+    save = (
+      <HeartButton
+        thing={{
+          kind: "place",
+          key: `${card.cityKey}/${card.slug}`,
+          name: card.name,
+          category: place.category,
+          subtype: place.subtype,
+          location: place.location,
+          photoUrl: card.photo,
+        }}
+        look="text"
+        withLabel
+      />
+    );
+  } else if (card.kind === "event") {
+    const place = {
+      title: card.name,
+      category: "activity" as const,
+      subtype: "other",
+      location: card.location ?? card.place,
+      photoUrl: card.photo,
+    };
+    add = () =>
+      openTripPicker({
+        name: card.name,
+        where: place.location,
+        items: [asItem(place)],
+      });
+    save = (
+      <HeartButton
+        thing={{
+          kind: "event",
+          key: card.id,
+          name: card.name,
+          location: place.location,
+          photoUrl: card.photo,
+        }}
+        look="text"
+        withLabel
+      />
+    );
+  } else if (card.kind === "route") {
+    // + puts the cities in a trip as stay ideas; Plan this route opens the builder with the typical nights.
+    const name = card.names.join(" → ");
+    const plan = card.names.map((n, i) => ({
+      key: card.stops?.[i] ?? n.toLowerCase(),
+      name: n,
+      country: card.countries?.[i] || undefined,
+      nights: card.nights[i] || 2,
+    }));
+    add = () =>
+      openTripPicker({ name, newTripTitle: name, items: routeStayIdeas(plan) });
+    main = (
+      <Button
+        label="🧭 Plan this route"
+        onPress={() => {
+          onClose();
+          router.push(buildHref(plan) as Href);
+        }}
+      />
+    );
+    save = (
+      <HeartButton
+        thing={{
+          kind: "route",
+          key: card.slug,
+          name,
+          location: [...new Set((card.countries ?? []).filter(Boolean))].join(
+            ", ",
+          ),
+        }}
+        look="text"
+        withLabel
+      />
+    );
+  } else if (card.kind === "experience") {
+    main = (
+      <Button label="Get tickets ↗" onPress={() => openPartner(card.url)} />
+    );
+    add = () =>
+      openTripPicker({
+        name: card.title,
+        where: card.city,
+        items: [
+          asItem({
+            title: card.title,
+            category: "activity",
+            subtype: "tour",
+            location: card.city,
+          }),
+        ],
+      });
   }
   return (
     <View style={{ gap: Spacing.two }}>
       <View style={styles.actions}>
         {main}
-        {add ? <Button label="Add to trip" icon="+" variant={main || card.kind === 'place' ? 'secondary' : 'primary'} onPress={add} /> : null}
-        {copy ? <Button label={copying ? 'Copying…' : 'Copy trip'} icon="⧉" variant="secondary" disabled={copying} onPress={copy} accessibilityLabel="Copy this trip as your own" /> : null}
-        {onOpenFull ? <Button label="Open full page" variant={add ? 'tertiary' : 'primary'} onPress={onOpenFull} style={{ alignSelf: 'center', marginLeft: Spacing.two }} /> : null}
-        {save ? <View style={{ marginLeft: 'auto' }}>{save}</View> : null}
+        {add ? (
+          <Button
+            label="Add to trip"
+            icon="+"
+            variant={main || card.kind === "place" ? "secondary" : "primary"}
+            onPress={add}
+          />
+        ) : null}
+        {copy ? (
+          <Button
+            label={copying ? "Copying…" : "Copy trip"}
+            icon="⧉"
+            variant="secondary"
+            disabled={copying}
+            onPress={copy}
+            accessibilityLabel="Copy this trip as your own"
+          />
+        ) : null}
+        {onOpenFull ? (
+          <Button
+            label={card.kind === "route" ? "View details" : "Open full page"}
+            variant={add ? "tertiary" : "primary"}
+            onPress={onOpenFull}
+            style={{ alignSelf: "center", marginLeft: Spacing.two }}
+          />
+        ) : null}
+        {save ? <View style={{ marginLeft: "auto" }}>{save}</View> : null}
       </View>
       {error ? (
-        <ThemedText type="small" style={{ color: '#B42318' }}>
+        <ThemedText type="small" style={{ color: "#B42318" }}>
           {error}
         </ThemedText>
       ) : null}
@@ -516,13 +963,35 @@ function Title({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-function Banner({ colors, icon, image, logo }: { colors: [string, string]; icon: string; image?: string; logo?: string }) {
+function Banner({
+  colors,
+  icon,
+  image,
+  logo,
+}: {
+  colors: [string, string];
+  icon: string;
+  image?: string;
+  logo?: string;
+}) {
   return (
     <View style={[styles.photo, { height: image ? 160 : 110 }]}>
-      {image ? <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={colors} style={StyleSheet.absoluteFill} />}
+      {image ? (
+        <Image
+          source={{ uri: image }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+        />
+      ) : (
+        <LinearGradient colors={colors} style={StyleSheet.absoluteFill} />
+      )}
       {logo ? (
         <View style={styles.logoBox}>
-          <Image source={{ uri: logo }} style={{ width: 54, height: 54 }} contentFit="contain" />
+          <Image
+            source={{ uri: logo }}
+            style={{ width: 54, height: 54 }}
+            contentFit="contain"
+          />
         </View>
       ) : icon ? (
         <ThemedText style={{ fontSize: 34, lineHeight: 40 }}>{icon}</ThemedText>
@@ -554,7 +1023,10 @@ function Chips({ items, max = 5 }: { items: string[]; max?: number }) {
   return (
     <View style={styles.chips}>
       {items.slice(0, max).map((s) => (
-        <View key={s} style={[styles.chip, { backgroundColor: theme.backgroundElement }]}>
+        <View
+          key={s}
+          style={[styles.chip, { backgroundColor: theme.backgroundElement }]}
+        >
           <ThemedText type="small">{s}</ThemedText>
         </View>
       ))}
@@ -562,23 +1034,112 @@ function Chips({ items, max = 5 }: { items: string[]; max?: number }) {
   );
 }
 
-const shadow = { shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 30, shadowOffset: { width: -6, height: 0 }, elevation: 12 };
+const shadow = {
+  shadowColor: "#000",
+  shadowOpacity: 0.18,
+  shadowRadius: 30,
+  shadowOffset: { width: -6, height: 0 },
+  elevation: 12,
+};
 
 const styles = StyleSheet.create({
-  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
-  side: { position: 'absolute', top: 0, bottom: 0, width: SIDE_W, maxWidth: '100%', borderLeftWidth: StyleSheet.hairlineWidth, ...shadow },
-  phoneWrap: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { height: '88%', borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden', ...shadow },
-  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, borderBottomWidth: StyleSheet.hairlineWidth },
-  headKicker: { flex: 1, textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12 },
-  nav: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  navButton: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  foot: { paddingHorizontal: Spacing.three, paddingTop: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
-  photo: { borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  logoBox: { width: 72, height: 72, borderRadius: 16, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  backdrop: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.35)",
+  },
+  side: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    width: SIDE_W,
+    maxWidth: "100%",
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    ...shadow,
+  },
+  phoneWrap: { flex: 1, justifyContent: "flex-end" },
+  bigWrap: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.four,
+  },
+  popup: {
+    width: 880,
+    maxWidth: "100%",
+    height: "90%",
+    maxHeight: 980,
+    borderRadius: 20,
+    overflow: "hidden",
+    ...shadow,
+  },
+  bigInner: { width: "100%", maxWidth: 760, alignSelf: "center" },
+  sheet: {
+    height: "88%",
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    overflow: "hidden",
+    ...shadow,
+  },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  headKicker: {
+    flex: 1,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    fontSize: 12,
+  },
+  nav: { flexDirection: "row", alignItems: "center", gap: 4 },
+  navButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  close: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  foot: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: Spacing.two,
+  },
+  photo: {
+    borderRadius: 16,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  logoBox: {
+    width: 72,
+    height: 72,
+    borderRadius: 16,
+    backgroundColor: "#ffffff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   facts: { gap: Spacing.two, paddingTop: Spacing.two, borderTopWidth: 1 },
   chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
 });
