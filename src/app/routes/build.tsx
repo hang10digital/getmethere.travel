@@ -10,6 +10,7 @@ import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
 
 import { AiHero, AiModeTabs, CreditsBadge, DraftButton, DraftingDays, DraftingLoader, DraftTips, ExampleCards, HowItWorks, ROUTE_EXAMPLES, ROUTE_MESSAGES, ROUTE_STEPS, ROUTE_TIPS } from '@/components/ai-planner-home';
 import { RouteDetailsPanel } from '@/components/route-details';
+import { FlyUpSheet } from '@/components/fly-up-sheet';
 import { RouteCard, routeCovers } from '@/components/route-ui';
 import { Shelf } from '@/components/shelf';
 import { DateField } from '@/components/date-field';
@@ -184,7 +185,15 @@ export default function BuildRouteScreen() {
 
   if (!stops.length) {
     return (
-      <Screen>
+      <Screen
+        overlay={
+          // Phones: the details fly up over the page, so it's clear they opened.
+          phone && detailsOpen && busy !== 'ai' ? (
+            <FlyUpSheet onClose={() => setDetailsOpen(false)} label="Route details">
+              <RouteDetailsPanel value={details} onChange={setDetails} onClose={() => setDetailsOpen(false)} sheet />
+            </FlyUpSheet>
+          ) : undefined
+        }>
         <AiHero
           prompt={prompt}
           onPrompt={setPrompt}
@@ -206,7 +215,7 @@ export default function BuildRouteScreen() {
           action={aiButton('🧭 Sketch my route')}
           badge={credits ? <CreditsBadge credits={credits} perDraft={perRoute} unit="a route" onDark /> : null}
         />
-        {detailsOpen && busy !== 'ai' ? <RouteDetailsPanel value={details} onChange={setDetails} onClose={() => setDetailsOpen(false)} /> : null}
+        {detailsOpen && busy !== 'ai' && !phone ? <RouteDetailsPanel value={details} onChange={setDetails} onClose={() => setDetailsOpen(false)} /> : null}
         <ErrorText message={error} />
         {busy === 'ai' ? <DraftingDays label="Stop" /> : null}
         <View style={{ gap: Spacing.two }}>

@@ -18,6 +18,7 @@ export function RouteDetailsPanel({
   onClose,
   note,
   compact,
+  sheet,
 }: {
   value: RouteDetails;
   onChange: (d: RouteDetails) => void;
@@ -25,6 +26,8 @@ export function RouteDetailsPanel({
   note?: string;
   /** In the narrow chat column: labels above, never beside. */
   compact?: boolean;
+  /** In a phone fly-up sheet: no card of its own. */
+  sheet?: boolean;
 }) {
   const theme = useTheme();
   const wide = useWindowDimensions().width >= 760 && !compact;
@@ -65,7 +68,7 @@ export function RouteDetailsPanel({
   );
 
   return (
-    <View nativeID="route-details" style={[styles.panel, { backgroundColor: theme.backgroundElement }]}>
+    <View nativeID="route-details" style={sheet ? styles.sheet : [styles.panel, { backgroundColor: theme.backgroundElement }]}>
       <View style={styles.head}>
         <View style={{ gap: 2, flexShrink: 1 }}>
           <ThemedText type="smallBold" style={{ fontSize: 17 }}>
@@ -84,8 +87,11 @@ export function RouteDetailsPanel({
       <View>
         {line(
           'Leaving from',
-          wide ? 'Flights in and home' : undefined,
-          <AirportField label="Home airport or city" value={value.from} onChange={(v) => set('from', v)} placeholder="SAN, San Diego..." style={{ maxWidth: 320 }} />,
+          'Home airport or city, for flights in and home',
+          // In a row: the field's flexBasis 0 would squash it to nothing in a column.
+          <View style={styles.cols}>
+            <AirportField label="" value={value.from} onChange={(v) => set('from', v)} placeholder="SAN, San Diego..." style={{ maxWidth: 320 }} />
+          </View>,
         )}
         {line(
           'When and how long',
@@ -136,6 +142,7 @@ export function RouteDetailsPanel({
 
 const styles = StyleSheet.create({
   panel: { borderRadius: 18, padding: Spacing.three, gap: Spacing.one },
+  sheet: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, gap: Spacing.one },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   line: { paddingVertical: Spacing.three, gap: Spacing.two },
   lineWide: { flexDirection: 'row', gap: Spacing.four },
