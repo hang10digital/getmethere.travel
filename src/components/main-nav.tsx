@@ -196,6 +196,8 @@ function NewTripSheet({ onClose }: { onClose: () => void }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const swipe = useSwipeDown(onClose);
+  // Starts with the two ways to begin (Mark, 2026-12-17); "Plan it myself" opens the form in the sheet.
+  const [manual, setManual] = useState(false);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]} onPress={onClose} accessibilityLabel="Close" />
@@ -216,10 +218,49 @@ function NewTripSheet({ onClose }: { onClose: () => void }) {
               </Pressable>
             </View>
           </View>
-          <NewTripForm onClose={onClose} />
+          {manual ? (
+            <NewTripForm onClose={onClose} />
+          ) : (
+            <View style={{ gap: Spacing.three, paddingBottom: Spacing.three }}>
+              <ChoiceCard icon="route" title="Plan it myself" note="Name it, pick where and when, then add flights, stays and things to do." onPress={() => setManual(true)} />
+              <ChoiceCard
+                icon="lightbulb"
+                title="✨ Plan with AI"
+                note="Describe the trip and get a full draft itinerary to edit."
+                accent
+                onPress={() => {
+                  onClose();
+                  router.push('/trips/ai' as never);
+                }}
+              />
+            </View>
+          )}
         </ScrollView>
       </View>
     </Modal>
+  );
+}
+
+function ChoiceCard({ icon, title, note, accent, onPress }: { icon: LineIconName; title: string; note: string; accent?: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.choice, { borderColor: accent ? Accent : theme.backgroundSelected, backgroundColor: accent ? AccentTint : theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
+      <View style={[styles.rowIcon, { backgroundColor: accent ? Accent : AccentTint }]}>
+        <LineIcon name={icon} color={accent ? '#ffffff' : Accent} size={20} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+          {title}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {note}
+        </ThemedText>
+      </View>
+      <ThemedText themeColor="textSecondary">›</ThemedText>
+    </Pressable>
   );
 }
 
@@ -287,6 +328,7 @@ const styles = StyleSheet.create({
   sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: Spacing.four, paddingTop: Spacing.two, width: '100%', maxWidth: 640, alignSelf: 'center' },
   newWrap: { flex: 1, justifyContent: 'flex-end' },
   newSheet: { maxHeight: '94%', flexGrow: 0, width: '100%', maxWidth: 640, alignSelf: 'center', borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 16, borderWidth: 1.5 },
   newHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   grab: { marginTop: -Spacing.two, marginBottom: Spacing.one },
   sheetTitle: { fontSize: 18, lineHeight: 24, marginBottom: Spacing.two },
