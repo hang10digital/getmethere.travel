@@ -13,7 +13,7 @@ import { guideFor, readingMinutes } from '@/lib/guides';
 import { GUIDE_SEEDS } from '@/lib/guides-data';
 import { learnCover, learnMinutes } from '@/lib/rewards-learn';
 import { useStockPhoto } from '@/lib/stock-photos';
-import { HOWTO_GROUPS, howtoPath, type TravelHowto } from '@/lib/travel-howtos';
+import { COMPARE_GROUPS, compareTopicOf, HOWTO_GROUPS, howtoPath, type TravelHowto } from '@/lib/travel-howtos';
 import { STAGE_LABEL, type TripStage } from '@/lib/trip-stage';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
@@ -366,7 +366,7 @@ export function GuideCard({ entry }: { entry: GuideEntry }) {
 
 /** A travel how-to as a card, same shape as GuideCard: photo, "Before you go · 4 min read", title, blurb. */
 export function HowtoCard({ howto }: { howto: TravelHowto }) {
-  const group = HOWTO_GROUPS.find((g) => g.id === howto.group)?.title ?? 'How-to';
+  const group = COMPARE_GROUPS.includes(howto.group) ? `Compare ${compareTopicOf(howto).title.toLowerCase()}` : (HOWTO_GROUPS.find((g) => g.id === howto.group)?.title ?? 'How-to');
   return (
     <Link href={howtoPath(howto) as Href} asChild>
       <Pressable style={{ gap: Spacing.two }} accessibilityLabel={howto.title}>

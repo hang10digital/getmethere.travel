@@ -2,6 +2,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { CompareShelf } from '@/components/compare-shelf';
 import { FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore, usePaging } from '@/components/explore-ui';
 import { FlightTabs } from '@/components/flight-tabs';
 import { WalletNudge } from '@/components/lounge-explore';
@@ -256,6 +257,8 @@ export default function LoungesScreen() {
           </ThemedText>
         </ThemedText>
       )}
+
+      <CompareShelf topic="airports" title="Lounge access compared" hint="Lounge networks, day passes and faster security, side by side" />
 
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
         A starter guide to major airports. Guest rules, visit limits and hours change often, so check with the lounge before you go.
