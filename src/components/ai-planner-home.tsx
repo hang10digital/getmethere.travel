@@ -815,7 +815,7 @@ const MESSAGES = [
 ];
 
 /** While a draft is written (about a minute): a plane on its way, what the planner is doing, and the days taking shape. */
-export function DraftingLoader({ brief, onHero }: { brief: string; /** In the hero, in place of the prompt box: no day skeletons. */ onHero?: boolean }) {
+export function DraftingLoader({ brief, onHero }: { brief: string; /** In the hero, in place of the prompt box (white card). */ onHero?: boolean }) {
   const theme = useTheme();
   const [step, setStep] = useState(0);
   const [fly] = useState(() => new Animated.Value(0));
@@ -885,11 +885,11 @@ export function DraftingLoader({ brief, onHero }: { brief: string; /** In the he
           {MESSAGES[step]}
         </ThemedText>
       </Animated.View>
-      {onHero ? null : (
-      <Grid minWidth={200} max={3} rowGap={Spacing.three}>
+      {/* The days taking shape, faint and pulsing (three small ones side by side in the hero). */}
+      <Grid minWidth={onHero ? 90 : 200} max={3} gap={onHero ? Spacing.two : undefined} rowGap={Spacing.three}>
         {[0, 1, 2].map((d) => (
-          <Animated.View key={d} style={[styles.skelDay, { backgroundColor: theme.background, opacity: skeleton }]}>
-            <View style={[styles.skelPhoto, { backgroundColor: theme.backgroundSelected }]} />
+          <Animated.View key={d} style={[styles.skelDay, { backgroundColor: onHero ? theme.backgroundElement : theme.background, opacity: skeleton }]}>
+            <View style={[styles.skelPhoto, { backgroundColor: theme.backgroundSelected }, onHero && { height: 56 }]} />
             <ThemedText type="smallBold" themeColor="textSecondary">
               Day {d + 1}
             </ThemedText>
@@ -899,7 +899,6 @@ export function DraftingLoader({ brief, onHero }: { brief: string; /** In the he
           </Animated.View>
         ))}
       </Grid>
-      )}
     </View>
   );
 }

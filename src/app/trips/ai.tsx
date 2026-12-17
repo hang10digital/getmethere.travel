@@ -76,6 +76,13 @@ export default function PlanWithAiScreen() {
   const [briefOpen, setBriefOpen] = useState(false);
   // Below desktop width the chat is a bottom sheet (like Ask AI), opened by the ✨ button in the sticky bar.
   const [chatOpen, setChatOpen] = useState(false);
+  // "Your trip is drafted" note after a new draft, for a few seconds.
+  const [drafted, setDrafted] = useState(false);
+  useEffect(() => {
+    if (!drafted) return;
+    const t = setTimeout(() => setDrafted(false), 9000);
+    return () => clearTimeout(t);
+  }, [drafted]);
   const width = useWindowDimensions().width;
   const wide = width >= 1000;
   const phone = width < 640;
@@ -141,8 +148,9 @@ export default function PlanWithAiScreen() {
     try {
       const d = await draftTrip(ask, details);
       setDraft(d);
-      // Open the chat so the AI's summary is the first thing they read (phones and tablets).
-      setChatOpen(!wide);
+      // A short note says where the plan is and what the ✨ chat can do (phones and tablets; desktop shows the chat).
+      setChatOpen(false);
+      setDrafted(!wide);
       if (d.id) setRecent((r) => [{ id: d.id!, prompt: ask, details, draft: d, createdAt: new Date().toISOString() }, ...r].slice(0, 20));
       const left = d.credits?.left;
       if (credits && typeof left === 'number') {
@@ -224,7 +232,7 @@ export default function PlanWithAiScreen() {
     if (busy) return;
     setDraft({ ...r.draft, id: r.id });
     setBriefOpen(false);
-    setChatOpen(!wide);
+    setChatOpen(false);
     setPrev(null);
     setPrompt(r.prompt);
     if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails(withDetails(details, r.details));
@@ -433,7 +441,19 @@ export default function PlanWithAiScreen() {
         wide ? undefined : (
           <>
             {/* Save from anywhere, and the ✨ chat button beside it (the Ask AI bubble's look). */}
-            {chatOpen ? null : <DraftBar saveLabel={saveLabel} onSave={save} onChat={() => setChatOpen(true)} busy={!!busy} refining={busy === 'refining'} />}
+            {drafted && !chatOpen ? (
+              <DraftedNote
+                onChat={() => {
+                  setDrafted(false);
+                  setChatOpen(true);
+                }}
+                onClose={() => setDrafted(false)}
+              />
+            ) : null}
+            {chatOpen ? null : <DraftBar saveLabel={saveLabel} onSave={save} onChat={() => {
+                  setDrafted(false);
+                  setChatOpen(true);
+                }} busy={!!busy} refining={busy === 'refining'} />}
             {chatOpen ? <ChatSheet onClose={() => setChatOpen(false)}>{chatPanel(true)}</ChatSheet> : null}
           </>
         )
@@ -534,6 +554,29 @@ function DraftBar({ saveLabel, onSave, onChat, busy, refining }: { saveLabel: st
         accessibilityLabel="Change this plan with AI"
         style={({ pressed }) => [styles.chatBubble, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
         {refining ? <ActivityIndicator color="#ffffff" size="small" /> : <ThemedText style={{ fontSize: 22, lineHeight: 26 }}>✨</ThemedText>}
+      </Pressable>
+    </View>
+  );
+}
+
+/** Just after a draft: where it is and what the ✨ chat does, above the bar for a few seconds. */
+function DraftedNote({ onChat, onClose }: { onChat: () => void; onClose: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.note, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
+      <View style={{ flex: 1, gap: 2 }}>
+        <ThemedText type="smallBold" style={{ color: theme.background }}>
+          ✨ Your trip is drafted below
+        </ThemedText>
+        <ThemedText type="small" style={{ color: theme.background, opacity: 0.85 }}>
+          Chat with AI to change it, swap things or get ideas.{' '}
+          <ThemedText type="smallBold" style={{ color: '#7FD8C6' }} onPress={onChat} accessibilityRole="button">
+            Open chat
+          </ThemedText>
+        </ThemedText>
+      </View>
+      <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss">
+        <LineIcon name="x" color={theme.background} size={16} />
       </Pressable>
     </View>
   );
@@ -896,10 +939,7 @@ function DraftChat({
             style={[styles.chatInput, { color: theme.text }]}
           />
           <ErrorText message={micError} />
-          <View style={styles.composerBar}>
-            <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1, fontSize: 12 }}>
-              ~{formatCredits(perChange)} credits a change
-            </ThemedText>
+          <View style={[styles.composerBar, { justifyContent: 'flex-end' }]}>
             {mic}
             <Pressable
               onPress={() => {
@@ -914,6 +954,10 @@ function DraftChat({
             </Pressable>
           </View>
         </View>
+        {/* Small and grey under the box, like Ask AI's footer. */}
+        <ThemedText themeColor="textSecondary" style={styles.cost}>
+          About {formatCredits(perChange)} credits a change
+        </ThemedText>
       </View>
     </View>
   );
@@ -930,6 +974,7 @@ const styles = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
   sheetIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center' },
   sheetClose: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  note: { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: 80, zIndex: 31, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 30, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, borderTopWidth: StyleSheet.hairlineWidth },
   chatBubble: { width: 52, height: 52, borderRadius: 26, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, justifyContent: 'flex-end' },
@@ -973,6 +1018,7 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
   },
   composerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, padding: Spacing.two, paddingLeft: Spacing.three },
+  cost: { fontSize: 11, lineHeight: 15, textAlign: 'center', marginTop: 6 },
   send: { borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
   panel: { borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
   // Phones: thinner side padding, since the fields sit straight in this card.
