@@ -20,7 +20,7 @@ export const TRAVEL_TABS: Tab[] = [
   { value: 'trips', label: 'Trips', href: '/trips' },
   { value: 'friends', label: 'Friends', href: '/trips/friends' },
   { value: 'saved', label: 'Saved', href: '/saved' },
-  { value: 'alerts', label: 'Alerts', href: '/alerts' },
+  { value: 'alerts', label: 'Alerts', href: '/notifications' },
 ];
 
 /**
@@ -38,6 +38,8 @@ export function subTabsFor(pathname: string): { tabs: Tab[]; active: string } | 
     case 'saved':
       return { tabs: TRAVEL_TABS, active: 'saved' };
     case 'alerts':
+    case 'notifications':
+      // The feed is the Alerts tab; managing your alerts (/alerts) sits under it.
       return { tabs: TRAVEL_TABS, active: 'alerts' };
     case 'airlines':
       return { tabs: FLIGHT_TABS, active: 'airlines' };

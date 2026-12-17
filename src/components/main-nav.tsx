@@ -68,7 +68,7 @@ export function useNavPlace() {
   const pathname = usePathname();
   const sec = discoverSectionFor(pathname);
   const ai = pathname.startsWith('/trips/ai') || pathname === '/ask';
-  const trips = !ai && (pathname.startsWith('/trips') || pathname === '/saved' || pathname.startsWith('/alerts'));
+  const trips = !ai && (pathname.startsWith('/trips') || pathname === '/saved' || pathname.startsWith('/alerts') || pathname === '/notifications');
   return { pathname, trips, ai, section: sec && sec !== 'trips' ? sec : null };
 }
 
@@ -112,7 +112,8 @@ export function BottomTabs() {
   if (mode !== 'tabs' || tabsHidden(pathname)) return null;
 
   const cur = SECTIONS.find((x) => x.key === section);
-  const alerts = pathname.startsWith('/notifications');
+  // The feed and managing your alerts both light up Alerts (not Travel) on the bottom bar.
+  const alerts = pathname.startsWith('/notifications') || pathname.startsWith('/alerts');
   const go = (href: string) => {
     setSheet(false);
     router.push(href as never);
@@ -123,7 +124,7 @@ export function BottomTabs() {
       <View
         accessibilityRole="tablist"
         style={[styles.bar, { height: TAB_BAR + insets.bottom, paddingBottom: insets.bottom, backgroundColor: theme.background, borderTopColor: theme.backgroundSelected }]}>
-        <Tab label="Travel" icon="route" on={trips} badge={waiting} onPress={() => go('/trips')} />
+        <Tab label="Travel" icon="route" on={trips && !alerts} badge={waiting} onPress={() => go('/trips')} />
         {/* In a section, the tab names it (Hotels, Flights...), so you always know where you are. */}
         <Tab label={cur?.label ?? 'Browse'} icon={cur?.icon ?? 'compass'} on={!!section || sheet} onPress={() => setSheet(true)} />
         <Pressable

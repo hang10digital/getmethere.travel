@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AlertsPlanStrip, AlertsSection, DealAlertsSection, PointsAlertsSection, PriceWatchSection } from '@/components/alerts-panel';
 import { FlightDaySection, ShareFlightsSection } from '@/components/flight-alert-settings';
+import { BackLink } from '@/components/hero-top';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -20,7 +21,7 @@ import type { User } from '@/lib/types';
 export default function AlertsScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
-  usePageMeta({ title: 'Your alerts' });
+  usePageMeta({ title: 'Manage alerts' });
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;
   return <Alerts user={user} />;
@@ -36,18 +37,12 @@ function Alerts({ user }: { user: User }) {
   }, []);
   return (
     <Screen>
+      <BackLink parent={{ label: 'Alerts', href: '/notifications' }} />
       <View style={styles.head}>
         <View style={{ gap: 2, flexShrink: 1 }}>
-          <ThemedText type="subtitle">Your alerts</ThemedText>
+          <ThemedText type="subtitle">Manage alerts</ThemedText>
         </View>
         <View style={styles.links}>
-          <Link href="/notifications" asChild>
-            <Pressable hitSlop={8}>
-              <ThemedText type="small" style={{ color: Accent }}>
-                What’s arrived 🔔
-              </ThemedText>
-            </Pressable>
-          </Link>
           <Link href="/settings/notifications" asChild>
             <Pressable hitSlop={8}>
               <ThemedText type="small" style={{ color: Accent }}>

@@ -5,8 +5,10 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDime
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
-import { ago, iconOf, markRead, useNotifications, type AppNotification, type NoteFare } from '@/lib/notifications';
+import { placeCase } from '@/lib/alert-match';
+import { ago, markRead, useNotifications, type AppNotification, type NoteFare, type NotificationKind } from '@/lib/notifications';
 
+import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
 
 const money = (n: number) => `$${n.toLocaleString('en-US')}`;
@@ -127,40 +129,90 @@ export function EmptyNotes({ onGo }: { onGo: (href: string) => void }) {
   );
 }
 
-/** One notification: icon, title, a line, how long ago, and for alerts the fares themselves (tap to book). */
-export function NotificationRow({ note: n, compact, onGo }: { note: AppNotification; compact?: boolean; onGo: (href: string) => void }) {
+/** A line icon per kind, drawn in a small tinted circle (no emoji: they read as clip art at this size). */
+const ICONS: Record<NotificationKind, LineIconName> = {
+  fare_alert: 'tag',
+  points_alert: 'wallet',
+  test: 'bell',
+  trip_invite: 'mail',
+  comment_reply: 'chat',
+  todo: 'clipboardCheck',
+  friend_request: 'userPlus',
+  friend_accepted: 'users',
+  flight: 'plane',
+  flight_follow: 'planeLanding',
+  flight_share: 'share',
+  price_drop: 'trendingDown',
+  entry: 'globe',
+  document: 'fileText',
+  data_fix: 'check',
+};
+
+/** Places people typed in lower case ("SAN → europe") shown the way they'd write them. */
+function tidy(n: AppNotification): { title: string; route: string | null } {
+  const route = n.data.route ? n.data.route.split(' → ').map(placeCase).join(' → ') : null;
+  const to = n.data.route?.split(' → ')[1];
+  const title = to && to !== placeCase(to) ? n.title.split(` ${to} `).join(` ${placeCase(to)} `) : n.title;
+  return { title, route };
+}
+
+/**
+ * One notification on a single line where it can: icon, title, the alert's route and how long ago. Alerts show
+ * their fares as small tiles side by side (one line each on phones and in the dropdown), tap one to book.
+ */
+export function NotificationRow({ note: n, compact, shade, onGo }: { note: AppNotification; compact?: boolean; /** Every other row on the page gets a light grey band, so one alert reads apart from the next. */ shade?: boolean; onGo: (href: string) => void }) {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const narrow = compact || width < 640;
   const fares = n.data.fares ?? [];
   const showFares = fares.length > 0;
+  const { title, route } = tidy(n);
   const open = () => {
     void markRead([n.id]);
     if (n.href) onGo(n.href);
   };
+  const book = (f: NoteFare) => {
+    void markRead([n.id]);
+    openPartner(f.link, 'flights');
+  };
+  const sub = showFares ? (route ? `${n.data.test ? 'Test · ' : ''}${route}` : null) : n.body;
   return (
-    <View style={[styles.row, !n.readAt && { backgroundColor: `${Accent}0F` }, { borderColor: theme.backgroundSelected }]}>
-      <Pressable onPress={open} style={styles.rowMain} accessibilityRole="link" accessibilityLabel={`${n.readAt ? '' : 'Unread. '}${n.title}`}>
-        <ThemedText style={styles.icon}>{iconOf(n.kind)}</ThemedText>
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={styles.titleLine}>
-            <ThemedText type="smallBold" style={{ flex: 1 }} numberOfLines={compact ? 2 : undefined}>
-              {n.title}
+    <View style={[styles.row, { borderColor: theme.backgroundSelected }, shade ? { backgroundColor: theme.backgroundElement } : null]}>
+      <Pressable onPress={open} style={[styles.rowMain, narrow && { alignItems: 'flex-start' }]} accessibilityRole="link" accessibilityLabel={`${n.readAt ? '' : 'Unread. '}${title}`}>
+        <View style={[styles.icon, { backgroundColor: n.readAt ? (shade ? theme.background : theme.backgroundElement) : AccentTint }]}>
+          <LineIcon name={ICONS[n.kind] ?? 'bell'} color={n.readAt ? theme.textSecondary : Accent} size={16} />
+        </View>
+        <View style={styles.text}>
+          {narrow ? (
+            <View style={styles.titleLine}>
+              <ThemedText type="smallBold" numberOfLines={2} style={{ flex: 1 }}>
+                {title}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.when}>
+                {ago(n.createdAt)}
+              </ThemedText>
+              <View style={[styles.dot, { marginTop: 6 }, n.readAt ? { backgroundColor: 'transparent' } : null]} />
+            </View>
+          ) : (
+            <ThemedText type="small" numberOfLines={1}>
+              <ThemedText type="smallBold">{title}</ThemedText>
+              {sub && showFares ? <ThemedText type="small" themeColor="textSecondary">{`   ${sub}`}</ThemedText> : null}
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" style={styles.when}>
-              {ago(n.createdAt)}
-            </ThemedText>
-          </View>
-          {n.body && !showFares ? (
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={compact ? 2 : undefined}>
-              {n.body}
-            </ThemedText>
-          ) : null}
-          {showFares && n.data.route ? (
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13 }}>
-              {`${n.data.test ? 'Test · ' : ''}Your alert ${n.data.route}`}
+          )}
+          {sub && (narrow || !showFares) ? (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.sub} numberOfLines={narrow ? 2 : 1}>
+              {sub}
             </ThemedText>
           ) : null}
         </View>
-        {!n.readAt ? <View style={styles.dot} /> : null}
+        {narrow ? null : (
+          <>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.when}>
+              {ago(n.createdAt)}
+            </ThemedText>
+            <View style={[styles.dot, n.readAt ? { backgroundColor: 'transparent' } : null]} />
+          </>
+        )}
       </Pressable>
       {n.kind === 'price_drop' && n.data.link ? (
         <Pressable
@@ -170,61 +222,95 @@ export function NotificationRow({ note: n, compact, onGo }: { note: AppNotificat
           }}
           accessibilityRole="link"
           hitSlop={6}
-          style={{ paddingLeft: 36 }}>
+          style={narrow ? null : styles.indent}>
           <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
             See the lower price →
           </ThemedText>
         </Pressable>
       ) : null}
       {showFares ? (
-        <View style={styles.fares}>
-          {(compact ? fares.slice(0, 2) : fares).map((f) => (
-            <FareLine
-              key={`${f.to}-${f.depart}`}
-              fare={f}
-              onPress={() => {
-                void markRead([n.id]);
-                openPartner(f.link, 'flights');
-              }}
-            />
-          ))}
-          {compact && fares.length > 2 ? (
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-              {`+${fares.length - 2} more`}
-            </ThemedText>
-          ) : null}
-        </View>
+        narrow ? (
+          <View>
+            {(compact ? fares.slice(0, 2) : fares).map((f, i) => (
+              <FareLine key={`${f.to}-${f.depart}`} fare={f} first={i === 0} onPress={() => book(f)} />
+            ))}
+            {compact && fares.length > 2 ? (
+              <ThemedText type="small" themeColor="textSecondary" style={styles.more}>
+                {`+${fares.length - 2} more`}
+              </ThemedText>
+            ) : null}
+          </View>
+        ) : (
+          <View style={[styles.indent, styles.tiles]}>
+            {fares.map((f) => (
+              <FareTile key={`${f.to}-${f.depart}`} fare={f} shade={shade} onPress={() => book(f)} />
+            ))}
+          </View>
+        )
       ) : null}
     </View>
   );
 }
 
-function FareLine({ fare: f, onPress }: { fare: NoteFare; onPress: () => void }) {
+const stopsText = (n: number) => (n ? `${n} stop${n > 1 ? 's' : ''}` : 'Nonstop');
+const fareLabel = (f: NoteFare) => `${f.toCity}, ${money(f.price)}, ${f.dates}. See this fare`;
+
+function Price({ fare: f }: { fare: NoteFare }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+      {f.usual && f.usual > f.price ? (
+        <ThemedText type="small" themeColor="textSecondary" style={styles.was}>
+          {money(f.usual)}
+        </ThemedText>
+      ) : null}
+      <ThemedText type="smallBold" style={{ color: Accent }}>
+        {money(f.price)}
+      </ThemedText>
+    </View>
+  );
+}
+
+/** Desktop: a fare as a small tile, up to three across. */
+function FareTile({ fare: f, shade, onPress }: { fare: NoteFare; shade?: boolean; onPress: () => void }) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="link"
-      accessibilityLabel={`${f.toCity}, ${money(f.price)}, ${f.dates}. See this fare`}
-      style={({ pressed }) => [styles.fare, { borderColor: theme.backgroundSelected, backgroundColor: pressed ? AccentTint : theme.background }]}>
-      <View style={{ flex: 1, gap: 1 }}>
+      accessibilityLabel={fareLabel(f)}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.tile,
+        { backgroundColor: pressed || hovered ? AccentTint : shade ? theme.background : theme.backgroundElement },
+      ]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <ThemedText type="smallBold" numberOfLines={1}>
           {f.toCity}
         </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }} numberOfLines={1}>
-          {`${f.dates} · ${f.stops ? `${f.stops} stop${f.stops > 1 ? 's' : ''}` : 'Nonstop'} · ${f.airline}`}
+        <ThemedText type="small" themeColor="textSecondary" style={styles.meta} numberOfLines={1}>
+          {`${f.dates} · ${stopsText(f.stops)} · ${f.airline}`}
         </ThemedText>
       </View>
-      <View style={{ alignItems: 'flex-end', gap: 1 }}>
-        <ThemedText type="smallBold" style={{ color: Accent }}>
-          {money(f.price)}
-        </ThemedText>
-        {f.usual && f.usual > f.price ? (
-          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, textDecorationLine: 'line-through' }}>
-            {money(f.usual)}
-          </ThemedText>
-        ) : null}
-      </View>
+      <Price fare={f} />
+    </Pressable>
+  );
+}
+
+/** Phones and the dropdown: a fare on one line. */
+function FareLine({ fare: f, first, onPress }: { fare: NoteFare; first: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel={fareLabel(f)}
+      style={({ pressed }) => [styles.line, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.backgroundSelected }, pressed && { backgroundColor: AccentTint }]}>
+      <ThemedText type="smallBold" numberOfLines={1} style={{ flexShrink: 1 }}>
+        {f.toCity}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={[styles.meta, { flex: 1 }]} numberOfLines={1}>
+        {`${f.dates} · ${stopsText(f.stops)}`}
+      </ThemedText>
+      <Price fare={f} />
     </Pressable>
   );
 }
@@ -240,12 +326,19 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
   foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, borderTopWidth: StyleSheet.hairlineWidth },
   empty: { padding: Spacing.three, gap: Spacing.two },
-  row: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, gap: Spacing.two },
-  rowMain: { flexDirection: 'row', gap: Spacing.two + 2, alignItems: 'flex-start' },
-  icon: { fontSize: 20, lineHeight: 24, width: 26, textAlign: 'center' },
-  titleLine: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
+  row: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, gap: 6 },
+  rowMain: { flexDirection: 'row', gap: Spacing.two + 2, alignItems: 'center' },
+  icon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, minWidth: 0, gap: 1 },
+  sub: { fontSize: 13 },
   when: { fontSize: 12 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Accent, marginTop: 7 },
-  fares: { gap: 6, paddingLeft: 36 },
-  fare: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.two },
+  titleLine: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Accent },
+  indent: { marginLeft: 40 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  tile: { flexGrow: 1, flexShrink: 1, flexBasis: 240, maxWidth: 380, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 10, paddingHorizontal: Spacing.two + 2, paddingVertical: 6 },
+  meta: { fontSize: 12 },
+  was: { fontSize: 12, textDecorationLine: 'line-through' },
+  line: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 7 },
+  more: { fontSize: 12, paddingBottom: 4 },
 });

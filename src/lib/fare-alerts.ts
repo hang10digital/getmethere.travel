@@ -13,6 +13,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { apiBase } from './affiliate';
+import { placeCase } from './alert-match';
 import { loadNotifications } from './notifications';
 import { MAX_ALERTS } from './plans';
 import { supabase } from './supabase';
@@ -237,8 +238,8 @@ const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`);
 
 /** "San Diego → Europe" / "From SAN" / "Anywhere". */
 export function alertRoute(a: Pick<FareAlert, 'from' | 'to'>): string {
-  const from = a.from.trim();
-  const to = a.to.trim();
+  const from = placeCase(a.from.trim());
+  const to = placeCase(a.to.trim());
   if (from && to) return `${from} → ${to}`;
   if (from) return `From ${from}, anywhere`;
   if (to) return `Anywhere → ${to}`;

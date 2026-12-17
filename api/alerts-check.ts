@@ -20,7 +20,7 @@
  * Env: SUPABASE_SERVICE_ROLE_KEY, TRAVELPAYOUTS_TOKEN, RESEND_API_KEY (email; without it only the 🔔 gets them),
  * EMAIL_REPLY_FROM, CRON_SECRET. Needs fare-alerts.sql, notifications.sql and fare-alert-access.sql (service role grants).
  */
-import { alertDestinationCode, alertOrigin, cashBlocker, fareDates, fareKey, matchFares, type MatchAlert, type MatchFare } from '../src/lib/alert-match';
+import { alertDestinationCode, alertOrigin, cashBlocker, placeCase, fareDates, fareKey, matchFares, type MatchAlert, type MatchFare } from '../src/lib/alert-match';
 import { fetchFares, type Fare } from './_fares';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 import { pushTo } from './_push';
@@ -112,8 +112,8 @@ const toMatch = (r: AlertRow): MatchAlert => ({
 });
 
 const route = (a: MatchAlert) => {
-  const from = a.from.trim();
-  const to = a.to.trim();
+  const from = placeCase(a.from.trim());
+  const to = placeCase(a.to.trim());
   return from && to ? `${from} → ${to}` : from ? `${from} → anywhere` : to ? `→ ${to}` : 'Anywhere';
 };
 
@@ -182,7 +182,7 @@ export async function checkAlert(svc: Me, r: AlertRow, who: Person | undefined, 
   if (!fresh.length) return done(summary, matches.length);
 
   const top = fresh.slice(0, FARES_PER_NOTE);
-  const where = a.to.trim() || top[0].toCity;
+  const where = placeCase(a.to.trim()) || top[0].toCity;
   const title = fresh.length === 1 ? `${top[0].toCity} for ${money(top[0].price)}` : `${fresh.length} fares to ${where} from ${money(top[0].price)}`;
   const day = new Date().toISOString().slice(0, 10);
   const note = {

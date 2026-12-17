@@ -96,3 +96,8 @@ export function fareDates(f: Pick<MatchFare, 'depart' | 'return'>): string {
   if (!f.return) return `${m(f.depart)} ${d(f.depart)}`;
   return m(f.depart) === m(f.return) ? `${m(f.depart)} ${d(f.depart)}–${d(f.return)}` : `${m(f.depart)} ${d(f.depart)}–${m(f.return)} ${d(f.return)}`;
 }
+
+/** "europe" → "Europe", "san jose del cabo" → "San Jose Del Cabo": places people typed all in lower case. Left alone otherwise ("SAN", "McAllen"). */
+export function placeCase(s: string): string {
+  return s && s === s.toLowerCase() ? s.replace(/(^|[\s\-/(])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()) : s;
+}
