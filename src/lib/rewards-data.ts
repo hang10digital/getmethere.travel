@@ -564,7 +564,7 @@ export const REWARDS: RewardsProgram[] = [
       'Cathay business and first class to Hong Kong and on across Asia.',
       'oneworld partner flights like JAL, Qatar and American, priced by distance.',
     ],
-    goodToKnow: ['Miles stay alive with any earning or spending every 18 months.', 'Prices change by distance band, so a short connection can tip a trip into a dearer band.'],
+    goodToKnow: ['Miles stay alive with any earning or spending every 18 months.', 'Prices change by distance band, so a short connection can tip a trip into a dearer band.', 'From 5 January 2027, some partner awards cost 8–20% more (Cathay’s own flights don’t change), and Companion awards end. Tickets issued by 4 January keep today’s price. [Read more](/news/cathay-partner-awards-2027).'],
     site: 'https://www.cathaypacific.com/asiamiles',
     checked: CHECKED,
   },

@@ -28,11 +28,12 @@ import type { DataKind } from './data-trust';
 import { ENTRY_CHECKED, ENTRY_CODES, entryFor } from './entry-rules';
 import { ENTRY_MATRIX, ENTRY_MATRIX_DATE } from './entry-matrix';
 import { HOTEL_BRANDS } from './hotel-brand-data';
+import { NEWS } from './news-data';
 import { brandSlug, hotelBrandConfidence } from './hotel-brands';
 import { SUB_BRANDS } from './hotel-sub-brand-data';
 import { BUILT_IN_LOUNGES } from './lounges';
 import { REWARDS } from './rewards-data';
-import { confidenceOfTier, tierOf, type Confidence } from './source-tiers';
+import { confidenceOfTier, pickSource, tierOf, type Confidence } from './source-tiers';
 import { SWEET_SPOTS, SWEET_SPOTS_CHECKED } from './sweet-spots';
 import { BONUSES_CHECKED, LIVE_BONUSES } from './transfer-bonuses';
 import { CARD_TRIP_PERKS, PERKS_CHECKED } from './trip-cards';
@@ -95,7 +96,7 @@ export function ledger(): LedgerRecord[] {
       sourceNote: l.checked ? l.source : 'Starter list written from lounge guides without links (Dec 2026).',
       checked: l.checked,
       expect: [l.name.replace(/^The /, '').split(/[ ,]/)[0], l.terminal.replace(/^Terminal /, '')],
-      file: l.checked ? 'src/lib/lounges-more-data.ts' : 'src/lib/lounges.ts',
+      file: l.checked && !l.sourceUrl ? 'src/lib/lounges-more-data.ts' : 'src/lib/lounges.ts',
     });
   }
 
@@ -309,6 +310,21 @@ export function ledger(): LedgerRecord[] {
       sourceNote: 'Official tourism, government and encyclopaedic sources (Dec 2026); no links saved.',
       checked: g.updated,
       file: 'src/lib/country-guides-data.ts',
+    });
+  }
+  for (const n of NEWS) {
+    // Graded by its best source (official > trusted publication > other); every source is listed on the post.
+    const best = pickSource(n.sources.map((s) => ({ ...s, date: n.date })));
+    out.push({
+      kind: 'news',
+      key: n.id,
+      label: n.title,
+      path: `/news/${n.id}`,
+      confidence: byLink(best?.url, 'unverified'),
+      sourceUrl: best?.url,
+      sourceNote: n.sources.map((s) => s.label).join('; '),
+      checked: n.checked ?? n.date,
+      file: 'src/lib/news-data.ts',
     });
   }
   // Sources the weekly re-check added for records whose files have no place for a link (data-sources.ts).

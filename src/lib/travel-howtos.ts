@@ -684,6 +684,7 @@ const FIRST_HOWTOS: TravelHowto[] = [
             note: 'Refunds are due within 7 business days to a card, 20 days otherwise.',
           },
           { kind: 'tip', title: 'Meals and hotels', text: 'Big US airlines promise meal vouchers and hotels when the delay is their fault. Each one’s promises are listed on the Transportation Department’s airline dashboard.' },
+          { kind: 'note', title: 'When the whole system stops', text: 'An FAA ground stop (like the [nationwide one on 13 November 2026](/news/faa-nationwide-ground-stop)) isn’t the airline’s fault, so meals and hotels aren’t promised. You’re still owed a cash refund if your flight is cancelled and you don’t travel, and airlines usually waive change fees.' },
         ],
       },
       {
@@ -708,6 +709,7 @@ const FIRST_HOWTOS: TravelHowto[] = [
               { icon: 'check', title: 'Claim yourself', text: 'Use the airline’s form. Claim companies take a cut for the same thing.' },
             ],
           },
+          { kind: 'note', title: 'Strikes: who strikes matters', text: 'If the airline’s own pilots or crew strike, compensation is usually owed. Air traffic control or airport staff strikes are “extraordinary”, so it isn’t, but care and a refund or rerouting still are. See [this winter’s strikes](/news/europe-christmas-airport-strikes-2026).' },
           { kind: 'note', title: 'A reform is coming', text: 'The EU adopted changes in July 2026, expected to apply from the second half of 2027. The amounts and the three-hour line stay the same.' },
         ],
       },

@@ -32,6 +32,7 @@ export type DataKind =
   | 'entry-matrix'
   | 'country'
   | 'country-guide'
+  | 'news'
   | 'event'
   | 'place'
   | 'city';
@@ -54,6 +55,7 @@ export const KIND_LABEL: Record<DataKind, string> = {
   'entry-matrix': 'Entry rules (all passports)',
   country: 'Country facts',
   'country-guide': 'Country guides',
+  news: 'Travel news',
   event: 'City events',
   place: 'Places',
   city: 'Cities',
@@ -84,6 +86,8 @@ export const HIDE_UNVERIFIED: Record<DataKind, boolean> = {
   'entry-matrix': true,
   country: true,
   'country-guide': true,
+  // News is dated and always written from its sources; an unsourced post shows up in Admin to fix, not hidden.
+  news: false,
   event: true,
   place: false,
   city: false,
@@ -108,6 +112,7 @@ export const FIELDS: Record<DataKind, string[]> = {
   'entry-matrix': ['Visa needed', 'Length of stay'],
   country: ['Capital', 'Language', 'Best time to go'],
   'country-guide': ['A place', 'A route', 'Seasons'],
+  news: ['A date', 'A fact', 'A link'],
   event: ['Dates', 'Where', 'Cost', 'It has stopped'],
   place: ['Name', 'Address', 'Hours', 'Website', 'It has closed', 'Photo'],
   city: ['Name', 'Country', 'Photo'],

@@ -292,6 +292,23 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
     ticket: 'Business class on a Star Alliance flight',
     where: 'Terminal 1, past security',
   }),
+  L('JFK', 'Aer Lingus Lounge', 'Terminal 6', {
+    ticket: 'Aer Lingus business class, or AerClub Silver, Platinum or Concierge',
+    where: 'Terminal 6, past security',
+    highlight: 'Opened with the new terminal on 3 December 2026: about 4,500 sq ft and 96 seats.',
+    checked: '2026-12',
+    source: 'AwardWallet news roundup, 5 December 2026',
+    sourceUrl: 'https://awardwallet.com/news/travel-news-roundup-december-5-2026/',
+  }),
+  L('JFK', 'Cathay Pacific Lounge', 'Terminal 6', {
+    status: OW_SAPPHIRE,
+    ticket: 'Business or first class on a oneworld flight',
+    where: 'Terminal 6, past security',
+    highlight: 'Cathay’s first New York lounge, opened 15 December 2026: a noodle bar, shower suites and boarding straight from the lounge.',
+    checked: '2026-12',
+    source: 'Business Traveller, December 2026 (access expected to match Cathay’s other lounges)',
+    sourceUrl: 'https://www.businesstraveller.com/news/cathay-pacific-jfk-lounge-terminal-6/',
+  }),
   // London Heathrow
   L('LHR', 'British Airways Galleries Club', 'Terminal 5', {
     status: OW_SAPPHIRE,
@@ -499,6 +516,15 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
     networks: ['united-club'],
     status: STAR_GOLD_INTL,
     where: 'Terminal E, past security, near the United gates',
+  }),
+  L('IAH', 'United Club', 'Terminal B', {
+    networks: ['united-club'],
+    status: STAR_GOLD_INTL,
+    where: 'Terminal B North concourse, past security',
+    highlight: 'Opened October 2026: 54,000 sq ft and seats for up to 800, an outdoor terrace and two full-service bars. United calls it the largest airline lounge in the Americas.',
+    checked: '2026-12',
+    source: 'Axios Houston, 22 October 2026',
+    sourceUrl: 'https://www.axios.com/local/houston/2026/10/22/united-airlines-terminal-b-iah-bush-airport',
   }),
   // Chicago O'Hare
   L('ORD', 'United Polaris Lounge', 'Terminal 1', {
