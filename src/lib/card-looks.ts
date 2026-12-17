@@ -1,6 +1,9 @@
-import { CARD_STYLES, type CardStyle, type CardStyleId } from './card-styles';
-import { esc, fitLines, textWidth } from './share-image';
-import { POST, routeLine, STORY, type CardSize, type PollOptionCard, type TripShareData } from './trip-share';
+import { type CardStyle, type CardStyleId } from './card-styles';
+import { brand, fade, fit, get, id, momentLine, pic, rect, S, setLook, stayLine, svg, text, tripPhotos, width, type LookCards, type TextOpts } from './looks/kit';
+import { LOOKS_2 } from './looks';
+import { POST, routeLine, STORY, type TripShareData } from './trip-share';
+
+export type { LookCards } from './looks/kit';
 
 /**
  * Bold, Soft and Film each lay the social cards out their own way (Classic is trip-share.ts):
@@ -9,61 +12,6 @@ import { POST, routeLine, STORY, type CardSize, type PollOptionCard, type TripSh
  * - Film is a scrapbook: tilted polaroids with tape, typed captions, label-maker titles, a receipt.
  * Same SVG-string approach as trip-share.ts; photos must already be data: URLs.
  */
-
-export type LookCards = {
-  cover: (d: TripShareData, p: Map<string, string>, n: number) => string;
-  moments: (d: TripShareData, p: Map<string, string>, i: number, n: number) => string;
-  stays: (d: TripShareData, p: Map<string, string>, i: number, n: number) => string;
-  stats: (d: TripShareData, p: Map<string, string>, i: number, n: number) => string;
-  trip: (d: TripShareData, p: Map<string, string>, next: boolean) => string;
-  going: (d: TripShareData, where: string, p: Map<string, string>) => string;
-  countdown: (d: TripShareData, where: string, left: number, p: Map<string, string>) => string;
-  poll: (question: string, options: PollOptionCard[], voteAt: string, p: Map<string, string>) => string;
-};
-
-// ---------- Drawing helpers (read the style being drawn from S) ----------
-
-let S: CardStyle = CARD_STYLES.bold;
-let uid = 0;
-const id = (k: string) => `${k}${++uid}`;
-
-type TextOpts = {
-  weight?: number | string;
-  fill?: string;
-  anchor?: 'start' | 'middle' | 'end';
-  spacing?: number;
-  italic?: boolean;
-  opacity?: number;
-};
-function text(x: number, y: number, size: number, body: string, o: TextOpts = {}): string {
-  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${o.weight ?? 400}" fill="${o.fill ?? S.ink}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}${o.spacing ? ` letter-spacing="${o.spacing}"` : ''}${o.italic ? ' font-style="italic"' : ''}${o.opacity !== undefined ? ` fill-opacity="${o.opacity}"` : ''}>${esc(body)}</text>`;
-}
-const rect = (x: number, y: number, w: number, h: number, fill: string, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra ? ` ${extra}` : ''}/>`;
-const svg = (size: CardSize, body: string, bg = S.bg) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}" font-family="${S.font}">${rect(0, 0, size.width, size.height, bg)}${body}</svg>`;
-const width = (body: string, size: number, weight: number | string = 400, spacing = 0, italic = false) => textWidth(body, size, S.font, weight, spacing, italic);
-const fit = (body: string, w: number, size: number, max: number, o: { weight?: number; italic?: boolean; spacing?: number; min?: number } = {}) =>
-  fitLines(body, w, { size, max, font: S.font, weight: o.weight ?? S.titleWeight, italic: o.italic, spacing: o.spacing, min: o.min ?? Math.round(size * 0.45) });
-
-/** A photo cropped to fill a shape: a box (with corner radius) or any SVG path. Empty boxes get the panel colour. */
-function pic(src: string | undefined, x: number, y: number, w: number, h: number, shape: { r?: number; path?: string } = {}): string {
-  const cid = id('c');
-  const clip = shape.path ? `<path d="${shape.path}"/>` : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${shape.r ?? 0}"/>`;
-  if (!src) return shape.path ? `<path d="${shape.path}" fill="${S.panel}"/>` : rect(x, y, w, h, S.panel, `rx="${shape.r ?? 0}"`);
-  return `<defs><clipPath id="${cid}">${clip}</clipPath></defs><image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})"/>`;
-}
-const get = (p: Map<string, string>, url?: string | null) => (url ? p.get(url) : undefined);
-
-/** A fade from clear to `color` down a box, for words over a photo. */
-function fade(x: number, y: number, w: number, h: number, color: string, to = 0.9, from = 0): string {
-  const g = id('g');
-  return `<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity="${from}"/><stop offset="1" stop-color="${color}" stop-opacity="${to}"/></linearGradient></defs>${rect(x, y, w, h, `url(#${g})`)}`;
-}
-
-/** getmethere.travel as plain words (no pill), `.travel` in the accent. */
-function brand(x: number, y: number, size: number, o: { anchor?: 'start' | 'middle' | 'end'; ink?: string; accent?: string; weight?: number } = {}): string {
-  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${o.weight ?? 700}" fill="${o.ink ?? S.ink}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}>getmethere<tspan fill="${o.accent ?? S.accent}">.travel</tspan></text>`;
-}
 
 /** Slide dots for a carousel: squares (Bold), small circles (Soft), frame numbers (Film). */
 function slideMark(i: number, n: number, W: number, y = 92, ink = S.ink): string {
@@ -79,11 +27,6 @@ function slideMark(i: number, n: number, W: number, y = 92, ink = S.ink): string
   }
   return out;
 }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const stayLine = (s: { town?: string; nights: number }) => [s.town, s.nights ? plural(s.nights, 'night') : ''].filter(Boolean).join(' · ');
-const momentLine = (m: { day: number; town?: string }) => `Day ${m.day}${m.town ? ` · ${m.town}` : ''}`;
-const tripPhotos = (d: TripShareData) => [d.cover, ...d.moments.map((m) => m.photo), ...d.stays.map((s) => s.photo)].filter((u, k, all): u is string => !!u && all.indexOf(u) === k);
 
 // ====================================================================================================
 // BOLD: a poster.
@@ -118,7 +61,9 @@ function poster(body: string, x: number, top: number, w: number, o: { maxLines: 
     const size = Math.max(o.minSize ?? 40, Math.min(o.maxSize, Math.floor((w / Math.max(1, width(l, 100, 900))) * 100)));
     y += size * 0.84;
     const lx = o.anchor === 'middle' ? x + w / 2 : x;
-    out += text(lx, y, size, l, { weight: 900, fill: k === rows.length - 1 && o.lastFill ? o.lastFill : (o.fill ?? S.ink), anchor: o.anchor });
+    // A line still too wide at the smallest size is squeezed to the width rather than running off the card.
+    const squeeze = width(l, size, 900) > w ? `textLength="${w}" lengthAdjust="spacingAndGlyphs"` : undefined;
+    out += text(lx, y, size, l, { weight: 900, fill: k === rows.length - 1 && o.lastFill ? o.lastFill : (o.fill ?? S.ink), anchor: o.anchor, extra: squeeze });
     y += size * 0.1;
   });
   return { svg: out, bottom: y, height: y - top };
@@ -155,10 +100,12 @@ const bold: LookCards = {
   trip(d, p, next) {
     const { width: W, height: H } = STORY;
     const pad = 64;
-    const photoH = 1000;
+    const sub = [d.when, d.cities.length ? routeLine(d.cities, 3) : ''].filter(Boolean);
+    // Words measured first and kept just above the numbers band; the photo takes the room above them.
+    const titleH = poster(d.title, pad, 0, W - pad * 2, { maxLines: 3, maxSize: 200, minSize: 70 }).height;
+    const photoH = Math.round(Math.max(700, Math.min(1250, H - 330 - 60 - sub.length * 56 - 30 - titleH - 90)));
     const kick = block(pad, photoH - 52, next ? 'Our next trip' : 'Our trip', 40);
     const title = poster(d.title, pad, photoH + 90, W - pad * 2, { maxLines: 3, maxSize: 200, minSize: 70 });
-    const sub = [d.when, d.cities.length ? routeLine(d.cities, 3) : ''].filter(Boolean);
     let y = title.bottom + 70;
     let subs = '';
     for (const l of sub) {
@@ -246,15 +193,21 @@ const bold: LookCards = {
     let tiles = '';
     opts.forEach((o, k) => {
       const y = top + k * (h + gap);
-      const t = fit(o.title.toUpperCase(), W - pad * 2 - 60, 50, 2, { weight: 900 });
-      const band = t.lines.length * t.size * 1.1 + (o.sub ? 50 : 0) + 40;
+      let t = fit(o.title.toUpperCase(), W - pad * 2 - 60, 50, 2, { weight: 900 });
+      let band = t.lines.length * t.size * 1.1 + (o.sub ? 50 : 0) + 40;
+      // A short tile with a long option: words move right of the letter box instead of under it.
+      const tx = band > h - 120 ? pad + 140 : pad + 30;
+      if (tx > pad + 30) {
+        t = fit(o.title.toUpperCase(), W - pad - tx - 30, 50, 2, { weight: 900 });
+        band = Math.min(h, t.lines.length * t.size * 1.1 + (o.sub ? 50 : 0) + 40);
+      }
       tiles +=
         pic(get(p, o.photo), pad, y, W - pad * 2, h) +
         rect(pad, y + h - band, W - pad * 2, band, '#0a0a0a', 'fill-opacity="0.82"') +
         rect(pad, y, 110, 110, S.accent) +
         text(pad + 55, y + 82, 76, letters[k], { weight: 900, fill: S.onAccent, anchor: 'middle' }) +
-        t.lines.map((l, j) => text(pad + 30, y + h - band + 30 + t.size * 0.9 + j * t.size * 1.1, t.size, l, { weight: 900 })).join('') +
-        (o.sub ? text(pad + 30, y + h - 26, 30, o.sub.toUpperCase(), { fill: S.accent, weight: 700, spacing: 2 }) : '');
+        t.lines.map((l, j) => text(tx, y + h - band + 30 + t.size * 0.9 + j * t.size * 1.1, t.size, l, { weight: 900 })).join('') +
+        (o.sub ? text(tx, y + h - 26, 30, o.sub.toUpperCase(), { fill: S.accent, weight: 700, spacing: 2 }) : '');
     });
     const vs =
       opts.length === 2
@@ -275,7 +228,9 @@ const bold: LookCards = {
   cover(d, p, n) {
     const { width: W, height: H } = POST;
     const pad = 56;
-    const photoH = 780;
+    // Words measured first and kept at the bottom; the photo takes the room above them.
+    const titleH = poster(d.title, pad, 0, W - pad * 2, { maxLines: 3, maxSize: 160, minSize: 64 }).height;
+    const photoH = Math.round(Math.max(H * 0.4, Math.min(H * 0.72, H - 64 - (d.when ? 60 : 0) - titleH - 60)));
     const kick = block(pad, photoH - 46, [d.days ? `${d.days} days` : '', d.cities.length > 1 ? `${d.cities.length} cities` : d.cities[0] ?? ''].filter(Boolean).join(' · ') || 'Our trip', 34);
     const title = poster(d.title, pad, photoH + 60, W - pad * 2, { maxLines: 3, maxSize: 160, minSize: 64 });
     return svg(
@@ -285,7 +240,7 @@ const bold: LookCards = {
         slideMark(0, n, W) +
         kick.svg +
         title.svg +
-        (d.when ? text(pad, Math.max(H - 60, title.bottom + 60), 38, `${d.when.toUpperCase()}  ${d.flags}`, { weight: 900, fill: S.accent, spacing: 2 }) : ''),
+        (d.when ? text(pad, title.bottom + 60, 38, `${d.when.toUpperCase()}  ${d.flags}`, { weight: 900, fill: S.accent, spacing: 2 }) : ''),
     );
   },
   moments(d, p, i, n) {
@@ -411,11 +366,13 @@ function softStats(stats: TripShareData['stats'], cx: number, y: number, w: numb
 const soft: LookCards = {
   trip(d, p, next) {
     const { width: W, height: H } = STORY;
-    const aw = 740;
-    const ah = 900;
+    // Words and numbers measured first; the arch grows into the room left above them.
+    const titleH = centred(d.title, W / 2, 0, W - 180, 96, 3).bottom;
+    const ah = Math.round(Math.max(640, Math.min(1000, H - 400 - (d.when ? 50 : 0) - 64 - titleH - 30 - 120 - 180)));
+    const aw = Math.round(Math.min(780, ah * 0.82));
     const head = brand(W / 2, 100, 32, { anchor: 'middle' });
-    const kicker = text(W / 2, 1200, 46, next ? 'our next trip' : 'our trip', { italic: true, fill: S.accent, anchor: 'middle' });
-    const title = centred(d.title, W / 2, 1230, W - 180, 96, 2);
+    const kicker = text(W / 2, 180 + ah + 120, 46, next ? 'our next trip' : 'our trip', { italic: true, fill: S.accent, anchor: 'middle' });
+    const title = centred(d.title, W / 2, 180 + ah + 150, W - 180, 96, 3);
     let y = title.bottom + 64;
     const when = d.when ? caps(W / 2, y, 28, d.when, { anchor: 'middle' }) : '';
     if (d.when) y += 50;
@@ -539,17 +496,20 @@ const soft: LookCards = {
   },
   cover(d, p, n) {
     const { width: W, height: H } = POST;
-    const aw = 600;
-    const ah = 720;
-    const title = centred(d.title, W / 2, 935, W - 160, 84, 2);
+    // Words measured first; the arch grows into what's left above them.
+    const titleH = centred(d.title, W / 2, 0, W - 160, 84, 2).bottom;
+    const ah = Math.round(Math.max(520, Math.min(820, H - 150 - 65 - titleH - (d.when ? 56 : 0) - 60 - 50)));
+    const aw = Math.round(Math.min(640, ah * 0.84));
+    const title = centred(d.title, W / 2, 150 + ah + 65, W - 160, 84, 2);
+    const whenY = title.bottom + 56;
     return svg(
       POST,
       brand(80, 100, 28) +
         slideMark(0, n, W) +
         arch(get(p, d.cover), (W - aw) / 2, 150, aw, ah) +
         title.svg +
-        (d.when ? caps(W / 2, Math.min(H - 110, title.bottom + 56), 26, d.when, { anchor: 'middle' }) : '') +
-        text(W / 2, Math.min(H - 50, title.bottom + 116), 34, routeLine(d.cities, 4), { italic: true, anchor: 'middle' }),
+        (d.when ? caps(W / 2, whenY, 26, d.when, { anchor: 'middle' }) : '') +
+        text(W / 2, (d.when ? whenY : title.bottom) + 60, 34, routeLine(d.cities, 4), { italic: true, anchor: 'middle' }),
     );
   },
   moments(d, p, i, n) {
@@ -645,7 +605,7 @@ function polaroid(src: string | undefined, cx: number, cy: number, w: number, h:
   );
 }
 /** A label-maker strip: black tape, white raised capitals. Returns the svg and its height. */
-function labelTape(body: string, cx: number, y: number, maxW: number, size: number, angle = -2, max = 2): { svg: string; h: number } {
+function labelTape(body: string, cx: number, y: number, maxW: number, size: number, angle = -2, max = 3): { svg: string; h: number } {
   const t = fit(body.toUpperCase(), maxW - 70, size, max, { weight: 700, spacing: size * 0.08 });
   const lw = Math.max(...t.lines.map((l) => width(l, t.size, 700, t.size * 0.08))) + 70;
   const lh = t.lines.length * t.size * 1.25 + 34;
@@ -769,14 +729,21 @@ const film: LookCards = {
   },
   cover(d, p, n) {
     const { width: W, height: H } = POST;
-    const label = labelTape(d.title, W / 2, 940, W - 140, 56);
+    // Polaroid, label and dates centred together; the photo as big as fits.
+    const lh = labelTape(d.title, W / 2, 0, W - 140, 56).h;
+    const rest = 60 + lh + (d.when ? 70 : 0);
+    const pw = Math.round(Math.min(720, (H - 150 - 40 - rest) / (0.9375 + 0.26)));
+    const ph = Math.round(pw * 0.9375);
+    const fh = ph + pw * 0.26;
+    const top = 130 + Math.max(0, (H - 130 - 30 - fh - rest) / 2);
+    const label = labelTape(d.title, W / 2, top + fh + 60, W - 140, 56);
     return svg(
       POST,
       brand(60, 90, 28) +
         slideMark(0, n, W, 80) +
-        polaroid(get(p, d.cover), W / 2, 520, 640, 600, -2.5, d.cities.slice(0, 3).join(' · ').toLowerCase(), { tape: true, stamp: stampOf(d.start) }) +
+        polaroid(get(p, d.cover), W / 2, top + fh / 2, pw, ph, -2.5, d.cities.slice(0, 3).join(' · ').toLowerCase(), { tape: true, stamp: stampOf(d.start) }) +
         label.svg +
-        (d.when ? text(W / 2, Math.min(H - 50, 940 + label.h + 70), 34, d.when, { weight: 700, anchor: 'middle' }) : ''),
+        (d.when ? text(W / 2, top + fh + 60 + label.h + 60, 34, d.when, { weight: 700, anchor: 'middle' }) : ''),
     );
   },
   moments(d, p, i, n) {
@@ -884,16 +851,16 @@ const film: LookCards = {
   },
 };
 
-const LOOKS: Record<Exclude<CardStyleId, 'classic'>, LookCards> = { bold, soft, film };
+const LOOKS: Record<Exclude<CardStyleId, 'classic'>, LookCards> = { bold, soft, film, ...LOOKS_2 };
 
 /** The cards for a look, with the style set while each is drawn. Null for Classic (trip-share.ts draws it). */
 export function lookCards(style: CardStyle): LookCards | null {
   if (style.id === 'classic') return null;
   const cards = LOOKS[style.id];
   const wrap =
-    <A extends unknown[]>(f: (...a: A) => string) =>
-    (...a: A) => {
-      S = style;
+    <A extends unknown[], R>(f: (...a: A) => R) =>
+    (...a: A): R => {
+      setLook(style);
       return f(...a);
     };
   return {
@@ -905,6 +872,7 @@ export function lookCards(style: CardStyle): LookCards | null {
     going: wrap(cards.going),
     countdown: wrap(cards.countdown),
     poll: wrap(cards.poll),
+    video: cards.video ? { enter: cards.video.enter, intro: wrap(cards.video.intro), shot: wrap(cards.video.shot), end: wrap(cards.video.end) } : undefined,
   };
 }
 

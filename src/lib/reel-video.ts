@@ -1,7 +1,10 @@
-import { CARD_STYLES, photoStyle, rgba, type CardStyle } from './card-styles';
+import { lookCards } from './card-looks';
+import { CARD_STYLES, isLight, photoStyle, rgba, type CardStyle } from './card-styles';
+import type { Enter } from './looks/kit';
+import { drawScreen, readyScreen, type ReadyScreen } from './looks/video';
 import { archClip, blockCanvas, coverFit, fitCanvas, photoIn, posterCanvas, wrap } from './route-video';
 import type { ReelSlide } from './trip-recap';
-import { loadPhotos, type CardSize } from './trip-share';
+import { loadPhotos, type CardSize, type TripShareData } from './trip-share';
 
 /**
  * The trip's photo reel as a short vertical video (Reels, TikTok, Stories): the cover with the title, then
@@ -17,7 +20,7 @@ const XFADE = 0.4;
 /** Photos in the video at most (keeps it under about 25 seconds). */
 export const REEL_MAX = 12;
 
-type Shot = { img: HTMLImageElement; title: string; caption: string };
+type Shot = { img: HTMLImageElement; title: string; caption: string; url: string; screen?: ReadyScreen };
 export type ReelScene = {
   size: CardSize;
   style: CardStyle;
@@ -31,6 +34,8 @@ export type ReelScene = {
   cover: HTMLImageElement | null;
   shots: Shot[];
   seconds: number;
+  /** First and last screens for looks drawn from their own cards (lib/looks); each shot then has its own too. */
+  screens?: { intro: ReadyScreen; end: ReadyScreen; enter: Enter };
 };
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -51,6 +56,7 @@ export async function buildReelScene(
   info: { title: string; kicker: string; when: string; endLine: string },
   size: CardSize,
   style: CardStyle = CARD_STYLES.classic,
+  trip?: TripShareData,
 ): Promise<ReelScene> {
   const cover = slides[0]?.key === 'cover' ? slides[0] : null;
   const rest = slides.filter((s) => s !== cover).slice(0, REEL_MAX);
@@ -60,10 +66,26 @@ export async function buildReelScene(
   for (const s of rest) {
     const src = data.get(s.url);
     const el = src ? await img(src) : null;
-    if (el) shots.push({ img: el, title: s.title, caption: s.caption });
+    if (el) shots.push({ img: el, title: s.title, caption: s.caption, url: s.url });
   }
   if (!coverImg && !shots.length) throw new Error('None of the photos would load. Try again in a moment.');
-  return { size, style, ...info, cover: coverImg ?? shots[0]?.img ?? null, shots, seconds: INTRO + shots.length * SHOT + END };
+  const scene: ReelScene = { size, style, ...info, cover: coverImg ?? shots[0]?.img ?? null, shots, seconds: INTRO + shots.length * SHOT + END };
+  // Looks with their own screens: every screen drawn from the look's cards.
+  const video = lookCards(style)?.video;
+  if (video && trip) {
+    const coverUrl = cover && data.get(cover.url) ? cover.url : rest.find((s) => data.get(s.url))?.url;
+    const p = new Map(data);
+    const v = { ...info, data: { ...trip, cover: coverUrl ?? trip.cover } };
+    if (coverUrl) p.set(coverUrl, data.get(coverUrl)!);
+    const [intro, end, ...each] = await Promise.all([
+      readyScreen(video.intro(v, p), scene.cover),
+      readyScreen(video.end(v, p), scene.cover),
+      ...shots.map((sh, k) => readyScreen(video.shot({ title: sh.title, caption: sh.caption, photo: sh.url }, k, shots.length, p), sh.img)),
+    ]);
+    each.forEach((r, k) => (shots[k].screen = r));
+    scene.screens = { intro, end, enter: video.enter };
+  }
+  return scene;
 }
 
 function font(ctx: CanvasRenderingContext2D, st: CardStyle, size: number, weight = st.titleWeight) {
@@ -258,7 +280,9 @@ function lookIntro(ctx: CanvasRenderingContext2D, scene: ReelScene, t: number) {
   ctx.fillStyle = st.bg;
   ctx.fillRect(0, 0, W, H);
   if (st.id === 'bold') {
-    const photoH = Math.round(H * 0.56);
+    // Words measured first, at the bottom; the photo takes the room above.
+    const titleH = posterCanvas(st, ctx, scene.title, pad, 0, W - pad * 2, 3, 220, st.ink, st.accent, false, true);
+    const photoH = Math.round(Math.max(H * 0.4, Math.min(H * 0.74, H - 110 - (scene.when ? 80 : 0) - titleH - 70)));
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, W, photoH);
@@ -271,13 +295,16 @@ function lookIntro(ctx: CanvasRenderingContext2D, scene: ReelScene, t: number) {
     if (scene.when) {
       ctx.font = `900 40px ${st.font}`;
       ctx.fillStyle = st.sub;
-      ctx.fillText(scene.when.toUpperCase(), pad, Math.min(H - 70, end + 80));
+      ctx.fillText(scene.when.toUpperCase(), pad, end + 80);
     }
   } else if (st.id === 'soft') {
-    const aw = Math.round(W * 0.68);
-    const ah = Math.round(H * 0.5);
+    // Words measured first; the arch takes the room left; the group sits in the middle.
+    const f = fitCanvas(st, ctx, scene.title, W - 160, 100, 2);
+    const textH = 120 + 40 + f.size + (f.lines.length - 1) * f.size * 1.15 + (scene.when ? 70 : 0);
+    const ah = Math.round(Math.max(H * 0.36, Math.min(H * 0.58, H - 340 - textH)));
+    const aw = Math.round(Math.min(W * 0.72, ah * 0.78));
     const ax = (W - aw) / 2;
-    const ay = 210;
+    const ay = Math.round(Math.max(170, (H - ah - textH) / 2));
     ctx.strokeStyle = st.accent;
     ctx.lineWidth = 2.5;
     archClip(ctx, ax - 18, ay - 18, aw + 36, ah + 36);
@@ -293,7 +320,7 @@ function lookIntro(ctx: CanvasRenderingContext2D, scene: ReelScene, t: number) {
     ctx.font = `italic 400 48px ${st.font}`;
     ctx.fillStyle = st.accent;
     ctx.fillText(scene.kicker.toLowerCase(), W / 2, ky);
-    const f = fitCanvas(st, ctx, scene.title, W - 160, 100, 2);
+    ctx.font = `${st.titleWeight} ${f.size}px ${st.font}`;
     ctx.fillStyle = st.ink;
     f.lines.forEach((l, i) => ctx.fillText(l, W / 2, ky + 40 + f.size + i * f.size * 1.15));
     if (scene.when) {
@@ -303,9 +330,12 @@ function lookIntro(ctx: CanvasRenderingContext2D, scene: ReelScene, t: number) {
     }
     ctx.textAlign = 'left';
   } else {
-    const pw = Math.round(W * 0.7);
+    // Polaroid, label and dates centred together; the photo as big as fits.
+    const tf = fitCanvas(st, ctx, scene.title.toUpperCase(), W - 160 - 70, 62, 2, 700);
+    const rest = 90 + tf.lines.length * tf.size * 1.25 + 34 + (scene.when ? 80 : 0);
+    const pw = Math.round(Math.min(W * 0.8, (H - 320 - rest) / 1.31));
     const ph = Math.round(pw * 1.05);
-    const cy = 240 + (ph + pw * 0.26) / 2;
+    const cy = Math.max(230, (H - pw * 1.31 - rest) / 2) + (ph + pw * 0.26) / 2;
     const fh = polaroid(st, ctx, scene.cover, W / 2, cy, pw, ph, -3, '', zoom);
     ctx.globalAlpha = a * inT;
     ctx.font = `700 34px ${st.font}`;
@@ -335,7 +365,8 @@ function lookShot(ctx: CanvasRenderingContext2D, scene: ReelScene, s: Shot, n: n
   const a = ctx.globalAlpha;
   if (st.id === 'bold') {
     photo(ctx, s.img, W, H, p, n + 1);
-    const band = 420;
+    // The band fits its words; the photo shows above it.
+    const band = 70 + posterCanvas(st, ctx, s.title, pad, 0, W - pad * 2, 2, 150, st.ink, st.ink, false, true) + 90;
     ctx.fillStyle = st.bg;
     ctx.fillRect(0, H - band, W, band);
     ctx.globalAlpha = a * inT;
@@ -469,8 +500,8 @@ function bars(ctx: CanvasRenderingContext2D, scene: ReelScene, t: number) {
   const w = (W - pad * 2 - gap * (n - 1)) / n;
   for (let i = 0; i < n; i++) {
     const p = clamp((t - INTRO - i * SHOT) / SHOT);
-    // White on photos (Classic, Bold); the page's ink on the paper looks.
-    const on = scene.style.id === 'soft' || scene.style.id === 'film' ? scene.style.ink : '#ffffff';
+    // White on photos (Classic, Bold, Magazine); the page's ink on the paper looks.
+    const on = scene.style.id === 'soft' || scene.style.id === 'film' || (scene.screens && isLight(scene.style)) ? scene.style.ink : '#ffffff';
     ctx.fillStyle = rgba(on, 0.28);
     ctx.fillRect(pad + i * (w + gap), 36, w, 6);
     ctx.fillStyle = on;
@@ -490,7 +521,15 @@ export function drawReelFrame(ctx: CanvasRenderingContext2D, scene: ReelScene, t
   const endAt = INTRO + scene.shots.length * SHOT;
   // Which screen, and the one before it while they crossfade.
   const own = scene.style.id !== 'classic';
+  const sc = scene.screens;
   const screen = (k: number, local: number) => {
+    if (sc) {
+      const bg = scene.style.bg;
+      if (k < 0) drawScreen(ctx, sc.intro, W, H, local, INTRO, sc.enter, bg);
+      else if (k >= scene.shots.length) drawScreen(ctx, sc.end, W, H, local, END, sc.enter, bg);
+      else if (scene.shots[k].screen) drawScreen(ctx, scene.shots[k].screen!, W, H, local, SHOT, sc.enter, bg);
+      return;
+    }
     if (k < 0) (own ? lookIntro : intro)(ctx, scene, local);
     else if (k >= scene.shots.length) (own ? lookEndCard : endCard)(ctx, scene, local);
     else (own ? lookShot : shot)(ctx, scene, scene.shots[k], k, local);
@@ -506,6 +545,7 @@ export function drawReelFrame(ctx: CanvasRenderingContext2D, scene: ReelScene, t
   ctx.globalAlpha = 1;
   if (t >= INTRO - XFADE && t < endAt) bars(ctx, scene, t);
   // The tag sits on a photo for Classic and Bold, on the paper for Soft and Film.
-  if (t < endAt) tag(ctx, own && scene.style.id !== 'bold' ? scene.style : photoStyle(scene.style), 56, 72, 30);
+  // (Looks with their own screens carry the name on every screen already.)
+  if (t < endAt && !sc) tag(ctx, own && scene.style.id !== 'bold' ? scene.style : photoStyle(scene.style), 56, 72, 30);
   ctx.restore();
 }

@@ -2,10 +2,10 @@ import { flag } from './countries';
 import { daysUntil, formatRange, monthLabel } from './dates';
 import { shortName } from './profile';
 import { CARD_STYLES, photoStyle, type CardStyle } from './card-styles';
-import { brandTag, dataUrl, esc, fitLines, lines, type ShareStat } from './share-image';
+import { brandTag, dataUrl, esc, fitLines, type ShareStat } from './share-image';
 import { tripRecap } from './trip-recap';
 import type { RouteStop } from './trip-stats';
-import { tripRoute } from './trip-stats';
+import { tripRoute, whereIs } from './trip-stats';
 import type { ItineraryItem, Trip, User } from './types';
 
 /**
@@ -39,6 +39,8 @@ export type TripShareData = {
   /** "getmethere.travel/trips/…" when others can open it, else just the site. */
   link: string;
   open: boolean;
+  /** Where each stop is, once looked up (placeTrip); the Minimal look draws its map from these. */
+  at?: Record<string, { lat: number; lng: number }>;
 };
 
 const short = (name: string) => name.split(',')[0].trim();
@@ -102,6 +104,15 @@ export function tripShareData(
     link: open ? `getmethere.travel/trips/${trip.id.slice(0, 8)}…` : 'getmethere.travel',
     open,
   };
+}
+
+/** The trip with every stop's place looked up (cached after the first time), for cards that draw a real map. */
+export async function placeTrip(d: TripShareData): Promise<TripShareData> {
+  const names = [...new Set([...d.route.map((s) => short(s.name)), ...d.cities])];
+  const got = await Promise.all(names.map((n) => whereIs(n).catch(() => null)));
+  const at: Record<string, { lat: number; lng: number }> = {};
+  names.forEach((n, i) => got[i] && (at[n] = { lat: got[i]!.lat, lng: got[i]!.lng }));
+  return { ...d, at };
 }
 
 /** "Lisbon → Porto → Douro Valley", shortened to fit. */
@@ -197,7 +208,7 @@ export function coverSlide(d: TripShareData, p: Map<string, string>, n = 5, st: 
   S = photoStyle(st);
   const { width: W, height: H } = POST;
   const kicker = [d.days ? `${d.days} days` : '', d.flags].filter(Boolean).join('  ');
-  const t = titleBlock(d.title, 72, H - 250, 96);
+  const t = titleBlock(d.title, 72, H - 250, 96, 3);
   return svg(
     POST,
     photo(d.cover ? p.get(d.cover) : undefined, 0, 0, W, H) +
@@ -227,13 +238,14 @@ export function momentsSlide(d: TripShareData, p: Map<string, string>, i = 2, n 
   picks.forEach((m, k) => {
     const x = pad + (k % cols) * (cw + gap);
     const y = top + Math.floor(k / cols) * (ch + gap);
+    // Caption wraps to two lines (shrinking a little first) and sits on the tile's bottom edge.
+    const cap = fit(m.title, cw - 52, cols === 1 ? 40 : 32, 2, 800);
+    const capTop = y + ch - 28 - (cap.lines.length - 1) * cap.size * 1.15;
     tiles +=
       photo(p.get(m.photo), x, y, cw, ch, 22, true) +
-      shade(x, y + ch * 0.45, cw, ch * 0.55, 0, 0.85) +
-      text(x + 26, y + ch - 70, 24, `DAY ${m.day}${m.town ? ` · ${m.town.toUpperCase()}` : ''}`, { weight: 800, fill: S.accent, spacing: 2 }) +
-      lines(m.title, cols === 1 ? 34 : 18, 1)
-        .map((l) => text(x + 26, y + ch - 28, cols === 1 ? 40 : 32, l, { weight: 800 }))
-        .join('');
+      shade(x, y + ch * 0.4, cw, ch * 0.6, 0, 0.88) +
+      text(x + 26, capTop - cap.size - 6, 24, `DAY ${m.day}${m.town ? ` · ${m.town.toUpperCase()}` : ''}`, { weight: 800, fill: S.accent, spacing: 2 }) +
+      cap.lines.map((l, j) => text(x + 26, capTop + j * cap.size * 1.15, cap.size, l, { weight: 800 })).join('');
   });
   return svg(
     POST,
@@ -252,12 +264,15 @@ export function staysSlide(d: TripShareData, p: Map<string, string>, i = 3, n = 
   list.forEach((s, k) => {
     const y = top + k * rowH;
     const ph = rowH - 28;
+    // Name (up to two lines) and its town line read as one block, centred on the photo.
+    const tx = pad + ph * 1.3 + 36;
+    const nm = fit(s.name, W - pad - tx, 42, 2, 800);
+    const blockH = nm.lines.length * nm.size * 1.15 + 46;
+    const top0 = y + (ph - blockH) / 2;
     rows +=
       photo(s.photo ? p.get(s.photo) : undefined, pad, y, ph * 1.3, ph, 20, true) +
-      lines(s.name, 24, 2)
-        .map((l, j) => text(pad + ph * 1.3 + 36, y + 56 + j * 50, 42, l, { weight: 800 }))
-        .join('') +
-      text(pad + ph * 1.3 + 36, y + ph - 22, 30, [s.town, s.nights ? `${s.nights} ${s.nights === 1 ? 'night' : 'nights'}` : ''].filter(Boolean).join(' · '), {
+      nm.lines.map((l, j) => text(tx, top0 + nm.size * 0.9 + j * nm.size * 1.15, nm.size, l, { weight: 800 })).join('') +
+      text(tx, top0 + blockH - 4, 30, [s.town, s.nights ? `${s.nights} ${s.nights === 1 ? 'night' : 'nights'}` : ''].filter(Boolean).join(' · '), {
         fill: S.sub,
       });
   });
@@ -364,7 +379,9 @@ export function pollCard(question: string, options: PollOptionCard[], voteAt: st
   const { width: W, height: H } = STORY;
   const pad = 64;
   const opts = options.slice(0, 4);
-  const top = 470;
+  // Question measured with the real font (up to three lines); the option tiles start right under it.
+  const q = fit(question, W - pad * 2, 68, 3, 800);
+  const top = 350 + (q.lines.length - 1) * q.size * 1.12 + 50;
   const bottom = H - 300;
   const gap = 20;
   const h = (bottom - top - gap * (opts.length - 1)) / opts.length;
@@ -372,22 +389,20 @@ export function pollCard(question: string, options: PollOptionCard[], voteAt: st
   let tiles = '';
   opts.forEach((o, k) => {
     const y = top + k * (h + gap);
+    const ot = fit(o.title, W - pad * 2 - 72, 50, 2, 800);
     tiles +=
       photo(o.photo ? p.get(o.photo) : undefined, pad, y, W - pad * 2, h, 28, true) +
       shade(pad, y + h * 0.35, W - pad * 2, h * 0.65, 0, 0.88) +
       `<circle cx="${pad + 70}" cy="${y + 70}" r="44" fill="${S.accent}"/>` +
       text(pad + 70, y + 86, 46, letters[k], { weight: 800, anchor: 'middle', fill: S.onAccent }) +
-      lines(o.title, 26, 2)
-        .map((l, j, all) => text(pad + 36, y + h - 40 - (o.sub ? 48 : 0) - (all.length - 1 - j) * 56, 50, l, { weight: 800 }))
-        .join('') +
+      ot.lines.map((l, j, all) => text(pad + 36, y + h - 40 - (o.sub ? 48 : 0) - (all.length - 1 - j) * ot.size * 1.12, ot.size, l, { weight: 800 })).join('') +
       (o.sub ? text(pad + 36, y + h - 36, 32, o.sub, { fill: S.sub }) : '');
   });
-  const q = lines(question, 24, 2);
   return svg(
     STORY,
     brandTag(pad - 8, 90, { style: S }) +
       text(pad, 270, 40, 'HELP US PICK', { weight: 800, fill: S.accent, spacing: 6 }) +
-      q.map((l, k) => text(pad, 350 + k * 76, 68, l, { weight: 800 })).join('') +
+      q.lines.map((l, k) => text(pad, 350 + k * q.size * 1.12, q.size, l, { weight: 800 })).join('') +
       tiles +
       `<rect x="${pad}" y="${H - 230}" width="${W - pad * 2}" height="120" rx="60" fill="${S.accent}"/>` +
       text(W / 2, H - 186, 30, 'VOTE AT', { weight: 800, anchor: 'middle', spacing: 4, fill: S.onAccent }) +
