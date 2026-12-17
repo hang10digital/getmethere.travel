@@ -67,7 +67,9 @@ function SlidePhoto({ slide }: { slide: Slide }) {
  * best fare from home, a trip people like, the AI Planner). It moves on by itself every few seconds,
  * stops while the pointer is over it, and has dots and arrows to pick a slide (or swipe on touch screens).
  */
-export function HomeSlider({ slides }: { slides: Slide[] }) {
+// bleedTop: only when the slider is the first thing on the page (Home on phones). Under section
+// tabs it must keep its top gap, or it slides up over the tabs.
+export function HomeSlider({ slides, bleedTop = false }: { slides: Slide[]; bleedTop?: boolean }) {
   const { width } = useWindowDimensions();
   const phone = width < 640;
   // Below ~900px there's no room for the text and a button + arrows side by side: the button becomes a
@@ -132,7 +134,7 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
   return (
     <View
       // Vertical page scrolling stays with the browser; sideways moves are ours.
-      style={[styles.slider, phone && styles.sliderPhone, { height }, Platform.OS === 'web' ? ({ touchAction: 'pan-y' } as object) : null]}
+      style={[styles.slider, phone && styles.sliderPhone, phone && bleedTop && styles.sliderBleedTop, { height }, Platform.OS === 'web' ? ({ touchAction: 'pan-y' } as object) : null]}
       // Pause while the pointer is over it (web), so nobody loses a slide mid-read; swipe to move.
       {...web}
       {...swipe}
@@ -409,7 +411,8 @@ export function NewsCard({ post }: { post: NewsPost }) {
 const styles = StyleSheet.create({
   slider: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#1d2a30' },
   // Phones: edge to edge and up to the header (Home has no greeting there).
-  sliderPhone: { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four },
+  sliderPhone: { borderRadius: 0, marginHorizontal: -Spacing.four },
+  sliderBleedTop: { marginTop: -Spacing.four },
   slideText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.five, paddingBottom: Spacing.four + 2, gap: Spacing.two },
   // Phones and tablets: full width, dots moved to the top corner so the words can sit right at the bottom.
   slideTextPhone: { padding: Spacing.four, paddingBottom: Spacing.four - 2, gap: 6 },

@@ -307,9 +307,12 @@ export default function HomeScreen() {
         </View>
       )}
 
-      <WelcomeCard />
+      {/* Phones: the slider runs up to the header, so Finish setting up goes under it. */}
+      {phoneHome ? null : <WelcomeCard />}
 
-      <HomeSlider slides={slides} />
+      <HomeSlider slides={slides} bleedTop={phoneHome} />
+
+      {phoneHome ? <WelcomeCard /> : null}
 
       <QuickDoors />
 
