@@ -117,7 +117,7 @@ export function EventCard({ event: e, cityName, occurrence, showPlace, note }: {
         </ThemedText>
       </CardStats>
       {note ? (
-        <ThemedText type="small" style={{ color: Accent }} numberOfLines={2}>
+        <ThemedText type="small" style={{ color: Accent }} numberOfLines={1}>
           {note}
         </ThemedText>
       ) : null}
