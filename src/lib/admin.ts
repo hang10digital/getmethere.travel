@@ -419,3 +419,35 @@ export const trustAccounts = (ids: string[], trusted: boolean) => trustRpc<void>
 
 /** Deletes every vote and vote comment from these accounts, and suspends them unless `suspend` is false. */
 export const removeVotes = (ids: string[], suspend = true) => trustRpc<number>('admin_remove_votes', { p_users: ids, p_suspend: suspend });
+
+// ── Reports (friend-messages.sql): messages and people reported by travellers; later Q&A and comments ──────
+
+export type ContentReport = {
+  id: string;
+  kind: string;
+  target_id: string;
+  target_user: string | null;
+  target_name: string | null;
+  target_email: string | null;
+  reporter_id: string;
+  reporter_name: string | null;
+  reason: 'spam' | 'harassment' | 'scam' | 'inappropriate' | 'other';
+  note: string | null;
+  /** A copy of the reported words (admins can't read anything else of a private chat). */
+  excerpt: string | null;
+  status: 'open' | 'dismissed' | 'actioned';
+  created_at: string;
+  /** Different people with open reports about this account in the last 30 days. */
+  reporters: number;
+  /** 3+ reporters: its messaging is paused until the reports are dismissed. */
+  paused: boolean;
+  suspended: boolean;
+};
+const NEEDS_REPORTS_SQL = 'Reports need a database update first: run friend-messages.sql in the Supabase SQL Editor.';
+const reportsRpc = <T>(fn: string, args?: Record<string, unknown>) =>
+  rpc<T>(fn, args).catch((e: Error) => {
+    throw /not set up yet/.test(e.message) ? new Error(NEEDS_REPORTS_SQL) : e;
+  });
+export const loadReports = (status: 'open' | 'all' = 'open') => reportsRpc<ContentReport[]>('admin_reports', { p_status: status }).then((r) => r ?? []);
+/** Dismiss reports (unpauses the account when none are left open) or suspend the accounts they're about. */
+export const handleReports = (ids: string[], action: 'dismiss' | 'suspend') => reportsRpc<number>('admin_handle_reports', { p_ids: ids, p_action: action });

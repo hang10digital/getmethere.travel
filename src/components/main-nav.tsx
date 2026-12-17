@@ -43,7 +43,8 @@ export function useNavMode(): NavMode {
 export function navHidden(pathname: string) {
   return pathname.startsWith('/c/') || pathname === '/welcome';
 }
-const tabsHidden = (pathname: string) => navHidden(pathname) || pathname === '/sign-in' || pathname === '/reset-password';
+// A conversation keeps its message box at the bottom of the screen, like any messaging app.
+const tabsHidden = (pathname: string) => navHidden(pathname) || pathname === '/sign-in' || pathname === '/reset-password' || /^\/messages\/./.test(pathname);
 
 /** Room the bottom tabs take, for things pinned to the bottom of the screen (toasts, banners, the Ask AI bubble). */
 export function useTabBarSpace() {

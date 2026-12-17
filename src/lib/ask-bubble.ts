@@ -126,7 +126,7 @@ export function useAskBubbleLift(up: boolean) {
 export const useAskBubbleLifted = () => useSyncExternalStore(subscribe, () => bannerUp, () => false);
 
 /** Pages with no bubble: they are AI already, or a form where it would only get in the way. */
-export const NO_BUBBLE = /^\/(ask|trips\/ai|sign-in|reset-password|admin|invite|join|welcome)(\/|$)/;
+export const NO_BUBBLE = /^\/(ask|trips\/ai|sign-in|reset-password|admin|invite|join|welcome)(\/|$)|^\/messages\/./;
 
 /** What the visitor is looking at, as the question is asked. */
 export function askPageFor(path: string): AskPage {

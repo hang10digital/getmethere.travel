@@ -113,9 +113,9 @@ async function authHook(request: Request): Promise<Response> {
 // ── The 10-minute run ─────────────────────────────────────────────────────────────────────────────────
 
 /** Notification kinds this run delivers (fare alerts and flight day deliver themselves). */
-const RUN_KINDS = ['trip_invite', 'comment_reply', 'todo', 'friend_request', 'friend_accepted', 'flight_share', 'price_drop', 'entry'];
+const RUN_KINDS = ['trip_invite', 'comment_reply', 'todo', 'friend_request', 'friend_accepted', 'message', 'flight_share', 'price_drop', 'entry'];
 /** Wait this long and skip the email if they've already seen it in the app. */
-const EMAIL_WAIT: Record<string, number> = { comment_reply: 15 * MIN, todo: 15 * MIN };
+const EMAIL_WAIT: Record<string, number> = { comment_reply: 15 * MIN, todo: 15 * MIN, message: 15 * MIN };
 const MAX_EMAILS_RUN = 40;
 
 type NoteRow = {

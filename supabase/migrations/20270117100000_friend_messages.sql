@@ -242,7 +242,9 @@ begin
   if n >= 20 then
     raise exception 'Slow down: that''s a lot of messages in a minute. Try again shortly.' using errcode = 'P0001', hint = 'SLOW_DOWN';
   end if;
-  free := slow_down_tier(me);
+  -- Free (true) or paid (false); admins aren't limited.
+  free := case when exists (select 1 from admins a where a.user_id = me) then null
+               else coalesce((select p.plan::text = 'free' from profiles p where p.id = me), true) end;
   if free is not null then
     select count(*) into n from dm_messages where sender_id = me and created_at >= date_trunc('day', now());
     if n >= (case when free then 300 else 1000 end) then
