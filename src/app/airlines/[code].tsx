@@ -1,3 +1,4 @@
+import { JumpMenu } from '@/components/jump-menu';
 import { onPhotoText } from '@/components/photo-scrim';
 import { Image } from '@/components/image';
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
@@ -142,6 +143,7 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
       <Fares a={a} />
       <MoreAirlines a={a} />
       <SomethingWrong record={{ kind: 'airline', key: a.code, label: a.name }} />
+      <JumpMenu />
     </Screen>
   );
 }
