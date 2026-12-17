@@ -9,7 +9,7 @@ import { useCityCover } from '@/lib/city-photos';
 import type { City } from '@/lib/discover';
 import { routeBestMonths, routeTitle, searchRoutes, type Route } from '@/lib/routes';
 import { MODE_ICON, MODE_LABEL, routeHref } from '@/lib/route-facts';
-import { buildHref, routeStayIdeas, type PlanStop } from '@/lib/route-plan';
+import { buildHref, type PlanStop } from '@/lib/route-plan';
 
 import type { Heartable } from '@/lib/hearts';
 
@@ -151,8 +151,8 @@ export function RouteCard({
               {cardTitle(route)}
             </ThemedText>
           </View>
-          {/* + puts the route's cities into a trip as stay ideas (Mark, 2026-12-17). */}
-          <AddToTripButton items={routeStayIdeas(routePlanStops(route))} newTripTitle={routeTitle(route)} name={routeTitle(route)} label="Add route to a trip" />
+          {/* + keeps the route with a trip, as one Route card on its Resources tab (Mark, 2026-12-17). */}
+          <AddToTripButton thing={routeThing(route, photo?.url)} label="Add route to a trip" />
         </View>
         <RouteLine route={route} max={5} />
         <CardStats save={routeThing(route, photo?.url)} votable={false} stats={{ trips: route.trips }} />

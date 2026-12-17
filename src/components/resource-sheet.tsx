@@ -29,6 +29,7 @@ import { ItemSheet } from './item-sheet';
 import { cityHref } from './place-card';
 import { LineIcon } from './line-icon';
 import { photoSubject } from './list-ui';
+import { RouteEntries } from './route-resource';
 import { HoverHint } from './hover-hint';
 import { ThemedText } from './themed-text';
 import { TripCover } from './trip-cover';
@@ -236,6 +237,7 @@ export function ResourceSheet({
         {r.kind === 'area' ? <AreaEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'city' ? <CityEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'country' ? <CountryEntries resource={r} /> : null}
+        {r.kind === 'route' ? <RouteEntries resource={r} tripId={tripId} items={items} days={days} editable={editable} /> : null}
         {r.kind === 'guide' ? <GuideEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'trip' ? <TripEntries resource={r} render={renderEntries} /> : null}
         {r.kind === 'day' ? <DayEntries resource={r} render={renderEntries} editable={editable} onAddWholeDay={onAddWholeDay} /> : null}

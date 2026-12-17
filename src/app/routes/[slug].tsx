@@ -6,8 +6,8 @@ import { CitySection, HowPeoplePlan, MONTH_LETTERS, type PlanStat } from '@/comp
 import { BackLink } from '@/components/hero-top';
 import { cityHref, Photo } from '@/components/place-card';
 import { HeartButton } from '@/components/heart-button';
-import { RouteGrid, routePlanStops, routeThing } from '@/components/route-ui';
-import { openTripPicker } from '@/components/trip-pick-state';
+import { RouteGrid, routeThing } from '@/components/route-ui';
+import { pickTripFor } from '@/components/trip-save';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { Button, ErrorText, Screen } from '@/components/ui';
@@ -19,7 +19,7 @@ import type { City } from '@/lib/discover';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 import { MODE_ICON, MODE_LABEL, type RouteMode } from '@/lib/route-facts';
-import { buildHref, routeStayIdeas, type PlanStop } from '@/lib/route-plan';
+import { buildHref, type PlanStop } from '@/lib/route-plan';
 import { cityPoint, legTimeLine, legTimes, type LegTimes } from '@/lib/route-points';
 import { loadRoute, routeBestMonths, routeIdeas, routeModesLine, routeTitle, routeTrips, searchRoutes, type Route, type RouteIdea } from '@/lib/routes';
 import type { Trip } from '@/lib/types';
@@ -115,11 +115,11 @@ function RoutePage({ route }: { route: Route }) {
         <Button label="✨ Plan it with AI" variant="secondary" onPress={() => router.push(`/trips/ai?route=${encodeURIComponent(plan.map((s) => `${s.name}${s.nights ? ` (${s.nights} nights)` : ''}`).join(' → '))}` as Href)} style={styles.actionBtn} />
       </View>
 
-      {/* Save the route, or put its cities into a trip as stay ideas (Mark, 2026-12-17). */}
+      {/* Save the route, or keep it with a trip as a Route card on its Resources tab (Mark, 2026-12-17). */}
       <View style={styles.saveRow}>
         <HeartButton thing={routeThing(route)} look="text" withLabel />
         <Pressable
-          onPress={() => openTripPicker({ name: title, where: route.names[0], items: routeStayIdeas(routePlanStops(route)), newTripTitle: title })}
+          onPress={() => pickTripFor(routeThing(route))}
           accessibilityRole="button"
           hitSlop={6}>
           <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>

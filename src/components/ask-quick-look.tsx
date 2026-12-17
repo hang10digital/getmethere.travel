@@ -856,7 +856,7 @@ function Actions({
       />
     );
   } else if (card.kind === "route") {
-    // + puts the cities in a trip as stay ideas; Plan this route opens the builder with the typical nights.
+    // + keeps the route with a trip (Resources tab); Plan this route opens the builder with the typical nights.
     const name = card.names.join(" → ");
     const plan = card.names.map((n, i) => ({
       key: card.stops?.[i] ?? n.toLowerCase(),
@@ -865,7 +865,12 @@ function Actions({
       nights: card.nights[i] || 2,
     }));
     add = () =>
-      openTripPicker({ name, newTripTitle: name, items: routeStayIdeas(plan) });
+      pickTripFor({
+        kind: "route",
+        key: card.slug,
+        name,
+        location: [...new Set((card.countries ?? []).filter(Boolean))].join(", "),
+      });
     main = (
       <Button
         label="🧭 Plan this route"

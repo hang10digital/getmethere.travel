@@ -44,6 +44,7 @@ const SECTION_TITLE: Record<TripResource['kind'], string> = {
   day: 'Sample days',
   city: 'Cities',
   country: 'Countries',
+  route: 'Routes',
 };
 
 /**
@@ -272,6 +273,8 @@ function ResourcePhoto({ resource: r }: { resource: TripResource }) {
       return <ListPhoto resource={r} />;
     case 'day':
       return <DayPhoto resource={r} />;
+    case 'route':
+      return <Photo id={`route:${r.key}`} icon="🧭" height={PHOTO_HEIGHT} />;
   }
 }
 
