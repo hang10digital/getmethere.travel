@@ -22,6 +22,7 @@ import { formatTime } from '@/lib/prefs';
 import { cityStays } from '@/lib/stays';
 import { selectCurrentUser, useStore, type NewItem } from '@/lib/store';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
+import { standInFor } from '@/lib/stock-photos';
 import { kindOf } from '@/lib/thing-kinds';
 import { addTripResource, removeTripResource, type ResourceKind, type TripResource, type TripSaveable } from '@/lib/trip-resources';
 import type { ItineraryItem, Trip } from '@/lib/types';
@@ -34,6 +35,8 @@ import { eventAsPlan } from './event-ui';
 import { SearchBox } from './explore-ui';
 import { HScroll } from './hscroll';
 import { LineIcon } from './line-icon';
+import { PlaceInfoSheet } from './place-info-sheet';
+import { Photo } from './place-card';
 import { ResourceSheet } from './resource-sheet';
 import { ThemedText } from './themed-text';
 import { cityStretches } from './trip-events';
@@ -159,6 +162,10 @@ export function TripFinder({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState<Entry | null>(null);
+  // Picking a day for a thing not added yet ("+ Itinerary" with no day chosen).
+  const [placing, setPlacing] = useState<Entry | null>(null);
+  // A thing opened for a closer look, inside the sheet.
+  const [looking, setLooking] = useState<Entry | null>(null);
   const [opened, setOpened] = useState<TripResource | null>(null);
 
   const { cities: loaded, loading } = useCityTrips(here?.key);
@@ -212,7 +219,7 @@ export function TripFinder({
   };
   const dayName = (day: string) => (days.includes(day) ? `Day ${days.indexOf(day) + 1}` : formatDay(day));
 
-  const add = async (e: Entry) => {
+  const add = async (e: Entry, day?: string | null) => {
     setBusy(e.id);
     setError(null);
     try {
@@ -225,7 +232,7 @@ export function TripFinder({
       const plans: NewItem[] = [];
       for (const [n, p] of (e.plans ?? []).entries()) {
         // Dated things (flights) keep their day; the rest go to the day picked above, or Ideas.
-        const plan = ideasOnly ? { ...p, day: null } : p.day ? p : { ...p, day: toDay };
+        const plan = ideasOnly ? { ...p, day: null } : p.day ? p : { ...p, day: day === undefined ? toDay : day };
         const id = await addItem(trip.id, plan);
         ids.push(id);
         plans.push(plan);
@@ -261,6 +268,25 @@ export function TripFinder({
       setError((err as Error).message);
     }
   };
+
+  if (placing?.plans?.[0]) {
+    const plan = placing.plans[0];
+    return (
+      <DayPicker
+        idea={{ ...plan, id: 'place', tripId: trip.id, day: null, time: plan.time ?? null, createdBy: '' }}
+        items={items}
+        days={days}
+        note={`Putting ${placing.name} on the itinerary.`}
+        action="Put on this day"
+        onPick={(day) => {
+          const e = placing;
+          setPlacing(null);
+          void add(e, day);
+        }}
+        onClose={() => setPlacing(null)}
+      />
+    );
+  }
 
   if (picking) {
     const plan = added[picking.id]?.plans[0] ?? picking.plans?.[0];
@@ -350,9 +376,83 @@ export function TripFinder({
     );
   };
 
+  // "+ Itinerary" (the day the sheet was opened on, else pick a day) and "Ideas"; or Save for guides.
+  const actions = (e: Entry, big?: boolean) => {
+    const done = added[e.id];
+    const size = big ? undefined : ('sm' as const);
+    if (done)
+      return (
+        <View style={styles.doneRow}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>
+            ✓ {done.saved ? 'Saved to Resources' : done.day ? `Added to ${dayName(done.day)}` : 'Added to Ideas'}
+          </ThemedText>
+          {!done.saved && !done.day && !ideasOnly && done.ids.length === 1 ? (
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }} onPress={() => setPicking(e)}>
+              · Pick a day
+            </ThemedText>
+          ) : null}
+          <View style={{ flex: 1 }} />
+          <Pressable onPress={() => void undo(e)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Undo adding ${e.name}`}>
+            <ThemedText type="small" style={{ fontWeight: '600' }}>
+              Undo
+            </ThemedText>
+          </Pressable>
+        </View>
+      );
+    if (busy === e.id)
+      return (
+        <ThemedText type="small" themeColor="textSecondary">
+          Adding…
+        </ThemedText>
+      );
+    if (e.resource) return <Button label="Save to this trip" size={size} variant="secondary" onPress={() => void add(e)} />;
+    const dated = e.plans?.[0]?.day;
+    return (
+      <View style={styles.actRow}>
+        {ideasOnly ? null : (
+          <Button
+            label={dated ? 'Add to itinerary' : toDay ? `+ ${dayName(toDay)}` : '+ Itinerary'}
+            size={size}
+            onPress={() => (dated || toDay ? void add(e, dated ? undefined : toDay) : days.length ? setPlacing(e) : void add(e, null))}
+          />
+        )}
+        {dated ? null : <Button label="💡 Ideas" size={size} variant="secondary" onPress={() => void add(e, null)} />}
+      </View>
+    );
+  };
+
+  // Places, stays, experiences, events, guides: a card with its photo. Tap it for a closer look.
+  const card = (e: Entry) => {
+    const already = added[e.id] || e.resource ? undefined : onTrip(e.name);
+    const open = () => (e.resource ? setOpened(asResource(trip.id, e.resource, user?.id ?? '')) : setLooking(e));
+    return (
+      <View key={e.id} style={[styles.card, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+        <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Look at ${e.name}`}>
+          <CardPhoto entry={e} />
+          <View style={styles.cardText}>
+            <ThemedText type="smallBold" numberOfLines={1}>
+              {e.name}
+            </ThemedText>
+            {e.line ? (
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                {e.line}
+              </ThemedText>
+            ) : null}
+            {already ? (
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                {already.day ? `On ${dayName(already.day)}` : 'In your ideas'}
+              </ThemedText>
+            ) : null}
+          </View>
+        </Pressable>
+        <View style={styles.cardActs}>{actions(e)}</View>
+      </View>
+    );
+  };
+
   const list = (entries: Entry[], empty: string) =>
     entries.length ? (
-      <View>{entries.map(row)}</View>
+      <View style={styles.cards}>{entries.map(card)}</View>
     ) : (
       <ThemedText type="small" themeColor="textSecondary">
         {loading ? 'Loading…' : empty}
@@ -389,6 +489,35 @@ export function TripFinder({
     { kind: 'events', title: trip.startDate ? 'On while you’re there' : 'Events', n: 2 },
     { kind: 'guides', title: 'Guides & sample days', n: 2 },
   ];
+
+  // A closer look at one thing, inside the sheet: photo, what it is, votes, facts. Then add it from here.
+  if (looking) {
+    const plan = looking.plans?.[0];
+    return (
+      <View style={{ gap: Spacing.three }}>
+        <Pressable onPress={() => setLooking(null)} hitSlop={8} accessibilityRole="button" style={styles.lookBack}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+            ‹ All results
+          </ThemedText>
+        </Pressable>
+        {plan ? (
+          <PlaceInfoSheet
+            item={{ ...plan, id: `look-${looking.id}`, tripId: trip.id, day: null, time: null, createdBy: '' } as ItineraryItem}
+            photoUrl={looking.photoUrl?.startsWith('https://') ? looking.photoUrl : undefined}
+            onClose={() => setLooking(null)}
+            embedded
+          />
+        ) : null}
+        {/* Only a live price line is new here; the kind and town are already above. */}
+        {looking.line?.includes('/night') ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {looking.line}
+          </ThemedText>
+        ) : null}
+        {actions(looking, true)}
+      </View>
+    );
+  }
 
   // Travel in the wizard: just the flight search.
   if (focus === 'travel')
@@ -467,7 +596,7 @@ export function TripFinder({
                     </Pressable>
                   ) : null}
                 </View>
-                <View>{entries.map(row)}</View>
+                <View style={styles.cards}>{entries.map(card)}</View>
               </View>
             );
           })}
@@ -482,7 +611,7 @@ export function TripFinder({
         <FlightFinder trip={trip} cities={cities} people={people} home={user?.homeAirport || user?.homeCity || ''} row={row} />
       ) : kind === 'stays' ? (
         <>
-          <LiveHotels where={here?.name} from={here?.from ?? trip.startDate ?? undefined} to={here?.to ?? trip.endDate ?? undefined} adults={people} row={row} />
+          <LiveHotels where={here?.name} from={here?.from ?? trip.startDate ?? undefined} to={here?.to ?? trip.endDate ?? undefined} adults={people} row={card} />
           {sections.stays.length ? (
             <ThemedText type="smallBold" style={{ marginTop: Spacing.one }}>
               Where travellers stay
@@ -770,6 +899,14 @@ function Thumb({ entry: e }: { entry: Entry }) {
   );
 }
 
+/** A card's photo: the thing's own, else a stock photo of its kind (never the same one twice in a row). */
+function CardPhoto({ entry: e }: { entry: Entry }) {
+  const found = usePlacePhotoFor(e.photoUrl ? null : (e.photo ?? null));
+  const url = e.photoUrl?.startsWith('https://') ? e.photoUrl : found?.url;
+  const p = e.plans?.[0];
+  return <Photo id={e.id} url={url} icon={e.icon} height={130} standIn={p ? standInFor(p.category, p.subtype, e.name) : undefined} now={!e.photo} tag={false} />;
+}
+
 type RowFn = (e: Entry, index: number) => React.ReactNode;
 
 /** Live hotel prices for the nights in this city (Stay22), when the server has a key. Quiet otherwise. */
@@ -807,7 +944,7 @@ function LiveHotels({ where, from, to, adults, row }: { where?: string; from?: s
       <ThemedText type="smallBold">
         Prices for your {nights} {nights === 1 ? 'night' : 'nights'}
       </ThemedText>
-      <View>{entries.map(row)}</View>
+      <View style={styles.cards}>{entries.map((e, n) => row(e, n))}</View>
     </View>
   );
 }
@@ -896,4 +1033,11 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   flightRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   flightField: { flexGrow: 1, flexBasis: 140, flexShrink: 1 },
+  cards: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  card: { flexGrow: 1, flexShrink: 1, flexBasis: 260, borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
+  cardText: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two, gap: 1 },
+  cardActs: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.three },
+  actRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 32 },
+  lookBack: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, alignSelf: 'flex-start' },
 });

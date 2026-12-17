@@ -637,7 +637,7 @@ export function ItemForm({
 
   // The Add wizard on trip pages: type → own or find → details or finder.
   const wiz = !!findForm && !!placement && !initial && !preset && !defaultCategory;
-  const [step, setStep] = useState<'type' | 'how' | 'own' | 'find'>(startWithLink && linkForm ? 'own' : 'type');
+  const [step, setStep] = useState<'type' | 'travel' | 'how' | 'own' | 'find'>(startWithLink && linkForm ? 'own' : 'type');
   const canFind = (c: Category) => c === 'stay' || c === 'activity' || (c === 'travel' && !contributor);
   const chooseType = (c: Category) => {
     pickCategory(c);
@@ -645,14 +645,22 @@ export function ItemForm({
     // Travel is on a day (the flight's date sets it); others start in Ideas when no day is picked yet.
     if (!contributor && c === 'travel' && asIdea) pickPlace(false);
     else if (!contributor && c !== 'travel' && !asIdea && !day) pickPlace(true);
-    setStep(canFind(c) ? 'how' : 'own');
+    // Travel asks one more thing first: a flight (look it up or find fares) or any other way of getting there.
+    setStep(c === 'travel' ? 'travel' : canFind(c) ? 'how' : 'own');
+  };
+  const isFlight = category === 'travel' && subtype === 'flight';
+  const chooseTravel = (flight: boolean) => {
+    setSubtype(flight ? 'flight' : 'train');
+    setStep(flight && !contributor ? 'how' : 'own');
   };
   const goBack = () => {
     setError(null);
-    if (step === 'how' || swap || !category || !canFind(category)) {
+    if (step === 'travel' || swap || !category || (step === 'how' && category !== 'travel')) {
       setSwap(null);
       setStep('type');
-    } else setStep('how');
+    } else if (category === 'travel' && (step === 'how' || !isFlight || contributor)) setStep('travel');
+    else if (!canFind(category)) setStep('type');
+    else setStep('how');
   };
   const finding = wiz && step === 'find';
   const back = wiz && step !== 'type';
@@ -660,6 +668,8 @@ export function ItemForm({
     ? null
     : step === 'type'
       ? 'Add to your trip'
+      : step === 'travel'
+        ? 'Add travel'
       : swap === 'link'
         ? 'Ideas from a link'
         : swap === 'todo'
@@ -671,7 +681,9 @@ export function ItemForm({
                 ? 'Find a place to stay'
                 : 'Find things to do'
             : category === 'travel'
-              ? 'Add travel'
+              ? isFlight
+                ? 'Add a flight'
+                : 'Add travel'
               : category === 'stay'
                 ? 'Add a stay'
                 : category === 'activity'
@@ -814,25 +826,14 @@ export function ItemForm({
       </HScroll>
     </View>
   ) : null;
-  const goesSummary = (
-    <Pressable onPress={() => setStep('how')} accessibilityRole="button" style={[styles.goes, { borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-        Goes to{' '}
-        <ThemedText type="smallBold">{asIdea ? '💡 Ideas' : day && placement?.days.includes(day) ? dayLabel(day) : 'a day (pick one)'}</ThemedText>
-      </ThemedText>
-      <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
-        Change
-      </ThemedText>
-    </Pressable>
-  );
   const ownWhere = swap
     ? swap === 'todo'
       ? todoForm
       : linkForm
-    : askWhere && (category === 'stay' || category === 'activity')
+    : askWhere && category !== 'travel'
       ? (
         <>
-          {goesSummary}
+          {goesTo}
           {asIdea ? ideaDateFields : null}
         </>
       )
@@ -850,7 +851,7 @@ export function ItemForm({
       <ThemedText style={{ fontSize: 24, lineHeight: 30 }}>{icon}</ThemedText>
       <View style={{ flex: 1, minWidth: 0 }}>
         <ThemedText type="smallBold">{title}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {line}
         </ThemedText>
       </View>
@@ -901,13 +902,12 @@ export function ItemForm({
   );
   const howStep = (
     <View style={{ gap: Spacing.three }}>
-      {category === 'travel' ? null : goesTo}
       <View style={{ gap: Spacing.one }}>
         {wizCard(
           '✏️',
           'I know what it is',
           category === 'travel'
-            ? 'Look up a flight number, or add a train, drive or ferry'
+            ? 'Look it up by flight number'
             : category === 'stay'
               ? 'Search for your hotel, or type it in'
               : 'Search for a place, or describe it',
@@ -917,13 +917,20 @@ export function ItemForm({
           '🔎',
           category === 'travel' ? 'Find flights' : category === 'stay' ? 'Find a place to stay' : 'Find things to do',
           category === 'travel'
-            ? 'Fares for this trip, added with one tap'
+            ? 'Fares for this trip'
             : category === 'stay'
-              ? 'Hotels with prices, and where people stay'
-              : 'Sights, food, tours, events and guides nearby',
+              ? 'Hotels and prices for your nights'
+              : 'Sights, food, tours and events',
           () => setStep('find'),
         )}
       </View>
+    </View>
+  );
+
+  const travelStep = (
+    <View style={{ gap: Spacing.one }}>
+      {wizCard('✈️', 'A flight', contributor ? 'Look it up by flight number' : 'Look it up, or find fares', () => chooseTravel(true), 'A flight')}
+      {wizCard('🚆', 'Train, bus, drive or ferry', 'Or any other way of getting there', () => chooseTravel(false), 'Other travel')}
     </View>
   );
 
@@ -958,11 +965,15 @@ export function ItemForm({
 
       {category && (
         <>
+          {wiz && isFlight ? null : (
           <Row>
-            {categoryOf(category).subtypes.map((s) => (
+            {categoryOf(category)
+              .subtypes.filter((s) => !(wiz && category === 'travel' && (isFlight || s.value === 'flight')))
+              .map((s) => (
               <Chip key={s.value} label={`${s.icon} ${s.label}`} selected={s.value === subtype} onPress={() => setSubtype(s.value)} />
             ))}
           </Row>
+          )}
 
           {category === 'travel' && subtype === 'flight' && flightStep === 'lookup' ? (
             <View style={{ gap: Spacing.two }}>
@@ -1449,7 +1460,9 @@ export function ItemForm({
     ? ownFields
     : step === 'type'
       ? typeStep
-      : step === 'how'
+      : step === 'travel'
+        ? travelStep
+        : step === 'how'
         ? howStep
         : step === 'find' && category && category !== 'other'
           ? (findForm?.({ focus: category, day: asIdea || contributor ? null : day || null }) ?? ownFields)
@@ -1474,7 +1487,8 @@ export function ItemForm({
           { backgroundColor: theme.backgroundElement },
           onSwipeClose && styles.sheetPhone,
           // Finding: a steady tall sheet, so it doesn't jump in size between kinds.
-          finding && onSwipeClose ? { height: Math.round(winH * 0.9) } : null,
+          // The wizard keeps one height through its steps, so the sheet doesn't jump around (Mark).
+          wiz ? { height: onSwipeClose ? Math.round(winH * 0.9) : Math.min(760, Math.round(winH * 0.85)) } : null,
         ]}>
         {onSwipeClose ? <SheetGrab onClose={onSwipeClose} style={{ marginBottom: -Spacing.two }} /> : null}
         <View style={[styles.sheetHead, { borderColor: theme.backgroundSelected }]}>
