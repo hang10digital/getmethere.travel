@@ -56,13 +56,21 @@ async function limited<T>(job: () => Promise<T>): Promise<T> {
 
 const found = new Map<string, Promise<FoundPhoto | null>>();
 
+// Lookups that got no proper answer (timed out, network error, an error page). The admin photo tools compare
+// it before and after a lookup, so a place is only marked as checked when every source answered.
+let failedFetches = 0;
+
 /** fetch with a time limit, so one slow lookup can't hold up the queue. */
 async function getJson<T>(url: string): Promise<T | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) failedFetches++;
     return res.ok ? ((await res.json()) as T) : null;
+  } catch (e) {
+    failedFetches++;
+    throw e;
   } finally {
     clearTimeout(timer);
   }
@@ -427,28 +435,44 @@ function ownWikiPhotoNow(title: string, town?: string, category?: Category, whol
   const key = `${title}|${town ?? ''}|${category ?? ''}|${whole ? 'whole' : ''}`;
   let job = ownFound.get(key);
   if (!job) {
-    job = (async () => {
-      const near = town ? await geocode(town).catch(() => null) : null;
-      const stay = category === 'stay';
-      const names = stay || whole ? [title.trim()] : ownNames(title, town);
-      for (const n of names) {
-        const inName = town && words(n).some((w) => words(town).includes(w));
-        const hits = (await wikiHits(inName || !town ? n : `${n} ${town}`)).filter(
-          (h) =>
-            !(h.at && near && km(h.at, near) > NEAR_KM) &&
-            ownArticleFits(n, town, h.title) &&
-            (stay ? stayFits(n, town, h.title) : !lodgingForNonStay(n, h.title)),
-        );
-        // The article named exactly so wins ("San Diego Zoo" over "San Diego Zoo Safari Park"), even when
-        // Wikipedia has no pin for it; a near match must be pinned near the town.
-        const hit = hits.find((h) => coreOf(h.title) === plain(n.split(',')[0])) ?? hits.find((h) => h.at);
-        if (hit) return { url: hit.src, credit: hit.credit, link: hit.link };
-      }
-      return null;
-    })().catch(() => null);
+    job = ownWikiLookup(title, town, category, whole).catch(() => null);
     ownFound.set(key, job);
   }
   return job;
+}
+
+/**
+ * Admin photo tool (Use Wikipedia photos): a fresh look for the place's own article's lead photo, whole title
+ * only, saying whether it was a full check (Wikipedia answered every search), so the place can be marked checked.
+ */
+export async function checkOwnWikiPhoto(title: string, town?: string, category?: Category): Promise<{ photo: FoundPhoto | null; full: boolean }> {
+  const before = failedFetches;
+  try {
+    const photo = await limited(() => ownWikiLookup(title, town, category, true));
+    return { photo, full: !!photo || failedFetches === before };
+  } catch {
+    return { photo: null, full: false };
+  }
+}
+
+async function ownWikiLookup(title: string, town: string | undefined, category: Category | undefined, whole: boolean): Promise<FoundPhoto | null> {
+  const near = town ? await geocode(town).catch(() => null) : null;
+  const stay = category === 'stay';
+  const names = stay || whole ? [title.trim()] : ownNames(title, town);
+  for (const n of names) {
+    const inName = town && words(n).some((w) => words(town).includes(w));
+    const hits = (await wikiHits(inName || !town ? n : `${n} ${town}`)).filter(
+      (h) =>
+        !(h.at && near && km(h.at, near) > NEAR_KM) &&
+        ownArticleFits(n, town, h.title) &&
+        (stay ? stayFits(n, town, h.title) : !lodgingForNonStay(n, h.title)),
+    );
+    // The article named exactly so wins ("San Diego Zoo" over "San Diego Zoo Safari Park"), even when
+    // Wikipedia has no pin for it; a near match must be pinned near the town.
+    const hit = hits.find((h) => coreOf(h.title) === plain(n.split(',')[0])) ?? hits.find((h) => h.at);
+    if (hit) return { url: hit.src, credit: hit.credit, link: hit.link };
+  }
+  return null;
 }
 
 /** Credits the site writes itself when it finds a free photo (so an admin's own credit is never one). */
@@ -514,9 +538,10 @@ export function findPlacePhoto(name: string, town?: string, category?: Category)
  * (network, a site down) or Openverse had hit its daily limit, so the place can be counted as still unchecked.
  */
 export async function checkPlacePhoto(name: string, town?: string, category?: Category): Promise<{ photo: FoundPhoto | null; full: boolean }> {
+  const before = failedFetches;
   try {
     const photo = await limited(() => lookUp(name, town, category));
-    return { photo, full: !!photo || !openverseResting };
+    return { photo, full: !!photo || (!openverseResting && failedFetches === before) };
   } catch {
     return { photo: null, full: false };
   }
