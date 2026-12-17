@@ -228,7 +228,8 @@ export function AiHero({
   const phone = width < 640;
   const hero = useHeroPhoto();
   return (
-    <View style={styles.hero}>
+    // Phones: edge to edge and up to the header, so the brief gets the whole width.
+    <View style={[styles.hero, phone && styles.heroPhone]}>
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <Image source={{ uri: hero.cover.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} accessibilityLabel={hero.place} />
       <LinearGradient
@@ -264,7 +265,7 @@ export function AiHero({
             accessibilityLabel="Describe your trip"
           />
           <View style={[styles.promptBar, { borderTopColor: theme.backgroundSelected }]}>
-            <View style={styles.chips}>
+            <View style={[styles.chips, phone && styles.chipsPhone]}>
               {chips.map((c) => (
                 <Pressable key={c} onPress={onDetails} accessibilityRole="button" accessibilityLabel={`Trip detail: ${c}. Edit trip details`} style={[styles.ctxChip, { backgroundColor: theme.backgroundElement }]}>
                   <ThemedText type="small" style={{ fontSize: 13 }} numberOfLines={1}>
@@ -459,7 +460,7 @@ export function AiModeTabs({ current }: { current: 'plan' | 'ask' }) {
 }
 
 /** The big "✨ Draft my trip" button: primary (green), or with quiet a secondary (outlined) one. */
-export function DraftButton({ label, onPress, disabled, quiet, compact }: { label: string; onPress: () => void; disabled?: boolean; quiet?: boolean; /** Less side padding, for tight rows on phones. */ compact?: boolean }) {
+export function DraftButton({ label, onPress, disabled, quiet, compact, block }: { label: string; onPress: () => void; disabled?: boolean; quiet?: boolean; /** Less side padding, for tight rows on phones. */ compact?: boolean; /** Fill the row (phones). */ block?: boolean }) {
   const theme = useTheme();
   return (
     <Pressable
@@ -469,6 +470,7 @@ export function DraftButton({ label, onPress, disabled, quiet, compact }: { labe
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.draftBtn,
         compact && { paddingHorizontal: 14 },
+        block && { flexGrow: 1, alignItems: 'center' },
         // quiet = a secondary button (outlined), so only the main action is green.
         quiet ? { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.textSecondary + '66' } : { backgroundColor: hovered ? '#0B8A78' : Accent },
         !quiet && styles.draftShadow,
@@ -550,17 +552,18 @@ function PhotoCard({
 }
 
 function SectionHead({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
+  // Title and its link/button on one line, the note full width under them (no squeezed two columns on phones).
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.three }}>
-      <View style={{ gap: 2, flexShrink: 1 }}>
-        <ThemedText style={styles.sectionTitle}>{title}</ThemedText>
-        {sub ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {sub}
-          </ThemedText>
-        ) : null}
+    <View style={{ gap: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three }}>
+        <ThemedText style={[styles.sectionTitle, { flexShrink: 1 }]}>{title}</ThemedText>
+        {right}
       </View>
-      {right}
+      {sub ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {sub}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }
@@ -878,6 +881,9 @@ export function QuietLinks() {
 const styles = StyleSheet.create({
   shuffle: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#0B5D73' },
+  heroPhone: { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four },
+  // One line you can swipe, instead of chips wrapping onto a second row.
+  chipsPhone: { flexWrap: 'nowrap', flexBasis: 'auto', width: '100%', ...(Platform.OS === 'web' ? ({ overflowX: 'auto', scrollbarWidth: 'none' } as object) : null) },
   draftHero: { minHeight: 380 },
   draftHeroInner: { flexGrow: 1, paddingTop: Spacing.four },
   draftEyebrow: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
