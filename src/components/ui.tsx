@@ -15,7 +15,10 @@ import {
 import { Accent, Danger, Radius, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { nearLimit } from '@/lib/limits';
+import { selectCurrentUser, useStore } from '@/lib/store';
 import type { User } from '@/lib/types';
+
+import { useNavMode } from './main-nav';
 
 import { Avatar } from './avatar';
 import { LineIcon, type LineIconName } from './line-icon';
@@ -27,11 +30,14 @@ import { ThemedView } from './themed-view';
  * `overlay` stays put while the page scrolls, e.g. a floating button; `onScroll` hears each scroll.
  */
 export function Screen({ children, overlay, onScroll }: { children: ReactNode; overlay?: ReactNode; onScroll?: () => void }) {
+  // Signed-in phones have the bottom tab bar and the account menu, so no footer (and no extra bottom room).
+  const user = useStore(selectCurrentUser);
+  const noFooter = useNavMode() === 'tabs' && !!user;
   return (
     <ThemedView style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.scroll} onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>
+      <ScrollView contentContainerStyle={[styles.scroll, noFooter && styles.scrollTabs]} onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>
         <View style={styles.content}>{children}</View>
-        <SiteFooter />
+        {noFooter ? null : <SiteFooter />}
       </ScrollView>
       {overlay}
     </ThemedView>
@@ -338,6 +344,7 @@ export function ErrorText({ message }: { message: string | null }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { alignItems: 'center', paddingBottom: Spacing.six, flexGrow: 1 },
+  scrollTabs: { paddingBottom: Spacing.two },
   // zIndex 1 keeps open dropdowns (place suggestions, menus) above the footer, which comes later in the page.
   content: { width: '100%', maxWidth: WideContentWidth, padding: Spacing.four, gap: Spacing.four, zIndex: 1 },
   footer: { width: '100%', maxWidth: WideContentWidth - Spacing.four * 2, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: Spacing.four, rowGap: Spacing.two, paddingHorizontal: Spacing.four, borderTopWidth: 1, paddingTop: Spacing.three, marginTop: 'auto', zIndex: 0 },

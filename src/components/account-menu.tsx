@@ -120,6 +120,9 @@ export function AccountMenu({
     { label: 'Settings', href: '/settings/profile', divider: true },
     { label: 'Plan & billing', href: '/settings/account' },
     { label: 'Dark mode', toggle: true, onPress: () => setScheme(scheme === 'dark' ? 'light' : 'dark') },
+    { label: 'Plans & pricing', href: '/pricing' },
+    ...(pro ? [] : [{ label: 'For travel planners', href: '/pro' } as Entry]),
+    ...(owner ? [] : [{ label: 'For businesses', href: '/business' } as Entry]),
     { label: 'Help & support', href: '/support', badge: supportUnread },
     ...(isAdmin ? [{ label: 'Admin', href: '/admin', divider: true } as Entry] : []),
     {
