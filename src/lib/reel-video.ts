@@ -426,7 +426,10 @@ function lookEndCard(ctx: CanvasRenderingContext2D, scene: ReelScene, t: number)
     ctx.fillStyle = st.accent;
     ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = a * inT;
-    const end = posterCanvas(st, ctx, scene.endLine, pad, H * 0.2, W - pad * 2, 3, 220, ink);
+    // End line and title measured, then centred in the room above the sign-off.
+    const lineH = posterCanvas(st, ctx, scene.endLine, pad, 0, W - pad * 2, 3, 220, ink, ink, false, true);
+    const room1 = H - 330 - 44 - 60;
+    const end = posterCanvas(st, ctx, scene.endLine, pad, 140 + Math.max(0, (room1 - 140 - (lineH + 50 + 70)) / 2), W - pad * 2, 3, 220, ink);
     const f = fitCanvas(st, ctx, scene.title.toUpperCase(), W - pad * 2 - 60, 40, 1, 900);
     blockCanvas(st, ctx, pad, end + 50, f.lines[0] ?? '', f.size, ink, st.accent);
     ctx.font = `900 44px ${st.font}`;

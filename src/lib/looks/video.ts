@@ -7,7 +7,7 @@ import type { Enter, Screen, Win } from './kit';
  * its look does (a ticket slides up, a postcard drops in, a stamp thuds down, a flap flips).
  */
 
-export type ReadyScreen = { under: HTMLImageElement; over: HTMLImageElement | null; win?: Win; photo: HTMLImageElement | null };
+export type ReadyScreen = { under: HTMLImageElement; over: HTMLImageElement | null; win?: Win; photo: HTMLImageElement | HTMLCanvasElement | null };
 
 /** Turns a screen's SVG into images, ready to draw every frame. `photo` is the photo the window shows. */
 export async function readyScreen(s: Screen, photo: HTMLImageElement | null): Promise<ReadyScreen> {
@@ -23,7 +23,7 @@ const back = (t: number) => {
   return 1 + (k + 1) * Math.pow(c - 1, 3) + k * Math.pow(c - 1, 2);
 };
 
-function photoIn(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: Win, zoom: number) {
+function photoIn(ctx: CanvasRenderingContext2D, img: HTMLImageElement | HTMLCanvasElement, w: Win, zoom: number) {
   ctx.save();
   ctx.translate(w.x + w.w / 2, w.y + w.h / 2);
   if (w.rot) ctx.rotate((w.rot * Math.PI) / 180);
