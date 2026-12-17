@@ -184,6 +184,11 @@ function db() {
 }
 
 /** Turns database errors into messages people can read. */
+/** A database error that means the function called doesn't exist yet (its SQL file hasn't been run). */
+function missingFunction(error: { message: string; code?: string }): boolean {
+  return error.code === 'PGRST202' || error.code === '42883' || /could not find the function|function .* does not exist/i.test(error.message);
+}
+
 function fail(error: { message: string } | null): never | void {
   if (!error) return;
   if (error.message.includes('PLAN_LIMIT')) throw new store.PlanLimitError();
@@ -1021,6 +1026,13 @@ export async function savePlacePhoto(
   else store.cachePlacePhotos({ [p.placeKey]: photo });
   if (!supabase || !store.selectCurrentUser(storeSnapshot())) return;
   const k = splitKey(p.placeKey);
+  // The places table only takes https addresses of up to 600 characters: drop a link that isn't one rather
+  // than have the database turn the whole photo down.
+  const link = photo.link && /^https:\/\//.test(photo.link) && photo.link.length <= 600 ? photo.link : null;
+  if (photo.url.length > 600) {
+    store.setPlacePhoto(p.placeKey, before ?? null);
+    throw new Error('Photo address is longer than the 600 characters the database keeps.');
+  }
   const { error } = await db().rpc('set_place_photo', {
     p_city_key: k.city_key,
     p_slug: k.slug,
@@ -1030,11 +1042,13 @@ export async function savePlacePhoto(
     p_location: p.location ?? null,
     p_photo_url: photo.url,
     p_photo_credit: photo.credit ?? null,
-    p_photo_link: photo.link ?? null,
+    p_photo_link: link,
   });
   if (error) {
     store.setPlacePhoto(p.placeKey, before ?? null); // Not saved: don't show it as stored.
-    throw new Error(/set_place_photo|photo_url|places/.test(error.message) ? 'Run places.sql and place-photos.sql in Supabase first.' : error.message);
+    // Only a missing function means the SQL hasn't been run; anything else (a photo the table won't take,
+    // a permission problem) is shown as the database said it.
+    throw new Error(missingFunction(error) ? 'Run places.sql and place-photos.sql in Supabase first.' : error.message);
   }
 }
 
@@ -1056,7 +1070,7 @@ export async function adminSetPlacePhoto(p: Omit<PlaceToRemember, 'googlePlaceId
       p_photo_credit: photo?.credit ?? null,
       p_photo_link: photo?.link ?? null,
     });
-    if (error) throw new Error(/admin_set_place_photo|photo_url/.test(error.message) ? 'Run site-content.sql in Supabase first (after places.sql and place-photos.sql).' : error.message);
+    if (error) throw new Error(missingFunction(error) ? 'Run site-content.sql in Supabase first (after places.sql and place-photos.sql).' : error.message);
   }
   for (const key of new Set([p.placeKey, alsoKey ?? p.placeKey])) store.setPlacePhoto(key, photo);
 }
