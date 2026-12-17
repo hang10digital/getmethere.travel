@@ -332,7 +332,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     outOfCredits ? (
       <TopUpCredits monthly={settings.monthly[user.plan]} what="keep asking" />
     ) : (
-      <View style={[big ? styles.promptCard : styles.composer, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, !big && small.height <= INPUT_MIN && { alignItems: 'center' }]}>
+      <View style={[big ? styles.promptCard : styles.composer, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, !big && small.height <= INPUT_MIN && { alignItems: 'center' }, big && phone && styles.promptCardPhone]}>
         <TextInput
           ref={big ? bigRef : smallRef}
           value={text}
@@ -341,7 +341,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
           maxLength={ASK_MESSAGE_MAX}
           placeholder={dictation.listening ? 'Listening… say your question' : big && !phone ? 'Ask anything: where to go, how to get there, what people love…' : messages.length ? 'Ask a follow-up…' : 'Ask anything about travel…'}
           placeholderTextColor={theme.textSecondary}
-          style={[big ? [styles.promptInput, { height: bigBox.height }] : [styles.input, { height: small.height }], { color: theme.text }, big && phone && { fontSize: 17 }]}
+          style={[big ? [styles.promptInput, { height: bigBox.height }] : [styles.input, { height: small.height }], { color: theme.text }, big && phone && { fontSize: 17, flexBasis: '100%' }]}
           onContentSizeChange={big ? bigBox.onContentSizeChange : small.onContentSizeChange}
           accessibilityLabel="Ask AI a travel question"
           onKeyPress={(e) => {
@@ -391,7 +391,8 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
         <AskHero phone={phone} badge={null}>
           {composer(true)}
           <View style={styles.starters}>
-            {ideas.map((s) => (
+            {/* Phones: three to start from, so the page isn't a wall of chips. */}
+            {(phone ? ideas.slice(0, 3) : ideas).map((s) => (
               <Pressable key={s} onPress={() => send(s)} disabled={busy || outOfCredits} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.starter, hovered && { backgroundColor: 'rgba(255,255,255,0.28)' }]}>
                 <ThemedText style={styles.starterText}>{s}</ThemedText>
               </Pressable>
@@ -665,7 +666,8 @@ export function AskPanelLocked({ pageTitle, starters: picks }: { pageTitle?: str
 function AskHero({ phone, badge, children }: { phone: boolean; badge: ReactNode; children: ReactNode }) {
   const hero = useHeroPhoto();
   return (
-    <View style={styles.hero}>
+    // Phones: edge to edge and up to the header, like the AI planner.
+    <View style={[styles.hero, phone && styles.heroPhone]}>
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <Image source={{ uri: hero.cover.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} accessibilityLabel={hero.place} />
       <LinearGradient colors={['rgba(4,30,40,0.6)', 'rgba(4,30,40,0.4)', 'rgba(4,30,40,0.85)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
@@ -676,7 +678,11 @@ function AskHero({ phone, badge, children }: { phone: boolean; badge: ReactNode;
         </View>
         <View style={{ gap: Spacing.two, maxWidth: 680 }}>
           <ThemedText style={[styles.headline, phone && { fontSize: 32, lineHeight: 38 }]}>Ask anything about travel</ThemedText>
-          <ThemedText style={styles.sub}>Where to go, how to get around, when to book. Answers use what real travellers saved on getmethere, live flight and hotel prices, and your own trips.</ThemedText>
+          <ThemedText style={[styles.sub, phone && { fontSize: 15, lineHeight: 21 }]}>
+            {phone
+              ? 'Where to go, how to get around, when to book.'
+              : 'Where to go, how to get around, when to book. Answers use what real travellers saved on getmethere, live flight and hotel prices, and your own trips.'}
+          </ThemedText>
         </View>
         {children}
         <ThemedText style={styles.credit} numberOfLines={1}>
@@ -1542,6 +1548,9 @@ function DirectionsCard({ card }: { card: Extract<AskCard, { kind: 'directions' 
 const styles = StyleSheet.create({
   linkOffer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#0B5D73' },
+  heroPhone: { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four },
+  // Phones: the question gets the full width; mic and send sit on a line under it, at the right.
+  promptCardPhone: { flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', rowGap: 0 },
   heroInner: { padding: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
   headline: { color: '#ffffff', fontSize: 46, lineHeight: 52, fontWeight: '800', letterSpacing: -0.5 },

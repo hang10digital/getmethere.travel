@@ -56,6 +56,7 @@ export function FlightDaySection({ user, titled = true }: { user: User; titled?:
   const free = MONTHLY_ALLOWANCE.flight_watch[plan] ?? MONTHLY_ALLOWANCE.flight_watch.free;
   const set = (patch: Partial<FlightAlertSettings>) => save(patch).catch((e: Error) => setError(e.message));
   const off = !settings?.enabled;
+  const narrow = useWindowDimensions().width < 560;
 
   return (
     <View style={{ gap: Spacing.two }} nativeID="flight-day">
@@ -75,7 +76,7 @@ export function FlightDaySection({ user, titled = true }: { user: User; titled?:
         </ThemedText>
       ) : null}
       {settings ? (
-        <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
+        <View style={narrow ? styles.boxFlat : [styles.box, { borderColor: theme.backgroundSelected }]}>
           <Toggle title="Flight day alerts" value={settings.enabled} onChange={(v) => set({ enabled: v })} />
           <Toggle title="Check-in reminder" text="24 hours before take-off." value={settings.checkin} disabled={off} onChange={(v) => set({ checkin: v })} />
           <Toggle title="Time to leave" text="When to head to the airport, from the latest departure time." value={settings.leave} disabled={off} onChange={(v) => set({ leave: v })} />
@@ -169,7 +170,7 @@ export function ShareFlightsSection({ user, titled = true }: { user: User; title
       ) : null}
 
       {loaded && mine.length ? (
-        <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
+        <View style={narrow ? styles.boxFlat : [styles.box, { borderColor: theme.backgroundSelected }]}>
           {mine.map((f) => {
             const u = userOf(f.follower_id);
             return (

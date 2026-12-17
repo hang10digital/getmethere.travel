@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, AccentTint, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -281,6 +281,7 @@ function Part({ title, note, children }: { title: string; note?: string; childre
 /** One saved alert on the Alerts page: what it watches, Pause, Change, Delete. */
 export function AlertRow({ alert: a }: { alert: FareAlert }) {
   const theme = useTheme();
+  const narrow = useWindowDimensions().width < 560;
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'check' | 'test' | null>(null);
@@ -317,7 +318,7 @@ export function AlertRow({ alert: a }: { alert: FareAlert }) {
         ? 'Waiting for live award seat data'
         : 'Checking every morning';
   return (
-    <View style={[styles.row, { borderColor: theme.backgroundSelected, opacity: a.paused ? 0.65 : 1 }]}>
+    <View style={[styles.row, narrow && styles.rowFlat, { borderColor: theme.backgroundSelected, opacity: a.paused ? 0.65 : 1 }]}>
       <ThemedText style={{ fontSize: 22 }}>{a.kind === 'points' ? '💳' : '🏷️'}</ThemedText>
       <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
         <ThemedText type="smallBold">{alertRoute(a)}</ThemedText>
@@ -386,5 +387,7 @@ const styles = StyleSheet.create({
   twoUp: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.five },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, rowGap: Spacing.one, borderWidth: 1, borderRadius: 16, padding: Spacing.three },
   actions: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  // Phones: no box per alert inside the card, just a line above each one.
+  rowFlat: { borderWidth: 0, borderTopWidth: 1, borderRadius: 0, paddingHorizontal: 0 },
   rowIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });
