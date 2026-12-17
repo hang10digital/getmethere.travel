@@ -16,14 +16,17 @@ import { CARD_OFFERS, currentOffer, shortDate } from '@/lib/card-offers';
 import { NEWS, newsDate, newsPath } from '@/lib/news-data';
 import { usePageMeta } from '@/lib/page-meta';
 import { partnerOf, rewardsById } from '@/lib/rewards';
-import { LEARN } from '@/lib/rewards-learn';
+import { learnCover, LEARN } from '@/lib/rewards-learn';
 import { BANK_SHORT } from '@/lib/rewards-overviews';
+import { airlinePhoto } from '@/lib/airline-guide';
+import { freshNews, mixSlides, turn } from '@/lib/slide-rules';
 import { BONUSES_CHECKED, liveBonuses } from '@/lib/transfer-bonuses';
 import { CARDS } from '@/lib/wallet';
 
 /**
- * Explore → Rewards → Home, the page Rewards opens on: what's new in points and miles. A slider of live
- * transfer bonuses, card offers with a deadline and the latest points news; then the same as rows, the
+ * Explore → Rewards → Home, the page Rewards opens on: what's new in points and miles. A slider that
+ * refreshes itself daily (slide-rules.ts): the live transfer bonuses ending soonest, a card offer with a
+ * deadline, recent points news and a points how-to taking turns; then the same as rows, the
  * biggest welcome offers, a door to every Rewards tab and the beginner how-tos. Everything on it comes
  * from data refreshed in the weekly slot (transfer-bonuses.ts, card-offers.ts, news-data.ts), so the page
  * keeps itself current: ended bonuses and stale offers drop off on their own.
@@ -52,6 +55,12 @@ const DOORS: ToolLink[] = [
 
 const START_HERE = ['basics', 'transfers', 'award-seats'];
 
+/** An airline program's own plane photo (its first airline), when we have one. */
+function airlineOf(programId: string): string | undefined {
+  const code = rewardsById(programId)?.airlines?.[0];
+  return code ? airlinePhoto(code)?.url : undefined;
+}
+
 export default function RewardsHomeScreen() {
   usePageMeta({
     title: 'Points and miles: new offers, transfer bonuses and news',
@@ -60,11 +69,15 @@ export default function RewardsHomeScreen() {
   const bonuses = liveBonuses();
   const ending = CARD_GUIDES.filter((g) => CARD_OFFERS[g.id]?.ends && currentOffer(g.id)).sort((a, b) => CARD_OFFERS[a.id]!.ends!.localeCompare(CARD_OFFERS[b.id]!.ends!));
   const top = TOP_OFFERS.map((id) => CARD_GUIDES.find((g) => g.id === id)).filter((g): g is (typeof CARD_GUIDES)[number] => !!g && !!currentOffer(g.id) && !ending.includes(g));
-  const news = NEWS.filter((n) => n.tags.includes('rewards'));
+  const allNews = NEWS.filter((n) => n.tags.includes('rewards'));
+  const newsSlid = freshNews(allNews, 30).slice(0, 1);
+  const news = allNews.filter((n) => !newsSlid.includes(n));
+  const offerSlid = turn(ending.slice(0, 3), 1, 8);
+  const learnSlid = turn(LEARN.filter((g) => !START_HERE.includes(g.id)), 1, 10);
   const starters = START_HERE.map((id) => LEARN.find((g) => g.id === id)).filter((g) => !!g);
 
-  const slides: Slide[] = [
-    ...bonuses.slice(0, 2).map((b): Slide => {
+  const slides: Slide[] = mixSlides([
+    bonuses.slice(0, 2).map((b): Slide => {
       const p = partnerOf(b.to);
       const hotel = rewardsById(b.to)?.kind === 'hotel';
       return {
@@ -74,10 +87,11 @@ export default function RewardsHomeScreen() {
         sub: b.note ?? `Move ${BANK_SHORT[b.from]} points to ${p.name} and get ${b.bonus}% more.`,
         cta: 'See every bonus',
         href: '/rewards/bonuses',
-        photo: hotel ? HOTEL : PLANE,
+        // The partner airline's own plane where we have it, so two bonuses never share a photo.
+        photo: (!hotel && airlineOf(b.to)) || (hotel ? HOTEL : PLANE),
       };
     }),
-    ...ending.slice(0, 1).map((g): Slide => {
+    offerSlid.map((g): Slide => {
       const o = currentOffer(g.id)!;
       const card = CARDS.find((c) => c.id === g.id);
       return {
@@ -90,7 +104,7 @@ export default function RewardsHomeScreen() {
         photo: g.kind === 'hotel' ? LOBBY : JET,
       };
     }),
-    ...news.slice(0, 1).map(
+    newsSlid.map(
       (n): Slide => ({
         key: `news-${n.id}`,
         kicker: `Points news · ${newsDate(n)}`,
@@ -101,7 +115,8 @@ export default function RewardsHomeScreen() {
         photo: newsCoverUrl(n, 1280),
       }),
     ),
-  ];
+    learnSlid.map((g): Slide => ({ key: `learn-${g.id}`, kicker: 'Points how-to', title: g.title, sub: g.blurb, cta: 'Read the how-to', href: `/rewards/learn/${g.id}` as Href, photo: learnCover(g, 1280) })),
+  ]);
 
   return (
     <Screen>
@@ -121,9 +136,9 @@ export default function RewardsHomeScreen() {
         )}
       </CitySection>
 
-      {ending.length ? (
+      {ending.some((g) => !offerSlid.includes(g)) ? (
         <CitySection title="Card offers with a deadline" note="Welcome offers the issuer says end on a set date. Soonest first." more={{ href: '/rewards/cards', label: 'View all' }}>
-          <CardGuideTiles guides={ending} offers />
+          <CardGuideTiles guides={ending.filter((g) => !offerSlid.includes(g))} offers />
         </CitySection>
       ) : null}
 
@@ -133,9 +148,9 @@ export default function RewardsHomeScreen() {
         </CitySection>
       ) : null}
 
-      {news.length > 1 ? (
+      {news.length ? (
         <CitySection title="Points and miles news" note="New partners, program changes and what to do about them." more={{ href: '/resources/news', label: 'All travel news' }}>
-          <NewsTiles posts={news.slice(1)} max={3} />
+          <NewsTiles posts={news} max={3} />
         </CitySection>
       ) : null}
 
