@@ -6,6 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { popularCountryRank } from '@/lib/popular-countries';
 
+import { BarTightContext, useBarTight, type BarTight } from '@/components/bar-tight';
 import { LineIcon } from './line-icon';
 import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { ThemedText } from './themed-text';
@@ -211,8 +212,10 @@ export function SearchDrop({ label, value, onClear, align = 'left', children }: 
   // Up to 380 wide; on phones the screen's width, moved left so it never runs off the edge.
   const room = Math.min(380, width - 48);
   const shift = Math.max(0, x + room - (width - 48));
+  // On a crowded phone filter line: narrower, then no icon and long text cut short.
+  const tight = useBarTight();
   return (
-    <View style={{ zIndex: open ? 50 : 2 }} onLayout={(e) => setX(e.nativeEvent.layout.x)}>
+    <View style={[{ zIndex: open ? 50 : 2 }, tight === 2 && { flexShrink: 1, minWidth: 44 }]} onLayout={(e) => setX(e.nativeEvent.layout.x)}>
       <Pressable
         onPress={() => setOpen(!open)}
         accessibilityRole="button"
@@ -220,12 +223,13 @@ export function SearchDrop({ label, value, onClear, align = 'left', children }: 
         accessibilityState={{ expanded: open }}
         style={[
           styles.drop,
+          tight ? styles.dropTight : null,
           {
             borderColor: active ? Accent : open ? theme.textSecondary : theme.backgroundSelected,
             backgroundColor: active ? AccentTint : theme.background,
           },
         ]}>
-        <LineIcon name="search" color={active ? Accent : theme.textSecondary} size={14} />
+        {tight === 2 ? null : <LineIcon name="search" color={active ? Accent : theme.textSecondary} size={14} />}
         <ThemedText type="small" numberOfLines={1} style={[{ flexShrink: 1 }, active ? { color: Accent, fontWeight: '600' } : undefined]}>
           {v ? `${label}: ${v}` : label}
         </ThemedText>
@@ -633,7 +637,7 @@ export function FilterBar<S extends string>(props: {
         <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} />
         {hideCount ? null : (
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {count.toLocaleString('en-US')} {count === 1 ? noun[0] : noun[1]}
+            {countLabel(count)} {count === 1 ? noun[0] : noun[1]}
           </ThemedText>
         )}
         {onClear ? (
@@ -722,32 +726,45 @@ function PhoneFilterBar<S extends string>({
   const on = activeCount(fields);
   // Some filters (a custom chip row) can't be counted; Clear all being offered still means something is on.
   const badge = on || (onClear ? 1 : 0);
-  const counted = `${count.toLocaleString('en-US')} ${count === 1 ? noun[0] : noun[1]}`;
-  // If the line wraps (From, To and ✨ Ask AI on a small phone), the button drops its word and keeps the icon.
-  const [tight, setTight] = useState(false);
+  const counted = `${countLabel(count)} ${count === 1 ? noun[0] : noun[1]}`;
+  // Always one line. When the chips don't fit, squeeze step by step (bar-tight.ts): words off ✨ Ask AI and
+  // Filters first, then the search chips lose their icon and shrink. Never goes back up while on the page.
+  const [tight, setTight] = useState<BarTight>(0);
+  // Checked on each new measurement (either side can come first); a line measured before a squeeze isn't a
+  // reason to squeeze again, as the next layout brings a fresh width.
+  const size = useRef({ room: 0, need: 0 });
+  const measure = (k: 'room' | 'need', w: number) => {
+    size.current[k] = w;
+    const { room, need } = size.current;
+    if (room && need > room + 1) setTight((t) => (t < 2 ? ((t + 1) as BarTight) : t));
+  };
   const swipe = useSwipeDown(() => setOpen(false));
   return (
-    <View style={styles.phoneBar} onLayout={(e) => !tight && e.nativeEvent.layout.height > 44 && setTight(true)}>
-      {search}
-      {hasSheet ? (
-        <Pressable
-          onPress={() => setOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={badge ? `Filters, ${on || 'some'} on` : 'Filters and sort'}
-          style={[styles.drop, tight && { paddingHorizontal: Spacing.two + 4 }, { borderColor: badge ? Accent : theme.backgroundSelected, backgroundColor: badge ? AccentTint : theme.background }]}>
-          <LineIcon name="sliders" color={badge ? Accent : theme.text} size={14} />
-          {tight ? null : (
-            <ThemedText type="small" style={badge ? { color: Accent, fontWeight: '600' } : undefined}>
-              Filters
-            </ThemedText>
-          )}
-          {on ? (
-            <View style={styles.badge}>
-              <ThemedText style={styles.badgeText}>{on}</ThemedText>
-            </View>
+    <View style={styles.phoneBar} onLayout={(e) => measure('room', e.nativeEvent.layout.width)}>
+      <BarTightContext.Provider value={tight}>
+        <View style={[styles.phoneLine, tight > 0 && { gap: Spacing.one + 2 }, tight === 2 && { flexShrink: 1, minWidth: 0 }]} onLayout={(e) => measure('need', e.nativeEvent.layout.width)}>
+          {search}
+          {hasSheet ? (
+            <Pressable
+              onPress={() => setOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={badge ? `Filters, ${on || 'some'} on` : 'Filters and sort'}
+              style={[styles.drop, tight > 0 && { paddingHorizontal: Spacing.two + 4 }, { borderColor: badge ? Accent : theme.backgroundSelected, backgroundColor: badge ? AccentTint : theme.background }]}>
+              <LineIcon name="sliders" color={badge ? Accent : theme.text} size={14} />
+              {tight > 0 ? null : (
+                <ThemedText type="small" style={badge ? { color: Accent, fontWeight: '600' } : undefined}>
+                  Filters
+                </ThemedText>
+              )}
+              {on ? (
+                <View style={styles.badge}>
+                  <ThemedText style={styles.badgeText}>{on}</ThemedText>
+                </View>
+              ) : null}
+            </Pressable>
           ) : null}
-        </Pressable>
-      ) : null}
+        </View>
+      </BarTightContext.Provider>
       {/* With no search on the line there's room for the count; otherwise it's on the sheet's button. */}
       {!search ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ marginLeft: 'auto' }}>
@@ -832,10 +849,10 @@ export function usePaging<T>(items: T[], resetKey: string, pageSize = 24) {
 
 /** "Showing 24 of 450" and a quiet button for the next page. Hidden once everything is shown. */
 /**
- * A result count. Trip search stops counting just past 1,000 (search_trips in scale-rollups.sql) and
- * says so with one more than it counted, so anything over 1,000 reads "1,000+".
+ * A result count. Trip search stops counting just past 100,000 (search_trips in explore-trip-when.sql) and
+ * says so with one more than it counted, so anything over that reads "100,000+".
  */
-export const COUNT_CAP = 1000;
+export const COUNT_CAP = 100_000;
 export const countLabel = (n: number) => (n > COUNT_CAP ? `${COUNT_CAP.toLocaleString('en-US')}+` : n.toLocaleString('en-US'));
 
 export function ShowMore({ shown, total, noun, onPress }: { shown: number; total: number; noun: string; onPress: () => void }) {
@@ -855,7 +872,8 @@ export function ShowMore({ shown, total, noun, onPress }: { shown: number; total
 
 const styles = StyleSheet.create({
   // Both bars pull the first results up by half the page gap: the filters belong to the list under them.
-  phoneBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, zIndex: 5, marginBottom: -12 },
+  phoneBar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, zIndex: 5, marginBottom: -12 },
+  phoneLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#ffffff', fontSize: 11, lineHeight: 13, fontWeight: '700' },
   sheetBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)' },
@@ -881,6 +899,7 @@ const styles = StyleSheet.create({
   filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, flexShrink: 1, zIndex: 3 },
   barEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexShrink: 0, zIndex: 4 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 3, maxWidth: 240 },
+  dropTight: { paddingHorizontal: Spacing.two + 2, gap: Spacing.one },
   backdrop: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40, cursor: 'default' } as object,
   menu: { position: 'absolute', top: '100%', marginTop: 6, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.one, zIndex: 60, minWidth: 240, maxWidth: 380, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' } as object,
   check: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },

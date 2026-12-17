@@ -2,6 +2,7 @@ import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { useBarTight } from '@/components/bar-tight';
 import { LineIcon } from '@/components/line-icon';
 import { useMic } from '@/components/mic-button';
 import { ErrorText } from '@/components/ui';
@@ -498,6 +499,8 @@ export function PageAiPanel({ covers }: { covers: boolean }) {
 /** The ✨ Ask AI button: a small pill, green while the panel is open on this page's tab. */
 function AiToggle({ on, locked, onPress }: { on: boolean; locked: boolean; onPress: () => void }) {
   const theme = useTheme();
+  // On a crowded phone filter line, just the ✨.
+  const iconOnly = useBarTight() > 0;
   return (
     <Pressable
       onPress={onPress}
@@ -506,6 +509,7 @@ function AiToggle({ on, locked, onPress }: { on: boolean; locked: boolean; onPre
       accessibilityLabel={locked ? 'AI search: sign up free to use it' : on ? 'Close AI search' : 'Search with AI'}
       style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.toggle,
+        iconOnly && { paddingHorizontal: 10 },
         on
           ? { backgroundColor: Accent, borderColor: Accent }
           : {
@@ -513,10 +517,13 @@ function AiToggle({ on, locked, onPress }: { on: boolean; locked: boolean; onPre
               borderColor: hovered ? Accent : theme.backgroundSelected,
             },
       ]}>
-      {locked ? <LineIcon name="lock" color={theme.textSecondary} size={12} /> : <ThemedText style={{ fontSize: 13 }}>✨</ThemedText>}
-      <ThemedText type="smallBold" style={{ color: on ? '#ffffff' : theme.text, fontSize: 13 }}>
-        Ask AI
-      </ThemedText>
+      {/* Icon only, the ✨ says what it is; a lone lock wouldn't (tapping still asks them to join). */}
+      {locked && !iconOnly ? <LineIcon name="lock" color={theme.textSecondary} size={12} /> : <ThemedText style={{ fontSize: 13 }}>✨</ThemedText>}
+      {iconOnly ? null : (
+        <ThemedText type="smallBold" style={{ color: on ? '#ffffff' : theme.text, fontSize: 13 }}>
+          Ask AI
+        </ThemedText>
+      )}
     </Pressable>
   );
 }

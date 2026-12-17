@@ -18,7 +18,7 @@ import { useLoad } from '@/hooks/use-load';
 import { copyTrip, exploreFilterOptions, findCities, loadFollows, loadFriends, PlanLimitError, searchPublicTrips, toggleLike, type ExploreOptions } from '@/lib/api';
 import { cityKeyOf } from '@/lib/discover';
 import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
-import { BUDGETS, LENGTHS, STOPS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLE_ICONS, STYLES, type Budget, type Filters, type LengthBucket, type Stops, type Style, type TripFacts } from '@/lib/explore';
+import { BUDGETS, LENGTHS, STOPS, WHENS, compile, EMPTY_FILTERS, MONTH_ORDER, STYLE_ICONS, STYLES, type Budget, type Filters, type LengthBucket, type Stops, type Style, type TripFacts, type When } from '@/lib/explore';
 import { resolvePlace } from '@/lib/geo';
 import { followGraph, friendLists, selectCurrentUser, selectFollowEdges, selectFriendships, selectLiked, selectUser, useStore } from '@/lib/store';
 import type { Trip } from '@/lib/types';
@@ -90,7 +90,7 @@ export default function TripsExploreScreen() {
   const query = compile(searched);
 
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
-  const moreCount = (['length', 'month', 'style', 'budget', 'stops'] as const).filter((k) => filters[k].length).length;
+  const moreCount = (['length', 'month', 'style', 'budget', 'stops'] as const).filter((k) => filters[k].length).length + (filters.when?.length ? 1 : 0);
   const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim() || !!filters.q?.trim() || friendsOnly;
   const cityKey = cityKeyOf(query.to?.kind === 'city' ? query.to.name : searched.to.trim() || undefined);
   const known = useKnownCities(cityKey ? [cityKey] : []);
@@ -108,6 +108,15 @@ export default function TripsExploreScreen() {
       hint: 'Where the trip goes: a city, country or continent, or one word that is in the trip ("safari", "wine"). One place or word only',
       get: () => filters.to,
       set: (v) => set('to', v),
+    },
+    {
+      key: 'when',
+      label: 'When',
+      kind: 'multi',
+      options: WHENS,
+      hint: 'Past trips, trips happening right now, or upcoming ones',
+      get: () => filters.when ?? [],
+      set: (v) => set('when', v as When[]),
     },
     { key: 'length', label: 'Trip length', kind: 'multi', options: or(more.length, LENGTHS), get: () => filters.length, set: (v) => set('length', v as LengthBucket[]) },
     { key: 'month', label: 'Month', kind: 'multi', options: or(more.month, MONTH_ORDER).map((m) => ({ value: m, label: m })), get: () => filters.month, set: (v) => set('month', v) },
@@ -142,6 +151,7 @@ export default function TripsExploreScreen() {
           style: arr('style') as Style[],
           budget: arr('budget').map(Number) as Budget[],
           stops: arr('stops') as Stops[],
+          when: arr('when') as When[],
         };
         const res = await searchPublicTrips({ filters: f, sort: s as Sort }, 0, AI_JUDGE_MAX);
         return res.trips.map((trip) => ({ trip, facts: res.facts.get(trip.id) }));
@@ -247,6 +257,7 @@ export default function TripsExploreScreen() {
             onChange={(v) => setWhose(v as typeof whose)}
           />
         ) : null}
+        <MultiSelect label="When" values={filters.when ?? []} options={WHENS} onChange={(v) => set('when', v)} />
         <MultiSelect label="Trip length" values={filters.length} options={more.length} onChange={(v) => set('length', v)} />
         <MultiSelect label="Month" values={filters.month} options={more.month.map((m) => ({ value: m, label: m }))} onChange={(v) => set('month', v)} />
         <MultiSelect label="Style" values={filters.style} options={more.style.map((st) => ({ value: st, label: `${STYLE_ICONS[st]} ${st}` }))} onChange={(v) => set('style', v)} />
