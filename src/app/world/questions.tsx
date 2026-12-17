@@ -22,9 +22,14 @@ import { selectCurrentUser, selectMyTripsAll, useStore, type State } from '@/lib
 const SORTS: { value: QaSort; label: string }[] = [
   { value: 'new', label: 'Newest' },
   { value: 'active', label: 'Recently answered' },
-  { value: 'unanswered', label: 'Unanswered' },
 ];
 const ALL = '';
+type Answered = 'all' | 'yes' | 'no';
+const ANSWERED: { value: Answered; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'yes', label: 'Answered' },
+  { value: 'no', label: 'Unanswered' },
+];
 const selectAllItems = (s: State) => s.items;
 
 type Mine = 'all' | 'mine' | 'home' | 'been' | 'going';
@@ -73,7 +78,8 @@ export default function QuestionsScreen() {
   const [city, setCity] = useState<string>(ALL);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<QaSort>('new');
-  const [mine, setMine] = useState<Mine>('all');
+  const [mineChoice, setMine] = useState<Mine | null>(null);
+  const [answered, setAnswered] = useState<Answered>('all');
   const my = useMyCities();
   const [asking, setAsking] = useState<{ start: string } | null>(params.ask ? { start: String(params.ask) } : null);
   const [version, setVersion] = useState(0);
@@ -94,10 +100,15 @@ export default function QuestionsScreen() {
     };
   }, [params.city]);
 
+  // Opens on your home city when it has questions, so you see ones you can answer (Mark, 2026-12-17). A city
+  // in the link, or a question to ask, opens everywhere instead.
+  const homeHasQs = !!my.home[0] && cities.some((c) => c.key === my.home[0]);
+  const mine: Mine = mineChoice ?? (user && homeHasQs && !params.city && !params.ask ? 'home' : 'all');
   const myCities = mine === 'all' ? undefined : mine === 'mine' ? [...new Set([...my.home, ...my.been, ...my.going])] : my[mine];
-  const key = JSON.stringify({ city, q, sort, version, myCities });
+  const answeredQ = answered === 'all' ? undefined : answered === 'yes';
+  const key = JSON.stringify({ city, q, sort, version, myCities, answeredQ });
   const found = usePagedSearch<QaQuestion>(key, async (offset, limit) => {
-    const r = await loadQuestions({ city: city || undefined, cities: myCities, query: q, sort, offset, limit });
+    const r = await loadQuestions({ city: city || undefined, cities: myCities, answered: answeredQ, query: q, sort, offset, limit });
     return { rows: r.list, total: r.total };
   });
   const cityName = cities.find((c) => c.key === city)?.name ?? (city ? city.replace(/\b\w/g, (m) => m.toUpperCase()) : '');
@@ -115,7 +126,7 @@ export default function QuestionsScreen() {
       <View style={styles.head}>
         <View style={{ flexShrink: 1, gap: 2 }}>
           <ThemedText type="subtitle" style={styles.title}>
-            {city ? `Questions about ${cityName}` : mine !== 'all' ? 'Questions for you' : 'Questions from travellers'}
+            {city ? `Questions about ${cityName}` : mine === 'home' ? `Questions about ${cities.find((c) => c.key === my.home[0])?.name ?? 'where you live'}` : mine !== 'all' ? 'Questions for you' : 'Questions from travellers'}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {QA_TAGLINE}
@@ -131,16 +142,17 @@ export default function QuestionsScreen() {
         }
         count={found.total}
         noun={['question', 'questions']}
-        onClear={city || query || mine !== 'all' ? () => (setCity(ALL), setQuery(''), setMine('all')) : undefined}
+        onClear={city || query || mine !== 'all' || answered !== 'all' ? () => (setCity(ALL), setQuery(''), setMine('all'), setAnswered('all')) : undefined}
         sorts={SORTS}
         sort={sort}
         onSort={setSort}>
         {user && mineOptions.length > 1 ? <SingleSelect label="Show" value={mine} options={mineOptions} onChange={setMine} /> : null}
+        <SingleSelect label="Answers" value={answered} options={ANSWERED} onChange={setAnswered} />
         <SingleSelect label="City" find value={city} options={options.some((o) => o.value === city) ? options : [...options, { value: city, label: cityName }]} onChange={setCity} />
       </FilterBar>
       <ErrorText message={found.error} />
       {!found.loading && found.total === 0 ? (
-        <ThemedText themeColor="textSecondary">{city || query || mine !== 'all' ? 'No questions like that yet. Ask the first one.' : 'No questions yet. Ask the first one.'}</ThemedText>
+        <ThemedText themeColor="textSecondary">{city || query || mine !== 'all' || answered !== 'all' ? 'No questions like that yet. Ask the first one.' : 'No questions yet. Ask the first one.'}</ThemedText>
       ) : null}
       <QuestionList list={found.rows} showCity showAbout shade tag={tag} />
       <ShowMore shown={found.rows.length} total={found.total} noun="questions" onPress={found.more} />

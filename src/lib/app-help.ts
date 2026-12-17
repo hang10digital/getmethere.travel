@@ -745,7 +745,7 @@ export const APP_HELP: AppHelp[] = [
     group: 'explore',
     path: '/world/questions',
     where: 'Ask travellers on any city, neighbourhood or place page, or Explore → Questions',
-    how: 'Anyone can read. Asking and answering is for verified members (Traveller plan and up), which keeps it bot-free; on Free you can answer questions about your home city and cities you have a past trip to. Explore → Questions → Show → For you lists questions where you live, have been or are going. Posts are checked before they go up, links and contact details aren’t allowed, and you get a 🔔 when someone answers.',
+    how: 'Anyone can read. Asking and answering is for verified members (Traveller plan and up), which keeps it bot-free; on Free you can answer questions about your home city and cities you have a past trip to. Explore → Questions → Show → For you lists questions where you live, have been or are going (it opens on your home city), and Answers filters answered or unanswered. Up to 3 questions and 15 answers a day, 30 and 100 a month. Posts are checked before they go up, links and contact details aren’t allowed, and you get a 🔔 when someone answers.',
     plans: PAID,
     keywords: ['ask travellers', 'questions', 'q&a', 'ask a question', 'answer a question', 'forum', 'ask locals', 'traveller questions', 'report an answer'],
     ask: 'How do I ask other travellers a question?',

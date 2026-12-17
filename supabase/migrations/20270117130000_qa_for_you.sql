@@ -1,7 +1,9 @@
 -- Traveller Q&A, round 2:
 --   * "For you" on Explore → Questions (where you live, where you've been, where you're going).
 --   * Free members can answer about their home city too, not only cities they've had a trip to.
--- qa_list gets one more optional argument, p_cities: questions in any of these city keys. The app works
+--   * Monthly caps on top of the daily ones (Mark): 30 questions and 100 answers in any 30 days.
+-- qa_list gets two more optional arguments: p_cities (questions in any of these city keys) and
+-- p_answered (true = has answers, false = none yet). The app works
 -- out the cities from your home city and your trips. Run after traveller-qa.sql. Safe to run more than once.
 
 drop function if exists public.qa_list(text, text, text, text, text, int, int);
@@ -9,7 +11,7 @@ drop function if exists public.qa_list(text, text, text, text, text, int, int);
 create or replace function public.qa_list(
   p_about_kind text default null, p_about_key text default null, p_city text default null,
   p_sort text default 'new', p_query text default null, p_limit int default 20, p_offset int default 0,
-  p_cities text[] default null
+  p_cities text[] default null, p_answered boolean default null
 ) returns table (
   id uuid, user_id uuid, city_key text, city_name text, about_kind text, about_key text, about_name text,
   body text, created_at timestamptz, answers integer, last_answer_at timestamptz, top_answer jsonb, total bigint
@@ -35,12 +37,13 @@ language sql stable security definer set search_path = public as $$
   select b.id, b.user_id, b.city_key, b.city_name, b.about_kind, b.about_key, b.about_name, b.body, b.created_at,
          b.answers, b.last_at, b.top, count(*) over ()
   from base b
-  where p_sort <> 'unanswered' or b.answers = 0
+  where (p_sort <> 'unanswered' or b.answers = 0)
+    and (p_answered is null or (b.answers > 0) = p_answered)
   order by case when p_sort = 'active' then coalesce(b.last_at, b.created_at) else b.created_at end desc
   limit least(greatest(coalesce(p_limit, 20), 1), 60) offset greatest(coalesce(p_offset, 0), 0)
 $$;
-revoke all on function public.qa_list(text, text, text, text, text, int, int, text[]) from public;
-grant execute on function public.qa_list(text, text, text, text, text, int, int, text[]) to anon, authenticated;
+revoke all on function public.qa_list(text, text, text, text, text, int, int, text[], boolean) from public;
+grant execute on function public.qa_list(text, text, text, text, text, int, int, text[], boolean) to anon, authenticated;
 
 -- Free members may also answer about the city they live in (Mark, 2026-12-17): their profile's home city,
 -- matched on the part before the first comma ("San Diego, CA" → "san diego").
@@ -66,6 +69,7 @@ begin
   if p_kind = 'ask' then
     if not public.qa_paid(uid) then return 'paid'; end if;
     if (select count(*) from qa_questions where user_id = uid and created_at > now() - interval '1 day') >= 3 then return 'daily'; end if;
+    if (select count(*) from qa_questions where user_id = uid and created_at > now() - interval '30 days') >= 30 then return 'monthly'; end if;
     return null;
   elsif p_kind = 'answer' then
     select id, user_id, city_key, status into q from qa_questions where id = p_question;
@@ -74,6 +78,7 @@ begin
     if not public.qa_paid(uid) and public.qa_city_trips(uid, q.city_key) = 0 and not public.qa_local(uid, q.city_key) then return 'paid_or_been'; end if;
     if exists (select 1 from qa_answers a where a.question_id = q.id and a.user_id = uid and a.status <> 'removed') then return 'answered'; end if;
     if (select count(*) from qa_answers where user_id = uid and created_at > now() - interval '1 day') >= 15 then return 'daily'; end if;
+    if (select count(*) from qa_answers where user_id = uid and created_at > now() - interval '30 days') >= 100 then return 'monthly'; end if;
     return null;
   end if;
   raise exception 'Unknown kind.';

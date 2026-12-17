@@ -50,6 +50,8 @@ export function qaReasonText(reason: string, cityName?: string): string {
       return 'You’ve already answered this one. Take your answer down to write a new one.';
     case 'daily':
       return 'That’s the most you can post today. Try again tomorrow.';
+    case 'monthly':
+      return 'That’s the most you can post this month (30 questions, 100 answers). It frees up as older posts pass 30 days.';
     case 'duplicate':
       return 'You’ve already asked that.';
     case 'screen_spam':
