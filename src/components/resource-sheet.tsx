@@ -20,7 +20,7 @@ import { loadList, type ListItem } from '@/lib/lists';
 import { formatTime } from '@/lib/prefs';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import { selectItems, selectTrip, selectUser, useStore, type NewItem } from '@/lib/store';
-import { takeablePlan } from '@/lib/take-plan';
+import { planHeart, takeablePlan } from '@/lib/take-plan';
 import { RESOURCE_LABEL, resourceHref, sampleDaySource, type TripResource } from '@/lib/trip-resources';
 import type { ItineraryItem } from '@/lib/types';
 
@@ -31,6 +31,7 @@ import { cityHref } from './place-card';
 import { LineIcon } from './line-icon';
 import { photoSubject } from './list-ui';
 import { RouteEntries } from './route-resource';
+import { HeartButton } from './heart-button';
 import { HoverHint } from './hover-hint';
 import { ThemedText } from './themed-text';
 import { TripCover } from './trip-cover';
@@ -269,22 +270,28 @@ type Render = (entries: Entry[] | null, empty: string) => ReactNode;
  * quick look): the same loading as the sheet above, without the add buttons or day picker.
  */
 /**
- * A quick look's + for one entry: that one place or plan into a trip of yours, through the shared
- * Add to trip picker (signed-out visitors get the sign-up sheet first).
+ * A quick look's Save and + for one entry: Save keeps a real place in My travel → Saved; + puts that one
+ * place or plan into a trip of yours through the shared Add to trip picker (signed-out visitors get the
+ * sign-up sheet first, for either).
  */
 function PreviewAdd({ entry: e }: { entry: Entry }) {
   const theme = useTheme();
+  // A real place (or lounge) can also be saved, the same save as its own card.
+  const heart = planHeart(e.plan);
   return (
-    <HoverHint label="Add to trip" align="right">
-      <Pressable
-        onPress={() => openTripPicker({ name: e.name, where: e.plan.details.location ?? e.plan.details.to, items: [{ ...e.plan, day: null }] })}
-        accessibilityRole="button"
-        accessibilityLabel={`Add ${e.name} to a trip`}
-        hitSlop={8}
-        style={({ pressed }) => [styles.previewAdd, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
-        <LineIcon name="plus" color={Accent} size={15} />
-      </Pressable>
-    </HoverHint>
+    <View style={styles.previewActions}>
+      {heart ? <HeartButton thing={heart} look="round" /> : null}
+      <HoverHint label="Add to trip" align="right">
+        <Pressable
+          onPress={() => openTripPicker({ name: e.name, where: e.plan.details.location ?? e.plan.details.to, items: [{ ...e.plan, day: null }] })}
+          accessibilityRole="button"
+          accessibilityLabel={`Add ${e.name} to a trip`}
+          hitSlop={8}
+          style={({ pressed }) => [styles.previewAdd, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+          <LineIcon name="plus" color={Accent} size={15} />
+        </Pressable>
+      </HoverHint>
+    </View>
   );
 }
 
@@ -620,6 +627,7 @@ function DayEntries({ resource: r, render, editable, onAddWholeDay }: { resource
 }
 
 const styles = StyleSheet.create({
+  previewActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   previewAdd: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   panel: { gap: Spacing.three, padding: Spacing.two },
   group: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase', paddingTop: Spacing.one },

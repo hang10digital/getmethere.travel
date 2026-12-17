@@ -401,9 +401,9 @@ export const APP_HELP: AppHelp[] = [
     title: 'Take one plan from someone else’s trip',
     group: 'trips',
     path: '/world/trips',
-    where: 'On someone else’s trip → the + on any plan or idea (or Add to my trip on an opened plan); also the + beside each plan in a trip’s quick look',
-    how: 'Pick one of your trips and it goes into its Ideas, then Pick a day puts it on your itinerary (Undo if you change your mind). Only the plan comes over: the place, its kind, address and how long it takes. Their prices, tickets, confirmation numbers, notes, tips and who’s going stay with them.',
-    keywords: ['one plan', 'single plan', 'one item', 'copy one plan', 'copy a plan', 'take a plan', 'add their plan', 'someone else’s trip', 'other people’s trips', 'steal an idea', 'just one thing'],
+    where: 'On someone else’s trip → the + on any plan or idea (or Add to my trip on an opened plan); the bookmark beside it saves the place. Also beside each plan in a trip’s quick look',
+    how: 'Pick one of your trips and it goes into its Ideas, then Pick a day puts it on your itinerary (Undo if you change your mind). Only the plan comes over: the place, its kind, address and how long it takes. Their prices, tickets, confirmation numbers, notes, tips and who’s going stay with them. The bookmark saves a real place (hotel, sight, restaurant) to My travel → Saved instead.',
+    keywords: ['one plan', 'single plan', 'one item', 'copy one plan', 'copy a plan', 'take a plan', 'add their plan', 'someone else’s trip', 'other people’s trips', 'steal an idea', 'just one thing', 'save a place from a trip'],
     ask: 'Can I add just one thing from someone else’s trip?',
   },
   {

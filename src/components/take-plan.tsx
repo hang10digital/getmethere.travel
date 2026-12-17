@@ -1,9 +1,12 @@
 import { createContext, useContext } from 'react';
-import { type GestureResponderEvent, Platform, Pressable, StyleSheet } from 'react-native';
+import { type GestureResponderEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { planHeart } from '@/lib/take-plan';
 import type { ItineraryItem } from '@/lib/types';
+
+import { HeartButton } from './heart-button';
 
 import { HoverHint } from './hover-hint';
 import { LineIcon } from './line-icon';
@@ -22,6 +25,8 @@ const HINT = 'Add to my trip';
 /**
  * The + for one plan. `round`: a small outlined circle for a closed card or a list row; `photo`: the
  * frosted one used on every card photo; `pill`: "+ Add to my trip" on an opened plan.
+ * Real places and lounges also get Save (a bookmark, the same save as the place's own card) beside it,
+ * except on photos (no save buttons on photos).
  */
 export function TakePlanButton({ item, look = 'round' }: { item: ItineraryItem; look?: 'round' | 'photo' | 'pill' }) {
   const take = useTakePlan();
@@ -34,8 +39,10 @@ export function TakePlanButton({ item, look = 'round' }: { item: ItineraryItem; 
     take(item);
   };
   const a11y = `Add ${item.title.trim()} to one of your trips`;
+  const heart = look === 'photo' ? null : planHeart(item);
   if (look === 'pill')
     return (
+      <>
       <Pressable
         onPress={press}
         accessibilityRole="button"
@@ -47,8 +54,10 @@ export function TakePlanButton({ item, look = 'round' }: { item: ItineraryItem; 
           {HINT}
         </ThemedText>
       </Pressable>
+      {heart ? <HeartButton thing={heart} look="text" withLabel /> : null}
+      </>
     );
-  return (
+  const plus = (
     <HoverHint label={HINT} below align="right">
       <Pressable
         onPress={press}
@@ -64,9 +73,18 @@ export function TakePlanButton({ item, look = 'round' }: { item: ItineraryItem; 
       </Pressable>
     </HoverHint>
   );
+  return heart ? (
+    <View style={styles.pair}>
+      <HeartButton thing={heart} look="round" />
+      {plus}
+    </View>
+  ) : (
+    plus
+  );
 }
 
 const styles = StyleSheet.create({
+  pair: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   round: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   photo: {
     width: 28,
