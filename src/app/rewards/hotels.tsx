@@ -1,3 +1,4 @@
+import { CompareShelf } from '@/components/compare-shelf';
 import { ProgramsTab } from '@/components/rewards-hub';
 import { RewardsTabs } from '@/components/rewards-tabs';
 import { Screen } from '@/components/ui';
@@ -10,6 +11,7 @@ export default function HotelRewardsScreen() {
     <Screen>
       <RewardsTabs active="hotels" intro="Hotel points programs: status by nights, how far points go and the free-night rules. Tap one for its full guide." />
       <ProgramsTab kind="hotel" />
+      <CompareShelf topic="hotels" title="Compare hotel programs" hint="Elite perks, free nights and resort fees, side by side" />
     </Screen>
   );
 }

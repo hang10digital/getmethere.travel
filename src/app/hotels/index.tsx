@@ -3,6 +3,7 @@ import type { Href } from 'expo-router';
 import { ToolCards, type ToolLink } from '@/components/article-ui';
 import { CardGuideTiles } from '@/components/card-guide-tiles';
 import { CitySection } from '@/components/city-ui';
+import { CompareShelf } from '@/components/compare-shelf';
 import { HomeSlider, type Slide } from '@/components/home-feed';
 import { BrandTile } from '@/components/hotel-brand-tile';
 import { HotelDealCard } from '@/components/hotel-deal-card';
@@ -131,6 +132,8 @@ export default function HotelsHomeScreen() {
           ))}
         </Grid>
       </CitySection>
+
+      <CompareShelf topic="hotels" title="Compare hotel programs" hint="Elite perks, free nights, resort fees and booking sites, side by side" />
 
       {news.length ? (
         <CitySection title="Hotel news" note="Program changes and new partners." more={{ href: '/resources/news', label: 'All travel news' }}>

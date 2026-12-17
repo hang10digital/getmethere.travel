@@ -3,6 +3,7 @@ import { isShown, withAddedSource } from './data-trust';
 import { PLANE_GUIDES } from './plane-guides';
 import type { Confidence } from './source-tiers';
 import { MORE_COMPARES } from './travel-compare-more';
+import { FOURTH_COMPARES } from './travel-compare-fourth';
 import { THIRD_COMPARES } from './travel-compare-third';
 import { MORE_HOWTOS } from './travel-howtos-more';
 
@@ -30,11 +31,66 @@ export const HOWTO_GROUPS: { id: HowtoGroup; title: string; note: string }[] = [
   { id: 'people', title: 'Travelling with…', note: 'Pets, babies, a wheelchair, a bump, or just yourself.' },
   { id: 'compare', title: 'Compare airlines', note: 'Fees, seats, pets, babies, status and more, airline by airline. Rechecked often.' },
   { id: 'planes', title: 'Know your plane', note: 'The 13 jets you’ll fly most: seats, layout and where to sit.' },
-  { id: 'services', title: 'Compare travel services', note: 'eSIMs, insurance, booking sites, rental cars, rail passes, lounges and getting into town.' },
+  { id: 'services', title: 'Compare travel services', note: 'Hotels, cards, insurance, lounges, PreCheck and Global Entry, phones, rental cars and rail passes.' },
 ];
 
 /** Groups shown as comparisons (the Compare tab) rather than how-tos. */
 export const COMPARE_GROUPS: HowtoGroup[] = ['compare', 'services'];
+
+/**
+ * Topics on Resources → Compare, shown as chips (/resources/compare?topic=hotels). Each comparison sits in
+ * exactly one; other tabs link to a topic's comparisons with <CompareShelf topic=…> instead of copying them.
+ * A comparison not listed falls back by group: airline tables to Airlines, the rest to On the go.
+ */
+export type CompareTopic = 'airlines' | 'hotels' | 'cards' | 'airports' | 'on-the-go';
+
+export const COMPARE_TOPICS: { id: CompareTopic; title: string; chip: string; note: string; ids: string[] }[] = [
+  { id: 'airlines', title: 'Airlines', chip: 'Airlines', note: 'Fees, seats, food, pets, babies and status, airline by airline.', ids: [] },
+  {
+    id: 'hotels',
+    title: 'Hotels',
+    chip: 'Hotels',
+    note: 'Loyalty programs, elite perks, free nights and resort fees, and where to book.',
+    ids: ['hotel-programs-compared', 'hotel-elite-perks', 'hotel-award-nights', 'hotel-booking-sites'],
+  },
+  {
+    id: 'cards',
+    title: 'Cards and cover',
+    chip: 'Cards & cover',
+    note: 'What travel cards include, foreign fees, and the kinds of travel insurance.',
+    ids: ['travel-card-perks', 'no-foreign-fee-cards', 'travel-insurance-types', 'travel-insurance-providers'],
+  },
+  {
+    id: 'airports',
+    title: 'Airports and lounges',
+    chip: 'Airports & lounges',
+    note: 'Lounge networks, day passes, faster security and getting into town.',
+    ids: ['lounge-access-compared', 'lounge-day-passes', 'trusted-traveller-programs', 'airport-to-city'],
+  },
+  {
+    id: 'on-the-go',
+    title: 'On the go',
+    chip: 'On the go',
+    note: 'Phones, eSIMs, rental cars, rail passes, budget airlines, luggage and plugs.',
+    ids: ['phone-plans-abroad', 'esim-providers', 'rental-car-companies', 'rail-passes', 'budget-airlines-europe-asia', 'carry-on-luggage-compared', 'adapters-and-power-banks'],
+  },
+];
+
+/** The Compare topic a comparison belongs to. */
+export function compareTopicOf(h: Pick<TravelHowto, 'id' | 'group'>): (typeof COMPARE_TOPICS)[number] {
+  const listed = COMPARE_TOPICS.find((t) => t.ids.includes(h.id));
+  if (listed) return listed;
+  return COMPARE_TOPICS.find((t) => t.id === (h.group === 'compare' ? 'airlines' : 'on-the-go'))!;
+}
+
+export const isCompareTopic = (v: unknown): v is CompareTopic => typeof v === 'string' && COMPARE_TOPICS.some((t) => t.id === v);
+
+/** A topic's comparisons, in the order its list gives (airline tables keep file order). */
+export function comparesIn(topic: CompareTopic): TravelHowto[] {
+  const t = COMPARE_TOPICS.find((x) => x.id === topic)!;
+  const mine = TRAVEL_HOWTOS.filter((h) => COMPARE_GROUPS.includes(h.group) && compareTopicOf(h).id === topic);
+  return mine.sort((a, b) => (t.ids.indexOf(a.id) + 1 || 999) - (t.ids.indexOf(b.id) + 1 || 999));
+}
 
 /** Which Resources tab an article belongs to, for back links, kickers and "more" rows. */
 export function howtoTab(group: HowtoGroup): { href: '/resources/compare' | '/resources/how-tos' | '/resources/planes'; label: string; kicker: string; more: string } {
@@ -1566,7 +1622,7 @@ const FIRST_HOWTOS: TravelHowto[] = [
 
 /** Every article: the first batch, then the second batch of how-tos and comparisons (December 2026). */
 /** Every article, shown or not (data-ledger.ts lists them all for the re-check). */
-export const ALL_HOWTOS: TravelHowto[] = [...FIRST_HOWTOS, ...MORE_HOWTOS, ...MORE_COMPARES, ...THIRD_COMPARES, ...PLANE_GUIDES];
+export const ALL_HOWTOS: TravelHowto[] = [...FIRST_HOWTOS, ...MORE_HOWTOS, ...MORE_COMPARES, ...THIRD_COMPARES, ...FOURTH_COMPARES, ...PLANE_GUIDES];
 
 /**
  * How sure we are of an article (data-trust.ts): none has its sources saved yet, so all start unverified

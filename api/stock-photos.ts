@@ -26,6 +26,13 @@ type Found = StockPhoto & { about: string };
 const SOMEWHERE =
   /\b(eiffel|paris|louvre|london|big ben|westminster|tower bridge|new york|nyc|manhattan|brooklyn|statue of liberty|times square|rome|roma|colosseum|vatican|venice|florence|tokyo|kyoto|osaka|dubai|burj|sydney|opera house|barcelona|sagrada|amsterdam|prague|budapest|istanbul|santorini|taj mahal|golden gate|san francisco|las vegas|hong kong|singapore|bangkok|berlin|lisbon|porto|madrid|seville|moscow|kremlin|pyramids?|giza|machu picchu|petra|great wall|beijing|shanghai|mumbai|delhi|rio de janeiro|vienna|edinburgh|dublin|seoul|chicago|toronto|vancouver|havana|cairo|athens|acropolis|marrakech|bali|hollywood|washington|capitol)\b/i;
 
+/**
+ * Stand-ins also mustn't show some other kind of place: a "hotel lobby" search on Unsplash returns a
+ * coworking office (credited to Smartworks Coworking). Words like these in the description, tags or credit
+ * rule a photo out.
+ */
+const OFF_TOPIC = /\b(co-?working|cowork\w*|offices?|workspaces?|work ?spaces?|meeting rooms?|conference|boardroom|desks?|laptops?|start-?ups?|corporate|business centre|business center|smartworks|wework|regus)\b/i;
+
 async function unsplash(q: string, n: number): Promise<Found[]> {
   if (!UNSPLASH) return [];
   const url = `https://api.unsplash.com/search/photos?per_page=${n}&orientation=landscape&content_filter=high&query=${encodeURIComponent(q)}`;
@@ -66,7 +73,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!UNSPLASH && !PEXELS) return json({ photos: [], note: 'No stock photo keys set' }, 3600);
   try {
     const generic = params.get('generic') === '1';
-    const keep = (list: Found[]) => (generic ? list.filter((p) => !SOMEWHERE.test(p.about)) : list);
+    const keep = (list: Found[]) => (generic ? list.filter((p) => !SOMEWHERE.test(p.about) && !OFF_TOPIC.test(`${p.about} ${p.credit}`)) : list);
     const first = keep(await unsplash(q, n).catch(() => []));
     const found = first.length >= 3 ? first : [...first, ...keep(await pexels(q, n).catch(() => []))];
     const photos: StockPhoto[] = found.map(({ about: _about, ...p }) => p);

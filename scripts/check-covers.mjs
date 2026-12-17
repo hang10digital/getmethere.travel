@@ -2,7 +2,7 @@
 // Rewards home slider, city covers and country covers. Run: npm run check:covers (also before adding a news post or article).
 import { readFileSync } from 'node:fs';
 
-const FILES = ['src/lib/travel-howtos.ts', 'src/lib/travel-howtos-more.ts', 'src/lib/travel-compare-more.ts', 'src/lib/plane-guides.ts', 'src/lib/travel-compare-third.ts', 'src/lib/rewards-learn.ts', 'src/lib/rewards-learn-more.ts', 'src/lib/news-data.ts', 'src/app/rewards/index.tsx', 'src/lib/city-covers-data.ts', 'src/lib/country-covers-data.ts', 'src/lib/ask-howto-covers.ts'];
+const FILES = ['src/lib/travel-howtos.ts', 'src/lib/travel-howtos-more.ts', 'src/lib/travel-compare-more.ts', 'src/lib/plane-guides.ts', 'src/lib/travel-compare-third.ts', 'src/lib/travel-compare-fourth.ts', 'src/lib/rewards-learn.ts', 'src/lib/rewards-learn-more.ts', 'src/lib/news-data.ts', 'src/app/rewards/index.tsx', 'src/lib/city-covers-data.ts', 'src/lib/country-covers-data.ts', 'src/lib/ask-howto-covers.ts'];
 const seen = new Map();
 let bad = 0;
 for (const path of FILES) {

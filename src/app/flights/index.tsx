@@ -2,6 +2,7 @@ import type { Href } from 'expo-router';
 
 import { ToolCards, type ToolLink } from '@/components/article-ui';
 import { CitySection } from '@/components/city-ui';
+import { CompareShelf } from '@/components/compare-shelf';
 import { FlightDealCard } from '@/components/flight-deal-card';
 import { FlightTabs } from '@/components/flight-tabs';
 import { AirlineTile, AirportTile } from '@/components/guide-tiles';
@@ -20,7 +21,7 @@ import { usePageMeta } from '@/lib/page-meta';
 import { learnCover } from '@/lib/rewards-learn';
 import { freshNews, mixSlides, sharpFirst, turn } from '@/lib/slide-rules';
 import { selectCurrentUser, useStore } from '@/lib/store';
-import { howtoById, howtoPath, TRAVEL_HOWTOS } from '@/lib/travel-howtos';
+import { comparesIn, howtoById, howtoPath } from '@/lib/travel-howtos';
 
 /**
  * Explore → Flights → Home, the page Flights opens on: a slider that refreshes itself daily (slide-rules.ts):
@@ -60,9 +61,7 @@ export default function FlightsHomeScreen() {
   const rest = oneEach.filter((d) => !picked.includes(d));
   const news = NEWS.filter((n) => n.tags.some((t) => t === 'airlines' || t === 'airports' || t === 'rules'));
   const newsSlid = freshNews(news, 30).slice(0, 1);
-  const compareAll = TRAVEL_HOWTOS.filter((h) => h.group === 'compare');
-  const guideSlid = turn(compareAll, 1, 5);
-  const compare = compareAll.filter((h) => !guideSlid.includes(h));
+  const guideSlid = turn(comparesIn('airlines'), 1, 5);
   const flying = FLYING.map((id) => howtoById(id)).filter((h) => !!h);
   const airportSlid = turn(guideCodes().filter((c) => airportInfo(c)?.fullGuide && airportPhoto(c)), 1, 9);
   const airlineSlid = turn(Object.keys(AIRLINE_FULL).filter((c) => airlineInfo(c) && airlinePhoto(c)), 1, 15);
@@ -109,11 +108,7 @@ export default function FlightsHomeScreen() {
         </Shelf>
       ) : null}
 
-      <Shelf title="Compare airlines" hint="Bag fees, legroom, basic fares and more, side by side" more={{ href: '/resources/compare', label: 'View all' }}>
-        {compare.map((h) => (
-          <HowtoCard key={h.id} howto={h} />
-        ))}
-      </Shelf>
+      <CompareShelf topic="airlines" title="Compare airlines" hint="Bag fees, legroom, basic fares and more, side by side" skip={guideSlid.map((g) => g.id)} />
 
       {news.filter((n) => !newsSlid.includes(n)).length ? (
         <CitySection title="Airline and airport news" note="Rule changes and airline news, with what to do about them." more={{ href: '/resources/news', label: 'All travel news' }}>

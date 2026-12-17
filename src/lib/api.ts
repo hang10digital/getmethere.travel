@@ -2675,6 +2675,64 @@ export async function loadFamousPlaces(city: string, limit = 60): Promise<Famous
   }
 }
 
+/** A stay from the places catalog, as Hotels → Browse lists it. */
+export type CatalogStay = { cityKey: string; slug: string; name: string; subtype: string; location: string; photoUrl?: string; stars?: number; fame: number; /** Saves, trips and votes together (content_signal_totals). */ score: number };
+
+/** Most catalog stays Hotels → Browse loads at once. Past this the page needs server-side filters. */
+export const BROWSE_STAYS_MAX = 20_000;
+
+/**
+ * Every stay in the places catalog, best known first, a thousand at a time (Supabase sends at most that
+ * many rows per call), most popular with travellers first. Uses browse_stays (hotel-class-popular.sql); until that has been run, reads the places
+ * table directly with the same columns, so the page works either way.
+ */
+export async function loadCatalogStays(onPage?: (sofar: CatalogStay[]) => void): Promise<CatalogStay[]> {
+  if (!supabase) return [];
+  const out: CatalogStay[] = [];
+  const PAGE = 1000;
+  let rpc = true;
+  type Row = { city_key: string; slug: string; name: string; subtype: string | null; location: string | null; photo_url: string | null; stars?: number | null; fame: number | null; score?: number | null; info?: { osm?: { stars?: number } } | null };
+  for (let from = 0; from < BROWSE_STAYS_MAX; from += PAGE) {
+    let rows: Row[] = [];
+    if (rpc) {
+      const { data, error } = await db().rpc('browse_stays', { p_offset: from, p_limit: PAGE });
+      if (error) {
+        if (from > 0) break;
+        rpc = false;
+      } else rows = (data ?? []) as Row[];
+    }
+    if (!rpc) {
+      const { data, error } = await db()
+        .from('places')
+        .select('city_key, slug, name, subtype, location, photo_url, fame, info->osm')
+        .eq('category', 'stay')
+        .order('fame', { ascending: false, nullsFirst: false })
+        .order('name')
+        .order('city_key')
+        .range(from, from + PAGE - 1);
+      if (error) break;
+      rows = ((data ?? []) as unknown as (Row & { osm?: { stars?: number } | null })[]).map((r) => ({ ...r, stars: r.osm?.stars ?? null }));
+    }
+    for (const r of rows) {
+      const stars = Number(r.stars);
+      out.push({
+        cityKey: r.city_key,
+        slug: r.slug,
+        name: r.name,
+        subtype: r.subtype ?? 'hotel',
+        location: r.location ?? r.city_key,
+        photoUrl: r.photo_url ?? undefined,
+        stars: stars >= 1 && stars <= 5 ? stars : undefined,
+        fame: r.fame ?? 0,
+        score: r.score ?? 0,
+      });
+    }
+    onPage?.([...out]);
+    if (rows.length < PAGE) break;
+  }
+  return out;
+}
+
 /** A well-known place near a drive: how far along it is (0 to 1) and how far off the road (km). */
 export type RoutePlace = FamousPlace & { lat: number; lng: number; along: number; offKm: number };
 

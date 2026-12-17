@@ -29,7 +29,7 @@ import { dayHeartKey, type Heartable } from '@/lib/hearts';
 import { BackLink } from './hero-top';
 import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
-import { ErrorText } from './ui';
+import { Button, ErrorText } from './ui';
 
 /** The city in the url, from the public trips that go there. */
 export function useCity() {
@@ -81,7 +81,10 @@ export function CityMissing({ loading, error }: { loading: boolean; error: strin
   return (
     <>
       <ErrorText message={error} />
-      {!loading && (
+      {error && Platform.OS === 'web' && typeof window !== 'undefined' ? (
+        <Button label="Try again" variant="secondary" onPress={() => window.location.reload()} />
+      ) : null}
+      {!loading && !error && (
         <View style={{ gap: Spacing.two }}>
           <ThemedText type="subtitle">Nothing here yet</ThemedText>
           <ThemedText themeColor="textSecondary">

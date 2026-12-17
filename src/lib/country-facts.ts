@@ -148,6 +148,19 @@ export const COUNTRY_FACTS: Record<string, CountryFacts> = {
 
 export const factsFor = (code: string): CountryFacts | undefined => COUNTRY_FACTS[code.toUpperCase()];
 
+/**
+ * Capitals for the countries without a written facts entry yet (every country is listed on World → Countries,
+ * Mark 2026-12-17). From Wikidata (P36, capital, current statements only) in December 2026, with the few
+ * split or disputed capitals spelled out by hand. When a country gets its full COUNTRY_FACTS line in the weekly
+ * write-up slot, drop it from here.
+ */
+const CAPITALS: Record<string, string> = Object.fromEntries(
+  `DZ Algiers|AO Luanda|BJ Porto-Novo (official), Cotonou (seat of government)|BF Ouagadougou|BI Gitega|CM Yaoundé|CF Bangui|TD N’Djamena|KM Moroni|CG Brazzaville|CD Kinshasa|DJ Djibouti|GQ Malabo|ER Asmara|SZ Mbabane (administrative), Lobamba (royal and legislative)|GA Libreville|GM Banjul|GN Conakry|GW Bissau|LS Maseru|LR Monrovia|LY Tripoli|MW Lilongwe|ML Bamako|MR Nouakchott|NE Niamey|RE Saint-Denis|ST São Tomé|SL Freetown|SO Mogadishu|SS Juba|SD Khartoum|TG Lomé|AF Kabul|BH Manama|BD Dhaka|BN Bandar Seri Begawan|IR Tehran|IQ Baghdad|IL Jerusalem (most embassies are in Tel Aviv)|KW Kuwait City|KG Bishkek|LB Beirut|MO Macau|MN Ulaanbaatar|MM Naypyidaw|KP Pyongyang|PK Islamabad|PS Ramallah (administrative)|SY Damascus|TJ Dushanbe|TL Dili|TM Ashgabat|YE Sanaa (Aden is the government’s temporary seat)|AD Andorra la Vella|BY Minsk|GI Gibraltar|GL Nuuk|XK Pristina|LI Vaduz|LU Luxembourg|MD Chișinău|MC Monaco|MK Skopje|RU Moscow|SM San Marino|UA Kyiv|VA Vatican City|CW Willemstad|GD St. George’s|GP Basse-Terre|HT Port-au-Prince|MQ Fort-de-France|KN Basseterre|VC Kingstown|TT Port of Spain|VI Charlotte Amalie|VG Road Town|GF Cayenne|GY Georgetown|PY Asunción|SR Paramaribo|VE Caracas|GU Hagåtña|KI South Tarawa|MH Majuro|FM Palikir|NR Yaren|PW Ngerulmud|PG Port Moresby|SB Honiara|TO Nukuʻalofa|TV Funafuti`.split('|').map((e) => [e.slice(0, 2), e.slice(3)]),
+);
+
+/** A country's capital: from its facts entry, else the Wikidata list above. */
+export const capitalOf = (code: string): string | undefined => factsFor(code)?.capital ?? CAPITALS[code.toUpperCase()];
+
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
