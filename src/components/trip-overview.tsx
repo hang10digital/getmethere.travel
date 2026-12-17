@@ -98,12 +98,12 @@ const readClosed = (): Record<string, boolean> => {
 };
 
 /**
- * A card in the trip page's side column with a heading you can tap to fold it away. Folded cards stay
- * folded on every trip (remembered in the browser), so people who never look at the route can tuck it away once.
+ * A card in the trip page's side column with a heading you can tap to open it. Cards start folded, so the
+ * column stays short; one you open (or fold again) stays that way on every trip (remembered in the browser).
  */
 export function SideCard({ id, title, right, children }: { id: string; title: string; right?: ReactNode; children: ReactNode }) {
   const theme = useTheme();
-  const [closed, setClosed] = useState(() => !!readClosed()[id]);
+  const [closed, setClosed] = useState(() => readClosed()[id] ?? true);
   const toggle = () => {
     const next = !closed;
     setClosed(next);
