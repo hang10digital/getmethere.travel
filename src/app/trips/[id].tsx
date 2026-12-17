@@ -30,7 +30,8 @@ import { TripCardsCard } from '@/components/trip-cards';
 import { TripFacts, TripOverview } from '@/components/trip-overview';
 import { TripStagePill } from '@/components/trip-stage-pill';
 import { TripAlbumSetting } from '@/components/trip-album-card';
-import { TripTools } from '@/components/trip-tools';
+import { ShareTripSheet, TripTools } from '@/components/trip-tools';
+import { siteUrl } from '@/lib/share';
 import { TripShareSheet, type ShareMode, type StoryKind } from '@/components/trip-share-sheet';
 import { ShareMoment } from '@/components/share-moment';
 import { useFriendVotes } from '@/lib/share-polls';
@@ -162,6 +163,8 @@ export default function TripScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [chosenTab, setTab] = useState<Tab | null>(null);
   const [sharing, setSharing] = useState(false);
+  // The Share button on the cover (Mark, 2026-12-16: too good to keep only in Trip tools).
+  const [shareOpen, setShareOpen] = useState(false);
   const [savedView, setView] = useItineraryView();
   const { itineraryView: defaultView, currency: homeCurrency } = usePrefs();
   const moneyCountries = useMemo(() => tripCountries(tripDestinations(items)), [items]);
@@ -1372,6 +1375,16 @@ export default function TripScreen() {
               </ThemedText>
             </Pressable>
           ) : null}
+          <Pressable
+            onPress={() => setShareOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Share this trip"
+            style={[styles.reelPill, styles.sharePill]}>
+            <LineIcon name="share" color="#ffffff" size={13} />
+            <ThemedText type="small" style={styles.reelPillText}>
+              Share
+            </ThemedText>
+          </Pressable>
           {preview.length >= 3 ? (
             <Pressable
               onPress={() => setPreviewAt(0)}
@@ -1606,6 +1619,30 @@ export default function TripScreen() {
                 </Pressable>
               ) : null}
             </View>
+          }
+        />
+      ) : null}
+      {shareOpen ? (
+        <ShareTripSheet
+          trip={trip}
+          url={siteUrl(`/trips/${trip.id}`)}
+          isOwner={isOwner}
+          onClose={() => setShareOpen(false)}
+          onShareSocial={
+            Platform.OS === 'web'
+              ? () => {
+                  setShareOpen(false);
+                  setSocial({ mode: 'video' });
+                }
+              : undefined
+          }
+          onManageSharing={
+            isOwner
+              ? () => {
+                  setShareOpen(false);
+                  setTab('settings');
+                }
+              : undefined
           }
         />
       ) : null}
@@ -2239,6 +2276,7 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } as object) : null),
   },
   reelPillText: { color: '#ffffff', fontWeight: '600', fontSize: 12, lineHeight: 16 },
+  sharePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 5 },
   coverPhone: { marginHorizontal: -Spacing.four, marginTop: -Spacing.four, borderRadius: 0 },
   heroBottomPhone: { padding: Spacing.three },
   heroTitlePhone: { fontSize: 24, lineHeight: 30 },
