@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { LineIcon } from '@/components/line-icon';
+import { useMic } from '@/components/mic-button';
+import { ErrorText } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useGrowingInput } from '@/hooks/use-growing-input';
@@ -369,8 +371,10 @@ export function PageAiPanel({ covers }: { covers: boolean }) {
     setText(t.slice(0, AI_QUESTION_MAX));
     box.grow();
   };
+  const { mic, listening, error: micError, stop: stopMic } = useMic(text, write, { disabled: ai.busy, size: 36 });
   const send = (q = text) => {
     if (!q.trim() || ai.busy) return;
+    stopMic();
     void ai.ask(q);
     setText('');
     box.reset();
@@ -452,11 +456,12 @@ export function PageAiPanel({ covers }: { covers: boolean }) {
           }}
           maxLength={AI_QUESTION_MAX}
           editable={!ai.busy}
-          placeholder={r ? 'Narrow it down, or change it…' : placeholder}
+          placeholder={listening ? 'Listening… say what you want' : r ? 'Narrow it down, or change it…' : placeholder}
           placeholderTextColor={theme.textSecondary}
           style={[styles.input, styles.panelInput, { color: theme.text, height: box.height }]}
           accessibilityLabel={`Ask AI to search ${info.label.replace(/^\S+\s/, '')}`}
         />
+        {ai.busy ? null : mic}
         {ai.busy ? (
           <View style={styles.send}>
             <ActivityIndicator color="#ffffff" size="small" />
@@ -467,6 +472,7 @@ export function PageAiPanel({ covers }: { covers: boolean }) {
           </Pressable>
         )}
       </View>
+      <ErrorText message={micError} />
       {!r && !ai.busy ? (
         <View style={styles.ideas}>
           {ideas.map((i) => (

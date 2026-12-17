@@ -4,7 +4,8 @@ import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View }
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
-import { CharCount } from '@/components/ui';
+import { useMic } from '@/components/mic-button';
+import { CharCount, ErrorText } from '@/components/ui';
 import { useGrowingInput } from '@/hooks/use-growing-input';
 import { useTheme } from '@/hooks/use-theme';
 import { ASK_MESSAGE_MAX } from '@/lib/ai-ask';
@@ -36,10 +37,12 @@ export function AskBox({ place }: { place?: string }) {
     setText(t);
     box.grow();
   };
+  const { mic, listening, error: micError, stop: stopMic } = useMic(text, write, { size: 36 });
   const go = (q: string) => {
     const m = q.trim();
     if (locked) return askToJoin({ reason: 'ask', resume: () => askInBubble(m), persist: { kind: 'ask', q: m } });
     if (!m) return;
+    stopMic();
     askInBubble(m);
     setText('');
     box.reset();
@@ -73,15 +76,17 @@ export function AskBox({ place }: { place?: string }) {
             }
           }}
           maxLength={ASK_MESSAGE_MAX}
-          placeholder={phone ? (place ? `Ask about ${place}…` : 'Where to go, what to see…') : place ? `Where to eat, stay, how to get around ${place}…` : 'Where to go, how to get there, what people love…'}
+          placeholder={listening ? 'Listening… say your question' : phone ? (place ? `Ask about ${place}…` : 'Where to go, what to see…') : place ? `Where to eat, stay, how to get around ${place}…` : 'Where to go, how to get there, what people love…'}
           placeholderTextColor={theme.textSecondary}
           style={[styles.input, { color: theme.text, height: box.height }]}
           accessibilityLabel={place ? `Ask AI about ${place}` : 'Ask AI a travel question'}
         />
+        {mic}
         <Pressable onPress={() => go(text)} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Ask" style={[styles.send, { opacity: text.trim() ? 1 : 0.45 }]}>
           <LineIcon name="arrowUp" color="#ffffff" size={18} />
         </Pressable>
       </View>
+      <ErrorText message={micError} />
       {nearLimit(text.length, ASK_MESSAGE_MAX) ? (
         <View style={{ alignSelf: 'flex-end', marginTop: -4 }}>
           <CharCount value={text} max={ASK_MESSAGE_MAX} />
