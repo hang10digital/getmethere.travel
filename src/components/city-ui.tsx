@@ -116,11 +116,14 @@ export function CitySection({
   title,
   note,
   more,
+  action,
   children,
 }: {
   title: string;
   note?: string;
   more?: { href: Href; label: string };
+  /** Something small at the right end of the title line (a search bubble). */
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   // Phones: a smaller title, and the "See all" link never squeezed onto two lines.
@@ -139,6 +142,7 @@ export function CitySection({
               </ThemedText>
             </Link>
           ) : null}
+          {action ? <View style={{ flexShrink: 0, alignSelf: 'center' }}>{action}</View> : null}
         </View>
         {note ? <ThemedText themeColor="textSecondary">{note}</ThemedText> : null}
       </View>
