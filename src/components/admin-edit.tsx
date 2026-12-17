@@ -14,6 +14,7 @@ import { selectCurrentUser, useStore } from '@/lib/store';
 import { adminHidden, checkTravelPlace } from '@/lib/travel-place';
 import { NETWORK_NAMES, type Network } from '@/lib/wallet';
 
+import { useSwipeDown } from './swipe-sheet';
 import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Field, Row } from './ui';
 import { isFreePhoto } from '@/lib/stored-place-photos';
@@ -47,11 +48,12 @@ export function EditSheet({ title, note, onClose, children, kicker = 'ADMIN' }: 
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const wide = width >= 760;
+  const swipe = useSwipeDown(onClose, !wide);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.backdrop, wide ? styles.backdropWide : null]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { backgroundColor: theme.background }, wide ? styles.sheetWide : styles.sheetPhone]}>
+        <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }, wide ? styles.sheetWide : styles.sheetPhone]}>
           <View style={styles.sheetHead}>
             <View style={{ flex: 1 }}>
               <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>

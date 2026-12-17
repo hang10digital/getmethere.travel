@@ -3,8 +3,10 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindo
 
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { popularCountryRank } from '@/lib/popular-countries';
 
 import { LineIcon } from './line-icon';
+import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { ThemedText } from './themed-text';
 import { HScroll } from '@/components/hscroll';
 
@@ -279,15 +281,33 @@ export function DropButton({ text, active, open, onPress, label }: { text: strin
  */
 const SHEET_FIRST = 12;
 const SHEET_STEP = 24;
-function SheetPills<V extends string | number>({ label, values, options, onChange }: { label: string; values: V[]; options: { value: V; label: string }[]; onChange: (v: V[]) => void }) {
+/**
+ * A long chip list in the order people are likeliest to pick: for countries, the most visited first; for
+ * anything with a count hint ("12"), the biggest first. Ties keep the list's own (usually A to Z) order.
+ */
+function byPopularity<V extends string | number>(label: string, options: { value: V; label: string; hint?: string }[]) {
+  const country = /countr/i.test(label);
+  const count = (o: { hint?: string }) => (o.hint && /^\d+$/.test(o.hint) ? Number(o.hint) : 0);
+  const score = (o: { value: V; label: string; hint?: string }) => {
+    const r = country ? (popularCountryRank(String(o.value)) ?? popularCountryRank(o.label)) : undefined;
+    return [r ?? 1e6, -count(o)];
+  };
+  const scored = options.map((o, i) => ({ o, i, s: score(o) }));
+  scored.sort((a, b) => a.s[0] - b.s[0] || a.s[1] - b.s[1] || a.i - b.i);
+  return scored.map((x) => x.o);
+}
+
+function SheetPills<V extends string | number>({ label, values, options, onChange }: { label: string; values: V[]; options: { value: V; label: string; hint?: string }[]; onChange: (v: V[]) => void }) {
   const theme = useTheme();
   const [shown, setShown] = useState(SHEET_FIRST);
   const [find, setFind] = useState('');
   const long = options.length > SHEET_FIRST + 4;
   const toggle = (v: V) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
   const q = find.trim().toLowerCase();
+  // Long lists start with the likeliest picks (Mark, 2026-12-16): popular countries first, else by count.
+  const ordered = long ? byPopularity(label, options) : options;
   // Picked ones stay in place when the list is short; in a long list they come first so they're never hidden.
-  const list = !long ? options : q ? options.filter((o) => o.label.toLowerCase().includes(q)) : [...options.filter((o) => values.includes(o.value)), ...options.filter((o) => !values.includes(o.value))];
+  const list = !long ? options : q ? ordered.filter((o) => o.label.toLowerCase().includes(q)) : [...ordered.filter((o) => values.includes(o.value)), ...ordered.filter((o) => !values.includes(o.value))];
   const cut = long && !q ? Math.max(shown, options.filter((o) => values.includes(o.value)).length) : list.length;
   const left = list.length - cut;
   return (
@@ -666,6 +686,7 @@ function PhoneFilterBar<S extends string>({
   const counted = `${count.toLocaleString('en-US')} ${count === 1 ? noun[0] : noun[1]}`;
   // If the line wraps (From, To and ✨ Ask AI on a small phone), the button drops its word and keeps the icon.
   const [tight, setTight] = useState(false);
+  const swipe = useSwipeDown(() => setOpen(false));
   return (
     <View style={styles.phoneBar} onLayout={(e) => !tight && e.nativeEvent.layout.height > 44 && setTight(true)}>
       {search}
@@ -698,7 +719,8 @@ function PhoneFilterBar<S extends string>({
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable style={styles.sheetBackdrop} onPress={() => setOpen(false)} accessibilityLabel="Close filters" />
           <View style={styles.sheetWrap} pointerEvents="box-none">
-            <View style={[styles.sheet, { backgroundColor: theme.background }]}>
+            <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }]}>
+              <SheetGrab onClose={() => setOpen(false)} style={{ paddingBottom: 0 }} />
               <View style={[styles.sheetHead, { borderBottomColor: theme.backgroundSelected }]}>
                 <Pressable onPress={() => setOpen(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
                   <LineIcon name="x" color={theme.text} size={20} />
@@ -800,7 +822,7 @@ const styles = StyleSheet.create({
   sheetBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
   sheet: { maxHeight: '85%', borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, borderBottomWidth: 1 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.three, borderBottomWidth: 1 },
   sheetBody: { padding: Spacing.three, gap: Spacing.four },
   sheetSection: { gap: Spacing.two },
   sheetField: { gap: Spacing.four },

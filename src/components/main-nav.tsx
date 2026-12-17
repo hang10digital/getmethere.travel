@@ -9,12 +9,14 @@ import { useIsAdmin } from '@/lib/admin';
 import { memberOf } from '@/lib/group';
 import { useNotifications } from '@/lib/notifications';
 import { canCreateTrip } from '@/lib/plans';
+import { useTabPlusOverride } from '@/lib/tab-plus';
 import { useUnreadReplies } from '@/lib/support';
 import { friendLists, selectAllUnreadMentions, selectCurrentUser, selectFriendships, selectMyTrips, selectOwnedTripCount, useStore } from '@/lib/store';
 import type { User } from '@/lib/types';
 
 import { AccountMenu } from './account-menu';
 import { LineIcon, type LineIconName } from './line-icon';
+import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { discoverSectionFor } from './section-bar';
 import { ThemedText } from './themed-text';
 
@@ -109,6 +111,8 @@ export function BottomTabs() {
   const newTrip = useNewTripHref();
   const { unread } = useNotifications(user?.id);
   const [sheet, setSheet] = useState(false);
+  // A trip you can add to takes over the +: it adds a plan (or an idea) there instead of starting a new trip.
+  const pagePlus = useTabPlusOverride();
   if (mode !== 'tabs' || tabsHidden(pathname)) return null;
 
   const cur = SECTIONS.find((x) => x.key === section);
@@ -128,11 +132,11 @@ export function BottomTabs() {
         {/* In a section, the tab names it (Hotels, Flights...), so you always know where you are. */}
         <Tab label={cur?.label ?? 'Browse'} icon={cur?.icon ?? 'compass'} on={!!section || sheet} onPress={() => setSheet(true)} />
         <Pressable
-          onPress={() => go(newTrip)}
+          onPress={() => (pagePlus ? pagePlus.onPress() : go(newTrip))}
           accessibilityRole="button"
-          accessibilityLabel="New trip"
+          accessibilityLabel={pagePlus?.label ?? 'New trip'}
           style={styles.tab}
-          {...({ title: 'New trip' } as object)}>
+          {...({ title: pagePlus?.label ?? 'New trip' } as object)}>
           <View style={styles.plus}>
             <LineIcon name="plus" color="#ffffff" size={26} />
           </View>
@@ -187,11 +191,12 @@ function ProfileTab({ user }: { user: User }) {
 function ExploreSheet({ open, current, onClose, onGo }: { open: boolean; current: string | null; onClose: () => void; onGo: (href: string) => void }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const swipe = useSwipeDown(onClose);
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
-        <Pressable onPress={() => {}} style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: Spacing.three + insets.bottom }]}>
-          <View style={[styles.grab, { backgroundColor: theme.backgroundSelected }]} />
+        <Pressable ref={swipe} onPress={() => {}} style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: Spacing.three + insets.bottom }]}>
+          <SheetGrab onClose={onClose} style={styles.grab} />
           <ThemedText type="smallBold" style={styles.sheetTitle}>
             Browse
           </ThemedText>
@@ -244,7 +249,7 @@ const styles = StyleSheet.create({
   badgeText: { color: '#ffffff', fontSize: 10, lineHeight: 12, fontWeight: '800' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: Spacing.four, paddingTop: Spacing.two, width: '100%', maxWidth: 640, alignSelf: 'center' },
-  grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: Spacing.three },
+  grab: { marginTop: -Spacing.two, marginBottom: Spacing.one },
   sheetTitle: { fontSize: 18, lineHeight: 24, marginBottom: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: 11, borderTopWidth: 1 },
   rowIcon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
