@@ -29,6 +29,7 @@ import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
 import { MONTH_ORDER } from '@/lib/explore';
 import { usePageMeta } from '@/lib/page-meta';
 import type { Continent } from '@/lib/places';
+import { LookGroup } from '@/components/look-group';
 
 const CONTINENTS: Continent[] = ['Europe', 'Asia', 'North America', 'South America', 'Africa', 'Oceania'];
 const CONTINENT_OF = new Map(COUNTRIES.map((c) => [c.code, c.continent]));
@@ -170,6 +171,7 @@ export default function WorldEventsScreen() {
 
   return (
     <Screen>
+      <LookGroup>
       <WorldTabs active="events" intro="The world's biggest festivals, carnivals and seasons worth planning a trip around, with their next dates. Widen the size to see each city's own events." />
       <FilterBar
         search={
@@ -246,6 +248,7 @@ export default function WorldEventsScreen() {
           Dates come from each event&apos;s official site or a reference calendar. Ones shown as usual dates follow the event&apos;s pattern until they&apos;re announced, so check before you book.
         </ThemedText>
       ) : null}
+      </LookGroup>
     </Screen>
   );
 }

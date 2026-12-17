@@ -21,6 +21,8 @@ import { CardStats } from './card-stats';
 import { useThingStats } from './heart-button';
 import { Photo, standInFor } from './place-card';
 import { AddToTripButton } from './save-to-trip';
+import { useLookPress } from './look-group';
+import type { LookCard } from './ask-quick-look';
 import { ThemedText } from './themed-text';
 
 /**
@@ -55,6 +57,7 @@ export function DealCard({
   save,
   heart,
   href,
+  look,
   more,
 }: {
   id: string;
@@ -101,6 +104,8 @@ export function DealCard({
   heart?: Heartable;
   /** The thing's own page (e.g. the hotel's place page): the photo and name open it. */
   href?: Href;
+  /** Inside a LookGroup, the photo and name open this quick look instead of `href`. */
+  look?: LookCard;
   /** A quiet link after the actions, e.g. "More hotels in Lisbon". */
   more?: { href: Href; label: string };
 }) {
@@ -120,11 +125,13 @@ export function DealCard({
   const stock = useStockPhoto(!place && !found && cityName ? `${cityName} city` : null);
   const photoUrl = typeof found === 'string' ? found : (found?.url ?? stock?.url);
   const { busy, error, plan } = usePlanTrip(tripTitle, items);
+  // Inside a LookGroup the photo and the name open the quick look instead of the page.
+  const press = useLookPress(href ? look : null);
 
   return (
     <View style={styles.card}>
       <View>
-        <Linked href={href}>
+        <Linked href={href} press={press}>
           <View>
             <Photo id={id} url={photoUrl} icon={icon} height={photoHeight} standIn={place ? standInFor(place.category, place.subtype, place.title) : undefined} />
             {off >= 10 ? <OffBadge off={off} /> : null}
@@ -142,7 +149,7 @@ export function DealCard({
         {/* Name and price share the top line; where and "round trip" the next. */}
         <View style={styles.row}>
           <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16, flexShrink: 1 }}>
-            {href ? <Link href={href}>{title}</Link> : title}
+            {press ? <ThemedText type="smallBold" style={{ fontSize: 16 }} onPress={press}>{title}</ThemedText> : href ? <Link href={href}>{title}</Link> : title}
           </ThemedText>
           {price ? (
             <ThemedText type="smallBold" style={{ fontSize: 16 }}>
@@ -248,8 +255,9 @@ function ActionButton({ label, onPress, primary, disabled, role = 'button' }: { 
 }
 
 /** Wraps its child in a link when there's somewhere to go. */
-function Linked({ href, children }: { href?: Href; children: React.ReactNode }) {
+function Linked({ href, press, children }: { href?: Href; press: (() => void) | null; children: React.ReactNode }) {
   if (!href) return <>{children}</>;
+  if (press) return <Pressable onPress={press}>{children}</Pressable>;
   return (
     <Link href={href} asChild>
       <Pressable>{children}</Pressable>

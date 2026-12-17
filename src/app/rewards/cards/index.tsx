@@ -1,10 +1,11 @@
 import { Link } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { cloneElement, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CardCompare, MAX_COMPARE, scrollToCompare } from '@/components/card-compare';
 import { CitySection } from '@/components/city-ui';
 import { CompareShelf } from '@/components/compare-shelf';
+import { LookGroup, useLookPress } from '@/components/look-group';
 import { SelectField } from '@/components/select-field';
 import { BankPrograms } from '@/components/rewards-hub';
 import { RewardsTabs } from '@/components/rewards-tabs';
@@ -159,6 +160,7 @@ export default function CompareCardsScreen() {
         </View>
       </View>
 
+      <LookGroup>
       <View style={{ gap: Spacing.three }}>
         {shown.map((r) => (
           <CardRow
@@ -173,6 +175,7 @@ export default function CompareCardsScreen() {
         ))}
         {shown.length === 0 ? <ThemedText themeColor="textSecondary">No cards match those filters.</ThemedText> : null}
       </View>
+      </LookGroup>
 
       <View nativeID="compare-cards">
         <CitySection title="Compare cards" note={`Pick 2 to ${MAX_COMPARE} cards to see them side by side, with the best of each line highlighted. “Earning, less fee” is what ${dollars(SPEND_TOTAL)} of everyday spending earns in a year at our point values, minus the fee, before credits and offers.`}>
@@ -193,9 +196,19 @@ export default function CompareCardsScreen() {
 function CardRow({ r, wide, held, picked, full, onPick }: { r: Row; wide: boolean; held: boolean; picked: boolean; full: boolean; onPick: () => void }) {
   const theme = useTheme();
   const { g, card } = r;
+  // Inside the page's LookGroup a row opens the card's quick look; both halves of the row are the same card.
+  const press = useLookPress({ kind: 'card', id: g.id, name: cardName(card), fee: g.fee, bestFor: g.bestFor, offer: r.offerText ?? undefined, pros: g.pros.slice(0, 3), cons: g.cons.slice(0, 2) });
+  const opens = (el: React.ReactElement<{ onPress?: () => void }>) =>
+    press ? (
+      cloneElement(el, { onPress: press })
+    ) : (
+      <Link href={cardGuideHref(g.id)} asChild>
+        {el}
+      </Link>
+    );
   return (
     <View style={[styles.row, { borderColor: picked ? Accent : theme.backgroundSelected }, picked && styles.rowPicked, wide && styles.rowWide]}>
-      <Link href={cardGuideHref(g.id)} asChild>
+      {opens(
         <Pressable style={styles.rowMain} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
           <CardTile card={card} width={wide ? 128 : 104} held={held} />
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -210,8 +223,8 @@ function CardRow({ r, wide, held, picked, full, onPick }: { r: Row; wide: boolea
             </ThemedText>
           </View>
         </Pressable>
-      </Link>
-      <Link href={cardGuideHref(g.id)} asChild>
+      )}
+      {opens(
         <Pressable style={StyleSheet.flatten([styles.facts, wide && styles.factsWide])} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
 
           <Fact small label="Yearly fee" value={r.fee ? dollars(r.fee) : 'None'} />
@@ -219,7 +232,7 @@ function CardRow({ r, wide, held, picked, full, onPick }: { r: Row; wide: boolea
           <Fact label="Earning, less fee" value={r.yearValue !== null ? dollars(r.yearValue - r.fee) : '–'} note="before credits" />
           <Fact small label="Lounges" value={r.lounges ? 'Yes' : 'No'} />
         </Pressable>
-      </Link>
+      )}
       <View style={[styles.actions, wide && styles.actionsWide]}>
         <Button label="Apply ↗" size="sm" onPress={() => openApply(g.id, g.site)} />
         <Pressable onPress={onPick} disabled={full && !picked} accessibilityRole="checkbox" accessibilityState={{ checked: picked, disabled: full && !picked }} style={[styles.check, styles.rowCheck, full && !picked && { opacity: 0.4 }]}>

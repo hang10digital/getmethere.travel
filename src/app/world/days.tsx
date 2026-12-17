@@ -17,6 +17,7 @@ import { BUDGETS, MONTH_ORDER, STYLE_ICONS } from '@/lib/explore';
 import { usePageMeta } from '@/lib/page-meta';
 import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
 import { Spacing } from '@/constants/theme';
+import { LookGroup } from '@/components/look-group';
 
 const SORTS: { value: LibrarySort; label: string }[] = [
   { value: 'popular', label: 'Popular' },
@@ -104,6 +105,7 @@ export default function DiscoverDaysScreen() {
 
   return (
     <Screen>
+      <LookGroup>
       <WorldTabs active="days" intro="One real day in a place, stop by stop, from travellers' trips. Add any of them to yours." />
       <FilterBar
         search={
@@ -167,6 +169,7 @@ export default function DiscoverDaysScreen() {
           <ShowMore shown={found.rows.length} total={found.total} noun="days" onPress={found.more} />
         </>
       )}
+      </LookGroup>
     </Screen>
   );
 }

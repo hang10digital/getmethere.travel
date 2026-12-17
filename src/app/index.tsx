@@ -54,6 +54,7 @@ import {
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
 import { shuffled } from '@/lib/seeded-shuffle';
+import { LookGroup } from '@/components/look-group';
 
 // How-tos, news and points bonuses sit lower down and bring a lot of article data, so they load just after
 // the top of Home is on screen (Mark, 2026-12-17: 3-4 s loads on phones).
@@ -127,7 +128,9 @@ export default function HomeScreen() {
   if (!user)
     return (
       <Screen>
-        <PublicHome />
+        <LookGroup>
+          <PublicHome />
+        </LookGroup>
       </Screen>
     );
 
@@ -284,6 +287,7 @@ export default function HomeScreen() {
 
   return (
     <Screen>
+      <LookGroup>
       {/* Phones: no greeting or date, so the slider starts right under the header. */}
       {phoneHome ? null : (
         <View style={s.hello}>
@@ -433,6 +437,7 @@ export default function HomeScreen() {
           </Link>
         </ThemedText>
       )}
+      </LookGroup>
     </Screen>
   );
 }

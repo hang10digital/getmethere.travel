@@ -52,6 +52,7 @@ import { GuideIntro } from '@/components/guide-ui';
 import { HScroll } from '@/components/hscroll';
 import { SomethingWrong } from '@/components/something-wrong';
 import { AskTravellers } from '@/components/qa-ui';
+import { LookGroup } from '@/components/look-group';
 
 export default function CityScreen() {
   const { city, loading, error } = useCity();
@@ -94,6 +95,7 @@ export default function CityScreen() {
 
   return (
     <Screen>
+      <LookGroup>
       {editingPhoto ? <CityCoverEditor city={city} current={cover} onClose={() => setEditingPhoto(false)} /> : null}
 
       <View style={heroUp}>
@@ -262,6 +264,7 @@ export default function CityScreen() {
       </CitySection>
       <SomethingWrong record={{ kind: 'city', key: city.key, label: city.name }} />
       <JumpMenu />
+      </LookGroup>
     </Screen>
   );
 }

@@ -27,6 +27,7 @@ import { selectMyWallet, useStore } from '@/lib/store';
 import { hotelProgramOf, programById } from '@/lib/wallet';
 import { usePageMeta } from '@/lib/page-meta';
 import type { AiField } from '@/lib/discover-ai';
+import { LookGroup } from '@/components/look-group';
 
 type Sort = 'picked' | 'name' | 'city' | 'class' | 'priceUp' | 'priceDown';
 /** The big chains, by loyalty program, plus everything else. */
@@ -169,6 +170,7 @@ export default function HotelsScreen() {
 
   return (
     <Screen>
+      <LookGroup>
       <HotelTabs active="deals" intro="" />
       <NextTripLine />
 
@@ -264,6 +266,7 @@ export default function HotelsScreen() {
           Loading more hotels…
         </ThemedText>
       ) : null}
+      </LookGroup>
     </Screen>
   );
 }

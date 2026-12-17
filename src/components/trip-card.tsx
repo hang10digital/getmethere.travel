@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -15,6 +15,8 @@ import { AddToTripButton } from './save-to-trip';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
+import { LookLink } from './look-group';
+import type { LookCard } from './ask-quick-look';
 import { TripCover } from './trip-cover';
 
 /**
@@ -50,7 +52,8 @@ export function TripCard({
   const theirs = !me || (trip.ownerId !== me.id && !trip.memberIds.includes(me.id));
   return (
     <View style={styles.card}>
-      <Link href={`/trips/${trip.id}`} asChild>
+      {/* Someone else's trip opens a quick look inside a LookGroup (Explore); your own always opens. */}
+      <LookLink href={`/trips/${trip.id}`} look={theirs ? tripLook(trip, facts) : null}>
         <Pressable>
           <TripCover trip={trip} height={260}>
             {stage ? (
@@ -70,7 +73,7 @@ export function TripCard({
             </View>
           </TripCover>
         </Pressable>
-      </Link>
+      </LookLink>
       {theirs ? (
         <AddToTripButton
           label="Save to one of your trips"
@@ -126,6 +129,21 @@ export function shortRange(start: string, end: string): string {
 /** Whole days a trip spans, counting both ends. */
 export function tripDays(start: string, end: string): number {
   return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) + 1;
+}
+
+/** A trip's quick look card (LookGroup). */
+function tripLook(trip: Trip, facts?: Pick<TripFacts, 'places' | 'budget' | 'styles'>): LookCard {
+  return {
+    kind: 'trip',
+    id: trip.id,
+    title: trip.title,
+    destination: trip.destination,
+    cover: trip.coverUrl,
+    saves: trip.likes,
+    days: trip.startDate && trip.endDate ? tripDays(trip.startDate, trip.endDate) : undefined,
+    places: facts?.places ?? [],
+    styles: facts?.styles ?? [],
+  };
 }
 
 /** When, how long, how many places, budget and how often copied, as small icons with hover labels. Each hides when unknown or zero. */

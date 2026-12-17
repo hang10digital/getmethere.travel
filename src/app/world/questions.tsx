@@ -18,6 +18,7 @@ import { askToJoin } from '@/lib/join-prompt';
 import { usePageMeta } from '@/lib/page-meta';
 import { loadQaCities, loadQuestions, questionHref, type QaAbout, type QaQuestion, type QaSort } from '@/lib/qa';
 import { selectCurrentUser, selectMyTripsAll, useStore, type State } from '@/lib/store';
+import { LookGroup } from '@/components/look-group';
 
 const SORTS: { value: QaSort; label: string }[] = [
   { value: 'new', label: 'Newest' },
@@ -125,6 +126,7 @@ export default function QuestionsScreen() {
 
   return (
     <Screen>
+      <LookGroup>
       <WorldTabs active="questions" />
       <View style={styles.head}>
         <View style={{ flexShrink: 1, gap: 2 }}>
@@ -172,6 +174,7 @@ export default function QuestionsScreen() {
           }}
         />
       ) : null}
+      </LookGroup>
     </Screen>
   );
 }

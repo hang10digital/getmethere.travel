@@ -16,6 +16,8 @@ import { cityKeyOf, citySlug, placeId, placeKeyOf } from '@/lib/discover';
 import { stayBooking } from '@/lib/place-booking';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { hotelProgramOf, type Wallet } from '@/lib/wallet';
+import { useLookPress } from './look-group';
+import type { LookCard } from './ask-quick-look';
 
 /** A hotel we like, as a photo card with your status on its chain and a booking link. Hotels → Browse and Hotels → Home. */
 export function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: HotelDeal; wallet: Wallet | null; dream: boolean; hasCityPage: boolean }) {
@@ -47,10 +49,14 @@ export function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: H
         pathname: '/places/[city]/[place]',
         params: { city: citySlug(cityKeyOf(d.city) ?? d.city), place: placeId(d.name), name: d.name, cat: 'stay', sub, where: d.city },
       }}
+      look={hotelLook(d)}
       more={hasCityPage ? { href: `/places/${citySlug(cityKeyOf(d.city) ?? d.city)}/stays`, label: `All hotels in ${d.city}` } : undefined}
     />
   );
 }
+
+/** A hotel's quick look (LookGroup on Hotels → Browse): the place pop-up, with Add to trip and Save. */
+const hotelLook = (d: HotelDeal): LookCard => ({ kind: 'place', name: d.name, cityKey: cityKeyOf(d.city) ?? d.city, slug: placeId(d.name), category: 'stay', subtype: d.subtype ?? 'hotel', location: d.city, photo: d.photoUrl });
 
 /** "Lisbon, Portugal", or just the town when we don't know its country. */
 const whereOf = (d: HotelDeal) => (d.country ? `${d.city}, ${d.country}` : d.city);
@@ -83,9 +89,10 @@ export function HotelDealRow({ deal: d, wallet, dream, facts }: { deal: HotelDea
     params: { city: citySlug(cityKeyOf(d.city) ?? d.city), place: placeId(d.name), name: d.name, cat: 'stay', sub, where: d.city },
   };
   const n = Number(facts.stars) || 0;
+  const look = useLookPress(hotelLook(d));
   return (
     <View style={[styles.row, wide && styles.rowWide, { borderColor: theme.backgroundSelected }]}>
-      <Pressable onPress={() => router.push(href)} accessibilityRole="link" accessibilityLabel={d.name} style={[styles.who, wide && styles.whoWide]}>
+      <Pressable onPress={look ?? (() => router.push(href))} accessibilityRole="link" accessibilityLabel={d.name} style={[styles.who, wide && styles.whoWide]}>
         <View style={styles.thumb}>
           <Photo id={d.id} url={url} icon="🏨" height={56} tag={false} standIn={standInFor('stay', sub, d.name)} />
         </View>

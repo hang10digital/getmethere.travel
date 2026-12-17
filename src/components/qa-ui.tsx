@@ -36,6 +36,7 @@ import { RankEmblem, rankColors } from './badge-ui';
 import { CitySection } from './city-ui';
 import { ItemSheet } from './itinerary-views';
 import { LineIcon } from './line-icon';
+import { LookLink } from './look-group';
 import { ThemedText } from './themed-text';
 import { Button, CharCount, Chip, ErrorText } from './ui';
 
@@ -122,7 +123,7 @@ export function QuestionRow({ q, showAbout, showCity, tag }: { q: QaQuestion; sh
     .filter(Boolean)
     .join(', ');
   return (
-    <Link href={questionHref(q.id) as Href} asChild>
+    <LookLink href={questionHref(q.id) as Href} look={{ kind: 'question', id: q.id, body: q.body, where: [where || q.cityName, q.answers ? `${q.answers} ${q.answers === 1 ? 'answer' : 'answers'}` : 'No answers yet', ago(q.createdAt)].filter(Boolean).join(' · ') }}>
       <Pressable accessibilityRole="link" style={styles.qRow}>
         <View style={[styles.qIcon, { backgroundColor: `${Accent}14` }]}>
           <ThemedText style={{ color: Accent, fontWeight: '800', fontSize: 15, lineHeight: 18 }}>Q</ThemedText>
@@ -145,7 +146,7 @@ export function QuestionRow({ q, showAbout, showCity, tag }: { q: QaQuestion; sh
           ) : null}
         </View>
       </Pressable>
-    </Link>
+    </LookLink>
   );
 }
 

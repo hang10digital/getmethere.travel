@@ -21,6 +21,7 @@ import { askToJoin } from '@/lib/join-prompt';
 
 import { CardStats } from './card-stats';
 import { PlacePhoto, placeHeart } from './place-card';
+import { LookLink } from './look-group';
 import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { Button, Grid } from './ui';
@@ -68,7 +69,9 @@ export function ListCard({ list, showOwner = true, showCity }: { list: TravelLis
   const owner = useStore(selectUser(list.ownerId), list.ownerId);
   const first = list.items.slice(0, 3);
   return (
-    <Link href={listHref(list.id)} asChild>
+    <LookLink
+      href={listHref(list.id)}
+      look={list.visibility === 'public' ? { kind: 'list', id: list.id, title: list.title, cityKey: list.cityKey, places: list.items.length, saves: 0, intro: list.intro || undefined, ranked: list.ranked } : null}>
       <Pressable style={StyleSheet.flatten([styles.card, { borderColor: theme.backgroundSelected }])}>
         <View style={styles.strip}>
           {first.length ? (
@@ -107,7 +110,7 @@ export function ListCard({ list, showOwner = true, showCity }: { list: TravelLis
           </View>
         </View>
       </Pressable>
-    </Link>
+    </LookLink>
   );
 }
 

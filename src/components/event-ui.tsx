@@ -32,6 +32,7 @@ import { CardStats } from './card-stats';
 import { useThingStats } from './heart-button';
 import { Photo, THING_PHOTO } from './place-card';
 import { AddToTripButton } from './save-to-trip';
+import { LookLink } from './look-group';
 import { Shelf } from './shelf';
 import { ThemedText } from './themed-text';
 
@@ -92,7 +93,9 @@ export function EventCard({ event: e, cityName, occurrence, showPlace, note }: {
   const cost = costLabel(e);
   return (
     <View style={styles.card}>
-      <Link href={eventHref(e)} asChild>
+      <LookLink
+        href={eventHref(e)}
+        look={{ kind: 'event', id: e.id, cityKey: e.cityKey, name: e.name, dates, place: eventPlaceLabel(e), eventKind: kind.label, summary: e.summary, photo: e.photoUrl, cost: cost || undefined, location: e.location }}>
         <Pressable accessibilityLabel={`${e.name}, ${dates}`}>
           <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={THING_PHOTO} now />
           {on ? (
@@ -109,7 +112,7 @@ export function EventCard({ event: e, cityName, occurrence, showPlace, note }: {
             </ThemedText>
           </View>
         </Pressable>
-      </Link>
+      </LookLink>
       <AddToTripButton place={plan.place} tip={plan.tip} />
       <CardStats stats={stats} save={heart}>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }}>

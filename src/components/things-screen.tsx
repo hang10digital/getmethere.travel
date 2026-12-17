@@ -40,6 +40,7 @@ import {
   type Quick,
   type Season,
 } from '@/lib/thing-filters';
+import { LookGroup } from '@/components/look-group';
 
 const TIMES: { value: TimeOfDay; label: string }[] = [
   { value: 'morning', label: 'Morning' },
@@ -218,6 +219,7 @@ export function ThingsScreen({ view, areaKey }: { view: ThingsView; /** Just one
 
   return (
     <Screen>
+      <LookGroup>
       <SubpageHead
         city={city}
         title={heading}
@@ -368,6 +370,7 @@ export function ThingsScreen({ view, areaKey }: { view: ThingsView; /** Just one
       )}
       </>
       )}
+      </LookGroup>
     </Screen>
   );
 }

@@ -24,6 +24,8 @@ import { PhotoScrim } from './photo-scrim';
 import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
+import { LookLink } from './look-group';
+import type { LookCard } from './ask-quick-look';
 
 /**
  * A photo, or a colour gradient with an icon when there's no photo yet, with a dark fade for text.
@@ -182,13 +184,25 @@ export const THING_PHOTO = 180;
  * A thing to do: photo with its name over it, and its hearts and trips underneath. Places that
  * sell tickets get a quiet tickets link beside the numbers (a partner link, so it earns a commission).
  */
+/** A place's quick look card (LookGroup): the same place pop-up as on a trip, with Add to trip and Save. */
+export const placeLook = (p: Place): LookCard => ({
+  kind: 'place',
+  name: p.title,
+  cityKey: p.cityKey,
+  slug: p.key,
+  category: p.category,
+  subtype: p.subtype,
+  location: p.location,
+  photo: p.photoUrl,
+});
+
 export function PlaceCard({ place, showCity, featured }: { place: Place; showCity?: string; featured?: boolean }) {
   const numbers = usePlaceNumbers(place);
   const tickets = cardTickets(place);
   const onFeaturedTap = useFeaturedView(place, featured);
   return (
     <View style={styles.card}>
-      <Link href={placeLink(place)} asChild>
+      <LookLink href={placeLink(place)} look={placeLook(place)}>
         <Pressable onPress={onFeaturedTap}>
           <PlacePhoto place={place} id={place.key} height={THING_PHOTO} />
           {featured ? <FeaturedBadge placeKey={`${place.cityKey}/${place.key}`} /> : null}
@@ -198,7 +212,7 @@ export function PlaceCard({ place, showCity, featured }: { place: Place; showCit
             </ThemedText>
           </View>
         </Pressable>
-      </Link>
+      </LookLink>
       <AddToTripButton place={place} />
       <View style={styles.metaRow}>
         <CardStats stats={numbers} time={place.timeOfDay} save={placeHeart(place)}>

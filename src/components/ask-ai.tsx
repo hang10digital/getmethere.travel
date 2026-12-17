@@ -10,7 +10,7 @@ import { AiModeTabs, useHeroPhoto } from '@/components/ai-planner-home';
 import { LineIcon } from '@/components/line-icon';
 import { linkIn, linkSite } from '@/lib/link-import';
 import { Photo } from '@/components/place-card';
-import { AskQuickLook, type LookCard } from '@/components/ask-quick-look';
+import { AskQuickLook, type AskLookCard } from '@/components/ask-quick-look';
 import { AddToTripButton } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TopUpCredits } from '@/components/top-up-credits';
@@ -1061,7 +1061,7 @@ function AnswerCards({ cards, narrow, inPanel }: { cards: AskCard[]; narrow?: bo
   const [open, setOpen] = useState<number | null>(null);
   // Beside the side panel; over the large popup.
   const bigPanel = useAskBubbleBig();
-  const photo = cards.filter((c): c is LookCard => (PHOTO_CARD_KINDS as readonly string[]).includes(c.kind));
+  const photo = cards.filter((c): c is AskLookCard => (PHOTO_CARD_KINDS as readonly string[]).includes(c.kind));
   const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions' || c.kind === 'compare' || c.kind === 'tripchange' || c.kind === 'app');
   return (
     <View style={{ gap: Spacing.three, paddingLeft: phone ? 0 : 44 }}>
@@ -1135,7 +1135,7 @@ function CardRow({ children }: { children: ReactNode[] }) {
 }
 
 /** A card under an answer: a tap opens its quick look (AskQuickLook); + saves it to a trip. */
-function PhotoCard({ card, onOpen }: { card: LookCard; onOpen: () => void }) {
+function PhotoCard({ card, onOpen }: { card: AskLookCard; onOpen: () => void }) {
   const theme = useTheme();
   let kicker = '';
   let title = '';
