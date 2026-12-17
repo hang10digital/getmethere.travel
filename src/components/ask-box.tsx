@@ -8,7 +8,7 @@ import { useMic } from '@/components/mic-button';
 import { CharCount, ErrorText } from '@/components/ui';
 import { useGrowingInput } from '@/hooks/use-growing-input';
 import { useTheme } from '@/hooks/use-theme';
-import { ASK_MESSAGE_MAX } from '@/lib/ai-ask';
+import { ASK_MESSAGE_MAX } from '@/lib/ask-href';
 import { askInBubble, cityIdeas, generalIdeas, useIdeas } from '@/lib/ask-bubble';
 import { askToJoin } from '@/lib/join-prompt';
 import { nearLimit } from '@/lib/limits';

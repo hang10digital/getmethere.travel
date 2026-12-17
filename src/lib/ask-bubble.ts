@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { ASK_MESSAGE_MAX } from './ai-ask';
+import { ASK_MESSAGE_MAX } from './ask-href';
 import { pageLabel } from './nav-trail';
 
 /*
@@ -126,7 +126,7 @@ export function useAskBubbleLift(up: boolean) {
 export const useAskBubbleLifted = () => useSyncExternalStore(subscribe, () => bannerUp, () => false);
 
 /** Pages with no bubble: they are AI already, or a form where it would only get in the way. */
-export const NO_BUBBLE = /^\/(ask|trips\/ai|sign-in|reset-password|admin|invite|join|welcome)(\/|$)/;
+export const NO_BUBBLE = /^\/(ask|trips\/ai|sign-in|reset-password|admin|invite|join|welcome)(\/|$)|^\/messages\/./;
 
 /** What the visitor is looking at, as the question is asked. */
 export function askPageFor(path: string): AskPage {
@@ -235,6 +235,15 @@ export function pageStarters(page: AskPage): string[] {
   if (parts[0] === 'rewards') return ['Which card should I get first?', 'How do I use my points well?', 'Best way to fly business on points', 'Transfer partners worth knowing', 'Are my points about to expire?', 'Points or cash for this trip?'];
   if (parts[0] === 'flights') return ['When is the cheapest time to fly?', 'Is a layover worth the savings?', 'Best seats for a long flight', 'Cheapest places to fly next month', 'Is basic economy worth it?', 'How far ahead should I book?', 'Best ways to beat jet lag'];
   if (parts[0] === 'hotels') return ['Which area should I stay in?', 'Is a hotel or a rental better?', 'How do I get a room upgrade?', 'Is it cheaper to book direct?', 'Best family-friendly resorts', 'Boutique hotels worth the splurge'];
+  // Settings, plans, support and your profile: questions about the app itself (free answers from the help map).
+  if (['settings', 'pricing', 'support', 'account', 'credits', 'pro', 'saved', 'alerts', 'notifications', 'people'].includes(parts[0] ?? '')) {
+    // Written out here (not read from lib/app-help.ts) so this light module doesn't pull the help map into every page.
+    if (parts[0] === 'pricing' || parts[0] === 'credits' || parts[0] === 'pro')
+      return ['What plan am I on?', 'What do the paid plans include?', 'How do Travel credits work?', 'What plan do I need to invite friends?', 'Can I save my Known Traveler Number?', 'Can we split costs on a trip?'];
+    if (parts[0] === 'alerts' || parts[0] === 'notifications')
+      return ['How do I set a fare alert?', 'Will it tell me if my flight is delayed?', 'Can it tell me if my hotel price drops?', 'How do I stop the emails?'];
+    return ['Where do I see my profile?', 'Can I save my Known Traveler Number?', 'How do I share a trip?', 'How do I switch to dark mode?', 'How do I delete my account?', 'Where are the places I saved?', 'How do I contact support?'];
+  }
   if (parts[0] === 'discover') return ['Where should I go next?', 'Best long weekend trips', 'Where is warm next month?', 'Trips like the ones I saved', 'Underrated cities in Europe', 'Best road trips in the US'];
   return [];
 }

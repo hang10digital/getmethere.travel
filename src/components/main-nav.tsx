@@ -1,5 +1,5 @@
 import { router, usePathname } from 'expo-router';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,10 +17,12 @@ import type { User } from '@/lib/types';
 
 import { AccountMenu } from './account-menu';
 import { LineIcon, type LineIconName } from './line-icon';
-import { NewTripForm } from './new-trip-form';
 import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { discoverSectionFor } from './section-bar';
 import { ThemedText } from './themed-text';
+
+// The New trip form loads when "Plan it myself" is tapped, not with every page.
+const NewTripForm = lazy(() => import('./new-trip-form').then((m) => ({ default: m.NewTripForm })));
 
 /**
  * The main navigation (Mark, 2026-12-16, design A): Travel first (your own trips and saved, the old My
@@ -43,7 +45,8 @@ export function useNavMode(): NavMode {
 export function navHidden(pathname: string) {
   return pathname.startsWith('/c/') || pathname === '/welcome';
 }
-const tabsHidden = (pathname: string) => navHidden(pathname) || pathname === '/sign-in' || pathname === '/reset-password';
+// A conversation keeps its message box at the bottom of the screen, like any messaging app.
+const tabsHidden = (pathname: string) => navHidden(pathname) || pathname === '/sign-in' || pathname === '/reset-password' || /^\/messages\/./.test(pathname);
 
 /** Room the bottom tabs take, for things pinned to the bottom of the screen (toasts, banners, the Ask AI bubble). */
 export function useTabBarSpace() {
@@ -60,7 +63,7 @@ export function TabSpace({ children }: { children: React.ReactNode }) {
 }
 
 export const SECTIONS: { key: string; label: string; href: '/world' | '/flights' | '/hotels' | '/rewards' | '/resources'; icon: LineIconName; note: string }[] = [
-  { key: 'world', label: 'Explore', href: '/world', icon: 'globe', note: 'Countries, cities, trips, lists' },
+  { key: 'world', label: 'Explore', href: '/world', icon: 'globe', note: 'Countries, cities, events, trips, lists' },
   { key: 'flights', label: 'Flights', href: '/flights', icon: 'plane', note: 'Deals, search, points, lounges, airports' },
   { key: 'hotels', label: 'Hotels', href: '/hotels', icon: 'bed', note: 'Browse, prices, points stays, brands' },
   { key: 'rewards', label: 'Rewards', href: '/rewards', icon: 'gift', note: 'Programs, cards, transfer bonuses' },
@@ -221,7 +224,9 @@ function NewTripSheet({ onClose }: { onClose: () => void }) {
             </View>
           </View>
           {manual ? (
-            <NewTripForm onClose={onClose} />
+            <Suspense fallback={null}>
+              <NewTripForm onClose={onClose} />
+            </Suspense>
           ) : (
             <View style={{ gap: Spacing.three, paddingBottom: Spacing.three }}>
               <ChoiceCard icon="route" title="Plan it myself" note="Name it, pick where and when, then add flights, stays and things to do." onPress={() => setManual(true)} />

@@ -1,11 +1,8 @@
 import { usePathname } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PageAiPanel } from '@/components/ai-search';
-import { AskAi, AskPanelLocked } from '@/components/ask-ai';
-import { TripAssistantPanel, useCanAssistTrip } from '@/components/trip-assistant';
 import { LineIcon } from '@/components/line-icon';
 import { useTabBarSpace } from '@/components/main-nav';
 import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
@@ -14,10 +11,24 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { ASK_CREDITS, useAiSettings } from '@/lib/ai-settings';
-import { formatCredits } from '@/lib/ai-trip';
 import { askPageFor, closeAskBubble, newPanelChat, setBubblePageMode, setBubbleTripMode, useBubblePageMode, useBubbleTripMode, usePageAi, NO_BUBBLE, openAskBubble, setAskBubbleBig, useAskBubbleBig, usePanelHasChat, pageStarters, pickIdeas, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
 import { currentJoinAsk, subscribeJoin } from '@/lib/join-prompt';
-import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
+import { canEditTrip, selectAuthReady, selectCurrentUser, selectTrip, useStore } from '@/lib/store';
+
+// The panel's contents (chat, trip assistant, page AI search) are big and only needed once the bubble is
+// tapped, so they load then, not with every page (Mark, 2026-12-17: 3-4 s loads on phones).
+const AskAi = lazy(() => import('@/components/ask-ai').then((m) => ({ default: m.AskAi })));
+const AskPanelLocked = lazy(() => import('@/components/ask-ai').then((m) => ({ default: m.AskPanelLocked })));
+const TripAssistantPanel = lazy(() => import('@/components/trip-assistant').then((m) => ({ default: m.TripAssistantPanel })));
+const PageAiPanel = lazy(() => import('@/components/ai-search').then((m) => ({ default: m.PageAiPanel })));
+
+const formatCredits = (n: number) => n.toLocaleString('en-US');
+
+/** On a trip they can edit, the bubble is the trip's assistant (same rule as trip-assistant.tsx). */
+function useCanAssistTrip(tripId: string | null, userId: string | null): boolean {
+  const trip = useStore(selectTrip(tripId ?? ''), tripId ?? '');
+  return !!tripId && !!trip && canEditTrip(trip, userId);
+}
 
 /*
  * The floating Ask AI bubble, bottom right on every page (root layout). It opens Ask AI in a side panel on
@@ -115,7 +126,7 @@ export function AskBubbleHost() {
           big={big}
           open={open && !hidden}
           tabs={tabs}
-          footer={user && !onPage ? `About ${ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} credits a question. AI can be wrong, so check details before you book.` : undefined}>
+          footer={user && !onPage ? `About ${ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} credits a question (questions about the app are free). AI can be wrong, so check details before you book.` : undefined}>
           {user && canAssist && tripId ? (
             <View style={onTrip ? undefined : styles.gone}>
               <TripAssistantPanel tripId={tripId} user={user} />
@@ -236,7 +247,10 @@ function Panel({
         </View>
       ) : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: big ? Spacing.four : Spacing.three, paddingBottom: Spacing.two + (footer ? 0 : insets.bottom) }} keyboardShouldPersistTaps="handled">
-        <View style={big ? styles.bigInner : undefined}>{children}</View>
+        <View style={big ? styles.bigInner : undefined}>
+          {/* The panel's parts load on first open; a spinner shows meanwhile. */}
+          <Suspense fallback={<ActivityIndicator style={{ marginTop: Spacing.four }} />}>{children}</Suspense>
+        </View>
       </ScrollView>
       {/* Always in view under the chat, small and grey: what a question costs, and to check before booking. */}
       {footer ? (

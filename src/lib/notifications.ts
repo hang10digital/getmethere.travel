@@ -24,6 +24,7 @@ export type NotificationKind =
   | 'todo'
   | 'friend_request'
   | 'friend_accepted'
+  | 'message'
   | 'flight'
   | 'flight_follow'
   | 'flight_share'
@@ -149,6 +150,7 @@ function demoNotes(): AppNotification[] {
       data: { route: 'San Diego → Mexico', fares: [fare('CUN', 'Cancún', 289, 410, 40, 5, 'Jan 24–29', 0, 'Alaska')] },
     },
     { ...base, id: 'demo-n5', kind: 'todo', title: 'Sam C. gave you a to-do on Iceland ring road', body: 'Book the camper van · by Feb 1', href: '/trips', readAt: at(2000), createdAt: at(3000), data: {} },
+    { ...base, id: 'demo-n9', kind: 'message', title: 'Ana R. sent you 2 messages', body: 'Want me to add it to your trip ideas?', href: '/messages/dm-ana', readAt: null, createdAt: at(34), data: {} },
     { ...base, id: 'demo-n6', kind: 'friend_request', title: 'Jess M. wants to be travel friends', body: 'Travel friends can see each other’s trips and add each other to plans.', href: '/people', readAt: at(4000), createdAt: at(5000), data: {} },
   ];
 }
@@ -272,12 +274,12 @@ export type NoteGroup = 'alerts' | 'trips' | 'people';
 export const groupOf = (k: NotificationKind): NoteGroup =>
   k === 'fare_alert' || k === 'points_alert' || k === 'test' || k === 'flight' || k === 'document' || k === 'data_fix'
     ? 'alerts'
-    : k === 'friend_request' || k === 'friend_accepted' || k === 'flight_follow' || k === 'flight_share' || k === 'qa_answer' || k === 'qa_hidden'
+    : k === 'friend_request' || k === 'friend_accepted' || k === 'message' || k === 'flight_follow' || k === 'flight_share' || k === 'qa_answer' || k === 'qa_hidden'
       ? 'people'
       : 'trips';
 
 export const iconOf = (k: NotificationKind): string =>
-  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉', entry: '🛂', document: '📘', data_fix: '🙌', qa_answer: '💬', qa_hidden: '🚩' })[k] ?? '🔔';
+  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', message: '💬', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉', entry: '🛂', document: '📘', data_fix: '🙌', qa_answer: '💬', qa_hidden: '🚩' })[k] ?? '🔔';
 
 /** "Just now", "12m", "3h", "Yesterday", "Mar 4". */
 export function ago(iso: string, now = Date.now()): string {

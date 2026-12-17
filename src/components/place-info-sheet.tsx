@@ -21,7 +21,7 @@ import { isListedPlace } from '@/lib/travel-place';
 import type { ItineraryItem } from '@/lib/types';
 
 import { useThingStats } from './heart-button';
-import { ItemSheet } from './itinerary-views';
+import { ItemSheet } from './item-sheet';
 import { LineIcon, type LineIconName } from './line-icon';
 import { itemPlaceHref, Photo } from './place-card';
 import { VoteArrows } from './reviews';

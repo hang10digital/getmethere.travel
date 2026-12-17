@@ -32,6 +32,8 @@ export const LIMITS = {
   // Help & support
   supportSubject: 120,
   supportMessage: 4000,
+  // Reports (friend-messages.sql: content_reports.note)
+  reportNote: 500,
   // Friends and admin
   email: 254,
   adminReason: 500,
@@ -74,3 +76,9 @@ export const FLIGHT_SEARCH_LIMITS = {
  * free). Counted by flight_search_allow, so live searches and lookups share one counter for the account.
  */
 export const FLIGHT_LOOKUP_LIMITS = { perHour: 30, perDay: 100 } as const;
+
+/**
+ * Messages between travel friends (friend-messages.sql enforces these; each message is up to LIMITS.chat).
+ * Reports are capped at 20 a day; 3 different people reporting an account in 30 days pauses its messaging.
+ */
+export const DM_LIMITS = { perMinute: 20, perDay: { free: 300, paid: 1000 }, reportsPerDay: 20, pauseAfterReporters: 3 } as const;

@@ -12,7 +12,7 @@ import { DateField } from '@/components/date-field';
 import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, PlaceVisibility, useAdmin } from '@/components/admin-edit';
 import { staysHref, ThingCard, useCanonicalCity } from '@/components/city-ui';
 import { DayTimeline } from '@/components/day-timeline';
-import { areaHref } from '@/components/area-ui';
+import { areaHref } from '@/lib/page-links';
 import { AddToList, InLists, ListsWithPlace } from '@/components/list-ui';
 import { AddPlacePhoto } from '@/components/add-place-photo';
 import { cityHref, Photo, standInFor } from '@/components/place-card';

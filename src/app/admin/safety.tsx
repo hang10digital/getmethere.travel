@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AiHeavyUsers } from '@/components/admin-ai-heavy-users';
+import { AdminReports } from '@/components/admin-reports';
 import { AdminSharedInboxes } from '@/components/admin-shared-inboxes';
 import { AdminQaHidden } from '@/components/admin-qa-hidden';
 import { Action, AdminNav, ListRow, Stat, StatGrid, Tag } from '@/components/admin-ui';
@@ -61,8 +62,9 @@ export default function AdminSafety() {
     <Screen>
       <AdminNav
         title="Safety"
-        intro="Fake accounts, vote bursts and heavy AI use. New accounts' votes don't move scores until the account is a week old with some activity of its own, and networks making lots of accounts are held automatically, so this is only for cleaning up the rare burst."
+        intro="Reports from travellers, fake accounts, vote bursts and heavy AI use. New accounts' votes don't move scores until the account is a week old with some activity of its own, and networks making lots of accounts are held automatically, so this is only for cleaning up the rare burst."
       />
+      <AdminReports />
       <ErrorText message={error ?? loadError} />
       {notice ? <ThemedText type="small" style={{ color: Accent }}>{notice}</ThemedText> : null}
       <StatGrid>

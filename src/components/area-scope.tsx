@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { useMemo } from 'react';
 
 import { useAdmin } from '@/components/admin-edit';
-import { areasHref } from '@/components/area-ui';
+import { areasHref } from '@/lib/page-links';
 import { CityMissing } from '@/components/city-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Accent } from '@/constants/theme';

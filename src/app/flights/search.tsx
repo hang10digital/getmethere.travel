@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { FilterBar, MultiSelect, ShowMore, usePaging, usePhone } from '@/components/explore-ui';
 import { FlightSearchEmpty, rememberSearch } from '@/components/flight-search-empty';
 import { FlightTabs } from '@/components/flight-tabs';
-import { openTripPicker } from '@/components/trip-picker';
+import { openTripPicker } from '@/components/trip-pick-state';
 import { FlightSearchForm, TripOptions, type SearchFormValue } from '@/components/flight-search-form';
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';

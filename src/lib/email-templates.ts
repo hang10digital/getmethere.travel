@@ -16,12 +16,13 @@
 // ── What people can choose to hear (Settings → Notifications) ──────────────────────────────────────────
 
 export type CommChannel = 'email' | 'push' | 'bell';
-export type CommCategory = 'trips' | 'friends' | 'flight_day' | 'fare_deals' | 'price_drops' | 'travel_docs' | 'news';
+export type CommCategory = 'trips' | 'friends' | 'messages' | 'flight_day' | 'fare_deals' | 'price_drops' | 'travel_docs' | 'news';
 export type CommPrefs = Partial<Record<CommCategory, Partial<Record<CommChannel, boolean>>>>;
 
 export const COMM_CATEGORIES: { id: CommCategory; label: string; text: string; channels: CommChannel[] }[] = [
   { id: 'trips', label: 'Trip activity', text: 'Trip invites, replies to you in trip chat and to-dos given to you.', channels: ['email', 'push', 'bell'] },
   { id: 'friends', label: 'Travel friends', text: 'Friend requests, and friends who share their flights with you.', channels: ['email', 'push', 'bell'] },
+  { id: 'messages', label: 'Messages', text: 'New messages from travel friends. Email only if you haven’t read them after 15 minutes. Mute one chat from its ⋯ menu.', channels: ['email', 'push', 'bell'] },
   { id: 'flight_day', label: 'Flight day', text: 'Check-in reminders, time to leave, gate changes, delays and landings. Pick which ones on Your alerts.', channels: ['email', 'push', 'bell'] },
   { id: 'fare_deals', label: 'Fare deals', text: 'Matches for your fare and points alerts. Set up the alerts themselves on Your alerts.', channels: ['email', 'push', 'bell'] },
   { id: 'price_drops', label: 'Price drops', text: 'When a flight or stay you booked gets cheaper.', channels: ['email', 'push', 'bell'] },
@@ -43,6 +44,7 @@ export const KIND_CATEGORY: Record<string, CommCategory> = {
   todo: 'trips',
   friend_request: 'friends',
   friend_accepted: 'friends',
+  message: 'messages',
   flight_share: 'friends',
   flight_follow: 'friends',
   flight: 'flight_day',
@@ -386,6 +388,21 @@ You can see each other’s trips and add each other to plans.
 
 [See their profile]({{link}})`,
     vars: TRIP_VARS.filter((v) => v.name !== 'trip'),
+  },
+  {
+    key: 'message',
+    group: 'trips',
+    name: 'New message from a travel friend',
+    when: 'A travel friend messages them and they haven’t read it in the app after 15 minutes (one email per chat until they read it).',
+    category: 'messages',
+    from: 'hello',
+    subject: '{{who}} sent you a message',
+    body: `# {{who}} sent you a message
+
+“{{detail}}”
+
+[Reply]({{link}})`,
+    vars: TRIP_VARS.filter((v) => v.name !== 'trip').map((v) => (v.name === 'detail' ? { ...v, sample: 'Are you still thinking about Lisbon in May?', about: 'The latest message (first 160 characters)' } : v)),
   },
   {
     key: 'flight_share',
