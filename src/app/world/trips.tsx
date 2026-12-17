@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
-import { FilterBar, MultiSelect, SearchDrop, ShowMore, SingleSelect } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore, SingleSelect } from '@/components/explore-ui';
 import { cityHref } from '@/components/place-card';
 import { PlaceField } from '@/components/place-field';
 import { FindPlannerLink } from '@/components/planner-ui';
@@ -91,7 +91,7 @@ export default function TripsExploreScreen() {
 
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
   const moreCount = (['length', 'month', 'style', 'budget', 'stops'] as const).filter((k) => filters[k].length).length;
-  const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim() || friendsOnly;
+  const anyFilter = moreCount > 0 || !!filters.to.trim() || !!filters.from.trim() || !!filters.q?.trim() || friendsOnly;
   const cityKey = cityKeyOf(query.to?.kind === 'city' ? query.to.name : searched.to.trim() || undefined);
   const known = useKnownCities(cityKey ? [cityKey] : []);
   const city = cityKey && known.has(cityKey) ? { key: cityKey, name: query.to?.kind === 'city' ? query.to.name : searched.to.trim().split(',')[0] } : undefined;
@@ -178,6 +178,18 @@ export default function TripsExploreScreen() {
             ideas={['Romantic long weekends from San Diego', 'Family trips to Europe in summer', 'Cheap week-long trips in Asia']}
             renderOff={(toggle) => (
               <>
+                <SearchDrop label="Search" value={filters.q ?? ''} onClear={() => setFilters((f) => ({ ...f, q: '' }))}>
+                  {(close) => (
+                    <SearchBox
+                      compact
+                      autoFocus
+                      value={filters.q ?? ''}
+                      onChange={(q) => setFilters((f) => ({ ...f, q }))}
+                      placeholder="Search trips: title, place or plan"
+                      onSubmit={close}
+                    />
+                  )}
+                </SearchDrop>
                 <SearchDrop label="From" value={filters.from} onClear={() => setFilters((f) => ({ ...f, from: '' }))}>
                   {(close) => (
                     <PlaceField

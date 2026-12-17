@@ -20,9 +20,12 @@ const list = <T,>(values: T[]) => (values.length ? values : null);
 
 export function searchParams(filters: Filters): SearchParams {
   const q = compile(filters);
+  // A keyword search rides along as more words that must all be in the trip (so a known To place matches by its name).
+  const toWords = q.to ? [norm(q.to.name)] : q.toWords;
+  const words = [...toWords, ...q.qWords];
   return {
-    p_to_key: q.to ? q.to.key : null,
-    p_to_words: q.to ? [norm(q.to.name)] : q.toWords.length ? q.toWords : null,
+    p_to_key: q.to && !q.qWords.length ? q.to.key : null,
+    p_to_words: words.length ? words : null,
     p_from_key: q.from ? q.from.key : null,
     p_from_text: !q.from && q.fromText ? q.fromText.split(',')[0].trim() : null,
     p_lengths: list(filters.length),

@@ -230,6 +230,8 @@ export type Filters = {
   to: string;
   /** Where the trip starts: a city, airport code, country or continent. */
   from: string;
+  /** Plain keyword search: every word must be in the trip's title, places or plan names. */
+  q?: string;
   /** Each filter matches any of its picks; an empty list means no filter. */
   length: LengthBucket[];
   month: string[];
@@ -243,7 +245,7 @@ export const EMPTY_FILTERS: Filters = { to: '', from: '', length: [], month: [],
 export const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /** Filters worked out once per search, so each trip is a cheap check. */
-export type Query = { filters: Filters; from?: Place; fromText: string; to?: Place; toText: string; toWords: string[] };
+export type Query = { filters: Filters; from?: Place; fromText: string; to?: Place; toText: string; toWords: string[]; qWords: string[] };
 
 export function compile(filters: Filters): Query {
   const fromText = norm(filters.from);
@@ -255,6 +257,7 @@ export function compile(filters: Filters): Query {
     to: resolvePlace(filters.to),
     toText,
     toWords: toText.split(/[\s,]+/).filter(Boolean),
+    qWords: norm(filters.q ?? '').split(/[\s,]+/).filter(Boolean),
   };
 }
 
@@ -277,6 +280,10 @@ function matchesTo(f: TripFacts, q: Query): boolean {
 export function matches(f: TripFacts, q: Query): boolean {
   const { filters } = q;
   if (!matchesTo(f, q)) return false;
+  if (q.qWords.length) {
+    const text = norm(f.text);
+    if (!q.qWords.every((w) => text.includes(w))) return false;
+  }
   if (!matchesFrom(f, q)) return false;
   const any = <T,>(picked: T[], value: T | undefined) => !picked.length || (value !== undefined && picked.includes(value));
   if (!any(filters.length, f.length)) return false;
