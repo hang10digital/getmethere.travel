@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
 import { Image } from '@/components/image';
 import { Accent, Spacing } from '@/constants/theme';
@@ -101,6 +101,7 @@ export function TripShareSheet({
   const [done, setDone] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [styleId, setStyleId] = useState<CardStyleId>(savedCardStyle);
+  const looksRow = useRef<ScrollViewInstance>(null);
   const look = CARD_STYLES[styleId];
 
   // Photos as data: URLs, loaded once for every card.
@@ -168,11 +169,19 @@ export function TripShareSheet({
                   accessibilityLabel="What to make"
                 />
                 <View style={{ gap: Spacing.one }}>
-                  <View style={styles.chips}>
+                  <ScrollView
+                    ref={looksRow}
+                    horizontal
+                    showsHorizontalScrollIndicator={Platform.OS === 'web'}
+                    contentContainerStyle={styles.looks}
+                    style={{ flexGrow: 0 }}
+                    // The remembered look may be far along the row: bring it into view when the sheet opens.
+                    onLayout={() => looksRow.current?.scrollTo({ x: Math.max(0, CARD_STYLE_LIST.findIndex((st) => st.id === styleId) - 1) * (LOOK_TILE + Spacing.two), animated: false })}
+                  >
                     {CARD_STYLE_LIST.map((st) => (
-                      <Chip
+                      <LookTile
                         key={st.id}
-                        label={st.label}
+                        look={st}
                         selected={styleId === st.id}
                         onPress={() => {
                           setStyleId(st.id);
@@ -182,7 +191,7 @@ export function TripShareSheet({
                         }}
                       />
                     ))}
-                  </View>
+                  </ScrollView>
                   <ThemedText type="small" themeColor="textSecondary">
                     {look.hint}
                   </ThemedText>
@@ -323,6 +332,32 @@ function LiveCanvas({
     <View ref={host} style={[styles.preview, { height, aspectRatio: 9 / 16 }]}>
       {draw ? null : <ActivityIndicator color={Accent} />}
     </View>
+  );
+}
+
+const LOOK_TILE = 96;
+
+/** One look in the picker: a tiny card in the look's own paper, ink, accent and font, its name under it. */
+function LookTile({ look, selected, onPress }: { look: CardStyle; selected: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${look.label} look`} style={styles.lookTile}>
+      <View style={[styles.lookRing, { borderColor: selected ? theme.text : 'transparent' }]}>
+        <View style={[styles.lookCard, { backgroundColor: look.bg, borderRadius: 4 + look.round * 6 }]}>
+          <View style={{ height: 14, backgroundColor: look.accent }} />
+          <ThemedText
+            numberOfLines={1}
+            style={{ fontFamily: look.font, fontWeight: String(look.titleWeight) as '400', color: look.ink, fontSize: 20, lineHeight: 24, paddingHorizontal: 6, marginTop: 8 }}
+          >
+            {look.upper ? 'AA' : 'Aa'}
+          </ThemedText>
+          <View style={{ height: 4, width: 26, marginLeft: 6, marginTop: 6, backgroundColor: look.sub, opacity: 0.6, borderRadius: 2 }} />
+        </View>
+      </View>
+      <ThemedText type="small" numberOfLines={1} style={{ fontWeight: selected ? '700' : '400', textAlign: 'center' }} themeColor={selected ? 'text' : 'textSecondary'}>
+        {look.label}
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -705,6 +740,10 @@ const styles = StyleSheet.create({
   preview: { maxWidth: '100%', alignSelf: 'center', borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#0f1a1d' },
   slide: { borderRadius: 12, overflow: 'hidden' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  looks: { gap: Spacing.two, paddingVertical: 2 },
+  lookTile: { width: LOOK_TILE, alignItems: 'center', gap: 4 },
+  lookRing: { borderWidth: 2, borderRadius: 12, padding: 3 },
+  lookCard: { width: 66, height: 82, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(127,127,127,0.35)' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'center' },
   linkBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
 });

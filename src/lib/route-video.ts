@@ -213,6 +213,8 @@ export async function buildRouteScene(data: TripShareData, size: CardSize, style
         day: p.s.day && !Number.isNaN(start) ? Math.round((Date.parse(p.s.day) - start) / 86400000) + 1 : undefined,
       }))
     : [];
+  // A trip with no photos: the look's photo window shows the trip's map rather than an empty box.
+  if (screens && built) for (const r of [screens.intro, screens.end]) if (r.win && !r.photo) r.photo = built.map;
   return { size, map: built?.map ?? null, points, cover, data, days: data.days, osm: !!built?.tiles, style, screens: screens ?? undefined };
 }
 
@@ -410,13 +412,17 @@ function lookCover(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, 
   if (S.id === 'bold') {
     // The words are measured first and sit at the bottom; the photo takes everything above them.
     const titleH = posterCanvas(S, ctx, data.title, pad, 0, W - pad * 2, 3, tall ? 220 : 170, S.ink, S.accent, false, true);
-    const photoH = Math.round(Math.max(H * 0.4, Math.min(H * 0.74, H - (tall ? 110 : 70) - (data.when ? (tall ? 80 : 66) : 0) - titleH - 70)));
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, W, photoH);
-    ctx.clip();
-    photoIn(S, ctx, scene.cover, 0, 0, W, photoH, zoom);
-    ctx.restore();
+    const wordsH = (tall ? 110 : 70) + (data.when ? (tall ? 80 : 66) : 0) + titleH + 70;
+    // No cover photo: no empty photo box; the words sit in the middle of the frame instead.
+    const photoH = scene.cover ? Math.round(Math.max(H * 0.4, Math.min(H * 0.74, H - wordsH))) : Math.round(Math.max(tall ? 240 : 160, (H - wordsH - 40) / 2));
+    if (scene.cover) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, photoH);
+      ctx.clip();
+      photoIn(S, ctx, scene.cover, 0, 0, W, photoH, zoom);
+      ctx.restore();
+    }
     tag(ctx, pad - 8, tall ? 70 : 48, tall ? 30 : 26);
     ctx.globalAlpha = alpha * inT;
     if (kicker) blockCanvas(S, ctx, pad, photoH - 46, kicker, tall ? 40 : 34);
@@ -541,8 +547,14 @@ function lookEnd(ctx: CanvasRenderingContext2D, scene: RouteScene, a: number) {
     const ink = '#0a0a0a';
     ctx.fillStyle = S.accent;
     ctx.fillRect(0, 0, W, H);
-    const end = posterCanvas(S, ctx, data.title, pad, H * (tall ? 0.22 : 0.14), W - pad * 2, 3, tall ? 200 : 160, ink);
-    blockCanvas(S, ctx, pad, end + 50, [data.days ? `${data.days} days` : '', data.cities.length ? `${data.cities.length} ${data.cities.length === 1 ? 'city' : 'cities'}` : ''].filter(Boolean).join(' · ') || 'Our trip', tall ? 40 : 34, ink, S.accent);
+    // Title and kicker measured, then centred in the room above the sign-off, so there's no empty band.
+    const ks = tall ? 40 : 34;
+    const titleH = posterCanvas(S, ctx, data.title, pad, 0, W - pad * 2, 3, tall ? 200 : 160, ink, ink, false, true);
+    const room0 = tall ? 140 : 90;
+    const room1 = H - (tall ? 330 : 230) - (tall ? 44 : 36) - 60;
+    const group = titleH + 50 + ks * 1.75;
+    const end = posterCanvas(S, ctx, data.title, pad, room0 + Math.max(0, (room1 - room0 - group) / 2), W - pad * 2, 3, tall ? 200 : 160, ink);
+    blockCanvas(S, ctx, pad, end + 50, [data.days ? `${data.days} days` : '', data.cities.length ? `${data.cities.length} ${data.cities.length === 1 ? 'city' : 'cities'}` : ''].filter(Boolean).join(' · ') || 'Our trip', ks, ink, S.accent);
     ctx.font = `900 ${tall ? 44 : 36}px ${S.font}`;
     ctx.fillStyle = ink;
     ctx.fillText('PLAN A TRIP LIKE THIS', pad, H - (tall ? 330 : 230));
