@@ -19,7 +19,7 @@ export type AskCard =
   | { kind: 'list'; id: string; title: string; cityKey: string; places: number; saves: number; intro?: string; photo?: string; ranked?: boolean }
   | { kind: 'day'; cityKey: string; dayId: string; title: string; stops: string[]; photo?: string; month?: string }
   /** A city route travellers took (Explore → Routes): names in order, typical nights, how they got between them. */
-  | { kind: 'route'; slug: string; names: string[]; nights: number[]; modes: string[]; travellers: number; days: number; months?: string }
+  | { kind: 'route'; slug: string; names: string[]; nights: number[]; modes: string[]; travellers: number; days: number; months?: string; countries?: string[]; stops?: string[]; trips?: number }
   | { kind: 'area'; cityKey: string; areaKey: string; name: string; blurb: string; tags: string[] }
   | { kind: 'airline'; code: string; name: string; alliance?: string; country?: string; hubs: string[]; loyalty?: string; summary?: string }
   | { kind: 'brand'; id: string; name: string; loyalty?: string; brands: string[]; summary: string }

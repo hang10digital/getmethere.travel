@@ -1,5 +1,5 @@
-import { Link, type Href } from 'expo-router';
-import { useState } from 'react';
+import { Link, router, type Href } from 'expo-router';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -82,8 +82,53 @@ export function RouteLine({ route, size = 'small', max }: { route: Pick<Route, '
 /** "Rome → Florence → Venice"; longer routes "Kathmandu to Jhinu Danda" so the photo title stays short. */
 const cardTitle = (r: Route) => (r.names.length <= 3 ? routeTitle(r) : `${r.names[0]} to ${r.names[r.names.length - 1]}`);
 
+// The quick look (Ask AI's fly-out) loads only when a route card is first tapped.
+const QuickLook = lazy(() => import('./ask-quick-look').then((m) => ({ default: m.AskQuickLook })));
+
+/** A route as a quick-look card: map, stops with nights, hop times, Save, + and Plan this route. */
+export const routeLookCard = (r: Route) => ({
+  kind: 'route' as const,
+  slug: r.slug,
+  names: r.names,
+  nights: r.nights,
+  modes: r.modes,
+  travellers: r.travellers,
+  days: r.days,
+  months: routeBestMonths(r, 3) ?? undefined,
+  countries: r.countries,
+  stops: r.stops,
+  trips: r.trips,
+});
+
+/**
+ * Tapping a route card opens its quick look as a fly-out (side panel, bottom sheet on phones) instead of the
+ * page, with ← → through the other routes shown (Mark, 2026-12-17). View details opens the full page.
+ */
+export function useRouteLook(routes: Route[]): { open: (i: number) => void; look: ReactNode } {
+  const [at, setAt] = useState<number | null>(null);
+  const look =
+    at !== null && routes[at] ? (
+      <Suspense fallback={null}>
+        <QuickLook cards={routes.map(routeLookCard)} index={at} onIndex={setAt} onClose={() => setAt(null)} />
+      </Suspense>
+    ) : null;
+  return { open: setAt, look };
+}
+
 /** A route: one stop's photo with the route over it, the stops with nights, and who did it. */
-export function RouteCard({ route, cover, note }: { route: Route; /** Which stop's photo (routeCovers), null for none. */ cover: number | null | undefined; note?: string }) {
+export function RouteCard({
+  route,
+  cover,
+  note,
+  onOpen,
+}: {
+  route: Route;
+  /** Which stop's photo (routeCovers), null for none. */
+  cover: number | null | undefined;
+  note?: string;
+  /** Open the quick look instead of the page (useRouteLook). Cmd/Ctrl-click still opens the page. */
+  onOpen?: () => void;
+}) {
   const i = cover ?? -1;
   const photo = useCityCover(i >= 0 ? coverCity(route.stops[i], route.names[i], route.countries[i] || undefined) : null);
   const countries = [...new Set(route.countries.filter(Boolean))];
@@ -93,9 +138,9 @@ export function RouteCard({ route, cover, note }: { route: Route; /** Which stop
     route.days > 0 ? `${route.days} nights` : null,
     best,
   ].filter(Boolean);
-  return (
-    <Link href={routeHref(route.slugs) as Href} asChild>
-      <Pressable style={styles.card} accessibilityLabel={`Route: ${routeTitle(route)}`}>
+  const href = routeHref(route.slugs) as Href;
+  const body = (
+      <>
         <View>
           <Photo id={`route:${route.key}`} url={photo?.url} icon="🗺️" height={180} />
           <View style={styles.overlay}>
@@ -114,6 +159,26 @@ export function RouteCard({ route, cover, note }: { route: Route; /** Which stop
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {note ?? facts.join(' · ')}
         </ThemedText>
+      </>
+  );
+  if (onOpen)
+    return (
+      <Pressable
+        style={styles.card}
+        accessibilityRole="button"
+        accessibilityLabel={`Route: ${routeTitle(route)}. Quick look`}
+        onPress={(e) => {
+          const ev = e.nativeEvent as unknown as { metaKey?: boolean; ctrlKey?: boolean };
+          if (ev.metaKey || ev.ctrlKey) router.push(href);
+          else onOpen();
+        }}>
+        {body}
+      </Pressable>
+    );
+  return (
+    <Link href={href} asChild>
+      <Pressable style={styles.card} accessibilityLabel={`Route: ${routeTitle(route)}`}>
+        {body}
       </Pressable>
     </Link>
   );
@@ -121,12 +186,16 @@ export function RouteCard({ route, cover, note }: { route: Route; /** Which stop
 
 export function RouteGrid({ routes, skip }: { routes: Route[]; skip?: string[] }) {
   const covers = routeCovers(routes, skip);
+  const { open, look } = useRouteLook(routes);
   return (
-    <CardGrid>
-      {routes.map((r) => (
-        <RouteCard key={r.key} route={r} cover={covers.get(r.key)} />
-      ))}
-    </CardGrid>
+    <>
+      <CardGrid>
+        {routes.map((r, i) => (
+          <RouteCard key={r.key} route={r} cover={covers.get(r.key)} onOpen={() => open(i)} />
+        ))}
+      </CardGrid>
+      {look}
+    </>
   );
 }
 
@@ -140,16 +209,18 @@ export function TopRoutes({ city, country, name, skip }: { city?: string; countr
     const r = await searchRoutes({ city, country }, 0, 8).catch(() => null);
     setRoutes(r?.routes ?? []);
   }, `top-routes:${city ?? ''}:${country ?? ''}`);
+  const { open, look } = useRouteLook(routes);
   if (!routes.length) return null;
   const covers = routeCovers(routes, skip);
   const q = city ? `city=${encodeURIComponent(city)}` : `country=${encodeURIComponent(country ?? '')}`;
   return (
     <CitySection title={`Top routes ${city ? 'through' : 'in'} ${name}`} more={{ href: `/world/routes?${q}` as Href, label: 'View all' }}>
       <Shelf title="">
-        {routes.map((r) => (
-          <RouteCard key={r.key} route={r} cover={covers.get(r.key)} />
+        {routes.map((r, i) => (
+          <RouteCard key={r.key} route={r} cover={covers.get(r.key)} onOpen={() => open(i)} />
         ))}
       </Shelf>
+      {look}
     </CitySection>
   );
 }
