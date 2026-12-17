@@ -3,42 +3,9 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
+import { isChunkLoadError, reloadForNewVersion } from '@/lib/chunk-reload';
 
-/**
- * Each page's code is downloaded the first time you open it. After a new deploy the old files are
- * gone, so a tab that was open before the deploy can't load pages it hasn't visited yet. These are
- * the errors that shows up as; a full reload picks up the new version and fixes it.
- */
-export function isChunkLoadError(error: unknown) {
-  if (!error || typeof error !== 'object') return false;
-  const { name, message } = error as { name?: string; message?: string };
-  const text = `${name ?? ''} ${message ?? ''}`;
-  return (
-    name === 'AsyncRequireError' ||
-    name === 'ChunkLoadError' ||
-    /Loading module .* failed/i.test(text) ||
-    /Requiring unknown module/i.test(text) ||
-    /Unexpected token '<'/i.test(text) ||
-    /Failed to fetch dynamically imported module/i.test(text) ||
-    /Importing a module script failed/i.test(text)
-  );
-}
-
-const RELOAD_KEY = 'gmt-reloaded-for-new-version';
-
-/** Reload the page to pick up the new version, at most once a minute so a real outage can't loop. */
-export function reloadForNewVersion(): boolean {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
-  try {
-    const last = Number(window.sessionStorage.getItem(RELOAD_KEY) ?? 0);
-    if (Date.now() - last < 60_000) return false;
-    window.sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
-  } catch {
-    // sessionStorage can be blocked; reload anyway, the browser will stop a tight loop.
-  }
-  window.location.reload();
-  return true;
-}
+export { isChunkLoadError, reloadForNewVersion };
 
 export function ErrorScreen({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const newVersion = isChunkLoadError(error);
