@@ -86,7 +86,7 @@ export function PublicHome() {
       <AskBox />
 
       {cities.length > 0 && (
-        <Shelf title="Popular cities" hint="Where travellers are going" more={{ href: '/world/cities', label: 'All cities' }}>
+        <Shelf title="Popular cities" hint="Where travellers are going" more={{ href: '/world/cities', label: 'View all' }}>
           {cities.map((c) => (
             <CityCard key={c.key} city={c} />
           ))}
@@ -94,7 +94,7 @@ export function PublicHome() {
       )}
 
       {trips.length > 0 && (
-        <Shelf title="Trips people love" hint="Copy any trip and make it yours" more={{ href: '/world/trips', label: 'All trips' }}>
+        <Shelf title="Trips people love" hint="Copy any trip and make it yours" more={{ href: '/world/trips', label: 'View all' }}>
           {trips.map((trip) => (
             <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={facts.get(trip.id)?.places[0] ?? ''} />
           ))}
@@ -102,7 +102,7 @@ export function PublicHome() {
       )}
 
       {deals.length > 0 && (
-        <Shelf title="Flight deals" more={{ href: '/flights/deals', label: 'All deals' }}>
+        <Shelf title="Flight deals" more={{ href: '/flights/deals', label: 'View all' }}>
           {deals.map((d) => (
             <FlightDealCard key={d.id} deal={d} dream={false} />
           ))}
@@ -136,7 +136,7 @@ export function PublicHome() {
       </View>
 
       {soon.length > 0 && (
-        <Shelf title="Happening soon" hint={[...new Set(soon.map((e) => titleCase(e.cityKey)))].join(' · ')} more={{ href: eventsHref(soon[0].cityKey), label: 'All events' }}>
+        <Shelf title="Happening soon" hint={[...new Set(soon.map((e) => titleCase(e.cityKey)))].join(' · ')} more={{ href: eventsHref(soon[0].cityKey), label: 'View all' }}>
           {soon.map((e) => (
             <EventCard key={e.id} event={e} cityName={titleCase(e.cityKey)} />
           ))}

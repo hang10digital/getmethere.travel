@@ -57,7 +57,7 @@ export default function ResourcesHome() {
         <CitySection title={`Where to go in ${thisMonth.label}`} note={thisMonth.intro.split('.')[0] + '.'} more={{ href: wherePath(thisMonth) as Href, label: 'See all' }}>
           <WhereCards picks={thisMonth.picks.slice(0, 3)} />
         </CitySection>
-        <CitySection title="Latest news" note="What changed for travellers recently." more={{ href: '/resources/news', label: 'All news' }}>
+        <CitySection title="Latest news" note="What changed for travellers recently." more={{ href: '/resources/news', label: 'View all' }}>
           <NewsTiles posts={NEWS.slice(1, 4)} />
         </CitySection>
         {(['compare', 'services', 'before', 'airport', 'planes', 'people', 'trip'] as HowtoGroup[]).map((id) => {
@@ -69,7 +69,7 @@ export default function ResourcesHome() {
             </CitySection>
           );
         })}
-        <CitySection title="Handy tools" note="Live advisories, visas, delays and more." more={{ href: '/resources/tools', label: 'All tools' }}>
+        <CitySection title="Handy tools" note="Live advisories, visas, delays and more." more={{ href: '/resources/tools', label: 'View all' }}>
           <ToolCards
             items={[
               { href: '/resources/countries', icon: 'globe', title: 'Travel advisories and visas', note: 'Every country: advisory level, entry rules, plugs.' },

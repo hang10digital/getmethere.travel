@@ -442,7 +442,7 @@ function GetInspired() {
   if (!trips.length) return null;
   return (
     <View nativeID="inspired">
-      <Shelf title="Get inspired" hint="Trips other travellers love. Copy any and make it yours." more={{ href: '/world/trips', label: 'All trips' }}>
+      <Shelf title="Get inspired" hint="Trips other travellers love. Copy any and make it yours." more={{ href: '/world/trips', label: 'View all' }}>
         {trips.map((trip) => (
           <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={facts.get(trip.id)?.places[0] ?? ''} />
         ))}

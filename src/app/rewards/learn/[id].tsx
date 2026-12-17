@@ -83,7 +83,7 @@ export default function LearnScreen() {
         }
       />
 
-      <CitySection title="More points how-tos" more={{ href: '/rewards', label: 'All rewards guides' }}>
+      <CitySection title="More points how-tos" more={{ href: '/rewards', label: 'View all' }}>
         <LearnTiles guides={LEARN.filter((o) => o.id !== g.id)} />
       </CitySection>
     </Screen>
