@@ -5,12 +5,12 @@
  * guess from the distance (about 800 km/h plus 40 minutes for take-off and landing). Never Google.
  */
 import { airportCoords } from './airport-coords';
-import { geocode, metresBetween, type LatLng } from './geocode';
+import { geocodeCity, metresBetween, type LatLng } from './geocode';
 import { placeOf } from './geo';
 import { roadTable } from './roads';
 
 export async function cityPoint(name: string, country?: string): Promise<LatLng | null> {
-  const hit = await geocode(country ? `${name}, ${country}` : name);
+  const hit = await geocodeCity(name, country);
   if (hit) return hit;
   // Only the same country's city (Florence, Italy is not Florence, South Carolina).
   const p = placeOf(country ? `${name}, ${country}` : name) ?? placeOf(name);

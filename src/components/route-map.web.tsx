@@ -70,7 +70,11 @@ export function RouteMap({ stops, modes = [], ideas = [], onIdea, onStop, height
     void import('leaflet').then((mod) => {
       const L = (mod as unknown as { default?: typeof Leaflet }).default ?? (mod as unknown as typeof Leaflet);
       if (cancelled) return;
-      map = L.map(el, { scrollWheelZoom: false, worldCopyJump: true, attributionControl: true, zoomControl: false });
+      // + / − buttons and pinch zoom; the scroll wheel only zooms once the map is clicked, so the page still scrolls.
+      map = L.map(el, { scrollWheelZoom: false, worldCopyJump: true, attributionControl: true, zoomControl: true });
+      const m0 = map;
+      m0.on('click', () => m0.scrollWheelZoom.enable());
+      m0.on('mouseout', () => m0.scrollWheelZoom.disable());
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         className: scheme === 'dark' ? 'gmt-tiles-dark' : '',
