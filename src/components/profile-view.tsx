@@ -2,9 +2,9 @@ import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Accent, AccentTint, coverGradient, Radius, Spacing } from '@/constants/theme';
+import { Accent, coverGradient, Radius, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadItemsFor, loadProfileFriends } from '@/lib/api';
@@ -24,7 +24,7 @@ import { ProfileBadges, RankEmblem, RankPill } from './badge-ui';
 import { ListCard, useUserLists } from './list-ui';
 import { CardGrid } from './place-card';
 import { ThemedText } from './themed-text';
-import { TripCard, TripGrid } from './trip-card';
+import { TripCard, tripDays, TripGrid } from './trip-card';
 import { TripCover } from './trip-cover';
 import { Grid } from './ui';
 import { WorldMap } from './world-map';
@@ -91,6 +91,12 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
     </View>
   ) : null;
 
+  const styleChips = styles_.map((s) => (
+    <View key={s} style={[styles.pill, { backgroundColor: theme.backgroundElement }]}>
+      <ThemedText type="small">{s}</ThemedText>
+    </View>
+  ));
+
   const nameLines = (
     <>
       <ThemedText type="subtitle" style={styles.name}>
@@ -115,13 +121,14 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
         </ThemedText>
       ) : null}
       {styles_.length ? (
-        <View style={[styles.wrap, { marginTop: Spacing.two }]}>
-          {styles_.map((s) => (
-            <View key={s} style={[styles.pill, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="small">{s}</ThemedText>
-            </View>
-          ))}
-        </View>
+        // Phones: one sideways row out to the screen edges, so the next chip peeks in. Wider: they wrap.
+        narrow ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chipRow}>
+            {styleChips}
+          </ScrollView>
+        ) : (
+          <View style={[styles.wrap, { marginTop: Spacing.two }]}>{styleChips}</View>
+        )
       ) : own ? (
         <Prompt text="Pick your travel style" />
       ) : null}
@@ -129,7 +136,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   );
 
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, narrow && { gap: Spacing.four }]}>
       <View>
         <Banner trips={shownTrips} cover={user.profileCoverUrl} seed={user.id} narrow={narrow} />
         {narrow ? (
@@ -166,11 +173,15 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
         <Stat n={graph.following.length} label="Following" href={peopleHref('following')} />
       </View>
 
-      {now.map((t) => (
-        <NowCard key={t.id} trip={t} who={own ? 'You’re' : `${first}’s`} />
-      ))}
+      {now.length ? (
+        <TripRow narrow={narrow} width={width}>
+          {now.map((t) => (
+            <NowCard key={t.id} trip={t} />
+          ))}
+        </TripRow>
+      ) : null}
 
-      <TravelSection summary={summary} own={own} first={first} userId={user.id} trips={trips} />
+      <TravelSection summary={summary} own={own} first={first} userId={user.id} trips={trips} narrow={narrow} />
 
       {badges.earned.length || own ? (
         <Section title={own ? 'Your badges' : `${first}’s badges`}>
@@ -179,33 +190,33 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
       ) : null}
 
       {upcoming.length > 0 && (
-        <Section title="Up next" more={viewAll('next', upcoming.length)}>
-          <TripGrid>
-            {row('next', upcoming).map((t) => {
+        <Section title="Up next" more={narrow ? undefined : viewAll('next', upcoming.length)}>
+          <TripRow narrow={narrow} width={width}>
+            {(narrow ? upcoming : row('next', upcoming)).map((t) => {
               const d = daysUntil(t.startDate!);
               return <TripCard key={t.id} trip={t} note={[d !== null ? `Leaves ${countdown(d)}` : '', note(t)].filter(Boolean).join(' · ')} />;
             })}
-          </TripGrid>
+          </TripRow>
         </Section>
       )}
 
       {byTime.past.length > 0 && (
-        <Section title={own ? 'Where you’ve been' : `Where ${first}’s been`} more={viewAll('past', byTime.past.length)}>
-          <TripGrid>
-            {row('past', byTime.past).map((t) => (
+        <Section title={own ? 'Where you’ve been' : `Where ${first}’s been`} more={narrow ? undefined : viewAll('past', byTime.past.length)}>
+          <TripRow narrow={narrow} width={width}>
+            {(narrow ? byTime.past : row('past', byTime.past)).map((t) => (
               <TripCard key={t.id} trip={t} note={note(t) || undefined} />
             ))}
-          </TripGrid>
+          </TripRow>
         </Section>
       )}
 
       {live(byTime.undated).length > 0 && (
-        <Section title={own ? 'Still dreaming up' : 'Planning'} more={viewAll('undated', live(byTime.undated).length)}>
-          <TripGrid>
-            {row('undated', live(byTime.undated)).map((t) => (
+        <Section title={own ? 'Still dreaming up' : 'Planning'} more={narrow ? undefined : viewAll('undated', live(byTime.undated).length)}>
+          <TripRow narrow={narrow} width={width}>
+            {(narrow ? live(byTime.undated) : row('undated', live(byTime.undated))).map((t) => (
               <TripCard key={t.id} trip={t} note={note(t) || undefined} />
             ))}
-          </TripGrid>
+          </TripRow>
         </Section>
       )}
 
@@ -221,7 +232,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
         </Section>
       ) : null}
 
-      <UserLists userId={user.id} own={own} />
+      <UserLists userId={user.id} own={own} narrow={narrow} width={width} />
 
       {friends.length > 0 && (
         <Section title={own ? 'Your travel friends' : `${first}’s travel friends`} more={own ? { label: 'Manage', href: '/people?tab=friends' } : undefined}>
@@ -293,14 +304,14 @@ export function ProfileTeaser({ user, signedIn, actions }: { user: User; signedI
   );
 }
 
-/** Up to three trip photos side by side (one on phones), or a colour wash when there are none. */
+/** Up to three trip photos side by side (one, edge to edge, on phones), or a colour wash when there are none. */
 function Banner({ trips, cover, seed, narrow }: { trips: Trip[]; cover?: string; seed: string; narrow: boolean }) {
   // A cover photo picked in Edit profile wins; otherwise the best-liked trip covers.
   const photos = cover ? [{ id: 'cover', coverUrl: cover }] : [...trips].filter((t) => t.coverUrl).sort((a, b) => b.likes - a.likes);
   const shown = photos.slice(0, narrow ? 1 : 3);
-  const height = narrow ? 180 : 280;
+  const height = narrow ? 170 : 280;
   return (
-    <View style={[styles.banner, { height }]}>
+    <View style={[styles.banner, narrow && styles.bannerPhone, { height }]}>
       <LinearGradient colors={coverGradient(seed)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {shown.length > 0 ? (
         <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', gap: 3 }]}>
@@ -319,25 +330,39 @@ function Banner({ trips, cover, seed, narrow }: { trips: Trip[]; cover?: string;
   );
 }
 
-/** "Mark's in Lisbon right now": a trip happening today, big. */
-function NowCard({ trip, who }: { trip: Trip; who: string }) {
+/**
+ * A trip happening today: the photo with a small "Travelling now" label, then the name and how far into
+ * it they are ("Dec 11 to Dec 23 · Day 7 of 13") under the photo, so nothing big sits over the picture.
+ */
+function NowCard({ trip }: { trip: Trip }) {
+  const theme = useTheme();
+  const total = trip.startDate && trip.endDate ? tripDays(trip.startDate, trip.endDate) : 0;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const day = trip.startDate && total ? Math.min(total, Math.max(1, tripDays(trip.startDate, today))) : 0;
+  const when = [trip.startDate && trip.endDate ? formatRange(trip.startDate, trip.endDate) : '', day ? `Day ${day} of ${total}` : '']
+    .filter(Boolean)
+    .join(' · ');
   return (
     <Link href={`/trips/${trip.id}`} asChild>
-      <Pressable>
-        <TripCover trip={trip} height={200}>
-          <View style={styles.nowOverlay}>
-            <View style={styles.nowBadge}>
-              <View style={styles.liveDot} />
-              <ThemedText type="smallBold" style={{ color: Accent }}>
-                {who} travelling now
-              </ThemedText>
-            </View>
-            <ThemedText style={styles.nowTitle}>{trip.title}</ThemedText>
-            {trip.startDate && trip.endDate ? (
-              <ThemedText style={styles.nowDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText>
-            ) : null}
+      {/* One flat style object: Link asChild hands it to the <a> on web, where an array crashes the page. */}
+      <Pressable style={StyleSheet.flatten([styles.nowCard, { backgroundColor: theme.backgroundElement }])}>
+        <TripCover trip={trip} height={150}>
+          <View style={styles.nowPill}>
+            <View style={styles.liveDot} />
+            <ThemedText style={styles.nowPillText}>TRAVELLING NOW</ThemedText>
           </View>
         </TripCover>
+        <View style={styles.nowBody}>
+          <ThemedText type="smallBold" style={styles.nowTitle} numberOfLines={1}>
+            {trip.title}
+          </ThemedText>
+          {when ? (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {when}
+            </ThemedText>
+          ) : null}
+        </View>
       </Pressable>
     </Link>
   );
@@ -372,7 +397,21 @@ function Stat({ n, label, sub, href }: { n: number; label: string; sub?: string;
  * of the UN's 195, continents, distance flown, flights, nights away, trips, cities, places) and a few fun
  * facts. Only trips that have ended count. Others see numbers from public trips only.
  */
-function TravelSection({ summary, own, first, userId, trips }: { summary: TravelSummary; own?: boolean; first: string; userId: string; trips: Trip[] }) {
+function TravelSection({
+  summary,
+  own,
+  first,
+  userId,
+  trips,
+  narrow,
+}: {
+  summary: TravelSummary;
+  own?: boolean;
+  first: string;
+  userId: string;
+  trips: Trip[];
+  narrow: boolean;
+}) {
   const theme = useTheme();
   const s = summary;
   if (!s.countries.length && !s.past.length) {
@@ -448,15 +487,18 @@ function TravelSection({ summary, own, first, userId, trips }: { summary: Travel
           })}
         </Grid>
       ) : null}
-      <ThemedText type="small" themeColor="textSecondary" style={styles.footnote}>
-        {[
-          'Counts trips that have ended, plus countries added to the profile.',
-          `Out of the UN’s ${UN_COUNTRIES} countries; places like Puerto Rico or Hong Kong show on the map but not in the count.`,
-          own ? 'Others see numbers from your public trips only.' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      </ThemedText>
+      {/* The fine print on how things are counted: computers only, phones keep to the numbers. */}
+      {narrow ? null : (
+        <ThemedText type="small" themeColor="textSecondary" style={styles.footnote}>
+          {[
+            'Counts trips that have ended, plus countries added to the profile.',
+            `Out of the UN’s ${UN_COUNTRIES} countries; places like Puerto Rico or Hong Kong show on the map but not in the count.`,
+            own ? 'Others see numbers from your public trips only.' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </ThemedText>
+      )}
     </Section>
   );
 }
@@ -484,17 +526,44 @@ function DreamTile({ place, width }: { place: string; width: `${number}%` }) {
 }
 
 /** Their lists ("Top 10 breakfast spots in San Diego"). Yours include private ones. */
-function UserLists({ userId, own }: { userId: string; own?: boolean }) {
+function UserLists({ userId, own, narrow, width }: { userId: string; own?: boolean; narrow: boolean; width: number }) {
   const { lists } = useUserLists(userId);
   if (!lists.length) return null;
+  const cards = lists.map((l) => <ListCard key={l.id} list={l} showOwner={false} />);
   return (
     <Section title={own ? 'Your lists' : 'Lists'}>
-      <CardGrid>
-        {lists.map((l) => (
-          <ListCard key={l.id} list={l} showOwner={false} />
-        ))}
-      </CardGrid>
+      {narrow && cards.length > 1 ? <SwipeRow width={width}>{cards}</SwipeRow> : <CardGrid>{cards}</CardGrid>}
     </Section>
+  );
+}
+
+/** Trip cards: a grid on wider screens, one sideways row on phones with the next card peeking in. */
+function TripRow({ narrow, width, children }: { narrow: boolean; width: number; children: ReactNode[] }) {
+  if (!narrow || children.length < 2) return <TripGrid>{children}</TripGrid>;
+  return <SwipeRow width={width}>{children}</SwipeRow>;
+}
+
+/**
+ * A phone row out to the screen edges that scrolls sideways. Each card is most of the screen wide so the
+ * next one peeks in, and a swipe stops with a card's left edge on the page edge.
+ */
+function SwipeRow({ width, children }: { width: number; children: ReactNode[] }) {
+  const card = Math.round((width - Spacing.four * 2) * 0.86);
+  const gap = Spacing.three;
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      snapToInterval={card + gap}
+      decelerationRate="fast"
+      style={styles.swipe}
+      contentContainerStyle={[styles.swipeRow, { gap }]}>
+      {children.map((c, i) => (
+        <View key={i} style={{ width: card }}>
+          {c}
+        </View>
+      ))}
+    </ScrollView>
   );
 }
 
@@ -602,11 +671,28 @@ const styles = StyleSheet.create({
   factLabel: { textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11 },
   factValue: { fontSize: 16, lineHeight: 22 },
   footnote: { fontSize: 12, lineHeight: 17 },
-  nowOverlay: { flex: 1, justifyContent: 'flex-end', padding: Spacing.four, gap: Spacing.one },
-  nowBadge: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, alignSelf: 'flex-start', backgroundColor: AccentTint, borderRadius: 999, paddingVertical: 4, paddingHorizontal: Spacing.three },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Accent },
-  nowTitle: { color: '#ffffff', fontSize: 26, lineHeight: 32, fontWeight: '700' },
-  nowDates: { color: '#ffffff', opacity: 0.9 },
+  nowCard: { borderRadius: 16, overflow: 'hidden' },
+  nowPill: {
+    position: 'absolute',
+    top: Spacing.three,
+    left: Spacing.three,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 2,
+  },
+  nowPillText: { color: Accent, fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 0.6 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Accent },
+  nowBody: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, gap: 2 },
+  nowTitle: { fontSize: 16, lineHeight: 22 },
+  bannerPhone: { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four },
+  chipScroll: { marginTop: Spacing.two, marginHorizontal: -(Spacing.four + Spacing.two), flexGrow: 0 },
+  chipRow: { gap: Spacing.two, paddingHorizontal: Spacing.four + Spacing.two },
+  swipe: { marginHorizontal: -Spacing.four, flexGrow: 0 },
+  swipeRow: { paddingHorizontal: Spacing.four },
   teaser: { alignItems: 'center', gap: Spacing.two, padding: Spacing.six, borderRadius: 20 },
   teaserActions: { flexDirection: 'row', gap: Spacing.four, marginTop: Spacing.two },
   signIn: { backgroundColor: Accent, paddingVertical: Spacing.two, paddingHorizontal: Spacing.four, borderRadius: Radius.button, marginTop: Spacing.two },
