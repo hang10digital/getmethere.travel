@@ -159,7 +159,8 @@ export function FlightDealRow({ deal: d, dream, points }: { deal: FlightDeal; dr
             flexGrow: 1,
             justifyContent: 'space-between',
             marginLeft: 0,
-            flexWrap: 'nowrap',
+            flexWrap: 'wrap',
+            gap: 10,
           },
         ]}
       >
@@ -317,7 +318,7 @@ const styles = StyleSheet.create({
     gap: 16,
     marginLeft: 'auto',
   },
-  actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 1, minWidth: 0 },
   plus: {
     width: 32,
     height: 32,
