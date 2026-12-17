@@ -23,6 +23,7 @@ import { AreaMissing, areaPlace, useAreaFeatured, useAreaScope } from '@/compone
 import { areaHref } from '@/lib/page-links';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
+import { LookGroup } from '@/components/look-group';
 
 
 type Sort = 'stayed' | 'top' | 'loved' | 'cheap' | 'fancy' | 'az';
@@ -185,6 +186,7 @@ export function StaysScreen({ areaKey }: { /** Just one neighbourhood's hotels (
 
   return (
     <Screen>
+      <LookGroup>
       <SubpageHead
         city={city}
         title={heading}
@@ -267,6 +269,7 @@ export function StaysScreen({ areaKey }: { /** Just one neighbourhood's hotels (
       )}
         </>
       )}
+      </LookGroup>
     </Screen>
   );
 }

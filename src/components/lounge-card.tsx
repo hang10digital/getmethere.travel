@@ -12,6 +12,7 @@ import { useStandInPool, type StockPhoto } from '@/lib/stock-photos';
 import { useThingStats } from './heart-button';
 import { CardStats } from './card-stats';
 import { AddToTripButton } from './save-to-trip';
+import { LookLink } from './look-group';
 import { Shelf } from './shelf';
 import { ThemedText } from './themed-text';
 
@@ -78,7 +79,7 @@ export function LoungeCard({ lounge, note, access }: { lounge: Lounge; note?: st
   const stats = useThingStats('lounge', lounge.id);
   const city = airportByCode(lounge.airport)?.city;
   return (
-    <Link href={`/lounges/${lounge.id}`} asChild>
+    <LookLink href={`/lounges/${lounge.id}`} look={{ kind: 'lounge', id: lounge.id, photo: photo.stock ? undefined : photo.url }}>
       <Pressable style={styles.card}>
         <View>
           <LoungePhoto lounge={lounge} url={photo.url} height={170} />
@@ -127,7 +128,7 @@ export function LoungeCard({ lounge, note, access }: { lounge: Lounge; note?: st
           />
         </View>
       </Pressable>
-    </Link>
+    </LookLink>
   );
 }
 

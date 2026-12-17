@@ -24,6 +24,7 @@ import { hasPickedPhoto, mixSlides, turn } from '@/lib/slide-rules';
 import { MONTHS } from '@/lib/where-to-go';
 import type { SampleDay } from '@/lib/discover';
 import type { TravelList } from '@/lib/lists';
+import { LookGroup } from '@/components/look-group';
 
 /**
  * Discover → World → Home, the page World opens on: a slider that refreshes itself daily (slide-rules.ts):
@@ -154,6 +155,7 @@ export default function CitiesHomeScreen() {
 
   return (
     <Screen>
+      <LookGroup>
       <WorldTabs active="home" intro="Countries and cities travellers go to, and what they do there, from real trips." />
 
       <HomeSlider slides={slides} />
@@ -225,6 +227,7 @@ export default function CitiesHomeScreen() {
       <CitySection title="More ways to explore" note="Every way into our country and city guides, in one place.">
         <ToolCards items={DOORS} max={3} />
       </CitySection>
+      </LookGroup>
     </Screen>
   );
 }

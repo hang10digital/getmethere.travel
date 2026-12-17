@@ -16,6 +16,7 @@ import type { TravelList } from '@/lib/lists';
 import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
 import { Accent, Spacing } from '@/constants/theme';
 import { usePageMeta } from '@/lib/page-meta';
+import { LookGroup } from '@/components/look-group';
 
 const SORTS: { value: LibrarySort; label: string }[] = [
   { value: 'popular', label: 'Popular' },
@@ -110,6 +111,7 @@ export default function DiscoverListsScreen() {
 
   return (
     <Screen>
+      <LookGroup>
       <WorldTabs active="lists" intro="Travellers' favourite spots, ranked and explained. Find one for where you're going." />
       <FilterBar
         search={
@@ -163,6 +165,7 @@ export default function DiscoverListsScreen() {
           </View>
         </>
       )}
+      </LookGroup>
     </Screen>
   );
 }

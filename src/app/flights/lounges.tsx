@@ -21,6 +21,7 @@ import { selectCurrentUser, selectMyTrips, selectMyWallet, selectThingStats, use
 import { todayIso } from '@/lib/city-events';
 import { walletSize } from '@/lib/wallet';
 import { usePageMeta } from '@/lib/page-meta';
+import { LookGroup } from '@/components/look-group';
 
 type LoungeSort = 'foryou' | 'rated' | 'saved' | 'standout' | 'airport' | 'az' | 'terminal';
 const SORTS: { value: LoungeSort; label: string }[] = [
@@ -167,6 +168,7 @@ export default function LoungesScreen() {
 
   return (
     <Screen>
+      <LookGroup>
       <FlightTabs
         active="lounges"
         intro={`${LOUNGES.length} lounges at ${AIRPORTS.length} airports, from Priority Pass stops to first class terminals, and which ones your cards, memberships and status get you into.`}
@@ -263,6 +265,7 @@ export default function LoungesScreen() {
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
         A starter guide to major airports. Guest rules, visit limits and hours change often, so check with the lounge before you go.
       </ThemedText>
+      </LookGroup>
     </Screen>
   );
 }

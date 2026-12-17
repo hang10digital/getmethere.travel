@@ -21,7 +21,8 @@ import { pickFor } from '@/lib/plan-photo';
 import { standInFor, useStandInPool } from '@/lib/stock-photos';
 
 import { BookLinks } from './book-links';
-import { cityHref, PlacePhoto, THING_PHOTO, placeHeart, placeHref, placeLink, usePlaceNumbers } from './place-card';
+import { cityHref, PlacePhoto, THING_PHOTO, placeHeart, placeHref, placeLink, placeLook, usePlaceNumbers } from './place-card';
+import { LookLink } from './look-group';
 import { CardStats } from './card-stats';
 import { FeaturedBadge, useFeaturedView } from './featured';
 import { LineIcon, type LineIconName } from './line-icon';
@@ -518,7 +519,7 @@ export function ThingCard({
     <View
       style={[styles.thing, highlight && { transform: [{ translateY: -2 }] }]}
       {...({ onMouseEnter: () => onHover?.(true), onMouseLeave: () => onHover?.(false) } as object)}>
-      <Link href={placeLink(place)} asChild>
+      <LookLink href={placeLink(place)} look={placeLook(place)}>
         <Pressable onPress={onFeaturedTap}>
           <View style={highlight ? { borderRadius: 18, boxShadow: `0 0 0 3px ${Accent}` } as object : undefined}>
             <PlacePhoto place={place} id={place.key} height={photoHeight} />
@@ -530,7 +531,7 @@ export function ThingCard({
             </ThemedText>
           </View>
         </Pressable>
-      </Link>
+      </LookLink>
       <AddToTripButton place={place} />
       {kicker || meta ? (
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
@@ -629,7 +630,7 @@ export function DayPreview({ day, showCity }: { day: SampleDay; /** Name its cit
   // A day of loose plans only still gets photos (stock ones), never a blank grey strip.
   const photos = placed.length ? placed : stops.slice(0, 3);
   return (
-    <Link href={dayHref(day)} asChild>
+    <LookLink href={dayHref(day)} look={{ kind: 'day', cityKey: day.cityKey, dayId: day.id, title: day.title, stops: stops.map((s) => s.name), photo: dayHeart(day).photoUrl, month: monthName(day.day) }}>
       <Pressable style={StyleSheet.flatten([styles.dayCard, { borderColor: theme.backgroundSelected }])}>
         <View style={styles.strip}>
           {photos.length ? (
@@ -654,9 +655,11 @@ export function DayPreview({ day, showCity }: { day: SampleDay; /** Name its cit
           </View>
         </View>
       </Pressable>
-    </Link>
+    </LookLink>
   );
 }
+
+const monthName = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleString('en', { month: 'long', timeZone: 'UTC' });
 
 /** What a heart on a sample day keeps (key "<city key>|<day id>"). */
 export const dayHeart = (day: SampleDay): Heartable => ({

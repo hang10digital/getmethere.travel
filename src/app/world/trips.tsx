@@ -24,6 +24,7 @@ import { followGraph, friendLists, selectCurrentUser, selectFollowEdges, selectF
 import type { Trip } from '@/lib/types';
 import { askToJoin } from '@/lib/join-prompt';
 import { usePageMeta } from '@/lib/page-meta';
+import { LookGroup } from '@/components/look-group';
 
 type Sort = 'popular' | 'newest' | 'copied' | 'saved';
 const SORTS: { value: Sort; label: string }[] = [
@@ -178,6 +179,7 @@ export default function TripsExploreScreen() {
 
   return (
     <Screen>
+      <LookGroup>
       <WorldTabs active="trips" intro="See where other travellers are going and how they plan it. Copy any trip and make it yours." />
 
       <FilterBar
@@ -327,6 +329,7 @@ export default function TripsExploreScreen() {
         </>
       )}
       <FindPlannerLink />
+      </LookGroup>
     </Screen>
   );
 }

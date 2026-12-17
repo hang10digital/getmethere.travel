@@ -19,6 +19,7 @@ import { Photo } from "@/components/place-card";
 import { PlaceInfoSheet } from "@/components/place-info-sheet";
 import { ResourcePreview } from "@/components/resource-sheet";
 import { RouteLook } from "@/components/route-look";
+import { LoungeLook, QuestionLook } from "@/components/more-looks";
 import { asItem } from "@/components/save-to-trip";
 import { SheetGrab, useSwipeDown } from "@/components/swipe-sheet";
 import { ThemedText } from "@/components/themed-text";
@@ -32,6 +33,7 @@ import { openPartner } from "@/lib/affiliate";
 import { copyTrip, PlanLimitError } from "@/lib/api";
 import { askCardPath, PHOTO_CARD_KINDS, type AskCard } from "@/lib/ask-cards";
 import { airlineLogoUrl } from "@/lib/airlines";
+import { loungeById } from "@/lib/lounges";
 import { buildHref, routeStayIdeas } from "@/lib/route-plan";
 import { areaHeartKey, dayHeartKey, guideHeartKey } from "@/lib/hearts";
 import { askToJoin } from "@/lib/join-prompt";
@@ -41,10 +43,21 @@ import type { TripResource } from "@/lib/trip-resources";
 import type { Category, ItineraryItem } from "@/lib/types";
 
 /** The cards a quick look can show: the ones with a page of their own (or a ticket link). */
-export type LookCard = Extract<
-  AskCard,
-  { kind: (typeof PHOTO_CARD_KINDS)[number] }
->;
+export type AskLookCard = Extract<AskCard, { kind: (typeof PHOTO_CARD_KINDS)[number] }>;
+export type LookCard =
+  | AskLookCard
+  /** A traveller question (Explore → Questions): the question, then its answers. */
+  | { kind: "question"; id: string; body: string; where: string }
+  /** An airport lounge (Flights → Lounges): hours, who gets in, what's there. */
+  | { kind: "lounge"; id: string; photo?: string };
+
+/** The page a quick look's View details opens. */
+const lookPath = (card: LookCard): string | null =>
+  card.kind === "question"
+    ? `/questions/${card.id}`
+    : card.kind === "lounge"
+      ? `/lounges/${card.id}`
+      : askCardPath(card);
 
 const SIDE_W = 460;
 const BIG_KEY = "quick-look-big";
@@ -88,6 +101,8 @@ const KICKER: Record<LookCard["kind"], string> = {
   howto: "Points how-to",
   event: "Event",
   route: "Route",
+  question: "Question",
+  lounge: "Lounge",
 };
 
 const resourceOf = (
@@ -155,7 +170,7 @@ export function AskQuickLook({
   }, [index, count, onIndex, onClose]);
 
   if (!card) return null;
-  const path = askCardPath(card);
+  const path = lookPath(card);
   const openFull = () => {
     onClose();
     if (path) router.push(path as Href);
@@ -319,6 +334,8 @@ export function AskQuickLook({
 
 /** The card's own look: title and facts, then what's in it. */
 function Body({ card, big }: { card: LookCard; big?: boolean }) {
+  if (card.kind === "question") return <QuestionLook card={card} />;
+  if (card.kind === "lounge") return <LoungeLook id={card.id} photo={card.photo} />;
   if (card.kind === "city") {
     const facts = [
       card.trips
@@ -828,6 +845,31 @@ function Actions({
         withLabel
       />
     );
+  } else if (card.kind === "lounge") {
+    const lounge = loungeById(card.id);
+    if (lounge) {
+      add = () =>
+        openTripPicker({
+          name: lounge.name,
+          items: [
+            {
+              category: "other",
+              subtype: "lounge",
+              title: lounge.name,
+              day: null,
+              time: null,
+              details: { location: `${lounge.airport}, ${lounge.terminal}`, loungeId: lounge.id, photoUrl: card.photo },
+            },
+          ],
+        });
+      save = (
+        <HeartButton
+          thing={{ kind: "lounge", key: lounge.id, name: lounge.name, location: `${lounge.airport} · ${lounge.terminal}`, photoUrl: card.photo }}
+          look="text"
+          withLabel
+        />
+      );
+    }
   } else if (card.kind === "event") {
     const place = {
       title: card.name,
@@ -936,7 +978,7 @@ function Actions({
         ) : null}
         {onOpenFull ? (
           <Button
-            label={card.kind === "route" ? "View details" : "Open full page"}
+            label="View details"
             variant={add ? "tertiary" : "primary"}
             onPress={onOpenFull}
             style={{ alignSelf: "center", marginLeft: Spacing.two }}
