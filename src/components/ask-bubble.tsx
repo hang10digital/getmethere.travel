@@ -12,6 +12,7 @@ import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { ASK_CREDITS, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
 import { askPageFor, closeAskBubble, newPanelChat, setBubblePageMode, setBubbleTripMode, useBubblePageMode, useBubbleTripMode, usePageAi, NO_BUBBLE, openAskBubble, setAskBubbleBig, useAskBubbleBig, usePanelHasChat, pageStarters, pickIdeas, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
@@ -177,6 +178,7 @@ function Panel({
   children: React.ReactNode;
 }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const insets = useSafeAreaInsets();
   const hasChat = usePanelHasChat() && tabs?.on !== true;
   const swipe = useSwipeDown(closeAskBubble, phone);
@@ -250,7 +252,7 @@ function Panel({
     return (
       <View style={[styles.cover, !open && styles.gone]} pointerEvents={open ? 'auto' : 'none'}>
         <Pressable style={styles.backdrop} onPress={closeAskBubble} accessibilityLabel="Close Ask AI" />
-        <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }]} accessibilityViewIsModal>
+        <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }, edge]} accessibilityViewIsModal>
           <SheetGrab onClose={closeAskBubble} />
           {head}
           {body}

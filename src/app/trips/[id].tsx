@@ -65,6 +65,7 @@ import { NotFoundView } from '@/components/not-found-view';
 import { MakeItYours } from '@/components/join-sheet';
 import { TravelLoading } from '@/components/travel-loading';
 import { useLoad } from '@/hooks/use-load';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import {
   addItem,
   copyTrip,
@@ -306,6 +307,7 @@ export default function TripScreen() {
   // Phones: a smaller cover title, so the photo still shows.
   const phone = winW < 640;
   const theme = useTheme();
+  const edge = usePopupEdge();
   const [filter, setFilter] = useState<Filter>('all');
   // Photos, Cards and List: days fold by a tap on their header (one shared set, so switching views keeps it).
   // Until someone folds or opens one, days already past are folded while the trip is still going; a trip
@@ -1700,7 +1702,7 @@ export default function TripScreen() {
       ) : null}
       {checking ? (
         <ItemSheet onClose={() => setChecking(false)}>
-          <View style={[styles.checkSheet, { backgroundColor: theme.background }]}>
+          <View style={[styles.checkSheet, { backgroundColor: theme.background }, edge]}>
             <View style={styles.checkSheetHead}>
               <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
                 Check my trip

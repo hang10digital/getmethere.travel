@@ -27,6 +27,7 @@ import {
   type Skin,
 } from "@/lib/avatars";
 import type { BadgeReport } from "@/lib/badges";
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 
 /**
  * Every traveller skin: the ones you've unlocked to pick from, the rest greyed with a lock and the badge or
@@ -197,6 +198,7 @@ export function SkinSheet({
   report: BadgeReport | undefined;
 }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const [picked, setPicked] = useState(value);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -225,7 +227,7 @@ export function SkinSheet({
         accessibilityLabel="Close"
       >
         <Pressable
-          style={[styles.sheet, { backgroundColor: theme.background }]}
+          style={[styles.sheet, { backgroundColor: theme.background }, edge]}
           onPress={() => {}}
         >
           <View style={styles.head}>

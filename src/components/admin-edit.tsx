@@ -4,6 +4,7 @@ import { Linking, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions,
 
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { useIsAdmin } from '@/lib/admin';
 import { adminSetPlacePhoto, type PlaceToRemember } from '@/lib/api';
 import { AIRPORTS, BUILT_IN_LOUNGES, loungeDetails, newLoungeId, type Lounge, type LoungeEdit } from '@/lib/lounges';
@@ -46,6 +47,7 @@ export function AdminEditButton({ label = 'Edit', onPress }: { label?: string; o
 /** A panel that slides over the page: on the right on desktop, full width on phones. */
 export function EditSheet({ title, note, onClose, children, kicker = 'ADMIN' }: { title: string; note?: string; onClose: () => void; children: ReactNode; kicker?: string }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const { width } = useWindowDimensions();
   const wide = width >= 760;
   const swipe = useSwipeDown(onClose, !wide);
@@ -53,7 +55,7 @@ export function EditSheet({ title, note, onClose, children, kicker = 'ADMIN' }: 
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.backdrop, wide ? styles.backdropWide : null]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }, wide ? styles.sheetWide : styles.sheetPhone]}>
+        <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }, wide ? styles.sheetWide : styles.sheetPhone, edge]}>
           <View style={styles.sheetHead}>
             <View style={{ flex: 1 }}>
               <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>

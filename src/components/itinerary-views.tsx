@@ -5,6 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions
 
 import { Accent, coverGradient, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import type { SpanMarker } from '@/lib/essentials';
 import { journey, routeLabel } from '@/lib/flight-times';
 import { usePlanPhoto } from '@/lib/plan-photo';
@@ -764,6 +765,7 @@ export function ItemSheet({
 }) {
   // Phones: a full-width sheet from the bottom with little padding, so the plan gets the whole width.
   const phone = useWindowDimensions().width < 560;
+  const edge = usePopupEdge();
   // Phones: swipe down closes it (the grab bar sits on the card, or above the plan card over the backdrop).
   const swipe = useSwipeDown(onClose, phone);
   return (
@@ -772,7 +774,7 @@ export function ItemSheet({
       <View style={[styles.sheetWrap, phone && styles.sheetWrapPhone]} pointerEvents="box-none">
         <ScrollView
           ref={swipe}
-          style={[styles.sheet, panel && { ...panel, borderRadius: 18 }, phone && styles.sheetPhone, phone && panel && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }]}
+          style={[styles.sheet, panel && { ...panel, borderRadius: 18 }, phone && styles.sheetPhone, phone && panel && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }, panel && edge]}
           contentContainerStyle={{ padding: phone ? Spacing.two : Spacing.three, paddingBottom: phone ? Spacing.four : Spacing.three, paddingTop: phone ? 0 : Spacing.three }}>
           {phone ? <SheetGrab onClose={onClose} light={!panel} /> : null}
           {children}

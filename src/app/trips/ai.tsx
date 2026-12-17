@@ -6,6 +6,7 @@ import { FindPlannerLink } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
 import { useMic } from '@/components/mic-button';
 import { Button, ErrorText, Screen, Segmented } from '@/components/ui';
+import type { LineIconName } from '@/components/line-icon';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -494,10 +495,10 @@ export default function PlanWithAiScreen() {
 }
 
 type DraftLayout = 'cards' | 'photos' | 'list';
-const LAYOUTS: { value: DraftLayout; label: string }[] = [
-  { value: 'cards', label: 'Cards' },
-  { value: 'photos', label: 'Photos' },
-  { value: 'list', label: 'List' },
+const LAYOUTS: { value: DraftLayout; label: string; icon: LineIconName }[] = [
+  { value: 'cards', label: 'Cards', icon: 'grid' },
+  { value: 'photos', label: 'Photos', icon: 'image' },
+  { value: 'list', label: 'List', icon: 'list' },
 ];
 
 /** The plan under the hero: the brief and checks, then day by day, with the chat beside it on wide screens. */

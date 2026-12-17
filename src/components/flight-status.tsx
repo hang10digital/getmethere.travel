@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 
 import { Accent, Danger, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { airlineCodeOf } from '@/lib/airlines';
 import { useTripFlightStatus } from '@/lib/flight-alerts';
 import { CLAIM_STEPS, claimLink, flightRights, RULES_CHECKED } from '@/lib/flight-rights';
@@ -133,6 +134,7 @@ export function RightsLink({ item }: { item: ItineraryItem }) {
 
 export function RightsSheet({ seg, live, airline, onClose }: { seg: Segment; live: FlightLive | null; airline?: string; onClose: () => void }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const code = airlineCodeOf(seg.airline ?? airline, seg.flightNumber);
   const late = live?.arrDelay ?? live?.delay;
   const rules = flightRights({ from: seg.fromAirport?.code, to: seg.toAirport?.code, airlineCode: code, arrivalDelay: late, cancelled: live?.state === 'cancelled' });
@@ -143,7 +145,7 @@ export function RightsSheet({ seg, live, airline, onClose }: { seg: Segment; liv
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.wrap} pointerEvents="box-none">
-        <ScrollView style={[styles.sheet, { backgroundColor: theme.background }]} contentContainerStyle={styles.content}>
+        <ScrollView style={[styles.sheet, { backgroundColor: theme.background }, edge]} contentContainerStyle={styles.content}>
           <View style={styles.header}>
             <View style={{ gap: 2, flex: 1 }}>
               <ThemedText type="subtitle" style={{ fontSize: 24 }}>

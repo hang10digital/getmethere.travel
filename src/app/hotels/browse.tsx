@@ -3,14 +3,14 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { QuietLinks } from '@/components/brand-ui';
-import { HotelDealCard } from '@/components/hotel-deal-card';
+import { HotelDealCard, HotelDealRow } from '@/components/hotel-deal-card';
 import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
 import { FilterBar, MultiSelect, SearchBox, SearchDrop } from '@/components/explore-ui';
 import { HotelTabs } from '@/components/hotel-tabs';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
-import { Chip, Screen } from '@/components/ui';
+import { Chip, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { townOf, useNextTrip } from '@/lib/hotel-search';
 import { daysUntil } from '@/lib/dates';
@@ -25,7 +25,7 @@ import { hotelProgramOf, programById } from '@/lib/wallet';
 import { usePageMeta } from '@/lib/page-meta';
 import type { AiField } from '@/lib/discover-ai';
 
-type Sort = 'picked';
+type Sort = 'picked' | 'name' | 'city' | 'class' | 'priceUp' | 'priceDown';
 /** The big chains, by loyalty program, plus everything else. */
 const BRANDS: { value: string; label: string }[] = [
   { value: 'hilton', label: 'Hilton' },
@@ -36,7 +36,14 @@ const BRANDS: { value: string; label: string }[] = [
   { value: 'independent', label: 'Independent' },
 ];
 const brandOf = (name: string) => hotelProgramOf(name)?.id ?? 'independent';
-const SORTS: { value: Sort; label: string }[] = [{ value: 'picked', label: 'Our picks' }];
+const SORTS: { value: Sort; label: string }[] = [
+  { value: 'picked', label: 'Our picks' },
+  { value: 'class', label: 'Highest class' },
+  { value: 'priceUp', label: 'Price guide: low to high' },
+  { value: 'priceDown', label: 'Price guide: high to low' },
+  { value: 'city', label: 'City A to Z' },
+  { value: 'name', label: 'Name A to Z' },
+];
 
 /**
  * Explore → Hotels: hotels we like, with your loyalty status shown on the chains you belong to.
@@ -54,6 +61,7 @@ export default function HotelsScreen() {
   const [price, setPrice] = useState<string[]>([]);
   const [style, setStyle] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>('picked');
+  const [view, setView] = useState<'cards' | 'list'>('cards');
 
   const dreams = user?.dreamDestinations ?? [];
   const cityKeys = useKnownCities(SAMPLE_HOTEL_DEALS.map((d) => cityKeyOf(d.city) ?? ''));
@@ -80,7 +88,17 @@ export default function HotelsScreen() {
     (!f.stars.length || f.stars.includes(starsOf(d))) &&
     (!f.price.length || f.price.includes(priceOf(d))) &&
     (!f.style.length || f.style.includes(stayStyle({ title: d.name, subtype: 'hotel' })));
-  const results = SAMPLE_HOTEL_DEALS.filter(keep({ q, mine, brand, country, stars, price, style })).sort((a, b) => Number(isDream(dreams, b.city, b.country)) - Number(isDream(dreams, a.city, a.country)));
+  // Our picks put your dream places first. Hotels with no class or price guide go last on those sorts.
+  const num = (v: string, none: number) => (v ? Number(v) : none);
+  const order: Record<Sort, (a: HotelDeal, b: HotelDeal) => number> = {
+    picked: (a, b) => Number(isDream(dreams, b.city, b.country)) - Number(isDream(dreams, a.city, a.country)),
+    class: (a, b) => num(starsOf(b), 0) - num(starsOf(a), 0),
+    priceUp: (a, b) => num(priceOf(a), 99) - num(priceOf(b), 99),
+    priceDown: (a, b) => num(priceOf(b), 0) - num(priceOf(a), 0),
+    city: (a, b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name),
+    name: (a, b) => a.name.localeCompare(b.name),
+  };
+  const results = SAMPLE_HOTEL_DEALS.filter(keep({ q, mine, brand, country, stars, price, style })).sort(order[sort]);
   const activeCount = [mine, brand.length, country.length, stars.length, price.length, style.length].filter(Boolean).length;
   const filtered = !!(q || activeCount);
   const starOptions = [5, 4, 3, 2, 1]
@@ -156,7 +174,22 @@ export default function HotelsScreen() {
             )}
           />
         }
-        count={matched.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined} sorts={SORTS} sort={sort} onSort={setSort}>
+        count={matched.length} noun={['hotel', 'hotels']} onClear={filtered ? clear : undefined}
+        sorts={SORTS}
+        sort={sort}
+        onSort={setSort}
+        end={
+          <Segmented
+            options={[
+              { value: 'cards', label: 'Cards', icon: 'grid' },
+              { value: 'list', label: 'List', icon: 'list' },
+            ]}
+            value={view}
+            onChange={setView}
+            accessibilityLabel="Show hotels as"
+            small
+          />
+        }>
         <MultiSelect label="Brand" values={brand} options={BRANDS} onChange={setBrand} />
         <MultiSelect label="Country" values={country} options={countries.map((c) => ({ value: c, label: c }))} onChange={setCountry} />
         {starOptions.length > 0 && <MultiSelect label="Class" values={stars} options={starOptions} onChange={setStars} />}
@@ -188,11 +221,29 @@ export default function HotelsScreen() {
         </>
       ) : null}
       {matched.length === 0 && <ThemedText themeColor="textSecondary">{ai.matches ? 'Nothing here fits that question. Try asking it another way.' : 'No hotels match. Try fewer filters.'}</ThemedText>}
-      <CardGrid>
-        {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
-          <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
-        ))}
-      </CardGrid>
+      {view === 'list' ? (
+        <View style={{ gap: Spacing.two }}>
+          {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
+            <HotelDealRow
+              key={d.id}
+              deal={d}
+              wallet={wallet}
+              dream={isDream(dreams, d.city, d.country)}
+              facts={{
+                stars: starsOf(d),
+                price: priceOf(d) ? priceLabel(Number(priceOf(d))) : undefined,
+                style: stayStyle({ title: d.name, subtype: 'hotel' }) || undefined,
+              }}
+            />
+          ))}
+        </View>
+      ) : (
+        <CardGrid>
+          {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
+            <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
+          ))}
+        </CardGrid>
+      )}
     </Screen>
   );
 }

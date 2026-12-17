@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } fro
 import { Image } from '@/components/image';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { canMakeShareImage, makeShareImage, saveOrShareImage, SHARE_SIZES, type ShareCardInput, type ShareFormat } from '@/lib/share-image';
 import { canNativeShare, copyText, nativeShare } from '@/lib/share';
 
@@ -32,6 +33,7 @@ export function ShareCardSheet({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const [format, setFormat] = useState<ShareFormat>('story');
   const [preview, setPreview] = useState<{ format: ShareFormat; url: string; blob: Blob } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export function ShareCardSheet({
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={[styles.sheet, { backgroundColor: theme.background }]} onPress={(e) => e.stopPropagation()}>
+        <Pressable style={[styles.sheet, { backgroundColor: theme.background }, edge]} onPress={(e) => e.stopPropagation()}>
           <ScrollView contentContainerStyle={{ gap: Spacing.three }}>
             <View style={styles.head}>
               <ThemedText type="smallBold" style={{ fontSize: 18 }}>

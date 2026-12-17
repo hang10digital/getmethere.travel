@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Accent, AccentTint, Danger, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { addTripPeople, getInviteCode, tripCanInvite, tripPeople, getInviteRole, inviteByEmail, removeMember, requestFriend, setInviteRole, setMemberRole, setRsvp, updateTrip } from '@/lib/api';
 import { groupSummary, isPlannerOf, memberOf, membersOf, ROLE_LABEL, RSVP_CHOICES, RSVP_LABEL, sortMembers } from '@/lib/group';
 import { openInviteEmail } from '@/lib/invite-email';
@@ -136,6 +137,7 @@ export function ShareSheet({
   familyReminders?: string[];
 }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const user = useStore(selectCurrentUser);
   const friendships = useStore(selectFriendships);
   const isOwner = user?.id === trip.ownerId;
@@ -274,7 +276,7 @@ export function ShareSheet({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.wrap} pointerEvents="box-none">
-        <ScrollView style={[styles.sheet, { backgroundColor: theme.background }]} contentContainerStyle={styles.content}>
+        <ScrollView style={[styles.sheet, { backgroundColor: theme.background }, edge]} contentContainerStyle={styles.content}>
           <View style={styles.header}>
             <View style={{ gap: 2 }}>
               <ThemedText type="subtitle" style={{ fontSize: 24 }}>

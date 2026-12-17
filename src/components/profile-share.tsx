@@ -5,6 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { profilePath } from '@/lib/profile';
 import { canNativeShare, copyText, nativeShare, siteUrl } from '@/lib/share';
 import type { User } from '@/lib/types';
@@ -64,6 +65,7 @@ export function RoundIcon({ name, label, onPress, href }: { name: LineIconName; 
 
 function ShareSheet({ user, own, onClose }: { user: User; own?: boolean; onClose: () => void }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   // Phones: a sheet up from the bottom that swipes down to close. Wider screens: a box in the middle.
   const phone = useWindowDimensions().width < 600;
   const swipe = useSwipeDown(onClose, phone);
@@ -102,7 +104,7 @@ function ShareSheet({ user, own, onClose }: { user: User; own?: boolean; onClose
       <Pressable style={[styles.backdrop, phone && styles.backdropPhone]} onPress={onClose}>
         <Pressable
           ref={swipe}
-          style={[styles.sheet, phone && styles.sheetPhone, { backgroundColor: theme.background }]}
+          style={[styles.sheet, phone && styles.sheetPhone, { backgroundColor: theme.background }, edge]}
           onPress={(e) => e.stopPropagation()}>
           {phone ? <SheetGrab onClose={onClose} /> : null}
           <ScrollView contentContainerStyle={{ gap: Spacing.three }}>

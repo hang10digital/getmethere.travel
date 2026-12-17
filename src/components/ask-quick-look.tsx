@@ -18,6 +18,7 @@ import { pickTripFor, TripSaveBar } from '@/components/trip-save';
 import { Button } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { openPartner } from '@/lib/affiliate';
 import { copyTrip, PlanLimitError } from '@/lib/api';
 import { askCardPath, PHOTO_CARD_KINDS, type AskCard } from '@/lib/ask-cards';
@@ -71,6 +72,7 @@ const resourceOf = (kind: TripResource['kind'], key: string, name: string, locat
  */
 export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards: LookCard[]; index: number; onIndex: (i: number) => void; onClose: () => void; beside?: boolean }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const phone = width < 760;
@@ -152,7 +154,7 @@ export function AskQuickLook({ cards, index, onIndex, onClose, beside }: { cards
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       {phone ? (
         <View style={styles.phoneWrap} pointerEvents="box-none">
-          <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }]} accessibilityViewIsModal>
+          <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }, edge]} accessibilityViewIsModal>
             <SheetGrab onClose={onClose} />
             {frame}
           </View>
