@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
 import { placeCase } from '@/lib/alert-match';
@@ -94,7 +95,7 @@ export function NotificationBell({ userId }: { userId: string }) {
                   Loading…
                 </ThemedText>
               ) : latest.length ? (
-                latest.map((n) => <NotificationRow key={n.id} note={n} compact onGo={go} />)
+                latest.map((n, i) => <NotificationRow key={n.id} note={n} compact shade={i % 2 === 1} onGo={go} />)
               ) : (
                 <EmptyNotes onGo={go} />
               )}
@@ -155,6 +156,38 @@ const ICONS: Record<NotificationKind, LineIconName> = {
   qa_hidden: 'flag',
 };
 
+/** One colour per kind of notification: price things teal, points purple, people blue, replies indigo, to-dos amber, flights sky, problems red. */
+const HUES = {
+  price: { fg: '#0E9F8B', bg: '#DDF3EF', fgD: '#4FD1BC', bgD: '#12332E' },
+  points: { fg: '#7C3AED', bg: '#EBE2FD', fgD: '#B496F8', bgD: '#2A1F47' },
+  people: { fg: '#2563EB', bg: '#DEE9FE', fgD: '#7FAEFB', bgD: '#16284A' },
+  reply: { fg: '#DB2777', bg: '#FCE1EE', fgD: '#F58FBE', bgD: '#4A1B33' },
+  todo: { fg: '#C2610C', bg: '#FDE9D3', fgD: '#F6AA64', bgD: '#4A2D12' },
+  flight: { fg: '#0284C7', bg: '#D9EFFB', fgD: '#6CC4EE', bgD: '#12354A' },
+  alert: { fg: '#DC2626', bg: '#FDE0E0', fgD: '#F58A8A', bgD: '#4A1C1C' },
+  doc: { fg: '#475569', bg: '#E3E8EF', fgD: '#A7B4C6', bgD: '#27303D' },
+};
+const KIND_HUE: Record<NotificationKind, keyof typeof HUES> = {
+  fare_alert: 'price',
+  price_drop: 'price',
+  points_alert: 'points',
+  test: 'doc',
+  trip_invite: 'people',
+  friend_request: 'people',
+  friend_accepted: 'people',
+  comment_reply: 'reply',
+  message: 'reply',
+  qa_answer: 'reply',
+  todo: 'todo',
+  flight: 'flight',
+  flight_follow: 'flight',
+  flight_share: 'flight',
+  entry: 'doc',
+  document: 'doc',
+  data_fix: 'price',
+  qa_hidden: 'alert',
+};
+
 /** Places people typed in lower case ("SAN → europe") shown the way they'd write them. */
 function tidy(n: AppNotification): { title: string; route: string | null } {
   const route = n.data.route ? n.data.route.split(' → ').map(placeCase).join(' → ') : null;
@@ -169,6 +202,10 @@ function tidy(n: AppNotification): { title: string; route: string | null } {
  */
 export function NotificationRow({ note: n, compact, shade, onGo }: { note: AppNotification; compact?: boolean; /** Every other row on the page gets a light grey band, so one alert reads apart from the next. */ shade?: boolean; onGo: (href: string) => void }) {
   const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
+  const hue = HUES[KIND_HUE[n.kind] ?? 'doc'];
+  const iconFg = dark ? hue.fgD : hue.fg;
+  const iconBg = dark ? hue.bgD : hue.bg;
   const { width } = useWindowDimensions();
   const narrow = compact || width < 640;
   const fares = n.data.fares ?? [];
@@ -186,8 +223,8 @@ export function NotificationRow({ note: n, compact, shade, onGo }: { note: AppNo
   return (
     <View style={[styles.row, narrow && !compact ? styles.rowPhone : null, { borderColor: theme.backgroundSelected }, shade ? { backgroundColor: theme.backgroundElement } : null]}>
       <Pressable onPress={open} style={[styles.rowMain, narrow && { alignItems: 'flex-start' }]} accessibilityRole="link" accessibilityLabel={`${n.readAt ? '' : 'Unread. '}${title}`}>
-        <View style={[styles.icon, { backgroundColor: n.readAt ? (shade ? theme.background : theme.backgroundElement) : AccentTint }]}>
-          <LineIcon name={ICONS[n.kind] ?? 'bell'} color={n.readAt ? theme.textSecondary : Accent} size={16} />
+        <View style={[styles.icon, { backgroundColor: iconBg, opacity: n.readAt ? 0.75 : 1 }]}>
+          <LineIcon name={ICONS[n.kind] ?? 'bell'} color={iconFg} size={16} />
         </View>
         <View style={styles.text}>
           {narrow ? (
