@@ -19,10 +19,18 @@ import { aiBegin, aiClient, aiFinish, aiModel, fallbackOptions, MAX_PROMPT, minA
 const MODES = ['flight', 'train', 'bus', 'car', 'ferry', 'other'];
 const MAX_STOPS = 12;
 
+/** Getting there from home (arrive) and home again (depart). */
+const END = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['needed', 'mode', 'place', 'note'],
+  properties: { needed: { type: 'boolean' }, mode: { type: 'string', enum: MODES }, place: { type: 'string' }, note: { type: 'string' } },
+};
+
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['off_topic', 'title', 'summary', 'stops', 'legs', 'reply', 'followups'],
+  required: ['off_topic', 'title', 'summary', 'stops', 'legs', 'arrive', 'depart', 'reply', 'followups'],
   properties: {
     off_topic: { type: 'boolean' },
     title: { type: 'string' },
@@ -45,6 +53,8 @@ const SCHEMA = {
         properties: { mode: { type: 'string', enum: MODES }, note: { type: 'string' } },
       },
     },
+    arrive: END,
+    depart: END,
     reply: { type: 'string' },
     followups: { type: 'array', items: { type: 'string' } },
   },
@@ -57,6 +67,7 @@ Route rules:
 - nights: whole nights in each stop (1 or more). The total should match the trip length they give (a "10 day" trip is about 9 nights), else pick a sensible length. Fewer, longer stops beat rushing: usually 2-4 nights each, 1 night only for a stopover on a long journey.
 - Order stops so the journey flows without backtracking, starting near where they'd fly in when that's obvious (a big international airport).
 - legs: one for each hop between stops (stops minus one), in order: mode is how most people do it (flight, train, bus, car, ferry, other), note is a few words with a rough time ("2h fast train", "4h drive, scenic coast road").
+- arrive: how they get from home to the first stop; depart: from the last stop back home. needed is false only when the trip starts (or ends) where they live, e.g. a road trip from home. place is where they come from or go back to: their home city with its airport code when you know it ("San Diego (SAN)"), else the place they name, else "". note is a few words with a rough time ("~11h flight, nonstop from LAX", "fly home from Nice"). When they say "fly to France", arrive and depart are flights; start and end the route at cities with good airports for that.
 - why: one short line on why that stop (under 70 characters).
 - When <popular_routes> are given, they are real routes travellers on getmethere took. Lean on them when they fit, and keep their city names so they link up.
 - title: short, e.g. "Italy by train: Rome to Venice". summary: one sentence.
@@ -70,7 +81,10 @@ Changing a route: when <current_route> is given, return the whole updated route.
 
 type Stop = { name: string; country: string; nights: number; why: string };
 type Leg = { mode: string; note: string };
-type Out = { off_topic?: boolean; title?: string; summary?: string; stops?: Stop[]; legs?: Leg[]; reply?: string; followups?: unknown[] };
+type End = { needed?: boolean; mode?: string; place?: string; note?: string };
+type Out = { off_topic?: boolean; title?: string; summary?: string; stops?: Stop[]; legs?: Leg[]; arrive?: End; depart?: End; reply?: string; followups?: unknown[] };
+
+const endOf = (e: End | undefined) => (e?.needed && e.mode && MODES.includes(e.mode) ? { mode: e.mode, place: str(e.place, 80), note: str(e.note, 80) } : null);
 type RouteRow = { names: string[]; countries: string[]; nights: number[]; modes: string[]; travellers: number };
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : '');
@@ -120,6 +134,11 @@ export async function POST(request: Request): Promise<Response> {
   if (prompt.length < 3) return reply({ error: 'Tell me a bit about the trip first.' }, 400);
   const today = typeof body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const current = currentRoute(body.stops);
+  // What they asked before in this chat (the first is their brief), so a change keeps the trip's spirit.
+  const earlier = (Array.isArray(body.earlier) ? body.earlier : [])
+    .map((x) => str(x, MAX_PROMPT))
+    .filter(Boolean)
+    .slice(-6);
 
   const model = await aiModel(user, 'assistant');
   const started = await aiBegin(user, 'assistant', minAskCredits(model));
@@ -130,7 +149,7 @@ export async function POST(request: Request): Promise<Response> {
     const named = [...new Set([...placesIn(prompt), ...current.map((s) => s.name)])];
     const popular = await popularRoutes(user, named).catch(() => '');
     const route = current.length
-      ? `\n\n<current_route>\n${current.map((s, i) => `${i + 1}. ${s.name}${s.country ? `, ${s.country}` : ''}: ${s.nights} nights`).join('\n')}\n</current_route>\n\nWhat they want changed now:\n${prompt}`
+      ? `${earlier.length ? `\n\n<earlier_asks>\n${earlier.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n</earlier_asks>` : ''}\n\n<current_route>\n${current.map((s, i) => `${i + 1}. ${s.name}${s.country ? `, ${s.country}` : ''}: ${s.nights} nights`).join('\n')}\n</current_route>\n\nWhat they want changed now:\n${prompt}`
       : `\n\nTheir trip:\n${prompt}`;
     const message = await runClaude(aiClient('assistant'), {
       model,
@@ -170,6 +189,8 @@ export async function POST(request: Request): Promise<Response> {
       summary: str(out.summary, 300),
       stops,
       legs,
+      arrive: endOf(out.arrive),
+      depart: endOf(out.depart),
       reply: str(out.reply, 600) || 'Here’s a route. Tell me what to change.',
       followups,
       credits: { used, left: left ?? Math.max(run.available - used, 0) },

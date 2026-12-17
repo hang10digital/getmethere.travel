@@ -11,7 +11,12 @@ import type { RouteMode } from './route-facts';
 import { totalNights, type PlanStop } from './route-plan';
 import { supabase } from './supabase';
 
+/** Getting there from home (arrive) or home again (depart): "✈️ San Diego (SAN) · ~11h flight". */
+export type RouteEnd = { mode: RouteMode; place: string; note: string };
+
 export type AiRoute = {
+  arrive: RouteEnd | null;
+  depart: RouteEnd | null;
   title: string;
   summary: string;
   stops: (PlanStop & { why?: string })[];
@@ -23,14 +28,15 @@ export type AiRoute = {
   credits?: { used: number; left: number };
 };
 
-export async function planRouteWithAi(prompt: string, current: PlanStop[] = []): Promise<AiRoute> {
+/** `earlier`: what they asked before in this chat, oldest first (the first is their brief). */
+export async function planRouteWithAi(prompt: string, current: PlanStop[] = [], earlier: string[] = []): Promise<AiRoute> {
   const session = supabase ? (await supabase.auth.getSession()).data.session : null;
   let res: Response;
   try {
     res = await fetch('/api/plan-route', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
-      body: JSON.stringify({ prompt, today: localToday(), stops: current.map((s) => ({ name: s.name, country: s.country ?? '', nights: s.nights })) }),
+      body: JSON.stringify({ prompt, today: localToday(), stops: current.map((s) => ({ name: s.name, country: s.country ?? '', nights: s.nights })), earlier: earlier.slice(-6) }),
     });
   } catch {
     throw new AiPlanError('Couldn’t reach the planner. Check your connection and try again.');
@@ -42,6 +48,8 @@ export async function planRouteWithAi(prompt: string, current: PlanStop[] = []):
     summary?: string;
     stops?: { name: string; country: string; nights: number; why: string }[];
     legs?: { mode: string; note: string }[];
+    arrive?: RouteEnd | null;
+    depart?: RouteEnd | null;
     reply?: string;
     followups?: string[];
     credits?: { used: number; left: number };
@@ -53,6 +61,8 @@ export async function planRouteWithAi(prompt: string, current: PlanStop[] = []):
     stops: body.stops.map((s) => ({ key: s.name.split(',')[0].trim().toLowerCase(), name: s.name, country: s.country || undefined, nights: s.nights, why: s.why || undefined })),
     modes: (body.legs ?? []).map((l) => l.mode as RouteMode),
     legNotes: (body.legs ?? []).map((l) => l.note),
+    arrive: body.arrive ?? null,
+    depart: body.depart ?? null,
     reply: body.reply ?? '',
     followups: body.followups ?? [],
     credits: body.credits,
@@ -77,7 +87,10 @@ export function routeTripTitle(stops: PlanStop[]): string {
  * the next stop's, with a journey on each moving day; without, stays are ideas ("Stay in Rome · 3 nights") and
  * the trip keeps the rough month if given. Returns the new trip's id.
  */
-export async function createRouteTrip(stops: PlanStop[], opts: { title?: string; start?: string; roughMonth?: string; modes?: RouteMode[] }): Promise<string> {
+export async function createRouteTrip(
+  stops: PlanStop[],
+  opts: { title?: string; start?: string; roughMonth?: string; modes?: RouteMode[]; arrive?: RouteEnd | null; depart?: RouteEnd | null },
+): Promise<string> {
   const dated = !!opts.start;
   const nights = totalNights(stops);
   const end = dated ? plusDays(opts.start!, Math.max(nights, 1)) : undefined;
@@ -89,6 +102,16 @@ export async function createRouteTrip(stops: PlanStop[], opts: { title?: string;
     ...(dated ? { plannedStart: opts.start, plannedEnd: end } : opts.roughMonth ? { roughMonth: opts.roughMonth } : {}),
   });
   let day = opts.start ?? null;
+  const endItem = async (e: RouteEnd, from: string, to: string, toName: string, on: string | null) =>
+    addItem(trip.id, {
+      category: 'travel',
+      subtype: e.mode || 'other',
+      title: `${e.mode ? TRAVEL_TITLE[e.mode] : 'Travel'} to ${toName}`,
+      day: dated ? on : null,
+      time: null,
+      details: { from, to },
+    });
+  if (opts.arrive && stops.length) await endItem(opts.arrive, opts.arrive.place, where(stops[0]), stops[0].name, day);
   for (let i = 0; i < stops.length; i++) {
     const s = stops[i];
     const n = Math.max(s.nights, 0);
@@ -115,5 +138,7 @@ export async function createRouteTrip(stops: PlanStop[], opts: { title?: string;
     }
     if (dated && day) day = plusDays(day, n);
   }
+  const last = stops[stops.length - 1];
+  if (opts.depart && last) await endItem(opts.depart, where(last), opts.depart.place, opts.depart.place.replace(/\s*\([A-Z]{3}\)$/, '') || 'home', day);
   return trip.id;
 }
