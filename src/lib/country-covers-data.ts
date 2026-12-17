@@ -5,7 +5,7 @@ import type { CuratedCover } from './city-covers-data';
  * that is NOT one of its cities' covers (one photo, one place: Japan shows Mount Fuji, Tokyo keeps Tokyo
  * Tower). Freely licensed Wikimedia Commons files, credited on the page. Keys are ISO codes.
  * Every country has one: the first ten were picked with their written guides; the rest (December 2026) are each
- * country's best-known sight or landscape, found through Wikidata (World Heritage Sites by fame, or the sight
+ * country's best-known sight or landscape (South Africa and Antarctica added 2026-12-17, when every country was listed), found through Wikidata (World Heritage Sites by fame, or the sight
  * named by hand) and Commons search, and checked by eye. A country without a pick would show its flag instead.
  * Check with: npm run check:covers.
  */
@@ -17,6 +17,8 @@ export const COUNTRY_COVERS: Record<string, CuratedCover> = {
   IT: { file: "Cypress avenue at Via Cassia in Val d'Orcia.jpg", path: '7/73', artist: "Enrico Pighetti", license: 'CC BY 2.0' },
   FR: { file: "Mont St Michel at sunrise.jpg", path: '0/0d', artist: "Lynx1211", license: 'CC BY-SA 4.0' },
   ES: { file: "Ronda Spain Puente-Nuevo-de-Ronda-01.jpg", path: 'f/f9', artist: "CEphoto, Uwe Aranas", license: 'CC BY-SA 3.0' },
+  ZA: { file: "Blyde River Canyon, Mpumalanga, South Africa (20328002030).jpg", path: 'd/d2', artist: "South African Tourism", license: 'CC BY 2.0' },
+  AQ: { file: "00 2322 Antarctica - Lemaire Channel.jpg", path: 'f/f6', artist: "W. Bulach", license: 'CC BY-SA 4.0' },
   AU: { file: "Uluru at Sunset in November 2018.jpg", path: 'd/d6', artist: "Riley Boughton", license: 'CC BY-SA 4.0' },
   GR: { file: "Roussanou Monastery, Meteora.jpg", path: 'd/de', artist: "Bernard Gagnon", license: 'CC BY-SA 4.0' },
   CA: { file: "Peyto Lake-Banff NP-Canada.jpg", path: '9/91', artist: "Tobias Alt", license: 'CC BY-SA 4.0' },

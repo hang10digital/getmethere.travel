@@ -55,7 +55,7 @@ import { countryPath, countryText } from '../src/lib/country-guide';
 import { phraseLanguagesFor, phrasesHref, phrasesText } from '../src/lib/phrases';
 import { COUNTRY_GUIDE_SEEDS } from '../src/lib/country-guides-data';
 import { attributesText } from '../src/lib/country-attributes';
-import { factsFor, monthsLabel } from '../src/lib/country-facts';
+import { capitalOf, factsFor, monthsLabel } from '../src/lib/country-facts';
 import { countryGuideHref, countryGuideKey } from '../src/lib/country-links';
 import { cleanNationalities, PASSPORT_CODES } from '../src/lib/entry-check';
 import { idpFor, idpLine } from '../src/lib/driving-rules';
@@ -942,7 +942,8 @@ async function countryInfo(ctx: Ctx, input: Record<string, unknown>): Promise<st
   if (hit) level = `US travel advisory: Level ${hit.a.level} (${LEVELS[hit.a.level as 1 | 2 | 3 | 4].short}). Regions inside can differ; full advisory: ${hit.a.url}`;
   const ref = refFor(ctx, 'ht', { kind: 'howto', path: countryPath(c.code), title: `${c.name} travel guide`, photo: countryCover(c.code)?.url, blurb: 'When to go, cities to visit, entry rules for your passport, money, language, plugs and holidays.' });
   const facts = factsFor(c.code);
-  const about = facts ? ` Capital ${facts.capital || 'n/a'}. Language: ${facts.language}. Best time: ${monthsLabel(facts.best)} (${facts.why}) ${facts.blurb}` : '';
+  const cap = capitalOf(c.code);
+  const about = facts ? ` Capital ${facts.capital || 'n/a'}. Language: ${facts.language}. Best time: ${monthsLabel(facts.best)} (${facts.why}) ${facts.blurb}` : cap ? ` Capital ${cap}.` : '';
   const like = attributesText(c.code);
   const guide = COUNTRY_GUIDE_SEEDS[countryGuideKey(c.code)];
   const guideLine = guide ? ` We have a long-form written guide: ${countryGuideHref(c.code)} (${guide.dek})` : '';

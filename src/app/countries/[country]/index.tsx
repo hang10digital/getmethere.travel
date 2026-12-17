@@ -28,6 +28,7 @@ import { useLoad } from '@/hooks/use-load';
 import { searchPublicTrips } from '@/lib/api';
 import { upcoming, useCountryEvents, useEventsFor } from '@/lib/city-events';
 import { flag } from '@/lib/countries';
+import { attributesFor } from '@/lib/country-attributes';
 import { countryCover } from '@/lib/country-cover';
 import { factsFor, monthsLabel } from '@/lib/country-facts';
 import { countryFromParam, countryGuideHref, countryGuideKey, countryHref, countrySlug, useCountry } from '@/lib/country-pages';
@@ -71,6 +72,8 @@ function Country({ code }: { code: string }) {
   const { entry, loading } = useCountry(code);
   const name = entry?.name ?? code;
   const facts = factsFor(code);
+  // Countries without a written facts line yet use the rough best months from country-attributes.ts.
+  const bestMonths = facts?.best.length ? facts.best : (attributesFor(code)?.best ?? []);
   const cover = countryCover(code);
   const guide = useGuide(countryGuideKey(code), name, { includeHidden: admin });
   const practical = useCountryPractical(code);
@@ -111,7 +114,7 @@ function Country({ code }: { code: string }) {
 
   const stats = (
     [
-      facts?.best.length ? { value: monthsLabel(facts.best), label: 'Best time to go', note: facts.why } : null,
+      bestMonths.length ? { value: monthsLabel(bestMonths), label: 'Best time to go', note: facts?.why } : null,
       entry && entry.trips >= 4
         ? { value: topMonthsLabel(entry.monthCounts), label: 'When travellers go', bars: { counts: entry.monthCounts, labels: MONTH_LETTERS, on: topThree(entry.monthCounts), name: 'Trips by month' } }
         : null,
