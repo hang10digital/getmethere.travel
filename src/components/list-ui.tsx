@@ -41,12 +41,12 @@ export const placeAsItem = (p: Place): ListItem => {
 };
 
 /** Where "Make a list" goes, optionally starting with one place on it. */
-export function newListHref(cityKey: string, first?: ListItem) {
+export function newListHref(cityKey?: string, first?: ListItem) {
   return {
     pathname: '/lists/[id]' as const,
     params: {
       id: 'new',
-      city: citySlug(cityKey),
+      ...(cityKey ? { city: citySlug(cityKey) } : {}),
       ...(first ? { add: first.placeKey, name: first.name, cat: first.category ?? '', sub: first.subtype ?? '', where: first.location ?? '' } : {}),
     },
   };
@@ -57,7 +57,7 @@ export const listHeart = (list: TravelList, cityName?: string): Heartable => ({
   kind: 'list',
   key: list.id,
   name: list.title,
-  location: cityName ?? titleCase(list.cityKey),
+  location: cityName ?? (list.cityKey ? titleCase(list.cityKey) : ''),
   photoUrl: list.items.find((i) => i.photoUrl?.startsWith('https://'))?.photoUrl,
 });
 const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
@@ -89,7 +89,7 @@ export function ListCard({ list, showOwner = true, showCity }: { list: TravelLis
             {list.title}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {[showOwner && owner ? `By ${owner.name.split(' ')[0]}` : '', showCity ? titleCase(list.cityKey) : '', list.visibility === 'private' ? 'Only you' : '']
+            {[showOwner && owner ? `By ${owner.name.split(' ')[0]}` : '', showCity && list.cityKey ? titleCase(list.cityKey) : '', list.visibility === 'private' ? 'Only you' : '']
               .filter(Boolean)
               .join(' · ')}
           </ThemedText>
