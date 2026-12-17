@@ -5,9 +5,9 @@ import { StyleSheet, View } from 'react-native';
 import { Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { loadAllPlaces, loadPhotoChecks, notePhotoChecks, savePlacePhoto, type PlaceListing } from '@/lib/api';
+import { loadAllPlaces, loadPhotoChecks, loadWikiChecks, notePhotoChecks, noteWikiChecks, savePlacePhoto, type PlaceListing } from '@/lib/api';
 import { useStore } from '@/lib/store';
-import { canUpgrade, checkPlacePhoto, ensurePlacePhotos, ownWikiPhoto } from '@/lib/stored-place-photos';
+import { canUpgrade, checkOwnWikiPhoto, checkPlacePhoto, ensurePlacePhotos } from '@/lib/stored-place-photos';
 
 import { Photo, placeHref } from './place-card';
 import { ThemedText } from './themed-text';
@@ -15,7 +15,7 @@ import { Button, Card, ErrorText } from './ui';
 
 type Row = { key: string; place: PlaceListing };
 type Saved = { key: string; title: string; location: string; url: string; credit?: string; was?: string };
-type Mode = 'new' | 'recheck' | 'upgrade';
+type Mode = 'new' | 'recheck' | 'upgrade' | 'upgrade-recheck';
 type Run = {
   mode: Mode;
   done: number;
@@ -45,11 +45,14 @@ export function PlacePhotosTool() {
   const [places, setPlaces] = useState<PlaceListing[]>([]);
   // When each place without a photo was last looked up; null until place-photo-checks.sql has been run.
   const [checks, setChecks] = useState<Checks | null>(null);
+  // When each place with a photo was last checked for its own Wikipedia article's photo; null until wiki-photo-checks.sql.
+  const [wikiChecks, setWikiChecks] = useState<Checks | null>(null);
   const { loading } = useLoad(async () => {
     // Load the saved photos too: nothing else on this page does, and the button waits for them.
-    const [list, , done] = await Promise.all([loadAllPlaces(), ensurePlacePhotos(), loadPhotoChecks()]);
+    const [list, , done, wikiDone] = await Promise.all([loadAllPlaces(), ensurePlacePhotos(), loadPhotoChecks(), loadWikiChecks()]);
     setPlaces(list);
     setChecks(done);
+    setWikiChecks(wikiDone);
   }, 'places');
   const stored = useStore((s) => s.placePhotos);
   const ready = useStore((s) => s.placePhotosLoaded ?? false);
@@ -69,24 +72,31 @@ export function PlacePhotosTool() {
   // Places with a Commons or Flickr photo the site found itself (or another article's Wikipedia photo),
   // which their own Wikipedia article's lead photo should replace. Admin picks are never touched.
   const upgradable = rows.filter((r) => !r.place.photoUrl && canUpgrade(stored?.[r.key], r.place.title, r.place.location.split(',')[0].trim()));
+  // Same split: never checked on Wikipedia vs checked before with no own-article photo (oldest first).
+  const upgradeFresh = upgradable.filter((r) => !wikiChecks?.[r.key]);
+  const upgradeRecheck = upgradable
+    .filter((r) => wikiChecks?.[r.key])
+    .sort((a, b) => wikiChecks![a.key].at.localeCompare(wikiChecks![b.key].at));
 
   const start = async (mode: Mode) => {
     await ensurePlacePhotos();
     stop.current = false;
-    const upgrade = mode === 'upgrade';
-    const todo = [...(upgrade ? upgradable : mode === 'new' ? fresh : recheck)];
+    const upgrade = mode === 'upgrade' || mode === 'upgrade-recheck';
+    const todo = [...{ new: fresh, recheck, upgrade: upgradeFresh, 'upgrade-recheck': upgradeRecheck }[mode]];
+    const known = upgrade ? wikiChecks : checks;
+    const setKnown = upgrade ? setWikiChecks : setChecks;
     const state: Run = { mode, done: 0, total: todo.length, found: 0, saved: [], failed: [], error: null, running: true };
     setRun({ ...state });
     // Places fully looked up this run, written to the database in batches.
     let toNote: string[] = [];
     const note = async () => {
-      if (!checks || !toNote.length) return;
+      if (!known || !toNote.length) return;
       const keys = toNote;
       toNote = [];
       try {
-        await notePhotoChecks(keys);
+        await (upgrade ? noteWikiChecks : notePhotoChecks)(keys);
         const at = new Date().toISOString();
-        setChecks((c) => {
+        setKnown((c) => {
           const next = { ...(c ?? {}) };
           for (const k of keys) next[k] = { at, count: (next[k]?.count ?? 0) + 1 };
           return next;
@@ -101,14 +111,10 @@ export function PlacePhotosTool() {
         const { key, place } = next;
         const town = place.location.split(',')[0].trim();
         const was = stored?.[key]?.url;
-        let photo;
-        if (upgrade) photo = await ownWikiPhoto(place.title, town, place.category, true);
-        else {
-          const looked = await checkPlacePhoto(place.title, town, place.category);
-          photo = looked.photo;
-          if (looked.full && !stop.current) toNote.push(key);
-          else if (!looked.full) state.partial = (state.partial ?? 0) + 1;
-        }
+        const looked = upgrade ? await checkOwnWikiPhoto(place.title, town, place.category) : await checkPlacePhoto(place.title, town, place.category);
+        const photo = looked.photo;
+        if (looked.full && !stop.current) toNote.push(key);
+        else if (!looked.full) state.partial = (state.partial ?? 0) + 1;
         if (photo && !stop.current && (!upgrade || photo.url !== was)) {
           try {
             await savePlacePhoto({ placeKey: key, name: place.title, category: place.category, subtype: place.subtype, location: town }, photo, { upgrade });
@@ -168,8 +174,12 @@ export function PlacePhotosTool() {
       ) : null}
       <ThemedText type="small" themeColor="textSecondary">
         Use Wikipedia photos swaps in the lead photo of each place&apos;s own Wikipedia article (Balboa Park&apos;s, say) wherever the
-        stored photo came from Commons or Flickr, or from a different article. Photos you picked or approved are never replaced.
+        stored photo came from Commons or Flickr, or from a different article. Photos you picked or approved are never replaced. It works
+        the same way: new places first, and Re-check Wikipedia for the ones checked before with no own-article photo.
       </ThemedText>
+      {!loading && rows.length && !wikiChecks ? (
+        <ThemedText type="small">Run wiki-photo-checks.sql in Supabase to split Use Wikipedia photos the same way. Until then it goes through every place it could improve.</ThemedText>
+      ) : null}
       {run ? (
         <View style={{ gap: 4 }}>
           <View style={[styles.bar, { backgroundColor: theme.backgroundSelected }]}>
@@ -177,14 +187,14 @@ export function PlacePhotosTool() {
           </View>
           <ThemedText type="small">
             {run.running ? 'Looking… ' : 'Done. '}
-            {run.mode === 'new' ? 'New places: ' : run.mode === 'recheck' ? 'Re-check: ' : 'Wikipedia photos: '}
+            {{ new: 'New places: ', recheck: 'Re-check: ', upgrade: 'Wikipedia photos: ', 'upgrade-recheck': 'Re-check Wikipedia: ' }[run.mode]}
             {run.done} of {run.total} checked · {run.found} {run.found === 1 ? "photo" : "photos"} saved · {run.failed.length} not found
             {run.rejected ? ` (${run.rejected} turned down by the database)` : ''}
           </ThemedText>
           {run.partial ? (
             <ThemedText type="small" themeColor="textSecondary">
               {run.partial} not fully looked up (a site didn&apos;t answer or Openverse&apos;s daily limit was reached), so they stay{' '}
-              {run.mode === 'new' ? 'new' : 'where they were'} for next time.
+              {run.mode === 'new' || run.mode === 'upgrade' ? 'new' : 'where they were'} for next time.
             </ThemedText>
           ) : null}
           {run.lastRejected && !run.running ? <ThemedText type="small">Last one turned down: {run.lastRejected}</ThemedText> : null}
@@ -204,8 +214,16 @@ export function PlacePhotosTool() {
             {recheck.length ? (
               <Button label={`Re-check ${recheck.length} places with no photo`} variant="secondary" onPress={() => start('recheck')} disabled={!ready} />
             ) : null}
-            {upgradable.length ? (
-              <Button label={`Use Wikipedia photos for ${upgradable.length} places`} variant="secondary" onPress={() => start('upgrade')} disabled={!ready} />
+            {upgradeFresh.length ? (
+              <Button
+                label={`Use Wikipedia photos for ${upgradeFresh.length} ${wikiChecks ? 'new ' : ''}places`}
+                variant="secondary"
+                onPress={() => start('upgrade')}
+                disabled={!ready}
+              />
+            ) : null}
+            {upgradeRecheck.length ? (
+              <Button label={`Re-check Wikipedia for ${upgradeRecheck.length} places`} variant="secondary" onPress={() => start('upgrade-recheck')} disabled={!ready} />
             ) : null}
           </>
         )}
