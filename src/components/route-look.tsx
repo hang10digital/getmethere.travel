@@ -6,6 +6,7 @@ import { Accent, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import type { AskCard } from "@/lib/ask-cards";
 import { MODE_ICON, MODE_LABEL, type RouteMode } from "@/lib/route-facts";
+import { routeName } from "@/lib/route-name";
 import {
   cityPoint,
   legTimeLine,
@@ -88,7 +89,7 @@ export function RouteLook({
       <View style={{ gap: 4 }}>
         {inSheet ? null : (
           <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
-            {card.names.join(" → ")}
+            {routeName(card.names)}
           </ThemedText>
         )}
         <ThemedText type="small" themeColor="textSecondary">

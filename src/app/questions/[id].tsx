@@ -1,19 +1,17 @@
 import { Link, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { BackLink } from '@/components/hero-top';
-import { AnswerRow, AuthorLine, MembersOnly, QA_TAGLINE, QuestionList, QuietLink, ReportSheet } from '@/components/qa-ui';
+import { AnswerBox, AnswerRow, AuthorLine, QA_TAGLINE, QuestionList, QuietLink, ReportSheet } from '@/components/qa-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Button, CharCount, ErrorText, Screen } from '@/components/ui';
+import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { askToJoin } from '@/lib/join-prompt';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
-import { aboutHref, answerQuestion, loadQuestion, qaReasonText, questionsHref, removePost, useCanPost, useQuestions, type QaFull } from '@/lib/qa';
-import { QA_LIMITS, qaProblem } from '@/lib/qa-rules';
+import { aboutHref, loadQuestion, questionsHref, removePost, useQuestions, type QaFull } from '@/lib/qa';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
 /**
@@ -138,86 +136,10 @@ export default function QuestionScreen() {
   );
 }
 
-/** Your answer: the box when you may answer, the members note when you can't, or a sign-in prompt. */
-function AnswerBox({ q, onAnswered }: { q: QaFull; onAnswered: () => void }) {
-  const theme = useTheme();
-  const user = useStore(selectCurrentUser);
-  const { can, refresh } = useCanPost('answer', { question: q.id }, !!user);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  if (!user) {
-    return (
-      <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
-        <ThemedText type="smallBold">Been to {q.cityName}? Help this traveller out.</ThemedText>
-        <View style={{ alignItems: 'flex-start' }}>
-          <Button label="Answer" variant="secondary" onPress={() => askToJoin({ reason: 'qanda' })} />
-        </View>
-      </View>
-    );
-  }
-  if (!can || can.reason === 'answered') return null;
-  if (can.reason === 'paid_or_been') return <MembersOnly what="answer" cityName={q.cityName} />;
-  if (can.reason) {
-    return (
-      <ThemedText type="small" themeColor="textSecondary">
-        {qaReasonText(can.reason, q.cityName)}
-      </ThemedText>
-    );
-  }
-
-  const send = async () => {
-    const problem = qaProblem('answer', text);
-    if (problem) return setError(problem);
-    setBusy(true);
-    setError(null);
-    try {
-      await answerQuestion(q.id, text.trim());
-      setText('');
-      refresh();
-      onAnswered();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t post that.');
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <View style={{ gap: Spacing.two }}>
-      <ThemedText type="subtitle" style={styles.h2}>
-        Your answer
-      </ThemedText>
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        maxLength={QA_LIMITS.answer}
-        multiline
-        placeholder={can.trips ? `What did you find on your trip to ${q.cityName}?` : 'Share what you know'}
-        placeholderTextColor={theme.textSecondary}
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
-      />
-      <View style={styles.foot}>
-        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, flexShrink: 1 }}>
-          No links or contact details. Answers are checked before they go up.
-        </ThemedText>
-        <CharCount value={text} max={QA_LIMITS.answer} />
-      </View>
-      <ErrorText message={error} />
-      <View style={{ alignItems: 'flex-start' }}>
-        <Button label={busy ? 'Checking…' : 'Post answer'} onPress={send} disabled={busy || text.trim().length < QA_LIMITS.min} />
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   kicker: { color: Accent, fontWeight: '700' },
   title: { fontSize: 28, lineHeight: 36 },
   h2: { fontSize: 20, lineHeight: 26 },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   note: { borderRadius: 8, paddingHorizontal: Spacing.two, paddingVertical: 4 },
-  box: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
-  input: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, minHeight: 120, fontSize: 16, textAlignVertical: 'top' },
-  foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, marginTop: -Spacing.one },
 });

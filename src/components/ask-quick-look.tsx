@@ -39,6 +39,7 @@ import { areaHeartKey, dayHeartKey, guideHeartKey } from "@/lib/hearts";
 import { askToJoin } from "@/lib/join-prompt";
 import { standInFor } from "@/lib/stock-photos";
 import { selectCurrentUser, useStore } from "@/lib/store";
+import { routeName } from "@/lib/route-name";
 import type { TripResource } from "@/lib/trip-resources";
 import type { Category, ItineraryItem } from "@/lib/types";
 
@@ -899,7 +900,7 @@ function Actions({
     );
   } else if (card.kind === "route") {
     // + keeps the route with a trip (Resources tab); Plan this route opens the builder with the typical nights.
-    const name = card.names.join(" → ");
+    const name = routeName(card.names);
     const plan = card.names.map((n, i) => ({
       key: card.stops?.[i] ?? n.toLowerCase(),
       name: n,

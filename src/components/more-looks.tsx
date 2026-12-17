@@ -8,12 +8,12 @@ import { airportByCode, loungeById, loungeDetails, loungeRules } from '@/lib/lou
 import { loadQuestion, type QaFull } from '@/lib/qa';
 
 import { LoungePhoto, useLoungeCardPhoto } from './lounge-card';
-import { AnswerRow, AuthorLine } from './qa-ui';
+import { AnswerBox, AnswerRow, AuthorLine } from './qa-ui';
 import { ThemedText } from './themed-text';
 
 /**
  * Quick looks for cards that aren't Ask AI cards (look-group.tsx): a traveller question with its answers, and
- * an airport lounge. Both read-only peeks; View details opens the page to answer, vote or see everything.
+ * an airport lounge. Questions can be answered right in the look; View details opens the full page.
  */
 
 /** A question, who asked it, and its answers, best first. */
@@ -39,11 +39,7 @@ export function QuestionLook({ card }: { card: { id: string; body: string; where
         <ThemedText type="small" themeColor="textSecondary">
           Loading answers…
         </ThemedText>
-      ) : !q || !q.answerList.length ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          No answers yet. View details to answer it.
-        </ThemedText>
-      ) : (
+      ) : !q || !q.answerList.length ? null : (
         <View>
           <ThemedText type="smallBold" style={{ marginBottom: Spacing.one }}>
             {q.answerList.length} {q.answerList.length === 1 ? 'answer' : 'answers'}
@@ -55,6 +51,7 @@ export function QuestionLook({ card }: { card: { id: string; body: string; where
           ))}
         </View>
       )}
+      {q ? <AnswerBox q={q} compact onAnswered={() => setVersion((v) => v + 1)} /> : null}
     </>
   );
 }

@@ -7,7 +7,7 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { useCityCover } from '@/lib/city-photos';
 import type { City } from '@/lib/discover';
-import { routeBestMonths, routeTitle, searchRoutes, type Route } from '@/lib/routes';
+import { routeBestMonths, routeStopsLine, routeTitle, searchRoutes, type Route } from '@/lib/routes';
 import { MODE_ICON, MODE_LABEL, routeHref } from '@/lib/route-facts';
 import { buildHref, type PlanStop } from '@/lib/route-plan';
 
@@ -80,7 +80,6 @@ export function RouteLine({ route, size = 'small', max }: { route: Pick<Route, '
 }
 
 /** "Rome → Florence → Venice"; longer routes "Kathmandu to Jhinu Danda" so the photo title stays short. */
-const cardTitle = (r: Route) => (r.names.length <= 3 ? routeTitle(r) : `${r.names[0]} to ${r.names[r.names.length - 1]}`);
 
 // The quick look (Ask AI's fly-out) loads only when a route card is first tapped.
 const QuickLook = lazy(() => import('./ask-quick-look').then((m) => ({ default: m.AskQuickLook })));
@@ -148,7 +147,7 @@ export function RouteCard({
               {[countries.slice(0, 3).join(' · '), `${route.stops.length} stops`].filter(Boolean).join(' · ')}
             </ThemedText>
             <ThemedText style={styles.title} numberOfLines={2}>
-              {cardTitle(route)}
+              {routeTitle(route)}
             </ThemedText>
           </View>
           {/* + keeps the route with a trip, as one Route card on its Resources tab (Mark, 2026-12-17). */}
@@ -166,7 +165,7 @@ export function RouteCard({
       <Pressable
         style={styles.card}
         accessibilityRole="button"
-        accessibilityLabel={`Route: ${routeTitle(route)}. Quick look`}
+        accessibilityLabel={`Route: ${routeStopsLine(route)}. Quick look`}
         onPress={(e) => {
           const ev = e.nativeEvent as unknown as { metaKey?: boolean; ctrlKey?: boolean };
           if (ev.metaKey || ev.ctrlKey) router.push(href);
@@ -177,7 +176,7 @@ export function RouteCard({
     );
   return (
     <Link href={href} asChild>
-      <Pressable style={styles.card} accessibilityLabel={`Route: ${routeTitle(route)}`}>
+      <Pressable style={styles.card} accessibilityLabel={`Route: ${routeStopsLine(route)}`}>
         {body}
       </Pressable>
     </Link>
