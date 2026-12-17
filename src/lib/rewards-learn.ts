@@ -1,5 +1,7 @@
 import type { LineIconName } from '@/components/line-icon';
 
+import { MORE_LEARN } from './rewards-learn-more';
+import { LEARN_TOOLS } from './rewards-learn-tools';
 import { gmailStatementQuery, STATEMENT_SENDERS, STATEMENT_SUBJECTS } from './statement-senders';
 
 /**
@@ -51,26 +53,30 @@ export type LearnGuide = {
   /** Tools to try, shown as cards at the end. */
   tools: Tool[];
   updated: string;
+  /** Points how-tos only: which section of Rewards → How-tos it sits in. */
+  section?: LearnSection;
+  /** Pages the facts were checked against (read the day they were written), shown at the end and in Admin → Data health. */
+  sources?: { label: string; url: string }[];
+  /** When the sources were read (ISO date). */
+  checked?: string;
 };
 
-// The tools we link to, in one place so their wording stays the same everywhere.
-const T = {
-  worth: { href: '/rewards/tools/award-value', icon: 'sliders', title: 'Is it worth it?', note: 'Check what each point gets you on an award.' },
-  transfer: { href: '/rewards/tools/transfers', icon: 'copy', title: 'Transfer calculator', note: 'See what your card points become with each partner.' },
-  status: { href: '/rewards/tools/status', icon: 'up', title: 'Status calculator', note: 'How far you are from the next tier.' },
-  wallet: { href: '/settings/wallet', icon: 'wallet', title: 'Your wallet', note: 'Your cards, points and status in one place.' },
-  deals: { href: '/flights/points', icon: 'plane', title: 'Points deals', note: 'Award trips where points go furthest.' },
-  hotelPoints: { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Hotels where your points go furthest.' },
-  search: { href: '/flights/search', icon: 'search', title: 'Flight search', note: 'The cash price, to compare with the award.' },
-  programs: { href: '/rewards/airlines', icon: 'globe', title: 'Program guides', note: 'Earning, status and good uses for 30 programs.' },
-  chart: { href: '/rewards/transfers', icon: 'shuffle', title: 'Transfer chart', note: 'Which card points move where, and which book each airline.' },
-  spots: { href: '/rewards/sweet-spots', icon: 'lightbulb', title: 'Sweet spots', note: 'Awards that cost far fewer points than you’d expect.' },
-  bonuses: { href: '/rewards/bonuses', icon: 'gift', title: 'Transfer bonuses', note: 'Live bonuses on moving card points, checked weekly.' },
-  lounges: { href: '/flights/lounges', icon: 'luggage', title: 'Lounges', note: 'Which lounges your cards and status open.' },
-  alerts: { href: '/pricing', icon: 'clock', title: 'Award seat alerts', note: 'Coming to the Jetsetter plan.', soon: true },
-} satisfies Record<string, Tool>;
+export type LearnSection = 'start' | 'earn' | 'transfer' | 'book' | 'status' | 'hotel' | 'keep';
 
-export const LEARN: LearnGuide[] = [
+/** Rewards → How-tos, in reading order: a headline and one short line each (Mark, 2026-12-17: like Resources → How-tos). */
+export const LEARN_SECTIONS: { id: LearnSection; title: string; note: string }[] = [
+  { id: 'start', title: 'Getting started', note: 'The kinds of points, the words people use, and what points are worth.' },
+  { id: 'earn', title: 'Earning more', note: 'Card offers, everyday spending and the rules banks set.' },
+  { id: 'transfer', title: 'Moving card points', note: 'Transfer partners, bonuses, and moving points without mistakes.' },
+  { id: 'book', title: 'Booking awards', note: 'Finding seats, booking partners, fees, and changing plans.' },
+  { id: 'status', title: 'Status, upgrades and lounges', note: 'Elite tiers, how upgrades clear, lounges and lifetime status.' },
+  { id: 'hotel', title: 'Hotel points', note: 'Free nights, certificates and how award prices are set.' },
+  { id: 'keep', title: 'Keeping your points safe', note: 'Expiry, closing cards, account security and common mistakes.' },
+];
+
+const T = LEARN_TOOLS;
+
+const FIRST_LEARN: LearnGuide[] = [
   {
     id: 'basics',
     title: 'Points and miles, the basics',
@@ -487,7 +493,7 @@ export const LEARN: LearnGuide[] = [
           {
             kind: 'cards',
             items: [
-              { icon: 'calendar', title: 'A published chart', tag: 'Hyatt', text: 'Each hotel sits in a category, with off-peak, standard and peak prices. Expensive dates don’t cost more points than the chart says.' },
+              { icon: 'calendar', title: 'A published chart', tag: 'Hyatt', text: 'Each hotel sits in a category, and since May 2026 each category has five price levels, from Lowest to Top. Busy dates can’t cost more than the chart’s top level. See [Hyatt’s award levels](/rewards/learn/hyatt-award-levels).' },
               { icon: 'sliders', title: 'Priced by demand', tag: 'Marriott, Hilton, IHG', text: 'The points follow the cash rate, so a busy weekend costs more points. Value is steadier but rarely spectacular.' },
               { icon: 'wallet', title: 'A set cash value', tag: 'Accor', text: 'Points come off the bill like cash, so they’re worth the same anywhere in the group.' },
             ],
@@ -535,6 +541,11 @@ export const LEARN: LearnGuide[] = [
     ],
     tools: [T.hotelPoints, T.worth, T.wallet],
     updated: 'December 2026',
+    sources: [
+      { label: 'The Points Party: free 4th or 5th night on points (Dec 2026)', url: 'https://thepointsparty.com/articles/hotel-free-fourth-fifth-night-on-points' },
+      { label: 'AwardWallet: Hyatt’s new award charts (Feb 2026)', url: 'https://awardwallet.com/news/world-of-hyatt/new-award-charts/' },
+    ],
+    checked: '2026-12-17',
   },
   {
     id: 'statement-emails',
@@ -1079,6 +1090,28 @@ export const LEARN: LearnGuide[] = [
     updated: 'December 2026',
   },
 ];
+
+/** The first 13 guides' sections (they were written before sections existed). */
+const FIRST_SECTIONS: Record<string, LearnSection> = {
+  basics: 'start',
+  worth: 'start',
+  alliances: 'start',
+  'earn-without-flying': 'earn',
+  'buying-points': 'earn',
+  transfers: 'transfer',
+  'award-seats': 'book',
+  stopovers: 'book',
+  status: 'status',
+  'status-match': 'status',
+  'hotel-points': 'hotel',
+  'expiry-pooling': 'keep',
+  'statement-emails': 'keep',
+};
+
+export const LEARN: LearnGuide[] = [...FIRST_LEARN.map((g) => ({ ...g, section: g.section ?? FIRST_SECTIONS[g.id] ?? 'start' })), ...MORE_LEARN];
+
+/** Guides in one section, in reading order. */
+export const learnIn = (section: LearnSection) => LEARN.filter((g) => g.section === section);
 
 export const learnById = (id: string | undefined | null) => LEARN.find((g) => g.id === id) ?? null;
 

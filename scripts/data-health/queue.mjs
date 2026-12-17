@@ -51,7 +51,7 @@ if (url && key) {
 const byId = new Map(rows.map((r) => [`${r.kind}:${r.key}`, r]));
 const rank = { unverified: 0, sourced: 1, verified: 2 };
 // How-tos and comparisons hide on 31 Dec 2026 if still unsourced (data-trust.ts HIDE_UNVERIFIED_FROM): do them first.
-const first = (r) => (r.confidence === 'unverified' && (r.kind === 'howto' || r.kind === 'compare') ? 0 : 1);
+const first = (r) => (r.confidence === 'unverified' && (r.kind === 'howto' || r.kind === 'points-howto' || r.kind === 'compare') ? 0 : 1);
 
 const out = ['# Data health: weekly worklist', ''];
 const fixes = live.filter((l) => l.fixes?.length);

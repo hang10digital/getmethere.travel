@@ -36,6 +36,8 @@ import { confidenceOfTier, tierOf, type Confidence } from './source-tiers';
 import { SWEET_SPOTS, SWEET_SPOTS_CHECKED } from './sweet-spots';
 import { BONUSES_CHECKED, LIVE_BONUSES } from './transfer-bonuses';
 import { CARD_TRIP_PERKS, PERKS_CHECKED } from './trip-cards';
+import { LEARN } from './rewards-learn';
+import { MORE_LEARN } from './rewards-learn-more';
 import { ALL_HOWTOS, howtoConfidence, howtoKind } from './travel-howtos';
 import { addedSource, loungeConfidence, withAddedSource } from './data-trust';
 import { CARDS } from './wallet';
@@ -255,6 +257,22 @@ export function ledger(): LedgerRecord[] {
       sourceNote: compare ? 'Prices and rules with a checked month but no sources saved.' : 'Advice written by us; no sources saved.',
       checked: h.checked,
       file: 'src/lib/travel-howtos*.ts',
+    });
+  }
+
+  // Points how-tos (Rewards → How-tos): sourced when they list the pages their facts were read on.
+  for (const g of LEARN) {
+    const first = g.sources?.[0]?.url;
+    out.push({
+      kind: 'points-howto',
+      key: g.id,
+      label: g.title,
+      path: `/rewards/learn/${g.id}`,
+      confidence: withAddedSource('points-howto', g.id, g.sources?.length ? byLink(first, 'sourced') : 'unverified'),
+      sourceUrl: first ?? addedSource('points-howto', g.id)?.url,
+      sourceNote: g.sources?.length ? `Checked against ${g.sources.map((s) => s.label).join('; ')}.` : 'Advice written by us; no sources saved.',
+      checked: g.checked ?? addedSource('points-howto', g.id)?.checked ?? g.updated,
+      file: MORE_LEARN.some((m) => m.id === g.id) ? 'src/lib/rewards-learn-more.ts' : 'src/lib/rewards-learn.ts',
     });
   }
 
