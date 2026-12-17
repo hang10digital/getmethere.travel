@@ -232,7 +232,10 @@ export function AiHero({
   placeholder,
   tip,
   noDetails,
+  detailsName = 'Trip details',
 }: {
+  /** "Route details" on Build a route. */
+  detailsName?: string;
   /** Other AI pages (Build a route) reuse the hero with their own words. */
   headline?: string;
   placeholder?: string;
@@ -308,7 +311,7 @@ export function AiHero({
             <View style={[styles.promptBar, phone && styles.promptBarPhone, { borderTopColor: theme.backgroundSelected }]}>
               <View style={[styles.chips, phone && styles.chipsPhone]}>
                 {chips.map((c) => (
-                  <Pressable key={c} onPress={onDetails} accessibilityRole="button" accessibilityLabel={`Trip detail: ${c}. Edit trip details`} style={[styles.ctxChip, { backgroundColor: theme.backgroundElement }]}>
+                  <Pressable key={c} onPress={onDetails} accessibilityRole="button" accessibilityLabel={`${detailsName}: ${c}. Edit ${detailsName.toLowerCase()}`} style={[styles.ctxChip, { backgroundColor: theme.backgroundElement }]}>
                     <ThemedText type="small" style={{ fontSize: 13 }} numberOfLines={1}>
                       {[chipIcon(c), c].filter(Boolean).join(' ')}
                     </ThemedText>
@@ -321,7 +324,7 @@ export function AiHero({
                   accessibilityState={{ expanded: detailsOpen }}
                   style={[styles.ctxChip, styles.ctxEdit, { borderColor: detailsOpen ? Accent : theme.backgroundSelected }]}>
                   <ThemedText type="small" style={{ fontSize: 13, color: Accent, fontWeight: '700' }} numberOfLines={1}>
-                    {detailsOpen ? 'Hide trip details ▴' : detailCount ? 'Edit trip details' : '+ Trip details'}
+                    {detailsOpen ? `Hide ${detailsName.toLowerCase()} ▴` : detailCount ? `Edit ${detailsName.toLowerCase()}` : `+ ${detailsName}`}
                   </ThemedText>
                 </Pressable>
                 )}
@@ -333,7 +336,7 @@ export function AiHero({
                   <Pressable
                     onPress={onDetails}
                     accessibilityRole="button"
-                    accessibilityLabel={detailsOpen ? 'Hide trip details' : 'Edit trip details'}
+                    accessibilityLabel={detailsOpen ? `Hide ${detailsName.toLowerCase()}` : `Edit ${detailsName.toLowerCase()}`}
                     accessibilityState={{ expanded: detailsOpen }}
                     hitSlop={6}
                     style={[styles.detailsIcon, detailsOpen && { backgroundColor: Accent + '22' }]}>
@@ -870,8 +873,40 @@ const MESSAGES = [
   'Putting the finishing touches on it…',
 ];
 
-/** While a draft is written (about a minute): a plane on its way, what the planner is doing, and the days taking shape. */
-export function DraftingLoader({ brief, onHero }: { brief: string; /** In the hero, in place of the prompt box (white card). */ onHero?: boolean }) {
+export const ROUTE_MESSAGES = [
+  'Reading your brief…',
+  'Finding the best bases for each part…',
+  'Checking routes other travellers took…',
+  'Putting the stops in an order that flows…',
+  'Sharing out the nights…',
+  'Working out how to get between them…',
+];
+
+/**
+ * While a draft is written (about a minute): a plane on its way, what the planner is doing, and the days taking
+ * shape. Build a route passes its own words, a quicker bar and a train.
+ */
+export function DraftingLoader({
+  brief,
+  onHero,
+  title = 'Planning your trip',
+  time = 'About a minute',
+  messages = MESSAGES,
+  seconds = 60,
+  mover = '✈️',
+  goal = '🏝️',
+}: {
+  brief: string;
+  /** In the hero, in place of the prompt box (white card). */
+  onHero?: boolean;
+  title?: string;
+  time?: string;
+  messages?: string[];
+  /** Roughly how long it takes: the bar eases to 92% over this. */
+  seconds?: number;
+  mover?: string;
+  goal?: string;
+}) {
   const theme = useTheme();
   const [step, setStep] = useState(0);
   const [fly] = useState(() => new Animated.Value(0));
@@ -881,21 +916,21 @@ export function DraftingLoader({ brief, onHero }: { brief: string; /** In the he
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(fly, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.quad), useNativeDriver: native }));
     // Eases towards the end over about a minute, but never claims to be done.
-    const bar = Animated.timing(progress, { toValue: 0.92, duration: 60000, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    const bar = Animated.timing(progress, { toValue: 0.92, duration: seconds * 1000, easing: Easing.out(Easing.cubic), useNativeDriver: false });
     loop.start();
     bar.start();
     const t = setInterval(() => {
       Animated.timing(fade, { toValue: 0, duration: 250, useNativeDriver: native }).start(() => {
-        setStep((s) => Math.min(s + 1, MESSAGES.length - 1));
+        setStep((s) => Math.min(s + 1, messages.length - 1));
         Animated.timing(fade, { toValue: 1, duration: 250, useNativeDriver: native }).start();
       });
-    }, 6500);
+    }, Math.max(2500, Math.round((seconds * 1000) / (messages.length + 1))));
     return () => {
       loop.stop();
       bar.stop();
       clearInterval(t);
     };
-  }, [fly, progress, fade]);
+  }, [fly, progress, fade, seconds, messages.length]);
 
   const [track, setTrack] = useState(0);
   const x = fly.interpolate({ inputRange: [0, 1], outputRange: [24, Math.max(24, track - 72)] });
@@ -905,21 +940,21 @@ export function DraftingLoader({ brief, onHero }: { brief: string; /** In the he
     <View
       style={[styles.loader, { backgroundColor: onHero ? theme.background : theme.backgroundElement }, onHero && styles.loaderHero]}
       accessibilityLiveRegion="polite"
-      accessibilityLabel="Planning your trip. This takes about a minute.">
+      accessibilityLabel={`${title}. ${time}.`}>
       <View style={{ gap: Spacing.one }}>
         <ThemedText style={styles.sectionTitle} numberOfLines={1}>
-          Planning your trip
+          {title}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-          About a minute · “{brief}”
+          {time} · “{brief}”
         </ThemedText>
       </View>
       <View style={styles.flight} onLayout={(e) => setTrack(e.nativeEvent.layout.width)}>
         <View style={[styles.dashes, { borderColor: theme.textSecondary }]} />
         <ThemedText style={[styles.pin, { left: 0 }]}>📍</ThemedText>
-        <ThemedText style={[styles.pin, { right: 0 }]}>🏝️</ThemedText>
+        <ThemedText style={[styles.pin, { right: 0 }]}>{goal}</ThemedText>
         <Animated.View style={[styles.plane, { transform: [{ translateX: x }, { translateY: y }] }]}>
-          <ThemedText style={{ fontSize: 26, lineHeight: 32 }}>✈️</ThemedText>
+          <ThemedText style={{ fontSize: 26, lineHeight: 32 }}>{mover}</ThemedText>
         </Animated.View>
       </View>
       <View style={[styles.barTrack, { backgroundColor: theme.backgroundSelected }]}>
@@ -928,7 +963,7 @@ export function DraftingLoader({ brief, onHero }: { brief: string; /** In the he
       {/* One line: what the planner is doing now. */}
       <Animated.View style={{ opacity: fade }}>
         <ThemedText type="smallBold" numberOfLines={1}>
-          {MESSAGES[step]}
+          {messages[step]}
         </ThemedText>
       </Animated.View>
       {onHero ? null : <DraftingDays />}
@@ -937,7 +972,7 @@ export function DraftingLoader({ brief, onHero }: { brief: string; /** In the he
 }
 
 /** The days taking shape, faint and pulsing: under the loader, or under the hero while the loader sits in it. */
-export function DraftingDays() {
+export function DraftingDays({ label = 'Day' }: { /** "Stop" for Build a route. */ label?: string }) {
   const theme = useTheme();
   const [pulse] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -957,7 +992,7 @@ export function DraftingDays() {
         <Animated.View key={d} style={[styles.skelDay, { backgroundColor: theme.backgroundElement, opacity: skeleton }]}>
           <View style={[styles.skelPhoto, { backgroundColor: theme.backgroundSelected }]} />
           <ThemedText type="smallBold" themeColor="textSecondary">
-            Day {d + 1}
+            {label} {d + 1}
           </ThemedText>
           <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '85%' }]} />
           <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '60%' }]} />
