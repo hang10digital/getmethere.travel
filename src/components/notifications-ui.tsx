@@ -177,7 +177,7 @@ export function NotificationRow({ note: n, compact, shade, onGo }: { note: AppNo
   };
   const sub = showFares ? (route ? `${n.data.test ? 'Test · ' : ''}${route}` : null) : n.body;
   return (
-    <View style={[styles.row, { borderColor: theme.backgroundSelected }, shade ? { backgroundColor: theme.backgroundElement } : null]}>
+    <View style={[styles.row, narrow && !compact ? styles.rowPhone : null, { borderColor: theme.backgroundSelected }, shade ? { backgroundColor: theme.backgroundElement } : null]}>
       <Pressable onPress={open} style={[styles.rowMain, narrow && { alignItems: 'flex-start' }]} accessibilityRole="link" accessibilityLabel={`${n.readAt ? '' : 'Unread. '}${title}`}>
         <View style={[styles.icon, { backgroundColor: n.readAt ? (shade ? theme.background : theme.backgroundElement) : AccentTint }]}>
           <LineIcon name={ICONS[n.kind] ?? 'bell'} color={n.readAt ? theme.textSecondary : Accent} size={16} />
@@ -327,6 +327,8 @@ const styles = StyleSheet.create({
   foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, borderTopWidth: StyleSheet.hairlineWidth },
   empty: { padding: Spacing.three, gap: Spacing.two },
   row: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, gap: 6 },
+  // Phones (page, not the dropdown): a little more room above and below each alert.
+  rowPhone: { paddingVertical: Spacing.three },
   rowMain: { flexDirection: 'row', gap: Spacing.two + 2, alignItems: 'center' },
   icon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, gap: 1 },
