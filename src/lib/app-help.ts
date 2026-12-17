@@ -788,8 +788,8 @@ export const APP_HELP: AppHelp[] = [
     group: 'explore',
     path: '/world/lists',
     where: 'Explore → Lists → ＋ Make a list, your profile → Your lists, a city page → Make a list, or a place page → + Add to a list',
-    how: 'Lists are your own guides: best tacos in a city, or a mix of cities, countries and places ("My favourite cities"). Give it a title, search to add cities, countries or places, reorder them, add a note to each, tap Change photo under a place to pick another of its photos or upload your own, then Create list (✎ Edit list changes it later). Make it public to share, or keep it private.',
-    keywords: ['make a list', 'create a list', 'my lists', 'my guide', 'write a guide', 'top 10 list', 'favourite cities', 'new list', 'list photo', 'change list photo', 'upload photo to list'],
+    how: 'Lists are your own guides: best tacos in a city, or a mix of cities, countries and places ("My favourite cities"). Give it a title, search to add cities, countries or places, reorder them, add a note to each, tap Change photo under a place to pick another of its photos or upload your own, Change cover to pick the big photo at the top, then Create list (✎ Edit list changes it later). Make it public to share, or keep it private.',
+    keywords: ['make a list', 'create a list', 'my lists', 'my guide', 'write a guide', 'top 10 list', 'favourite cities', 'new list', 'list photo', 'change list photo', 'upload photo to list', 'list cover'],
     ask: 'Can I make my own list of places?',
   },
   {

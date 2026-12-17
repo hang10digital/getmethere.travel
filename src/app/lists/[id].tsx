@@ -8,10 +8,10 @@ import { Avatar } from '@/components/avatar';
 import { SearchBox } from '@/components/explore-ui';
 import { HeartButton, useThingStats } from '@/components/heart-button';
 import { CardStats } from '@/components/card-stats';
-import { ListCard, listHeart, placeAsItem, useCityLists } from '@/components/list-ui';
-import { ListPhotoSheet } from '@/components/list-photo-picker';
+import { ListCard, listHeart, listPhotos, photoSubject, placeAsItem, useCityLists } from '@/components/list-ui';
+import { ListCoverSheet, ListPhotoSheet } from '@/components/list-photo-picker';
 import { LineIcon } from '@/components/line-icon';
-import { PlacePhoto, placeHeart } from '@/components/place-card';
+import { Photo, PlacePhoto, placeHeart } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { SaveToTripLink } from '@/components/trip-save';
 import { StaysMap, type MapPin } from '@/components/stays-map';
@@ -323,14 +323,17 @@ function ListView({ list, city, cityName, mine, onEdit }: { list: TravelList; ci
   );
 }
 
-/** A collage of the list's first photos: one big, up to three small beside it on wide screens. */
+/** A collage of the list's cover (or first photo) big, and up to three more small beside it on wide screens. */
 function ListHero({ list }: { list: TravelList }) {
   const { width } = useWindowDimensions();
-  const items = list.items.slice(0, width >= 760 ? 4 : 1);
+  const items = listPhotos(list, width >= 760 ? 4 : 1);
   if (!items.length) return null;
-  const photo = (i: ListItem, height: number) => (
-    <PlacePhoto place={{ title: i.name, location: i.location, category: i.category ?? 'activity', subtype: i.subtype ?? 'other', photoUrl: i.photoUrl }} id={i.placeKey} height={height} />
-  );
+  const photo = (p: (typeof items)[number], height: number) =>
+    'cover' in p ? (
+      <Photo id={`${list.id}-cover`} url={p.cover} icon="📝" height={height} />
+    ) : (
+      <PlacePhoto place={photoSubject(p.item)} id={p.item.placeKey} height={height} />
+    );
   const tall = width >= 760 ? 340 : 220;
   return (
     <View style={styles.hero}>
@@ -338,7 +341,7 @@ function ListHero({ list }: { list: TravelList }) {
       {items.length > 1 && (
         <View style={{ flex: 1, minWidth: 0, gap: Spacing.two }}>
           {items.slice(1).map((i) => (
-            <View key={i.placeKey} style={{ flex: 1 }}>
+            <View key={'cover' in i ? 'cover' : i.item.placeKey} style={{ flex: 1 }}>
               {photo(i, (tall - Spacing.two * (items.length - 2)) / (items.length - 1))}
             </View>
           ))}
@@ -376,6 +379,7 @@ function ListActions({ list, mine, signedIn, myId }: { list: TravelList; mine: b
         intro: list.intro,
         ranked: list.ranked,
         visibility: 'private',
+        coverUrl: list.coverUrl,
         items: list.items,
       });
       router.push(`/lists/${id}`);
@@ -528,6 +532,8 @@ function ListEditor({
   const [ranked, setRanked] = useState(list?.ranked ?? true);
   const [isPublic, setPublic] = useState((list?.visibility ?? 'public') === 'public');
   const [items, setItems] = useState<ListItem[]>(list?.items ?? (first ? [first] : []));
+  const [cover, setCover] = useState<string | undefined>(list?.coverUrl);
+  const [coverOpen, setCoverOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -551,7 +557,7 @@ function ListEditor({
   const save = async () => {
     setBusy(true);
     setError(null);
-    const draft: ListDraft = { cityKey: cityKey ?? '', title, intro, ranked, visibility: isPublic ? 'public' : 'private', items };
+    const draft: ListDraft = { cityKey: cityKey ?? '', title, intro, ranked, visibility: isPublic ? 'public' : 'private', items, coverUrl: cover };
     try {
       if (list) {
         await updateList(list.id, draft);
@@ -617,6 +623,27 @@ function ListEditor({
           />
         </Row>
       </View>
+
+      {items.length ? (
+        <Pressable onPress={() => setCoverOpen(true)} accessibilityRole="button" accessibilityLabel="Change the list's cover photo" style={styles.coverRow}>
+          <View style={{ width: 132 }}>
+            {cover ? <Photo id="list-cover" url={cover} icon="📝" height={80} tag={false} /> : <PlacePhoto place={photoSubject(items[0])} id={items[0].placeKey} height={80} />}
+            <View style={styles.photoBadge}>
+              <LineIcon name="image" color="#fff" size={13} />
+            </View>
+          </View>
+          <View style={{ gap: 2, flexShrink: 1 }}>
+            <ThemedText type="smallBold">Cover photo</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {cover ? 'Your pick, at the top of the list and on its cards' : `${items[0].name}'s photo, until you pick one`}
+            </ThemedText>
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              Change cover
+            </ThemedText>
+          </View>
+        </Pressable>
+      ) : null}
+      {coverOpen ? <ListCoverSheet items={items} cover={cover} onPick={setCover} onClose={() => setCoverOpen(false)} /> : null}
 
       <View style={{ gap: Spacing.three }}>
         <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
@@ -813,6 +840,7 @@ const styles = StyleSheet.create({
   noteInput: { borderWidth: 1, borderRadius: 10, padding: Spacing.two, minHeight: 44, fontSize: 15, textAlignVertical: 'top' },
   editRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, borderBottomWidth: 1, paddingBottom: Spacing.three, alignItems: 'flex-start' },
   editActions: { flexDirection: 'row', gap: Spacing.one },
+  coverRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, maxWidth: 720 },
   photoBadge: { position: 'absolute', right: 4, bottom: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
   iconButton: { borderWidth: 1, borderRadius: 8, width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   picker: { borderRadius: 18, padding: Spacing.four, gap: Spacing.three },

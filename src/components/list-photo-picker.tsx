@@ -159,3 +159,89 @@ const styles = StyleSheet.create({
   labelText: { color: '#fff', fontSize: 11, lineHeight: 15, fontWeight: '600' },
   tick: { position: 'absolute', right: 4, top: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
 });
+
+/**
+ * The list's cover: the photo at the top of the list and first on its cards. Pick one of its places'
+ * photos (as the list shows them), upload your own, or leave it on First place (the first place's photo).
+ */
+export function ListCoverSheet({
+  items,
+  cover,
+  onPick,
+  onClose,
+}: {
+  items: ListItem[];
+  cover: string | undefined;
+  onPick: (url: string | undefined) => void;
+  onClose: () => void;
+}) {
+  const theme = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const current = cover ? photoKey(cover) : '';
+  const upload = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const url = await pickAndUploadPhoto('lists');
+      if (url) onPick(url);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // An upload (ours, or kept in the browser in demo mode) gets its own tile; a place's photo is already in the grid.
+  const ownCover = !!cover && (cover.startsWith('data:') || cover.includes('/storage/v1/object/public/trip-photos/'));
+  return (
+    <EditSheet kicker="LIST COVER" title="Cover photo" note="The big photo at the top of your list and the first one on its cards. Kept when you save the list." onClose={onClose}>
+      <View style={[styles.preview, { backgroundColor: theme.backgroundElement }]}>
+        {cover ? (
+          <View style={{ height: 200 }}>
+            <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+          </View>
+        ) : items[0] ? (
+          <PlacePhoto place={photoSubject(items[0])} id={items[0].placeKey} height={200} />
+        ) : (
+          <View style={{ height: 200 }} />
+        )}
+      </View>
+      <Row style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Button label={busy ? 'Uploading…' : 'Upload your own'} variant="secondary" onPress={upload} disabled={busy} />
+      </Row>
+      <ErrorText message={error} />
+      <View style={styles.grid}>
+        {items[0] ? (
+          <Tile label="First place" on={!cover} onPress={() => onPick(undefined)}>
+            <PlacePhoto place={photoSubject(items[0])} id={`${items[0].placeKey}-first`} height={TILE_H} />
+          </Tile>
+        ) : null}
+        {ownCover ? (
+          <Tile label="Your photo" on onPress={() => onPick(cover)}>
+            <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+          </Tile>
+        ) : null}
+        {/* The first place's photo is already the First place tile. */}
+        {items.slice(1).map((i) => (
+          <ItemCoverTile key={i.placeKey} item={i} current={current} onPick={onPick} />
+        ))}
+      </View>
+      <ThemedText type="small" themeColor="textSecondary">
+        To use another photo of a place, change that place&apos;s photo first, or upload your own here.
+      </ThemedText>
+      <Button label="Done" onPress={onClose} />
+    </EditSheet>
+  );
+}
+
+/** One place's photo as a cover choice (only when it has a real photo, not a stand-in). */
+function ItemCoverTile({ item, current, onPick }: { item: ListItem; current: string; onPick: (url: string) => void }) {
+  const found = usePlacePhotoFor(isWholeItem(item) ? null : photoSubject(item));
+  const url = item.photoUrl ?? found?.url;
+  if (!url) return null;
+  return (
+    <Tile hint={plainName(item.name)} on={photoKey(url) === current} onPress={() => onPick(url)}>
+      <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+    </Tile>
+  );
+}
