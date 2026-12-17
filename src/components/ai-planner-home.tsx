@@ -252,11 +252,10 @@ export function AiHero({
           <ThemedText style={[styles.headline, phone && { fontSize: 32, lineHeight: 38 }]}>
             {editing ? 'Start this trip over' : 'Where to next?'}
           </ThemedText>
-          <ThemedText style={styles.sub}>
-            {editing
-              ? 'Change the brief and get a whole new plan. To tweak the plan you have, use the chat instead.'
-              : 'Say where, roughly when and what you love. You get a full day-by-day plan to edit, and nothing is saved until you say so.'}
-          </ThemedText>
+          {/* No intro line on the start page: the tip under the box says what to write. */}
+          {editing ? (
+            <ThemedText style={styles.sub}>Change the brief and get a whole new plan. To tweak the plan you have, use the chat instead.</ThemedText>
+          ) : null}
         </View>
         {loading ?? (
           <View style={[styles.promptCard, { backgroundColor: theme.background }]}>
@@ -285,6 +284,7 @@ export function AiHero({
                     </ThemedText>
                   </Pressable>
                 ))}
+                {phone && chips.length ? null : (
                 <Pressable
                   onPress={onDetails}
                   accessibilityRole="button"
@@ -294,9 +294,22 @@ export function AiHero({
                     {detailsOpen ? 'Hide trip details ▴' : detailCount ? 'Edit trip details' : '+ Trip details'}
                   </ThemedText>
                 </Pressable>
+                )}
               </View>
               <View style={[styles.promptActions, phone && { gap: Spacing.one, flexWrap: 'nowrap' }]}>
                 <CharCount value={prompt} max={max} />
+                {phone ? (
+                  // Phones: trip details as an icon that never scrolls out of view.
+                  <Pressable
+                    onPress={onDetails}
+                    accessibilityRole="button"
+                    accessibilityLabel={detailsOpen ? 'Hide trip details' : 'Edit trip details'}
+                    accessibilityState={{ expanded: detailsOpen }}
+                    hitSlop={6}
+                    style={[styles.detailsIcon, detailsOpen && { backgroundColor: Accent + '22' }]}>
+                    <LineIcon name="sliders" color={detailsOpen ? Accent : theme.textSecondary} size={20} />
+                  </Pressable>
+                ) : null}
                 {mic}
                 {phone ? null : action}
               </View>
@@ -342,33 +355,31 @@ export function chipIcon(c: string) {
 export function DraftHero({
   title,
   where,
-  when,
+  meta,
   coverUrl,
   top,
   tools,
-  stats,
   actions,
 }: {
   title: string;
+  /** "📍 Mexico City · Fri, Feb 12 to Sun, Feb 14", under the title on wide screens (under the photo on phones). */
+  meta?: string;
+  /** For the photo's label. */
   where?: string;
-  /** "Tue, Feb 16 to Sat, Feb 20" */
-  when: string;
   coverUrl?: string;
   /** Back link, top left. */
   top: ReactNode;
   /** Small round icon buttons, top right (details, start over, delete). */
   tools?: ReactNode;
-  /** The numbers: 5 days, 4 nights... */
-  stats: { n: number; label: string }[];
   actions?: ReactNode;
 }) {
   const phone = useWindowDimensions().width < 640;
   return (
-    <View style={[styles.hero, styles.draftHero, phone && [styles.heroPhone, styles.heroBleedTop, { minHeight: 400 }]]}>
+    <View style={[styles.hero, styles.draftHero, phone && [styles.heroPhone, styles.heroBleedTop, { minHeight: 380 }]]}>
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {coverUrl ? <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} accessibilityLabel={where} /> : null}
       <LinearGradient
-        colors={['rgba(4,30,40,0.55)', 'rgba(4,30,40,0.15)', 'rgba(4,30,40,0.55)', 'rgba(4,30,40,0.88)']}
+        colors={['rgba(4,30,40,0.45)', 'rgba(4,30,40,0)', 'rgba(4,30,40,0.05)', 'rgba(4,30,40,0.75)']}
         locations={[0, 0.3, 0.6, 1]}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
@@ -378,27 +389,14 @@ export function DraftHero({
           {top}
           {tools ? <View style={styles.draftActions}>{tools}</View> : null}
         </View>
-        <View style={{ flexGrow: 1, minHeight: phone ? Spacing.six : Spacing.five }} />
-        <View style={{ gap: Spacing.two, maxWidth: 1080 }}>
-          <ThemedText style={styles.draftEyebrowText}>✨ AI DRAFT · NOT SAVED YET</ThemedText>
-          <ThemedText style={[styles.headline, styles.draftTitle, phone && { fontSize: 28, lineHeight: 34 }]}>{title}</ThemedText>
-          <ThemedText style={styles.draftMeta} numberOfLines={phone ? 2 : 1}>
-            {[where ? `📍 ${where}` : '', when].filter(Boolean).join('  ·  ')}
-          </ThemedText>
-        </View>
-        {/* The trip at a glance as one quiet line, the actions beside it on wide screens. */}
+        <View style={{ flexGrow: 1, minHeight: Spacing.five }} />
+        {/* Only the title (and on wide screens where and when) on the photo; the pitch and the numbers sit under it (trips/ai.tsx). */}
         <View style={styles.draftBottom}>
-          {stats.length ? (
-            <ThemedText style={styles.statLine} accessibilityRole="summary">
-              {stats.map((s, n) => (
-                <ThemedText key={s.label} style={styles.statLine}>
-                  {n ? '  ·  ' : ''}
-                  {/* Non-breaking spaces, so "8 things to do" never splits over two lines. */}
-                  <ThemedText style={[styles.statLine, { fontWeight: '800' }]}>{s.n}</ThemedText>{`\u00a0${s.label.replace(/ /g, '\u00a0')}`}
-                </ThemedText>
-              ))}
-            </ThemedText>
-          ) : null}
+          <View style={{ gap: Spacing.one, maxWidth: 1080, flexShrink: 1 }}>
+            <ThemedText style={styles.draftEyebrowText}>✨ AI DRAFT · NOT SAVED YET</ThemedText>
+            <ThemedText style={[styles.headline, styles.draftTitle, phone && { fontSize: 28, lineHeight: 34 }]}>{title}</ThemedText>
+            {meta && !phone ? <ThemedText style={styles.draftMeta}>{meta}</ThemedText> : null}
+          </View>
           {actions ? <View style={[styles.draftActions, phone && { width: '100%', flexWrap: 'wrap' }]}>{actions}</View> : null}
         </View>
       </View>
@@ -938,10 +936,9 @@ const styles = StyleSheet.create({
   draftHero: { minHeight: 380 },
   draftHeroInner: { flexGrow: 1, paddingTop: Spacing.four },
   draftEyebrowText: { color: 'rgba(255,255,255,0.9)', fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 1.2, ...onPhotoText },
-  statLine: { color: 'rgba(255,255,255,0.92)', fontSize: 14, lineHeight: 20, fontWeight: '600', flexShrink: 1, ...onPhotoText },
   draftTitle: { fontSize: 42, lineHeight: 48 },
-  draftMeta: { color: '#ffffff', fontSize: 15, lineHeight: 21, fontWeight: '700', ...onPhotoText },
   draftBottom: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
+  draftMeta: { color: '#ffffff', fontSize: 15, lineHeight: 21, fontWeight: '700', ...onPhotoText },
   draftActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   glassIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   glassBtn: { borderRadius: Radius.button + 2, paddingVertical: 13, paddingHorizontal: 20, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
@@ -990,6 +987,7 @@ const styles = StyleSheet.create({
   // Phones: chips swipe on the left, count + mic stay on the right of the same line.
   promptBarPhone: { flexWrap: 'nowrap', borderTopWidth: 0, gap: Spacing.two, paddingVertical: Spacing.two, paddingRight: Spacing.two },
   promptActionPhone: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
+  detailsIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   promptActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap' },
   draftBtn: { borderRadius: Radius.button + 2, paddingVertical: 14, paddingHorizontal: 26, alignItems: 'center' },
   draftShadow: { shadowColor: Accent, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 },

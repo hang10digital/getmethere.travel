@@ -128,7 +128,8 @@ export function TripCheckCard({
       <View style={styles.head}>
         <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ flexShrink: 1, gap: 2 }}>
           <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-            ⚠️ Trip check · {issues.length} {issues.length === 1 ? 'thing' : 'things'} to look at {open ? '▴' : '▾'}
+            {/* One issue: say what it is straight away, not just "1 thing". */}
+            ⚠️ Trip check · {issues.length === 1 && !open ? issues[0].title : `${issues.length} ${issues.length === 1 ? 'thing' : 'things'} to look at`} {open ? '▴' : '▾'}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             Gaps people often miss, like a night with nowhere to sleep or no way between two places.
