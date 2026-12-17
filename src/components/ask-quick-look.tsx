@@ -1,12 +1,13 @@
 import { Image } from "@/components/image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, type Href } from "expo-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Modal,
   Platform,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -20,6 +21,7 @@ import { PlaceInfoSheet } from "@/components/place-info-sheet";
 import { ResourcePreview } from "@/components/resource-sheet";
 import { RouteLook } from "@/components/route-look";
 import { LoungeLook, QuestionLook } from "@/components/more-looks";
+import { LookPushCtx } from "@/components/look-push";
 import { asItem } from "@/components/save-to-trip";
 import { SheetGrab, useSwipeDown } from "@/components/swipe-sheet";
 import { ThemedText } from "@/components/themed-text";
@@ -51,6 +53,27 @@ export type LookCard =
   | { kind: "question"; id: string; body: string; where: string }
   /** An airport lounge (Flights → Lounges): hours, who gets in, what's there. */
   | { kind: "lounge"; id: string; photo?: string };
+
+/** A card's name, for "from …" and the back arrow's label. */
+export const lookTitle = (card: LookCard): string => {
+  switch (card.kind) {
+    case "trip":
+    case "guide":
+    case "list":
+    case "day":
+    case "howto":
+    case "experience":
+      return card.title;
+    case "route":
+      return routeName(card.names);
+    case "question":
+      return "the question";
+    case "lounge":
+      return loungeById(card.id)?.name ?? "the lounge";
+    default:
+      return card.name;
+  }
+};
 
 /** The page a quick look's View details opens. */
 const lookPath = (card: LookCard): string | null =>
@@ -152,15 +175,48 @@ export function AskQuickLook({
     writeBig(!bigPick);
   };
   const swipe = useSwipeDown(onClose, phone);
-  const card = cards[index];
+  // Items opened inside the look (a trip's stop, a route's city…), newest last; the back arrow pops one.
+  // Stepping ← → to another card starts that card fresh.
+  const [opened, setOpened] = useState<{ index: number; trail: LookCard[] }>({ index, trail: [] });
+  const trail = opened.index === index ? opened.trail : [];
+  const setTrail = (fn: (t: LookCard[]) => LookCard[]) => setOpened({ index, trail: fn(trail) });
+  const scroller = useRef<ScrollViewInstance>(null);
+  // Where each level was scrolled to, so Back lands where you left it.
+  const offsets = useRef<number[]>([]);
+  const scrollY = useRef(0);
+  const restore = useRef<number | null>(null);
+  const root = cards[index];
+  const card = trail[trail.length - 1] ?? root;
   const count = cards.length;
   const step = (dir: 1 | -1) => onIndex((index + dir + count) % count);
+  const push = (next: LookCard) => {
+    offsets.current[trail.length] = scrollY.current;
+    scrollY.current = 0;
+    restore.current = 0;
+    setTrail((t) => [...t, next]);
+  };
+  const back = () => {
+    restore.current = offsets.current[trail.length - 1] ?? 0;
+    scrollY.current = restore.current;
+    setTrail((t) => t.slice(0, -1));
+  };
+  useEffect(() => {
+    if (restore.current === null) return;
+    const y = restore.current;
+    restore.current = null;
+    // After the level below has drawn (its rows load from the store, so they're usually there at once).
+    const t = setTimeout(() => scroller.current?.scrollTo({ y, animated: false }), 30);
+    return () => clearTimeout(t);
+  }, [trail.length]);
 
   // Arrow keys step through the cards, Escape closes (web).
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        if (trail.length) back();
+        else onClose();
+      }
       else if (count > 1 && e.key === "ArrowRight")
         onIndex((index + 1) % count);
       else if (count > 1 && e.key === "ArrowLeft")
@@ -168,9 +224,11 @@ export function AskQuickLook({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, count, onIndex, onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, count, onIndex, onClose, trail.length]);
 
   if (!card) return null;
+  const parent = trail.length ? (trail[trail.length - 2] ?? root) : null;
   const path = lookPath(card);
   const openFull = () => {
     onClose();
@@ -203,15 +261,35 @@ export function AskQuickLook({
     <View
       style={[styles.head, { borderBottomColor: theme.backgroundSelected }]}
     >
-      <ThemedText type="smallBold" style={styles.headKicker} numberOfLines={1}>
-        {card.kind === "howto" && card.path.startsWith("/news/")
-          ? "Travel news"
-          : card.kind === "howto" && card.path.startsWith("/how-to")
-            ? card.path.startsWith("/how-to/currency")
-              ? "Travel tool"
-              : "Travel how-to"
-            : KICKER[card.kind]}
-      </ThemedText>
+      {parent ? (
+        // A labelled back link, so it never reads as the ‹ of the 1-of-N arrows beside it.
+        <Pressable
+          onPress={back}
+          accessibilityRole="button"
+          accessibilityLabel={`Back to ${lookTitle(parent)}`}
+          hitSlop={8}
+          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
+            styles.back,
+            { borderColor: theme.backgroundSelected },
+            hovered && { borderColor: Accent },
+          ]}
+        >
+          <LineIcon name="chevronLeft" color={theme.text} size={15} />
+          <ThemedText type="smallBold" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {lookTitle(parent)}
+          </ThemedText>
+        </Pressable>
+      ) : (
+        <ThemedText type="smallBold" style={styles.headKicker} numberOfLines={1}>
+          {card.kind === "howto" && card.path.startsWith("/news/")
+            ? "Travel news"
+            : card.kind === "howto" && card.path.startsWith("/how-to")
+              ? card.path.startsWith("/how-to/currency")
+                ? "Travel tool"
+                : "Travel how-to"
+              : KICKER[card.kind]}
+        </ThemedText>
+      )}
       {count > 1 ? (
         <View style={styles.nav}>
           {navButton(-1)}
@@ -274,13 +352,21 @@ export function AskQuickLook({
     <>
       {head}
       <ScrollView
+        ref={scroller}
+        key={`${index}-${trail.length}`}
+        onScroll={(e) => {
+          scrollY.current = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={100}
         style={{ flex: 1 }}
         contentContainerStyle={[
           { padding: big ? Spacing.four : Spacing.three, gap: Spacing.three },
           big && styles.bigInner,
         ]}
       >
-        <Body key={`${card.kind}-${index}`} card={card} big={big} />
+        <LookPushCtx.Provider value={push}>
+          <Body key={`${card.kind}-${index}-${trail.length}`} card={card} big={big} />
+        </LookPushCtx.Provider>
       </ScrollView>
       <View style={big ? styles.bigInner : undefined}>{foot}</View>
     </>
@@ -357,6 +443,9 @@ function Body({ card, big }: { card: LookCard; big?: boolean }) {
             🌤️ {card.weather} (long-term averages)
           </ThemedText>
         ) : null}
+        <ResourcePreview
+          resource={resourceOf("city", card.key, card.name, card.country)}
+        />
         <ThemedText type="small" themeColor="textSecondary">
           The full page has things to do, where to eat and stay, neighbourhoods,
           sample days and trips travellers shared.
@@ -1145,6 +1234,20 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.6,
     fontSize: 12,
+  },
+  back: {
+    flexShrink: 1,
+    minWidth: 0,
+    marginRight: "auto",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+    height: 30,
+    paddingLeft: 6,
+    paddingRight: 12,
+    borderRadius: 15,
+    borderWidth: 1,
   },
   nav: { flexDirection: "row", alignItems: "center", gap: 4 },
   navButton: {
