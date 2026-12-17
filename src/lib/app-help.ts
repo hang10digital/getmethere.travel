@@ -120,6 +120,26 @@ export const APP_HELP: AppHelp[] = [
     keywords: ['travel friends', 'add friends', 'add a friend', 'find friends', 'follow', 'followers', 'following', 'find people', 'friend request', 'unfollow'],
     ask: 'How do I add a travel friend?',
   },
+  {
+    id: 'messages',
+    title: 'Messages',
+    group: 'profile',
+    path: '/messages',
+    where: 'The 💬 at the top of the page, or Message on a travel friend’s profile',
+    how: 'Message any travel friend, free on every plan. Only travel friends can message each other. In a chat, ⋯ lets you mute, report, block or delete it; tap a message to unsend it or report it.',
+    keywords: ['message', 'messages', 'dm', 'direct message', 'chat with a friend', 'send a message', 'inbox', 'unsend', 'mute chat'],
+    ask: 'How do I message a friend?',
+  },
+  {
+    id: 'block-report',
+    title: 'Block or report someone',
+    group: 'profile',
+    path: '/messages',
+    where: '⋯ on their profile or in your chat with them',
+    how: 'Tap ⋯, then Report or Block. Blocking ends your travel friendship and stops messages both ways; they aren’t told. Unblock from the same ⋯ menu on their profile.',
+    keywords: ['block', 'unblock', 'report', 'report someone', 'harassment', 'spam message', 'block a user'],
+    ask: 'How do I block someone?',
+  },
 
   // ---------- Account, plan and settings ----------
   {
