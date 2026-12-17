@@ -99,7 +99,7 @@ export function FlightDealCard({ deal: d, dream, points }: { deal: FlightDeal; d
  * stops and nights, the price on the right, then See flights, Plan this trip and +. Wraps onto
  * more lines on phones.
  */
-export function FlightDealRow({ deal: d, dream, points }: { deal: FlightDeal; dream: boolean; points?: boolean }) {
+export function FlightDealRow({ deal: d, dream, points, tag }: { deal: FlightDeal; dream: boolean; points?: boolean; /** A short word after the destination, e.g. "New" on an alert's results. */ tag?: string }) {
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 640;
   const primary = useButtonStyle('primary', 'sm');
@@ -129,6 +129,11 @@ export function FlightDealRow({ deal: d, dream, points }: { deal: FlightDeal; dr
               {[d.toCity, d.country].filter(Boolean).join(', ')}
               {dream ? ' · ★ Dream list' : ''}
             </ThemedText>
+            {tag ? (
+              <ThemedText type="smallBold" style={{ color: Accent, fontSize: 12 }}>
+                {tag}
+              </ThemedText>
+            ) : null}
           </View>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={narrow ? 2 : 1}>
             {[d.airline, when, nights === null ? 'One way' : `${nights} ${nights === 1 ? 'night' : 'nights'}`, ...(narrow ? [stops] : [])].join(' · ')}

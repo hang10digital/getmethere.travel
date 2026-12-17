@@ -8,6 +8,8 @@
  *                                               "Check now" on /alerts). At most once every 5 minutes per alert.
  *   POST /api/alerts-check { alertId, test }    The alert's owner: send a sample notification (and email) so they
  *                                               can see what a match looks like.
+ *   POST /api/alerts-check { alertId, list }    The alert's owner: every fare that fits the alert right now, cheapest
+ *                                               first (the alert's results page, /alerts/<id>). Sends nothing.
  *
  * Cash fare alerts are matched against the Aviasales Data API (api/_fares.ts; free, cached fares travellers found
  * in the last few days). New matches become one 🔔 notification per alert per check, listing the cheapest fares,
@@ -39,6 +41,10 @@ const MAX_FARE_CALLS = 150;
 /** Emails a run may send (Resend's free tier is 100 a day). */
 const MAX_EMAILS = 90;
 const FARES_PER_NOTE = 3;
+/** Fares the results page may show for one alert. */
+const MAX_LISTED = 200;
+/** New fare keys kept on a notification, so the results page can mark them "New". */
+const MAX_NEW_KEYS = 100;
 const TIME_BUDGET_MS = 240_000;
 
 type AlertRow = {
@@ -190,9 +196,10 @@ export async function checkAlert(svc: Me, r: AlertRow, who: Person | undefined, 
     kind: 'fare_alert',
     title: title.slice(0, 200),
     body: `${route(a)} · ${top.map((f) => `${f.toCity} ${money(f.price)} ${fareDates(f)}`).join(' · ')}`.slice(0, 600),
-    href: '/alerts',
+    href: `/alerts/${r.id}`,
     dedupe_key: `alert:${r.id}:${day}:${top.map(fareKey).join(',')}`.slice(0, 200),
-    data: { alertId: r.id, route: route(a), fares: top.map((f) => ({ ...f, dates: fareDates(f) })) },
+    // total and newKeys: the feed's "See all N fares" and the "New" marks on the alert's results page.
+    data: { alertId: r.id, route: route(a), total: fresh.length, newKeys: fresh.slice(0, MAX_NEW_KEYS).map(fareKey), fares: top.map((f) => ({ ...f, dates: fareDates(f) })) },
   };
   const made = await db<{ id: string }[]>(svc, 'notifications?on_conflict=user_id,dedupe_key', { method: 'POST', body: note, prefer: 'resolution=ignore-duplicates,return=representation' });
   await db(svc, 'fare_alert_matches?on_conflict=alert_id,fare_key', {
@@ -203,7 +210,7 @@ export async function checkAlert(svc: Me, r: AlertRow, who: Person | undefined, 
 
   // A push to their phone or computer too, if they want fare deals pushed (Settings → Notifications).
   const prefs = (await prefsFor(svc, [r.user_id])).get(r.user_id);
-  if (made?.length && commWants(prefs, 'fare_deals', 'push')) await pushTo(svc, [r.user_id], { title: note.title, body: note.body, url: '/notifications', tag: `alert-${r.id}` });
+  if (made?.length && commWants(prefs, 'fare_deals', 'push')) await pushTo(svc, [r.user_id], { title: note.title, body: note.body, url: `/alerts/${r.id}`, tag: `alert-${r.id}` });
 
   // Email: when the switch is on, once a day per alert, and within the run's cap.
   let emailed = false;
@@ -247,7 +254,7 @@ async function sendTest(svc: Me, r: AlertRow, who: Person | undefined): Promise<
         ? 'This is how a match will look. Points alerts start sending once live award seat data is switched on.'
         : `This is how a match will look. ${fares.map((f) => `${f.toCity} ${money(f.price)} ${fareDates(f)}`).join(' · ')}`
       ).slice(0, 600),
-      href: '/alerts',
+      href: `/alerts/${r.id}`,
       dedupe_key: `test:${r.id}:${now}`,
       data: { alertId: r.id, route: route(a), test: true, fares: fares.map((f) => ({ ...f, dates: fareDates(f) })) },
     },
@@ -264,6 +271,20 @@ async function sendTest(svc: Me, r: AlertRow, who: Person | undefined): Promise<
     if (to) emailed = await sendEmail(svc, r.user_id, to, `${kindWord} ${route(a)}`, fares, { intro, test: true });
   }
   return reply({ ok: true, emailed });
+}
+
+/** Every fare that fits the alert right now, for its results page. Nothing is sent or remembered. */
+async function listMatches(r: AlertRow, who: Person | undefined): Promise<Response> {
+  const a = toMatch(r);
+  const answer = (fares: MatchFare[], note: string | null) => reply({ alertId: r.id, route: route(a), note, total: fares.length, fares: fares.slice(0, MAX_LISTED).map((f) => ({ ...f, dates: fareDates(f), key: fareKey(f) })) });
+  const blocked = cashBlocker(a);
+  if (blocked) return answer([], blocked);
+  const from = alertOrigin(a, who?.home_airport);
+  if ('note' in from) return answer([], from.note);
+  const got = await fetchFares(from.origin, alertDestinationCode(a));
+  if ('error' in got) return reply({ error: 'Couldn’t reach the fare feed. Try again in a minute.' }, 502);
+  const fares = matchFares(a, got.fares);
+  return answer(fares, fares.length ? null : a.maxPrice ? `Nothing under ${money(a.maxPrice)} right now.` : 'No fares well below usual right now.');
 }
 
 // ── Runs ────────────────────────────────────────────────────────────────────────────────────────────
@@ -320,7 +341,7 @@ export async function POST(request: Request): Promise<Response> {
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   const user = await signedInUser(token);
   if (!user) return reply({ error: 'Sign in first.' }, 401);
-  let body: { alertId?: unknown; test?: unknown };
+  let body: { alertId?: unknown; test?: unknown; list?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -337,6 +358,8 @@ export async function POST(request: Request): Promise<Response> {
   const who = (await people(svc, [user.id])).get(user.id);
   if (!allowed(who, r.kind)) return reply({ error: r.kind === 'points' ? 'Points alerts come with the Jetsetter plan.' : 'Fare deal alerts come with the Explorer plan.' }, 403);
 
+  // The results page works on any plan that can keep the alert, so nothing to check beyond ownership.
+  if (body.list === true) return listMatches(r, who);
   if (body.test === true) {
     // A few tests an hour is plenty.
     const recent = await db<{ id: string }[]>(svc, `notifications?select=id&user_id=eq.${user.id}&kind=eq.test&created_at=gte.${new Date(Date.now() - 3600_000).toISOString()}`);

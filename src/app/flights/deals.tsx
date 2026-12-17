@@ -93,14 +93,19 @@ const continentOf = (d: FlightDeal) => resolvePlace(d.to)?.continent ?? '';
 export default function FlightsScreen() {
   usePageMeta({ title: 'Flight deals', description: 'Cheap flight deals from your nearest airport, fares below the usual price, and award seats on points.' });
   const user = useStore(selectCurrentUser);
-  const params = useLocalSearchParams<{ from?: string }>();
+  // An alert's results page opens this with the alert's filters: ?from=SAN&to=Europe&month=January,February&stops=nonstop&max=800
+  const params = useLocalSearchParams<{ from?: string; to?: string; month?: string; stops?: string; max?: string }>();
   const [from, setFrom] = useFromField(params.from);
   const homeFrom = useHomeFrom();
-  const [to, setTo] = useState('');
-  const [month, setMonth] = useState<string[]>([]);
-  const [stops, setStops] = useState<StopsPick[]>([]);
+  const [to, setTo] = useState(params.to ?? '');
+  const [month, setMonth] = useState<string[]>(() => (params.month ?? '').split(',').filter((m) => MONTH_ORDER.includes(m)));
+  const [stops, setStops] = useState<StopsPick[]>(() => (params.stops === 'nonstop' ? ['nonstop'] : []));
   const [cabin, setCabin] = useState<FlightDeal['cabin'][]>([]);
-  const [price, setPrice] = useState<number[]>([]);
+  // A max price picks every band that starts below it ($800 → under $300, $300 to $600, $600 to $1,000).
+  const [price, setPrice] = useState<number[]>(() => {
+    const max = Number(params.max);
+    return max > 0 ? PRICE_BANDS.flatMap((b, i) => (b.min < max ? [i] : [])) : [];
+  });
   const [airline, setAirline] = useState<string[]>([]);
   const [length, setLength] = useState<string[]>([]);
   const [where, setWhere] = useState<string[]>([]);

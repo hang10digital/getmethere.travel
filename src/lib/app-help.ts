@@ -697,8 +697,8 @@ export const APP_HELP: AppHelp[] = [
     group: 'alerts',
     path: '/notifications',
     where: 'The 🔔 in the top bar (Alerts tab on phones)',
-    how: 'Everything the 🔔 told you, newest first: fare deals, flight updates, trip invites and replies. Mark all read there.',
-    keywords: ['bell', 'alerts feed', 'my notifications', 'where are my alerts', 'inbox'],
+    how: 'Everything the 🔔 told you, newest first: fare deals, flight updates, trip invites and replies. A fare alert shows its cheapest 3; tap it (or See all N fares) for every fare it found, with filters, Edit alert and Open in Deals. Mark all read there.',
+    keywords: ['bell', 'alerts feed', 'my notifications', 'where are my alerts', 'inbox', 'all fares from an alert', 'alert results', 'see all fares'],
     ask: 'Where do I see my alerts?',
   },
 
