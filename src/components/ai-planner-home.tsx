@@ -128,9 +128,29 @@ export const AI_EXAMPLES: { place: string; prompt: string; cover: string }[] = [
   { place: 'Big Sur', prompt: 'Pacific Coast Highway road trip from San Diego up to Big Sur and Monterey', cover: 'big sur' },
 ];
 
+/** Example routes for Build a route's "Need a spark?": a country or region, how long, how you travel. */
+export const ROUTE_EXAMPLES: { place: string; prompt: string; cover: string }[] = [
+  { place: 'Italy', prompt: 'Two weeks in Italy by train: Rome, Florence, Venice and one quiet stop by the sea', cover: 'florence' },
+  { place: 'Japan', prompt: 'Ten days in Japan on the rail pass, Tokyo to Kyoto and Osaka with a night in the mountains', cover: 'kyoto' },
+  { place: 'Vietnam', prompt: 'Three weeks down Vietnam from Hanoi to Saigon, overnight trains and a few short flights', cover: 'hoi an' },
+  { place: 'Portugal & Spain', prompt: 'Lisbon to Seville in ten days, slow trains and buses, lots of food', cover: 'seville' },
+  { place: 'Central Europe', prompt: 'Berlin, Prague, Vienna and Budapest by train in two weeks at Christmas', cover: 'vienna' },
+  { place: 'Thailand & Laos', prompt: 'Bangkok to Luang Prabang overland in two weeks, Chiang Mai on the way', cover: 'luang prabang' },
+  { place: 'Peru', prompt: 'Lima to Cusco and Machu Picchu in ten days, flying one leg and slow on the rest', cover: 'cusco' },
+  { place: 'California', prompt: 'Road trip from San Diego to San Francisco in a week, beaches and small towns', cover: 'san francisco' },
+  { place: 'Canada', prompt: 'Vancouver to Banff by car in eight days, lakes and short hikes', cover: 'banff' },
+  { place: 'Greece', prompt: 'Athens and three islands by ferry in two weeks, not too many moves', cover: 'santorini' },
+  { place: 'Scandinavia', prompt: 'Copenhagen, Stockholm and the fjords at Bergen in twelve days, all by train', cover: 'bergen' },
+  { place: 'Australia & NZ', prompt: 'Sydney, Melbourne and Queenstown in three weeks, mostly flying', cover: 'queenstown' },
+  { place: 'Mexico', prompt: 'Mexico City to Oaxaca and the coast in two weeks by bus', cover: 'oaxaca' },
+  { place: 'Morocco', prompt: 'Ten days from Marrakech over the mountains to the desert and back by car', cover: 'marrakech' },
+  { place: 'France', prompt: 'Paris down to Nice by fast train in nine days, wine country on the way', cover: 'nice' },
+  { place: 'Southeast Asia', prompt: 'Singapore, Bali and Bangkok in three weeks with cheap flights between', cover: 'bali' },
+];
+
 /** Picks a fresh random set of examples on each visit: no two from the same city, none repeating the cover. */
-export function pickExamples(count = 6, avoid: string[] = []): typeof AI_EXAMPLES {
-  const pool = [...AI_EXAMPLES];
+export function pickExamples(count = 6, avoid: string[] = [], from: typeof AI_EXAMPLES = AI_EXAMPLES): typeof AI_EXAMPLES {
+  const pool = [...from];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -507,18 +527,29 @@ export function DraftButton({ label, onPress, disabled, quiet, compact, block }:
 }
 
 /** Example trips as photo cards. Tapping one puts it in the prompt box. */
-export function ExampleCards({ selected, onPick }: { selected: string; onPick: (p: string) => void }) {
+export function ExampleCards({
+  selected,
+  onPick,
+  pool = AI_EXAMPLES,
+  sub = 'Tap a trip to start from it, then make it yours.',
+}: {
+  selected: string;
+  onPick: (p: string) => void;
+  /** Build a route passes ROUTE_EXAMPLES. */
+  pool?: typeof AI_EXAMPLES;
+  sub?: string;
+}) {
   const width = useWindowDimensions().width;
   const phone = width < 640;
-  const [examples, setExamples] = useState(() => pickExamples(6));
+  const [examples, setExamples] = useState(() => pickExamples(6, [], pool));
   return (
     <View style={{ gap: Spacing.three }}>
       <SectionHead
         title="Need a spark?"
-        sub="Tap a trip to start from it, then make it yours."
+        sub={sub}
         right={
           <Pressable
-            onPress={() => setExamples((cur) => pickExamples(6, cur.map((x) => x.cover)))}
+            onPress={() => setExamples((cur) => pickExamples(6, cur.map((x) => x.cover), pool))}
             accessibilityRole="button"
             accessibilityLabel="Show new ideas"
             style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.shuffle, { borderColor: Accent, opacity: pressed ? 0.7 : 1, backgroundColor: hovered ? Accent + '18' : 'transparent' }]}>
@@ -592,7 +623,7 @@ function PhotoCard({
   );
 }
 
-function SectionHead({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
+export function SectionHead({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
   // Title and its link/button on one line, the note full width under them (no squeezed two columns on phones).
   return (
     <View style={{ gap: 2 }}>
@@ -617,14 +648,20 @@ const STEPS: [string, string, string][] = [
   ['✏️', 'Tweak it, then save', 'Ask for changes in the chat. Save it as your trip when it feels right.'],
 ];
 
-/** Three steps from a sentence to a saved trip. */
-export function HowItWorks() {
+export const ROUTE_STEPS: [string, string, string][] = [
+  ['💬', 'Say where and how long', 'A country or region, how many days and how you like to get around.'],
+  ['🧭', 'Get cities and nights', 'A route on the map with nights in each stop and travel time for every hop.'],
+  ['🗺️', 'Tweak it, then make a trip', 'Move stops, change nights, add the places others go next. Then turn it into a trip.'],
+];
+
+/** Three steps from a sentence to a saved trip (or a route, with ROUTE_STEPS). */
+export function HowItWorks({ steps = STEPS }: { steps?: [string, string, string][] }) {
   const theme = useTheme();
   return (
     <View style={{ gap: Spacing.three }}>
       <SectionHead title="How it works" />
       <Grid minWidth={240} max={3} rowGap={Spacing.three}>
-        {STEPS.map(([icon, title, text], n) => (
+        {steps.map(([icon, title, text], n) => (
           <View key={title} style={[styles.step, { backgroundColor: theme.backgroundElement }]}>
             <View style={styles.stepTop}>
               <View style={[styles.stepIcon, { backgroundColor: theme.background }]}>
@@ -654,14 +691,31 @@ const TIPS: [string, string, string][] = [
   ['💬', 'Then chat to tweak it', 'Don’t start over for small things. Ask: “swap day 3 for a beach day” or “cheaper hotel”.'],
 ];
 
-/** A short guide to writing a brief that gets a great first draft. */
-export function DraftTips() {
+export const ROUTE_TIPS: [string, string, string][] = [
+  ['🗓️', 'Say how many days', '“Two weeks” sets how many stops fit. Fewer moves means more time in each place.'],
+  ['🚆', 'Say how you travel', 'Train, car, bus, ferry or short flights. It changes which cities make sense.'],
+  ['📍', 'Name a start or end', '“Starting in Rome” or “ending near the airport in Lisbon” keeps the route one way.'],
+  ['🏖️', 'Mix big and small', 'Ask for “one quiet stop by the sea” or “a night in the mountains” between big cities.'],
+  ['🌙', 'Two nights or more', 'One-night stops eat a day in travel. Two or three nights per stop feels calmer.'],
+  ['💬', 'Then change it', 'Ask “add a beach stop”, “swap Milan for Bologna” or “make it ten days”.'],
+];
+
+/** A short guide to writing a brief that gets a great first draft (or route, with ROUTE_TIPS). */
+export function DraftTips({
+  title = 'Tips for a great draft',
+  sub = 'The more the planner knows, the less you need to change later.',
+  tips = TIPS,
+}: {
+  title?: string;
+  sub?: string;
+  tips?: [string, string, string][];
+}) {
   const theme = useTheme();
   return (
     <View style={{ gap: Spacing.three }}>
-      <SectionHead title="Tips for a great draft" sub="The more the planner knows, the less you need to change later." />
+      <SectionHead title={title} sub={sub} />
       <Grid minWidth={300} max={3} rowGap={Spacing.two} gap={Spacing.two}>
-        {TIPS.map(([icon, title, text]) => (
+        {tips.map(([icon, title, text]) => (
           <View key={title} style={[styles.tip, { borderColor: theme.backgroundSelected }]}>
             <ThemedText style={{ fontSize: 22, lineHeight: 28 }}>{icon}</ThemedText>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>

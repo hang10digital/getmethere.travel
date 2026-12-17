@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import type React from 'react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
-import { AiHero, AiModeTabs, DraftButton } from '@/components/ai-planner-home';
+import { AiHero, AiModeTabs, CreditsBadge, DraftButton, DraftTips, ExampleCards, HowItWorks, ROUTE_EXAMPLES, ROUTE_STEPS, ROUTE_TIPS } from '@/components/ai-planner-home';
+import { RouteCard, routeCovers } from '@/components/route-ui';
+import { Shelf } from '@/components/shelf';
 import { DateField } from '@/components/date-field';
 import { usePhone } from '@/components/explore-ui';
 import { HScroll } from '@/components/hscroll';
@@ -13,7 +15,10 @@ import { nextMonths } from '@/components/trip-when';
 import { Button, Chip, ErrorText, Field, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { changeCredits, useAiSettings } from '@/lib/ai-settings';
 import { AiPlanError } from '@/lib/ai-trip';
+import { useTravelCredits } from '@/lib/billing';
+import { useLoad } from '@/hooks/use-load';
 import { PlanLimitError } from '@/lib/api';
 import { useCityCover } from '@/lib/city-photos';
 import { monthLabel } from '@/lib/dates';
@@ -26,10 +31,10 @@ import { usePageMeta } from '@/lib/page-meta';
 import { MODE_ICON, MODE_LABEL, routeCityKey, type RouteMode } from '@/lib/route-facts';
 import { clampNights, decodeStops, encodeStops, MAX_PLAN_STOPS, MAX_STOP_NIGHTS, stopKey, totalNights, type PlanStop } from '@/lib/route-plan';
 import { cityPoint, legTimes, minutesLabel, type LegTimes } from '@/lib/route-points';
-import { createRouteTrip, planRouteWithAi, routeTripTitle, type AiRoute } from '@/lib/route-trip';
-import { loadRoute, routeIdeas, type RouteIdea } from '@/lib/routes';
+import { createRouteTrip, planRouteWithAi, routeTripTitle, type AiRoute, type RouteEnd } from '@/lib/route-trip';
+import { loadRoute, routeIdeas, searchRoutes, type Route, type RouteIdea } from '@/lib/routes';
 import { slug } from '@/lib/slug';
-import { selectCurrentUser, useStore } from '@/lib/store';
+import { selectCurrentUser, selectMyHearts, useStore } from '@/lib/store';
 
 // Leaflet only loads on pages with a map.
 const RouteMap = lazy(() => import('@/components/route-map').then((m) => ({ default: m.RouteMap })));
@@ -39,6 +44,32 @@ const PROMPT_MAX = 600;
 
 const keyOf = (name: string) => routeCityKey(name) ?? stopKey(name);
 const withKeys = (stops: PlanStop[]) => stops.map((s) => ({ ...s, key: keyOf(s.name) }));
+
+type ChatLine = { who: 'you' | 'ai'; text: string };
+type Ends = { arrive: RouteEnd | null; depart: RouteEnd | null };
+const NO_ENDS: Ends = { arrive: null, depart: null };
+
+/** The AI chat and flights in/home live in this tab's session, so Back, refresh and the results page keep them. */
+const SAVE_KEY = 'route-build';
+type Saved = { ai: AiRoute | null; chat: ChatLine[]; ends: Ends };
+function loadSaved(): Saved | null {
+  if (Platform.OS !== 'web' || typeof sessionStorage === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(SAVE_KEY);
+    return raw ? (JSON.parse(raw) as Saved) : null;
+  } catch {
+    return null;
+  }
+}
+function storeSaved(v: Saved | null) {
+  if (Platform.OS !== 'web' || typeof sessionStorage === 'undefined') return;
+  try {
+    if (v) sessionStorage.setItem(SAVE_KEY, JSON.stringify(v));
+    else sessionStorage.removeItem(SAVE_KEY);
+  } catch {
+    /* private mode: nothing kept */
+  }
+}
 
 /**
  * Build a route (/routes/build): the step before an itinerary. Pick cities in order (search, the map's
@@ -51,7 +82,6 @@ export default function BuildRouteScreen() {
   const params = useLocalSearchParams<{ stops?: string; q?: string }>();
   const user = useStore(selectCurrentUser);
   const phone = usePhone();
-  const theme = useTheme();
   usePageTitle('Build a route');
   usePageMeta({
     title: 'Build a route',
@@ -61,9 +91,19 @@ export default function BuildRouteScreen() {
   const [stops, setStops] = useState<PlanStop[]>(() => withKeys(decodeStops(params.stops)));
   const [modes, setModes] = useState<RouteMode[]>([]);
   const [prompt, setPrompt] = useState(typeof params.q === 'string' ? params.q.slice(0, PROMPT_MAX) : '');
-  const [ai, setAi] = useState<AiRoute | null>(null);
+  const [saved] = useState(() => (decodeStops(params.stops).length ? loadSaved() : null));
+  const [ai, setAi] = useState<AiRoute | null>(saved?.ai ?? null);
+  const [chat, setChat] = useState<ChatLine[]>(saved?.chat ?? []);
+  const [ends, setEnds] = useState<Ends>(saved?.ends ?? NO_ENDS);
+  const wide = useWindowDimensions().width >= 1000;
   const [busy, setBusy] = useState<'ai' | 'create' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const credits = useTravelCredits(user?.plan);
+  const perRoute = changeCredits(useAiSettings());
+
+  useEffect(() => {
+    storeSaved(chat.length || ends.arrive || ends.depart ? { ai, chat, ends } : null);
+  }, [ai, chat, ends]);
 
   // Keep the route in the link, so Back, refresh and sharing keep it.
   const encoded = encodeStops(stops);
@@ -104,9 +144,12 @@ export default function BuildRouteScreen() {
     setBusy('ai');
     setError(null);
     try {
-      const got = await planRouteWithAi(q, stops);
+      const earlier = chat.filter((c) => c.who === 'you').map((c) => c.text);
+      const got = await planRouteWithAi(q, stops, earlier);
       set(withKeys(got.stops), got.modes);
       setAi(got);
+      setEnds({ arrive: got.arrive, depart: got.depart });
+      setChat((c) => [...c, { who: 'you', text: q }, { who: 'ai', text: got.reply }]);
       setPrompt('');
     } catch (e) {
       if (e instanceof AiPlanError && e.upgrade) router.push('/account/billing');
@@ -138,6 +181,7 @@ export default function BuildRouteScreen() {
           tabs={<AiModeTabs current="route" />}
           loading={busy === 'ai' ? <SketchingCard /> : undefined}
           action={aiButton('🧭 Sketch my route')}
+          badge={credits ? <CreditsBadge credits={credits} perDraft={perRoute} unit="a route" onDark /> : null}
         />
         <ErrorText message={error} />
         <View style={{ gap: Spacing.two }}>
@@ -146,60 +190,250 @@ export default function BuildRouteScreen() {
           </ThemedText>
           <CityAdd taken={[]} onAdd={(s) => add(s)} placeholder="Start with a city" />
         </View>
+        {busy === 'ai' ? null : (
+          <>
+            <SavedRoutes />
+            <PopularRoutes />
+            <ExampleCards selected={prompt} onPick={setPrompt} pool={ROUTE_EXAMPLES} sub="Tap one to start from it, then make it yours." />
+            <HowItWorks steps={ROUTE_STEPS} />
+            <DraftTips title="Tips for a great route" sub="A few words on time and travel style go a long way." tips={ROUTE_TIPS} />
+            <RouteQuietLinks />
+          </>
+        )}
       </Screen>
     );
   }
 
+  const chatBox = (
+    <RouteChat
+      chat={chat}
+      followups={ai?.followups ?? []}
+      prompt={prompt}
+      onPrompt={setPrompt}
+      onAsk={(t) => void askAi(t)}
+      busy={busy}
+      error={error}
+      credits={ai?.credits}
+      button={aiButton('✨ Update route')}
+      wide={wide}
+    />
+  );
+  const editor = (
+    <RouteEditor
+      stops={stops}
+      modes={modes}
+      ai={ai}
+      ends={ends}
+      onEnds={setEnds}
+      onAdd={add}
+      onRemove={remove}
+      onMove={move}
+      onNights={nights}
+      onMode={(i, m) => setModes(Array.from({ length: Math.max(stops.length - 1, 0) }, (_, j) => (j === i ? m : (modes[j] ?? ''))))}
+      onReset={() => {
+        set([], []);
+        setAi(null);
+        setChat([]);
+        setEnds(NO_ENDS);
+      }}
+      user={!!user}
+      home={user?.homeCity ? `${user.homeCity.split(',')[0]}${user.homeAirport ? ` (${user.homeAirport})` : ''}` : (user?.homeAirport ?? '')}
+      busy={busy}
+      setBusy={setBusy}
+      aiBox={wide ? null : chatBox}
+    />
+  );
   return (
     <Screen>
-      <RouteEditor
-        stops={stops}
-        modes={modes}
-        ai={ai}
-        onAdd={add}
-        onRemove={remove}
-        onMove={move}
-        onNights={nights}
-        onMode={(i, m) => setModes(Array.from({ length: Math.max(stops.length - 1, 0) }, (_, j) => (j === i ? m : (modes[j] ?? ''))))}
-        onReset={() => {
-          set([], []);
-          setAi(null);
-        }}
-        user={!!user}
-        busy={busy}
-        setBusy={setBusy}
-        aiBox={
-          <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
-            <ThemedText type="smallBold">✨ Change it with AI</ThemedText>
-            {ai?.reply ? <ThemedText type="small">{ai.reply}</ThemedText> : null}
-            {ai?.followups.length ? (
-              <HScroll contentContainerStyle={{ gap: Spacing.two, paddingVertical: 2 }}>
-                {ai.followups.map((f) => (
-                  <Chip key={f} label={f} selected={false} onPress={() => void askAi(f)} />
-                ))}
-              </HScroll>
-            ) : null}
-            <TextInput
-              value={prompt}
-              onChangeText={setPrompt}
-              maxLength={PROMPT_MAX}
-              multiline
-              placeholder={busy === 'ai' ? 'Sketching…' : 'Add a beach stop, fewer nights in Rome, end in Milan…'}
-              placeholderTextColor={theme.textSecondary}
-              style={[styles.aiInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
-              accessibilityLabel="Ask AI to change the route"
-            />
-            <ErrorText message={error} />
-            <View style={{ alignSelf: phone ? 'stretch' : 'flex-start' }}>{aiButton('✨ Update route')}</View>
-            {ai?.credits ? (
-              <ThemedText type="small" themeColor="textSecondary">
-                Used {ai.credits.used.toLocaleString('en-US')} credits · {ai.credits.left.toLocaleString('en-US')} left
-              </ThemedText>
-            ) : null}
-          </View>
-        }
-      />
+      {wide ? (
+        <View style={styles.wideRow}>
+          <View style={{ flex: 1, minWidth: 0 }}>{editor}</View>
+          <View style={styles.side}>{chatBox}</View>
+        </View>
+      ) : (
+        editor
+      )}
     </Screen>
+  );
+}
+
+/** The AI chat beside the route (wide screens) or under the map: your brief, each change and its answer. */
+function RouteChat({
+  chat,
+  followups,
+  prompt,
+  onPrompt,
+  onAsk,
+  busy,
+  error,
+  credits,
+  button,
+  wide,
+}: {
+  chat: ChatLine[];
+  followups: string[];
+  prompt: string;
+  onPrompt: (t: string) => void;
+  onAsk: (t: string) => void;
+  busy: 'ai' | 'create' | null;
+  error: string | null;
+  credits?: { used: number; left: number };
+  button: React.ReactNode;
+  wide: boolean;
+}) {
+  const theme = useTheme();
+  const scroller = useRef<ScrollViewInstance>(null);
+  const [brief, ...rest] = chat;
+  return (
+    <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
+      <ThemedText type="smallBold">✨ Route chat</ThemedText>
+      {brief ? (
+        <View style={[styles.brief, { backgroundColor: theme.backgroundElement }]}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontWeight: '700' }}>
+            Your brief
+          </ThemedText>
+          <ThemedText type="small">“{brief.text}”</ThemedText>
+        </View>
+      ) : null}
+      {rest.length ? (
+        <ScrollView
+          ref={scroller}
+          style={{ maxHeight: wide ? 360 : 280 }}
+          contentContainerStyle={{ gap: Spacing.two }}
+          onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}>
+          {rest.map((c, i) => (
+            <View
+              key={i}
+              style={[
+                styles.bubble,
+                c.who === 'you'
+                  ? { alignSelf: 'flex-end', backgroundColor: Accent + '1A' }
+                  : { alignSelf: 'flex-start', backgroundColor: theme.backgroundElement },
+              ]}>
+              <ThemedText type="small">{c.text}</ThemedText>
+            </View>
+          ))}
+        </ScrollView>
+      ) : null}
+      {followups.length ? (
+        <HScroll contentContainerStyle={{ gap: Spacing.two, paddingVertical: 2 }}>
+          {followups.map((f) => (
+            <Chip key={f} label={f} selected={false} onPress={() => onAsk(f)} />
+          ))}
+        </HScroll>
+      ) : null}
+      <TextInput
+        value={prompt}
+        onChangeText={onPrompt}
+        maxLength={PROMPT_MAX}
+        multiline
+        placeholder={busy === 'ai' ? 'Sketching…' : chat.length ? 'Add a beach stop, fewer nights in Rome, end in Milan…' : 'Ask AI: “two weeks by train from here”, “add a beach stop”…'}
+        placeholderTextColor={theme.textSecondary}
+        style={[styles.aiInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
+        accessibilityLabel="Ask AI to change the route"
+      />
+      <ErrorText message={error} />
+      <View style={{ alignSelf: wide ? 'stretch' : 'flex-start' }}>{button}</View>
+      {credits ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Used {credits.used.toLocaleString('en-US')} credits · {credits.left.toLocaleString('en-US')} left
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+/** Getting there from home, or home again: "✈️ Fly in from San Diego (SAN) · ~11h flight", with ✕. */
+function EndLeg({ end, home, onRemove }: { end: RouteEnd; home: boolean; onRemove: () => void }) {
+  const theme = useTheme();
+  const verb = end.mode === 'flight' ? (home ? 'Fly home' : 'Fly in') : end.mode === 'car' ? (home ? 'Drive home' : 'Drive in') : home ? 'Home' : 'Arrive';
+  const place = end.place ? `${home ? ' to' : ' from'} ${end.place}` : '';
+  return (
+    <View style={[styles.end, { borderColor: theme.backgroundSelected }]}>
+      <ThemedText style={{ fontSize: 18 }}>{(end.mode && MODE_ICON[end.mode]) || '🧳'}</ThemedText>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <ThemedText type="small" style={{ fontWeight: '700' }} numberOfLines={1}>
+          {verb}
+          {place}
+        </ThemedText>
+        {end.note ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {end.note}
+          </ThemedText>
+        ) : null}
+      </View>
+      <IconBtn label="✕" a11y={home ? 'Remove the trip home' : 'Remove getting there'} onPress={onRemove} />
+    </View>
+  );
+}
+
+/** "+ ✈️ Flight from SAN": adds getting there (or home) when the route has none. */
+function AddEnd({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <View style={{ alignSelf: 'flex-start' }}>
+      <Chip label={label} selected={false} onPress={onPress} />
+    </View>
+  );
+}
+
+/** Routes they saved, as cards: tap to open, + to add to a trip. */
+function SavedRoutes() {
+  const hearts = useStore(selectMyHearts);
+  const slugs = hearts.filter((h) => h.kind === 'route').map((h) => h.key).slice(0, 8);
+  const [routes, setRoutes] = useState<Route[]>([]);
+  useLoad(async () => {
+    if (!slugs.length) return setRoutes([]);
+    const got = await Promise.all(slugs.map((s) => loadRoute(s).catch(() => null)));
+    setRoutes(got.flatMap((g) => (g ? [g.route] : [])));
+  }, `saved-routes:${slugs.join(',')}`);
+  if (!routes.length) return null;
+  const covers = routeCovers(routes);
+  return (
+    <Shelf title="Your saved routes" more={{ href: '/saved?kind=routes', label: 'View all' }}>
+      {routes.map((r) => (
+        <RouteCard key={r.key} route={r} cover={covers.get(r.key)} />
+      ))}
+    </Shelf>
+  );
+}
+
+/** The routes most travellers took, so there's something to start from. */
+function PopularRoutes() {
+  const [routes, setRoutes] = useState<Route[]>([]);
+  useLoad(async () => {
+    const r = await searchRoutes({ sort: 'popular' }, 0, 9).catch(() => null);
+    setRoutes(r?.routes ?? []);
+  }, 'popular-routes');
+  if (!routes.length) return null;
+  const covers = routeCovers(routes);
+  return (
+    <Shelf title="Popular routes" hint="Routes real travellers took. Open one to build from it." more={{ href: '/world/routes', label: 'View all' }}>
+      {routes.map((r) => (
+        <RouteCard key={r.key} route={r} cover={covers.get(r.key)} />
+      ))}
+    </Shelf>
+  );
+}
+
+/** Quiet links at the bottom: browse every route, or plan a whole trip instead. */
+function RouteQuietLinks() {
+  const theme = useTheme();
+  const link = { color: theme.textSecondary, textDecorationLine: 'underline' as const };
+  return (
+    <View style={[styles.quiet, { borderTopColor: theme.backgroundSelected }]}>
+      <ThemedText type="small" themeColor="textSecondary">
+        Want ideas first?{' '}
+        <ThemedText type="small" style={link} onPress={() => router.push('/world/routes')} accessibilityRole="link">
+          Browse routes travellers took
+        </ThemedText>
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Want the days planned too?{' '}
+        <ThemedText type="small" style={link} onPress={() => router.push('/trips/ai')} accessibilityRole="link">
+          Plan a whole trip with AI
+        </ThemedText>
+      </ThemedText>
+    </View>
   );
 }
 
@@ -228,15 +462,22 @@ function RouteEditor({
   onMode,
   onReset,
   user,
+  home,
+  ends,
+  onEnds,
   busy,
   setBusy,
   aiBox,
 }: {
-  /** ✨ Change it with AI, under the stops and above Make it a trip. */
+  /** The route chat, under the map (narrow screens; wide ones show it beside the route). */
   aiBox: React.ReactNode;
   stops: PlanStop[];
   modes: RouteMode[];
   ai: AiRoute | null;
+  /** Their home, "San Diego (SAN)", for + Flight from home. */
+  home: string;
+  ends: Ends;
+  onEnds: (e: Ends) => void;
   onAdd: (s: Omit<PlanStop, 'key'>, at?: number) => void;
   onRemove: (i: number) => void;
   onMove: (i: number, d: -1 | 1) => void;
@@ -354,7 +595,14 @@ function RouteEditor({
         />
       </Suspense>
 
+      {aiBox}
+
       <View style={{ gap: Spacing.one }}>
+        {ends.arrive ? (
+          <EndLeg end={ends.arrive} home={false} onRemove={() => onEnds({ ...ends, arrive: null })} />
+        ) : home ? (
+          <AddEnd label={`+ ✈️ Flight from ${home}`} onPress={() => onEnds({ ...ends, arrive: { mode: 'flight', place: home, note: '' } })} />
+        ) : null}
         {stops.map((s, i) => (
           <View key={s.key} style={{ gap: Spacing.one }}>
             <StopEdit
@@ -381,6 +629,11 @@ function RouteEditor({
             ) : null}
           </View>
         ))}
+        {ends.depart ? (
+          <EndLeg end={ends.depart} home onRemove={() => onEnds({ ...ends, depart: null })} />
+        ) : home && stops.length ? (
+          <AddEnd label={`+ ✈️ Flight home to ${home}`} onPress={() => onEnds({ ...ends, depart: { mode: 'flight', place: home, note: '' } })} />
+        ) : null}
       </View>
 
       {stops.length < MAX_PLAN_STOPS ? (
@@ -405,9 +658,15 @@ function RouteEditor({
         </ThemedText>
       )}
 
-      {aiBox}
-
-      <MakeTrip stops={stops} modes={stops.slice(1).map((_, i) => modeAt(i))} title={ai?.title} user={user} busy={busy} setBusy={setBusy} />
+      <MakeTrip
+        stops={stops}
+        modes={stops.slice(1).map((_, i) => modeAt(i))}
+        ends={ends}
+        title={ai?.title}
+        user={user}
+        busy={busy}
+        setBusy={setBusy}
+      />
     </View>
   );
 }
@@ -670,12 +929,14 @@ function MakeTrip({
   stops,
   modes,
   title: aiTitle,
+  ends,
   user,
   busy,
   setBusy,
 }: {
   stops: PlanStop[];
   modes: RouteMode[];
+  ends: Ends;
   title?: string;
   user: boolean;
   busy: 'ai' | 'create' | null;
@@ -706,6 +967,8 @@ function MakeTrip({
       const id = await createRouteTrip(stops, {
         title: shownTitle,
         modes,
+        arrive: ends.arrive,
+        depart: ends.depart,
         ...(when === 'dates' ? { start } : when === 'month' && month ? { roughMonth: month } : {}),
       });
       router.push(`/trips/${id}`);
@@ -786,6 +1049,12 @@ function MakeTrip({
 }
 
 const styles = StyleSheet.create({
+  wideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.four },
+  side: { width: 360, ...(Platform.OS === 'web' ? ({ position: 'sticky', top: Spacing.three } as object) : null) },
+  brief: { borderRadius: 12, padding: Spacing.two, gap: 2 },
+  bubble: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '88%' },
+  end: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  quiet: { borderTopWidth: 1, paddingTop: Spacing.three, flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.five, rowGap: Spacing.one },
   headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   box: {
     borderWidth: 1,
