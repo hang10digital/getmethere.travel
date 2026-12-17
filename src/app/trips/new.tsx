@@ -15,6 +15,7 @@ import { NO_WHEN, suggestTitle, TripWhenPicker, whenFields, type TripWhen } from
 import { shortRange } from '@/components/trip-card';
 import { STAGE_LABEL, type TripStage, type TripStageOverride } from '@/lib/trip-stage';
 import { Accent, Danger, Spacing } from '@/constants/theme';
+import { onPhotoText } from '@/components/photo-scrim';
 import { useTheme } from '@/hooks/use-theme';
 import { monthLabel } from '@/lib/dates';
 import { LIMITS } from '@/lib/limits';
@@ -134,7 +135,7 @@ export default function NewTripScreen() {
 
   const preview = (
     <View style={{ gap: Spacing.two }}>
-      <TripCover trip={{ id: 'new', coverUrl, coverEmoji: emoji }} height={wide ? 360 : 220}>
+      <TripCover hero trip={{ id: 'new', coverUrl, coverEmoji: emoji }} height={wide ? 360 : 220}>
         <View style={styles.stage}>
           <ThemedText style={[styles.stageText, shownStage === 'booked' && { color: Accent }]}>
             {shownStage === 'booked' ? '✓ ' : ''}
@@ -145,7 +146,10 @@ export default function NewTripScreen() {
           {destination.trim() || whenText ? (
             <ThemedText style={styles.where}>{[destination.trim() ? `📍 ${destination.trim()}` : '', whenText].filter(Boolean).join('  ·  ')}</ThemedText>
           ) : null}
-          <ThemedText style={styles.title}>{title.trim() || 'Your next trip'}</ThemedText>
+          {/* Long names shrink and stop at 2 lines with … so they never run over the stage badge. */}
+          <ThemedText style={[styles.title, title.trim().length > 30 && styles.titleLong]} numberOfLines={2}>
+            {title.trim() || 'Your next trip'}
+          </ThemedText>
           <View style={styles.faces}>
             {going.slice(0, 8).map((p, i) => (
               <View key={p.id} style={[styles.face, { marginLeft: i ? -8 : 0 }]}>
@@ -290,17 +294,22 @@ export default function NewTripScreen() {
 
   return (
     <Screen>
-      <ThemedText type="subtitle">New trip</ThemedText>
+      {/* Phones: smaller title pulled up, like My travel. */}
+      <ThemedText type="subtitle" style={wide ? undefined : { fontSize: 26, lineHeight: 32, marginTop: -Spacing.three }}>
+        New trip
+      </ThemedText>
+      {/* Title + Try it on one line, the sentence full width under it (no three squeezed columns on phones). */}
       <Pressable onPress={() => router.push('/trips/ai')} style={[styles.ai, { backgroundColor: theme.backgroundElement }]} accessibilityRole="link">
-        <ThemedText style={{ fontSize: 22 }}>✨</ThemedText>
-        <View style={{ flex: 1 }}>
-          <ThemedText type="smallBold">Let AI draft the whole trip</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Describe it in a sentence and get flights, stays and things to do, day by day.
+        <View style={styles.aiHead}>
+          <ThemedText type="smallBold" style={{ flexShrink: 1 }}>
+            ✨ Let AI draft the whole trip
+          </ThemedText>
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            Try it →
           </ThemedText>
         </View>
-        <ThemedText type="smallBold" style={{ color: Accent }}>
-          Try it →
+        <ThemedText type="small" themeColor="textSecondary">
+          Describe it in a sentence and get flights, stays and things to do, day by day.
         </ThemedText>
       </Pressable>
       {wide ? (
@@ -348,14 +357,16 @@ function CoverTile({ url, credit, on, onPress }: { url: string; credit?: string;
 }
 
 const styles = StyleSheet.create({
-  ai: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 14 },
+  ai: { gap: 2, paddingVertical: Spacing.two + 2, paddingHorizontal: Spacing.three, borderRadius: 14 },
+  aiHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.six },
   side: { width: 440, position: 'sticky' as 'relative', top: Spacing.three },
   stage: { position: 'absolute', top: Spacing.three, left: Spacing.three, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   stageText: { color: '#10302a', fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 0.6 },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: Spacing.one },
   where: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.95 },
-  title: { color: '#ffffff', fontSize: 30, lineHeight: 36, fontWeight: '800' },
+  title: { color: '#ffffff', fontSize: 30, lineHeight: 36, fontWeight: '800', ...onPhotoText },
+  titleLong: { fontSize: 22, lineHeight: 28 },
   faces: { flexDirection: 'row', alignItems: 'center', marginTop: Spacing.two },
   face: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)', borderRadius: 16 },
   facesText: { color: '#ffffff', fontSize: 13, fontWeight: '600', marginLeft: Spacing.two },
