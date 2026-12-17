@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -154,6 +154,24 @@ export function ItemForm({
   const theme = useTheme();
   // Phones: the where-to switch shows just its labels (the hints wrapped unevenly), and the kind tiles are slimmer.
   const { width: winW, height: winH } = useWindowDimensions();
+  // Phone keyboard: the sheet lifts above it and shrinks to what is left, so what you type and the
+  // suggestions under it stay in view (iPhone Safari leaves the page behind the keyboard).
+  const [kbd, setKbd] = useState({ lift: 0, room: 0 });
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!vv || !onSwipeClose) return;
+    const sync = () => {
+      const lift = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      setKbd((k) => (lift > 80 ? (k.lift === lift && k.room === Math.round(vv.height) ? k : { lift, room: Math.round(vv.height) }) : k.lift ? { lift: 0, room: 0 } : k));
+    };
+    sync();
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+    return () => {
+      vv.removeEventListener('resize', sync);
+      vv.removeEventListener('scroll', sync);
+    };
+  }, [onSwipeClose]);
   const narrowForm = winW < 560;
   const start = initial ?? preset;
   const [category, setCategory] = useState<Category | null>(start?.category ?? defaultCategory ?? null);
@@ -655,10 +673,13 @@ export function ItemForm({
   };
   const goBack = () => {
     setError(null);
-    if (step === 'travel' || swap || !category || (step === 'how' && category !== 'travel')) {
+    // One step back at a time: find/own → how (or travel for non-flights) → travel → type.
+    if (swap || !category || step === 'travel' || step === 'how' && category !== 'travel') {
       setSwap(null);
       setStep('type');
-    } else if (category === 'travel' && (step === 'how' || !isFlight || contributor)) setStep('travel');
+    } else if (step === 'how') setStep('travel');
+    else if (step === 'find') setStep('how');
+    else if (category === 'travel' && (!isFlight || contributor)) setStep('travel');
     else if (!canFind(category)) setStep('type');
     else setStep('how');
   };
@@ -691,16 +712,17 @@ export function ItemForm({
                   : 'Add something else';
 
   const heading = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flex: 1, minWidth: 0 }}>
-      {back ? (
-        <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
-          <ThemedText style={{ fontSize: 24, lineHeight: 26 }}>‹</ThemedText>
-        </Pressable>
-      ) : null}
+    <Pressable
+      onPress={back ? goBack : undefined}
+      disabled={!back}
+      accessibilityRole={back ? 'button' : undefined}
+      accessibilityLabel={back ? 'Back' : undefined}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flex: 1, minWidth: 0, minHeight: 40 }}>
+      {back ? <ThemedText style={{ fontSize: 28, lineHeight: 30 }}>‹</ThemedText> : null}
       <ThemedText type="smallBold" style={{ fontSize: 18 }} numberOfLines={1}>
         {initial ? 'Edit' : (wizTitle ?? headingText ?? 'Add to your trip')}
       </ThemedText>
-    </View>
+    </Pressable>
   );
   const pickPlace = (idea: boolean) => {
     setSwap(null);
@@ -1525,6 +1547,7 @@ export function ItemForm({
           // Finding: a steady tall sheet, so it doesn't jump in size between kinds.
           // The wizard keeps one height through its steps, so the sheet doesn't jump around (Mark).
           wiz ? { height: onSwipeClose ? Math.round(winH * 0.9) : Math.min(760, Math.round(winH * 0.85)) } : null,
+          onSwipeClose && kbd.lift ? { marginBottom: kbd.lift, ...(wiz ? { height: Math.min(Math.round(winH * 0.9), kbd.room - 12) } : { maxHeight: kbd.room - 12 }) } : null,
         ]}>
         {onSwipeClose ? <SheetGrab onClose={onSwipeClose} style={{ marginBottom: -Spacing.two }} /> : null}
         <View style={[styles.sheetHead, { borderColor: theme.backgroundSelected }]}>

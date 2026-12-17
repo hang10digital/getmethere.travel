@@ -245,12 +245,15 @@ function NewTripSheet({ onClose }: { onClose: () => void }) {
 
 function ChoiceCard({ icon, title, note, accent, onPress }: { icon: LineIconName; title: string; note: string; accent?: boolean; onPress: () => void }) {
   const theme = useTheme();
+  // The light mint tint washes out the theme's light text in dark mode: use a deep green there.
+  const dark = theme.background === '#000000';
+  const tint = dark ? '#0f2b26' : AccentTint;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.choice, { borderColor: accent ? Accent : theme.backgroundSelected, backgroundColor: accent ? AccentTint : theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
-      <View style={[styles.rowIcon, { backgroundColor: accent ? Accent : AccentTint }]}>
+      style={({ pressed }) => [styles.choice, { borderColor: accent ? Accent : theme.backgroundSelected, backgroundColor: accent ? tint : theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
+      <View style={[styles.rowIcon, { backgroundColor: accent ? Accent : tint }]}>
         <LineIcon name={icon} color={accent ? '#ffffff' : Accent} size={20} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>

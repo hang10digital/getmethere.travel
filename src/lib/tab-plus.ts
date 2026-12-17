@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 /**
  * What the round + in the phone bottom tabs does. Normally New trip; a page can take it over while it's
@@ -19,7 +20,16 @@ export function useTabPlus(plus: TabPlus | null) {
   useEffect(() => {
     handler.current = onPress;
   });
-  const label = plus?.label ?? null;
+  // A screen that stays mounted behind the next one (stack navigation) must give the + back, or it keeps
+  // adding plans to a trip you've left until the page is reloaded (Mark, 2026-12-17).
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+  const label = focused ? (plus?.label ?? null) : null;
   useEffect(() => {
     if (label === null) return;
     current = { owner, label };

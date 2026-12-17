@@ -1814,11 +1814,21 @@ export default function TripScreen() {
 
       {tab === 'itinerary' && !ownLayout && view !== 'calendar' && (
         <View style={{ gap: Spacing.three }}>
-          {days.length === 0 && (
-            <ThemedText themeColor="textSecondary">
-              {editable ? 'Nothing scheduled yet. Add your first flight, stay or activity.' : 'Nothing scheduled yet.'}
-            </ThemedText>
-          )}
+          {days.length === 0 &&
+            (editable ? (
+              <Card style={{ alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.five }}>
+                <ThemedText style={{ fontSize: 32, lineHeight: 38 }}>🧳</ThemedText>
+                <ThemedText type="smallBold" style={{ fontSize: 18 }}>
+                  Nothing planned yet
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
+                  Add your first flight, stay or activity, or find things to do.
+                </ThemedText>
+                <Button label="+ Add to your trip" onPress={() => openAdd(null)} />
+              </Card>
+            ) : (
+              <ThemedText themeColor="textSecondary">Nothing scheduled yet.</ThemedText>
+            ))}
           {days.map((day, index) => {
             const dayItems = shown.filter((i) => i.day === day).sort(byTime);
             // Items that span days show up on every day they cover: stays each night and at check-out,
