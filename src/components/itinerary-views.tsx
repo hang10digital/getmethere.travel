@@ -24,6 +24,7 @@ import { onPhotoText, PhotoScrim } from './photo-scrim';
 import { ThemedText } from './themed-text';
 import { LineIcon } from './line-icon';
 import { formatTime } from '@/lib/prefs';
+import { TakePlanButton, useTakePlan } from './take-plan';
 export { ItemSheet } from './item-sheet';
 
 export type ItineraryView = 'day' | 'photos' | 'calendar' | 'map' | 'cards' | 'list';
@@ -218,6 +219,7 @@ export function CompactRow({
       <WhoFaces item={item} column={!narrow} notEveryone={narrow} />
     </Pressable>
     {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} label="Move" /> : null}
+    <TakePlanButton item={item} />
     </View>
   );
 }
@@ -270,6 +272,7 @@ export function PlainTile({ item, onPress, onSchedule }: { item: ItineraryItem; 
       ) : null}
     </Pressable>
     {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} /> : null}
+    <TakePlanButton item={item} />
     </View>
   );
 }
@@ -298,6 +301,8 @@ function PhotoTileView({
   const facts = planFacts(item, extras, { label: true, booked: false, idea: false, extras: !wide });
   const side = wide ? planExtraFacts(item, extras, { booked: false }) : [];
   const moveButton = !!onSchedule && !item.day;
+  // Someone else's trip: a + to take this plan into a trip of yours.
+  const take = !!useTakePlan();
   const stockTag = stock ? (
     <View style={[styles.stockTag, moveButton && { maxWidth: '45%' }]} pointerEvents="none">
       <ThemedText style={styles.stockText} numberOfLines={1}>
@@ -343,6 +348,8 @@ function PhotoTileView({
             </ThemedText>
           </View>
         ) : null}
+        {/* Room for the + (drawn outside this tap area, so it's its own button). */}
+        {take ? <View style={{ width: 28 }} /> : null}
       </View>
       <View style={[styles.tileText, wide && styles.tileTextWide]}>
         {/* Time, type and place on one line, then the name (one line, cut with …) last, at the bottom left. */}
@@ -375,6 +382,11 @@ function PhotoTileView({
         <MoveToItinerary onPress={onSchedule} light />
       </View>
     ) : null}
+    {take ? (
+      <View style={[styles.tileTop, { position: 'absolute', top: 0, right: 0 }]} pointerEvents="box-none">
+        <TakePlanButton item={item} look="photo" />
+      </View>
+    ) : null}
     </View>
   );
 }
@@ -384,12 +396,10 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
   const theme = useTheme();
   const j = item.subtype === 'flight' ? journey(item) : null;
   const facts = planFacts(item, usePlanExtras(item), { flightDrawn: !!j, booked: false });
+  const take = !!useTakePlan();
   return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.strip, j && styles.flightStrip, { borderColor: theme.backgroundSelected }]}
-      accessibilityRole="button"
-      accessibilityLabel={item.title}>
+    <View style={[styles.strip, j && styles.flightStrip, { borderColor: theme.backgroundSelected }, take && styles.stripTake]}>
+    <Pressable onPress={onPress} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={item.title}>
       <View style={{ flex: 1, gap: 2 }}>
         <TypeLine item={item} label={j ? <FlightLabel j={j} /> : undefined} />
         {!j || customTitle(item.title, j) ? (
@@ -411,6 +421,8 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
         <WhoFaces item={item} />
       </View>
     </Pressable>
+    <TakePlanButton item={item} />
+    </View>
   );
 }
 
@@ -456,6 +468,7 @@ export function PlanRow({ item, onPress, onSchedule }: { item: ItineraryItem; on
         {thumb ? <Image source={{ uri: thumb }} style={styles.planThumb} contentFit="cover" transition={150} /> : null}
       </Pressable>
       {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} label="Move" /> : null}
+      <TakePlanButton item={item} />
     </View>
   );
 }
@@ -811,5 +824,7 @@ const styles = StyleSheet.create({
   tileTitle: { color: '#ffffff', fontSize: 20, lineHeight: 25, fontWeight: '800', ...onPhotoText },
   strip: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.three },
   flightStrip: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two, borderStyle: 'solid' },
+  // With the + beside it, a strip is a row again: the plan, then the button at its top right.
+  stripTake: { flexDirection: 'row', alignItems: 'flex-start' },
   flightHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 });

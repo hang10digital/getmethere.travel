@@ -33,6 +33,7 @@ import { customTitle, FlightLabel, planFacts, usePlanExtras } from './plan-line'
 import { BookingRow, BookingTag, type BookingControls } from './trip-todos';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
+import { TakePlanButton } from './take-plan';
 import { hasPlacePage } from './place-card';
 import { AddressEditor, AddressRow, AddressSubline, CancellationEditor, cancelLabel, useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, payLabel, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
 
@@ -367,6 +368,7 @@ export function ItemRow({
         accent && { borderWidth: 2 },
         !locked && { paddingBottom: 18 },
       ]}>
+      <View style={styles.mainRow}>
       <Pressable
         onPress={locked ? undefined : onToggle ?? (() => setOpen(!open))}
         accessibilityRole={locked ? undefined : 'button'}
@@ -436,6 +438,9 @@ export function ItemRow({
         ) : null}
         {showThumb ? <Image source={{ uri: thumbUrl }} style={styles.photo} contentFit="cover" transition={150} /> : null}
       </Pressable>
+      {/* Someone else's trip: take this one plan into a trip of yours (the opened plan says it in words). */}
+      {open ? null : <TakePlanButton item={item} />}
+      </View>
       {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} /> : null}
 
       {open && (
@@ -619,6 +624,7 @@ export function ItemRow({
           <PlanPointsOrCash item={item} cost={cost} people={item.details.who?.length || edit?.people?.length || 1} />
           <BookLinks links={itemBookLinks(item)} source="trip" />
           <View style={styles.actions}>
+            <TakePlanButton item={item} look="pill" />
             {/* With an address row showing, its own pin gives directions; this one is for plans without one. */}
             {mapPlace && !addresses.some((x) => x.value) ? (
               <IconButton
@@ -792,7 +798,8 @@ function IconButton({ icon, label, onPress, on }: { icon: 'pin' | 'clip' | 'info
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, gap: Spacing.two },
-  main: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
+  mainRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
+  main: { flex: 1, flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
   text: { flex: 1, gap: 2 },
   title: { fontSize: 16, lineHeight: 22 },
   flightHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
