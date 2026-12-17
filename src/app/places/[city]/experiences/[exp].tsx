@@ -77,8 +77,8 @@ export default function ExperienceScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }, { label: 'All experiences', href: experiencesHref(city) }]} />
         <Photo id={`${city.key}|${group.key}`} icon={experienceIcon(group)} height={300} standIn={group.standIn} now hero />
+        <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }, { label: 'All experiences', href: experiencesHref(city) }]} />
         <View style={styles.heroText} pointerEvents="none">
           <ThemedText style={styles.heroTitle} numberOfLines={2}>
             {group.name}

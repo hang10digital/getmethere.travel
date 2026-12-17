@@ -97,8 +97,8 @@ export default function AreaScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }, { label: 'All neighbourhoods', href: areasHref(city.key) }]} />
         <AreaPhoto area={area} cityName={city.name} height={300} credit />
+        <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }, { label: 'All neighbourhoods', href: areasHref(city.key) }]} title={area.name} />
         <View style={styles.heroText}>
           <ThemedText style={styles.heroTitle} numberOfLines={2}>
             {area.name}
