@@ -2,7 +2,7 @@ import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Linking, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { onPhotoText } from './photo-scrim';
 import { LineIcon, type LineIconName } from '@/components/line-icon';
@@ -231,7 +231,7 @@ export function AiHero({
   const { mic, listening, error: micError } = useMic(prompt, (t) => onPrompt(t.slice(0, max)), { size: 36 });
   return (
     // Phones: edge to edge and up to the header, so the brief gets the whole width.
-    <View style={[styles.hero, phone && styles.heroPhone]}>
+    <View style={[styles.hero, phone && styles.heroPhone, phone && !editing && styles.heroBleedTop]}>
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <Image source={{ uri: hero.cover.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} accessibilityLabel={hero.place} />
       <LinearGradient
@@ -491,8 +491,8 @@ export function DraftButton({ label, onPress, disabled, quiet, compact, block }:
 
 /** Example trips as photo cards. Tapping one puts it in the prompt box. */
 export function ExampleCards({ selected, onPick }: { selected: string; onPick: (p: string) => void }) {
-  // Two across on phones, so the six fit on about one screen.
-  const phone = useWindowDimensions().width < 640;
+  const width = useWindowDimensions().width;
+  const phone = width < 640;
   const [examples, setExamples] = useState(() => pickExamples(6));
   return (
     <View style={{ gap: Spacing.three }}>
@@ -509,16 +509,32 @@ export function ExampleCards({ selected, onPick }: { selected: string; onPick: (
           </Pressable>
         }
       />
-      <Grid minWidth={phone ? 140 : 250} max={3} min={phone ? 2 : 1} gap={phone ? Spacing.two : Spacing.three} rowGap={phone ? Spacing.two : Spacing.three}>
-        {examples.map((e) => (
-          <PhotoCard key={e.prompt} uri={photo(e.cover)} seed={e.place} height={phone ? 170 : 190} selected={selected === e.prompt} onPress={() => onPick(e.prompt)} label={`Use example: ${e.prompt}`}>
-            <ThemedText style={styles.cardKicker}>{e.place.toUpperCase()}</ThemedText>
-            <ThemedText style={[styles.cardText, phone && { fontSize: 14, lineHeight: 18 }]} numberOfLines={phone ? 4 : 3}>
-              {e.prompt}
-            </ThemedText>
-          </PhotoCard>
-        ))}
-      </Grid>
+      {phone ? (
+        // Phones: one swipe row of wide cards (the next one peeks in), so each idea reads in two lines.
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sparkScroll} contentContainerStyle={styles.sparkRow}>
+          {examples.map((e) => (
+            <View key={e.prompt} style={{ width: Math.round((Math.min(width, 640) - 32) * 0.8) }}>
+              <PhotoCard uri={photo(e.cover)} seed={e.place} height={150} selected={selected === e.prompt} onPress={() => onPick(e.prompt)} label={`Use example: ${e.prompt}`}>
+                <ThemedText style={styles.cardKicker}>{e.place.toUpperCase()}</ThemedText>
+                <ThemedText style={[styles.cardText, { fontSize: 15, lineHeight: 20 }]} numberOfLines={2}>
+                  {e.prompt}
+                </ThemedText>
+              </PhotoCard>
+            </View>
+          ))}
+        </ScrollView>
+      ) : (
+        <Grid minWidth={250} max={3} min={1} gap={Spacing.three} rowGap={Spacing.three}>
+          {examples.map((e) => (
+            <PhotoCard key={e.prompt} uri={photo(e.cover)} seed={e.place} height={190} selected={selected === e.prompt} onPress={() => onPick(e.prompt)} label={`Use example: ${e.prompt}`}>
+              <ThemedText style={styles.cardKicker}>{e.place.toUpperCase()}</ThemedText>
+              <ThemedText style={styles.cardText} numberOfLines={3}>
+                {e.prompt}
+              </ThemedText>
+            </PhotoCard>
+          ))}
+        </Grid>
+      )}
     </View>
   );
 }
@@ -889,7 +905,9 @@ export function QuietLinks() {
 const styles = StyleSheet.create({
   shuffle: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#0B5D73' },
-  heroPhone: { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four },
+  heroPhone: { borderRadius: 0, marginHorizontal: -Spacing.four },
+  // Only when nothing sits above it (editing a brief shows ← Back to this draft first).
+  heroBleedTop: { marginTop: -Spacing.four },
   // One line you can swipe, instead of chips wrapping onto a second row.
   chipsPhone: { flexWrap: 'nowrap', flexBasis: 'auto', width: '100%', ...(Platform.OS === 'web' ? ({ overflowX: 'auto', scrollbarWidth: 'none' } as object) : null) },
   draftHero: { minHeight: 380 },
@@ -958,6 +976,8 @@ const styles = StyleSheet.create({
   photoText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
   cardKicker: { color: '#ffffff', fontSize: 12, fontWeight: '800', letterSpacing: 1.2, opacity: 0.85 },
   cardText: { color: '#ffffff', fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  sparkScroll: { marginHorizontal: -Spacing.four },
+  sparkRow: { gap: Spacing.two, paddingHorizontal: Spacing.four },
   tick: { position: 'absolute', top: Spacing.two, right: Spacing.two, backgroundColor: Accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   step: { borderRadius: 18, padding: Spacing.four, gap: Spacing.two, height: '100%' },
   stepTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.one },

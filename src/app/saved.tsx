@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
-import { FilterBar, FilterRow, MultiSelect, Pill, SearchBox, SearchDrop, ShowMore, usePaging } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore, usePaging } from '@/components/explore-ui';
 import { NothingSaved, useSavedShelves, type Entry } from '@/components/liked-things';
 import { filterVotes, useMyVotes, VoteFilterChips, type VoteFilter } from '@/components/my-votes';
 import { CardGrid } from '@/components/place-card';
@@ -138,7 +138,6 @@ export default function SavedScreen() {
 
   const shown = ai.matchedItems ?? arrange(pick(all, filters), sort, snapshot);
   const onlyTrips = shown.length > 0 && shown.every((e) => e.kind === 'trips');
-  const toggleKind = (k: string) => setKinds(kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k]);
 
   return (
     <Screen>
@@ -161,12 +160,6 @@ export default function SavedScreen() {
       ) : (
         <>
           <View style={{ zIndex: 6, gap: Spacing.three }}>
-            <FilterRow>
-              <Pill label={`All ${all.length}`} selected={!kinds.length} onPress={() => setKinds([])} />
-              {groups.map((g) => (
-                <Pill key={g.value} label={`${g.label} ${g.entries.length}`} selected={kinds.includes(g.value)} onPress={() => toggleKind(g.value)} />
-              ))}
-            </FilterRow>
             <FilterBar
               search={
                 <AiSearchBar
@@ -185,6 +178,8 @@ export default function SavedScreen() {
               }
               count={shown.length}
               noun={['save', 'saves']}
+              // The title already shows the total; the count only says something once a filter is on.
+              hideCount={!filtered && !ai.matchedItems}
               onClear={filtered ? clear : undefined}
               sorts={SORTS}
               sort={sort}
@@ -201,6 +196,8 @@ export default function SavedScreen() {
                   small
                 />
               }>
+              {/* Kind is a dropdown on the filter line (not a chip row above it), so it all fits on one line. */}
+              <MultiSelect label="Type" values={kinds} options={groups.map((g) => ({ value: g.value, label: g.label, hint: `${g.entries.length}` }))} onChange={setKinds} />
               <MultiSelect label="Country" values={countries} options={countryOptions} onChange={(v) => {
                 setCountries(v);
                 setCities(cities.filter((c) => all.some((e) => e.city === c && (!v.length || v.includes(e.country ?? '')))));
