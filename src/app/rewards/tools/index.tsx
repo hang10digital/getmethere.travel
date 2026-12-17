@@ -32,11 +32,13 @@ export default function PointsToolsHub() {
   return (
     <Screen>
       <RewardsTabs active="tools" intro="Quick answers before you book with points or move them. Each tool has its own page, with how to use it and the guides that go with it." />
-      <Grid minWidth={300} max={3} rowGap={Spacing.three}>
-        {POINTS_TOOLS.map((t) => (
-          <ToolTile key={t.slug} tool={t} program={t.takes ? program : undefined} />
-        ))}
-      </Grid>
+      <CitySection title="Points tools" note="Quick answers before you book with points or move them.">
+        <Grid minWidth={300} max={3} rowGap={Spacing.three}>
+          {POINTS_TOOLS.map((t) => (
+            <ToolTile key={t.slug} tool={t} program={t.takes ? program : undefined} />
+          ))}
+        </Grid>
+      </CitySection>
       {access === false ? <PointsUpsell /> : null}
       <CitySection title="Right now">
         <ToolRail slug="transfers" grid />

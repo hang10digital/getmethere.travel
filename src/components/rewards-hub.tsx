@@ -34,11 +34,16 @@ export function ProgramsTab({ kind }: { kind: 'airline' | 'hotel' }) {
   const howTos = HOW_TOS[kind].map((id) => LEARN.find((g) => g.id === id)).filter((g): g is (typeof LEARN)[number] => !!g);
   return (
     <>
-      <Grid minWidth={240} max={3}>
-        {programs.map((r) => (
-          <RewardsTile key={r.id} r={r} />
-        ))}
-      </Grid>
+      {/* A headline so you know what the grid is (Mark, 2026-12-16). */}
+      <CitySection
+        title={kind === 'airline' ? 'Airline rewards programs' : 'Hotel rewards programs'}
+        note={kind === 'airline' ? 'Tap a program for how to earn, what status brings and the best ways to spend miles.' : 'Tap a program for status by nights, how far points go and the free-night rules.'}>
+        <Grid minWidth={240} max={3}>
+          {programs.map((r) => (
+            <RewardsTile key={r.id} r={r} />
+          ))}
+        </Grid>
+      </CitySection>
       {kind === 'airline' ? <AlliancesSection /> : <HotelCompareSection />}
       <CitySection
         title={kind === 'airline' ? 'Airline credit cards' : 'Hotel credit cards'}

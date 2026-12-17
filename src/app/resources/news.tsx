@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 
 import { NewsTiles } from '@/components/news-ui';
+import { CitySection } from '@/components/city-ui';
 import { ResourcesTabs } from '@/components/resources-tabs';
 import { Chip, Row, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
 import { NEWS, NEWS_TAGS, type NewsTag } from '@/lib/news-data';
 import { usePageMeta } from '@/lib/page-meta';
 
@@ -16,7 +15,7 @@ export default function ResourcesNews() {
   return (
     <Screen>
       <ResourcesTabs active="news" intro="What changed for travellers, with sources and what to do about it." />
-      <View style={{ gap: Spacing.four }}>
+      <CitySection title="Travel news" note="What changed for travellers, with sources and what to do about it.">
         <Row>
           <Chip label="All topics" selected={!tag} onPress={() => setTag(null)} />
           {(Object.keys(NEWS_TAGS) as NewsTag[]).map((t) => (
@@ -24,7 +23,7 @@ export default function ResourcesNews() {
           ))}
         </Row>
         <NewsTiles posts={news} />
-      </View>
+      </CitySection>
     </Screen>
   );
 }
