@@ -1,6 +1,6 @@
 import { Image } from '@/components/image';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
@@ -12,6 +12,7 @@ import { eventCityOf, nextOccurrence, occurrencesBetween, rangeLabel, useEventsF
 import { formatDay } from '@/lib/dates';
 import { cityKeyFromParam, cityKeyOf, type City, type Place } from '@/lib/discover';
 import { findAirport } from '@/lib/flight-times';
+import { airportWhere, resolvePlace, searchPlaces, type Place as GeoPlace } from '@/lib/geo';
 import { CABIN_LABELS, legItem, searchUseNote, useFlightSearch, type RouteSearch, type SearchFlight } from '@/lib/flight-search';
 import { guideFor, guideKey } from '@/lib/guides';
 import { useHotelSearch, type HotelResult } from '@/lib/hotel-search';
@@ -127,7 +128,20 @@ export function TripFinder({
 }) {
   const theme = useTheme();
   const user = useStore(selectCurrentUser);
-  const cities = useMemo(() => tripCities(trip, items), [trip, items]);
+  // Cities picked here ("Where to?" on a brand new trip, or "+ City"), remembered for this trip on this device.
+  const [extra, setExtra] = useState<TripCity[]>(() => readPicked(trip.id));
+  const cities = useMemo(() => {
+    const own = tripCities(trip, items);
+    return [...own, ...extra.filter((c) => !own.some((o) => o.key === c.key))];
+  }, [trip, items, extra]);
+  const [choosing, setChoosing] = useState(false);
+  const pickCity = (c: TripCity) => {
+    const next = [...extra.filter((x) => x.key !== c.key), c];
+    setExtra(next);
+    writePicked(trip.id, next);
+    setCityKey(c.key);
+    setChoosing(false);
+  };
   const [cityKey, setCityKey] = useState<string>(cities[0]?.key ?? '');
   const here = cities.find((c) => c.key === cityKey) ?? cities[0];
   const [kind, setKind] = useState<Kind>('top');
@@ -156,7 +170,7 @@ export function TripFinder({
     };
   }, [here, kind, lists, user?.id]);
 
-  const sections = useMemo(() => buildSections(city, here, events, lists?.key === here?.key ? lists.lists : [], trip, days), [city, here, events, lists, trip, days]);
+  const sections = useMemo(() => buildSections(city, here, events, lists && here && lists.key === here.key ? lists.lists : [], trip, days), [city, here, events, lists, trip, days]);
 
   // Search: what's loaded for this city first, then our whole catalog near it.
   const [catalog, setCatalog] = useState<{ q: string; hits: CatalogPlace[] } | null>(null);
@@ -372,21 +386,22 @@ export function TripFinder({
   return (
     <View style={{ gap: Spacing.two }}>
       <SearchBox value={query} onChange={setQuery} placeholder={here ? `Search ${here.name}: hotels, food, sights…` : 'Search hotels, food, sights…'} />
-      {cities.length > 1 ? (
+      {cities.length ? (
         <HScroll contentContainerStyle={{ gap: Spacing.one }}>
           {cities.map((c) => (
-            <Chip key={c.key} label={c.from ? `${c.name} · ${shortRange(c.from, c.to)}` : c.name} selected={c.key === here?.key} onPress={() => setCityKey(c.key)} />
+            <Chip key={c.key} label={c.from ? `${c.name} · ${shortRange(c.from, c.to)}` : c.name} selected={!choosing && c.key === here?.key} onPress={() => { setCityKey(c.key); setChoosing(false); }} />
           ))}
+          <Chip label="+ City" selected={choosing} onPress={() => setChoosing(!choosing)} />
         </HScroll>
       ) : null}
-      {searched ? null : (
+      {searched || !here ? null : (
         <HScroll contentContainerStyle={{ gap: Spacing.one }}>
           {kinds.map((k) => (
             <Chip key={k.value} label={k.label} selected={k.value === kind} onPress={() => setKind(k.value)} />
           ))}
         </HScroll>
       )}
-      {!ideasOnly && days.length && (kind !== 'flights' || searched) ? (
+      {!ideasOnly && days.length && (here || searched) && (kind !== 'flights' || searched) ? (
         <View style={styles.toRow}>
           <ThemedText type="small" themeColor="textSecondary">
             Add to
@@ -406,10 +421,14 @@ export function TripFinder({
         </ThemedText>
       ) : null}
 
-      {!here && kind !== 'flights' && !searched ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Add where the trip goes (a stay or a plan in a town) and this fills with hotels, sights, food and events there. You can search anything meanwhile.
-        </ThemedText>
+      {(choosing || !here) && (kind !== 'flights' || !here) && !searched ? (
+        <WhereTo
+          first={!here}
+          dreams={user?.dreamDestinations ?? []}
+          taken={cities.map((c) => c.key)}
+          onPick={pickCity}
+          onCancel={here ? () => setChoosing(false) : undefined}
+        />
       ) : searched ? (
         <>
           {list(searched, catalog?.q === q ? `Nothing called “${q}” near ${here?.name ?? 'here'} yet.` : 'Searching…')}
@@ -471,6 +490,127 @@ export function TripFinder({
           editable={!ideasOnly}
           onClose={() => setOpened(null)}
         />
+      ) : null}
+    </View>
+  );
+}
+
+const PICKED = (tripId: string) => `gmt.findCities.${tripId}`;
+function readPicked(tripId: string): TripCity[] {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(PICKED(tripId)) : null;
+    const list = raw ? (JSON.parse(raw) as TripCity[]) : [];
+    return Array.isArray(list) ? list.filter((c) => c && typeof c.key === 'string' && typeof c.name === 'string').slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+function writePicked(tripId: string, list: TripCity[]) {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(PICKED(tripId), JSON.stringify(list.map(({ key, name }) => ({ key, name }))));
+  } catch {
+    // Private mode: it just won't be remembered.
+  }
+}
+
+/** A city from what's typed: cities, and an airport's city ("NRT" → Tokyo). */
+function cityHits(typed: string): GeoPlace[] {
+  const out: GeoPlace[] = [];
+  for (const p of searchPlaces(typed, { limit: 20 })) {
+    const city = p.kind === 'city' ? p : p.kind === 'airport' ? cityOfAirport(p.key.slice(2)) : undefined;
+    if (city && !out.some((c) => c.key === city.key)) out.push(city);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+function cityOfAirport(code: string): GeoPlace | undefined {
+  const w = airportWhere(code);
+  const p = w ? resolvePlace([w.city, w.region, w.country].filter(Boolean).join(', '), { gazetteer: false }) : undefined;
+  return p?.kind === 'city' ? p : undefined;
+}
+const asTripCity = (p: GeoPlace): TripCity => ({ key: cityKeyOf(p.label) ?? p.name.toLowerCase(), name: p.name });
+
+/**
+ * "Where to?": a brand new trip has no towns yet, so Find starts by asking. Type a city (or an airport code);
+ * your dream destinations are one tap. Picking one fills Find with its hotels, sights, food and events.
+ */
+function WhereTo({ first, dreams, taken, onPick, onCancel }: { first: boolean; dreams: string[]; taken: string[]; onPick: (c: TripCity) => void; onCancel?: () => void }) {
+  const theme = useTheme();
+  const [typed, setTyped] = useState('');
+  const hits = useMemo(() => (typed.trim() ? cityHits(typed) : []), [typed]);
+  const dreamCities = useMemo(
+    () =>
+      dreams
+        .map((d) => cityHits(d)[0])
+        .filter((p): p is GeoPlace => !!p && !taken.includes(asTripCity(p).key))
+        .slice(0, 6),
+    [dreams, taken],
+  );
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <View style={styles.sectionHead}>
+        <ThemedText type="smallBold" style={{ fontSize: 17 }}>
+          {first ? 'Where to?' : 'Another city'}
+        </ThemedText>
+        {onCancel ? (
+          <Pressable onPress={onCancel} hitSlop={8} accessibilityRole="button">
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              Cancel
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
+      {first ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Pick a city to see its hotels, things to do, food and events.
+        </ThemedText>
+      ) : null}
+      <TextInput
+        value={typed}
+        onChangeText={setTyped}
+        placeholder="Tokyo, Lisbon, Cancún…"
+        placeholderTextColor={theme.textSecondary}
+        autoCorrect={false}
+        autoComplete="off"
+        autoFocus={!first}
+        accessibilityLabel="City"
+        style={[styles.cityInput, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+      />
+      {hits.length ? (
+        <View>
+          {hits.map((p, n) => (
+            <Pressable
+              key={p.key}
+              onPress={() => onPick(asTripCity(p))}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.cityRow, n > 0 && { borderTopWidth: 1, borderColor: theme.backgroundElement }, pressed && { opacity: 0.7 }]}>
+              <LineIcon name="pin" color={theme.textSecondary} size={18} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <ThemedText type="smallBold" numberOfLines={1}>
+                  {p.name}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                  {p.detail}
+                </ThemedText>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      ) : typed.trim() ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          No city called “{typed.trim()}”. Try its English name or an airport code.
+        </ThemedText>
+      ) : dreamCities.length ? (
+        <View style={{ gap: Spacing.one }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            From your dream list
+          </ThemedText>
+          <View style={styles.chipWrap}>
+            {dreamCities.map((p) => (
+              <Chip key={p.key} label={p.name} onPress={() => onPick(asTripCity(p))} />
+            ))}
+          </View>
+        </View>
       ) : null}
     </View>
   );
@@ -734,6 +874,9 @@ const styles = StyleSheet.create({
   add: { width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   ask: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 12, padding: Spacing.two + 2 },
   toRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  cityInput: { borderWidth: 1, borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, fontSize: 16 },
+  cityRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   flightRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   flightField: { flexGrow: 1, flexBasis: 140, flexShrink: 1 },
