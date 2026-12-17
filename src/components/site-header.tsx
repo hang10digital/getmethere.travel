@@ -12,7 +12,7 @@ import { friendLists, selectCurrentUser, selectFriendships, useStore } from '@/l
 import { AccountMenu } from './account-menu';
 import { LineIcon } from './line-icon';
 import { CountBadge, navHidden, SECTIONS, useNavMode, useNavPlace, useNewTripHref, useTripsWaiting } from './main-nav';
-import { MessagesButton } from './messages-ui';
+import { MessagesButton } from './messages-dropdown';
 import { NotificationBell } from './notifications-ui';
 import { SiteSearchButton } from './site-search';
 import { ThemedText } from './themed-text';

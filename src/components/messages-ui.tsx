@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
@@ -15,29 +15,6 @@ import { LineIcon } from './line-icon';
 import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { ThemedText } from './themed-text';
 import { Button, CharCount, Chip, ErrorText } from './ui';
-
-/** 💬 in the header with the unread count. Goes to /messages. */
-export function MessagesButton({ userId, size = 21 }: { userId: string; size?: number }) {
-  const theme = useTheme();
-  const { unread } = useInbox(userId);
-  return (
-    <Link href="/messages" asChild>
-      <Pressable
-        hitSlop={8}
-        accessibilityRole="link"
-        accessibilityLabel={unread ? `Messages, ${unread} unread` : 'Messages'}
-        style={styles.iconButton}
-        {...({ title: 'Messages' } as object)}>
-        <LineIcon name="chat" color={theme.text} size={size} />
-        {unread ? (
-          <View style={[styles.count, { borderColor: theme.backgroundElement }]}>
-            <ThemedText style={styles.countText}>{unread > 9 ? '9+' : unread}</ThemedText>
-          </View>
-        ) : null}
-      </Pressable>
-    </Link>
-  );
-}
 
 /** Opens your conversation with someone (travel friends only) and goes there. */
 export async function goToChat(otherId: string) {
