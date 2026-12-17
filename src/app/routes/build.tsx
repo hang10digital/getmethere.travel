@@ -1,0 +1,870 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import type React from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { AiHero, AiModeTabs, DraftButton } from '@/components/ai-planner-home';
+import { DateField } from '@/components/date-field';
+import { usePhone } from '@/components/explore-ui';
+import { HScroll } from '@/components/hscroll';
+import { Photo } from '@/components/place-card';
+import { ThemedText } from '@/components/themed-text';
+import { nextMonths } from '@/components/trip-when';
+import { Button, Chip, ErrorText, Field, Screen, Segmented } from '@/components/ui';
+import { Accent, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { AiPlanError } from '@/lib/ai-trip';
+import { PlanLimitError } from '@/lib/api';
+import { useCityCover } from '@/lib/city-photos';
+import { monthLabel } from '@/lib/dates';
+import type { City } from '@/lib/discover';
+import { searchPlaces } from '@/lib/geo';
+import { askToJoin } from '@/lib/join-prompt';
+import { LIMITS } from '@/lib/limits';
+import { usePageTitle } from '@/lib/nav-trail';
+import { usePageMeta } from '@/lib/page-meta';
+import { MODE_ICON, MODE_LABEL, routeCityKey, type RouteMode } from '@/lib/route-facts';
+import { clampNights, decodeStops, encodeStops, MAX_PLAN_STOPS, MAX_STOP_NIGHTS, stopKey, totalNights, type PlanStop } from '@/lib/route-plan';
+import { cityPoint, legTimes, minutesLabel, type LegTimes } from '@/lib/route-points';
+import { createRouteTrip, planRouteWithAi, routeTripTitle, type AiRoute } from '@/lib/route-trip';
+import { loadRoute, routeIdeas, type RouteIdea } from '@/lib/routes';
+import { slug } from '@/lib/slug';
+import { selectCurrentUser, useStore } from '@/lib/store';
+
+// Leaflet only loads on pages with a map.
+const RouteMap = lazy(() => import('@/components/route-map').then((m) => ({ default: m.RouteMap })));
+
+const PICK_MODES: Exclude<RouteMode, ''>[] = ['train', 'car', 'bus', 'flight', 'ferry'];
+const PROMPT_MAX = 600;
+
+const keyOf = (name: string) => routeCityKey(name) ?? stopKey(name);
+const withKeys = (stops: PlanStop[]) => stops.map((s) => ({ ...s, key: keyOf(s.name) }));
+
+/**
+ * Build a route (/routes/build): the step before an itinerary. Pick cities in order (search, the map's
+ * suggestion pins, or ✨ AI from a sentence), set nights in each, see how long each hop takes and how other
+ * travellers made it, then make a trip of stays (dated from a start day, or undated ideas).
+ * ?stops=Rome~Italy~3;Florence~Italy~2 opens a route (route pages, "Where people go next"); ?q= fills the AI box.
+ * Also the AI Planner's middle mode (Plan a trip · Build a route · Ask anything).
+ */
+export default function BuildRouteScreen() {
+  const params = useLocalSearchParams<{ stops?: string; q?: string }>();
+  const user = useStore(selectCurrentUser);
+  const phone = usePhone();
+  const theme = useTheme();
+  usePageTitle('Build a route');
+  usePageMeta({
+    title: 'Build a route',
+    description: 'Pick the cities, set nights in each and see how long each hop takes, with the routes other travellers took. Then turn it into a trip.',
+  });
+
+  const [stops, setStops] = useState<PlanStop[]>(() => withKeys(decodeStops(params.stops)));
+  const [modes, setModes] = useState<RouteMode[]>([]);
+  const [prompt, setPrompt] = useState(typeof params.q === 'string' ? params.q.slice(0, PROMPT_MAX) : '');
+  const [ai, setAi] = useState<AiRoute | null>(null);
+  const [busy, setBusy] = useState<'ai' | 'create' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Keep the route in the link, so Back, refresh and sharing keep it.
+  const encoded = encodeStops(stops);
+  useEffect(() => {
+    if ((params.stops ?? '') !== encoded) router.setParams({ stops: encoded || undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [encoded]);
+
+  const set = (next: PlanStop[], nextModes?: RouteMode[]) => {
+    setStops(next.slice(0, MAX_PLAN_STOPS));
+    if (nextModes) setModes(nextModes);
+  };
+  const add = (stop: Omit<PlanStop, 'key'>, at?: number) => {
+    if (stops.length >= MAX_PLAN_STOPS) return;
+    const s = { ...stop, key: keyOf(stop.name) };
+    if (stops.some((x) => x.key === s.key)) return;
+    const i = at ?? stops.length;
+    set([...stops.slice(0, i), s, ...stops.slice(i)], i > 0 && i < stops.length ? [...modes.slice(0, i - 1), '', '', ...modes.slice(i)] : modes);
+  };
+  const remove = (i: number) =>
+    set(
+      stops.filter((_, j) => j !== i),
+      [...modes.slice(0, Math.max(i - 1, 0)), ...(i > 0 && i < stops.length - 1 ? ([''] as RouteMode[]) : []), ...modes.slice(i + 1)],
+    );
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= stops.length) return;
+    const next = [...stops];
+    [next[i], next[j]] = [next[j], next[i]];
+    set(next, []);
+  };
+  const nights = (i: number, n: number) => set(stops.map((s, j) => (j === i ? { ...s, nights: clampNights(n) } : s)));
+
+  const askAi = async (text: string) => {
+    const q = text.trim();
+    if (!q) return;
+    if (!user) return askToJoin({ reason: 'ask', resume: () => void askAi(q) });
+    setBusy('ai');
+    setError(null);
+    try {
+      const got = await planRouteWithAi(q, stops);
+      set(withKeys(got.stops), got.modes);
+      setAi(got);
+      setPrompt('');
+    } catch (e) {
+      if (e instanceof AiPlanError && e.upgrade) router.push('/account/billing');
+      else setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const aiButton = (label: string) => (
+    <DraftButton label={busy === 'ai' ? 'Sketching…' : label} onPress={() => void askAi(prompt)} disabled={busy !== null || !prompt.trim()} block={phone} />
+  );
+
+  if (!stops.length) {
+    return (
+      <Screen>
+        <AiHero
+          prompt={prompt}
+          onPrompt={setPrompt}
+          max={PROMPT_MAX}
+          chips={[]}
+          detailsOpen={false}
+          onDetails={() => undefined}
+          detailCount={0}
+          noDetails
+          headline="Build your route"
+          placeholder="Two weeks in Italy by train, starting in Rome. Big cities plus one quiet stop by the sea."
+          tip="ⓘ Say where, how long and how you like to travel. You get cities and nights, then make it yours."
+          tabs={<AiModeTabs current="route" />}
+          loading={busy === 'ai' ? <SketchingCard /> : undefined}
+          action={aiButton('🧭 Sketch my route')}
+        />
+        <ErrorText message={error} />
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="subtitle" style={{ fontSize: 20 }}>
+            Or pick the cities yourself
+          </ThemedText>
+          <CityAdd taken={[]} onAdd={(s) => add(s)} placeholder="Start with a city" />
+        </View>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <RouteEditor
+        stops={stops}
+        modes={modes}
+        ai={ai}
+        onAdd={add}
+        onRemove={remove}
+        onMove={move}
+        onNights={nights}
+        onMode={(i, m) => setModes(Array.from({ length: Math.max(stops.length - 1, 0) }, (_, j) => (j === i ? m : (modes[j] ?? ''))))}
+        onReset={() => {
+          set([], []);
+          setAi(null);
+        }}
+        user={!!user}
+        busy={busy}
+        setBusy={setBusy}
+        aiBox={
+          <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
+            <ThemedText type="smallBold">✨ Change it with AI</ThemedText>
+            {ai?.reply ? <ThemedText type="small">{ai.reply}</ThemedText> : null}
+            {ai?.followups.length ? (
+              <HScroll contentContainerStyle={{ gap: Spacing.two, paddingVertical: 2 }}>
+                {ai.followups.map((f) => (
+                  <Chip key={f} label={f} selected={false} onPress={() => void askAi(f)} />
+                ))}
+              </HScroll>
+            ) : null}
+            <TextInput
+              value={prompt}
+              onChangeText={setPrompt}
+              maxLength={PROMPT_MAX}
+              multiline
+              placeholder={busy === 'ai' ? 'Sketching…' : 'Add a beach stop, fewer nights in Rome, end in Milan…'}
+              placeholderTextColor={theme.textSecondary}
+              style={[styles.aiInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
+              accessibilityLabel="Ask AI to change the route"
+            />
+            <ErrorText message={error} />
+            <View style={{ alignSelf: phone ? 'stretch' : 'flex-start' }}>{aiButton('✨ Update route')}</View>
+            {ai?.credits ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Used {ai.credits.used.toLocaleString('en-US')} credits · {ai.credits.left.toLocaleString('en-US')} left
+              </ThemedText>
+            ) : null}
+          </View>
+        }
+      />
+    </Screen>
+  );
+}
+
+function SketchingCard() {
+  const theme = useTheme();
+  return (
+    <View style={[styles.sketching, { backgroundColor: theme.background }]}>
+      <ThemedText type="default" style={{ fontWeight: '700' }}>
+        🧭 Sketching your route…
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Picking cities and nights, and checking the routes other travellers took.
+      </ThemedText>
+    </View>
+  );
+}
+
+function RouteEditor({
+  stops,
+  modes,
+  ai,
+  onAdd,
+  onRemove,
+  onMove,
+  onNights,
+  onMode,
+  onReset,
+  user,
+  busy,
+  setBusy,
+  aiBox,
+}: {
+  /** ✨ Change it with AI, under the stops and above Make it a trip. */
+  aiBox: React.ReactNode;
+  stops: PlanStop[];
+  modes: RouteMode[];
+  ai: AiRoute | null;
+  onAdd: (s: Omit<PlanStop, 'key'>, at?: number) => void;
+  onRemove: (i: number) => void;
+  onMove: (i: number, d: -1 | 1) => void;
+  onNights: (i: number, n: number) => void;
+  onMode: (i: number, m: RouteMode) => void;
+  onReset: () => void;
+  user: boolean;
+  busy: 'ai' | 'create' | null;
+  setBusy: (b: 'ai' | 'create' | null) => void;
+}) {
+  const phone = usePhone();
+  const total = totalNights(stops);
+  const keys = stops.map((s) => s.key).join('>');
+
+  // Hop times (roads, else a guess) once the cities are placed.
+  const [legsFor, setLegs] = useState<{
+    keys: string;
+    legs: (LegTimes | null)[];
+  }>({ keys: '', legs: [] });
+  const legs = legsFor.keys === keys ? legsFor.legs : [];
+  useEffect(() => {
+    let live = true;
+    if (stops.length < 2) return;
+    void (async () => {
+      const points = await Promise.all(stops.map((s) => cityPoint(s.name, s.country).catch(() => null)));
+      const got = await legTimes(points).catch(() => []);
+      if (live) setLegs({ keys, legs: got });
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keys]);
+
+  // What other travellers did: the city most add between two stops, where they go next, and how they got
+  // between each pair.
+  const [ideas, setIdeas] = useState<RouteIdea[]>([]);
+  const [usual, setUsual] = useState<({ mode: RouteMode; trips: number; nights: [number, number] } | null)[]>([]);
+  useEffect(() => {
+    let live = true;
+    routeIdeas(
+      stops.map((s) => s.key),
+      4,
+    )
+      .then((r) => live && setIdeas(r))
+      .catch(() => live && setIdeas([]));
+    Promise.all(
+      stops.slice(1).map((b, i) =>
+        loadRoute(`${slug(stops[i].key)}--${slug(b.key)}`)
+          .then((got) => {
+            if (!got) return null;
+            const r = got.route;
+            const n = got.reversed ? [...r.nights].reverse() : r.nights;
+            return {
+              mode: r.modes[0] ?? '',
+              trips: r.trips,
+              nights: [n[0] ?? 0, n[1] ?? 0] as [number, number],
+            };
+          })
+          .catch(() => null),
+      ),
+    ).then((r) => live && setUsual(r));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keys]);
+
+  const via = (i: number) => ideas.find((x) => x.kind === 'via' && x.at === i + 1);
+  const next = ideas.filter((x) => x.kind === 'next').slice(0, 4);
+  const mapIdeas = ideas.filter((x, i, a) => a.findIndex((y) => y.key === x.key) === i);
+  const modeAt = (i: number): RouteMode => modes[i] || usual[i]?.mode || '';
+
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <View style={styles.headRow}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <ThemedText type="small" themeColor="textSecondary">
+            🧭 {stops.length} {stops.length === 1 ? 'city' : 'cities'} · {total} {total === 1 ? 'night' : 'nights'}
+          </ThemedText>
+          <ThemedText type="subtitle" style={{ fontSize: phone ? 24 : 30, lineHeight: phone ? 30 : 36 }} numberOfLines={2}>
+            {ai?.title || routeTripTitle(stops)}
+          </ThemedText>
+        </View>
+        <Pressable onPress={onReset} accessibilityRole="button" hitSlop={8}>
+          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+            Start over
+          </ThemedText>
+        </Pressable>
+      </View>
+      {ai?.summary ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {ai.summary}
+        </ThemedText>
+      ) : null}
+
+      <Suspense fallback={<View style={{ height: phone ? 220 : 320 }} />}>
+        <RouteMap
+          stops={stops.map((s) => ({
+            key: s.key,
+            name: s.name,
+            country: s.country,
+          }))}
+          modes={stops.slice(1).map((_, i) => modeAt(i))}
+          ideas={mapIdeas.map((x) => ({
+            key: x.key,
+            name: x.name,
+            country: x.country,
+          }))}
+          onIdea={(k) => {
+            const x = mapIdeas.find((y) => y.key === k);
+            if (x) onAdd({ name: x.name, country: x.country, nights: 2 }, x.kind === 'via' ? x.at : x.kind === 'start' ? 0 : undefined);
+          }}
+          height={phone ? 220 : 320}
+        />
+      </Suspense>
+
+      <View style={{ gap: Spacing.one }}>
+        {stops.map((s, i) => (
+          <View key={s.key} style={{ gap: Spacing.one }}>
+            <StopEdit
+              stop={s}
+              n={i + 1}
+              why={ai?.stops.find((x) => keyOf(x.name) === s.key)?.why}
+              usualNights={i > 0 ? usual[i - 1]?.nights[1] : usual[0]?.nights[0]}
+              first={i === 0}
+              last={i === stops.length - 1}
+              onNights={(n) => onNights(i, n)}
+              onMove={(d) => onMove(i, d)}
+              onRemove={() => onRemove(i)}
+            />
+            {i < stops.length - 1 ? (
+              <LegEdit
+                times={legs[i] ?? null}
+                mode={modeAt(i)}
+                usual={usual[i] ?? null}
+                note={ai?.legNotes[i]}
+                via={via(i)}
+                onMode={(m) => onMode(i, m)}
+                onVia={(x) => onAdd({ name: x.name, country: x.country, nights: 2 }, i + 1)}
+              />
+            ) : null}
+          </View>
+        ))}
+      </View>
+
+      {stops.length < MAX_PLAN_STOPS ? (
+        <View style={{ gap: Spacing.two }}>
+          {next.length ? (
+            <View style={{ gap: Spacing.one }}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Where travellers go next from {stops[stops.length - 1].name}
+              </ThemedText>
+              <HScroll contentContainerStyle={{ gap: Spacing.two, paddingVertical: 2 }}>
+                {next.map((x) => (
+                  <Chip key={x.key} label={`+ ${x.name}`} selected={false} onPress={() => onAdd({ name: x.name, country: x.country, nights: 2 })} />
+                ))}
+              </HScroll>
+            </View>
+          ) : null}
+          <CityAdd taken={stops.map((s) => s.key)} onAdd={(s) => onAdd(s)} placeholder="Add a city" />
+        </View>
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary">
+          That&apos;s {MAX_PLAN_STOPS} stops, the most a route can have.
+        </ThemedText>
+      )}
+
+      {aiBox}
+
+      <MakeTrip stops={stops} modes={stops.slice(1).map((_, i) => modeAt(i))} title={ai?.title} user={user} busy={busy} setBusy={setBusy} />
+    </View>
+  );
+}
+
+function StopEdit({
+  stop,
+  n,
+  why,
+  usualNights,
+  first,
+  last,
+  onNights,
+  onMove,
+  onRemove,
+}: {
+  stop: PlanStop;
+  n: number;
+  why?: string;
+  usualNights?: number;
+  first: boolean;
+  last: boolean;
+  onNights: (n: number) => void;
+  onMove: (d: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  const theme = useTheme();
+  const cover = useCityCover({
+    key: stop.key,
+    name: stop.name,
+    country: stop.country,
+    trips: [],
+    places: [],
+  } as unknown as City);
+  return (
+    <View style={[styles.stop, { backgroundColor: theme.backgroundElement }]}>
+      <View style={styles.stopTop}>
+        <View style={styles.stopPhoto}>
+          <Photo id={`city:${stop.key}`} url={cover?.url} icon="📍" height={56} tag={false} />
+          <View style={styles.stopNum}>
+            <ThemedText style={styles.stopNumText}>{n}</ThemedText>
+          </View>
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <ThemedText type="default" style={{ fontWeight: '700' }} numberOfLines={1}>
+            {stop.name}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {[stop.country, usualNights ? `most stay ${usualNights}` : ''].filter(Boolean).join(' · ')}
+          </ThemedText>
+        </View>
+        <View style={styles.icons}>
+          <IconBtn label="↑" a11y={`Move ${stop.name} earlier`} onPress={() => onMove(-1)} disabled={first} />
+          <IconBtn label="↓" a11y={`Move ${stop.name} later`} onPress={() => onMove(1)} disabled={last} />
+          <IconBtn label="✕" a11y={`Remove ${stop.name}`} onPress={onRemove} />
+        </View>
+      </View>
+      <View style={styles.nightsRow}>
+        <IconBtn label="−" a11y={`One night fewer in ${stop.name}`} onPress={() => onNights(stop.nights - 1)} disabled={stop.nights <= 0} />
+        <ThemedText type="default" style={{ fontWeight: '700', minWidth: 78, textAlign: 'center' }}>
+          {stop.nights ? `${stop.nights} ${stop.nights === 1 ? 'night' : 'nights'}` : 'Day stop'}
+        </ThemedText>
+        <IconBtn label="+" a11y={`One more night in ${stop.name}`} onPress={() => onNights(stop.nights + 1)} disabled={stop.nights >= MAX_STOP_NIGHTS} />
+        {why ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1, minWidth: 0 }} numberOfLines={2}>
+            {why}
+          </ThemedText>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function LegEdit({
+  times,
+  mode,
+  usual,
+  note,
+  via,
+  onMode,
+  onVia,
+}: {
+  times: LegTimes | null;
+  mode: RouteMode;
+  usual: { mode: RouteMode; trips: number } | null;
+  note?: string;
+  via?: RouteIdea;
+  onMode: (m: RouteMode) => void;
+  onVia: (x: RouteIdea) => void;
+}) {
+  const theme = useTheme();
+  const time = times
+    ? [
+        times.driveMin != null && mode !== 'flight' ? `${minutesLabel(times.driveMin)} drive` : '',
+        times.flyMin != null && (mode === 'flight' || times.driveMin == null || times.driveMin > 360) ? `~${minutesLabel(times.flyMin)} flight` : '',
+        `${times.km.toLocaleString('en-US')} km`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  return (
+    <View style={styles.leg}>
+      <View style={[styles.legBar, { backgroundColor: theme.backgroundSelected }]} />
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <HScroll contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
+          {PICK_MODES.map((m) => {
+            const on = mode === m;
+            return (
+              <Pressable
+                key={m}
+                onPress={() => onMode(on ? '' : m)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={MODE_LABEL[m]}
+                style={[
+                  styles.modePill,
+                  {
+                    borderColor: on ? Accent : theme.backgroundSelected,
+                    backgroundColor: on ? Accent + '1A' : 'transparent',
+                  },
+                ]}
+              >
+                <ThemedText type="small">
+                  {MODE_ICON[m]}
+                  {on ? ` ${MODE_LABEL[m]}` : ''}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </HScroll>
+        {time || note ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+            {[note, time].filter(Boolean).join(' · ')}
+          </ThemedText>
+        ) : null}
+        {usual?.mode ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Most travellers: {MODE_ICON[usual.mode]} {MODE_LABEL[usual.mode].toLowerCase()} ({usual.trips} {usual.trips === 1 ? 'trip' : 'trips'})
+          </ThemedText>
+        ) : null}
+        {via ? (
+          <Pressable onPress={() => onVia(via)} accessibilityRole="button" style={styles.via}>
+            <ThemedText type="small">
+              💡 Many travellers stop in {via.name} here ({via.trips} {via.trips === 1 ? 'trip' : 'trips'}){' '}
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                + Add
+              </ThemedText>
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function IconBtn({ label, a11y, onPress, disabled }: { label: string; a11y: string; onPress: () => void; disabled?: boolean }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      hitSlop={4}
+      style={({ pressed }) => [
+        styles.iconBtn,
+        {
+          borderColor: theme.backgroundSelected,
+          opacity: disabled ? 0.35 : pressed ? 0.6 : 1,
+        },
+      ]}
+    >
+      <ThemedText style={{ fontSize: 16, lineHeight: 18, fontWeight: '700' }}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
+/** Search our city list; Enter adds the top match. Cities only (a route is cities). */
+function CityAdd({ taken, onAdd, placeholder }: { taken: string[]; onAdd: (s: Omit<PlanStop, 'key'>) => void; placeholder: string }) {
+  const theme = useTheme();
+  const [q, setQ] = useState('');
+  const have = useMemo(() => new Set(taken), [taken]);
+  const hits = useMemo(
+    () =>
+      q.trim()
+        ? searchPlaces(q, { limit: 12 })
+            .filter((p) => p.kind === 'city' && !have.has(keyOf(p.name)))
+            .slice(0, 6)
+        : [],
+    [q, have],
+  );
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const pick = (name: string, country?: string) => {
+    onAdd({ name, country, nights: 2 });
+    setQ('');
+    input.current?.focus();
+  };
+  return (
+    <View style={{ gap: Spacing.one }}>
+      <TextInput
+        ref={input}
+        value={q}
+        onChangeText={setQ}
+        onSubmitEditing={() => (hits[0] ? pick(hits[0].name, hits[0].country) : undefined)}
+        maxLength={LIMITS.dream}
+        placeholder={`🔍 ${placeholder}`}
+        placeholderTextColor={theme.textSecondary}
+        autoCorrect={false}
+        autoComplete="off"
+        style={[
+          styles.search,
+          {
+            color: theme.text,
+            borderColor: theme.backgroundSelected,
+            backgroundColor: theme.background,
+          },
+        ]}
+        accessibilityLabel={placeholder}
+      />
+      {hits.length ? (
+        <View
+          style={[
+            styles.hits,
+            {
+              borderColor: theme.backgroundSelected,
+              backgroundColor: theme.background,
+            },
+          ]}
+        >
+          {hits.map((p) => (
+            <Pressable
+              key={p.key}
+              onPress={() => pick(p.name, p.country)}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${p.label}`}
+              style={({ pressed }) => [styles.hit, pressed && { backgroundColor: theme.backgroundElement }]}
+            >
+              <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }}>
+                {p.name}
+                <ThemedText type="small" themeColor="textSecondary">
+                  {'  '}
+                  {p.detail.replace(/^City · /, '')}
+                </ThemedText>
+              </ThemedText>
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                + Add
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const DAY = 864e5;
+const plusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+
+/** Name, when, and Create trip. */
+function MakeTrip({
+  stops,
+  modes,
+  title: aiTitle,
+  user,
+  busy,
+  setBusy,
+}: {
+  stops: PlanStop[];
+  modes: RouteMode[];
+  title?: string;
+  user: boolean;
+  busy: 'ai' | 'create' | null;
+  setBusy: (b: 'ai' | 'create' | null) => void;
+}) {
+  const theme = useTheme();
+  const phone = usePhone();
+  const [title, setTitle] = useState<string | null>(null);
+  const [when, setWhen] = useState<'none' | 'month' | 'dates'>('none');
+  const [start, setStart] = useState('');
+  const [month, setMonth] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const shownTitle = title ?? aiTitle ?? routeTripTitle(stops);
+  const total = totalNights(stops);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const create = async () => {
+    if (!user)
+      return askToJoin({
+        reason: 'plan',
+        name: shownTitle,
+        resume: () => void create(),
+      });
+    if (when === 'dates' && !start) return setError('Pick a start date, or choose Not sure yet.');
+    setBusy('create');
+    setError(null);
+    try {
+      const id = await createRouteTrip(stops, {
+        title: shownTitle,
+        modes,
+        ...(when === 'dates' ? { start } : when === 'month' && month ? { roughMonth: month } : {}),
+      });
+      router.push(`/trips/${id}`);
+    } catch (e) {
+      if (e instanceof PlanLimitError) router.push('/pricing');
+      else setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
+      <ThemedText type="subtitle" style={{ fontSize: 20 }}>
+        Make it a trip
+      </ThemedText>
+      <Field label="Trip name" value={shownTitle} onChangeText={setTitle} maxLength={LIMITS.tripTitle} />
+      <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
+        <Segmented
+          accessibilityLabel="When"
+          value={when}
+          onChange={setWhen}
+          options={[
+            { value: 'none', label: 'Not sure yet' },
+            { value: 'month', label: 'Rough month' },
+            { value: 'dates', label: 'Start date' },
+          ]}
+        />
+      </View>
+      {when === 'month' ? (
+        <HScroll contentContainerStyle={{ gap: Spacing.two, paddingVertical: 2 }}>
+          {nextMonths().map((m) => (
+            <Chip key={m} label={monthLabel(m)} selected={m === month} onPress={() => setMonth(m === month ? '' : m)} />
+          ))}
+        </HScroll>
+      ) : when === 'dates' ? (
+        <View style={{ gap: Spacing.one }}>
+          <DateField label="Start" value={start} min={today} onChange={setStart} />
+          {start ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Home on{' '}
+              {new Date(`${plusDays(start, Math.max(total, 1))}T00:00:00Z`).toLocaleDateString('en-US', {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+                timeZone: 'UTC',
+              })}
+              , after {total} {total === 1 ? 'night' : 'nights'}.
+            </ThemedText>
+          ) : null}
+        </View>
+      ) : null}
+      <ThemedText type="small" themeColor="textSecondary">
+        {when === 'dates'
+          ? 'Each city becomes a stay on its days, with the journeys between them. Book or swap them later.'
+          : 'Each city becomes a stay in Ideas, ready to put on days once you know your dates.'}
+      </ThemedText>
+      <ErrorText message={error} />
+      <View style={{ alignSelf: phone ? 'stretch' : 'flex-start' }}>
+        <Button label={busy === 'create' ? 'Making your trip…' : 'Create trip'} onPress={() => void create()} disabled={busy !== null} block={phone} />
+      </View>
+      <Pressable
+        onPress={() =>
+          router.push(`/trips/ai?route=${encodeURIComponent(stops.map((s) => `${s.name}${s.nights ? ` (${s.nights} ${s.nights === 1 ? 'night' : 'nights'})` : ''}`).join(' → '))}`)
+        }
+        accessibilityRole="link"
+        style={{
+          alignSelf: phone ? 'center' : 'flex-start',
+          paddingVertical: 4,
+        }}
+      >
+        <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+          ✨ Or let AI plan every day of this route
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
+  box: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  aiInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: Spacing.two,
+    minHeight: 64,
+    fontSize: 16,
+    textAlignVertical: 'top',
+  },
+  sketching: { borderRadius: 18, padding: Spacing.four, gap: Spacing.one },
+  stop: { borderRadius: 14, padding: Spacing.two, gap: Spacing.two },
+  stopTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  stopPhoto: { width: 72, borderRadius: 10, overflow: 'hidden' },
+  stopNum: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: Accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+  },
+  stopNumText: {
+    color: '#ffffff',
+    fontSize: 12,
+    lineHeight: 14,
+    fontWeight: '800',
+  },
+  icons: { flexDirection: 'row', gap: 4 },
+  iconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nightsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    flexWrap: 'wrap',
+  },
+  leg: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    paddingLeft: 34,
+    paddingVertical: 2,
+  },
+  legBar: { width: 2, borderRadius: 1 },
+  modePill: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  via: { paddingVertical: 2 },
+  search: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: Spacing.three,
+    height: 44,
+    fontSize: 16,
+  },
+  hits: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  hit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: 10,
+  },
+});

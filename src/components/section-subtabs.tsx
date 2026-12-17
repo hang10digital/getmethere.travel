@@ -56,6 +56,9 @@ export function subTabsFor(pathname: string): { tabs: Tab[]; active: string } | 
       return { tabs: WORLD_TABS, active: 'countries' };
     case 'lists':
       return { tabs: WORLD_TABS, active: 'lists' };
+    case 'routes':
+      // A route's page sits under Explore → Routes; the route builder is its own place, like the AI planner.
+      return b === 'build' ? null : { tabs: WORLD_TABS, active: 'routes' };
     case 'questions':
       return { tabs: WORLD_TABS, active: 'questions' };
     case 'hotel-brands':

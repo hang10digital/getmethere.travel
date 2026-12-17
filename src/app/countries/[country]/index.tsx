@@ -16,6 +16,7 @@ import { HeroTop, heroUp } from '@/components/hero-top';
 import { ListCard } from '@/components/list-ui';
 import { PhotoCredit } from '@/components/photo-credit';
 import { CardGrid, CityCard, Photo } from '@/components/place-card';
+import { TopRoutes } from '@/components/route-ui';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { Comments, VoteArrows } from '@/components/reviews';
@@ -179,6 +180,8 @@ function Country({ code }: { code: string }) {
           <ThemedText themeColor="textSecondary">{loading ? 'Loading cities…' : `No city guides for ${name} yet. Plan a trip there and it will show up here.`}</ThemedText>
         )}
       </CitySection>
+
+      <TopRoutes country={indexName} name={name} skip={cities.slice(0, PREVIEW).map((x) => x.key)} />
 
       {practical ? (
         <CitySection title="Before you go" note="Entry rules for your passport, the travel advisory, money, language, plugs and holidays. Sources are linked on each part.">

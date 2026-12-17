@@ -9,12 +9,14 @@
 import { buildCities, citySlug, dayStyles, type City, type SampleDay } from './discover';
 import { norm, tripFacts, type TripFacts } from './explore';
 import { placeOf } from './geo';
+import { tripRoute, type RouteFact } from './route-facts';
 import type { ItineraryItem, Trip } from './types';
 
 // 2: everyday stops (barbers, gyms, friends' houses) left out of a trip's things (travel-place.ts).
 // 3: nine more trip styles (Wildlife, Festivals, Wine, City break, Backpacking, Friends, Solo, Cruise, Train journey).
 // 4: each city's place keys (for Discover → Lists) and its sample days (Discover → Sample days).
-export const FACTS_VERSION = 4;
+// 5: the trip's route (cities in order, nights, how it got between them) for Explore → Routes (route-facts.ts).
+export const FACTS_VERSION = 5;
 
 /** One city a trip stays or does things in, as explore_trip_cities stores it. */
 export type TripCityRow = {
@@ -85,12 +87,13 @@ export function fromIndexDay(d: IndexDay, cityKey: string, trip: Trip): SampleDa
   return { id: d.id, cityKey, title: d.title, trip, day: d.day, items, photoUrl: items.find((i) => i.details.photoUrl)?.details.photoUrl };
 }
 
-export type ExploreRows = { facts: TripFacts & { fromNames: string[] }; cities: TripCityRow[] };
+export type ExploreRows = { facts: TripFacts & { fromNames: string[]; route?: RouteFact }; cities: TripCityRow[] };
 
 export function exploreRows(trip: Trip, items: ItineraryItem[]): ExploreRows {
   const f = tripFacts(trip, items);
   const fromNames = [...new Set([f.from, f.fromCountry, f.fromContinent].filter((v): v is string => !!v).map(norm))];
-  const facts = { ...f, text: norm(f.text), fromNames };
+  const route = tripRoute(trip, items);
+  const facts = { ...f, text: norm(f.text), fromNames, ...(route ? { route } : {}) };
   const cities = buildCities([trip], items, { keepEmpty: true }).map((c: City): TripCityRow => {
     const month = c.monthCounts.findIndex((n) => n > 0);
     // The city as the To box knows it, from a full location typed on one of its plans ("San Diego, CA").

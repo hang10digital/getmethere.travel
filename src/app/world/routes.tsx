@@ -1,0 +1,182 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore, SingleSelect } from '@/components/explore-ui';
+import { usePagedSearch } from '@/components/library-ui';
+import { CardGrid } from '@/components/place-card';
+import { BuildRouteLink, RouteCard, routeCovers } from '@/components/route-ui';
+import { ThemedText } from '@/components/themed-text';
+import { ErrorText, Screen } from '@/components/ui';
+import { WorldTabs } from '@/components/world-tabs';
+import { Spacing } from '@/constants/theme';
+import { useDebounced } from '@/hooks/use-debounced';
+import { useLoad } from '@/hooks/use-load';
+import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
+import { MONTH_ORDER } from '@/lib/explore';
+import { usePageMeta } from '@/lib/page-meta';
+import { routeCountries, ROUTE_LENGTHS, ROUTE_STOP_COUNTS, routeTitle, searchRoutes, type Route, type RouteLength, type RouteSearch, type RouteSort } from '@/lib/routes';
+import { MODE_LABEL } from '@/lib/route-facts';
+
+const SORTS: { value: RouteSort; label: string }[] = [
+  { value: 'popular', label: 'Most travellers' },
+  { value: 'stops', label: 'Most cities' },
+  { value: 'longest', label: 'Longest' },
+  { value: 'shortest', label: 'Shortest' },
+  { value: 'az', label: 'A to Z' },
+];
+const MONTH_OPTIONS = MONTH_ORDER.map((m, i) => ({ value: String(i), label: m }));
+const ANY = '';
+
+/**
+ * Explore → Routes: the city routes travellers take ("Rome → Florence → Venice"), from real trips, most
+ * travellers first. Each opens its own page with nights per stop, how people got between stops, best months and
+ * the trips that took it. ?country=Italy or ?city=rome (from country and city pages) start filtered.
+ */
+export default function RoutesScreen() {
+  usePageMeta({
+    title: 'Popular travel routes',
+    description: 'The city-to-city routes travellers really take, with how many nights they spend in each stop, how they get between them and the best months to go.',
+  });
+  const params = useLocalSearchParams<{ country?: string; city?: string }>();
+  const [words, setWords] = useState('');
+  const [country, setCountry] = useState(params.country ?? ANY);
+  const [city, setCity] = useState(params.city ?? '');
+  const [stops, setStops] = useState<string[]>([]);
+  const [lengths, setLengths] = useState<RouteLength[]>([]);
+  const [months, setMonths] = useState<string[]>([]);
+  const [sort, setSort] = useState<RouteSort>('popular');
+  const [countries, setCountries] = useState<{ country: string; routes: number }[]>([]);
+  useLoad(async () => setCountries(await routeCountries()), 'route-countries');
+
+  const q = useDebounced(words);
+  const search: RouteSearch = { words: q.trim(), country: country || undefined, city: city || undefined, stops, lengths, months: months.map(Number), sort };
+  const found = usePagedSearch<Route>(JSON.stringify(search), async (offset, limit) => {
+    const r = await searchRoutes(search, offset, limit);
+    return { rows: r.routes, total: r.total };
+  });
+  const filtered = !!(words || country || city || stops.length || lengths.length || months.length);
+  const countryOptions = [{ value: ANY, label: 'Any country' }, ...countries.map((c) => ({ value: c.country, label: c.country }))];
+
+  const aiFields: AiField[] = [
+    { key: 'words', label: 'Search', kind: 'text', hint: 'A city or country name that must be on the route. One word or name only; leave empty when Country says it', get: () => words, set: setWords },
+    { key: 'country', label: 'Country', kind: 'multi', hint: 'At most one country', options: countries.map((c) => ({ value: c.country, label: c.country })), get: () => (country ? [country] : []), set: (v) => setCountry(v[0] ?? ANY) },
+    { key: 'stops', label: 'Cities on the route', kind: 'multi', options: ROUTE_STOP_COUNTS, get: () => stops, set: setStops },
+    { key: 'length', label: 'Length', kind: 'multi', options: ROUTE_LENGTHS, hint: 'Total nights', get: () => lengths, set: (v) => setLengths(v as RouteLength[]) },
+    { key: 'month', label: 'Month', kind: 'multi', options: MONTH_OPTIONS, hint: 'Months travellers took it', get: () => months, set: setMonths },
+  ];
+  const ai = useAiSearch<RouteSort, Route>({
+    page: 'routes',
+    fields: aiFields,
+    sorts: SORTS,
+    sort,
+    setSort,
+    judge: {
+      noun: 'routes',
+      load: async (v, s) => {
+        const arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
+        const r = await searchRoutes(
+          {
+            words: typeof v.words === 'string' ? v.words.trim() : '',
+            country: arr('country')[0] || undefined,
+            stops: arr('stops'),
+            lengths: arr('length') as RouteLength[],
+            months: arr('month').map(Number),
+            sort: s as RouteSort,
+          },
+          0,
+          AI_JUDGE_MAX,
+        );
+        return r.routes;
+      },
+      id: (r) => r.key,
+      label: (r) =>
+        [
+          routeTitle(r),
+          r.nights.some((n) => n > 0) ? `nights ${r.names.map((n, i) => `${n} ${r.nights[i]}`).join(', ')}` : '',
+          r.modes.some(Boolean) ? `by ${[...new Set(r.modes.filter(Boolean))].map((m) => MODE_LABEL[m as keyof typeof MODE_LABEL].toLowerCase()).join(', ')}` : '',
+          `${r.travellers} travellers`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+    },
+  });
+  const fit = ai.matchedItems;
+  const shown = fit ?? found.rows;
+  const covers = routeCovers(shown);
+
+  return (
+    <Screen>
+      <WorldTabs active="routes" />
+      <FilterBar
+        search={
+          <AiSearchBar
+            ai={ai}
+            placeholder="Ask: 10 days in Italy by train"
+            ideas={['10 days in Italy by train', 'A week in Japan, first time', 'A road trip in the US West', 'Two weeks in Southeast Asia']}
+            renderOff={(toggle) => (
+              <>
+                <SearchDrop label="Search" value={words} onClear={() => setWords('')}>
+                  {(close) => <SearchBox compact autoFocus value={words} onChange={setWords} placeholder="A city or country on the route" onSubmit={close} />}
+                </SearchDrop>
+                {toggle}
+              </>
+            )}
+          />
+        }
+        count={fit ? fit.length : found.total}
+        noun={['route', 'routes']}
+        onClear={
+          filtered
+            ? () => {
+                setWords('');
+                setCountry(ANY);
+                setCity('');
+                setStops([]);
+                setLengths([]);
+                setMonths([]);
+              }
+            : undefined
+        }
+        sorts={SORTS}
+        sort={sort}
+        onSort={setSort}>
+        <SingleSelect label="Country" value={country} options={countryOptions} onChange={setCountry} />
+        <MultiSelect label="Cities" values={stops} options={ROUTE_STOP_COUNTS} onChange={setStops} />
+        <MultiSelect label="Length" values={lengths} options={ROUTE_LENGTHS} onChange={(v) => setLengths(v as RouteLength[])} />
+        <MultiSelect label="Month" values={months} options={MONTH_OPTIONS} onChange={setMonths} />
+      </FilterBar>
+      <AiAnswer ai={ai} />
+      <ErrorText message={found.error} />
+      {city ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Routes through {found.rows[0]?.names[found.rows[0].stops.indexOf(city)] ?? city}.{' '}
+          <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }} onPress={() => setCity('')}>
+            Show all
+          </ThemedText>
+        </ThemedText>
+      ) : null}
+      {!fit && !found.loading && found.total === 0 ? (
+        <ThemedText themeColor="textSecondary">{filtered ? 'No routes like that yet. Try fewer filters.' : 'No routes yet. They appear as travellers share trips with more than one stop.'}</ThemedText>
+      ) : null}
+      {fit ? <AiPicksHead ai={ai} noun="routes" /> : null}
+      <CardGrid>
+        {shown.map((r) => (
+          <View key={r.key} style={{ flex: 1, gap: Spacing.one }}>
+            {fit && ai.whyOf(r.key) ? <PickWhy why={ai.whyOf(r.key)!} /> : null}
+            <RouteCard route={r} cover={covers.get(r.key)} />
+          </View>
+        ))}
+      </CardGrid>
+      {fit ? (
+        !fit.length ? (
+          <ThemedText themeColor="textSecondary">Nothing here fits that question. Try asking it another way.</ThemedText>
+        ) : null
+      ) : (
+        <ShowMore shown={found.rows.length} total={found.total} noun="routes" onPress={found.more} />
+      )}
+      <BuildRouteLink />
+    </Screen>
+  );
+}

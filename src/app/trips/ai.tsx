@@ -63,8 +63,9 @@ export default function PlanWithAiScreen() {
   const authReady = useStore(selectAuthReady);
   const theme = useTheme();
   // ?q= fills the box (the first-run welcome's "Plan Kyoto with AI"); nothing is drafted until they tap.
-  const { q } = useLocalSearchParams<{ q?: string }>();
-  const [prompt, setPrompt] = useState(() => (q ?? '').slice(0, 500));
+  // ?route= (a route page or the route builder's ✨ Plan it with AI) starts the brief from that route.
+  const { q, route } = useLocalSearchParams<{ q?: string; route?: string }>();
+  const [prompt, setPrompt] = useState(() => (q ?? (route ? `A trip along this route: ${route}. ` : '')).slice(0, 500));
   const [draft, setDraft] = useState<TripDraft | null>(null);
   const [busy, setBusy] = useState<'drafting' | 'refining' | 'saving' | null>(null);
   // What the last change by chat added, moved or edited (ringed) and removed (named), kept until the next change.
