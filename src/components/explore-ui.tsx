@@ -680,7 +680,10 @@ function PhoneFilterBar<S extends string>({
                 ) : null}
                 <InSheet.Provider value>
                   {fields.map((f, i) => (
-                    <View key={i}>{f}</View>
+                    // Same gap inside as between fields: More filters puts several sections in one field.
+                    <View key={i} style={styles.sheetField}>
+                      {f}
+                    </View>
                   ))}
                 </InSheet.Provider>
                 {end || action ? (
@@ -754,6 +757,7 @@ const styles = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, borderBottomWidth: 1 },
   sheetBody: { padding: Spacing.three, gap: Spacing.four },
   sheetSection: { gap: Spacing.two },
+  sheetField: { gap: Spacing.four },
   sheetFoot: { borderTopWidth: 1, padding: Spacing.three },
   showButton: { backgroundColor: Accent, borderRadius: Radius.button, paddingVertical: Spacing.three, alignItems: 'center' },
   filterBar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, zIndex: 5, marginBottom: -12 },
