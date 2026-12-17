@@ -40,7 +40,7 @@ const BRANDS: { value: string; label: string }[] = [
 ];
 const brandOf = (name: string) => hotelProgramOf(name)?.id ?? 'independent';
 const SORTS: { value: Sort; label: string }[] = [
-  { value: 'picked', label: 'Our picks' },
+  { value: 'picked', label: 'Most popular' },
   { value: 'class', label: 'Highest class' },
   { value: 'priceUp', label: 'Price guide: low to high' },
   { value: 'priceDown', label: 'Price guide: high to low' },
@@ -93,26 +93,29 @@ export default function HotelsScreen() {
     (!f.stars.length || f.stars.includes(starsOf(d))) &&
     (!f.price.length || f.price.includes(priceOf(d))) &&
     (!f.style.length || f.style.includes(stayStyle(kindOf(d))));
-  // Our picks: your dream places first, then our 30 hand picks, then the best known. Hotels with no class or
-  // price guide go last on those sorts.
+  // Most popular: the hotels travellers save, stay at and vote for, then our 30 hand picks, then the best known,
+  // spread out so one country doesn't fill the top (spreadByCountry). Hotels with no class or price guide go
+  // last on those sorts.
   const num = (v: string, none: number) => (v ? Number(v) : none);
   const order: Record<Sort, (a: HotelDeal, b: HotelDeal) => number> = {
-    picked: (a, b) =>
-      Number(isDream(dreams, b.city, b.country)) - Number(isDream(dreams, a.city, a.country)) ||
-      Number(!!b.pick) - Number(!!a.pick) ||
-      (b.fame ?? 0) - (a.fame ?? 0),
+    picked: (a, b) => (b.score ?? 0) - (a.score ?? 0) || Number(!!b.pick) - Number(!!a.pick) || (b.fame ?? 0) - (a.fame ?? 0),
     class: (a, b) => num(starsOf(b), 0) - num(starsOf(a), 0),
     priceUp: (a, b) => num(priceOf(a), 99) - num(priceOf(b), 99),
     priceDown: (a, b) => num(priceOf(b), 0) - num(priceOf(a), 0),
     city: (a, b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name),
     name: (a, b) => a.name.localeCompare(b.name),
   };
-  const results = all.filter(keep({ q, mine, brand, country, stars, price, style })).sort(order[sort]);
+  const sorted = all.filter(keep({ q, mine, brand, country, stars, price, style })).sort(order[sort]);
+  const results = sort === 'picked' ? spreadByCountry(sorted) : sorted;
   const activeCount = [mine, brand.length, country.length, stars.length, price.length, style.length].filter(Boolean).length;
   const filtered = !!(q || activeCount);
-  const starOptions = [5, 4, 3, 2, 1]
-    .filter((n) => all.some((d) => starsOf(d) === String(n)))
-    .map((n) => ({ value: String(n), label: `${'★'.repeat(n)} ${n}-star` }));
+  // Every class, with how many hotels have it so far (classes fill in as OpenStreetMap is checked: api/hotel-stars.ts).
+  const starCounts = new Map<string, number>();
+  for (const d of all) {
+    const n = starsOf(d);
+    if (n) starCounts.set(n, (starCounts.get(n) ?? 0) + 1);
+  }
+  const starOptions = [5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${'★'.repeat(n)} ${n}-star · ${(starCounts.get(String(n)) ?? 0).toLocaleString('en-US')}` }));
   const priceOptions = PRICE_LEVELS.filter((l) => all.some((d) => priceOf(d) === String(l.value))).map((l) => ({ value: String(l.value), label: `${priceLabel(l.value)} · ${l.hint}` }));
   const styleOptions = STAY_STYLES.filter((st) => all.some((d) => stayStyle(kindOf(d)) === st)).map((st) => ({ value: st, label: st }));
   const countries = [...new Set(all.map((d) => d.country).filter(Boolean))].sort();
@@ -204,7 +207,7 @@ export default function HotelsScreen() {
         }>
         <MultiSelect label="Brand" values={brand} options={BRANDS} onChange={setBrand} />
         <MultiSelect label="Country" values={country} options={countries.map((c) => ({ value: c, label: c }))} onChange={setCountry} />
-        {starOptions.length > 0 && <MultiSelect label="Class" values={stars} options={starOptions} onChange={setStars} />}
+        <MultiSelect label="Class" values={stars} options={starOptions} onChange={setStars} />
         <MultiSelect label="Price guide" values={price} options={priceOptions} onChange={setPrice} />
         <MultiSelect label="Style" values={style} options={styleOptions} onChange={setStyle} />
         {hasPrograms && <Chip label="Where I have status" selected={mine} onPress={() => setMine(!mine)} />}
@@ -266,6 +269,32 @@ export default function HotelsScreen() {
   );
 }
 
+/** How many hotels must come between two from the same country near the top of Most popular. */
+const COUNTRY_GAP = 3;
+/**
+ * The same list in nearly the same order, but a hotel waits its turn when one of the last few shown is in
+ * the same country, so the first page is a mix (not ten hotels in Sydney). Waiting hotels go first as soon
+ * as they fit; once only one country is left, the rest follow in order.
+ */
+function spreadByCountry(list: HotelDeal[], gap = COUNTRY_GAP): HotelDeal[] {
+  const out: HotelDeal[] = [];
+  const waiting: HotelDeal[] = [];
+  const fits = (d: HotelDeal) => !d.country || !out.slice(-gap).some((x) => x.country === d.country);
+  const drain = () => {
+    for (let i = waiting.findIndex(fits); i >= 0; i = waiting.findIndex(fits)) out.push(waiting.splice(i, 1)[0]);
+  };
+  for (const d of list) {
+    drain();
+    if (fits(d)) out.push(d);
+    else waiting.push(d);
+  }
+  while (waiting.length) {
+    drain();
+    if (waiting.length) out.push(waiting.shift()!);
+  }
+  return out;
+}
+
 /** "Portugal" for "Lisbon": from our place list first, then the city → country table. */
 const countryOf = (town: string) => placeOf(town)?.country ?? placeInfo(town).country ?? '';
 
@@ -291,11 +320,12 @@ function useAllHotels(): { hotels: HotelDeal[]; loading: boolean } {
           pick.photoUrl ??= r.photoUrl;
           pick.stars ??= r.stars;
           pick.fame ??= r.fame;
+          pick.score = r.score;
           continue;
         }
         if (adminHidden(key) === true) continue;
         const city = r.location.split(',')[0].trim() || r.cityKey;
-        out.push({ id: `c-${key}`, name: r.name, city, country: countryOf(r.location), subtype: r.subtype, photoUrl: r.photoUrl, stars: r.stars, fame: r.fame });
+        out.push({ id: `c-${key}`, name: r.name, city, country: countryOf(r.location), subtype: r.subtype, photoUrl: r.photoUrl, stars: r.stars, fame: r.fame, score: r.score });
       }
       return out;
     };

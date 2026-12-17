@@ -92,6 +92,10 @@
       "includeFiles": ".env",
       "maxDuration": 300
     },
+    "api/hotel-stars.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 60
+    },
     "api/trip-page.ts": {
       "includeFiles": ".env"
     },
