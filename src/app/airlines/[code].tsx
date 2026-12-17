@@ -20,6 +20,7 @@ import { airlineHref, airlineInfo, airlineLounges, airlinePhoto, allianceLabel, 
 import { airlineFull, type AirlineFull } from '@/lib/airline-guide-full';
 import { airlineLight, type AirlineLight } from '@/lib/airline-guide-light';
 import { airlineCodeOf, airlineLogoUrl } from '@/lib/airlines';
+import { AIRLINE_LIST_CHECKED } from '@/lib/airline-list';
 import { airportHref, airportInfo, hasAirportPage } from '@/lib/airport-guide';
 import { publicFlightsOn } from '@/lib/api';
 import type { FlightDeal } from '@/lib/deals';
@@ -56,6 +57,9 @@ export default function AirlineScreen() {
   return <AirlinePage key={a.code} a={a} />;
 }
 
+/** "2026-12-17" → "December 2026". */
+const checkedMonth = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 /** "Southwest Airlines'", "Delta's". */
 const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 
@@ -63,11 +67,12 @@ const KIND_LABEL = { full: 'Full-service airline', low: 'Low-cost airline' } as 
 
 function AirlinePage({ a }: { a: AirlineInfo }) {
   const full = airlineFull(a.code);
-  const light = full ? undefined : airlineLight(a.code);
+  // A basic-list airline gets the same general fare advice as a short guide, from its kind; no cabins yet.
+  const light = full ? undefined : (airlineLight(a.code) ?? (a.kind ? { kind: a.kind, site: a.site ?? '', cabins: [] } : undefined));
   const photo = airlinePhoto(a.code);
   const narrow = useWindowDimensions().width < 600;
-  const site = full?.site ?? light?.site;
-  const checked = full?.checked ?? (a.inGuide ? 'December 2026' : undefined);
+  const site = full?.site ?? (light?.site || undefined);
+  const checked = full?.checked ?? (a.inGuide ? 'December 2026' : a.basic ? checkedMonth(AIRLINE_LIST_CHECKED) : undefined);
   usePageMeta({
     title: `${a.name} guide: fares, bags, seats and lounges`,
     description: a.summary ?? `Fares, cabins, lounges and loyalty on ${a.name}.`,
@@ -98,7 +103,7 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
       )}
       <View style={styles.meta}>
         <ThemedText type="small" themeColor="textSecondary">
-          {[full ? 'Airline guide' : 'Airline guide (short)', a.code, a.country, checked ? `Checked ${checked}` : ''].filter(Boolean).join(' · ')}
+          {[full ? 'Airline guide' : a.basic ? 'Airline profile' : 'Airline guide (short)', a.code, a.country, checked ? `Checked ${checked}` : ''].filter(Boolean).join(' · ')}
         </ThemedText>
         {site ? (
           <Pressable onPress={() => Linking.openURL(site)} accessibilityRole="link">
@@ -127,7 +132,9 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
           <ThemedText type="small" themeColor="textSecondary">
             {full
               ? `Checked ${full.checked} against ${possessive(a.name)} own fare, bag and on-board pages. Airlines change fares, fees and cabins often, so check with ${a.name} before you book.`
-              : `A short guide to ${a.name}, last reviewed December 2026. Fares, bags and alliances change, so check with ${a.name} before you book.`}
+              : a.basic
+                ? `Basic facts on ${a.name} from Wikidata, checked ${checkedMonth(AIRLINE_LIST_CHECKED)}; alliance from the alliance's own member list. A full guide is on the way. Fares, bags and alliances change, so check with ${a.name} before you book.`
+                : `A short guide to ${a.name}, last reviewed December 2026. Fares, bags and alliances change, so check with ${a.name} before you book.`}
           </ThemedText>
         }
       />
@@ -153,7 +160,7 @@ function PlainHero({ a }: { a: AirlineInfo }) {
           <ThemedText type="title" style={{ fontSize: 32, lineHeight: 38 }}>
             {a.name}
           </ThemedText>
-          <ThemedText themeColor="textSecondary">{[a.code, a.country, a.inGuide ? allianceLabel(a.alliance) : ''].filter(Boolean).join(' · ')}</ThemedText>
+          <ThemedText themeColor="textSecondary">{[a.code, a.country, a.listed ? allianceLabel(a.alliance) : ''].filter(Boolean).join(' · ')}</ThemedText>
         </View>
       </View>
     </>
@@ -163,7 +170,7 @@ function PlainHero({ a }: { a: AirlineInfo }) {
 function glanceFor(a: AirlineInfo, full?: AirlineFull, light?: AirlineLight): GlanceFact[] {
   const hubs = a.hubs.filter((c) => airportInfo(c));
   const facts: GlanceFact[] = [];
-  if (a.inGuide) facts.push({ icon: 'globe', label: 'Alliance', value: allianceLabel(a.alliance) });
+  if (a.listed) facts.push({ icon: 'globe', label: 'Alliance', value: allianceLabel(a.alliance) });
   if (hubs.length) facts.push({ icon: 'pin', label: hubs.length === 1 ? 'Hub' : 'Main hubs', value: hubs.slice(0, 3).map((c) => airportInfo(c)!.city).join(', ') });
   if (a.loyalty) facts.push({ icon: 'wallet', label: 'Loyalty', value: a.loyalty });
   if (full) {
@@ -172,9 +179,14 @@ function glanceFor(a: AirlineInfo, full?: AirlineFull, light?: AirlineLight): Gl
     facts.push({ icon: 'luggage', label: 'Cheapest fare', value: firstCell(full) });
   } else if (light) {
     facts.push({ icon: 'info', label: 'Type', value: KIND_LABEL[light.kind] });
-    facts.push({ icon: 'users', label: 'Cabins', value: light.cabins.join(', ') });
+    if (light.cabins.length) facts.push({ icon: 'users', label: 'Cabins', value: light.cabins.join(', ') });
+  }
+  if (a.basic) {
+    facts.push({ icon: 'plane', label: 'Codes', value: [`IATA ${a.code}`, a.icao ? `ICAO ${a.icao}` : ''].filter(Boolean).join(' · ') });
+    if (a.founded) facts.push({ icon: 'calendar', label: 'Founded', value: a.founded });
   }
   if (a.inGuide) facts.push({ icon: 'check', label: 'Checked', value: full?.checked ?? 'December 2026' });
+  if (a.basic) facts.push({ icon: 'check', label: 'Checked', value: checkedMonth(AIRLINE_LIST_CHECKED) });
   return facts;
 }
 
@@ -291,7 +303,7 @@ function lightSections(a: AirlineInfo, l?: AirlineLight): ArticleSection[] {
         </View>
       ),
     });
-    sections.push({
+    if (l.cabins.length) sections.push({
       id: 'cabins',
       heading: 'Cabins',
       body: (
@@ -432,7 +444,7 @@ function Partners({ a, text }: { a: AirlineInfo; text: string }) {
       {mates.length ? (
         <View style={{ gap: 6 }}>
           <ThemedText type="smallBold" themeColor="textSecondary">
-            {ALLIANCE_NAMES[a.alliance!]} airlines in our guide
+            Other {ALLIANCE_NAMES[a.alliance!]} airlines
           </ThemedText>
           <PillRow>
             {mates.map((m) => (
@@ -447,7 +459,7 @@ function Partners({ a, text }: { a: AirlineInfo; text: string }) {
 
 /** Quiet links to the airline index and the rewards guides. */
 function MoreAirlines({ a }: { a: AirlineInfo }) {
-  const links: { href: Href; label: string }[] = [{ href: '/flights/airlines', label: 'All airline guides' }];
+  const links: { href: Href; label: string }[] = [{ href: '/flights/airlines', label: 'All airlines' }];
   if (a.alliance) links.push({ href: '/rewards', label: 'Rewards program guides' });
   return <QuietLinks links={links} />;
 }

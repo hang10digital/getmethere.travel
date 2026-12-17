@@ -1,9 +1,11 @@
 /**
  * Airline pages: what we know about an airline, from bundled data only (no paid calls per view).
- * Guide airlines (airline-guide-data.ts) get a summary, hubs and loyalty program; any other airline in
- * AIRLINE_NAMES still gets a simple page.
+ * Guide airlines (airline-guide-data.ts) get a summary, hubs and loyalty program; the basic list
+ * (airline-list-data.ts, from Wikidata) adds about 140 more major airlines with their codes, alliance,
+ * hubs, program and website; any other airline in AIRLINE_NAMES still gets a simple page.
  */
 import { AIRLINE_GUIDE } from './airline-guide-data';
+import { listedAirline, listedAirlineCodes } from './airline-list';
 import { AIRLINE_NAMES } from './airport-guide-data';
 import { AIRLINE_PHOTOS } from './airline-photos-data';
 import { commonsThumb } from './commons';
@@ -26,10 +28,22 @@ export type AirlineInfo = {
   /** The wallet program, when people can add it to their wallet. */
   program?: Program;
   summary?: string;
+  /** Has a written guide (airline-guide-data.ts). */
   inGuide: boolean;
+  /** On the basic list (airline-list-data.ts): facts from Wikidata, no write-up yet. */
+  basic: boolean;
+  /** In the guide or on the basic list, so its alliance and hubs are known. */
+  listed: boolean;
+  icao?: string;
+  /** Full-service or low-cost, for basic-list airlines (guide airlines: airline-guide-light.ts). */
+  kind?: 'full' | 'low';
+  site?: string;
+  /** Wikidata item of a basic-list airline, its source. */
+  wikidata?: string;
+  founded?: string;
 };
 
-type Row = Omit<AirlineInfo, 'name' | 'program' | 'inGuide'>;
+type Row = Omit<AirlineInfo, 'name' | 'program' | 'inGuide' | 'basic' | 'listed'>;
 
 let rows: Map<string, Row> | null = null;
 function guideRows(): Map<string, Row> {
@@ -53,13 +67,17 @@ function guideRows(): Map<string, Row> {
 /** Guide airlines in list order. */
 export const airlineGuideCodes = (): string[] => [...guideRows().keys()];
 
+/** Every airline with a page of its own: the guide airlines first, then the basic list. */
+export const airlineListCodes = (): string[] => [...airlineGuideCodes(), ...listedAirlineCodes().filter((c) => !guideRows().has(c))];
+
 /**
  * How sure we are of an airline's guide (data-trust.ts). Full guides were checked against the airline's own
  * pages, saved with them: verified. The short summaries were written without links: unverified, so the
  * summary hides until the weekly re-check sources it. Alliance, hubs and program stay: other pages rely on them,
  * and they're first in the re-check queue.
  */
-export const airlineConfidence = (code: string): Confidence => withAddedSource('airline', code, airlineFull(code)?.site ? 'verified' : 'unverified');
+export const airlineConfidence = (code: string): Confidence =>
+  withAddedSource('airline', code, airlineFull(code)?.site ? 'verified' : !guideRows().has(code) && listedAirline(code) ? 'sourced' : 'unverified');
 
 const memo = new Map<string, AirlineInfo | null>();
 
@@ -69,8 +87,9 @@ export function airlineInfo(raw: string | undefined | null): AirlineInfo | null 
   if (!/^[A-Z0-9]{2}$/.test(code)) return null;
   if (memo.has(code)) return memo.get(code)!;
   const g = guideRows().get(code);
-  const name = AIRLINE_NAMES[code];
-  if (!g && !name) {
+  const l = g ? undefined : listedAirline(code);
+  const name = AIRLINE_NAMES[code] ?? l?.name;
+  if (!g && !l && !name) {
     memo.set(code, null);
     return null;
   }
@@ -79,9 +98,12 @@ export function airlineInfo(raw: string | undefined | null): AirlineInfo | null 
     name: name ?? code,
     hubs: [],
     ...g,
+    ...(l && { alliance: l.alliance, country: l.country, hubs: l.hubs, loyalty: l.loyalty, icao: l.icao, kind: l.kind, site: l.site, wikidata: l.wikidata, founded: l.founded }),
     summary: g?.summary && isShown('airline', code, airlineConfidence(code)) ? g.summary : undefined,
     program: PROGRAMS.find((p) => p.kind === 'airline' && p.airline === code) ?? (code === 'KL' ? PROGRAMS.find((p) => p.id === 'flying-blue') : undefined),
     inGuide: !!g,
+    basic: !!l,
+    listed: !!(g || l),
   };
   memo.set(code, info);
   return info;
@@ -140,9 +162,9 @@ export function allianceLounges(a: AirlineInfo): Lounge[] {
   return LOUNGES.filter((l) => l.status?.alliance === a.alliance && !own.has(l.id));
 }
 
-/** Airlines in the guide, for the index: by alliance, then the rest. */
+/** Airlines with a page, for the index: by alliance, then the rest. */
 export function airlinesByAlliance(): { alliance?: Alliance; airlines: AirlineInfo[] }[] {
-  const all = airlineGuideCodes().map((c) => airlineInfo(c)!);
+  const all = airlineListCodes().map((c) => airlineInfo(c)!);
   const groups: (Alliance | undefined)[] = ['star', 'oneworld', 'skyteam', undefined];
   return groups.map((alliance) => ({ alliance, airlines: all.filter((a) => a.alliance === alliance) }));
 }
@@ -158,6 +180,6 @@ export function airlinePhoto(code: string): { url: string; credit: string; link:
   return { url, credit: `${credit ? `${credit} ` : ''}via Wikimedia Commons`, link: `https://commons.wikimedia.org/wiki/File:${name}` };
 }
 
-/** Other guide airlines in the same alliance, for "Alliance and partners". */
+/** Other airlines with a page in the same alliance, for "Alliance and partners". */
 export const allianceMates = (a: AirlineInfo): AirlineInfo[] =>
-  a.alliance ? airlineGuideCodes().filter((c) => c !== a.code).map((c) => airlineInfo(c)!).filter((x) => x.alliance === a.alliance) : [];
+  a.alliance ? airlineListCodes().filter((c) => c !== a.code).map((c) => airlineInfo(c)!).filter((x) => x.alliance === a.alliance) : [];

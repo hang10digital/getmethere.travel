@@ -340,10 +340,10 @@ export const MEMBERSHIPS: Membership[] = [
   { id: 'clear', name: 'CLEAR Plus', perks: [] },
 ];
 
-/** Alliance members by IATA code (checked December 2026: ITA joined Star in 2026, Hawaiian oneworld in 2026, SAS SkyTeam in 2024), for "you're Star Alliance Gold on this TAP flight". */
+/** Alliance members by IATA code (checked December 2026: ITA joined Star in 2026, Hawaiian oneworld in 2026, SAS SkyTeam in 2024, Asiana left Star on 16 Dec 2026; Iberia Express flies as Iberia's oneworld affiliate), for "you're Star Alliance Gold on this TAP flight". */
 export const ALLIANCE_OF: Record<string, Alliance> = {
-  ...Object.fromEntries('UA NH TP LH LX OS SN AC NZ SQ TK ET TG OZ CA BR SA LO A3 MS AV CM ZH AI AZ'.split(' ').map((c) => [c, 'star'])),
-  ...Object.fromEntries('AA BA QF JL CX AS HA IB AY QR MH RJ UL AT FJ WY'.split(' ').map((c) => [c, 'oneworld'])),
+  ...Object.fromEntries('UA NH TP LH LX OS SN AC NZ SQ TK ET TG CA BR SA LO A3 MS AV CM ZH AI AZ OU'.split(' ').map((c) => [c, 'star'])),
+  ...Object.fromEntries('AA BA QF JL CX AS HA IB I2 AY QR MH RJ UL AT FJ WY'.split(' ').map((c) => [c, 'oneworld'])),
   ...Object.fromEntries('DL AF KL KE AM VS CI MU SV UX RO KQ ME GA VN AR SK'.split(' ').map((c) => [c, 'skyteam'])),
 } as Record<string, Alliance>;
 
